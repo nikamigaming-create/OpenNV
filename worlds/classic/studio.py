@@ -1,18 +1,18 @@
-"""Record the lines nobody recorded, with the shared cast of made voices: python -m wastes.classic.studio fallout-1 [--people tycho] [--minutes 10]
+"""Record the lines nobody recorded, with the shared cast of made voices: python -m worlds.classic.studio fallout-1 [--people tycho] [--minutes 10]
 
 The voices are OpenNV's (art/voices), the way of speaking them is the one OpenNV uses while it runs, only with more care per
 line. Nothing leaves this computer. It stops by itself when the card or the memory is needed elsewhere, and carries on
-where it was the next time. Afterwards: python -m wastes.classic.voices fallout-1
+where it was the next time. Afterwards: python -m worlds.classic.voices fallout-1
 """
 import argparse,ctypes,json,random,subprocess,sys,time
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[2]
+from ..home import ROOT
 class Memory(ctypes.Structure):_fields_=[('n',ctypes.c_ulong),('load',ctypes.c_ulong)]+[(k,ctypes.c_ulonglong) for k in ('all','free','page','pagefree','virt','virtfree','ext')]
 def free():
     """Free memory in GB, or what Windows can still promise when that is less: it refuses a big model by the second number."""
     m=Memory();m.n=ctypes.sizeof(m);ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m));return min(m.free,m.pagefree)/2**30
 def record(listing,minutes):
-    sys.path.insert(0,str(ROOT));from wastes.crosscountry import booth
+    sys.path.insert(0,str(ROOT));from worlds.crosscountry import booth
     refs=booth.prepare();rows=[r for r in json.loads(Path(listing).read_text(encoding='utf8')) if not Path(r['path']).is_file()]
     import numpy as np,soundfile as sf,torch
     from voxcpm import VoxCPM

@@ -49,7 +49,7 @@ def winners(mo2, profile, game_data):
     parents = {}
     for line in (folder/'plugins.txt').read_text(encoding='utf-8-sig').splitlines():
         name = line.strip().lstrip('*')
-        if not name or name.startswith('#') or name == 'The Long Hauls.esp':
+        if not name or name.startswith('#') or name == 'The Wastes.esp':
             continue
         plugin = next(root/name for root in roots if (root/name).is_file())
         with plugin.open('rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
@@ -300,9 +300,9 @@ def build(mojave, mojave_cell, master, *, freight_sign=False):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--mo2',type=Path,default=Path('D:/TTWVR/MO2'))
+    parser.add_argument('--mo2',type=Path,required=True)
     parser.add_argument('--profile',default='FC Private Arcade QA')
-    parser.add_argument('--data',type=Path,default=Path('D:/SteamLibrary/steamapps/common/Fallout New Vegas/Data'))
+    parser.add_argument('--data',type=Path,required=True)
     parser.add_argument('--out',type=Path,required=True)
     parser.add_argument('--freight-sign',action='store_true',help='QA only: add the original test sign; requires new NIF and DDS')
     args=parser.parse_args()

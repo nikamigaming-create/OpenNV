@@ -1,6 +1,6 @@
 """Where the eyes, nose, mouth and jaw lie in the old games' talking portraits, in picture points.
 
-The faces in the shared cast were fitted to these: python -m wastes.classic.portraits prints how well each one sits.
+The faces in the shared cast were fitted to these: python -m worlds.classic.portraits prints how well each one sits.
 """
 MARKS={
 'killian':('m','killn',dict(eyeOL=(128,82),eyeIL=(147,83),eyeIR=(173,81),eyeOR=(192,80),browOL=(122,72),browIL=(151,71),browIR=(169,71),browOR=(193,71),tip=(165,106),base=(164,113),alaL=(152,110),alaR=(175,108),mouthL=(141,122),mouthR=(183,121),lipT=(163,125),lipB=(163,133),chin=(160,153),side1=(111,125),side2=(191,125),side3=(112,92),side4=(197,92))),

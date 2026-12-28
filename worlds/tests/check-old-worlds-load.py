@@ -1,9 +1,9 @@
 """Load the finished Fallout 1 and 2 worlds in the flat game, stand in them, save, start again, load and cross their gates.
 
-    python tests/check-old-worlds-load.py new-vegas build/old-worlds
-    python tests/check-old-worlds-load.py ttw build/old-worlds
-    python tests/check-old-worlds-load.py ttw build/old-worlds --long-haul
-    python tests/check-old-worlds-load.py clean
+    python worlds/tests/check-old-worlds-load.py new-vegas D:/Mods
+    python worlds/tests/check-old-worlds-load.py ttw D:/Mods
+    python worlds/tests/check-old-worlds-load.py ttw D:/Mods --long-haul
+    python worlds/tests/check-old-worlds-load.py clean
 
 The same finished mods serve both games. --long-haul adds The Long Haul and the extras that join the worlds to it.
 Makes a Mod Organizer folder of its own out of links, so no profile, save or mod of the owner is touched. The game needs
@@ -22,9 +22,9 @@ from dataclasses import dataclass
 from pathlib import Path
 import flat_game as flat
 from flat_game import HERE,REPORT,ROOT,TICKS,WORLDS
-from wastes.crosscountry import records as R
-from wastes.names import ROAD,ROAD_PLUGIN
-from wastes.classic import by_number
+from worlds.crosscountry import records as R
+from worlds.names import ROAD,ROAD_PLUGIN
+from worlds.classic import by_number
 
 EXTRA=f' to {ROAD}'
 JOURNEY=22               # steps a new place gets to load and settle

@@ -1,16 +1,17 @@
 """Put the opening together: the map's points for Blender, our own score and ironwork sounds, and the film.
 
-python -m wastes.classic.opening_film <scratch folder> <out.mp4> [--look 40,90,...]
+python -m worlds.classic.opening_film <scratch folder> <out.mp4> [--look 40,90,...]
 """
 import ast,json,math,subprocess,sys
 from pathlib import Path
 import numpy as np
 from . import america
+from ..home import place
 from .america import COAST,STATES,RANGES,DEAD,ROAD,MOJAVE,CAPITAL,geo,project,rough,track,places
-from wastes.crosscountry.score import Mix,axis,env,TAU,tone
-from wastes.crosscountry.teaser import drumkit,pulse
+from worlds.crosscountry.score import Mix,axis,env,TAU,tone
+from worlds.crosscountry.teaser import drumkit,pulse
 
-BLENDER='D:/SteamLibrary/steamapps/common/Blender/blender.exe';HERE=Path(__file__).resolve().parent;FPS=24
+BLENDER=str(place('blender'));HERE=Path(__file__).resolve().parent;FPS=24
 SPOTS=dict(dc=(-77.04,38.9),arch=(-90.2,38.63),plains=(-101.8,35.25),vegas=(-115.0,36.35),coal=(-82.2,37.9),ozark=(-93.8,36.6),desert=(-109.6,35.0),river=(-113.2,34.5))
 RUINS=[(-94.6,39.1),(-95.9,41.25),(-90.05,35.15),(-86.8,36.15),(-84.5,39.1),(-86.15,39.77),(-81.7,41.4),(-87.95,43.05),(-97.5,35.47),(-106.65,35.1),(-116.2,43.6),(-108.5,45.8),(-104.8,41.15),(-93.6,41.6),(-92.3,34.75),(-86.8,33.5),(-80.85,35.2),(-85.75,38.25),(-96.8,46.9),(-96.7,43.55),(-98.5,29.4),(-106.45,31.8),(-101.85,33.6),(-97.3,37.7),(-100.8,46.8),(-112.0,46.6),(-117.4,47.65),(-110.9,32.2),(-108.55,39.1),(-103.2,44.1),(-77.45,37.55),(-81.6,38.35),(-90.6,41.5),(-89.0,40.5),(-82.45,27.95),(-81.65,30.3),(-84.3,30.4),(-78.65,35.8),(-73.8,42.65),(-71.4,43.),(-76.15,43.05),(-83.0,39.96),(-93.3,37.2),(-99.7,32.45),(-111.65,35.2)]
 # Our two built Californias, squeezed on to the real one: the box each fills, in the film's own units.

@@ -3,7 +3,7 @@ from pathlib import Path
 import os, random
 from PIL import Image,ImageDraw,ImageFont,ImageFilter
 root=Path(__file__).resolve().parents[2]
-p=root/"build/wastes-art/Data/textures/shatteredamerica"
+p=root/"local/worlds/work/art/Data/textures/shatteredamerica"
 p.mkdir(parents=True,exist_ok=True)
 N=(1024,512)
 r=random.Random(178)
@@ -26,5 +26,5 @@ for _ in range(260):
     d.line((x,y,x+r.randrange(1,11),y+r.choice((-1,0,0,1))),fill=r.choice([(115,105,77),(94,84,68),(71,70,54)]),width=1)
 im.save(p/'freight_lane.dds',pixel_format='DXT1')
 Image.new('RGB',N,(128,128,255)).save(p/'freight_lane_n.dds',pixel_format='DXT1')
-im.save(root/'build/wastes-art/Freight_Lane_Paint.png')
+im.save(root/'local/worlds/work/art/Freight_Lane_Paint.png')
 print(p)

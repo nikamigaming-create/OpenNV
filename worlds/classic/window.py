@@ -6,7 +6,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog,messagebox,scrolledtext,ttk
 from . import owned
-from .worlds import ROOT
+from ..home import ROOT
 from ..names import MAKER,ROAD
 
 TITLE=MAKER+' - Old Worlds Builder'
@@ -47,7 +47,7 @@ class Window:
     def begin(self):
         if not self.said['output'].get().strip():return messagebox.showinfo(TITLE,'Choose where the finished mods should go.')
         self.start['state']='disabled'
-        self.job=subprocess.Popen([sys.executable,'-u','-m','wastes.classic.worlds',*self.order()],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf8',errors='replace')
+        self.job=subprocess.Popen([sys.executable,'-u','-m','worlds.classic.worlds',*self.order()],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf8',errors='replace')
         threading.Thread(target=self.listen,args=(self.job,),daemon=True).start()
     def listen(self,job):
         for line in job.stdout:self.lines.put(line)

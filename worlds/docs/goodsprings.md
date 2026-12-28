@@ -46,4 +46,4 @@ The verified play profile lists TaleOfTwoWastelands.esm, YUPTTW.esm and UmDrivin
 | Finished yard, merchant, traffic, quest and storm recovery | Pending |
 | Frame timing and headset drive through both exits | Pending |
 
-Build the QA ESP with `python wastes/build_loop.py --out "build/wastes/The Long Hauls.esp"`. The builder reads the installed game and selected MO2 profile. Use `python wastes/qa/check_loop.py "build/wastes/The Long Hauls.esp"` to check the generated records. Import the ESP into the GECK to review the worldspace and kit placement. Use the private Wastes profile for the driving and save tests.
+Build the QA ESP with `python worlds/build_loop.py --out "local/worlds/work/The Wastes.esp"`. The builder reads the installed game and selected MO2 profile. Use `python worlds/qa/check_loop.py "local/worlds/work/The Wastes.esp"` to check the generated records. Import the ESP into the GECK to review the worldspace and kit placement. Use the private Wastes profile for the driving and save tests.

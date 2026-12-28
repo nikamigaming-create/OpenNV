@@ -6,9 +6,9 @@ meant. It cannot prove how New Vegas itself runs them: that is for the simulator
 import re,struct,sys
 from collections import defaultdict
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from wastes.crosscountry import records as R
-from wastes.classic.build import payload
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+from worlds.crosscountry import records as R
+from worlds.classic.build import payload
 class Town:
     def __init__(self):
         esp,files=payload('fallout-1');raw=next(p for r,p in files.items() if r.name==esp).read_bytes();self.g={};self.named={};self.dials={};self.infos=defaultdict(list);self.facts={};self.items=defaultdict(int);self.av=defaultdict(lambda:5);self.sex=0;self.log=[]

@@ -1,8 +1,8 @@
-"""Build Fallout 1 and Fallout 2 as worlds for New Vegas, on the player's own PC: python -m wastes.classic.worlds
+"""Build Fallout 1 and Fallout 2 as worlds for New Vegas, on the player's own PC: python -m worlds.classic.worlds
 
 Without --output a small window asks for the folders. With it everything comes from the command line:
 
-    python -m wastes.classic.worlds --output "D:/Mods"
+    python -m worlds.classic.worlds --output "D:/Mods"
 
 The result is one ordinary Mod Organizer 2 mod for each world, for New Vegas and for Tale of Two Wastelands alike. With
 --long-haul each world also gets a small extra that joins it to The Long Haul. The mods hold words, maps and voices from the
@@ -16,9 +16,9 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from ..home import HOME,ROOT
 from ..names import MAKER,NEW,ROAD,ROAD_PLUGIN,SOUTH,mod
 
-ROOT=Path(__file__).resolve().parents[2]
 WORLDS={'fallout-1':(mod(SOUTH),'FCFallout1'),'fallout-2':(mod(NEW),'FCFallout2')}
 EXTRA=f' to {ROAD}'                                # what the name of the extra ends with
 TALKING=('fallout-1',)                              # the worlds whose people talk so far
@@ -77,18 +77,18 @@ def build(choices,campaigns,output,workers=4,voices=True,only_look=False):
     lost=[name for module,name in PACKAGES.items() if not importlib.util.find_spec(module)]
     if lost:raise Stop(f"Python packages are missing. Run: \"{sys.executable}\" -m pip install {' '.join(lost)}")
     said=environment(choices);room=Path(choices['work'])/'built'
-    step('Looking for what the build needs',said,'wastes.classic.needs',*campaigns)
+    step('Looking for what the build needs',said,'worlds.classic.needs',*campaigns)
     if only_look:return
     output.mkdir(parents=True,exist_ok=True)
     for campaign in campaigns:
         title,stem=WORLDS[campaign];built=room/campaign;joined=room/(campaign+'-waste')
         if built.exists():shutil.rmtree(built)
-        step(f'{title}: reading the old maps',said,'wastes.classic.export',campaign)
-        step(f'{title}: building',said,'wastes.classic.build',campaign,'--workers',str(workers))
-        if voices and campaign in TALKING:step(f'{title}: voices',said,'wastes.classic.voices',campaign,'--workers',str(workers))
-        step(f'{title}: skin',said,'wastes.classic.skin',campaign)
-        step(f'{title}: checking',said,'wastes.classic.check',campaign)
-        if 'long_haul' in choices:step(f'{title}: the way to {ROAD}',said,'wastes.classic.waste_link',campaign)
+        step(f'{title}: reading the old maps',said,'worlds.classic.export',campaign)
+        step(f'{title}: building',said,'worlds.classic.build',campaign,'--workers',str(workers))
+        if voices and campaign in TALKING:step(f'{title}: voices',said,'worlds.classic.voices',campaign,'--workers',str(workers))
+        step(f'{title}: skin',said,'worlds.classic.skin',campaign)
+        step(f'{title}: checking',said,'worlds.classic.check',campaign)
+        if 'long_haul' in choices:step(f'{title}: the way to {ROAD}',said,'worlds.classic.waste_link',campaign)
         print(f'\n{title}: finishing',flush=True)
         finish(title,built/'Data',output,campaign,stem+'.esp')
         if 'long_haul' in choices:finish(title+EXTRA,joined/'Data',output,campaign,stem+'LongHaul.esp')
@@ -105,7 +105,7 @@ def main():
     a.add_argument('--long-haul',help=f'optional: the folder of {ROAD} that holds {ROAD_PLUGIN}, to join the worlds to it')
     a.add_argument('--opennv',help='the folder of OpenNV')
     a.add_argument('--godot',help='the Godot program, when it is not where OpenNV puts it')
-    a.add_argument('--work',type=Path,default=ROOT/'work/old-worlds',help='where the builder keeps what it makes on the way')
+    a.add_argument('--work',type=Path,default=HOME,help='where the builder keeps what it makes on the way')
     a.add_argument('--workers',type=int,default=4,help='how many parts to build at once')
     a.add_argument('--no-voices',action='store_true')
     a.add_argument('--look',action='store_true',help='only say what is missing')

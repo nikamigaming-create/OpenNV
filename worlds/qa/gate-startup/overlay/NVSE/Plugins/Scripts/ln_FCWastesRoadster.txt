@@ -1,6 +1,6 @@
 ; Test candidate: native JIP LoadOrNewGame lifecycle.
 ; Never register during restart before the active masters are live.
-if eval (IsModLoaded "The Long Hauls.esp") && (IsModLoaded "UmDrivingVIIIb.esp")
+if eval (IsModLoaded "The Wastes.esp") && (IsModLoaded "UmDrivingVIIIb.esp")
     ref gate = CompileScript "FCWastes/RoadsterGate.txt"
     if eval IsFormValid gate
         ; 1 = gameplay, 8 = retire this registration before the next load.

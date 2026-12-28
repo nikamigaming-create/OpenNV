@@ -14,7 +14,7 @@ REVISION = SOURCE.parent / "revision"
 sys.path[:0] = [str(REVISION), str(REVISION.parent)]
 os.environ.setdefault(
     "WASTES_CINEMATIC_OUTPUT",
-    str(SOURCE.parents[2] / "build/wastes-cinematic/capital-approach"),
+    str(SOURCE.parents[2] / "local/worlds/work/cinematic/capital-approach"),
 )
 
 import build_crossing

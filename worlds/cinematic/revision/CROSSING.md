@@ -8,11 +8,11 @@ New Vegas–Capital Wasteland route remains a cinematic concept.
 
 From the canonical checkout on main:
 
-    python -B wastes/cinematic/crossing_assets.py
-    & 'D:\SteamLibrary\steamapps\common\Blender\blender.exe' -b --factory-startup -t 8 --python-exit-code 1 --python wastes/cinematic/verify_crossing_wheels.py
-    & 'D:\SteamLibrary\steamapps\common\Blender\blender.exe' -b --factory-startup -t 8 --python-exit-code 1 --python wastes/cinematic/revision/build_crossing.py -- --preflight
-    pwsh -NoProfile -File wastes/cinematic/revision/render_crossing.ps1
-    pwsh -NoProfile -File wastes/cinematic/revision/review_crossing.ps1
+    python -B worlds/cinematic/crossing_assets.py
+    & $env:OPENNV_BLENDER -b --factory-startup -t 8 --python-exit-code 1 --python worlds/cinematic/verify_crossing_wheels.py
+    & $env:OPENNV_BLENDER -b --factory-startup -t 8 --python-exit-code 1 --python worlds/cinematic/revision/build_crossing.py -- --preflight
+    pwsh -NoProfile -File worlds/cinematic/revision/render_crossing.ps1
+    pwsh -NoProfile -File worlds/cinematic/revision/review_crossing.ps1
 
 Required local inputs: Blender 5.3, Python 3.11 + PyFFI, Pillow,
 NumPy, FFmpeg with libx264/freetype, the installed Uhmatt Drivable Cars 8b
@@ -33,7 +33,7 @@ seated Fallout outfit models connect the stages.
 ## Evidence
 
 The revision uses the same owned inputs and stages its outputs in
-`build/wastes-cinematic/revision`. The accepted first Crossing movie stays
+`local/worlds/work/cinematic/revision`. The accepted first Crossing movie stays
 in its original slot. The local rebuild writes
 `Shattered_America_Crossing_Revision.blend`.
 

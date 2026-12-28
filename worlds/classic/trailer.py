@@ -1,6 +1,6 @@
 """The T4WVR trailer: our own lettering and score around takes from the headset's right eye.
 
-python -m wastes.classic.trailer <folder of takes> <out.mp4> [--sheet]
+python -m worlds.classic.trailer <folder of takes> <out.mp4> [--sheet]
 
 Nothing in it is taken from the old games' films: the cards, the words and the music are made here.
 A take that is missing is named and the edit refused, so a gap never ships as a black hole.
@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from PIL import Image,ImageDraw,ImageFont
 import numpy as np
-from wastes.crosscountry.score import Mix,axis,env,TAU,tone
-from wastes.crosscountry.teaser import drumkit,pulse
+from worlds.crosscountry.score import Mix,axis,env,TAU,tone
+from worlds.crosscountry.teaser import drumkit,pulse
 
 FPS=24;W,H=1920,1080;FONT=Path('C:/Windows/Fonts')
 BONE,AMBER,RUST,INK=(238,226,200),(246,176,64),(178,62,30),(9,8,7)

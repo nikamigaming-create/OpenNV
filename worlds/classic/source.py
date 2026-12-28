@@ -2,7 +2,7 @@
 import json,math
 from functools import cached_property
 import numpy as np
-from .target import BUILT,EXPORT,ROOT
+from .target import BUILT,EXPORT
 # Never inside The Long Haul's own Data folder, which is what gets packaged.
 def output(campaign):return BUILT/campaign/'Data'
 M=70.            # game units in a metre

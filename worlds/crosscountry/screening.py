@@ -95,5 +95,5 @@ def report(stem,cuts,*,captions=False):
 
 if __name__=='__main__':
     from .premiere import edit
-    if len(sys.argv)!=1:raise SystemExit('Use python -m wastes.crosscountry.screening')
+    if len(sys.argv)!=1:raise SystemExit('Use python -m worlds.crosscountry.screening')
     report('Filthy-Casuals',edit(),captions=True)

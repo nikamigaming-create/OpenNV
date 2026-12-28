@@ -1,4 +1,4 @@
-# The Long Hauls campaign specification
+# The Long Haul campaign specification
 
 Revision 1 sets the road network, difficulty and economy for authoring. All eight regions are proposed new exterior worldspaces. The installed-plugin survey covers the Mojave candidates. Worldspace construction, Capital anchor selection and playtesting are pending.
 

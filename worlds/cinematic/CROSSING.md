@@ -8,10 +8,10 @@ claim that the New Vegas–Capital Wasteland route is implemented in the mod.
 
 From the canonical checkout on main:
 
-    python -B wastes/cinematic/crossing_assets.py
-    & 'D:\SteamLibrary\steamapps\common\Blender\blender.exe' -b --factory-startup -t 8 --python-exit-code 1 --python wastes/cinematic/verify_crossing_wheels.py
-    & 'D:\SteamLibrary\steamapps\common\Blender\blender.exe' -b --factory-startup -t 8 --python-exit-code 1 --python wastes/cinematic/build_crossing.py -- --preflight
-    pwsh -NoProfile -File wastes/cinematic/render_crossing.ps1
+    python -B worlds/cinematic/crossing_assets.py
+    & $env:OPENNV_BLENDER -b --factory-startup -t 8 --python-exit-code 1 --python worlds/cinematic/verify_crossing_wheels.py
+    & $env:OPENNV_BLENDER -b --factory-startup -t 8 --python-exit-code 1 --python worlds/cinematic/build_crossing.py -- --preflight
+    pwsh -NoProfile -File worlds/cinematic/render_crossing.ps1
 
 Required local inputs: Blender 5.3, Python 3.11 + PyFFI, Pillow,
 NumPy, FFmpeg with libx264/freetype, the installed Uhmatt Drivable Cars 8b
@@ -31,7 +31,7 @@ seated Fallout outfit models connect the stages.
 
 ## Evidence
 
-Private proof and preview images land in build/wastes-cinematic/qa.
+Private proof and preview images land in local/worlds/work/cinematic/qa.
 roadster_wheel_acceptance.json independently checks 193 Blender-evaluated
 samples with a metered straight pass at 60 fps. The different actual front
 and rear tires are measured from all native tread vertices, not inferred

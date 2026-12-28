@@ -1,8 +1,8 @@
 param([switch]$SkipFrames)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot\..\..").Path
-$b=Join-Path $root 'build\wastes-cinematic'
-$exe='D:\SteamLibrary\steamapps\common\Blender\blender.exe'
+$b=Join-Path $root 'local\worlds\work\cinematic'
+$exe=$env:OPENNV_BLENDER
 $ff=(Get-Command ffmpeg -ErrorAction Stop).Source
 New-Item -ItemType Directory -Path "$b\frames" -Force | Out-Null
 if (!$SkipFrames) {

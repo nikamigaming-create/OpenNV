@@ -1,7 +1,7 @@
 param([string]$Movie = '')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath "$PSScriptRoot\..\..\..").Path
-$b=Join-Path $root 'build\wastes-cinematic\revision'
+$b=Join-Path $root 'local\worlds\work\cinematic\revision'
 if(!$Movie) { $Movie=Join-Path $b 'Shattered_America_The_Crossing_Revision_1080p.mp4' }
 $Movie=(Resolve-Path -LiteralPath $Movie).Path
 $qa=Join-Path (Split-Path -Parent $Movie) 'qa'

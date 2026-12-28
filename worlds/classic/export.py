@@ -1,4 +1,4 @@
-"""Ask OpenNV for the land, the roadside places and the towns: python -m wastes.classic.export fallout-1
+"""Ask OpenNV for the land, the roadside places and the towns: python -m worlds.classic.export fallout-1
 
 OpenNV reads the old maps straight from the player's game and writes them down in a neutral form. That takes a while,
 so whatever is already there is kept, and a run that was stopped goes on where it was.

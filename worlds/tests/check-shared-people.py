@@ -5,12 +5,12 @@ Reads the plugin's own bytes. How a face looks in the game is for the simulator 
 import sys
 from collections import Counter
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 import numpy as np
-from wastes.crosscountry import records as R
-from wastes.classic import bulk,core,desk,standins
-from wastes.classic.build import payload
-from wastes.classic.target import sources
+from worlds.crosscountry import records as R
+from worlds.classic import bulk,core,desk,standins
+from worlds.classic.build import payload
+from worlds.classic.target import sources
 def main(campaign):
     esp,files=payload(campaign);raw=next(p for r,p in files.items() if r.name==esp).read_bytes();worn={};hair={};faults=[]
     for src in sources():

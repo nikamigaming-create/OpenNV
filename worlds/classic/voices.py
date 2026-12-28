@@ -1,4 +1,4 @@
-"""Give the people of the old towns their voices: python -m wastes.classic.voices fallout-1 [--people killian ...]
+"""Give the people of the old towns their voices: python -m worlds.classic.voices fallout-1 [--people killian ...]
 
 Whoever was recorded for the old game speaks with that recording, read from the player's own copy. Everybody else, who
 only ever had text, gets one of our own made voices. Both are made on this computer and stay on it. Without the voice
@@ -12,13 +12,14 @@ import numpy as np
 from . import core,owned
 from .archive import write
 from .build import output
-from .source import EXPORT,ROOT
+from .source import EXPORT
+from ..home import TOOLS
 
 FOLDER={0x2d:'MaleAdult01Default',0x2e:'FemaleAdult01Default'}
 # Quick stand-ins for the voices of the shared cast, until a line has been recorded in the studio: two blended, how much of the second, the pace.
 QUICK={'journey':('af_nicole','af_kore',.75,.97),'button':('af_heart','af_sky',.4,1.),'wrench':('am_puck','am_liam',.55,1.06),'silt':('am_liam','am_puck',.3,1.03),'relay':('bm_daniel','am_echo',.5,.92),
  'circuit':('af_alloy','af_river',.5,1.),'ash':('am_santa','am_onyx',.4,.9),'willow':('af_nova','af_alloy',.5,1.04)}
-RATE=24000;engine=cast=None;MODEL=ROOT/'build/waste-tools'
+RATE=24000;engine=cast=None;MODEL=TOOLS
 READ=.36     # seconds somebody needs for one word
 
 def start():

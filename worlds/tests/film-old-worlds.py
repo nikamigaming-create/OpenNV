@@ -1,7 +1,7 @@
 """Film a flight over each finished old world in the running flat game: high over the land, then down over its towns.
 
-    python tests/film-old-worlds.py new-vegas build/old-worlds D:/some/folder
-    python tests/film-old-worlds.py new-vegas build/old-worlds D:/some/folder --world FCF1
+    python worlds/tests/film-old-worlds.py new-vegas D:/Mods D:/some/folder
+    python worlds/tests/film-old-worlds.py new-vegas D:/Mods D:/some/folder --world FCF1
 
 One film for each world and no other files. The player is the camera: a script inside the game turns collision and the
 display off and moves the player along the curve every frame, by the clock, so a slow moment shows as a slow moment.

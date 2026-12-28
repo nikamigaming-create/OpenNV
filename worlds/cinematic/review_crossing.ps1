@@ -1,7 +1,7 @@
 param([string]$Movie = '')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath "$PSScriptRoot\..\..").Path
-$b=Join-Path $root 'build\wastes-cinematic'
+$b=Join-Path $root 'local\worlds\work\cinematic'
 if(!$Movie) { $Movie=Join-Path $b 'Shattered_America_The_Crossing_1080p.mp4' }
 $qa=Join-Path $b 'qa'
 $sheet=Join-Path $qa 'crossing_decoded_contact_sheet.jpg'

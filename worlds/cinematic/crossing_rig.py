@@ -7,7 +7,7 @@ from mathutils import Vector, Matrix
 import bpy
 
 ROOT = Path(__file__).resolve().parents[2]
-OUTPUT = ROOT / "build/wastes-cinematic"
+OUTPUT = ROOT / "local/worlds/work/cinematic"
 INPUT = OUTPUT / "crossing_inputs"
 U = .0142875  # Game world units to metres.
 ROADSTER_SOURCE = "5e18254addd710b15ce17f52d781730f3df04f701a6e185e7d1b52286c6b8d9a"

@@ -2,8 +2,9 @@
 import ctypes,functools,subprocess
 from pathlib import Path
 import numpy as np
-from .source import M,ROOT
-HERE=Path(__file__).with_suffix('.cpp');PACKED=Path(__file__).with_suffix('.dll');LIB=PACKED if PACKED.is_file() else ROOT/'build/classic/thin.dll'
+from .source import M
+from .target import CACHE
+HERE=Path(__file__).with_suffix('.cpp');PACKED=Path(__file__).with_suffix('.dll');LIB=PACKED if PACKED.is_file() else CACHE/'thin.dll'
 VSWHERE=r'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
 
 def compile():

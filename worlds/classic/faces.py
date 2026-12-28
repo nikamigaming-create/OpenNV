@@ -1,4 +1,4 @@
-"""Places from which people can really be seen, nothing in between: python -m wastes.classic.faces fallout-1 "Shady Sands" """
+"""Places from which people can really be seen, nothing in between: python -m worlds.classic.faces fallout-1 "Shady Sands" """
 import math,sys
 import numpy as np
 from collections import Counter

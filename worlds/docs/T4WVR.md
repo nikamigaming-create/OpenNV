@@ -6,28 +6,28 @@ add-ons, each built on the player's own computer from the player's own copy.
 A gate only opens when that world is installed. The worlds themselves need only
 New Vegas; their way into The Long Haul is an extra on top. Players use the
 [Old Worlds Builder](OLD-WORLDS.md). Nothing from Fallout 1 or 2 is
-in Git or in a package; `tools/package-ttr120-gameplay.py` refuses those files.
+in Git or in a package; `worlds/tools/package-old-worlds.py` refuses those files.
 
 ## Build
 
 ```powershell
-python -m wastes.crosscountry.build
+python -m worlds.crosscountry.build
 ```
 
 ```powershell
-python -m wastes.crosscountry.runtime
+python -m worlds.crosscountry.runtime
 ```
 
 ```powershell
-python -m wastes.classic.build fallout-1
+python -m worlds.classic.build fallout-1
 ```
 
 ```powershell
-python -m wastes.classic.check fallout-1
+python -m worlds.classic.check fallout-1
 ```
 
 ```powershell
-python -m wastes.classic.voices fallout-1
+python -m worlds.classic.voices fallout-1
 ```
 
 The first and last build commands also take `fallout-2`. `voices` is only for a
@@ -36,26 +36,26 @@ conversations or the town's scripts, this puts them into the finished world in
 seconds, then run `voices` again:
 
 ```powershell
-python -m wastes.classic.junktown
+python -m worlds.classic.junktown
 ```
 
 Both worlds at once, as finished Mod Organizer mods, the way a player builds them:
 
 ```powershell
-python -m wastes.classic.worlds --output "D:/Mods" --long-haul build/waste/Data
+python -m worlds.classic.worlds --output "D:/Mods" --long-haul local/worlds/built/the-long-haul/Data
 ```
 
 ```powershell
-python tools/package-old-worlds.py
+python worlds/tools/package-old-worlds.py
 ```
 
-The second command packs the builder for players into `outputs/Old-Worlds-Builder.zip`.
+The second command packs the builder for players into `local/worlds/outputs/Old-Worlds-Builder.zip`.
 It holds code only and refuses anything made from a game.
 
 For `build` alone, `--keep` reuses model files whose source did not change, and
 `--near` skips the distant land. Output goes to
-`build/worlds/fallout-N/Data`. The towns are read from an export made by
-OpenNV (`codex/classic-land-export`), which reads the owned game files.
+`local/worlds/built/fallout-N/Data`. The towns are read from an export made by
+OpenNV's `ClassicLandExport`, which reads the owned game files.
 
 ## One core, one extra
 
@@ -84,11 +84,11 @@ of the water, and the core puts New Vegas's own back.
 Test the finished mods in the flat games. Start this from a terminal of its own:
 
 ```powershell
-python tests/check-old-worlds-load.py new-vegas build/old-worlds
+python worlds/tests/check-old-worlds-load.py new-vegas D:/Mods
 ```
 
 ```powershell
-python tests/check-old-worlds-load.py ttw build/old-worlds
+python worlds/tests/check-old-worlds-load.py ttw D:/Mods
 ```
 
 Add `--long-haul` to the second one to test the extras too.
@@ -96,8 +96,8 @@ Add `--long-haul` to the second one to test the extras too.
 Each run starts the game twice: it walks into both worlds and lets the game save, then
 loads that save and goes through every gate. The plain game takes no load from a
 script, so the player dies in the second start and wakes up in the save.
-`tests/film-old-worlds.py` flies over both worlds and records it.
-`tests/check-one-profile.py` takes a copy of a real Mod Organizer profile, saves flat,
+`worlds/tests/film-old-worlds.py` flies over both worlds and records it.
+`worlds/tests/check-one-profile.py` takes a copy of a real Mod Organizer profile, saves flat,
 loads in the headset simulator, saves there, and loads flat again.
 
 ## Parts
@@ -108,10 +108,10 @@ loads in the headset simulator, saves there, and loads flat again.
 | `export.py` | Runs OpenNV's exporter for whatever is not exported yet |
 | `target.py`, `standins.py` | The core's masters, and what stands in for models and clothes of other games |
 | `gates.py`, `waste_link.py` | The core's gates, and the extra that joins a world to The Long Haul |
-| `wastes/classic/build.py`, `check.py` | Builds and checks one world |
+| `worlds/classic/build.py`, `check.py` | Builds and checks one world |
 | `town.py`, `people.py`, `faces.py`, `paths.py` | Towns, people, known faces, walk paths |
 | `wild.py`, `california.py`, `far.py` | Country between towns, the California road, the horizon |
-| `by_number.py`, `alive.py`, `wastes/options.py` | Scripts that find things by number, because the plain game forgets names; the check for xNVSE and JIP LN at the start; the page in the Mod Configuration Menu |
+| `by_number.py`, `alive.py`, `worlds/options.py` | Scripts that find things by number, because the plain game forgets names; the check for xNVSE and JIP LN at the start; the page in the Mod Configuration Menu |
 | `intcode.py`, `speech.py` | Read the old game's own scripts and turn conversations into topics, conditions and results |
 | `junktown.py` | Junktown's quest, shop, raid, law and companions |
 | `voices.py`, `archive.py` | The old recordings where there are any, our own made voices for everyone else, packed in one archive |
@@ -123,28 +123,28 @@ loads in the headset simulator, saves there, and loads flat again.
 
 Direction from 24 December 2026: there is one Fallout 1 world and one Fallout 2
 world, and both OpenNV and T4WVR load them. The shared part is the core. It
-lives in the OpenNV repository and nothing of it is copied here.
+belongs to OpenNV's runtime, and nothing of it is copied here.
 
 | Part | File in OpenNV | State |
 | --- | --- | --- |
 | Clothes for each kind of person | `runtime/config/classic-humanoids-v1.json` | Used by both |
-| Named people: face, hair, clothes, voice | `runtime/config/classic-cast-v1.json` | New, used here, not committed or read by OpenNV yet |
+| Named people: face, hair, clothes, voice | `runtime/config/classic-cast-v1.json` | Used here |
 | The 24 made voices | `art/voices` | Used by both |
-| Town pieces, land, country sites | `ClassicLandExport` | Used here, tool not committed yet |
+| Town pieces, land, country sites | `ClassicLandExport` | Used here |
 | Weapon models | `art/classic/weapons` | Still being made there; New Vegas guns here until then |
-| Ruined cities, farms, freeways, plants | None yet | Still `wild.py` and `growth.py` here |
+| Ruined cities, farms, freeways, plants | None yet | Still `wild.py` and `growth.py` |
 
-`wastes/classic/core.py` reads the core. `core.lock.json` pins the exact version,
-so a build does not change until `python -m wastes.classic.core --update` is run.
-`python -B tests/check-shared-people.py fallout-1` compares a finished world with
+`worlds/classic/core.py` reads the core. `core.lock.json` pins the exact version,
+so a build does not change until `python -m worlds.classic.core --update` is run.
+`python -B worlds/tests/check-shared-people.py fallout-1` compares a finished world with
 the core.
 
 Faces: `likeness.py` shapes New Vegas's own head to an original talking portrait,
 using the points in `portraits.py`. Seven people have one so far.
 
 Voices: original recordings are used wherever they exist. For everybody else,
-`python -m wastes.classic.studio fallout-1` records the line with OpenNV's voices,
-and `python -m wastes.classic.voices fallout-1` packs it. Lines without a studio
+`python -m worlds.classic.studio fallout-1` records the line with OpenNV's voices,
+and `python -m worlds.classic.voices fallout-1` packs it. Lines without a studio
 recording keep a quick stand-in with the same casting.
 
 ## Not there yet
@@ -194,7 +194,7 @@ files (`owned.py`) covers Fallout 1 and 2 only.
 
 ## What keeps The Long Haul on Tale of Two Wastelands
 
-Counted in `build/waste/Data/FCTheLongHaul.esp` on 27 December 2026. Nothing is changed yet.
+Counted in `FCTheLongHaul.esp` on 27 December 2026. Nothing is changed yet.
 
 - **Borrowed pieces:** 18 different ones, placed 250 times among 168,526 things, are
   Fallout 3's, Broken Steel's or Point Lookout's, and so is one weather sound. Each
@@ -282,11 +282,3 @@ made from scratch. **Original** plays the old films out of the player's own copy
 each game (`art\cuts\*.mve`), and is only offered when that game is installed. **Off**
 skips them. Nothing from the original films is ever shipped. Still open: how a film is
 shown in VR, and which scenes get one of ours first. So far only the opening film exists.
-
-### Sharing one PC
-
-OpenNV and this mod are worked on at the same time on one PC. Nobody reserves the
-graphics card. Each project runs one build and one heavy program at a time: one
-Fallout here, one Godot there. The test runner checks for free graphics memory
-before it starts the game (`python tools/room.py card`), because a crowded card
-can run this 32-bit game out of memory.

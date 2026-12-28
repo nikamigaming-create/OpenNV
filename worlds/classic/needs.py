@@ -1,4 +1,4 @@
-"""Is everything here that a build needs? python -m wastes.classic.needs
+"""Is everything here that a build needs? python -m worlds.classic.needs
 
 Says for every program and folder whether it was found and, where it was not, what to do about it. Nothing is
 downloaded, installed or changed.

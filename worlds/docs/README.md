@@ -2,7 +2,7 @@
 
 A proposed two-way road campaign for Fallout: New Vegas running Tale of Two Wastelands and TTR. A player can leave either wasteland in their car, explore whole regions, park overnight, and come back through a different gate.
 
-The first playable region is Sandy Valley. The West Pass gate outside Goodsprings and the Jean Freight gate lead to opposite ends of the same highway. Cistern Wells has a water plant and a vault intake. Sandy Valley Freight has a motor court, a lower commercial street and an elevated freeway crossing with approach ramps. The working plugin keeps the filename `The Long Hauls.esp` for save compatibility.
+The first playable region is Sandy Valley. The West Pass gate outside Goodsprings and the Jean Freight gate lead to opposite ends of the same highway. Cistern Wells has a water plant and a vault intake. Sandy Valley Freight has a motor court, a lower commercial street and an elevated freeway crossing with approach ramps. The working plugin keeps the filename `The Wastes.esp` for save compatibility.
 
 The paved loop passed the Roadster test in the simulator with manual registration of the gate callback. The same car, passenger and seven pieces of scrap reached Sandy Valley through West Pass, survived a restart from the freight save and returned to the Mojave through Jean. Both interior entrances and exits worked. Automatic callback registration still needs a fix before release. The map below shows the planned national route. Urban ruins, regional storms and the Capital landing are future regions.
 

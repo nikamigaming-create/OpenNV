@@ -17,5 +17,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-"%PY%" -m wastes.classic.worlds %*
+"%PY%" -m worlds.classic.worlds %*
 if errorlevel 1 pause

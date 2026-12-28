@@ -1,4 +1,4 @@
-"""The extra that joins a finished world to The Long Haul: python -m wastes.classic.waste_link fallout-1
+"""The extra that joins a finished world to The Long Haul: python -m worlds.classic.waste_link fallout-1
 
 Black Cable is a dead end in The Long Haul. With this extra the fence there has a way through, on foot or by car. The world
 itself does not change: this is one small plugin and one script beside it. Whoever has the plugin has Tale of Two

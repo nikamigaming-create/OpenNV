@@ -1,4 +1,4 @@
-"""The far land reaches every corner of a world: python tests/check-far-land.py
+"""The far land reaches every corner of a world: python worlds/tests/check-far-land.py
 
 The game lays it out from the south-west corner, as far as the third number of the settings says. When that number stops
 short, the rest of the world ends in the sky. Nothing is drawn here, so it needs no game and takes a moment.
@@ -8,10 +8,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT=Path(__file__).resolve().parents[1]
+ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-from wastes.classic import ground
-from wastes.crosscountry import horizon
+from worlds.classic import ground
+from worlds.crosscountry import horizon
 
 ROAD=((4,24,12),(8,32,16),(16,32,32))
 

@@ -1,6 +1,6 @@
 """One Mod Organizer profile, flat and in VR, with the same saves both ways.
 
-    python tests/check-one-profile.py OpenNV
+    python worlds/tests/check-one-profile.py OpenNV
 
 Works on a copy of that profile with a save folder of its own. The game starts three times:
 flat, where it saves in the Mojave, on the road and in both old worlds; with the VR mod in the headset simulator, where
@@ -18,10 +18,10 @@ import sys
 import time
 from pathlib import Path
 import flat_game as flat
-from flat_game import HERE,HOME,REAL,REPORT,ROOT
+from flat_game import HERE,HOME,REAL,REPORT,home
 import usvfs_launch
-from wastes.classic import by_number
-from wastes.names import ROAD_PLUGIN
+from worlds.classic import by_number
+from worlds.names import ROAD_PLUGIN
 
 VR='TTWVR 1.3.1'
 ROADS=(('Road','FCWR1',''),('South','FCF1','FCFallout1.esp'),('New','FCF2','FCFallout2.esp'))
@@ -118,7 +118,7 @@ def compare(before,after,step):
 def main():
     a=argparse.ArgumentParser(description=__doc__.splitlines()[0]);a.add_argument('profile');a.add_argument('--road',default=ROAD_PLUGIN,help='the plugin of the cross-country land');a.add_argument('--minutes',type=float,default=5);a.add_argument('--without-headset-parts',action='store_true',help='leave our VR programs out of the flat starts');a.add_argument('--keep',action='store_true');a=a.parse_args()
     documents=usvfs_launch.my_documents_falloutnv();held={n:(documents/n).read_bytes() for n in KEPT if (documents/n).is_file()};there={p.name for p in documents.iterdir()}
-    session=HOME/'simulator';simulator=dict(XR_RUNTIME_JSON=str(ROOT/'xrsim/runtime.json'),BVR_XRSIM_DIR=str(session),SEATED_TEST_DIR=str(session),XR_API_LAYER_PATH='',XR_ENABLE_API_LAYERS='',FC_XRSIM_DELIVERY='2')
+    session=HOME/'simulator';simulator=dict(XR_RUNTIME_JSON=str(home.place('vr_simulator')),BVR_XRSIM_DIR=str(session),SEATED_TEST_DIR=str(session),XR_API_LAYER_PATH='',XR_ENABLE_API_LAYERS='',FC_XRSIM_DELIVERY='2')
     runs=(('flat',False,{}),('VR',True,simulator),('flat again',False,{}));seen=[];faults=[]
     try:
         profile,rows=copied(a.profile);session.mkdir();shots=HOME/'shots';shots.mkdir();shelf=flat.Shelf(profile/'saves')

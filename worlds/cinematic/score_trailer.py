@@ -2,7 +2,7 @@
 import math,wave
 from pathlib import Path
 import numpy as np
-out=Path(__file__).resolve().parents[2]/'build/wastes-cinematic/score.wav'
+out=Path(__file__).resolve().parents[2]/'local/worlds/work/cinematic/score.wav'
 sr=48000;duration=16.0
 t=np.arange(int(sr*duration))/sr
 r=np.random.default_rng(198412)

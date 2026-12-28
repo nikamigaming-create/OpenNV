@@ -1,10 +1,14 @@
 """Report floor/road sockets from owned geometry, without exporting any meshes."""
-import json, sys
+import io, json, sys, time
 from functools import lru_cache
 import numpy as np
-from .records import ROOT, WORK, MO, GAME
-sys.path.insert(0,str(ROOT/'pool-vr'))
-from equipment_assets import BSA, read_nif, N
+time.clock=time.perf_counter          # PyFFI still asks for it, Python no longer has it
+from pyffi.formats.nif import NifFormat as N
+from ..cinematic.crossing_assets import BSA, norm
+from .records import WORK, MO, GAME
+
+def read_nif(raw):
+    data=N.Data();data.read(io.BytesIO(raw));return data
 
 @lru_cache
 def palette():
@@ -22,7 +26,7 @@ def archives():
 def geometry(i):
     tag,editor,model,*_=palette()[i]
     name='meshes\\'+model.replace('/','\\').lower()
-    source=next((a for a in archives() if name in a.entries),None)
+    source=next((a for a in archives() if norm(name) in a.index),None)
     if not source:raise KeyError((editor,name))
     data=read_nif(source.read(name))
     chunks=[]

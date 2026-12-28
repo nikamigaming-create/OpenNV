@@ -9,16 +9,16 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from wastes.names import MAKER, ROAD, ROAD_PLUGIN
-from wastes.plugin_records import records, fields, body
+from .. import home
+from worlds.names import MAKER, ROAD, ROAD_PLUGIN
+from worlds.plugin_records import records, fields, body
 
-ROOT = Path(__file__).resolve().parents[2]
-DATA = Path(os.environ.get('FC_ROAD_BUILD') or ROOT / 'build/waste/Data')       # build elsewhere first while somebody plays this one
-OUT = ROOT / 'outputs'
-WORK = ROOT / 'work/waste-qa'
-MO = Path('D:/TTWVR/Filthy Flashlight')
+DATA = Path(os.environ.get('FC_ROAD_BUILD') or home.BUILT / 'the-long-haul/Data')       # build elsewhere first while somebody plays this one
+OUT = home.OUT
+WORK = home.WORK / 'the-long-haul'
+MO = home.place('organizer')
 PROFILE = 'FC Private Playtest'
-GAME = Path('D:/SteamLibrary/steamapps/common/Fallout New Vegas/Data')
+GAME = home.new_vegas() / 'Data'
 ESP = ROAD_PLUGIN
 MASTERS = ('FalloutNV.esm','DeadMoney.esm','HonestHearts.esm','OldWorldBlues.esm',
            'LonesomeRoad.esm','GunRunnersArsenal.esm','Fallout3.esm','Anchorage.esm',

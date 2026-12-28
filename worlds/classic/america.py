@@ -1,7 +1,7 @@
 """Four wastelands on one map of America, on an old green tube. Drawn here from scratch.
 
-python -m wastes.classic.america map.png            the finished map
-python -m wastes.classic.america map.mp4 [seconds]  the road drawing itself, for the trailer
+python -m worlds.classic.america map.png            the finished map
+python -m worlds.classic.america map.mp4 [seconds]  the road drawing itself, for the trailer
 
 The coast, the borders and the rivers are our own hand-set points on a conic projection. The two
 Californian panels are the towns and roads of the built worlds, at the places the player walks to.

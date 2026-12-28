@@ -1,4 +1,4 @@
-"""Build one optional world from the player's own games: python -m wastes.classic.build fallout-1 [towns...]"""
+"""Build one optional world from the player's own games: python -m worlds.classic.build fallout-1 [towns...]"""
 import argparse,json,math,re,time
 import numpy as np
 from pathlib import Path

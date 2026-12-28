@@ -1,12 +1,12 @@
-"""Every record of somebody else's plugin that ours changes: python tools/list-base-changes.py <our plugin>...
+"""Every record of somebody else's plugin that ours changes: python worlds/tools/list-base-changes.py <our plugin>...
 
 A record of the game that two mods change belongs to whichever is loaded last, so the shorter this list, the better.
 """
 import sys
 from collections import Counter,defaultdict
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from wastes.crosscountry import records as R
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+from worlds.crosscountry import records as R
 
 def places():
     """Where each master lies: in the game, or in the mods of Tale of Two Wastelands."""

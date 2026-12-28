@@ -1,4 +1,4 @@
-"""The player's builder keeps its promises: python tests/check-old-worlds-tool.py
+"""The player's builder keeps its promises: python worlds/tests/check-old-worlds-tool.py
 
 Never writes into a game, never replaces a folder it did not make, and is packed without anything made from a game.
 Uses small made-up folders, so it needs no game and takes a second.
@@ -12,9 +12,9 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-ROOT=Path(__file__).resolve().parents[1]
+ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-from wastes.classic import worlds
+from worlds.classic import worlds
 
 def game_folders(room):
     """A game, a folder inside it and anything in Steam are refused. An ordinary folder is not."""
@@ -42,8 +42,8 @@ def finished_mod(room):
 
 def packed():
     """Code and our own models only, and no path of this PC."""
-    files=runpy.run_path(str(ROOT/'tools/package-old-worlds.py'))['contents']()
-    assert {'Build Old Worlds.cmd','README.md','requirements.txt','wastes/classic/worlds.py','wastes/classic/thin.dll'}<=set(files)
+    files=runpy.run_path(str(ROOT/'worlds/tools/package-old-worlds.py'))['contents']()
+    assert {'Build Old Worlds.cmd','README.md','requirements.txt','worlds/classic/worlds.py','worlds/classic/thin.dll'}<=set(files)
     kinds={Path(n).suffix for n in files};assert not kinds&{'.esp','.esm','.bsa','.nif','.dds','.wav','.ogg','.lip','.frm','.msg','.acm','.dat'},kinds
     said=[n for n,data in files.items() if re.search(rb'(?i)c:.users.[a-z]',data)];assert not said,said
     assert b'"Shape"' not in files['core/runtime/config/classic-cast-v1.json']

@@ -2,12 +2,13 @@
 from collections import Counter
 import json, math, mmap, struct, re
 from pathlib import Path
-from wastes.plugin_records import records, fields, body
+from worlds import home
+from worlds.plugin_records import records, fields, body
 
 def splitfid(raw, names):
     return names[raw>>24].lower(),raw&0xffffff
-mo2=Path(r'D:\TTWVR\Filthy Flashlight')
-gamedata=Path(r'D:\SteamLibrary\steamapps\common\Fallout New Vegas\Data')
+mo2=home.place('organizer')
+gamedata=home.new_vegas()/'Data'
 profile=mo2/'profiles/FC Private Playtest'
 target='fallout3.esm',0x07ea1f
 entry={'Springvale':(-7217.642,-13202.84),'Fairfax Ruins':(-14996.86,-48794.94)}

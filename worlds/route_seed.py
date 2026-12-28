@@ -5,7 +5,7 @@ No form records, game locations, or current saves are touched by this tool.
 from pathlib import Path
 import argparse,csv,hashlib,json
 
-DOC=Path(__file__).resolve().parents[1]/'docs/wastes'
+DOC=Path(__file__).resolve().parent/'docs'
 REGIONS=tuple(f'R{i}' for i in range(1,9))
 VERSION='shattered-america-road-seed/v1'
 POOLS=('service','garage','electrical','pantry','garage','electrical','clinic','service')

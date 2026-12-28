@@ -1,4 +1,4 @@
-"""Open ground at the edge of a town where a fight can happen: python -m wastes.classic.arena fallout-2 Klamath
+"""Open ground at the edge of a town where a fight can happen: python -m worlds.classic.arena fallout-2 Klamath
 
 Prints x, y and heading for the game, best first. The strip ahead is walkable, under open sky, away from townspeople,
 and has a building or two behind it.

@@ -2,7 +2,7 @@
 from pathlib import Path
 import math, sys, bpy, json
 root=Path(__file__).resolve().parents[2]
-base=root/'build/wastes-art'
+base=root/'local/worlds/work/art'
 source=base/'Sandy_Valley_Freight_Sign.blend'
 out=base/'Data/meshes/shatteredamerica/freight_lane_sign.nif'
 out.parent.mkdir(parents=True,exist_ok=True)

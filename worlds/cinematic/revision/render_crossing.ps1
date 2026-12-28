@@ -4,14 +4,14 @@ param(
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath "$PSScriptRoot\..\..\..").Path
-$b=if($BuildDirectory) { $BuildDirectory } else { Join-Path $root 'build\wastes-cinematic\revision' }
+$b=if($BuildDirectory) { $BuildDirectory } else { Join-Path $root 'local\worlds\work\cinematic\revision' }
 $qa=Join-Path $b 'qa'
 $frames=Join-Path $b 'crossing_frames'
 $partial=Join-Path $b 'Shattered_America_Crossing_Revision.partial.mp4'
 $out=Join-Path $b 'Shattered_America_The_Crossing_Revision_1080p.mp4'
 $tone=Join-Path $b 'crossing_score.wav'
 $blend=Join-Path $b 'Shattered_America_Crossing_Revision.blend'
-$exe='D:\SteamLibrary\steamapps\common\Blender\blender.exe'
+$exe=$env:OPENNV_BLENDER
 $len=762
 New-Item -ItemType Directory -Path $frames,$qa -Force | Out-Null
 $ownsFrames=$false

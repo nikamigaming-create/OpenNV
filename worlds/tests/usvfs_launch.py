@@ -98,16 +98,6 @@ def active_mods(profile_dir: Path):
     """Return enabled mod names in lowest-to-highest priority order (reverse of modlist.txt)."""
     lines = (profile_dir / 'modlist.txt').read_text(encoding='utf-8-sig').splitlines()
     mods = [line[1:].strip() for line in lines if line.startswith('+')]
-    if os.environ.get('FC_TTR_VERSION')=='1.3' and profile_dir.name=='FC Private Playtest':
-        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-        import ttr_release
-        # Only substitute the mounted host for the isolated fixture. The
-        # on-disk MO2 selection and all headset profiles stay unchanged.
-        if (os.environ.get('FC_QA_PRIVATE_VFS')!='1' or
-            not (profile_dir/'.fc-private-fixture').is_file() or
-            mods.count('TTWVR 1.2')!=1 or any(p[0] in mods for p in ttr_release.PATCHES.values())):
-            raise RuntimeError('Unexpected QA host selection')
-        mods[mods.index('TTWVR 1.2')]=ttr_release.HOST
     mods.reverse()
     return mods
 

@@ -1,4 +1,4 @@
-"""Read a finished add-on back: python -m wastes.classic.check fallout-1"""
+"""Read a finished add-on back: python -m worlds.classic.check fallout-1"""
 import re
 import sys
 from collections import Counter,defaultdict

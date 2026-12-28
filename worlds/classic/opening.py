@@ -1,7 +1,7 @@
 """The opening: a camera follows the Long Haul across a clockwork America while scrap cities crank up out of it and fall apart.
 
 Runs inside Blender, on nothing but shapes made here:
-  blender -b --factory-startup -P wastes/classic/opening.py -- map.json <folder for frames> <first> <last> [width]
+  blender -b --factory-startup -P worlds/classic/opening.py -- map.json <folder for frames> <first> <last> [width]
 ``map.json`` is written by opening_film.py, which also makes the sound and puts the film together.
 """
 import json,math,random,sys

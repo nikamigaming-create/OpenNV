@@ -1,4 +1,4 @@
-"""The skin of every face, made on the player's PC: python -m wastes.classic.skin fallout-1
+"""The skin of every face, made on the player's PC: python -m worlds.classic.skin fallout-1
 
 The later games never colour a face while they run. They look for a small picture beside each plugin that says how one
 person's skin differs from the plain head, and without it everybody is smooth and young. Here it is made for all of ours

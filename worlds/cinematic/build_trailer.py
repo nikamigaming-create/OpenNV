@@ -5,7 +5,7 @@ import bpy
 from mathutils import Vector
 
 root=Path(__file__).resolve().parents[2]
-out=root/'build/wastes-cinematic'
+out=root/'local/worlds/work/cinematic'
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)

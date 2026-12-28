@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import cv2
 import numpy as np
-from .records import ROOT,WORK,OUT
+from .records import WORK,OUT
 from .score import HZ,TAU,axis,env,ramp,excite,rms,level,tone,Mix
 
 BIN=WORK/'shots'

@@ -1,4 +1,4 @@
-"""Good places to stand in a town: clear ground ahead, plenty to look at. python -m wastes.classic.views fallout-1"""
+"""Good places to stand in a town: clear ground ahead, plenty to look at. python -m worlds.classic.views fallout-1"""
 import json,math,sys
 import numpy as np
 from .source import Land,Export,EXPORT,M,TURN

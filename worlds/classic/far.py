@@ -5,9 +5,10 @@ from collections import defaultdict
 from pathlib import Path
 import numpy as np
 from PIL import Image
+from .. import nif_shapes as shapes_in
 from ..crosscountry import distance,horizon
 from . import standins
-from .source import M,ROOT
+from .source import M
 from .target import CACHE,archives
 from .thin import thin
 CELL=4096;KEEP=CACHE/'far.pickle'
@@ -64,8 +65,8 @@ def lean(shape):
 
 def open_one(job):
     """One model's visible solid shapes: points, normals, triangles, picture, wear."""
-    n,d=job;sys.path.insert(0,str(ROOT/'tools/object-gallery'));import convert
-    try:return n,[(s['v'],s['n'] if s['n'] is not None else np.tile([0,0,1.],(len(s['v']),1)),s['t'].astype('i4'),convert.norm(s['mat']['tex'][0]) if s['mat']['tex'] else '',np.clip(s['col'][:,:3].mean(0),.25,1) if s['col'] is not None else np.ones(3)) for s in convert.read(Raw(d)) if not s['hidden'] and not s['mat']['blend']]
+    n,d=job
+    try:return n,[(s['v'],s['n'] if s['n'] is not None else np.tile([0,0,1.],(len(s['v']),1)),s['t'].astype('i4'),shapes_in.norm(s['mat']['tex'][0]) if s['mat']['tex'] else '',np.clip(s['col'][:,:3].mean(0),.25,1) if s['col'] is not None else np.ones(3)) for s in shapes_in.read(Raw(d)) if not s['hidden'] and not s['mat']['blend']]
     except Exception as e:print('  no distant shape for',n,type(e).__name__,str(e)[:80]);return n,[]
 
 def stock(names,workers=5):
@@ -73,11 +74,10 @@ def stock(names,workers=5):
     names=[n for n in sorted(set(names))];keep=pickle.loads(KEEP.read_bytes()) if KEEP.is_file() else {};want=[n for n in names if n not in keep]
     if want:
         from concurrent.futures import ProcessPoolExecutor
-        sys.path.insert(0,str(ROOT/'tools/object-gallery'));import convert
-        key=lambda n:'meshes\\'+standins.model(n).replace('/','\\')+'.nif';raw=convert.archives({key(n) for n in want},archives());KEEP.parent.mkdir(parents=True,exist_ok=True)
+        key=lambda n:'meshes\\'+standins.model(n).replace('/','\\')+'.nif';raw=shapes_in.archives({key(n) for n in want},archives());KEEP.parent.mkdir(parents=True,exist_ok=True)
         with ProcessPoolExecutor(workers) as pool:shapes=dict(pool.map(open_one,[(n,raw[key(n)]) for n in want if key(n) in raw]))
         for f in KEEP.parent.glob('one-*.nif'):f.unlink()
-        files={s[3] for r in shapes.values() for s in r if s[3]};pictures=convert.archives(files,archives());tone={f:mean(pictures[f]) for f in files if f in pictures}
+        files={s[3] for r in shapes.values() for s in r if s[3]};pictures=shapes_in.archives(files,archives());tone={f:mean(pictures[f]) for f in files if f in pictures}
         for n in want:keep[n]=small([(v,m,t,tuple(np.array(tone.get(f,(.42,.4,.36)))*c)) for v,m,t,f,c in shapes.get(n,())])
         KEEP.write_bytes(pickle.dumps(keep,5))
     return {n:gutted(n,keep[n]) if '/bgbld' in n and keep.get(n) else lean(keep.get(n)) for n in names}

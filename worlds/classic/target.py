@@ -5,15 +5,15 @@ add-ons, and Tale of Two Wastelands holds those same four files. Whatever needs 
 (``waste_link``), so that nothing here ever asks for Fallout 3, Tale of Two Wastelands or The Long Haul.
 
 Every folder can be named by an environment variable, because the worker processes start afresh and must agree with
-the process that started them. Without any, this checkout's own folders are used.
+the process that started them. Without any, the folders of ``worlds.home`` are used.
 """
 import json
 import os
 from functools import lru_cache
 from pathlib import Path
+from .. import home
 from ..crosscountry import records as R
 
-ROOT=Path(__file__).resolve().parents[2]
 GREETING=0xc8
 BASE='FalloutNV.esm'
 ADDONS={'HonestHearts.esm':'Honest Hearts','OldWorldBlues.esm':'Old World Blues','LonesomeRoad.esm':'Lonesome Road'}
@@ -22,17 +22,14 @@ OWN=len(MASTERS)<<24                                # what the form number of a 
 ARCHIVES=('Fallout - Meshes.bsa','Fallout - Textures.bsa','Fallout - Textures2.bsa')
 
 def named(variable,default):
-    """A folder from the environment, or this checkout's own."""
+    """A folder from the environment, or our own."""
     said=os.environ.get(variable)
     return Path(said) if said else default
 
 GAME=named('FC_NEW_VEGAS',R.GAME.parent)
 DATA=GAME/'Data'
-# A player's own workroom holds everything the tool makes on the way. This checkout keeps its older places.
-ROOM=named('FC_WORKROOM',None)
-EXPORT=ROOM/'exports' if ROOM else ROOT/'work/worlds'
-BUILT=ROOM/'built' if ROOM else ROOT/'build/worlds'
-CACHE=ROOM/'cache' if ROOM else ROOT/'build/classic'
+ROOM=named('FC_WORKROOM',home.HOME)                  # a player's own workroom holds everything the tool makes on the way
+EXPORT,BUILT,CACHE=ROOM/'exports',ROOM/'built',ROOM/'cache'
 
 def notes(campaign):
     """What a build remembers about itself, beside the export it read."""

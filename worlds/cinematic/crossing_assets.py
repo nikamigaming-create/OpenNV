@@ -2,16 +2,19 @@
 from __future__ import annotations
 import argparse, hashlib, io, json, struct, time, zlib
 from pathlib import Path, PureWindowsPath
+if not __package__:
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from worlds import home
 
-ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MODS = Path(r"D:\TTWVR\MO2\mods")
+DEFAULT_MODS = home.place("organizer") / "mods"
 TTW = "Tale of Two Wastelands 3.4"
 CAR_INSTALL = "Uhmatt Drivable Cars 8b"
 ROADSTER = r"Meshes\Creatures\MkTRoadster\Roadster.nif"
 EXPECTED_CAR = "5e18254addd710b15ce17f52d781730f3df04f701a6e185e7d1b52286c6b8d9a"
 ARCHIVES = ("Fallout", "Fallout3", "TaleOfTwoWastelands")
 ARCH_TYPES = ("Meshes", "Main", "Textures", "Textures2")
-OUTPUT = ROOT / "build/wastes-cinematic/crossing_inputs"
+OUTPUT = home.WORK / "cinematic/crossing_inputs"
 
 
 def norm(path):

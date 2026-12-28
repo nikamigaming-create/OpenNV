@@ -1,12 +1,13 @@
 """The compiled script that asks for xNVSE and JIP LN NVSE, held against New Vegas's own compiled scripts."""
 import sys
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from wastes.classic import alive as A
-from wastes.crosscountry import records as R
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+from worlds import home
+from worlds.classic import alive as A
+from worlds.crosscountry import records as R
 
 VERONICA=0x1673db        # a timer with an if, an else and a message: every kind of line that ours has
-GAME=Path('D:/SteamLibrary/steamapps/common/Fallout New Vegas/Data/FalloutNV.esm')
+GAME=home.new_vegas()/'Data/FalloutNV.esm'
 
 def compiled(form):
     raw=GAME.read_bytes()

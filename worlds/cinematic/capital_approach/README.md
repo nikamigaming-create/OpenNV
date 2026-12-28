@@ -30,19 +30,19 @@ all 243 frames and checks both asphalt and shoulder mesh hashes.
 ## Build and inspect
 
 Run from the feature worktree root on DAD4070 with the installed Blender and
-the existing `build/wastes-cinematic/crossing_inputs` from the Crossing build.
+the existing `local/worlds/work/cinematic/crossing_inputs` from the Crossing build.
 
 ```powershell
-$blender = 'D:\SteamLibrary\steamapps\common\Blender\blender.exe'
-$env:WASTES_CINEMATIC_INPUTS = (Resolve-Path 'build/wastes-cinematic/crossing_inputs').Path
+$blender = $env:OPENNV_BLENDER
+$env:WASTES_CINEMATIC_INPUTS = (Resolve-Path 'local/worlds/work/cinematic/crossing_inputs').Path
 $env:WASTES_CINEMATIC_OUTPUT = Join-Path $PWD 'work/west-pass-scene-qa/blender-baseline'
-& $blender -b --factory-startup -t 8 --python-exit-code 1 --python wastes/cinematic/revision/build_crossing.py
+& $blender -b --factory-startup -t 8 --python-exit-code 1 --python worlds/cinematic/revision/build_crossing.py
 $baseline = Join-Path $env:WASTES_CINEMATIC_OUTPUT 'Shattered_America_Crossing_Revision.blend'
 
-$env:WASTES_CINEMATIC_OUTPUT = Join-Path $PWD 'build/wastes-cinematic/capital-approach'
-& $blender -b --factory-startup -t 8 --python-exit-code 1 --python wastes/cinematic/capital_approach/build_capital_approach.py
+$env:WASTES_CINEMATIC_OUTPUT = Join-Path $PWD 'local/worlds/work/cinematic/capital-approach'
+& $blender -b --factory-startup -t 8 --python-exit-code 1 --python worlds/cinematic/capital_approach/build_capital_approach.py
 $variant = Join-Path $env:WASTES_CINEMATIC_OUTPUT 'Shattered_America_Crossing_Revision.blend'
-& $blender -b -t 8 --python-exit-code 1 --python wastes/cinematic/capital_approach/verify_capital_approach.py -- $baseline $variant "$env:WASTES_CINEMATIC_OUTPUT/qa" --close-stills
+& $blender -b -t 8 --python-exit-code 1 --python worlds/cinematic/capital_approach/verify_capital_approach.py -- $baseline $variant "$env:WASTES_CINEMATIC_OUTPUT/qa" --close-stills
 
 & $blender -b "$variant" -t 8 --python-expr "import bpy; bpy.context.scene.eevee.taa_render_samples=22" -o "$PWD/work/west-pass-scene-qa/render/f_" -s 520 -e 762 -a
 ```

@@ -1,16 +1,17 @@
-"""The one shared description of the Fallout 1 and 2 people, which OpenNV and this mod both read.
+"""The one shared description of the Fallout 1 and 2 people, which OpenNV and the New Vegas worlds both read.
 
-It lives in OpenNV: clothes by picture (classic-humanoids-v1.json), named people (classic-cast-v1.json) and the voices
-(art/voices). ``core.lock.json`` holds the exact version this mod was last built from, so nothing here moves until
-somebody moves it on purpose: python -m wastes.classic.core --update
+Clothes by picture (classic-humanoids-v1.json), named people (classic-cast-v1.json) and the voices (art/voices) belong to
+OpenNV's runtime, which goes on changing them. ``core.lock.json`` holds the exact version the worlds were last built from,
+so nothing here moves until somebody moves it on purpose: python -m worlds.classic.core --update
 
 A packed copy of the builder brings its own version along, so a player needs neither Git nor OpenNV's history for it.
 """
 import argparse,hashlib,json,os,subprocess
 from functools import lru_cache
 from pathlib import Path
-PACKED=Path(__file__).resolve().parents[2]/'core'
-HOME=Path(os.getenv('OPENNV_HOME','D:/code/OpenNV'));BRANCHES=('codex/opennv-unified','codex/classic-land-export')
+from ..home import ROOT
+PACKED=ROOT/'core'
+HOME=Path(os.getenv('OPENNV_HOME',ROOT))
 FILES={'clothes':'runtime/config/classic-humanoids-v1.json','cast':'runtime/config/classic-cast-v1.json','voices':'art/voices/cast.json'}
 ASSETS={'gizmo_desk':'runtime/assets/classic/props/gizmo_desk.glb'}
 LOCK=Path(__file__).with_name('core.lock.json')
@@ -19,17 +20,9 @@ def files(root):return lambda path:(root/path).read_bytes() if (root/path).is_fi
 def tidy(b):return b.replace(b'\r\n',b'\n').removeprefix(b'\xef\xbb\xbf')
 def mark(b):return hashlib.sha256(tidy(b)).hexdigest()
 def shelves():
-    """The builder's own copy first, then the newest committed one, then one that waits in a working folder."""
+    """The builder's own copy first, then OpenNV as it is now."""
     if PACKED.is_dir():yield 'the builder itself',files(PACKED)
-    if not (HOME/'.git').exists():
-        yield str(HOME),files(HOME);return
-    for b in BRANCHES:
-        yield b,lambda path,b=b:(lambda r:r.stdout if r.returncode==0 else None)(git('show',f'{b}:{path}'))
-    rows=git('worktree','list','--porcelain').stdout.decode().split('\n\n')
-    for row in rows:
-        said=dict(l.split(' ',1) for l in row.splitlines() if ' ' in l)
-        if said.get('branch','').removeprefix('refs/heads/') in BRANCHES:
-            root=Path(said['worktree']);yield 'uncommitted in '+root.name,files(root)
+    yield str(HOME),files(HOME)
 def older(path):
     """The locked version may have been moved on since: it is still in the history."""
     if (HOME/'.git').exists():
@@ -44,7 +37,7 @@ def read(name):
         if want in (None,mark(raw)):return json.loads(tidy(raw))
     for raw in older(FILES[name]):
         if mark(raw)==want:return json.loads(tidy(raw))
-    raise SystemExit(f'The shared {FILES[name]} has changed or is missing (looked at: {", ".join(seen) or "nothing"}). Run: python -m wastes.classic.core --update')
+    raise SystemExit(f'The shared {FILES[name]} has changed or is missing (looked at: {", ".join(seen) or "nothing"}). Run: python -m worlds.classic.core --update')
 @lru_cache(None)
 def asset(name):
     """A model out of the shared core, in the locked version."""
@@ -54,7 +47,7 @@ def asset(name):
         if raw is not None and want in (None,hashlib.sha256(raw).hexdigest()):return raw
     for raw in older(path):
         if hashlib.sha256(raw).hexdigest()==want:return raw
-    raise SystemExit(f'The shared {path} has changed or is missing. Run: python -m wastes.classic.core --update')
+    raise SystemExit(f'The shared {path} has changed or is missing. Run: python -m worlds.classic.core --update')
 def clothes():
     data=read('clothes');assert data['Schema']=='opennv-classic-humanoids/v1';return {a:b for b in data['Bindings'] for a in b['ArtBases']}
 @lru_cache(None)

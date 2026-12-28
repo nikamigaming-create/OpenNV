@@ -1,4 +1,4 @@
-"""Checks every walking path: python -m wastes.classic.walks fallout-1"""
+"""Checks every walking path: python -m worlds.classic.walks fallout-1"""
 import sys,collections
 import numpy as np
 from ..crosscountry.records import records,fields,body,U,ui

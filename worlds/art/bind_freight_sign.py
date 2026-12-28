@@ -5,7 +5,7 @@ from PIL import Image
 time.clock=time.perf_counter
 from pyffi.formats.nif import NifFormat as N
 root=Path(__file__).resolve().parents[2]
-base=root/'build/wastes-art'
+base=root/'local/worlds/work/art'
 p=base/'Data/meshes/shatteredamerica/freight_lane_sign.nif'
 td=base/'Data/textures/shatteredamerica'
 Image.new('RGB',(64,64),(82,74,61)).save(td/'freight_metal.dds',pixel_format='DXT1')

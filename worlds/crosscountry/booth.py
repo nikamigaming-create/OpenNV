@@ -14,14 +14,14 @@ import hashlib
 import random
 import re
 
-from .records import ROOT,WORK
+from .. import home
+from .records import WORK
 from .stories import REGIONS,JOBS
 
-DEFAULT=Path.home()/'voice-studio'
-STUDIO=Path(os.getenv('OPENNV_VOICE_STUDIO',str(DEFAULT)))
-CAST=Path(os.getenv('OPENNV_VOICE_CAST','D:/code/OpenNV/art/voices'))
+STUDIO=home.place('voice_studio')
+CAST=Path(os.getenv('OPENNV_VOICE_CAST',home.ROOT/'art/voices'))
 OUT=WORK/'booth'
-STAGE=ROOT/'build/waste-tools/booth'
+STAGE=home.TOOLS/'booth'
 VOX='7936080b41163874f38610f46f438e2c0757f9fd'
 DESIGN='5ecdb67327fd37bb2e042aab12ff7391903235d3'
 

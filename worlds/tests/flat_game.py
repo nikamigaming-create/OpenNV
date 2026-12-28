@@ -15,16 +15,17 @@ import time
 from ctypes import wintypes as w
 from dataclasses import dataclass
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1]
-sys.path[:0]=[str(ROOT),str(ROOT/'tests')]
-from wastes.classic import worlds as builder
-from wastes.crosscountry import records as R
+ROOT=Path(__file__).resolve().parents[2]
+sys.path[:0]=[str(ROOT),str(ROOT/'worlds/tests')]
+from worlds import home
+from worlds.classic import worlds as builder
+from worlds.crosscountry import records as R
 
-REAL=Path('D:/TTWVR/Filthy Flashlight')
-GAME=Path('D:/SteamLibrary/steamapps/common/Fallout New Vegas')
+REAL=home.place('organizer')
+GAME=home.new_vegas()
 QA=REAL/'profiles/FC Private Playtest'
-HOME=ROOT/'work/flat-game'
-STEAM='C:/Program Files (x86)/Steam'      # without it on the PATH the game hands itself back to Steam
+HOME=home.WORK/'flat-game'
+STEAM=str(home.place('steam'))      # without it on the PATH the game hands itself back to Steam
 PLAIN=('JIP LN Settings','JIP LN NVSE')  # all that the worlds ask for
 FIXES=('Stewie Settings','Stewie Tweaks','ShowOff Settings','ShowOff NVSE','JohnnyGuitar Settings','JohnnyGuitar NVSE')  # what most players have as well
 TTW=('UIO','kNVSE',*FIXES,*PLAIN,'TTW NVSE','YUPTTW 13.9.1','Tale of Two Wastelands 3.4')
@@ -240,7 +241,7 @@ def launch(target,environment):
             if not games(anyone=True):break
             time.sleep(1)
         else:raise SystemExit('New Vegas is already open')
-        game=subprocess.Popen([sys.executable,'-B','-u',str(ROOT/'tests/usvfs_launch.py'),str(HOME),str(GAME),target],env=environment,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True);FAMILY.clear();FAMILY.add(game.pid)
+        game=subprocess.Popen([sys.executable,'-B','-u',str(ROOT/'worlds/tests/usvfs_launch.py'),str(HOME),str(GAME),target],env=environment,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True);FAMILY.clear();FAMILY.add(game.pid)
         end=time.time()+SETTLED
         while game.poll() is None and time.time()<end:games();time.sleep(.1)     # looks often, to know the game by its parents
         if game.poll() is None:return game
