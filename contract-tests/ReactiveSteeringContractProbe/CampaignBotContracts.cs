@@ -321,9 +321,10 @@ internal static class CampaignBotContracts
     {
         var bot = new ReactiveCampaignBot();
         bot.Start();
-        BotCampaignObservation Seen(int sample, float walked) => State(sample) with
+        BotCampaignObservation Seen(int sample, float walked, string occupation = "walking") => State(sample) with
         {
-            Goals = [new("friend", "active-quest", 5, "friend", "friend", "interact", 1000, Whereabouts: new(walked, 0, 0)),
+            Goals = [new("friend", "active-quest", 5, "friend", "friend", "interact", 1000,
+                    Whereabouts: new(walked, 0, 0), Occupation: occupation),
                 new("road", "other-quest", 1, "road", "road", "travel", 10)]
         };
         var done = new BotCampaignSkill(false, "interaction-observed", null, null);
@@ -333,6 +334,9 @@ internal static class CampaignBotContracts
         Require(bot.Tick(Seen(3, 2), walking, .2f).Kind == BotCampaignCommandKind.None,
             "Somebody just spoken to called the player back from the next goal.");
         Require(bot.Tick(Seen(4, 20), walking, .2f).Reference == "friend", "Somebody who had walked on was not followed up.");
+        Require(bot.Tick(Seen(5, 20), done, .2f).Reference == "road", "An errand broken off for a second visit was not taken up again.");
+        Require(bot.Tick(Seen(6, 21, "waiting"), walking, .2f).Reference == "friend",
+            "Somebody who had arrived and now waited for the player was not visited again.");
     }
 
     private static void SourceMenus()
