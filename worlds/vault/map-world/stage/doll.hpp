@@ -204,7 +204,7 @@ public:
 
     void dress(Wardrobe& wardrobe, void* where, Kind wanted) {
         undress();
-        kind = wanted, place = where, shine = wanted >= Kind::Citizen && wanted < Kind::Driver ? White : Glow;
+        kind = wanted, place = where, shine = (wanted >= Kind::Citizen && wanted < Kind::Driver) || wanted == Kind::Raider || wanted == Kind::Fiend ? White : Glow;      // white cloth and bare skin catch enough light
         const Clothes& clothes = clothesOf(wanted);
         for (const char* const path : {clothes.suit, clothes.head, clothes.head ? LeftHand : nullptr, clothes.head ? RightHand : nullptr}) if (void* const model = wear(wardrobe, path)) gather(model, true);
         if (void* const model = wear(wardrobe, clothes.hat)) {

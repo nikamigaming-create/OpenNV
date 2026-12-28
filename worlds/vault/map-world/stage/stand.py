@@ -31,7 +31,7 @@ def picture(kind):
     for _ in range(46):
         a, o = g.uniform(0, 2 * pi), g.uniform(0, .56) ** .8; s = g.uniform(.20, .36) * (1.15 - .5 * o); q = 1 - ((x - o * np.cos(a)) ** 2 + (y - o * np.sin(a)) ** 2) / s ** 2; high = np.maximum(high, np.sqrt(np.clip(q, 0, 1)) * s + (1 - o) * .22 * (q > 0)); body = np.maximum(body, np.clip(q * 2.4, 0, 1))
     dy, dx = np.gradient(high + .035 * fine, 2 / SIDE); lit = np.clip(.58 + .42 * (-dx * -.35 + dy * .8) / np.sqrt(1 + dx * dx + dy * dy) + .22 * up + (fine - .5) * .5, 0, 1); lit = cv2.GaussianBlur(lit, (0, 0), 3.2); body = np.clip(cv2.GaussianBlur(body, (0, 0), 6) * 1.5 - .25 - (fine - .5) * 1.1 * (1 - cv2.GaussianBlur(body, (0, 0), 12)), 0, 1)
-    low, top = ((88, 84, 84), (246, 240, 228)) if kind == 'Smoke' else ((150, 126, 96), (232, 206, 166)); return np.dstack([mix(low, top, lit), (255 if kind == 'Smoke' else 190) * np.clip(body, 0, 1) * np.clip((1 - far) * (6 if kind == 'Smoke' else 1.8), 0, 1)])
+    low, top = ((56, 51, 48), (212, 200, 182)) if kind == 'Smoke' else ((150, 126, 96), (232, 206, 166)); return np.dstack([mix(low, top, lit), (255 if kind == 'Smoke' else 190) * np.clip(body, 0, 1) * np.clip((1 - far) * (6 if kind == 'Smoke' else 1.8), 0, 1)])
 
 
 def quad(kind, flat=False):
