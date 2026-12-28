@@ -612,8 +612,8 @@ the main road, the north, the bayou, Mexico. Which further squares become places
 ## High Water
 
 Our story in Florida, played like Tactics: a squad in a flooded Miami. The name, the place, the squad and
-everything under "Decided" are the owner's words of 27 and 28 December 2026. The street, the boat and a first version of the animals stand in the
-game; the opening does not run through yet. It is ours from the story to the animals. Nothing comes from the
+everything under "Decided" are the owner's words of 27 and 28 December 2026. The city, the swamp, the boat and the
+three animals stand in the game; the opening has not been played through by a person yet. It is ours from the story to the animals. Nothing comes from the
 later games, from a cancelled sequel or from another mod about Miami. It works with New Vegas alone, flat and in VR.
 
 **Decided**
@@ -652,6 +652,20 @@ airboat.
 | Do a flamingo's thin legs stand and walk without sliding? | Our own bones and walk, looked at from one metre | Other proportions |
 
 Test pieces for these questions stay in the test world and never ship.
+
+**Measured in New Vegas, 28 December 2026, flat**
+
+| Question | Result |
+| --- | --- |
+| Squad orders | 228 of 234 done as told; the six misses stopped 3 to 6 units too far away |
+| Airboat | A script drives it from the open sea to the hotel. Not tried by hand, and not in VR |
+| Pelican | 20 of 20 crossings landed where they should |
+| Flamingo | Stands, walks and fights on its own legs in the game. Whether its feet slide is not judged from one metre yet |
+
+Miami has fourteen hotels of its own, a broken causeway, a drowned bus and the hotel with the pool. The Everglades have nineteen shapes of
+tree, an airboat stand, a gator's nest, a camp and a visitors' walk. Both are photographed square by square with
+`mods/high-water/trials/grid.py`, and people who have never seen them write down what is wrong. Both run at 80 pictures a second and more
+on this PC. Still open: the opening from start to title, everything in VR, the ray-traced pictures, and an ear for the sounds.
 
 **After the opening: the rest of Florida.** The order and the places are suggested, not decided. Each is built like the street, one finished
 piece at a time.
