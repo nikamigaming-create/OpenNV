@@ -393,6 +393,19 @@ internal static class BotNavigationContracts
         bot.Tick(.016f);
         bot.Tick(8.1f);
         Require(Phase(bot) == "blocked" && activations == 1 && input == default, "Missing source door response allowed repeated activation or unbounded waiting.");
+        bot.Stop();
+
+        var searches = 0;
+        door = Observation(6) with { Door = new(false, false, false) };
+        var opener = new ReactiveReferenceBot(Observe, (_, _, _) => throw new Exception("Unexpected synchronous route."),
+            (intent, _) => input = intent,
+            (_, end, _, _, _) => ++searches == 1 ? new([Vector3.Zero], end, end, false, RequiredDoor: "door", Searching: true) : new([end], end, end, true));
+        opener.Start("door", "interact", 1.5f);
+        opener.Tick(.016f);
+        Require(Phase(opener) == "planning" && input == default, "A door was taken for an obstacle on the way to itself.");
+        opener.Tick(.016f);
+        Require(searches == 2 && input.Forward, "The search for the way up to a closed door did not go on.");
+        opener.Stop();
     }
 
     private static void ArrivalRegions()

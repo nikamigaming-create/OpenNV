@@ -14,7 +14,8 @@ internal sealed record BotDoorObservation(bool Open, bool Moving, bool Pending, 
 
 internal sealed record BotNavigationRoute(IReadOnlyList<Vector3> Waypoints, Vector3 RequestedEndpoint,
     Vector3 ProjectedEndpoint, bool ReachesProjectedEndpoint, string? SourceIdentity = null, float ProjectionRadiusMeters = 0,
-    string? RequiredDoor = null, BotNavigationRefinement? Refinement = null, Action<Vector3>? ObserveArrival = null);
+    string? RequiredDoor = null, BotNavigationRefinement? Refinement = null, Action<Vector3>? ObserveArrival = null,
+    bool Searching = false);
 
 internal sealed record BotNavigationRefinement(string Scope, Vector3 Target, float ArrivalRadiusMeters,
     string SourceSha256, BotNavigationProjection? Projection = null);
@@ -475,7 +476,9 @@ internal sealed partial class ReactiveReferenceBot
                     var navigation = _approachRoute is not null
                         ? _approachRoute(request.Start, destination, request.Target, _projectionRadius, _approachDistance)
                         : _route(request.Start, destination, _projectionRadius);
-                    if (navigation is null)
+                    // The door that is to be opened is no obstacle on the way to itself.
+                    var doorIsTheGoal = navigation?.RequiredDoor is { } met && (_routeDoor is not null || met == _reference);
+                    if (navigation is null || navigation.Searching && doorIsTheGoal)
                     {
                         _input(default, false);
                         _steering.Reset();
@@ -492,7 +495,7 @@ internal sealed partial class ReactiveReferenceBot
                     CancelRoute();
                     if (navigation.RequiredDoor is { } requiredDoor)
                     {
-                        if (_routeDoor is not null || requiredDoor == _reference)
+                        if (doorIsTheGoal)
                             throw new InvalidOperationException("Route door has no executable ordinary activation approach.");
                         _routeDoor = requiredDoor;
                         _resumeMode = _mode;

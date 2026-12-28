@@ -49,6 +49,21 @@ public partial class NativeLocomotionAudit
             probe.Record(selected with { Collider = other.GetInstanceId(), From = selected.Point }, () => throw new InvalidOperationException("Unrelated door selected."));
             if (probe.RejectedContact != selected) throw new InvalidOperationException("A lateral search contact replaced the intended door.");
             var sourceDoor = new FalloutFormKey("Fixture.esm", 1);
+            var walking = new NativeNavigationProbe(probe.CorridorContact, collider => collider == door.GetInstanceId() ? sourceDoor : null);
+            var metAt = 0;
+            var steps = 0;
+            try
+            {
+                foreach (var _ in NativeCapsuleNavigation.Search(body, body.GlobalPosition, destination, .4f, .64f,
+                    point => Math.Abs(point.X) < 5.5f && Math.Abs(point.Z) < 7.5f, 512, walking))
+                {
+                    steps++;
+                    if (metAt == 0 && walking.ReachedOnTheWay == sourceDoor) metAt = steps;
+                }
+            }
+            catch (InvalidOperationException) { }
+            if (metAt == 0 || metAt > steps / 2)
+                throw new InvalidOperationException($"The closed door on the way was not known before the whole floor was searched: step {metAt} of {steps}.");
             var compound = new NativeNavigationProbe(probe.CorridorContact,
                 collider => collider == door.GetInstanceId() || collider == doorPart.GetInstanceId() ? sourceDoor : new("Fixture.esm", 2));
             compound.Record(selected with { Collider = doorPart.GetInstanceId() }, () => probe.Approach);
