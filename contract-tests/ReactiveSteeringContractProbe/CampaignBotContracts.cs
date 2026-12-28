@@ -234,6 +234,9 @@ internal static class CampaignBotContracts
             ReactiveCampaignBot.SourceTargetMode(false, true, false, true, true) == "shoot" &&
             ReactiveCampaignBot.SourceTargetMode(true, false, false, false, false) == "travel",
             "A quest marker attacked an actor without both defeat intent and observed hostility.");
+        Require(ReactiveCampaignBot.RequestsShooting("Shoot all three targets.") &&
+            !ReactiveCampaignBot.RequestsShooting("Exit the room."),
+            "An objective without a target was played by shooting though it does not ask for that.");
         Require(ReactiveCampaignBot.RequestsArrival("Walk to the actor.") &&
             ReactiveCampaignBot.RequestsArrival("Stand next to the actor for the picture.") &&
             !ReactiveCampaignBot.RequestsArrival("Talk to the actor.") &&

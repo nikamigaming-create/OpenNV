@@ -427,6 +427,9 @@ internal sealed class ReactiveCampaignBot
     internal static bool RequestsDefeat(string objective) =>
         objective.TrimStart().StartsWith("Kill ", StringComparison.OrdinalIgnoreCase);
 
+    internal static bool RequestsShooting(string objective) =>
+        objective.TrimStart().StartsWith("Shoot ", StringComparison.OrdinalIgnoreCase);
+
     internal static bool RequestsFollow(string objective) =>
         objective.TrimStart().StartsWith("Follow ", StringComparison.OrdinalIgnoreCase);
 

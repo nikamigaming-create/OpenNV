@@ -163,6 +163,8 @@ public partial class RuntimeCoordinator
                         var unfulfilled = quest.Objectives?.Where(obj => obj.Displayed && !obj.Completed).ToArray() ?? [];
                         foreach (var objective in unfulfilled)
                         {
+                            var text = driver.Quests.ObjectiveText(quest.Quest, (uint)objective.Index);
+                            var mode = ReactiveCampaignBot.RequestsShooting(text) ? "shoot" : "interact";
                             var candidateReferences = world!.ResidentInstances
                                 .Where(instance => instance.Script?.ReferencedForms.Contains(quest.Quest) == true &&
                                     records.TryGetEffective(instance.Base, out var baseRecord) && baseRecord.Signature is not ("NPC_" or "CREA") &&
@@ -177,8 +179,7 @@ public partial class RuntimeCoordinator
                                 if (candidate.Variables.Values.Any(v => v != 0)) continue;
                                 var identity = quest.Quest + ":" + objective.Index + ":" + candidate.Reference + ":" + scene;
                                 goals.Add(new(identity, quest.Quest.ToString(), (uint)objective.Index,
-                                    candidate.Reference.ToString(), candidate.Reference.ToString(), "shoot", priority,
-                                    ObjectiveText: driver.Quests.ObjectiveText(quest.Quest, (uint)objective.Index)));
+                                    candidate.Reference.ToString(), candidate.Reference.ToString(), mode, priority, ObjectiveText: text));
                             }
 
                             if (goals.Count == questGoalsBefore && targets.Count > 0)
@@ -186,8 +187,7 @@ public partial class RuntimeCoordinator
                                 var fallbackTarget = targets[0].Reference;
                                 var identity = quest.Quest + ":" + objective.Index + ":fallback:" + fallbackTarget + ":" + scene;
                                 goals.Add(new(identity, quest.Quest.ToString(), (uint)objective.Index,
-                                    fallbackTarget.ToString(), fallbackTarget.ToString(), "interact", priority - 10,
-                                    ObjectiveText: driver.Quests.ObjectiveText(quest.Quest, (uint)objective.Index)));
+                                    fallbackTarget.ToString(), fallbackTarget.ToString(), "interact", priority - 10, ObjectiveText: text));
                             }
                         }
                     }
@@ -213,12 +213,12 @@ public partial class RuntimeCoordinator
             world.PendingProcedureCaptureCount == 0 &&
             world.PendingHitEventCount == 0 &&
             !world.PlayerMoves.Pending &&
-            driver is not null && !driver.SpeechActive &&
+            driver is not null && !driver.PeopleTalking &&
             driver.PresentedConversationSpeaker is null &&
             driver.ObserveManualSaveAdmission().Kind != RuntimeManualSaveAdmissionKind.Refused;
         return new(binding, (long)Engine.GetProcessFrames(), scene, driver?.Quests.ProgressRevision ?? 0,
             loading, GetTree().Paused, player.ModalInput, defeated, canSave, goals, choices, save, error,
             _campaignPortals is not null, _campaignPortals?.Issues.Select(issue => issue.Error).ToArray(),
-            driver?.SpeechActive == true);
+            driver?.PeopleTalking == true);
     }
 }
