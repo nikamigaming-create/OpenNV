@@ -9,6 +9,9 @@ let sBegin := sv_Construct "%i" rPlace
 SetStringIniSetting "SCharGenQuest:General" (sBegin)
 let rEnter := CompileScript "FCVault/Enter.txt"
 SetGameMainLoopCallback rEnter 1 10 3
+; The drive out: on every frame, but only in the place that is the road.
+let rEnter := CompileScript "FCVault/Driver.txt"
+SetGameMainLoopCallback rEnter 1 1 1
 ; The names on the map: the Mojave, the Capital Wasteland, Vault 13, Arroyo, the Brotherhood of the Midwest, the Long Haul.
 let rChoose := CompileScript "FCVault/Choose.txt"
 let rPlace := GetFormFromMod "OpenNV.esp" "0009A0"

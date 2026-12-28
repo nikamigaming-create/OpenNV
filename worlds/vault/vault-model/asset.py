@@ -8,13 +8,15 @@ from mathutils.bvhtree import BVHTree
 a = sys.argv[sys.argv.index('--') + 1:]; job, what = a[0], a[1]
 bpy.ops.wm.read_factory_settings(use_empty=True); import scene, skins, boss_kit
 from hall import A
-ALL = dict(map=dict(side=dict(table=4096, desk=2048, step=1024, glow=512), join=dict(table='table', desk='desk', step='step', glow='glow')), sign=dict(side=dict(sign=2048, glow=512), join=dict(sign='sign', bulbs='glow', neon='glow', glow='glow')), road=dict(side=dict(road=4096, glow=1024, fail=256, fail2=256), join=dict(road='road', bulbs='glow', neon='glow', glow='glow', panel='glow', fail='fail', fail2='fail2')), plates=dict(side=dict(plates=2048), join={f'plate{k}': 'plates' for k in range(4)}))[what]
+ALL = dict(cab=dict(side=dict(cab=4096, wheel=1024, dials=512, glow=256), join=dict(cab='cab', wheel='wheel', dials='dials', glow='glow')), map=dict(side=dict(table=4096, desk=2048, step=1024, glow=512), join=dict(table='table', desk='desk', step='step', glow='glow')), sign=dict(side=dict(sign=2048, glow=512), join=dict(sign='sign', bulbs='glow', neon='glow', glow='glow')), road=dict(side=dict(road=4096, glow=1024, fail=256, fail2=256), join=dict(road='road', bulbs='glow', neon='glow', glow='glow', panel='glow', fail='fail', fail2='fail2')), plates=dict(side=dict(plates=2048), join={f'plate{k}': 'plates' for k in range(4)}))[what]
 def build():
     if what == 'map': import table; table.table(); A.at = np.eye(4); table.platform()
+    elif what == 'cab': import cab; cab.cab()
     else: import signs; getattr(signs, what)()
     print(what, A.triangles(), {g: A.triangles(g) for g in {p['g'] for p in A.parts}}, flush=True); return A.parts
 def eyes():
     if what == 'map': return np.array([(x, y, z) for z in (.7, 1.3, 1.75, 2.3) for x in np.arange(-7, 7.1, 1.75) for y in np.arange(-6, 6.1, 1.5) if abs(x) > 4.3 or abs(y) > 3.0] + [(x, -3.7, 2.1) for x in (-1.4, 0, 1.4)] + [(-4.3, y, 1.7) for y in (-1, 1)] + [(4.3, y, 1.7) for y in (-1, 1)] + [(x, 3.0, 1.7) for x in (-2, 0, 2)] + [(x, -3.0, 1.75) for x in (-1.6, 0, 1.6)])
+    if what == 'cab': import cab; return np.array(cab.eyes)
     import signs; return signs.EYES[what]
 def cull(parts):
     v = np.vstack([p['v'] for p in parts]); f, owner, n = [], [], 0
