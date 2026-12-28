@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 from worlds import home
-from worlds.classic import core,target
+from worlds.classic import core,thin
 
 OUT=home.OUT/'Old-Worlds-Builder.zip'
 STARTS=('worlds','window','needs','export','build','check','voices','skin','waste_link')
@@ -63,7 +63,8 @@ def contents():
     files={p.relative_to(ROOT).as_posix():p.read_bytes() for p in modules()}
     files.update(shared())
     files['worlds/classic/thin.cpp']=(ROOT/'worlds/classic/thin.cpp').read_bytes()
-    files['worlds/classic/thin.dll']=(target.CACHE/'thin.dll').read_bytes()
+    thin.lib()                                      # makes the program where it is missing or old
+    files['worlds/classic/thin.dll']=thin.LIB.read_bytes()
     files['worlds/crosscountry/scripts/Reinforce.txt']=(ROOT/'worlds/crosscountry/scripts/Reinforce.txt').read_bytes()
     files['README.md']=(home.SOURCE/'docs/OLD-WORLDS.md').read_bytes()
     files['LICENSE']=(home.SOURCE/'LICENSE').read_bytes()
