@@ -4,6 +4,7 @@ using OpenNV.Runtime.Gameplay.Bots;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.Presentation.Ui;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime;
 
@@ -13,6 +14,10 @@ public partial class RuntimeCoordinator
     private FalloutCampaignPortalGraph? _campaignPortals;
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutQuestTarget>> _campaignTargets = [];
     private readonly HashSet<FalloutFormKey> _botCombatQuestObjectives = [];
+
+    private BotCampaignPlace CampaignPlace(FalloutPluginStack records, FalloutReferencePlacement placement) =>
+        new(placement.Cell.ToString(), FalloutCellSceneReader.ReadDefinition(records, placement.Cell).Worldspace?.ToString(),
+            new System.Numerics.Vector3(placement.Position[0], placement.Position[2], -placement.Position[1]) * _configuration.World.GameUnitsToMeters);
 
     private BotCampaignObservation ObserveNativeCampaign(IReadOnlyList<BotCampaignControl> controls, string entry)
     {
@@ -86,14 +91,6 @@ public partial class RuntimeCoordinator
                                 : world!.Placement(target.Reference);
                             var current = _nativeActiveCell!.Cell;
                             var destination = FalloutCellSceneReader.ReadDefinition(records, placement.Cell);
-                            var targetPriority = priority;
-                            if (!hasActiveObjective && (placement.Cell == current.FormKey ||
-                                current.Worldspace is not null && current.Worldspace == destination.Worldspace))
-                            {
-                                var sourcePosition = new Vector3(placement.Position[0], placement.Position[2], -placement.Position[1]) *
-                                    _configuration.World.GameUnitsToMeters;
-                                targetPriority += ReactiveCampaignBot.NearbyUnselectedQuestBonus(player.GlobalPosition.DistanceTo(sourcePosition));
-                            }
                             var action = target.Reference;
                             var defeatObjective = ReactiveCampaignBot.RequestsDefeat(objectiveText);
                             var hostile = actorTarget && defeatObjective && world.IsResident(target.Reference) &&
@@ -120,6 +117,14 @@ public partial class RuntimeCoordinator
                                 mode = world.IsResident(action) ? "interact" : "travel";
                             }
                             else if (mode != "follow" && !world.IsResident(target.Reference) && placement.Cell != current.FormKey) mode = "travel";
+                            var targetPriority = priority;
+                            if (!hasActiveObjective)
+                            {
+                                var here = new BotCampaignPlace(scene, current.Worldspace?.ToString(),
+                                    new(player.GlobalPosition.X, player.GlobalPosition.Y, player.GlobalPosition.Z));
+                                var door = action == target.Reference ? null : CampaignPlace(records, world!.Placement(action));
+                                targetPriority += ReactiveCampaignBot.NearbyUnselectedQuestBonus(here, CampaignPlace(records, placement), door);
+                            }
                             var identity = quest.Quest + ":" + target.Objective + ":" + target.Ordinal + ":" + mode + ":" + scene;
                             goals.Add(new(identity, quest.Quest.ToString(), target.Objective, target.Reference.ToString(),
                                 action.ToString(), mode, targetPriority, ObjectiveText: objectiveText,
