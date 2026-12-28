@@ -1,7 +1,7 @@
 #!/bin/bash
 # build.sh [part]...: makes High Water out of its source, into the git-ignored folder local/high-water.
 # Parts, in this order when none is named: gator flamingo pelican surfaces sounds land trials
-# written-gator and the like only write its bones and movements again.
+# written-gator and the like only write its model and movements again, moves-gator and the like only its movements.
 # BLENDER names Blender if it is not at its usual place. Nothing in the results is taken from a game.
 set -eo pipefail
 cd "$(dirname "$0")/../.."
@@ -19,6 +19,7 @@ animal() {                                 # <name> [another skin of the same bo
     written $1
 }
 written() { python $source/animals/write.py $1 $work/$1 $mod; }          # its bones and movements alone, with the skin as it is
+moves() { python $source/animals/write.py $1 $work/$1 $mod moves; }    # its movements alone, in seconds
 gator() { animal gator aged; }
 flamingo() { animal flamingo; }
 pelican() { animal pelican; }

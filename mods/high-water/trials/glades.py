@@ -74,7 +74,6 @@ def main(names=tuple(SHOTS)):
     time.sleep(3)
     said('gators', [c.where(form) for form in (MOTHER, *GATORS)])
     c.shots(SHOTS, names)
-    c.leave()
 
 
 if __name__ == '__main__': main(sys.argv[1:] or tuple(SHOTS))

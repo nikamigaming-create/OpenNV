@@ -89,10 +89,8 @@ def sheet(name, seconds):
 def main(animals=('gator',)):
     game = Camera().game
     said('back on the deck', game.move('HWTrial', *ON_DECK))
-    for line in ('tgm', 'tcl', 'tm'): game.console(line)
-    Camera().do('SetGlobalValue TimeScale 1\nToggleFirstPerson 1\nlet rStart := CompileScript "HighWaterTrial/Film.txt"\nSetGameMainLoopCallback rStart 1 1 3')
+    Camera().take()
     for animal in animals: Life(animal).main()
-    game.console('tcl'), game.console('tm')
 
 
 if __name__ == '__main__': main(sys.argv[1:] or ('gator',))

@@ -27,6 +27,16 @@ class Camera:
         self.game = Game([], [], 0)
 
     def do(self, lines): return self.game.run(lines, EVERYTHING)
+
+    def take(self):
+        """Makes the player the camera: not hurt, held by nothing, with no menus on the picture. Once for every game, as those are switches."""
+        taken = WIRE / 'camera'
+        if not taken.exists():
+            for switch in ('tgm', 'tcl', 'tm'): self.game.console(switch)
+            taken.touch()
+        # Two minutes without a key and the game would show the player from outside, with a view that wanders round.
+        self.do(f'SetNumericGameSetting fVanityModeAutoDelay {10 ** 6}\nSetGlobalValue TimeScale 1\nplayer.SetAV Speedmult 100\nToggleFirstPerson 1\nlet rStart := CompileScript "HighWaterTrial/Film.txt"\nSetGameMainLoopCallback rStart 1 1 3')
+
     def eye(self, start, end, seconds, at=None, high=0):
         """From one place to another in metres, looking at something of the land. ``high``: units above its feet."""
         numbers = dict(zip(('X', 'Y', 'Z', 'ToX', 'ToY', 'ToZ'), (v * UNIT for v in (*start, *end))), High=high, Time=0, Lasts=seconds)
@@ -34,6 +44,7 @@ class Camera:
 
     def film(self, name, seconds):
         """Begins to record the game's window, and nothing but it. Ends by itself."""
+        flat.FAMILY.add(int(self.game.state()['process']))               # a program beside the one that opened the game may film it too
         window = next(h for h, words in flat.windows() if words == 'Fallout: New Vegas')
         HERE.mkdir(exist_ok=True)
         order = ['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', f'gfxcapture=hwnd={window}:capture_cursor=0:max_framerate=60', '-t', str(seconds), '-vf', 'hwdownload,format=bgra,fps=60', '-c:v', 'h264_nvenc', '-preset', 'p5', '-cq', '17', '-pix_fmt', 'yuv420p', str(HERE / f'{name}.mp4')]
@@ -53,8 +64,7 @@ class Camera:
 def ready(camera):
     """Clears the picture of everything that is not the land."""
     game = camera.game
-    game.console('tgm'), game.console('tcl'), game.console('tm')
-    camera.do('ToggleFirstPerson 1\nlet rStart := CompileScript "HighWaterTrial/Film.txt"\nSetGameMainLoopCallback rStart 1 1 3')
+    camera.take()
     camera.eye((2, -90, 2), (4, -90, 2), 1, BOAT)
     if not game.until(lambda: abs(float(game.state()['x']) - 4 * UNIT) < 5, 5): raise SystemExit('The camera does not move')
 

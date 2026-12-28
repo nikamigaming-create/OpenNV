@@ -223,9 +223,9 @@ def mud(u, v):
     leaf = np.max(threads, 0) * ease(rough(u, v, 6, 4, 235), -.25, .3) * (1 - wet)
     number = .5 + .5 * soft(u, v, 120, 120, 236)
     height = 1.5 * np.maximum(lump, -.2) + root * .9 + leaf * .35 + .3 * rough(u, v, 60, 3, 232) * (1 - wet)
-    tone = blend(np.broadcast_to(tint((.105, .078, .052)), (*u.shape, 3)) * (1 + .3 * lump)[..., None], tint((.035, .032, .024)), wet)
-    tone = blend(tone, tint((.215, .125, .065)) * (.6 + .6 * number)[..., None], leaf * .8)
-    tone = blend(tone, tint((.16, .115, .08)), root * .6)
+    tone = blend(np.broadcast_to(tint((.19, .145, .095)), (*u.shape, 3)) * (1 + .3 * lump)[..., None], tint((.088, .078, .056)), wet)
+    tone = blend(tone, tint((.27, .17, .095)) * (.6 + .6 * number)[..., None], leaf * .8)
+    tone = blend(tone, tint((.23, .17, .12)), root * .6)
     return height, tone, .16 + .66 * wet
 
 

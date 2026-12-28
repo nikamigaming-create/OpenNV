@@ -36,12 +36,9 @@ class Wild(Camera):
 
     def arrive(self, world, x, y, z):
         """In units. The one who holds the camera is not seen, not hurt, and in the way of nobody."""
+        self.do('player.AuxVarSetFlt "*HWEyeLasts" 0')                       # or the last film would pull the eye back to where it was
         said('there', self.game.move(world, x, y, z))
-        self.do('SetGlobalValue TimeScale 1\nplayer.SetAV Speedmult 100')
-        for line in ('tgm', 'tcl', 'tm'): self.game.console(line)
-        self.do('ToggleFirstPerson 1\nlet rStart := CompileScript "HighWaterTrial/Film.txt"\nSetGameMainLoopCallback rStart 1 1 3')
-
-    def leave(self): self.game.console('tcl'), self.game.console('tm')
+        self.take()
 
     def shots(self, table, names):
         for name in names:

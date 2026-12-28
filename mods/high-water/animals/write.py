@@ -1,7 +1,11 @@
-"""Writes a cast and painted animal for the game: python write.py <animal> <folder of the cast> <mod folder>"""
+"""Writes a cast and painted animal for the game: python write.py <animal> <folder of the cast> <mod folder> [moves]
+
+With ``moves`` only its movements are written again, which takes seconds. The model takes a minute.
+"""
 import shutil
 import subprocess
 import sys
+import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -14,7 +18,8 @@ from kit.animal import Skin, movement, skeleton, skin
 from kit.painting import normals, save
 from shape import shape
 
-UNIT, HANDS = 70., 4                      # units in a metre; movements written at the same time
+UNIT, HANDS = 70., 4                      # units in a metre; files written at the same time
+STARTING = 90                             # seconds the game needs until it says something
 
 
 def tied(mesh, names):
@@ -71,17 +76,31 @@ def act(file, motion):
 def moved(name): return movement(move.motions()[name], move.bones(), act(name, move.motions()[name]))
 
 
-def main(animal, folder, out):
-    bones = move.bones()
-    if hasattr(move, 'SEEN_THROUGH'): veil(animal, folder)
-    files = {'skeleton.nif': skeleton(bones, *move.ROOM), f'{animal}.nif': skin(bones, meshes(animal, folder))}
-    for hide in folder.glob(f'{animal}_aged.dds'): files[f'{animal}_aged.nif'] = skin(bones, meshes(animal, folder, '_aged'))
-    names = list(move.motions())
-    with ProcessPoolExecutor(HANDS) as hands: files |= dict(zip(names, hands.map(moved, names)))
-    # Only now is anything replaced: a game that is open must never find an animal without its files.
-    if b'FalloutNV.exe' in subprocess.run(['tasklist', '/fi', 'imagename eq FalloutNV.exe'], capture_output=True).stdout: sys.exit(f'The game is open: {animal} is not written')
+def dressed(animal, folder, hide=''): return skin(move.bones(), meshes(animal, folder, hide))
+
+
+def reading(wire):
+    """Whether our own game is open, or about to be: it must never find an animal without its files."""
+    try: number = next(line.split()[1] for line in (wire / 'state.txt').read_text().splitlines() if line.startswith('process '))
+    except (OSError, StopIteration): return wire.exists() and time.time() - wire.stat().st_mtime < STARTING
+    return number in subprocess.run(['tasklist', '/fi', f'pid eq {number}', '/nh'], capture_output=True, text=True).stdout
+
+
+def main(animal, folder, out, moves=False):
+    names, files = list(move.motions()), {'skeleton.nif': skeleton(move.bones(), *move.ROOM)}
+    with ProcessPoolExecutor(HANDS) as hands:
+        if not moves:
+            if hasattr(move, 'SEEN_THROUGH'): veil(animal, folder)
+            hides = ['', *('_aged' for _ in folder.glob(f'{animal}_aged.dds'))]
+            files |= {f'{animal}{hide}.nif': made for hide, made in [(hide, hands.submit(dressed, animal, folder, hide)) for hide in hides]}
+        files |= dict(zip(names, hands.map(moved, names)))
+        files = {name: made if isinstance(made, bytes) else made.result() for name, made in files.items()}
+    # Only now is anything replaced.
+    if reading(out.parent / 'wire'): sys.exit(f'The game is open: {animal} is not written')
     place = out / 'meshes/creatures/highwater' / animal
-    shutil.rmtree(place, ignore_errors=True)
+    if moves:
+        for old in place.rglob('*.kf'): old.unlink()
+    else: shutil.rmtree(place, ignore_errors=True)
     for name, raw in files.items():
         path = place / name.replace('\\', '/')
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -92,4 +111,4 @@ def main(animal, folder, out):
     print(f"{animal}: {len(files)} files, {sum(map(len, files.values())) >> 10} KB of shapes and movements")
 
 
-if __name__ == '__main__': main(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]))
+if __name__ == '__main__': main(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), 'moves' in sys.argv[4:])
