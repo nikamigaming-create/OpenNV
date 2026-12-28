@@ -445,11 +445,19 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   chests and what the player puts there work the same in all of them.
 - **It is a living place.** Guests come and go, eat, play, quarrel and sleep by the hour of the day. All kinds of incidents happen in it and on
   the road around it, some to join, some only to watch, and they do not wait for the player.
-- **The way out of every land is a truck stop.** The owner's rule of 28 December 2026. Whoever wants to leave Goodsprings, or any other
-  area that has a way out, goes to its truck stop and gets onto The Long Haul from there. The same thing looks the same everywhere: the sign by
-  the road, a truck, somebody who knows the way. The first one is the gas station in Goodsprings; then one for each beginning: near
-  Springvale for Vault 101, and one each for Vault 13, Arroyo and the Brotherhood. Where a land has a fitting gas station already, that one is used, and its
-  own people and quests stay as they are.
+- **The way out of every land is a truck stop.** The owner's rule of 28 December 2026. Every town with a way out has a station: one that
+  stands there already, or a new small one put together from the same pieces. The same thing looks the same everywhere: the sign by the road, the
+  pumps, somebody who knows the way. The people and quests of the game keep their houses. In Goodsprings Ringo hides in the station, so ours
+  is only the place outside by the pumps, and if that gets in the way of his quest, a small stop of its own goes up down the road. Then one for
+  each beginning: near Springvale for Vault 101, and one each for Vault 13, Arroyo and the Brotherhood.
+- **There are four ways to leave from a station.**
+  - **Ride with a driver.** It costs caps or a favour, or nothing but nerve.
+  - **Rent a car.** It costs a deposit and fuel, and it has to be brought back to some station.
+  - **Take a car of one's own,** for whoever has one. It is where it was left.
+  - **Walk,** for the desperate. It is free, the hardest and the most dangerous way.
+- **Hitching a ride is a gamble, both ways.** A driver who stops may be good company, with stories, a tip or work. Another robs the player, or
+  drives to somewhere nobody asked for. A player at the wheel can pick up people by the road and does not know either whom they let in. There are signs for
+  those who look: what somebody says, wears and has on the seat. What happened is remembered, and the same people can be met again.
 - **There are more truck stops along The Long Haul.** The owner's wish of 28 December 2026. Ours over the vault is the first. Others lie along the
   ways between the lands, each with its own look, its own people and its own trouble. Drivers, traders, families and drifters travel
   from one to the next, so a face met at one stop turns up at another.
