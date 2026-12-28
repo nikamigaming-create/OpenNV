@@ -405,8 +405,8 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
 - **Built from the game's own vault pieces.** The owner's decision of 27 December 2026. Walls, doors, pipes, lamps and furniture are the
   ones New Vegas already has on the player's PC. The mod only names them and holds none of their files. We make what
   has to be ours: the living map and its table, the two signs, and what later rooms need and the game lacks.
-- **The opening.** On the first visit the eye sweeps over the map from coast to coast while towns rise out of it. It can be skipped,
-  and seen again in the room by whoever is standing there. In the headset the map moves and the player does not.
+- **The opening.** One grand opening, the same for everybody: how The Long Haul began. The section "How it starts" has it. It ends on
+  the map in this room, can be skipped, and can be seen again here. In the headset the scene moves and the player does not.
 - **Picking.** A new game picks its origin on the map. The ways can be seen and not picked. Continue, Load, Settings and
   Quit are the game's own. Lands that are not installed are there but dark.
 - **The way back is earned once, then it is fast travel.** The owner's rules of 27 December 2026. Continue and Load go to where the
@@ -527,7 +527,28 @@ To be proven: driving flat, a tank that empties, and one save that carries the s
 - Reaching the stop again is the first big win. It opens the vault, and from there the character chooses where to go.
 - So the vault is seen once, when a life starts, and has to be earned as a place to come back to. Once earned, it stays a fast travel away.
 
-The drive at the start waits until driving works flat. Until then it opens with the wreck.
+**One opening for all, then a departure of its own for each.** The owner's rule of 28 December 2026. A new life always runs in this order:
+
+1. **The opening:** how The Long Haul began, told grandly and the same for everybody.
+2. **The map in the vault:** the character picks where the load goes.
+3. **The departure:** the drive out, and what goes wrong. Every origin has its own, and its own way of arriving at the screen where
+   that game lets one make the character: the doctor's question in the Mojave, the birth in the Capital Wasteland.
+4. **That game's own beginning,** unchanged.
+
+First draft of the opening, told by Wren over the radio, three minutes at most:
+
+- The last evening. A line of trucks on the road at dusk, drivers joking with each other over the radio, a stop with its lamps lit.
+- The light on the horizon. One after another the voices on the radio go silent. One driver does not turn round, because
+  somebody at the other end is waiting for the load.
+- Years as one unbroken drive: ash, snow, sand and green pass the same windscreen. Hands on the wheel grow old, and other hands take it.
+- Where the ways cross, somebody hangs a sign over a hole in the ground, so that the next one finds it. The neon catches: THE LONG HAUL.
+- Down through the ground into the vault, over the map, where the small trucks are still moving. Wren: "Where to?"
+
+It tells how the road began. It does not tell what the place really is.
+
+**The drive** is played from inside the cab, flat and in the headset, with the base game alone. The truck stands still and the night
+road runs past it, so nothing has to load on the way and nobody is carried through the world. The player steers and brakes.
+To be proven in the running game first.
 
 **The death is acted, and the character knows.** The owner's wish of 27 December 2026: it has to be truly tragic. It is a played scene of
 two to four minutes, not a message, seen through the character's own eyes, with voices, faces and hands.
