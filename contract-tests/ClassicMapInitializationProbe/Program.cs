@@ -69,6 +69,7 @@ if (args.Length != 0 && args[0] == "--approaches")
 }
 
 ClassicPaintProbe.Run();
+ClassicWallProbe.Run();
 ClassicSignProbe.Run();
 ClassicCanvasProbe.Run();
 ClassicSpatialProbe.Run();

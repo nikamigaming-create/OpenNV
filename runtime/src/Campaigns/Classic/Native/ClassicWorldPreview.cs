@@ -794,7 +794,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                 result._wallMaterials.Add(material);
                 return material;
             }
-            var drawn = new ClassicDrawnWall(policy, WallMaterial, assets is null ? null : new ClassicFinishes(assets, assets.Recipe.WallFinishes));
+            var drawn = new ClassicDrawnWall(policy, WallMaterial, assets is null ? null : new ClassicFinishes(assets, assets.Recipe.WallFinishes), (source as ClassicMapCatalog)?.Campaign);
             var vaultMaterial = assets is null ? null : WallMaterial(assets.Material(assets.Recipe.VaultWall));
             var wallFaces = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
             var vaultShells = new List<Aabb>();

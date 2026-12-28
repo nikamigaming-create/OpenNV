@@ -76,7 +76,10 @@ internal sealed class TacticsScenery
                 Land.Add(placed, open);
                 if (open.Growth is { } growth) Standing.Grow(placed, growth);
                 break;
-            case TacticsSolidRow solid: Masonry.Add(placed, solid, tile, picture); break;
+            case TacticsSolidRow solid:
+                Masonry.Add(placed, solid, tile, picture);
+                if (tile.Shape.Kind == TacticsTileKind.Floor) Land.Meet(placed);
+                break;
             case TacticsWallPaintRow: Masonry.Paint.Add(placed, picture); return;
             case TacticsThingRow thing: Standing.Add(placed, name, thing); break;
             case TacticsMissingRow missing:

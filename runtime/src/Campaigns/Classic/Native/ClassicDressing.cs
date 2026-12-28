@@ -80,7 +80,11 @@ internal sealed class ClassicDressing(RuntimeLiveContentSource source, FalloutPl
         FalloutNpcAppearance appearance;
         if (person is not null) appearance = _likeness.Resolve(person, owned);
         else if (choice?.Appearance is { } approved) (face, appearance) = Chosen(approved, owned);
-        else appearance = Dyed(FalloutNpcAppearanceResolver.Resolve(records, face, equippedArmor: owned), binding, look);
+        else
+        {
+            appearance = Dyed(FalloutNpcAppearanceResolver.Resolve(records, face, equippedArmor: owned), binding, look);
+            if (choice is null) appearance = _likeness.Stranger(appearance);
+        }
 
         var female = person?.Female ?? look?.Female ?? binding.Female;
         if (appearance.Female != female || choice is not null && appearance.Female != choice.Character.Female)

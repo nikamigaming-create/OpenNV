@@ -13,7 +13,7 @@ internal static class TacticsSurfaces
         uniform sampler2DArray bumps : filter_linear_mipmap_anisotropic, repeat_enable;
         // Of every stuff: how wide and high its picture is, how rough and how metallic it is. A picture less than nothing wide is folded back where it ends.
         uniform vec4 ways[32];
-        // Its relief, whether it was laid in rows, how far the painted colours show through, and the ground contrast.
+        // Its relief, whether it was laid in rows, how far the painted colours show through, and its contrast.
         uniform vec4 habits[32];
         uniform float cut_above = 1000.;
         varying vec3 place;
@@ -42,6 +42,8 @@ internal static class TacticsSurfaces
 
     private const string Solid = Head + """
         uniform sampler2D painted : source_color, filter_linear_mipmap;
+        // How far the painter's strokes are blurred, for every stuff.
+        uniform float blurs[32];
         varying flat int stuff;
 
         void vertex() {
@@ -58,10 +60,10 @@ internal static class TacticsSurfaces
             vec2 flip = orientation(metres, stuff);
             vec3 colour = textureGrad(stuffs, vec3(at, float(stuff)), dFdx(metres) * flip / span, dFdy(metres) * flip / span).rgb;
             vec4 bump = textureGrad(bumps, vec3(at, float(stuff)), dFdx(metres) * flip / span, dFdy(metres) * flip / span);
-            // The painter's colours without his strokes.
-            vec3 guide = textureLod(painted, UV, 3.).rgb;
+            vec3 guide = textureLod(painted, UV, blurs[stuff]).rgb;
             float share = habits[stuff].z;
-            ALBEDO = colour / max(usual(stuff), vec3(.01)) * mix(usual(stuff), guide, share) * UV2.y;
+            colour = mix(vec3(1.), colour / max(usual(stuff), vec3(.01)), habits[stuff].w);
+            ALBEDO = colour * mix(usual(stuff), guide, share) * UV2.y;
             vec2 lean = (bump.xy * 2. - 1.) * flip * habits[stuff].x;
             NORMAL = normalize((VIEW_MATRIX * vec4(facing + across * lean.x + down * lean.y, 0.)).xyz);
             ROUGHNESS = clamp(ways[stuff].z - (bump.a - .3) * .25, .2, 1.);
@@ -75,6 +77,8 @@ internal static class TacticsSurfaces
         varying vec4 second;
         varying vec4 third;
         varying vec4 fourth;
+
+        uniform bool only_from_below = false;
 
         void vertex() {
             place = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
@@ -109,6 +113,9 @@ internal static class TacticsSurfaces
 
         void fragment() {
             if (place.y > cut_above) discard;
+            // From a cellar the ground overhead is its earth ceiling. The back of a bank is never seen.
+            float side = FRONT_FACING ? 1. : -1.;
+            if (side < 0. && normalize(facing).y < .5 || only_from_below && side > 0.) discard;
             vec3 across, down;
             measures(normalize(facing), across, down);
             vec2 metres = vec2(dot(place, across), dot(place, down)); mat2 steps = mat2(dFdx(metres), dFdy(metres));
@@ -128,7 +135,7 @@ internal static class TacticsSurfaces
             // Wind and feet have left lighter and darker ground.
             // The colours come as roots, for dark ones would show steps otherwise.
             ALBEDO = colour * COLOR.rgb * COLOR.rgb * mix(.84, 1.16, field(metres * .06 + 3.));
-            NORMAL = normalize((VIEW_MATRIX * vec4(normalize(facing) + across * lean.x + down * lean.y, 0.)).xyz);
+            NORMAL = side * normalize((VIEW_MATRIX * vec4(normalize(facing) + across * lean.x + down * lean.y, 0.)).xyz);
             ROUGHNESS = ways[most].z;
             METALLIC = ways[most].w;
             SPECULAR = .25;
@@ -193,9 +200,11 @@ internal static class TacticsSurfaces
         return material;
     }
 
-    internal static ShaderMaterial OfLand(TacticsStuffs stuffs)
+    /// <param name="ceiling">Whether this is the land as the ceiling of a cellar, which nobody sees from above.</param>
+    internal static ShaderMaterial OfLand(TacticsStuffs stuffs, bool ceiling = false)
     {
-        var material = NativeHold.Keep(new ShaderMaterial { Shader = _land ??= NativeHold.Keep(new Shader { Code = Land }) });
+        var material = NativeHold.Keep(new ShaderMaterial { Shader = _land ??= NativeHold.Keep(new Shader { Code = Land.Replace("shader_type spatial;", "shader_type spatial;\nrender_mode cull_disabled;", StringComparison.Ordinal) }) });
+        material.SetShaderParameter("only_from_below", ceiling);
         stuffs.Lend(material);
         return material;
     }

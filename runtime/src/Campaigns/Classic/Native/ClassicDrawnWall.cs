@@ -9,7 +9,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// for, stood on the same line as its neighbours, given the thickness of a wall and closed all round its outline.
 /// Openings, rails and broken edges stay as drawn.
 /// </summary>
-internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<StandardMaterial3D, bool, Material> dress, ClassicFinishes? finishes = null)
+internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<StandardMaterial3D, bool, Material> dress, ClassicFinishes? finishes = null, string? campaign = null)
 {
     // Walls run along two axes, which the original view shows at these two slopes.
     private const float Shallow = -.25f, Steep = .75f;
@@ -42,7 +42,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
         internal required Action<Node3D> Place;
     }
     private readonly Dictionary<string, Drawing?> _drawings = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<(string, int, int, int, int, int, int), ArrayMesh> _meshes = [];
+    private readonly Dictionary<(string, int, int, int, int, int, int, string), ArrayMesh> _meshes = [];
     private readonly Dictionary<(string, int), (Material Face, Material Edge)> _surfaces = [];
     private readonly List<Wall> _walls = [];
     private readonly List<Action<ClassicCanvasCover>> _skirts = [];
@@ -133,11 +133,29 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
     /// <summary>Takes on one wall. It is built once every wall of the floor is known.</summary>
     internal bool Add(string key, Fallout1NativeFrmFrame frame, Texture2D picture, Vector3 anchor, Action<Node3D> place)
     {
-        if (!_drawings.TryGetValue(key, out var drawing)) _drawings.Add(key, drawing = Read(frame, picture, fence: ClassicWireFence.Is(key[..key.IndexOf(':')]), cloth: IsCloth(key)));
+        if (!_drawings.TryGetValue(key, out var drawing)) _drawings.Add(key, drawing = Read(WallOnly(key, frame), picture, fence: ClassicWireFence.Is(key[..key.IndexOf(':')]), cloth: IsCloth(key), met: Met(key)));
         if (drawing is null) return false;
         _walls.Add(new Wall { Drawing = drawing, Key = key, Frame = frame, Picture = picture, Anchor = anchor, Place = place });
         return true;
     }
+
+    // What stands out beside a wall, the end of a lintel or the turn of an arch, is no part of its length.
+    private Fallout1NativeFrmFrame WallOnly(string key, Fallout1NativeFrmFrame frame)
+    {
+        var picture = key[..key.IndexOf(':')];
+        if (finishes is null || ClassicTownWalls.Of(picture, campaign) is not { Listed: true } family || family.Piece(picture) is not { } piece || piece is { From: 0, To: int.MaxValue }) return frame;
+        return frame with { PaletteIndexes = [.. frame.PaletteIndexes.Select((index, at) => at % frame.Width >= piece.From && at % frame.Width < piece.To ? index : (byte)0)] };
+    }
+
+    // Railings that meet are too thin to be told apart by looking, so where they go is listed.
+    private ClassicWallPiece? Met(string key)
+    {
+        var picture = key[..key.IndexOf(':')];
+        return finishes is not null && ClassicTownWalls.Of(picture, campaign)?.Piece(picture) is { Arms: not null } piece ? piece : null;
+    }
+
+    /// <summary>How a stretch of a mud-brick wall ends on either side, and where, along the map.</summary>
+    private readonly record struct Ends(ClassicWallEnd Left, float From, ClassicWallEnd Right, float To);
 
     private bool IsCloth(string key) => finishes?.Of(key[..key.IndexOf(':')])?.Canvas == true;
 
@@ -155,7 +173,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
             var slope = beside == past ? run.Slope : beside ? Steep : Shallow;
             if (slope == run.Slope) continue;
             wall.Key += ">" + slope;
-            if (!_drawings.TryGetValue(wall.Key, out var other)) _drawings.Add(wall.Key, other = Read(wall.Frame, wall.Picture, slope, ClassicWireFence.Is(wall.Key[..wall.Key.IndexOf(':')]), IsCloth(wall.Key)));
+            if (!_drawings.TryGetValue(wall.Key, out var other)) _drawings.Add(wall.Key, other = Read(WallOnly(wall.Key, wall.Frame), wall.Picture, slope, ClassicWireFence.Is(wall.Key[..wall.Key.IndexOf(':')]), IsCloth(wall.Key)));
             wall.Drawing = other ?? wall.Drawing;
         }
     }
@@ -243,6 +261,15 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
                 settled[(stands[at].Wall, stands[at].Index)] = line - stands[at].Across;
             }
         }
+        // A plastered wall is one face from corner to corner: all its pieces stand on the line that most of them stand on.
+        // The posts of a yard are drawn with a broad foot, which makes them seem to stand further out.
+        var smooth = lines.Where(line => sketch is null && FamilyOf(line.Wall.Key, line.Wall.Drawing.Runs[line.Index]) is { Listed: true })
+            .Select(line => (Line: line, At: line.Across + settled[(line.Wall, line.Index)], FamilyOf(line.Wall.Key, line.Wall.Drawing.Runs[line.Index])!.Build)).ToArray();
+        foreach (var piece in smooth)
+        {
+            var row = smooth.Where(other => other.Line.Shallow == piece.Line.Shallow && other.Build == piece.Build && Math.Abs(other.At - piece.At) < (piece.Build == "yard" ? .65f : .3f)).Select(other => other.At).Order().ToArray();
+            settled[(piece.Line.Wall, piece.Line.Index)] += row[row.Length / 2] - piece.At;
+        }
         // Where each run begins and ends on the ground once it stands in its row. Neighbours meet, corners close.
         var spans = lines.Select(line =>
         {
@@ -276,7 +303,43 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
             var level = row.Where(other => !other.Run.Open && Math.Abs(other.Run.Foot - other.Run.Rise - height) < 7 && Math.Min(Math.Abs(other.From - span.To), Math.Abs(other.To - span.From)) < 3).Select(other => other.Run.Foot - other.Run.Rise).Append(height).Order().ToArray();
             fitted[(span.Wall, span.Index)] = (Reach(span.From, -way), Reach(span.To, way), span.Run.Open ? 0 : (int)MathF.Round(level[level.Length / 2]));
         }
-        foreach (var span in spans.Where(span => !span.Run.Open))
+        // Mud brick goes round its corners in one piece, so every stretch has to know which way the next one turns.
+        var rounded = new Dictionary<(Wall, int), Ends>();
+        ClassicWallPiece? PieceOf(string key, Run run) => FamilyOf(key, run)?.Piece(key[..key.IndexOf(':')]);
+        // What is only drawn above a gate says nothing of where it stands. The gate is built from both its sides.
+        bool Above(string key, Run run) => sketch is null && PieceOf(key, run)?.Kind == ClassicWallPiece.Above;
+        var listed = spans.Where(span => sketch is null && !Above(span.Wall.Key, span.Run) && FamilyOf(span.Wall.Key, span.Run) is { Listed: true }).Select(span => (Span: span, Family: FamilyOf(span.Wall.Key, span.Run)!,
+            Low: Math.Min(span.From, span.To), High: Math.Max(span.From, span.To))).ToArray();
+        foreach (var (span, family, low, high) in listed)
+        {
+            // Of one row are those that stand on one line, whichever of their two sides is drawn.
+            var row = listed.Where(other => other.Span.Shallow == span.Shallow && other.Family.Build == family.Build && Math.Abs(other.Span.Across - span.Across) < .5f && (other.Span.Wall != span.Wall || other.Span.Index != span.Index)).ToArray();
+            var across = listed.Where(other => other.Span.Shallow != span.Shallow && other.Family.Build == family.Build).ToArray();
+            // The front looks towards +Z on one axis and towards -X on the other.
+            var open = (span.Shallow ? 1 : -1) * (family.Outside == "back" ? -1 : 1);
+            (ClassicWallEnd, float) End(float end, int way)
+            {
+                // The drawings of two neighbours overlap where a frame stands out from both, or leave a crack.
+                const float crack = .45f, longer = .2f;
+                var next = row.Where(other => way > 0 ? other.High > end + longer && other.Low < end + crack && other.Low > low : other.Low < end - longer && other.High > end - crack && other.High < high)
+                    .Select(other => way > 0 ? other.Low : other.High).OrderBy(at => Math.Abs(at - end)).ToArray();
+                if (next.Length > 0) return (ClassicWallEnd.Straight, (end + next[0]) / 2);
+                // Within a house the front hides where the walls behind it meet, so the original does not draw them up to there.
+                var reach = family.Build is "house" or "logs" ? 1.6f : 1.05f;
+                var start = way > 0 ? low : high;
+                var turns = across.Where(other => Math.Abs(other.Span.Across - end) < reach && (other.Span.Across - start) * way > longer && other.Low - reach < span.Across && other.High + reach > span.Across).ToArray();
+                if (turns.Length == 0 && PieceOf(span.Wall.Key, span.Run) is { Kind: "gate" or "portal" or "entrance" or "bay" } gate &&
+                    Mathf.Lerp(span.From, span.To, (gate.Column - span.Run.From) / (span.Run.To - span.Run.From)) is var arch && (arch - end) * way > 0) return (ClassicWallEnd.Straight, arch);
+                if (turns.Length == 0) return (ClassicWallEnd.Free, end);
+                var line = turns.MinBy(other => Math.Abs(other.Span.Across - end)).Span.Across;
+                var away = across.Where(other => Math.Abs(other.Span.Across - line) < .2f && other.Low - reach < span.Across && other.High + reach > span.Across).Average(other => (other.Low + other.High) / 2) - span.Across;
+                return (away * open < 0 ? ClassicWallEnd.Outer : ClassicWallEnd.Inner, line);
+            }
+            var (left, from) = End(low, -1);
+            var (right, to) = End(high, 1);
+            rounded[(span.Wall, span.Index)] = new(left, from, right, to);
+        }
+        foreach (var span in spans.Where(span => !span.Run.Open && !Above(span.Wall.Key, span.Run)))
         {
             var height = FamilyOf(span.Wall.Key, span.Run)?.Height ?? fitted[(span.Wall, span.Index)].Top / policy.PixelsPerMeter;
             var front = span.Across + (span.Shallow ? .5f : -.5f) * policy.VaultWallThickness;
@@ -300,6 +363,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
                     sketch.Add(Flat($"{wall.Key}/{index}", wall.Drawing, run, lift / 16f, before / 8f, after / 8f, top, wall.Anchor));
                     continue;
                 }
+                if (Above(wall.Key, run)) continue;
                 var family = FamilyOf(wall.Key, run);
                 if (family is null && IsCloth(wall.Key))
                 {
@@ -316,9 +380,10 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
                 // Vary the construction independently of load order, while sharing meshes on large maps.
                 var number = family is null ? 0 : (int)(8 * ClassicCountryMap.Hash(
                     Mathf.RoundToInt(wall.Anchor.X * 10), Mathf.RoundToInt(wall.Anchor.Z * 10), index));
-                var key = (wall.Key, index, lift, before, after, top, number);
+                Ends? ends = rounded.TryGetValue((wall, index), out var turn) ? turn : null;
+                var key = (wall.Key, index, lift, before, after, top, number, ends is null ? "" : $"{ends} {wall.Anchor}");
                 if (!_meshes.TryGetValue(key, out var mesh))
-                    _meshes.Add(key, mesh = Shape(wall.Key, index, wall.Drawing, run, lift / 16f, before / 8f, after / 8f, top, family, number));
+                    _meshes.Add(key, mesh = Shape(wall.Key, index, wall.Drawing, run, lift / 16f, before / 8f, after / 8f, top, family, number, anchor: wall.Anchor, ends: ends));
                 root!.AddChild(new MeshInstance3D { Mesh = mesh });
             }
             if (root is not null) wall.Place(root);
@@ -333,7 +398,7 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
         return new((float)ground.X, height / policy.PixelsPerMeter, (float)ground.Z);
     }
 
-    private static Drawing? Read(Fallout1NativeFrmFrame frame, Texture2D picture, float? along = null, bool fence = false, bool cloth = false)
+    private static Drawing? Read(Fallout1NativeFrmFrame frame, Texture2D picture, float? along = null, bool fence = false, bool cloth = false, ClassicWallPiece? met = null)
     {
         int width = frame.Width, height = frame.Height;
         using var image = picture.GetImage();
@@ -356,7 +421,8 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
         (int From, int To, float Slope)[] best = [(0, width, along ?? (a <= b ? Shallow : Steep))];
         // A corner has to be plainly better than one straight wall.
         var least = Math.Min(a, b) * .8f;
-        for (var turn = ShortestSide; along is null && turn <= width - ShortestSide; turn++)
+        if (met?.Arms is { } arms) best = [.. arms.Select(arm => (arm.From, Math.Min(arm.To, width), arm.Way == "along x" ? Shallow : Steep))];
+        for (var turn = ShortestSide; met is null && along is null && turn <= width - ShortestSide; turn++)
         {
             float before = 0, after = 0, across = 0, beyond = 0;
             for (var x = 0; x < width; x++) if (x < turn)
@@ -416,13 +482,19 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
         }
         if (runs.Count == 0) return null;
         // Both sides of a corner stand on the same spot.
-        if (runs.Count == 2)
+        if (met is not null)
+        {
+            var post = (int)met.Column;
+            var foot = Enumerable.Range(0, height).Last(y => pixels[post, y].A != 0) + 1;
+            foreach (var run in runs) run.Foot = foot - run.Slope * post;
+        }
+        else if (runs.Count == 2)
         {
             var turn = runs[1].From;
             var foot = Math.Max(runs[0].Foot + runs[0].Slope * turn, runs[1].Foot + runs[1].Slope * turn);
             foreach (var run in runs) run.Foot = foot - run.Slope * turn;
         }
-        return new(-height + frame.DirectionY + frame.FrameY, [.. runs]) { Edge = -width / 2f + frame.DirectionX + frame.FrameX, Sure = Math.Abs(a - b) > .3f * Math.Max(a, b) && !runs[0].Open };
+        return new(-height + frame.DirectionY + frame.FrameY, [.. runs]) { Edge = -width / 2f + frame.DirectionX + frame.FrameX, Sure = met is not null || Math.Abs(a - b) > .3f * Math.Max(a, b) && !runs[0].Open };
     }
 
     // The outline of a run in its straightened picture. Solid walls are squared; what is broken or wired stays as drawn.
@@ -469,9 +541,9 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
     }
 
     private ClassicTownWall? FamilyOf(string key, Run run) =>
-        finishes is null || run.Wire ? null : ClassicTownWalls.Of(key[..key.IndexOf(':')]);
+        finishes is null || run.Wire ? null : ClassicTownWalls.Of(key[..key.IndexOf(':')], campaign);
 
-    private ArrayMesh Shape(string key, int index, Drawing drawing, Run run, float lift, float before, float after, int height, ClassicTownWall? family, int number, ClassicCanvasCover? cover = null, Vector3 anchor = default)
+    private ArrayMesh Shape(string key, int index, Drawing drawing, Run run, float lift, float before, float after, int height, ClassicTownWall? family, int number, ClassicCanvasCover? cover = null, Vector3 anchor = default, Ends? ends = null)
     {
         if (run.Open && finishes is not null && ClassicWireFence.Is(key[..key.IndexOf(':')]))
             return (_wire ??= new ClassicWireFence()).Build(run.Picture, run.Foot - run.Lowest, policy.PixelsPerMeter, (x, y) => Point(drawing, run, run.From + x - .5f, run.Foot + lift, run.Foot - run.Lowest - y));
@@ -480,12 +552,21 @@ internal sealed class ClassicDrawnWall(ClassicBlockoutPolicy policy, Func<Standa
         if (family is not null)
         {
             Vector3 Ground(float x) => Point(drawing, run, run.From + x - .5f, foot);
-            var plan = ClassicWallPlan.FromDrawing(run.Slope == Shallow, Ground(0), Ground(width),
+            var plan = ends is { } turn ? Listed(turn) : ClassicWallPlan.FromDrawing(run.Slope == Shallow, Ground(0), Ground(width),
                 before, after, run.Picture, run.Foot - run.Lowest, height > 0 ? height : run.Foot - run.Rise,
                 policy.PixelsPerMeter, family.Height, number);
+            ClassicWallPlan Listed(Ends turn)
+            {
+                var shallow = run.Slope == Shallow;
+                var world = shallow ? anchor.X : anchor.Z;
+                float At(float column) => shallow ? Ground(column - run.From).X : Ground(column - run.From).Z;
+                return ClassicWallPlan.FromList(new(shallow, shallow ? Ground(0).Z : Ground(0).X), turn.From - world, turn.To - world, family.Height ?? height / policy.PixelsPerMeter,
+                    family.Piece(key[..key.IndexOf(':')]) is { } piece && (index == 0 || piece.Kind != "corner") ? piece : null, At, number, turn.Left, turn.Right, world);
+            }
             var built = new ClassicTownMesh();
             ClassicTownWalls.Build(family, plan, built);
-            if (built.Triangles == 0) throw new InvalidDataException($"Empty town wall {key}, stretch {index}.");
+            // A piece may lie altogether within the gate it is part of.
+            if (built.Triangles == 0 && !family.Listed) throw new InvalidDataException($"Empty town wall {key}, stretch {index}.");
             _town ??= ClassicTownSurface.Wear(dress(NativeHold.Keep(new StandardMaterial3D()), false));
             return built.Close(_town);
         }

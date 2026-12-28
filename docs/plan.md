@@ -283,6 +283,88 @@ Resolve these against the actual meshes. Repeat affected squares after changes
 to the land and buildings. Full-country unload checks now report zero leaked
 nodes in both games.
 
+### Every town, wall by wall
+
+Counted on 28 December 2026 from the map files of both games. "Ours" is wall
+that we build in the round, with doors and windows cut through. "Picture" is
+wall that still is the drawing given thickness. Caves and the unlit backs of
+walls are left out. Built is not the same as looked at: only the places named
+under the tables have been compared with the original in the running game.
+
+| Fallout | What it is built of | Ours | Picture | What is left |
+|---|---|---|---|---|
+| Shady Sands | Plastered mud brick, roof of the same plaster; hide screens | 1213 | 0 | |
+| Khans, Vipers | Hide tents, a brick ruin | 190 | 178 | The hanging hides |
+| Junktown | Sheet iron, boards, junk | 3114 | 4 | |
+| The Hub | Brick and plaster town, sheds, rail fences | 4014 | 31 | Tents, four carved pieces, a sewer wall |
+| Necropolis | Dark stone and tile, sewers | 3253 | 13 | Eight carved pieces, a sewer wall |
+| Boneyard | Brick and plaster town, wire fences | 3571 | 104 | Tents, two carved pieces |
+| Brotherhood | Steel bunker | 2654 | 0 | |
+| Mariposa | Pressed steel panels | 3208 | 0 | |
+| The Glow | Pressed steel panels | 2901 | 8 | Lift doors |
+| Cathedral | Dark carved stone, vault below | 2992 | 2 | A sewer wall |
+| Vaults 13 and 15 | Vault panels | 2159 | 0 | |
+
+| Fallout 2 | What it is built of | Ours | Picture | What is left |
+|---|---|---|---|---|
+| Arroyo | Hide tents, stone temple | 1679 | 375 | The hanging hides |
+| Klamath | Brick and plaster town, sheds | 2563 | 6 | Mine props |
+| The Den | Brick and plaster town, junk | 2146 | 0 | |
+| Modoc | Sheet iron, boards, rail fences | 1849 | 0 | |
+| Vault City | Plastered mud brick, wire, a vault | 3752 | 125 | Tents, the broken vault wall |
+| Gecko | Pressed steel panels, sheds | 3000 | 2 | The oil door |
+| Redding | Brick and plaster town, mines, mud brick | 2400 | 110 | Tents, mine props |
+| Broken Hills | Brick and plaster town | 2591 | 2 | The mine mouth |
+| New Reno | Brick and plaster town | 8076 | 0 | |
+| NCR | Plastered mud brick, yard walls with gates | 4226 | 34 | Tents, two columns |
+| Vaults 13 and 15 | Vault panels, a tent camp | 4944 | 205 | The hanging hides |
+| San Francisco | Riveted ship, railings, old town | 6827 | 51 | The shuttle, tents, columns |
+| Navarro | Vault panels, wire, hangar | 2243 | 3 | One door |
+| Military base | Pressed steel panels, wire | 4782 | 160 | Tents, the collapsed level |
+| Enclave rig | Riveted grey plate, lifted doors, bays | 4043 | 4 | The president's door |
+| Road encounters | All of these | 5675 | 914 | Mostly tents |
+
+The hides of the tents already hang as cloth from their roof with their torn
+edges, from the original picture. They count as picture here.
+
+Tactics builds its houses from solid blocks, so its doors and windows are really
+open. The things between the houses are now our own models, made by the scripts
+in `art/tactics` and bound in `runtime/config/tactics-scenery-v1.json`. Counted
+over all 116 missions, 199,233 pieces show a model of our own, 45 still borrow
+one from New Vegas, and 889 pieces of 351 kinds have none. Those are carved
+roughly from their picture, or not shown. "Seen" means compared with the original
+picture in the running game.
+
+| Thing | Was | Now | Seen |
+|---|---|---|---|
+| Railway | Brown slabs beside red cactus | Track with rails and sleepers | Missions 01, 04, 07 |
+| Walls of stacked sandbags | Low hedges of boulders | Bags in courses, some with wire and posts | Missions 07, 09, 19 |
+| Broken asphalt and paving | Grey smears | Hard ragged edges, read from the original floor | Missions 01, 04 |
+| The raiders' fence | A garden fence of bars | Rusted plates between pipes, with signs | Missions 01, 07, 16, 19 |
+| Thin dead trees | Dark blobs | Bare saplings and dead trees | Missions 01, 07, 19 |
+| Truck cab, garden seats, gravel pit | Nothing | Models of our own | Mission 07 |
+| Stone fire lamp | Nothing | A bowl of skulls with a fire in it | Missions 01, 07 |
+| Wrecked cars, burnt army car, barricades | Nothing | Models of our own | Missions 04, 09, 16 |
+| Cellars | Sky and floating trees above | Earth above | Mission 07 |
+| Handrails, rubble, tyres, snow trees, street lights | New Vegas models | Models of our own | Missions 04, 16, 19, 22 |
+| Junk walls, pumps, power machines, laboratory | Carved from pictures, or nothing | Models of our own | Missions 06, 08, 15, 16, 21, 22, 23 |
+| Tanker, bulldozer, caravan, news stand, logs | Carved from pictures, or nothing | Models of our own | Missions 03, 16, 21, Z01 |
+| Straight pipes | Strings of beads | Straight pipes | Mission 22 |
+| Pavements and halls | Large slabs with joints | Poured concrete with fine cracks | Missions 04, 06, Z01 |
+| Plaza paving | Plain squares | Herringbone | Missions 04, 06, Z01 |
+| Factory floor panels | Vault plates | The painted panels with their yellow stripes | Mission 16 |
+| Snow and earth on roofs | Fell through the building to the ground | Ends at the roof | Mission 22 |
+
+Left: 37 small power poles and 8 dead trees still come from New Vegas. The 351
+kinds without a model are mostly large single things: trains, the helicopters,
+chimneys and blast furnaces, the space station and the airship. Wires between
+corner power poles are not drawn. The walls of the robots' bunkers are flat where
+the original has reliefs and machinery. Two notes here were wrong: the tree
+planters of mission 04 are low mesh fences in the original too, and the tanks of
+mission 16 do have round tops. Nobody has compared the lockers, medical beds,
+saloon cars and drinks machines close up, and about 100 missions have not been
+photographed since these changes.
+
 The Tactics actor audit covers 2,593 mission placements. It found body
 bindings for 2,546. The 47 unresolved placements request the same missing
 mission Z27 entity. In the separate template inventory the Brain sprite is
@@ -304,8 +386,7 @@ soldier can stand. Review each warning alongside the owned placement. Of 2,063
 living soldiers and creatures checked at mission start, one turret in Mission
 21 still intersects a solid invisible ceiling. Do not lower that ceiling or
 shrink the turret without resolving the original collision rule. The scenery
-table has 50 placements awaiting body models and 9,595 without a rule. It
-identifies 245 wall markings. In the first three missions, 21 of 22 found an
+table identifies 245 wall markings. In the first three missions, 21 of 22 found an
 actual wall surface. Investigate missing supports and incomplete coverage.
 
 ## Two homes

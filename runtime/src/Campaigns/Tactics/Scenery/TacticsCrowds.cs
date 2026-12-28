@@ -81,7 +81,7 @@ internal sealed partial class TacticsCrowds : Node3D
         basis = basis.Scaled(Vector3.One * row.Scale * thing.Size);
         var bounds = new Transform3D(basis, Vector3.Zero) * model;
         // Whatever grows or was thrown there stands on the middle of its foot, not of its reach.
-        var middle = row.Loose ? Vector3.Zero : bounds.GetCenter() with { Y = 0 };
+        var middle = row.Loose || row.ByFoot ? Vector3.Zero : bounds.GetCenter() with { Y = 0 };
         return new(basis, thing.Foot - middle - Vector3.Up * (row.Hangs ? bounds.End.Y : rooted ? 0 : bounds.Position.Y));
     }
 }

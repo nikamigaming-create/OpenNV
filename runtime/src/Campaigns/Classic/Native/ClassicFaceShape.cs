@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.FaceGen;
 
@@ -41,12 +43,34 @@ internal sealed class ClassicFaceShape(FalloutCtlFile sliders)
         ["Ruddy"] = (Skin, 32, -1),
     };
 
+    private static readonly Dictionary<string, float> Wasted = new()
+    {
+        ["FaceHeavy"] = -6, ["FaceGaunt"] = 7, ["CheeksHollow"] = 7, ["CheekbonesStrong"] = 5, ["LipsFull"] = -1, ["EyesLarge"] = -2, ["NoseLong"] = -4,
+    };
+
     /// <summary>
     /// How many tenths of the owned head's own colouring to take away, red, orange and blue alike. How dark the skin is stays.
     /// </summary>
     private const string Even = "SkinEven";
 
     internal static bool Knows(string word) => word == Even || Words.ContainsKey(word);
+
+    /// <summary>
+    /// A face nobody else has. The number decides every bone of it, so that nothing is left of whoever the head was borrowed from,
+    /// and the same number always gives the same face. Colour and age of the skin stay. A ghoul is wasted besides: no flesh on the skull.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, float> Invented(string who, bool ghoul = false)
+    {
+        const float ordinary = 1.9f, most = 4.2f;
+        var dice = new Random(BitConverter.ToInt32(SHA256.HashData(Encoding.UTF8.GetBytes(who))));
+        return Words.Where(row => row.Value.Group == Bones).Select(row => row.Key).Order(StringComparer.Ordinal).ToDictionary(word => word, word =>
+        {
+            // Most features are ordinary and a few are strong, as in any crowd.
+            var chance = Math.Sqrt(-2 * Math.Log(1 - dice.NextDouble())) * Math.Cos(Math.Tau * dice.NextDouble());
+            var usual = ghoul ? Wasted.GetValueOrDefault(word) : 0;
+            return usual + Math.Clamp((float)chance * ordinary, -most, most) * (usual == 0 ? 1 : .4f);
+        });
+    }
 
     internal FalloutNpcFaceGen Move(FalloutNpcFaceGen face, FalloutNpcFaceGen race, int? years, IReadOnlyDictionary<string, float> features)
     {
