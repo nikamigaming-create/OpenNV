@@ -147,7 +147,7 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
             if (near) _stroll = null;
             return;
         }
-        _stroll = new(_world.MapName, "", _placed.Serial, _placed.Pid, _placed.Fid, at, _placed.Elevation, _stroll?.Rotation ?? _placed.Rotation, way2[^1], path!, "", way2, 0, 0, 0, null, true);
+        _stroll = new(_world.MapName, "", _placed.Serial, _placed.Pid, _placed.Fid, at, _placed.Elevation, _stroll?.Rotation ?? _placed.Rotation, way2[^1], path!, "", way2, 0, 0, 0, true);
     }
     internal int Home => _placed.Tile;
     internal int Looks => _stroll?.Rotation ?? _placed.Rotation;
@@ -200,7 +200,7 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
         var action = _combat?.PresentedPose(_placed.Serial);
         if (_motion is null) Stroll(delta, away); else _stroll = null;
         var walk = _motion?.Pose(_placed.Serial) ?? _stroll;
-        var walking = walk is { Remaining.Length: > 0, Failure: null } && action is null;
+        var walking = walk is { Remaining.Length: > 0 } && action is null;
         if (!walking && _wasWalking)
         {
             _frame = 0;
@@ -228,7 +228,7 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
         }
         var direction = ClassicHexGrid.Neighbor(currentTile, action?.Rotation ?? (walking ? walk!.Rotation : _combat?.ActorRotation(_placed.Serial) ?? walk?.Rotation ?? _placed.Rotation));
         var facing = direction < 0 ? Vector3.Forward : Fo1HexMath.Center(direction) - Fo1HexMath.Center(currentTile);
-        var phase = walking ? (walk!.Frame + walk.FrameSeconds * _art.Frame(path, walk.Rotation, walk.Frame).Frame.StoredFps) /
+        var phase = walking ? (walk!.Frame + walk.FrameSeconds * _art.Frame(path, walk.Rotation, walk.Frame).Frame.FramesPerSecond) /
             _art.Frame(path, walk.Rotation, walk.Frame).Frame.FramesPerDirection :
             _idle ? (_frame + _clock * _fps) / _frames : (_frames <= 1 ? 0 : (double)_frame / (_frames - 1));
         // A pose costs far more to work out than to draw. Whoever is far off, or behind the eye, takes theirs every few frames.
@@ -252,7 +252,7 @@ internal sealed partial class ClassicSourceActorSprite : Sprite3D
         {
             if (_drawn is null)
             {
-                _drawn = _world.DrawnActor();
+                _drawn = _world.DrawnActor(_art);
                 _drawn.Position = _analogPosition;
                 _drawn.Layers = ClassicWorldPreview.ModelLayer;
                 _world.AddChild(_drawn);

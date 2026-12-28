@@ -4,7 +4,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed record ClassicActorWalk(string Map, string MapSha256, int Serial, int Pid,
     uint Fid, int Tile, int Elevation, int Rotation, int Destination, string Path, string PathSha256,
-    int[] Remaining, double Fraction, int Frame, double FrameSeconds, string? Failure, bool Started, int? ObstacleSerial = null)
+    int[] Remaining, double Fraction, int Frame, double FrameSeconds, bool Started, int? ObstacleSerial = null)
 {
     /// <summary>Part of a combat turn, so the fight does not pause it.</summary>
     public bool Marching { get; init; }
@@ -16,13 +16,12 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
     private readonly Dictionary<(string Map, int Serial), ClassicActorWalk> _walks = [];
     private readonly Dictionary<string, Fallout1NativeFrmFrame[][]> _frames = new(StringComparer.Ordinal);
     internal event Action? Changed;
-    internal IEnumerable<string> Failures => _walks.Values.Where(row => row.Map == player.MapPath && row.Failure is not null)
-        .Select(row => $"Actor {row.Serial} walk: {row.Failure}").Concat(player.Sequences?.Failures ?? []);
+    internal IReadOnlyList<string> Failures => player.Sequences?.Failures ?? [];
     internal void Halt(int serial)
     {
         var key = (player.MapPath, serial);
         if (!_walks.TryGetValue(key, out var row) || row.Remaining.Length == 0) return;
-        _walks[key] = row with { Remaining = [], Destination = row.Tile, Fraction = 0, Frame = 0, FrameSeconds = 0, Started = false, Failure = null };
+        _walks[key] = row with { Remaining = [], Destination = row.Tile, Fraction = 0, Frame = 0, FrameSeconds = 0, Started = false };
         Changed?.Invoke();
     }
     internal IEnumerable<ClassicActorWalk> ObstacleContacts => _walks.Values.Where(row =>
@@ -38,11 +37,20 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
     internal int Tile(string map, Fallout1NativeMapObject source) =>
         _walks.TryGetValue((map, source.Serial), out var row) ? row.Tile : player.Actors?.Tile(map, source) ?? source.Tile;
     internal int CurrentTile(Fallout1NativeMapObject actor) => Tile(player.MapPath, actor);
+
+    /// <summary>How many hexes something takes up on each side of its middle.</summary>
+    internal static int Breadth(Fallout1NativeMapObject source) => (source.Flags & 0x800) != 0 ? 1 : 0;
+    /// <summary>How far a hex is from the nearest one that something takes up.</summary>
+    internal int Apart(int tile, Fallout1NativeMapObject source) => Math.Max(0, ClassicHexGrid.Distance(tile, CurrentTile(source)) - Breadth(source));
+    /// <summary>The hexes from which something is within reach of a hand.</summary>
+    internal IEnumerable<int> Beside(Fallout1NativeMapObject source) =>
+        Enumerable.Range(1, 1 + Breadth(source)).SelectMany(steps => ClassicHexGrid.Ring(CurrentTile(source), steps));
+
     internal void Relocate(Fallout1NativeMapObject source, int tile)
     {
         var key = (player.MapPath, source.Serial);
         if (_walks.TryGetValue(key, out var walk))
-            _walks[key] = walk with { Tile = tile, Remaining = [], Destination = tile, Fraction = 0, Frame = 0, FrameSeconds = 0, Started = false, Failure = null, ObstacleSerial = null };
+            _walks[key] = walk with { Tile = tile, Remaining = [], Destination = tile, Fraction = 0, Frame = 0, FrameSeconds = 0, Started = false, ObstacleSerial = null };
     }
     internal void Forget(string map, int serial) => _walks.Remove((map, serial));
     internal int Rotation(string map, Fallout1NativeMapObject source) =>
@@ -54,7 +62,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
     }
     internal ClassicActorWalk? Pose(int serial) => _walks.GetValueOrDefault((player.MapPath, serial));
     internal bool Visible(Fallout1NativeMapObject actor) => player.Actors.Visible(player.MapPath, actor);
-    internal bool Moving(int serial) => Pose(serial) is { Remaining.Length: > 0, Failure: null };
+    internal bool Moving(int serial) => Pose(serial) is { Remaining.Length: > 0 };
 
     private Fallout1NativeFrmFrame[][] Frames(string path, string hash)
     {
@@ -65,11 +73,9 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
         if (first.FramesPerDirection <= 0)
             throw new NotSupportedException("Actor walk requires an authored frame clock.");
         result = Enumerable.Range(0, 6).Select(direction => Enumerable.Range(0, first.FramesPerDirection)
-            .Select(frame => Fallout1NativeFrmReader.ReadFrame(bytes, direction, frame))
-            // Art that names no speed plays at ten frames a second.
-            .Select(frame => frame.StoredFps == 0 ? frame with { StoredFps = 10 } : frame).ToArray()).ToArray();
+            .Select(frame => Fallout1NativeFrmReader.ReadFrame(bytes, direction, frame)).ToArray()).ToArray();
         if (result.Any(direction => direction.Sum(frame => Math.Abs((int)frame.FrameX)) == 0 ||
-            direction.Any(frame => frame.StoredFps != (first.StoredFps == 0 ? 10 : first.StoredFps) || frame.FramesPerDirection != first.FramesPerDirection)))
+            direction.Any(frame => frame.StoredFps != first.StoredFps || frame.FramesPerDirection != first.FramesPerDirection)))
             throw new InvalidDataException("Actor walk directions have inconsistent clocks or no source displacement.");
         _frames.Add(path, result);
         return result;
@@ -158,7 +164,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
                 var hash = ClassicPremadeReader.Hash(player.Catalog.Read(path, out _));
                 Frames(path, hash);
                 _walks[(player.MapPath, serial)] = new(player.MapPath, player.Level.Sha256, source.Serial, source.Pid, source.Fid, tile, source.Elevation,
-                    ClassicHexGrid.Rotation(tile, route[0]), route[^1], path, hash, route, 0, 0, 0, null, false)
+                    ClassicHexGrid.Rotation(tile, route[0]), route[^1], path, hash, route, 0, 0, 0, false)
                 { Marching = true };
                 return;
             }
@@ -242,8 +248,8 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
                 Fraction = 0,
                 Frame = 0,
                 FrameSeconds = 0,
-                Failure = null,
-                Started = false
+                Started = false,
+                ObstacleSerial = null
             };
             return () =>
             {
@@ -327,7 +333,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
             if (stranded) unreachable++;
             prepared[key] = new(player.MapPath, player.Level.Sha256, source.Serial, source.Pid, source.Fid,
                 tile, source.Elevation, route.Length == 0 ? Rotation(player.MapPath, source) : ClassicHexGrid.Rotation(tile, route[0]),
-                stranded ? tile : route.Length != 0 ? route[^1] : command.DestinationTile, path, hash, route, 0, 0, 0, null, false, obstacle);
+                stranded ? tile : route.Length != 0 ? route[^1] : command.DestinationTile, path, hash, route, 0, 0, 0, false, obstacle);
         }
         return () =>
         {
@@ -343,7 +349,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
         foreach (var key in _walks.Keys.Where(key => key.Map == player.MapPath).ToArray())
         {
             var row = _walks[key];
-            if (row.Failure is not null || row.Remaining.Length == 0) continue;
+            if (row.Remaining.Length == 0) continue;
             if (!row.Started)
             {
                 _walks[key] = row with { Started = true };
@@ -358,7 +364,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
             if (player.Combat.Active != false && !row.Marching) continue;
             var frames = Frames(row.Path, row.PathSha256);
             var elapsed = row.FrameSeconds + seconds;
-            if (elapsed < 1.0 / frames[row.Rotation][row.Frame].StoredFps)
+            if (elapsed < 1.0 / frames[row.Rotation][row.Frame].FramesPerSecond)
             {
                 _walks[key] = row with { FrameSeconds = elapsed };
                 continue;
@@ -366,20 +372,16 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
             var source = At(row.Elevation).Actors.SingleOrDefault(item => item.Serial == row.Serial) ??
                 player.Level.Objects.TopLevelObjects.Single(item => item.Serial == row.Serial);
             var free = Clearance(source);
-            while (elapsed >= 1.0 / frames[row.Rotation][row.Frame].StoredFps && row.Remaining.Length != 0)
+            while (elapsed >= 1.0 / frames[row.Rotation][row.Frame].FramesPerSecond && row.Remaining.Length != 0)
             {
                 if (!free(row.Remaining[0]))
                 {
                     var rerouted = ClassicHexGrid.Path(row.Tile, row.Destination, free);
                     if (rerouted.Length == 0)
                     {
-                        row = row with
-                        {
-                            Failure = "A live blocker prevented this walk.",
-                            Remaining = [],
-                            Frame = 0,
-                            Fraction = 0
-                        };
+                        // Somebody took the only way on. The walk ends here, like one that never had a way.
+                        UnreachableRequests++;
+                        row = row with { Remaining = [], Destination = row.Tile, Frame = 0, Fraction = 0 };
                         break;
                     }
                     row = row with
@@ -403,7 +405,7 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
                     break;
                 }
                 var frame = frames[row.Rotation][row.Frame];
-                elapsed -= 1.0 / frame.StoredFps;
+                elapsed -= 1.0 / frame.FramesPerSecond;
                 var fraction = row.Fraction + Math.Abs((int)frame.FrameX) / (row.Rotation is 1 or 4 ? 32.0 : 16.0);
                 while (fraction >= 1 && row.Remaining.Length != 0)
                 {
@@ -420,10 +422,9 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
                 }
                 row = row with
                 {
-                    Fraction = row.Remaining.Length == 0 || row.Failure is not null ? 0 : fraction,
+                    Fraction = row.Remaining.Length == 0 ? 0 : fraction,
                     Frame = row.Remaining.Length == 0 ? 0 : (row.Frame + 1) % frames[row.Rotation].Length
                 };
-                if (row.Failure is not null) break;
             }
             _walks[key] = row with { FrameSeconds = row.Remaining.Length == 0 ? 0 : elapsed };
         }
@@ -432,8 +433,11 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
     internal ClassicActorWalk[] Save() => _walks.Values.Select(row => row with { Remaining = [.. row.Remaining] }).ToArray();
     internal void Restore(ClassicActorWalk[] saved)
     {
-        foreach (var row in saved)
+        foreach (var stored in saved)
         {
+            // Older games name a place that was never reached, or what blocked a walk that was called off since.
+            var over = stored.Remaining is { Length: 0 } && (stored.ObstacleSerial is null || stored.Destination == stored.Tile);
+            var row = over ? stored with { Destination = stored.Tile, ObstacleSerial = null } : stored;
             var level = player.Residents.Load(row.Map);
             var source = level.Objects.TopLevelObjects.Single(item => item.Serial == row.Serial);
             var frames = Frames(row.Path, row.PathSha256);
@@ -442,14 +446,13 @@ internal sealed class ClassicActorMotion(ClassicPlayerSession player)
                 row.Tile is < 0 or >= ClassicHexGrid.Count || row.Rotation is < 0 or >= 6 ||
                 !double.IsFinite(row.Fraction) || row.Fraction is < 0 or >= 1 || !double.IsFinite(row.FrameSeconds) ||
                 row.FrameSeconds < 0 || row.Frame < 0 || row.Frame >= frames[row.Rotation].Length ||
-                row.FrameSeconds >= 1.0 / frames[row.Rotation][row.Frame].StoredFps && row.Failure is null ||
+                row.FrameSeconds >= 1.0 / frames[row.Rotation][row.Frame].FramesPerSecond ||
                 !row.Started && (row.Fraction != 0 || row.Frame != 0 || row.FrameSeconds != 0) ||
                 row.Remaining.Length == 0 && (row.Fraction != 0 || row.Frame != 0 || row.FrameSeconds != 0) ||
                 row.Remaining.Length != 0 && row.Rotation != ClassicHexGrid.Rotation(row.Tile, row.Remaining[0]) ||
-                row.ObstacleSerial is { } blocker && (row.Tile == row.Destination || row.Failure is not null || row.Started ||
+                row.ObstacleSerial is { } blocker && (row.Tile == row.Destination || row.Started ||
                     row.Remaining.Length != 0 || ObstacleAt(level, row.Elevation, row.Destination) != blocker) ||
-                row.Failure is not null && row.Remaining.Length != 0 ||
-                row.Failure is null && row.ObstacleSerial is null && (row.Remaining.Length == 0 ? row.Tile : row.Remaining[^1]) != row.Destination ||
+                row.ObstacleSerial is null && (row.Remaining.Length == 0 ? row.Tile : row.Remaining[^1]) != row.Destination ||
                 row.Remaining.Prepend(row.Tile).Zip(row.Remaining).Any(pair => ClassicHexGrid.Distance(pair.First, pair.Second) != 1) ||
                 !_walks.TryAdd((row.Map, row.Serial), row with { Remaining = [.. row.Remaining] }))
                 throw new InvalidDataException("Actor walk source, clock or route receipt is invalid.");

@@ -220,7 +220,7 @@ internal sealed class ClassicActorScripts(ClassicPlayerSession player)
             return;
         }
         if (player.Moving || !player.ActorMotion.Visible(actor) || actor.Elevation != player.Elevation ||
-            !player.Combat.IsLivingTarget(serial) || ClassicHexGrid.Distance(player.Tile, player.ActorMotion.Tile(player.MapPath, actor)) > 1)
+            !player.Combat.IsLivingTarget(serial) || player.ActorMotion.Apart(player.Tile, actor) > 1)
             throw new InvalidOperationException("Walk up to the speaker first.");
         Dispatch(serial, 11, sourceObject: int.MaxValue);
     }

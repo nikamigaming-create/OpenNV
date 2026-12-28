@@ -32,13 +32,6 @@ internal sealed class ClassicSight(ClassicPlayerSession player, IReadOnlyDiction
         return ClassicHexGrid.Distance(listener.Tile, target.Tile) <= Range(stats[(listenerHandle, Perception)], false, player.CombatActive?.Invoke() == true);
     }
 
-    public bool Sheltered(int fromTile, int toTile, int elevation)
-    {
-        var walls = new ClassicMapNavigation(player.Level.Map, player.Level.Objects, elevation,
-            row => row.Prototype.ObjectType == 1 ? false : player.Doors.Blocks(row)).Blocked;
-        return Line(fromTile, toTile).Any(tile => tile != fromTile && tile != toTile && walls.Contains(tile));
-    }
-
     internal static int Range(int perception, bool front, bool combat) => front ? perception * 5 : combat ? perception * 2 : perception;
     internal static bool InFront(int facing, int toward) => Math.Abs(facing - toward) is 0 or 1 or 5;
 

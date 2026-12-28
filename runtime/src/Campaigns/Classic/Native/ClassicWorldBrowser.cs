@@ -198,7 +198,8 @@ internal sealed partial class ClassicWorldBrowser : Node
         _continue.Pressed += () => Try(() => Enter(ClassicPlayerSession.Restore(_source, _savePath, _initializationContract, combatContracts: _combatContracts)));
         _browse.Pressed += () => Try(() =>
         {
-            PlayerController!.Player.Save(_savePath);
+            // Whoever died goes on from the last save, which stays as it is.
+            if (!PlayerController!.Player.Dead) PlayerController.Player.Save(_savePath);
             _world!.RemoveChild(PlayerController);
             PlayerController.Free();
             PlayerController = null;
@@ -240,11 +241,13 @@ internal sealed partial class ClassicWorldBrowser : Node
         _credits.Visible = !active;
         _panel.Visible = (_xr is null && !active) || _menuOpen || _error.Visible;
         _resume.Visible = active;
-        _save.Visible = active;
+        var dead = PlayerController?.Player.Dead == true;
+        _save.Visible = active && !dead;
         _start.Disabled = active || _choice is null || File.Exists(_savePath);
         _start.Text = _choice is null ? "Choose character to begin" : $"Begin · {_choice.Character.Name}";
         _continue.Disabled = active || !File.Exists(_savePath);
         _browse.Visible = active;
+        _browse.Text = dead ? "Return to map browser" : "Save and return to map browser";
         _choose.Disabled = active;
         _studio.Disabled = active || string.IsNullOrWhiteSpace(_appearanceRoot);
         _map.Disabled = active;

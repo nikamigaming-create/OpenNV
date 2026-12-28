@@ -196,21 +196,48 @@ internal sealed partial class ClassicWorldPreview : Node3D
         _animatedSlices.Clear();
     }
 
-    private Sprite3D PairOriginal(Node3D model, ClassicArtCache art, Fallout1NativeMapObject placed,
-        string path, int frame, Vector3 anchor)
+    /// <summary>The original picture of something on the map, standing where the map puts it and facing the eye.</summary>
+    private Sprite3D OriginalPicture(ClassicArtCache art, Fallout1NativeMapObject placed, string path, int frame, Vector3 foot)
     {
         var decoded = art.Frame(path, placed.Rotation, frame);
         Sprite3D sprite = placed.Prototype.ObjectType == 1 ? new ClassicSourceActorSprite() : new ClassicScenerySprite();
-        sprite.Name = $"Original_{placed.Serial}";
         sprite.Texture = decoded.Texture;
         sprite.PixelSize = 1 / Policy.PixelsPerMeter;
-        sprite.Position = anchor + Vector3.Up * 0.02f;
+        sprite.Position = foot + Vector3.Up * 0.02f;
         sprite.Offset = new(decoded.Frame.DirectionX + decoded.Frame.FrameX, decoded.Frame.Height / 2f - decoded.Frame.DirectionY - decoded.Frame.FrameY);
         sprite.Billboard = BaseMaterial3D.BillboardModeEnum.Enabled;
         sprite.Shaded = false;
         sprite.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         sprite.AlphaCut = SpriteBase3D.AlphaCutMode.OpaquePrepass;
         sprite.TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest;
+        return sprite;
+    }
+
+    /// <summary>Shows somebody or something by its original picture alone, for want of any model.</summary>
+    private Sprite3D PresentPicture(ClassicArtCache art, Fallout1NativeMapObject placed, string path, int frame, Vector3 foot)
+    {
+        var sprite = OriginalPicture(art, placed, path, frame, foot);
+        sprite.Name = $"SourceObject_{placed.Serial}";
+        sprite.Layers = SharedLayer;
+        sprite.SetMeta("source_serial", placed.Serial);
+        sprite.SetMeta("source_tile", placed.Tile);
+        sprite.SetMeta("source_fid", placed.Fid.ToString("x8"));
+        sprite.SetMeta("source_script", placed.ScriptId.ToString("x8"));
+        sprite.SetMeta("source_art", path);
+        sprite.SetMeta("presentation", "source-sprite-reference; 3D-replacement-missing");
+        _spriteGaps[path] = _spriteGaps.GetValueOrDefault(path) + 1;
+        AddChild(sprite);
+        if (sprite is ClassicSourceActorSprite actor) actor.Configure(art, this, placed, path, frame);
+        if (sprite is ClassicScenerySprite scenery) scenery.Configure(art, path, placed);
+        return sprite;
+    }
+
+    private Sprite3D PairOriginal(Node3D model, ClassicArtCache art, Fallout1NativeMapObject placed,
+        string path, int frame, Vector3 anchor)
+    {
+        var decoded = art.Frame(path, placed.Rotation, frame);
+        var sprite = OriginalPicture(art, placed, path, frame, anchor);
+        sprite.Name = $"Original_{placed.Serial}";
         foreach (var node in new Node3D[] { model, sprite })
         {
             node.SetMeta("source_serial", placed.Serial);
@@ -279,10 +306,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
         return sprite;
     }
 
-    private bool PresentActor(ClassicArtCache art, Fallout1NativeMapObject placed, string path, int frame, Vector3 anchor, Func<Fallout1NativeMapObject, ClassicIdentity>? who)
+    private ClassicSourceActorSprite? PresentActor(ClassicArtCache art, Fallout1NativeMapObject placed, string path, int frame, Vector3 anchor, Func<Fallout1NativeMapObject, ClassicIdentity>? who)
     {
-        if (_assets is null) return false;
-        _drawnActors ??= new(art, Policy);
+        if (_assets is null) return null;
         Node3D? model = null;
         try
         {
@@ -298,7 +324,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
         }
         if (model is null)
         {
-            model = DrawnActor();
+            model = DrawnActor(art);
             _drawnPeople[path] = _drawnPeople.GetValueOrDefault(path) + 1;
         }
         model.Name = $"SourceCreature_{placed.Serial}";
@@ -308,15 +334,15 @@ internal sealed partial class ClassicWorldPreview : Node3D
             if (model is ClassicPlayerBody { Station.Length: > 0 } body && !_assets.Seat(body)) _interior!.BindStation(body, body.Station);
             ClassicGroundContact.Follow(model);
             AddChild(model);
-            PairOriginal(model, art, placed, path, frame, anchor);
+            var person = (ClassicSourceActorSprite)PairOriginal(model, art, placed, path, frame, anchor);
+            PresentedObjects++;
+            return person;
         }
         catch
         {
             model.Free();
             throw;
         }
-        PresentedObjects++;
-        return true;
     }
 
     internal void PresentResidents(ClassicPlayerSession player, ClassicArtCache art)
@@ -330,11 +356,12 @@ internal sealed partial class ClassicWorldPreview : Node3D
             var (path, frame) = art.Critter(actor.Fid, actor.Frame);
             var offset = ClassicMapProjection.World(4816 + actor.PixelX, 11 + actor.PixelY);
             var anchor = Fo1HexMath.Center(actor.Tile) + new Vector3((float)offset.X, 0, (float)offset.Z);
-            if (!PresentActor(art, actor, path, frame, anchor, critter => player.Catalog.People.Who(player.Level, critter)))
-                throw new NotSupportedException($"Resident {actor.Serial} has no bound body for {path}.");
+            var modeled = PresentActor(art, actor, path, frame, anchor, critter => player.Catalog.People.Who(player.Level, critter));
+            var person = modeled ?? (ClassicSourceActorSprite)PresentPicture(art, actor, path, frame, Relief.Foot(anchor));
+            person.BindCombat(player.Combat, player.ActorMotion);
             ClassicSourceLighting.Add(this, actor, path, Policy);
             _actors.Add((actor.Serial, anchor, path));
-            GD.Print($"OPENNV_CLASSIC_RESIDENT map={player.MapPath} serial={actor.Serial} elevation={actor.Elevation} tile={actor.Tile} inventory={actor.Inventory.Count} model=true");
+            GD.Print($"OPENNV_CLASSIC_RESIDENT map={player.MapPath} serial={actor.Serial} elevation={actor.Elevation} tile={actor.Tile} inventory={actor.Inventory.Count} model={modeled is not null}");
         }
     }
 
@@ -371,10 +398,10 @@ internal sealed partial class ClassicWorldPreview : Node3D
 
     private readonly SortedDictionary<string, int> _drawnPeople = new(StringComparer.OrdinalIgnoreCase);
     private ClassicDrawnActors? _drawnActors;
-    internal ClassicDrawnActor DrawnActor()
+    internal ClassicDrawnActor DrawnActor(ClassicArtCache art)
     {
         var actor = new ClassicDrawnActor { Name = "DrawnActor" };
-        actor.Configure(_drawnActors ?? throw new InvalidOperationException("The world has no original art."));
+        actor.Configure(_drawnActors ??= new(art, Policy));
         return actor;
     }
 
@@ -478,29 +505,9 @@ internal sealed partial class ClassicWorldPreview : Node3D
             var solid = DrawnProp(art, path, placed, anchor);
             return [solid, PairOriginal(solid, art, placed, path, placed.Frame, anchor)];
         }
-        var sprite = new ClassicScenerySprite
-        {
-            Name = $"SourceObject_{placed.Serial}",
-            Texture = decoded.Texture,
-            PixelSize = 1f / Policy.PixelsPerMeter,
-            Position = Relief.Foot(anchor) + Vector3.Up * 0.02f,
-            Offset = new(decoded.Frame.DirectionX + decoded.Frame.FrameX, decoded.Frame.Height / 2f - decoded.Frame.DirectionY - decoded.Frame.FrameY),
-            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-            Shaded = false,
-            Layers = SharedLayer,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            AlphaCut = SpriteBase3D.AlphaCutMode.OpaquePrepass,
-            TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
-        };
-        sprite.SetMeta("source_serial", placed.Serial);
-        sprite.SetMeta("source_tile", placed.Tile);
-        sprite.SetMeta("source_art", path);
-        sprite.SetMeta("presentation", "source-sprite-reference; 3D-replacement-missing");
-        _spriteGaps[path] = _spriteGaps.GetValueOrDefault(path) + 1;
-        AddChild(sprite);
-        sprite.Configure(art, path, placed);
-        sprite.BindOwner(player.Animations);
-        return [sprite];
+        var picture = PresentPicture(art, placed, path, placed.Frame, Relief.Foot(anchor));
+        if (picture is ClassicScenerySprite scenery) scenery.BindOwner(player.Animations);
+        return [picture];
     }
 
     internal void ReportPresentationFailure(string failure)
@@ -1090,7 +1097,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                     {
                         try
                         {
-                            if (result.PresentActor(art, placed, path.Item1, path.Item2, anchor, who)) continue;
+                            if (result.PresentActor(art, placed, path.Item1, path.Item2, anchor, who) is not null) continue;
                         }
                         catch (Exception error) when (error is FileNotFoundException or InvalidDataException or NotSupportedException)
                         { result._unresolved.Add($"serial={placed.Serial} 3D creature unavailable; original FRM retained: {error.Message}"); }
@@ -1203,29 +1210,7 @@ internal sealed partial class ClassicWorldPreview : Node3D
                             result.PresentedObjects++;
                             continue;
                         }
-                        Sprite3D sprite = placed.Prototype.ObjectType == 1 ? new ClassicSourceActorSprite() : new ClassicScenerySprite();
-                        sprite.Name = $"SourceObject_{placed.Serial}";
-                        sprite.Texture = decoded.Texture;
-                        sprite.PixelSize = 1f / policy.PixelsPerMeter;
-                        sprite.Position = anchor + Vector3.Up * 0.02f;
-                        sprite.Offset = new(decoded.Frame.DirectionX + decoded.Frame.FrameX,
-                            -(decoded.Frame.DirectionY + decoded.Frame.FrameY) + decoded.Frame.Height / 2f);
-                        sprite.Billboard = BaseMaterial3D.BillboardModeEnum.Enabled;
-                        sprite.Shaded = false;
-                        sprite.Layers = SharedLayer;
-                        sprite.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                        sprite.AlphaCut = SpriteBase3D.AlphaCutMode.OpaquePrepass;
-                        sprite.TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest;
-                        sprite.SetMeta("source_serial", placed.Serial);
-                        sprite.SetMeta("source_tile", placed.Tile);
-                        sprite.SetMeta("source_fid", placed.Fid.ToString("x8"));
-                        sprite.SetMeta("source_script", placed.ScriptId.ToString("x8"));
-                        sprite.SetMeta("source_art", path.Item1);
-                        sprite.SetMeta("presentation", "source-sprite-reference; 3D-replacement-missing");
-                        result._spriteGaps[path.Item1] = result._spriteGaps.GetValueOrDefault(path.Item1) + 1;
-                        result.AddChild(sprite);
-                        if (sprite is ClassicSourceActorSprite actor) actor.Configure(art, result, placed, path.Item1, path.Item2);
-                        if (sprite is ClassicScenerySprite scenery) scenery.Configure(art, path.Item1, placed);
+                        result.PresentPicture(art, placed, path.Item1, path.Item2, anchor);
                     }
                     result.PresentedObjects++;
                 }

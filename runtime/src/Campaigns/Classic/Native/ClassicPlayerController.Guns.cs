@@ -23,7 +23,7 @@ internal sealed partial class ClassicPlayerController
         }
         public void Return(int keep) => owner.Player.Inventory.Unload(weapon, keep);
         private int? _wanted;
-        private IEnumerable<ClassicInventoryEntry> Fitting => owner.Player.Inventory.Carried.Where(row => row.Definition.Ammo is { } kind && kind.Caliber == Entry.Definition.Weapon!.Caliber);
+        private IEnumerable<ClassicInventoryEntry> Fitting => owner.Player.Inventory.Carried.Where(row => Entry.Definition.Weapon!.Takes(row.Definition.Ammo));
         public bool Switching => _wanted is { } wanted && Entry.Object.InstanceValues[1] != wanted && Fitting.Any(row => row.Object.Pid == wanted);
         public string? Next()
         {
