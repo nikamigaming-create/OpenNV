@@ -6,6 +6,7 @@ ref rThing
 ref rBag
 ref rMark
 ref rGoal
+ref rRoom
 begin function {iPlace}
 	if iPlace == 0
 		let iPiece := 0
@@ -53,5 +54,8 @@ begin function {iPlace}
 	endif
 	rBag.AddItem rThing 1 1
 	player.AuxVarSetFlt "*FCKitPlace" iPlace
+	; The player's own room under the stop looks like where they came from.
+	let rRoom := CompileScript "FCVault/OwnRoom.txt"
+	Call rRoom iPlace
 	player.AuxVarSetFlt "*FCKit" 2
 end

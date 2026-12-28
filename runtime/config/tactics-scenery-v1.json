@@ -594,6 +594,7 @@
   "invisible tile",
   "qa_black",
   "mountain_cap_",
+  "_gravel_snowblender",
   "mountain_wall_stone_rockruff",
   "floor_gravel_slope\\w*top",
   "_concrete_coolingtower(?!\\w*base1_a1_)",
@@ -628,6 +629,501 @@
   }
  ],
  "Things": [
+  {
+   "Tiles": [
+    "_fallenbuiling_o1_"
+   ],
+   "Models": [
+    "own:tac_fallen_building"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_jeffersonbase_o1_"
+   ],
+   "Models": [
+    "own:tac_fallen_memorial"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_subwaybrocken_o1_"
+   ],
+   "Models": [
+    "own:tac_broken_subway"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_clocktower_o1_1_"
+   ],
+   "Models": [
+    "own:tac_clock_gable_left"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_clocktower_o1_2_"
+   ],
+   "Models": [
+    "own:tac_clock_gable_right"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_bunkerdam_o1_"
+   ],
+   "Models": [
+    "own:tac_broken_bunker"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_crashedplanedamex_o1_"
+   ],
+   "Models": [
+    "own:tac_white_fighter_nose"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_crashedplanedamex_o2_"
+   ],
+   "Models": [
+    "own:tac_white_fighter_tail"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_crashedplane_o1_"
+   ],
+   "Models": [
+    "own:tac_crashed_fighter"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_aaplanewing_o3_1_"
+   ],
+   "Models": [
+    "own:tac_airliner_wing"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_aaplanewing_o3_2_"
+   ],
+   "Models": [
+    "own:tac_airliner_wing_far"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_aaplanetail_o2_"
+   ],
+   "Models": [
+    "own:tac_airliner_tail"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_mis22flyer_o3_"
+   ],
+   "Models": [
+    "own:tac_robot_flyer"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_oilpump_o1_"
+   ],
+   "Models": [
+    "own:tac_oil_pump"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_casting press_o1_"
+   ],
+   "Models": [
+    "own:tac_casting_press"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_casting press_o2_"
+   ],
+   "Models": [
+    "own:tac_casting_funnel"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_casting press_o3_"
+   ],
+   "Models": [
+    "own:tac_casting_tub"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_casting press_o4_"
+   ],
+   "Models": [
+    "own:tac_casting_shield"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_metal slicing machine_o1_"
+   ],
+   "Models": [
+    "own:tac_slicing_machine"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_metal slicing machine bracket_o2_"
+   ],
+   "Models": [
+    "own:tac_slicing_bracket"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_holding tub_o1_"
+   ],
+   "Models": [
+    "own:tac_holding_tub"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_hydroplant_o1_"
+   ],
+   "Models": [
+    "own:tac_water_works"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_tiledmiddle_o2_"
+   ],
+   "Models": [
+    "own:tac_logs_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_tiledwpend_o3_"
+   ],
+   "Models": [
+    "own:tac_logs_corner_low"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_tiledwpend_o4_"
+   ],
+   "Models": [
+    "own:tac_logs_corner"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_wood_plankpile_o5_"
+   ],
+   "Models": [
+    "own:tac_plank_heap"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_plankpilebroken_o6_"
+   ],
+   "Models": [
+    "own:tac_plank_heap_split"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_coal pit_o1_"
+   ],
+   "Models": [
+    "own:tac_coal_pit"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_fattreefallen_f_01_"
+   ],
+   "Models": [
+    "own:tac_burnt_tree_broken"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_treefallen_f_02_"
+   ],
+   "Models": [
+    "own:tac_burnt_tree_felled"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_treefallen_f_03_"
+   ],
+   "Models": [
+    "own:tac_burnt_tree_snapped"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_treefallen_f_04_"
+   ],
+   "Models": [
+    "own:tac_burnt_tree_forked"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "_willowfallen_f_06_"
+   ],
+   "Models": [
+    "own:tac_burnt_willow_felled"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "robot_object_wood_tree_f_0[23]_"
+   ],
+   "Models": [
+    "own:tac_burnt_tree_bare"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "robot_object_wood_tree_f_05_"
+   ],
+   "Models": [
+    "own:tac_burnt_tree_open"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "city_object_stone_pillar_o1_1_"
+   ],
+   "Models": [
+    "own:tac_column_foot"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "city_object_stone_pillar_o1_2_"
+   ],
+   "Models": [
+    "own:tac_column_drum"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "city_object_stone_pillar_o2_3_"
+   ],
+   "Models": [
+    "own:tac_column_ring"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "city_object_stone_pillar_o1_4_"
+   ],
+   "Models": [
+    "own:tac_column_head"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_powerlinebase_o1_1_"
+   ],
+   "Models": [
+    "own:tac_pylon_feet_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_powerlinebase_o1_2_"
+   ],
+   "Models": [
+    "own:tac_pylon_feet_front"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_powerlinemiddle_o3_"
+   ],
+   "Models": [
+    "own:tac_pylon_middle"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_powerlineleft_o5_"
+   ],
+   "Models": [
+    "own:tac_pylon_heap"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_powerlinearm_o2_"
+   ],
+   "Models": [
+    "own:tac_pylon_arm_long"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_powerlinearm_o4_"
+   ],
+   "Models": [
+    "own:tac_pylon_arm_short"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_powerlinearm_o6_"
+   ],
+   "Models": [
+    "own:tac_pylon_arm_broken"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_power1part1_o1_"
+   ],
+   "Models": [
+    "own:tac_spark_pole"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_power1part2_o2_"
+   ],
+   "Models": [
+    "own:tac_spark_wires_near"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_power1part3_o3_"
+   ],
+   "Models": [
+    "own:tac_spark_wires_far"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "village_object_wood_oldtree_o1_"
+   ],
+   "Models": [
+    "own:tac_old_tree_roots"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_fueltank_o7_1_"
+   ],
+   "Models": [
+    "own:tac_storage_tank"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "waste_object_metal_fueltank_o7_2_"
+   ],
+   "Models": [
+    "own:tac_storage_tank_drums"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "city_object_metal_fueltank_o1_"
+   ],
+   "Models": [
+    "own:tac_fuel_tank_shot"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "raider_object_metal_tank_o1_"
+   ],
+   "Models": [
+    "own:tac_water_barrel"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "raider_object_metal_tank_o3_"
+   ],
+   "Models": [
+    "own:tac_water_cask"
+   ],
+   "ByFoot": true
+  },
   {
    "Tiles": [
     "traincargo_o2_1_"
@@ -5128,15 +5624,6 @@
   },
   {
    "Tiles": [
-    "raider_object_metal_tank|object_metal_fueltank"
-   ],
-   "Models": [
-    "own:fuel_tank"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
     "object_wood_(?:bar|counter)_|registerdesk"
    ],
    "Models": [
@@ -5657,15 +6144,6 @@
   },
   {
    "Tiles": [
-    "powerline"
-   ],
-   "Models": [
-    "meshes/architecture/urban/streetdressing/utilitypolewsmall01.nif"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
     "flame normal|stone_fire_"
    ],
    "Models": [
@@ -5710,16 +6188,6 @@
    "Fit": "Height",
    "Loose": true,
    "Plant": true
-  },
-  {
-   "Tiles": [
-    "wood_oldtree"
-   ],
-   "Models": [
-    "meshes/landscape/trees/treedead03.nif"
-   ],
-   "Fit": "Height",
-   "Loose": true
   },
   {
    "Tiles": [

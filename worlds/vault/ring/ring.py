@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import cast
 import build as b
-import letters, props
+import letters, movements, props
 from wastes.crosscountry.records import group, rec, sub
 
 P, OWN, OUT = struct.pack, cast.OWN, Path(__file__).with_name('mod')
@@ -18,16 +18,20 @@ LONG, DEEP, HIGH = 300., 62., 270.                                       # half 
 WATCH, WALL = 640., 14.                                                  # how deep the committee's room is, and how thick a wall
 SILL, LINTEL, FRAME = 14., 214., 262.                                    # the window: lower and upper edge, and half its width
 
-# What one does with the whole body, from the game's own files, in the order of ring::Act in people.hpp. The number: how often it goes on, 255 for ever.
-SEEN, FISTS = 'IdleAnims\\', 'h2h'
-ACTS = (('HitA', SEEN + 'mt_hittorso', 0), ('HitB', SEEN + 'mt_hittorsob', 0), ('HitC', SEEN + 'mt_hittorsoc', 0), ('Knocked', SEEN + 'mt_knockdownfaceup', 0), ('Dropped', SEEN + 'mt_knockdownfacedown', 0),
-        ('Sways', SEEN + 'specialidle_nvdrunkwalk', 255), ('Cheers', SEEN + 'cheeringbotharmsup', 255), ('Laughs', SEEN + 'jollylaughter', 0), ('Points', SEEN + 'laughandpoint', 0), ('Weeps', SEEN + 'cryingstandinga', 255),
-        ('Heart', SEEN + 'handsonheart', 0), ('Lies', SEEN + 'dlcpittlayingonfloorinpain', 255), ('Slap', SEEN + 'backhandslapa', 0), ('Warns', SEEN + 'fingershakewarning', 0), ('OutCold', SEEN + 'specialidle_nvopen_playerknockdown', 0),
-        ('Stance', FISTS + 'aim', 255), ('Forward', r'locomotion\h2hforward', 255), ('Backward', r'locomotion\h2hbackward', 255), ('Ducked', 'sneakh2haim', 255), ('InTheAir', 'mtjumploop', 0), ('Guard', 'mtblockidle', 255), ('Blocked', 'mtblockhit', 0),
-        ('Jab', FISTS + 'attackleft_b', 0), ('Cross', FISTS + 'attackright_b', 0), ('Haymaker', FISTS + 'attackrightpower', 0), ('LowKick', FISTS + 'stomp', 0),
-        ('LegionAssault', FISTS + 'attackforwardpower', 0), ('RangerTakedown', FISTS + 'attackbackpower', 0), ('KhanTrick', FISTS + 'attackleftpower', 0))
+# What one does with the whole body, in the order of ring::Act in fight.hpp: the game's own files, and in movements.py what is made of them.
+# The number says how often it goes on, 255 for ever.
+SEEN = 'IdleAnims\\'
+ACTS = (('HitHead', SEEN + 'mt_hittorso', 0), ('HitJaw', SEEN + 'mt_hittorsob', 0), ('HitBelly', SEEN + 'mt_hittorsoc', 0),
+        ('Sways', SEEN + 'specialidle_nvdrunkwalk', 255), ('Cheers', SEEN + 'cheeringbotharmsup', 255), ('Laughs', SEEN + 'jollylaughter', 0), ('Points', SEEN + 'laughandpoint', 0),
+        ('Weeps', SEEN + 'cryingstandinga', 255), ('Heart', SEEN + 'handsonheart', 0), ('Slap', SEEN + 'backhandslapa', 0),
+        ('Calm', 'mtidle', 0), ('Falls', movements.FALL, 255), ('Rises', movements.RISE, 0),
+        ('Stance', 'h2haim', 255), ('Forward', r'locomotion\h2hforward', 255), ('Backward', r'locomotion\h2hbackward', 255), ('Ducked', 'sneakh2haim', 255), ('InTheAir', 'mtjumploop', 0), ('Guard', 'mtblockidle', 255), ('Blocked', 'mtblockhit', 0),
+        ('Jab', 'h2hattackleft_b', 0), ('Cross', 'h2hattackright_b', 0), ('Haymaker', 'h2hattackrightpower', 0), ('LowKick', 'h2hstomp', 0),
+        ('LegionAssault', 'h2hattackforwardpower', 0), ('RangerTakedown', 'h2hattackbackpower', 0), ('KhanTrick', 'h2hattackleftpower', 0))
 
-LAMPS = (('Ring', (255, 236, 200), 430, 1.0, ((-190, -30, 232), (0, -30, 232), (190, -30, 232))), ('Watch', (150, 160, 190), 420, .6, ((-80, -480, 230),)))
+LAMPS = (('Ring', (255, 236, 200), 430, 1.0, ((-190, -30, 232), (0, -30, 232), (190, -30, 232))),
+         ('Front', (255, 242, 222), 330, .85, ((-170, -165, 118), (0, -165, 118), (170, -165, 118))),        # on the faces: whoever watches stands on this side
+         ('Watch', (150, 160, 190), 420, .6, ((-80, -480, 230),)))
 
 def room():
     """What one sees is drawn in shapes/room.py. What one stands on and runs into are plain boxes."""
@@ -42,8 +46,11 @@ def bell():
 
 ORDER = 'TXST ACTI ARMO LIGH STAT NPC_ CELL IDLE PACK VTYP'.split()               # as New Vegas's own editor writes them
 
+def is_ours(act): return not act[1].startswith(SEEN)
+
 def acts():
-    return b''.join(rec('IDLE', IDLE + k, sub('EDID', f'FCRing{name}') + sub('MODL', rf'Characters\_Male\{file}.kf') + sub('ANAM', bytes(8)) + sub('DATA', bytes((0x47, times, times, 0, 0, 0, 0, 0)))) for k, (name, file, times) in enumerate(ACTS))
+    file = lambda act: movements.OURS + act[0] if is_ours(act) else act[1]
+    return b''.join(rec('IDLE', IDLE + k, sub('EDID', f'FCRing{act[0]}') + sub('MODL', rf'Characters\_Male\{file(act)}.kf') + sub('ANAM', bytes(8)) + sub('DATA', bytes((0x47, act[2], act[2], 0, 0, 0, 0, 0)))) for k, act in enumerate(ACTS))
 
 def lamps():
     things = refs = b''; count = 0
@@ -65,6 +72,8 @@ def made():
     write('menus/prefabs/FCRing/hud.xml', Path(__file__).with_name('hud.xml').read_bytes())
     if props.older(OUT / 'meshes/FCRing/Room.nif', props.HERE / 'shapes/room.npz', Path(__file__)): (OUT / 'meshes/FCRing/Room.nif').write_bytes(room())
     if props.older(OUT / 'meshes/FCRing/Bell.nif', props.HERE / 'shapes/bell.npz'): (OUT / 'meshes/FCRing/Bell.nif').write_bytes(bell())
+    ours = OUT / 'meshes/characters/_male/idleanims/FCRing'
+    if props.older(ours / 'KhanTrick.kf', Path(movements.__file__), Path(__file__)): movements.written(ours, [act for act in ACTS if is_ours(act)])
     letters.written(OUT / 'meshes/FCRing'); props.written(OUT / 'meshes/FCRing'); lists, here, files = crew(); lights, shine = lamps()
     for path, raw in files.items(): write(path, raw)
     stats = rec('STAT', ROOM, sub('EDID', 'FCRingRoom') + sub('OBND', P('<6h', -320, -660, -20, 320, 80, 290)) + sub('MODL', r'FCRing\Room.nif'))

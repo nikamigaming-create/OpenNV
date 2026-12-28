@@ -11,7 +11,7 @@
 namespace ring {
 // Whole movements from the plugin file, in the order of ACTS in ring.py.
 enum class Act {
-    HitA, HitB, HitC, Knocked, Dropped, Sways, Cheers, Laughs, Points, Weeps, Heart, Lies, Slap, Warns, OutCold,
+    HitHead, HitJaw, HitBelly, Sways, Cheers, Laughs, Points, Weeps, Heart, Slap, Calm, Falls, Rises,
     Stance, Forward, Backward, Ducked, InTheAir, Guard, Blocked,
     Jab, Cross, Haymaker, LowKick, LegionAssault, RangerTakedown, KhanTrick
 };
@@ -25,9 +25,9 @@ struct Move {
     const char* run;
     Act motion;
     float lands, next, over;                    // when it hits, when another one may follow, when it ends
-    float reach, damage, push;
+    float meets, damage, push;                  // how far apart the two stand when it meets the other one, measured on the movement itself
     Height height;
-    float lunge = 0;                            // how far it carries its owner forward before it lands
+    float lunge = 0;                            // how far its owner can go forward to get there
     bool knocksDown = false, big = false;       // big ones throw a word into the room
     float dazes = 0;
     bool steady = false;                        // a light blow does not stop it
@@ -37,13 +37,13 @@ struct Move {
 // The times are those of the game's own movements.
 inline const std::vector<Move>& everybodysMoves() {
     static const std::vector<Move> all = {
-        {"Jab", "p", Act::Jab, .27f, .53f, .77f, 66, 4, 10, Height::High},
-        {"Cross", "pp", Act::Cross, .33f, .75f, 1.10f, 70, 4.5f, 26, Height::High, 14},
-        {"Haymaker", "h", Act::Haymaker, .47f, 1.00f, 1.43f, 74, 9, 34, Height::High, 10, false, true, 0, false, "BAM"},
-        {"Low kick", "dh", Act::LowKick, .27f, .60f, .83f, 68, 7.5f, 18, Height::Low},
-        {"Legion Assault", "ffh", Act::LegionAssault, .73f, 1.33f, 1.60f, 76, 5.5f, 60, Height::Middle, 90, true, true, 0, true, "KRUMP"},
-        {"Ranger Takedown", "dbh", Act::RangerTakedown, .63f, 1.03f, 1.13f, 72, 6, 20, Height::Low, 24, true, true, 0, true, "DONK"},
-        {"Khan Trick", "bfp", Act::KhanTrick, .40f, .93f, 1.47f, 84, 5, 8, Height::High, 0, false, false, 1.1f},
+        {"Jab", "p", Act::Jab, .30f, .53f, .77f, 82, 4, 10, Height::High, 10},
+        {"Cross", "pp", Act::Cross, .34f, .75f, 1.10f, 86, 4.5f, 24, Height::High, 20},
+        {"Haymaker", "h", Act::Haymaker, .47f, 1.00f, 1.43f, 70, 9, 40, Height::High, 26, false, true, 0, false, "BAM"},
+        {"Low kick", "dh", Act::LowKick, .27f, .60f, .83f, 78, 7.5f, 16, Height::Low, 8},
+        {"Legion Assault", "ffh", Act::LegionAssault, .73f, 1.33f, 1.60f, 72, 5.5f, 60, Height::Middle, 110, true, true, 0, true, "KRUMP"},
+        {"Ranger Takedown", "dbh", Act::RangerTakedown, .67f, 1.03f, 1.13f, 76, 6, 30, Height::Middle, 20, true, true, 0, true, "DONK"},
+        {"Khan Trick", "bfp", Act::KhanTrick, .40f, .93f, 1.47f, 72, 5, 8, Height::High, 22, false, false, 1.1f},
     };
     return all;
 }
@@ -55,13 +55,15 @@ struct Person {
     float eager = .5f, careful = .5f, quick = .25f;     // how often one strikes, how often one guards, how long one takes to see a blow coming
     std::string likes;                                  // the name of the move one loves
     std::string brutal = "fdp", childhood = "dug", apology = "bbg";     // how this one ends a fight
+    float brutalFrom = 110;                             // how far away one stands for the brutal one
 };
 
-enum class Doing { Stands, Forward, Back, Ducks, Jumps, Strikes, Guards, Hurt, Falls, Rises, Dazed, Beaten, Wins };
+enum class Doing { Stands, Forward, Back, Ducks, Jumps, Strikes, Guards, Blocks, Hurt, Falls, Rises, Dazed, Beaten, Wins };
 
 struct Fighter {
     Person who;
     float at = 0, high = 0, rising = 0, health = 100;
+    float slides = 0;                                   // how far a blow still drives this one along the line
     int side = 1;                                       // 1 looks along the line, -1 against it
     Doing doing = Doing::Stands;
     float clock = 0, lasts = 0;                         // how long one has been at it, and how long it takes
@@ -82,6 +84,7 @@ struct Event {
     int count = 0;
 };
 
+constexpr float Placed = .45f;                          // by then both stand where an ending wants them
 // How long an ending takes, in seconds.
 inline float lengthOf(Finish finish) {
     switch (finish) {
@@ -94,7 +97,9 @@ inline float lengthOf(Finish finish) {
 
 class Match {
 public:
-    static constexpr float Wall = 215, Near = 40, Step = 1 / 60.f, Walk = 118, Backwards = 92, Leap = 290, Falling = 760, TimeToConclude = 6, Breath = 1;
+    static constexpr float Wall = 190, Near = 66, Step = 1 / 60.f, Walk = 118, Backwards = 92, Leap = 290, Falling = 760, TimeToConclude = 6, Breath = 1;
+    static constexpr float Gives = 12, Misses = 5, Slides = 13;      // how far one leans back for a blow, how far off still counts, how fast a push is spent
+    static constexpr float Lying = 1.15f, Rising = 1.36f, Stage = 110, Talking = 82;     // the end is played where both can be seen well
     static constexpr int RoundsToWin = 2;
     enum class Phase { Ready, Fight, Won, Conclude, Ending, Over };
 
@@ -126,10 +131,25 @@ private:
 
     void tell(Event::Kind kind, int who = 0, const Move* move = nullptr, int count = 0) { events.push_back({kind, who, move, count}); }
     void enter(Phase next) { phase = next, clock = 0; }
+    static float markOf(int who) { return who ? 85.f : -85.f; }
+    // Everybody goes back to their own mark, and whoever lay on the floor gets up first. Says whether both are there.
+    bool backToTheMarks() {
+        bool there = true;
+        for (int k = 0; k < 2; ++k) {
+            Fighter& f = two[std::size_t(k)];
+            f.clock += Step;
+            if (f.doing == Doing::Rises && f.clock < f.lasts) { there = false; continue; }
+            walkTo(f, markOf(k)), there = there && f.doing == Doing::Stands;
+        }
+        return there;
+    }
     void begin() {
         for (int k = 0; k < 2; ++k) {
             Fighter& f = two[std::size_t(k)];
-            f.at = k ? 85.f : -85.f, f.side = k ? -1 : 1, f.high = f.rising = 0, f.health = 100, f.taken = 0, f.guarding = f.ducking = false, f.begin(Doing::Stands);
+            if (round == 1) f.at = markOf(k);
+            f.side = k ? -1 : 1, f.high = f.rising = f.slides = 0, f.health = 100, f.taken = 0, f.guarding = f.ducking = false;
+            if (f.doing == Doing::Beaten) f.begin(Doing::Rises, Rising);
+            else f.begin(Doing::Stands);
         }
         left = 60, wishes = {}, enter(Phase::Ready), tell(Event::Round, 0, nullptr, round);
     }
@@ -189,6 +209,12 @@ private:
         if (next == Doing::Forward) f.at += float(f.side) * Walk * Step;
         if (next == Doing::Back) f.at -= float(f.side) * Backwards * Step;
     }
+    // Whoever strikes goes to where the blow meets the other one, as far as it carries, and is there just in time.
+    static float stepIn(const Fighter& f, const Fighter& other) {
+        const Move& m = *f.move;
+        const float left = std::max(m.lands - f.clock, Step), missing = std::abs(other.at - f.at) - m.meets;
+        return std::clamp(missing * Step / left, -Gives * Step / m.lands, m.lunge * Step / m.lands);
+    }
     // Tells whether a blow lands in this step.
     bool move(int who, const Pad& pad) {
         Fighter& f = two[std::size_t(who)];
@@ -199,39 +225,65 @@ private:
             if (f.high <= 0) f.high = 0, f.begin(Doing::Stands);
             break;
         case Doing::Strikes:
-            if (f.clock < f.move->lands) f.at += float(f.side) * f.move->lunge * Step / f.move->lands;
+            if (f.clock < f.move->lands) f.at += float(f.side) * stepIn(f, two[std::size_t(1 - who)]);
             if (!f.struck && f.clock >= f.move->lands) return f.struck = true;
             if (f.clock >= f.lasts) f.begin(Doing::Stands);
             break;
-        case Doing::Falls: if (f.clock >= f.lasts) f.begin(Doing::Rises, .8f); break;
-        case Doing::Hurt: case Doing::Rises: if (f.clock >= f.lasts) f.taken = 0, f.begin(Doing::Stands); break;
+        case Doing::Falls: if (f.clock >= f.lasts) f.begin(Doing::Rises, Rising); break;
+        case Doing::Hurt: case Doing::Rises: case Doing::Blocks: if (f.clock >= f.lasts) f.taken = 0, f.begin(Doing::Stands); break;
         default: break;
         }
         return false;
     }
     bool reaches(int who) const {
         const Fighter &f = two[std::size_t(who)], &other = two[std::size_t(1 - who)];
-        if (std::abs(other.at - f.at) > f.move->reach || other.onTheFloor() || other.high > 38) return false;
+        if (std::abs(other.at - f.at) > f.move->meets + Misses || other.onTheFloor() || other.high > 38) return false;
         return f.move->height != Height::High || !other.ducking || other.guarding;
     }
     void land(int who, const Move& m) {
         Fighter &f = two[std::size_t(who)], &other = two[std::size_t(1 - who)];
-        const bool stopped = other.free() && other.guarding && (m.height != Height::Low || other.ducking);
+        const bool stopped = (other.free() || other.doing == Doing::Blocks) && other.guarding && (m.height != Height::Low || other.ducking);
         if (stopped) {
-            other.at += float(f.side) * m.push * .6f, other.health = std::max(1.f, other.health - m.damage * .12f);
+            other.slides += float(f.side) * m.push * .6f, other.begin(Doing::Blocks, .36f), other.health = std::max(1.f, other.health - m.damage * .12f);
             tell(Event::Guarded, who, &m);
             return;
         }
         other.health = std::max(0.f, other.health - m.damage * std::pow(.88f, float(other.taken)));
         ++other.taken;
         const bool standsIt = other.health > 0 && !m.big && other.doing == Doing::Strikes && other.move->steady && !other.struck;
-        if (!standsIt) other.at += float(f.side) * m.push, other.guarding = other.ducking = false, other.high = 0;
+        if (!standsIt) other.slides += float(f.side) * m.push, other.guarding = other.ducking = false, other.high = 0;
         tell(Event::Hit, who, &m, other.taken);
         if (m.big) tell(Event::Big, who, &m), still = .11f;
         if (standsIt) return;
-        if (m.knocksDown || !other.health) other.begin(Doing::Falls, 1.3f), tell(Event::Fall, 1 - who);
-        else other.begin(Doing::Hurt, m.dazes ? m.dazes : m.big ? .62f : .44f);
+        if (m.knocksDown || !other.health) other.begin(Doing::Falls, Lying), tell(Event::Fall, 1 - who);
+        else other.begin(Doing::Hurt, m.dazes ? m.dazes : m.big ? .72f : .48f);
     }
+    // A push is quick at first and then runs out. Whoever has the wall behind gives the rest of it back.
+    void slide() {
+        for (std::size_t k = 0; k < 2; ++k) {
+            Fighter &f = two[k], &other = two[1 - k];
+            const float now_ = f.slides * (1 - std::exp(-Step * Slides)), wanted = f.at + now_, there = std::clamp(wanted, -Wall, Wall);
+            f.at = there, f.slides -= now_;
+            if (there != wanted) other.at -= wanted - there, other.slides -= f.slides, f.slides = 0;
+        }
+    }
+    // Goes to a place on the line, on its own feet. Says whether it is there.
+    void walkTo(Fighter& f, float place) {
+        const float way = place - f.at, pace = (way * float(f.side) > 0 ? Walk : Backwards) * Step;
+        const Doing how = std::abs(way) < pace ? Doing::Stands : way * float(f.side) > 0 ? Doing::Forward : Doing::Back;
+        f.at += std::clamp(way, -pace, pace);
+        if (f.doing != how) f.begin(how);
+    }
+    // The loser staggers to where all can see, and the winner takes a step back, or one closer when the ending wants it.
+    void takePlaces(float apart) {
+        Fighter &best = two[std::size_t(winner)], &worst = two[std::size_t(1 - winner)];
+        const float middle = std::clamp(worst.at, -Stage, Stage), pace = 70 * Step;
+        worst.at += std::clamp(middle - worst.at, -pace, pace), worst.slides = best.slides = 0;
+        if (best.doing != Doing::Strikes) walkTo(best, worst.at - float(best.side) * apart);
+        else move(winner, {});
+    }
+    float apartFor(Finish how) const { return how == Finish::Apology ? Talking : how == Finish::Brutal ? two[std::size_t(winner)].who.brutalFrom : Stage; }
+
     // Nobody leaves the line, nobody walks through the other, and both always look at each other.
     void keepApart() {
         Fighter &a = two[0], &b = two[1];
@@ -259,21 +311,23 @@ private:
         clock += Step;
         switch (phase) {
         case Phase::Ready:
-            if (clock >= 1.8f) enter(Phase::Fight), tell(Event::Fight);
+            if (backToTheMarks() && clock >= 1.8f) enter(Phase::Fight), tell(Event::Fight);
             break;
         case Phase::Fight:
             for (int k = 0; k < 2; ++k) act(k, pads[std::size_t(k)]);
             fight(pads);
-            keepApart();
+            slide(), keepApart();
             left -= Step;
             if (!two[0].health || !two[1].health || left <= 0) decide();
             break;
         case Phase::Won:
             for (int k = 0; k < 2; ++k) if (two[std::size_t(k)].doing == Doing::Strikes) move(k, {});
-            if (clock >= 2.6f) ++round, begin();
+            slide(), keepApart();
+            if (clock >= 2.4f) ++round, begin();
             break;
         case Phase::Conclude: {
             const Person& who = two[std::size_t(winner)].who;
+            takePlaces(Stage);
             finish = ran(winner, who.brutal) ? Finish::Brutal : ran(winner, who.childhood) ? Finish::Childhood : ran(winner, who.apology) ? Finish::Apology : Finish::None;
             if (finish != Finish::None) { enter(Phase::Ending), tell(Event::Ending, winner, nullptr, int(finish)); break; }
             const bool simplyHits = clock > Breath && (ran(winner, "p") || ran(winner, "h"));      // not with the last blow of the fight
@@ -282,6 +336,7 @@ private:
             break;
         }
         case Phase::Ending:
+            if (finish != Finish::None && clock < Placed) takePlaces(apartFor(finish));
             if (clock >= lengthOf(finish)) enter(Phase::Over), tell(Event::Over, winner);
             break;
         case Phase::Over: break;
@@ -298,7 +353,7 @@ private:
         ++best.wins, tell(Event::RoundWon, winner, nullptr, best.wins);
         best.high = worst.high = 0;
         if (best.wins < RoundsToWin) { best.begin(Doing::Wins), worst.begin(Doing::Beaten), enter(Phase::Won); return; }
-        best.begin(Doing::Stands), worst.begin(Doing::Dazed), enter(Phase::Conclude), tell(Event::Conclude, winner);
+        worst.begin(Doing::Dazed), enter(Phase::Conclude), tell(Event::Conclude, winner);
     }
 };
 
@@ -350,15 +405,15 @@ public:
         if ((thinks -= time) > 0) return holds;
         thinks = .1f + roll() * .16f, holds = {};
         const float gap = std::abs(other.at - me.at);
-        if (seen > me.who.quick && gap < 110 && roll() < me.who.careful) {
+        if (seen > me.who.quick && gap < 125 && roll() < me.who.careful) {
             if (other.move->height == Height::High && roll() < .35f) holds.down = true;
             else holds.guard = true, holds.down = other.move->height == Height::Low;
             thinks = .3f;
-        } else if (gap > 78) {
+        } else if (gap > 88) {
             const Move& loved = favourite(me);
-            const bool fromAfar = gap < loved.reach + loved.lunge;
+            const bool fromAfar = gap < loved.meets + loved.lunge;
             if (fromAfar && roll() < .3f) begin(loved.run);
-            else if (roll() < .08f && gap < 160) begin("ffh");
+            else if (roll() < .08f && gap < 175) begin("ffh");
             else press(holds, roll() < .8f ? 'f' : 'b', me.side);
         } else if (roll() < me.who.eager) {
             const float which = roll();

@@ -10,7 +10,7 @@ import numpy as np
 import begins
 import build as b
 sys.path.append(str(Path(__file__).with_name('stage')))
-import folk, gear, places, road, stand, stop, supplies
+import folk, gear, own as room_of_ones_own, places, road, stand, stop, supplies
 from wastes.crosscountry.records import group, rec, sub
 
 P, OWN, TILE = struct.pack, 1 << 24, 256
@@ -35,8 +35,8 @@ HALL = [(OUT, 0, -3, 90), (MID, 1, -3, 0), (WALL2, 2, -3, 270),
         (CORNER, -2, -7, 0), (WALL, -1, -7, 0), (WALL3, 0, -7, 0), (WALL, 1, -7, 0), (CORNER, 2, -7, 270)]
 
 def side_doors():
-    """The four rooms still to come: crew and kennel in the west, garage and workshop in the east."""
-    return [(SLIDING, x * 640, y * TILE, 0, 90 if x < 0 else 270) for x in (-1, 1) for y in (-5, -6)]
+    """The three rooms still to come: the kennel in the west, garage and workshop in the east. Behind the crew's door is the player's own room."""
+    return [(SLIDING, x * 640, y * TILE, 0, 90 if x < 0 else 270) for x, y in ((-1, -6), (1, -5), (1, -6))]
 
 def dressing():
     here = [(CEILING, x, y, 279, 0) for x in (-420, 420) for y in (-1100, -1720)] + [(CEILING, x, -1408, 279, 90) for x in (-150, 150)] + [(CEILING, 330, -620, 279, 90), (0x09AF5F, -384, -451, 288, 270)]
@@ -86,7 +86,7 @@ def sounds():
 
 def music(): return b''.join(rec('MUSC', OWN | 0x950 + k, sub('EDID', f'FCStageMusic{k}') + (sub('FNAM', piece[0]) + sub('ANAM', P('<f', piece[1])) if piece else b'')) for k, piece in enumerate(MUSIC))
 
-ORDER = 'TXST SOUN SCPT ACTI ARMO CONT DOOR LIGH STAT NPC_ CREA ALCH NOTE NAVI CELL DIAL QUST PACK VTYP MUSC'.split()
+ORDER = 'TXST SOUN SCPT ACTI ARMO CONT DOOR LIGH STAT NPC_ CREA ALCH NOTE NAVI CELL DIAL QUST PACK VTYP ECZN MUSC'.split()
 
 def ordered(data):
     """One list of each kind, in the order New Vegas's own editor writes them."""
@@ -129,15 +129,15 @@ def plugin(out, table, letters, land):
     cell = OWN | 0x800; number = cell & 0xffffff
     light = bytes((58, 56, 54, 0)) + bytes((0, 0, 0, 0)) + bytes((38, 40, 42, 0)) + P('<2f2i3f', 200, 3600, 0, 0, 1., 3600, 1.)
     said = sub('EDID', b.KEY) + sub('FULL', 'OpenNV') + sub('DATA', b'\1') + sub('XCLL', light) + sub('XCIM', P('<I', 0x099DCF)) + sub('XCAS', P('<I', 0x1445CB)) + sub('XCMO', P('<I', 0x090907))
-    doors, hatch, ladder = stop.way_down()
+    doors, hatch, ladder = stop.way_down(); own_things, own_door, own_room = room_of_ones_own.made()
     more, bulbs, known, (people, talk, words, days), yard, bag = stop.made(out / 'meshes' / b.FOLDER, hatch); things, errand, waiting = gear.made(gear.LOOKS, bag)
     stand = b.ref(OWN | 0x801, 0x34, STAND, name=b.KEY + 'Stand', persist=True)
-    inside = rec('CELL', cell, said) + group(cell, 6, group(cell, 8, stand + waiting + ladder) + group(cell, 9, refs))
+    inside = rec('CELL', cell, said) + group(cell, 6, group(cell, 8, stand + waiting + ladder + own_door) + group(cell, 9, refs))
     ground, beam, outside = road.made(out / 'meshes' / b.FOLDER, out / 'nvse/user_defined_functions/FCVault'); stats += ground; lights += beam
     stats += more; lights += bulbs
-    data = things + group('ALCH', 0, supplies.slip()) + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group((road.CELL & 0xffffff) % 10, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group((stop.CELL & 0xffffff) % 10, 2, group((stop.CELL & 0xffffff) // 10 % 10, 3, yard)) + group(number % 10, 2, group(number // 10 % 10, 3, inside))) + group('NAVI', 0, known) + people + talk + days + b.first_quest(errand + words)
+    data = things + own_things + group('ALCH', 0, supplies.slip()) + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group((road.CELL & 0xffffff) % 10, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group((stop.CELL & 0xffffff) % 10, 2, group((stop.CELL & 0xffffff) // 10 % 10, 3, yard)) + group(number % 10, 2, group(number // 10 % 10, 3, inside)) + group((room_of_ones_own.CELL & 0xffffff) % 10, 2, group((room_of_ones_own.CELL & 0xffffff) // 10 % 10, 3, own_room))) + group('NAVI', 0, known) + people + talk + days + b.first_quest(errand + words)
     data = ordered(data); count = sum(1 for _ in b.every(data))
-    head = sub('HEDR', P('<fII', 1.34, count, 0x1000)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
+    head = sub('HEDR', P('<fII', 1.34, count, 0x1200)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
     (out / b.PLUGIN).write_bytes(rec('TES4', 0, head, 1) + data); print('plugin', count, 'records')
 
 PARTS = ('Table', 'Step', 'Map', 'Run1', 'Run2', 'Run3', 'Trucks')     # our own table, all of it made about one point on the floor
@@ -155,7 +155,7 @@ if __name__ == '__main__':
         place = 'nvse/plugins/scripts' if name == 'gr_FCVault' else 'nvse/user_defined_functions/FCVault'
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
     shutil.rmtree(out / 'sound', ignore_errors=True); shutil.copytree(Path(__file__).with_name('voices'), out / 'sound/voice' / b.PLUGIN, ignore=shutil.ignore_patterns('*.json'))
-    (out / 'nvse/plugins/scripts/gr_FCVaultRides.txt').write_text(folk.rides()); (out / 'nvse/user_defined_functions/FCVault/ShopOpen.txt').write_text(folk.shops()); (out / 'nvse/user_defined_functions/FCVault/Places.txt').write_text(places.script())
+    (out / 'nvse/plugins/scripts/gr_FCVaultRides.txt').write_text(folk.rides()); (out / 'nvse/user_defined_functions/FCVault/ShopOpen.txt').write_text(folk.shops()); (out / 'nvse/user_defined_functions/FCVault/Places.txt').write_text(places.script()); (out / 'nvse/user_defined_functions/FCVault/OwnRoom.txt').write_text(room_of_ones_own.script())
     supplies.written(out / 'nvse/user_defined_functions/FCVault', out / 'nvse/plugins/scripts/gr_FCVaultRides.txt')
     stand.made(out); own, plugins = Path(__file__).with_name('stage'), out / 'nvse/plugins'; shutil.rmtree(plugins / 'OpenNVStage', ignore_errors=True); (plugins / 'OpenNVStage').mkdir(parents=True)
     shutil.copy2(own / 'obj/OpenNVStage.dll', plugins); shutil.copy2(own / 'Ground.bin', plugins / 'OpenNVStage'); shutil.copytree(own / 'plays', plugins / 'OpenNVStage/plays'); shutil.copytree(own / 'tales', plugins / 'OpenNVStage/tales')

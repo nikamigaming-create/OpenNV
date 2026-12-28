@@ -26,6 +26,12 @@ import yards  # noqa: E402, F401
 import trains  # noqa: E402, F401
 import vehicles  # noqa: E402, F401
 import giants  # noqa: E402, F401
+import ruins  # noqa: E402, F401
+import planes  # noqa: E402, F401
+import mills  # noqa: E402, F401
+import timber  # noqa: E402, F401
+import pylon  # noqa: E402, F401
+import tanks  # noqa: E402, F401
 from scenery import MODELS  # noqa: E402
 from shapes import Shape  # noqa: E402
 
