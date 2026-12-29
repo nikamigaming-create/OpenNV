@@ -82,9 +82,22 @@ then releases it between waypoints. It activates the dropped weapon by
 script. It records no pictures or sound.
 
 `HW_SQUAD_TRIAL=roster` requires an empty disposable test profile. It
-checks the five-soldier limit, a simulated G press inside the game, and one
-private save and reload. It changes the orders and membership after saving
-and checks the restored orders by moving away again after loading.
+checks the five-soldier limit and one private save and reload. It changes
+the orders and membership after saving and checks all five soldiers again
+after moving away from the restored position.
+
+`HW_SQUAD_TRIAL=controls` checks the same five-person roster, then
+tests G and the mapped forward control in the private game. It measures
+the menu, control state and displacement on open ground. This is a
+separate test because background input can fail even when orders and
+the save work. It sends no desktop events and makes no save.
+
+`HW_SQUAD_TRIAL=stairs` uses the real house and navmesh with only the
+opening story callback omitted. The test spawns one soldier on the ledge
+and issues twenty travel orders between the ledge and roof, alternating
+standing and crouched journeys. It requires an intermediate position on
+the staircase, the ordered stance, held fire and arrival at the correct
+height. Allow seven minutes. This does not test the boat or opening.
 
 `HW_SQUAD_TRIAL=deck` selects a four-round movement batch plus an attack.
 Set `HW_SQUAD_BATCH` to the first batch, zero through nineteen. With

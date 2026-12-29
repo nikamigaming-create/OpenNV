@@ -61,7 +61,19 @@ def models(path, fresh=False):
     return result
 
 
-def prepare(out, *, art=ART, trial_helm=True):
+def scripts(out, *, trial_helm, autostart):
+    # Only the automated voyage uses a simulated helm. The inspector gets
+    # the same controls as the player, with no test commands.
+    skip = ['Helm.txt'] if trial_helm else []
+    if not autostart:
+        # The isolated stair trial has no boat or opening cutscene.
+        skip.append('gr_HighWater.txt')
+    shutil.copytree(HERE / 'data', out, dirs_exist_ok=True, ignore=shutil.ignore_patterns(*skip))
+    if trial_helm:
+        shutil.copytree(HERE / 'trials/helm', out, dirs_exist_ok=True)
+
+
+def prepare(out, *, art=ART, trial_helm=True, autostart=True):
     import land
 
     started = time.monotonic()
@@ -76,12 +88,7 @@ def prepare(out, *, art=ART, trial_helm=True):
         if not (art / 'meshes' / relative).is_file():
             raise FileNotFoundError(relative)
     print(f'Miami trial verified {len(fresh)} models in {time.monotonic() - started:.1f}s', flush=True)
-    # Only the automated voyage uses a simulated helm. The inspector gets
-    # the same controls as the player, with no test commands.
-    ignore = shutil.ignore_patterns('Helm.txt') if trial_helm else None
-    shutil.copytree(HERE / 'data', out, dirs_exist_ok=True, ignore=ignore)
-    if trial_helm:
-        shutil.copytree(HERE / 'trials/helm', out, dirs_exist_ok=True)
+    scripts(out, trial_helm=trial_helm, autostart=autostart)
     # Only immutable art. Do not bring the previous plugin, scripts or NPC skins.
     for folder in ('meshes', 'textures/highwater', 'menus', 'sound'):
         source = art / folder

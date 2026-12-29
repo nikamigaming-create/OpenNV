@@ -4,8 +4,7 @@ import time
 from squad_wire import PLUGINS, call, expect, held_key, query, report
 
 
-def run(profile):
-    from boxes import buttons, press
+def run(profile, *, controls_only=False):
     from wire import WIRE, order, state
 
     def size():
@@ -42,20 +41,9 @@ player.AuxVarSetRef "*_HWCrewTrial" rWho {index}''', 'IsReference rWho'), 1)
     expect('slot reused', call('Join', 'rWho', 5), 4)
     expect('five again', size(), 5)
 
-    # The background game may not poll an xNVSE HoldKey at all. Test the
-    # game's own key path via its private input buffer and always release it.
-    with held_key(profile, 34):
-        time.sleep(.35)
-        print('G states', query('', 'IsKeyPressed 34'), query('', 'IsKeyPressed 34 4'), flush=True)
-    time.sleep(.6)
-    hotkey = state().get('message') == '1'
-    if hotkey:
-        labels = buttons()
-        print('simulated G page', labels, flush=True)
-        expect('radio button count', len(labels), 8)
-        expect('close radio', press('Close'), True)
-    else:
-        print('simulated G not proven', flush=True)
+    if controls_only:
+        controls(profile)
+        return
     expect('hold fire', call('Order', 'player 6 player'), 5)
     expect('crouch', call('Order', 'player 8 player'), 5)
     expect('wait', call('Order', 'rWho 2 player', 0), 1)
@@ -82,7 +70,15 @@ player.AuxVarSetRef "*_HWCrewTrial" rWho {index}''', 'IsReference rWho'), 1)
     query('player.SetPosEx 1580 300 10')
     time.sleep(1.5)
     print(order('console', 'load ' + name, 10), flush=True)
-    time.sleep(9)
+    deadline = time.monotonic() + 35
+    while time.monotonic() < deadline:
+        current = state()
+        if current.get('any_menu') == '0' and current.get('loading') == '0' and abs(float(current['y']) + 1100) < 80:
+            break
+        time.sleep(.25)
+    else:
+        raise RuntimeError(f'Private save failed to restore position at {current}')
+    time.sleep(1.5)
     expect('restored position', abs(float(state()['y']) + 1100) < 80, True)
     expect('reloaded roster', size(), 5)
     for index in range(5):
@@ -96,14 +92,54 @@ player.AuxVarSetRef "*_HWCrewTrial" rWho {index}''', 'IsReference rWho'), 1)
     began = time.monotonic()
     for second in (1, 5, 9, 12):
         time.sleep(max(0, began + second - time.monotonic()))
-        distance = query('', 'rWho.GetDistance player', 2)
-        active = query('let rBase := GetFormFromMod "Squad.esp" "000800"',
-                       '(rWho.GetCurrentStablePackage) == rBase', 2)
-        print('Sato after load', second, distance, 'active follow', active, flush=True)
+        followers = []
+        for index, name in enumerate(('Sato', 'fourth', 'fifth'), 2):
+            distance = query('', 'rWho.GetDistance player', index)
+            active = query('let rBase := GetFormFromMod "Squad.esp" "000800"',
+                           '(rWho.GetCurrentStablePackage) == rBase', index)
+            print(name, 'after load', second, distance, 'active follow', active, flush=True)
+            followers.append((name, distance, active))
     after = report('after load and move')
     expect('wait still bound', abs(after[0][1] - before[0][1]) < 160, True)
     expect('guard still bound', abs(after[1][1] - before[1][1]) < 500, True)
-    expect('follow still bound', distance < 400, True)
-    expect('same follow package', active, 1)
+    for name, distance, active in followers:
+        expect(name + ' followed', distance < 400, True)
+        expect(name + ' follow package', active, 1)
     expect('restored stance', restored, 1)
+
+
+def controls(profile):
+    """Measure the private input adapter separately from persistence."""
+    from boxes import buttons, press
+    from wire import script, state
+
+    # The background game may not poll an xNVSE HoldKey at all. Test the
+    # game's own key path via its private input buffer and always release it.
+    with held_key(profile, 34):
+        time.sleep(.35)
+        print('G states', query('', 'IsKeyPressed 34'), query('', 'IsKeyPressed 34 4'), flush=True)
+    time.sleep(.6)
+    hotkey = state().get('message') == '1'
+    if hotkey:
+        labels = buttons()
+        print('simulated G page', labels, flush=True)
+        expect('radio button count', len(labels), 8)
+        expect('close radio', press('Close'), True)
+    else:
+        print('simulated G not proven', flush=True)
+    query('player.SetPosEx 1580 300 10')
+    time.sleep(1)
+    # Check forward on the open floor as a control for movement on the raft.
+    key = int(query('', 'GetControl 0'))
+    query('player.SetAngle Z 0')
+    start_y = float(state()['y'])
+    with held_key(profile, key):
+        time.sleep(.4)
+        print('forward key', key, 'pressed', query('', f'IsKeyPressed {key}'),
+              'control', query('', 'IsControlPressed 0'), 'disabled', script('IsControlDisabled 0'),
+              'restrained', query('', 'player.GetRestrained'), flush=True)
+    time.sleep(.3)
+    travel = float(state()['y']) - start_y
+    print('forward displacement', travel, flush=True)
     expect('in-game G', hotkey, True)
+    expect('in-game forward', travel > 30, True)

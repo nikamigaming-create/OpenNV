@@ -19,9 +19,9 @@ sys.path.insert(0, str(MODS / 'squad'))
 import squad
 
 SCENE = os.environ.get('HW_SQUAD_TRIAL', 'stop')
-if SCENE not in ('stop', 'miami', 'deck', 'roster'):
-    raise ValueError('HW_SQUAD_TRIAL must be stop, miami, deck or roster')
-MIAMI = SCENE == 'miami'
+if SCENE not in ('stop', 'miami', 'deck', 'roster', 'controls', 'stairs'):
+    raise ValueError('HW_SQUAD_TRIAL must be stop, miami, deck, roster, controls or stairs')
+MIAMI = SCENE in ('miami', 'stairs')
 PLUGINS = ('Squad.esp', 'HighWater.esp' if MIAMI else 'HWCrewTrial.esp')
 if SCENE == 'deck':
     PLUGINS += ('HWTrial.esp',)
@@ -93,7 +93,7 @@ def build(root):
     squad.build(out)
     if MIAMI:
         import miami_wire
-        miami_wire.prepare(out)
+        miami_wire.prepare(out, trial_helm=SCENE == 'miami', autostart=SCENE != 'stairs')
         return out
     data = group('NPC_', 0, company.crew('HW'))
     with (out / PLUGINS[1]).open('xb') as output:
@@ -256,16 +256,22 @@ def run(profile):
     from wire import WIRE
 
     enter('FCStop')
-    broken = []
     # Compile the files staged with this process, even when a new revision
     # is being prepared elsewhere during a long world build.
-    scripts = WIRE.parent / 'squad-trial/nvse/user_defined_functions/Squad'
-    if not (scripts / 'Tick.txt').is_file():
-        raise FileNotFoundError('The staged squad mod is absent')
-    for path in sorted(scripts.glob('*.txt')):
-        if query(f'let rCall := CompileScript "Squad/{path.name}"', 'IsFormValid rCall') != 1:
-            broken.append(path.name)
-    expect('Squad compile failures', broken, [])
+    scripts = WIRE.parent / 'squad-trial/nvse/user_defined_functions'
+    for folder in (('Squad', 'HighWater') if MIAMI else ('Squad',)):
+        broken = []
+        entry = 'Tick.txt' if folder == 'Squad' else 'Story.txt'
+        if not (scripts / folder / entry).is_file():
+            raise FileNotFoundError(f'Missing {folder}/{entry}')
+        for path in sorted((scripts / folder).glob('*.txt')):
+            if query(f'let rCall := CompileScript "{folder}/{path.name}"', 'IsFormValid rCall') != 1:
+                broken.append(path.name)
+        expect(folder + ' compile failures', broken, [])
+    if SCENE == 'stairs':
+        import stairs_wire
+        stairs_wire.run()
+        return
     if MIAMI:
         import miami_wire
         miami_wire.run(profile)
@@ -284,9 +290,9 @@ player.AuxVarSetRef "*_HWCrewTrial" rWho {index}''', 'IsReference rWho'), 1)
         time.sleep(1.3)
         expect(name + ' join', call('Join', 'rWho', index), index + 1)
     expect('duplicate', call('Join', 'rWho'), 1)
-    if SCENE == 'roster':
+    if SCENE in ('roster', 'controls'):
         import roster_wire
-        roster_wire.run(profile)
+        roster_wire.run(profile, controls_only=SCENE == 'controls')
         return
     menu('Everyone', 'Fire and stance', 'Hold fire')
     expect('crouch', call('Order', 'player 8 player'), 3)

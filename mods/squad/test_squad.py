@@ -32,6 +32,30 @@ def number(raw):
 
 
 class SquadTests(unittest.TestCase):
+    def test_high_water_scripts_for_each_private_scene(self):
+        helm = 'nvse/user_defined_functions/HighWater/Helm.txt'
+        story = 'nvse/plugins/scripts/gr_HighWater.txt'
+        for trial, start in ((True, True), (False, True), (False, False)):
+            with self.subTest(trial=trial, start=start), tempfile.TemporaryDirectory() as home:
+                mod = Path(home) / 'mod'
+                squad.build(mod)
+                miami_wire.scripts(mod, trial_helm=trial, autostart=start)
+                source = miami_wire.HERE / ('trials/helm' if trial else 'data')
+                self.assertEqual((mod / helm).read_bytes(), (source / helm).read_bytes())
+                self.assertEqual((mod / story).is_file(), start)
+                self.assertTrue((mod / 'nvse/user_defined_functions/Squad/Tick.txt').is_file())
+
+    def test_stair_journeys_need_intermediate_positions(self):
+        import stairs_wire
+
+        low, high, flight = stairs_wire.course()
+        west, south, east, north, bottom, top = flight
+        middle = (west + east) / 2, (south + north) / 2, (bottom + top) / 2
+        self.assertEqual(stairs_wire.crossing([low, high], high, flight), (True, []))
+        self.assertEqual(stairs_wire.crossing([low, middle], high, flight), (False, [middle]))
+        self.assertEqual(stairs_wire.crossing([low, middle, high], high, flight), (True, [middle]))
+        self.assertEqual(stairs_wire.crossing([high, middle, low], low, flight), (True, [middle]))
+
     def test_inspector_uses_one_temporary_overlay(self):
         with tempfile.TemporaryDirectory() as home:
             old = Path(home) / 'mod/HighWater.esp'

@@ -64,6 +64,21 @@ class Squad:
     def place(self, man):
         return tuple(self.of(man, f'GetPos {axis}') for axis in 'XY')
 
+    def trace(self, man):
+        """Read the actual order, package, motion and marker in the same frame."""
+        return self.game.answer(f'''let rWho := {the(man)}
+let rPost := rWho.AuxVarGetRef "_FCSqPost"
+let rPack := rWho.AuxVarGetRef "_FCSqPackage"
+let iActive := (rWho.GetCurrentStablePackage) == rPack
+let sTrace := "order " + $(rWho.AuxVarGetFlt "_FCSqMove") + " active " + $iActive
+let sTrace := sTrace + " xyz " + $(rWho.GetPos X) + " " + $(rWho.GetPos Y) + " " + $(rWho.GetPos Z)
+let sTrace := sTrace + " speed " + $(rWho.GetActorVelocity X) + " " + $(rWho.GetActorVelocity Y)
+if eval IsReference rPost
+    let sTrace := sTrace + " marker " + $(rPost.GetPos X) + " " + $(rPost.GetPos Y) + " " + $(rPost.GetPos Z)
+endif
+let sTrace := sTrace + " combat " + $(rWho.IsInCombat) + " dead " + $(rWho.GetDead)
+SetFunctionValue sTrace''', 'ref rWho\nref rPost\nref rPack\nint iActive\nstring_var sTrace')
+
     def press(self, words):
         state = self.game.state
         if not self.game.until(lambda: state().get('message') == '1', 6):
@@ -121,6 +136,10 @@ def one_round(squad, number, chance):
     squad.radio('Everyone', order)
     squad.radio(CREW[alone], own_order)
     before = [squad.place(man) for man in squad.men]
+    if WAIT in (order, own_order):
+        for index, man in enumerate(squad.men):
+            if (own_order if index == alone else order) == WAIT:
+                print('wait at', number, CREW[index], squad.trace(man), flush=True)
     game.run(f'player.SetPosEx {goal[0]} {goal[1]} {ON_DECK[2]}')
     time.sleep(MEASURED_AFTER)
     if not game.alive() or game.state().get('any_menu') != '0':
@@ -134,6 +153,9 @@ def one_round(squad, number, chance):
             moved=round(math.dist(before[index], after)), player=round(math.dist(after, goal)),
             flag=round(math.dist(after, flag)), post=round(math.dist(after, post))
         ))
+    for index, row in enumerate(rows):
+        if not obeyed(row):
+            print('miss at', number, row['man'], 'from', before[index], squad.trace(squad.men[index]), flush=True)
     return rows
 
 
