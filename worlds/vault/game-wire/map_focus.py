@@ -1,15 +1,18 @@
 """Diagnostic framing for the two dispatch plates in a private_run worker.
 
 Use focus(profile, MOJAVE, press=True) in flat first person after putting the
-card away. Positioning is diagnostic. Only the bound Use key selects a job.
+card away. Positioning is diagnostic. The default taps the game's Use control.
+On a fresh attempt method='keys' samples the private keyboard during a hold.
+Neither path retries after sending input.
 
 For a simulator take, stand(profile) before rolling, then use the two strings
 from xr_reveal(CAPITAL) as separate spectator cues at about 20 mm. Let the
 second cue finish before cutting to the hand. With spectator off, pass
-*xr_pose(CAPITAL) to the simulator, settle, then confirm(profile, CAPITAL).
-press(profile, CAPITAL) repeats the checks and sends one private key press.
-These pose suggestions do not drive the simulator or record anything.
+*xr_pose(CAPITAL) to the simulator, settle, then press(profile, CAPITAL,
+method='xr') to validate the reticle and tap A. The pose suggestions
+themselves do not drive the simulator or record anything.
 """
+import json
 import math
 from pathlib import Path
 import re
@@ -127,10 +130,10 @@ def stand(profile):
     raise RuntimeError(f'Did not settle on the low map step: {here}')
 
 
-def _binding(profile, destination):
+def _binding(profile, destination, *, expected=None, tap=False, xr=False):
     plate = _plate(destination)
     wire, index = _private(profile)
-    if destination == CAPITAL and profile.name != 'ttw':
+    if destination == CAPITAL and Path(profile).name != 'ttw':
         raise RuntimeError('Capital dispatch requires the TTW profile')
     wanted = f'form {index}{plate.ref} kind 58'
     seen = wire.script('GetCrosshairRef', 4)
@@ -139,6 +142,13 @@ def _binding(profile, destination):
     # Recheck the exact loaded reference and its base in the same frame as
     # the input binding. Never substitute a direct Activate or quest write.
     east = 'if GetModIndex "TaleOfTwoWastelands.esm" == 255\n    return\nendif' if destination == CAPITAL else ''
+    action = 'SetFunctionValue 1' if xr else 'SetFunctionValue (GetControl 5)'
+    if expected is not None:
+        # Use the same binding that was checked before the neutral tick.
+        action = f'if (GetControl 5) != {int(expected)}\n    return\nendif\n'
+        if tap:
+            action += 'TapControl 5\n'
+        action += f'SetFunctionValue {int(expected)}'
     key = wire.script(f'''ref rPlate
 ref rCard
 begin function {{}}
@@ -167,40 +177,89 @@ endif
 if IsControlDisabled 5 || IsControlPressed 5
     return
 endif
-SetFunctionValue (GetControl 5)
+{action}
 end''', 4)
-    if not key.isdigit() or not 0 < int(key) < 255:
+    if (not key.isdigit() or not 0 < int(key) < 255 or (xr and key != '1')
+            or (expected is not None and key != expected)):
         raise RuntimeError(f'Plate, license, dispatch state or Activate binding failed: {key}')
     return wire, key
 
 
-def confirm(profile, destination):
+def confirm(profile, destination, *, xr=False):
     """Read-only confirmation. Fail if the target is not ready for Use."""
-    _binding(profile, destination)
+    wire, _ = _binding(profile, destination, xr=xr)
+    if xr:
+        _simulator(wire)
     return True
 
 
-def press(profile, destination):
-    """One bound key through the private child. Require a new job for this plate."""
-    wire, key = _binding(profile, destination)
-    return _send(wire, key, destination)
-
-
-def _send(wire, key, destination):
+def _simulator(wire):
+    folder = wire.WIRE / 'xr'
+    path = folder / 'state.json'
+    if not path.is_file() or path.resolve() != path or time.time() - path.stat().st_mtime > 2:
+        raise RuntimeError('No current private simulator state')
     try:
-        if 'keys' not in wire.order('keys', key, 4).split():
-            raise RuntimeError('No in-game keyboard in the private child')
+        state = json.loads(path.read_bytes())
+    except (ValueError, OSError) as error:
+        raise RuntimeError('Could not read the private simulator state') from error
+    if (not isinstance(state, dict) or state.get('sessionRunning') is not True
+            or state.get('actionsAttached') is not True
+            or state.get('pid') != int(wire.state().get('process', 0))
+            or not isinstance(state.get('controls'), dict) or state['controls'].get('a') is not False):
+        raise RuntimeError('Need a live simulator for this game with A released')
+    for name in ('next.tmp', 'command.txt'):
+        pending = folder / name
+        if pending.exists() or pending.is_symlink():
+            raise RuntimeError('Another simulator command is pending')
+
+
+def _keyboard(wire, key):
+    # An unsupported command can also end in the word "keys".
+    if wire.order('keys', key, 4).split() not in (['keys'], ['keys', 'sound']):
+        raise RuntimeError('Private keyboard did not acknowledge ' + ('press' if key else 'release'))
+
+
+def _sample(wire, key):
+    # The adapter's acknowledgement only identifies the installed devices.
+    # Measure the game-side reads in one tick before releasing the key.
+    try:
+        _keyboard(wire, key)
+        sample = wire.script(f'(IsKeyPressed {key}) + 2 * (IsControlPressed 5) + 4 * (MenuMode)', 2)
     finally:
-        # The wire services orders on successive 250 ms ticks. Release on
-        # the very next tick, even if the first acknowledgement failed.
-        if 'keys' not in wire.order('keys', '', 4).split():
-            raise RuntimeError('Private child did not acknowledge release')
+        _keyboard(wire, '')
+    if not sample.isdigit() or not 0 <= int(sample) <= 7:
+        return f'key {key} sample failed: {sample}'
+    bits = int(sample)
+    return f'key {key} down={bits & 1} Use={bits >> 1 & 1} menu={bits >> 2 & 1}'
+
+
+def _submit(profile, destination, method):
+    if method == 'xr':
+        wire, _ = _binding(profile, destination, xr=True)
+        _simulator(wire)
+        # xrsim releases a timed press on a frame boundary.
+        if wire.headset('btn a press 150') is not True:
+            raise RuntimeError('No acknowledgement for simulator A')
+        evidence = 'simulator A'
+    elif method in ('tap', 'keys'):
+        wire, key = _binding(profile, destination)
+        # film.hpp starts with its private keyboard inactive. Let the game
+        # observe neutral input before asking for a new press.
+        _keyboard(wire, '')
+        wire, key = _binding(profile, destination, expected=key, tap=method == 'tap')
+        evidence = f'TapControl 5 bound to {key}' if method == 'tap' else _sample(wire, key)
+    else:
+        raise ValueError('Expected tap, keys or xr')
+    print('Dispatch input', evidence, flush=True)
     for _ in range(8):
         result = wire.script('''begin function {}
-if player.AuxVarGetFlt "_FCTripPhase" > 0
-    SetFunctionValue (player.AuxVarGetFlt "_FCTripTo")
-else
-    SetFunctionValue 0
+SetFunctionValue 0
+if player.AuxVarGetFlt "_FCTripPhase" == 1
+    if player.AuxVarGetFlt "*FCTripPage" == 1 && MenuMode 1001
+        SetFunctionValue (player.AuxVarGetFlt "_FCTripTo")
+    endif
+elseif player.AuxVarGetFlt "_FCTripPhase"
+    SetFunctionValue -1
 endif
 end''', 4)
         if result == str(destination + 1):
@@ -208,11 +267,21 @@ end''', 4)
         if result != '0':
             break
         time.sleep(.1)
-    raise RuntimeError(f'Use on {_plate(destination).ref} did not open the expected job: {result}')
+    reticle = wire.script('GetCrosshairRef', 3)
+    reach = wire.script('GetNumericGameSetting "iActivatePickLength"', 3)
+    raise RuntimeError(f'Use on {_plate(destination).ref} did not open the expected job: '
+                       f'{result}, {evidence}, reach {reach}, now looking at {reticle}')
 
 
-def focus(profile, destination, *, press=False):
+def press(profile, destination, *, method='tap'):
+    """Send one input to the confirmed plate and require its dispatch prompt."""
+    return _submit(profile, destination, method)
+
+
+def focus(profile, destination, *, press=False, method='tap'):
     """Find the real plate in flat first person. Return the verified yaw and pitch."""
+    if method not in ('tap', 'keys'):
+        raise ValueError('Flat first person requires tap or keys')
     plate = _plate(destination)
     x, y, _ = stand(profile)
     wire, index = _private(profile)
@@ -225,8 +294,9 @@ def focus(profile, destination, *, press=False):
         _pose(wire, f'player.SetAngle Z {yaw:.4f}\nplayer.SetAngle X {pitch:.4f}')
         seen = wire.script('GetCrosshairRef', 4)
         if seen == f'form {index}{plate.ref} kind 58':
-            checked, key = _binding(profile, destination)
             if press:
-                _send(checked, key, destination)
+                _submit(profile, destination, method)
+            else:
+                confirm(profile, destination)
             return yaw, pitch
     raise RuntimeError(f'No crosshair hit on {plate.ref} from the stand, last saw {seen}')
