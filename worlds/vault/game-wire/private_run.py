@@ -23,10 +23,17 @@ def stage(root, target, hall, trial):
     game = root / 'game'
     game.mkdir()
     wrappers = set() if getattr(trial, 'RENDERER', False) else {'dsound.dll', 'd3d9.dll'}
+    native_sound = trial.__name__ == 'trip_wire' and os.environ.get('FC_TRIP_NATIVE_SOUND') == '1'
+    if native_sound:
+        wrappers.discard('dsound.dll')
     for name in slot.rootnames | wrappers:
         source = slot.game / name
         if source.is_file():
             shutil.copyfile(source, game / name)
+    if native_sound:
+        if (game / 'dsound.dll').exists() or not (game / 'd3d9.dll').is_file():
+            raise RuntimeError('Expected only the flat display wrapper')
+        print('Private audio test with native sound and unchanged flat display', flush=True)
     for source in (slot.game / 'Data').rglob('*'):
         if not source.is_file():
             continue
@@ -144,7 +151,9 @@ def main():
                                         'Mix levels', 'Cue', 'Active', 'End ', 'Private audio', 'Signed photograph',
                                         'Private keyboard', 'Reticle', 'Dispatch input', 'Envelope clue',
                                         'Bound Use', 'Plate input', 'Simulator Use', 'Using diagnostic', 'On plate',
-                                        'Farewell ', 'Transfer ', 'Driver report', 'Inventory ', 'Dialogue')):
+                                        'Farewell ', 'Transfer ', 'Driver report', 'Inventory ', 'Dialogue',
+                                        'Wake ', 'Walk ', 'Door ', 'Nursery ', 'Capital ', 'On foot outside',
+                                        'First road', 'First title', 'First stand', 'Advancing title', 'Exit ')):
                         print(line)
             return result
         finally:

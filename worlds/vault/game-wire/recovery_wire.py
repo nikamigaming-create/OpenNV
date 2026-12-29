@@ -146,50 +146,59 @@ def run(profile):
     desk.diagnostic_frame('case-taken')
     print('handoff', wire.state(), 'stage', wire.script('GetStage (GetFormFromMod "FalloutNV.esm" "104C1C")'),
           'door', position(DOOR), 'rear', position(REAR), 'grille', position(GRILLE), flush=True)
+    import discharge_wire
+    discharge_wire.listen()
+    print('Dialogue before approach', discharge_wire.milestones(), flush=True)
     farewell()
     finish(profile)
 
 
 def finish(profile):
+    import discharge_wire as discharge
     import report_reader
-    topic = 'DialogMenu/NOGLOW_BRANCH/DM_TopicList'
-    deadline = time.monotonic() + 86
+    start = time.monotonic()
     seen = None
-    while time.monotonic() < deadline:
-        menu = wire.script('GetActiveMenuMode')
-        stage = wire.script('GetStage (GetFormFromMod "FalloutNV.esm" "104C1C")')
-        pip = wire.script('player.GetItemCount (GetFormFromMod "FalloutNV.esm" "015038")')
-        talking = wire.script('(GetFormFromMod "FalloutNV.esm" "104C0F").IsTalking')
-        stamp = (menu, stage, pip, talking)
-        if stamp != seen:
-            print('Native farewell menu stage pip speaking', stamp, flush=True)
+    sample = 0
+    while time.monotonic() - start < 86:
+        stage, menu, pip, talking = discharge.status()
+        elapsed = round(time.monotonic() - start, 1)
+        line = wire.script('player.AuxVarGetRef "*FCExitLine"')
+        count = desk.value('*FCExitCount')
+        options = discharge.choices() if menu == '1009' else {}
+        stamp = (menu, stage, pip, talking, line, count, len(options))
+        if stamp != seen or elapsed >= sample:
+            state = wire.state()
+            print('Dialogue status', elapsed, state.get('frame'), state.get('fps'), stamp,
+                  discharge.milestones(), flush=True)
             seen = stamp
-        if stage == '200' and menu != '1009':
-            require(pip, '1', 'Pip-Boy given by native handoff')
+            sample = elapsed + 9
+        if stage == '200' or menu == '1001':
             break
-        if menu == '1001':
-            print('Native prompt', boxes.buttons(), flush=True)
-            desk.diagnostic_frame('exit-prompt')
-            return
-        if menu == '1009' and talking == '0':
-            rows = [wire.script(f'GetUIString "{topic}/*:{i}/string"') for i in range(8)]
-            options = [(i, row) for i, row in enumerate(rows)
-                       if len(row.strip(' 0.')) > 2 and not row.startswith(('does not', 'no answer'))]
-            if options:
-                print('Native options', options, flush=True)
-                desk.diagnostic_frame('exit-options')
-                return
-        time.sleep(.8)
+        if pip == '1' and talking == '0' and options:
+            desk.diagnostic_frame('exit-options')
+            thank = discharge.thank_row(options)
+            require(discharge.thank_row(discharge.choices()), thank, 'response still available')
+            require(wire.script(f'ClickMenuButton "{thank}"'), '1', 'thank doctor')
+            print('Farewell reply at', elapsed, flush=True)
+            break
+        time.sleep(.24)
     else:
         desk.diagnostic_frame('exit-block')
         raise RuntimeError('Native farewell did not complete')
+    discharge.completed(timeout=55)
     time.sleep(2)
-    print('Clinic inventory', report_reader.probe(profile), flush=True)
+    print('Driver report', report_reader.probe(profile), flush=True)
     try:
-        print('Dispatch note read', report_reader.read_report(profile), flush=True)
+        print('Driver report read', report_reader.read_report(profile), flush=True)
     finally:
         desk.diagnostic_frame('dispatch-note')
-        print('Notes menu', report_reader.probe(profile), flush=True)
+        print('Driver report now', report_reader.probe(profile), flush=True)
+    require(do('CloseActiveMenu'), '1', 'close Data')
+    desk.until('GetActiveMenuMode', '0', 6)
+    time.sleep(2)
+    require(query(STORY, 'GetStage rThing'), '30', 'identity confirmed')
+    require(query(TRUCK, 'GetStage rThing'), '20', 'truck still missing')
+    print('Driver report advanced only the identity case', flush=True)
 
 
 def farewell():
@@ -208,7 +217,6 @@ def farewell():
             desk.diagnostic_frame('clinic-prompt')
             break
         if menu == '1009':
-            time.sleep(4)
             desk.diagnostic_frame('clinic-dialogue')
             break
         if i == 1 and stage == '110':

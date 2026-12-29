@@ -168,55 +168,83 @@ def observe(profile):
     rest(profile)
 
 
-def rest(profile):
+def thank_row(options):
+    rows = [key for key, text in options.items()
+            if text.strip().lower().split(' ', 1)[0].rstrip('.,!') == 'thanks']
+    if len(rows) != 1:
+        raise RuntimeError('Expected one closing response to the doctor')
+    return rows[0]
+
+
+def close_prompt():
+    """Only answer the two-button difficulty prompt, never another message."""
     import boxes
+    labels = boxes.buttons()
+    norm = [s.strip().lower() for s in labels]
+    if len(norm) != 2 or 'yes' not in norm or not any(
+            s.startswith('no') and 'recommended' in s for s in norm):
+        raise RuntimeError('Unexpected prompt after the conversation')
+    index = next(i for i, key in enumerate(norm) if 'recommended' in key)
+    if wire.script('MenuMode 1001') != '1' or boxes.buttons() != labels:
+        raise RuntimeError('Difficulty choices changed')
+    require(wire.script(f'ClickMenuButton "{boxes.LIST}/*:{index}"'), '1', 'choose standard rules')
+    print('Farewell standard difficulty selected', flush=True)
+
+
+def completed(*, timeout=19):
+    start = time.monotonic()
+    prompt = False
+    while time.monotonic() - start < timeout:
+        stage, menu, pip, speaking = status()
+        if menu == '1001' and not prompt:
+            close_prompt()
+            prompt = True
+        elif stage == '200' and menu == '0':
+            require(pip, '1', 'native transfer')
+            for n in ('015038', '025B83'):
+                require(wire.script(f'player.GetEquipped (GetFormFromMod "FalloutNV.esm" "{n}")'),
+                        '1', 'equipped')
+            print('Farewell complete', stage, menu, pip, speaking, flush=True)
+            return
+        time.sleep(.24)
+    raise RuntimeError(f'Farewell did not return control, last state {status()}')
+
+
+def rest(profile):
     from eye_check import sim
     from studio_road import shot
     from studio_take import record
     import report_reader
-    thank, = (key for key, value in choices().items() if value.lower().startswith('thanks'))
+
+    thank = thank_row(choices())
     with record('Advice', 56, keep=True):
         time.sleep(.65)
-        require(do(f'ClickMenuButton "{thank}"'), '1', 'thank doctor')
+        require(thank_row(choices()), thank, 'verified response')
+        require(wire.script(f'ClickMenuButton "{thank}"'), '1', 'thank doctor')
         sim('head to -.01 1.54 -.12 -4 -6 0 2100')
         start = time.monotonic()
         prev = None
-        while time.monotonic()-start < 49:
+        while time.monotonic() - start < 49:
             s = status()
             if prev != s:
                 print('Farewell state', s, flush=True)
                 prev = s
-            if s[1] == '1001':
-                print('Farewell prompt', boxes.buttons(), flush=True)
+            if s[1] == '1001' or (s[0] == '200' and s[1] == '0'):
                 break
-            if s[0]=='200' and s[1]!='1009':
-                break
-            if s[1]=='1009' and s[3]=='0' and time.monotonic()-start > 3:
-                opts = choices()
-                if opts:
-                    print('Farewell reply', opts, flush=True)
-                    break
             time.sleep(.33)
         time.sleep(1)
     shot('advice')
-    if wire.script('MenuMode 1001') == '1' and len([s for s in boxes.buttons() if s.startswith('No')]) == 1:
-        desk.expect('No')
-    for _ in range(20):
-        if wire.script(STAGE) == '200':
-            break
-        if wire.script('MenuMode 1001')=='1':
-            print('Farewell next', boxes.buttons(), flush=True)
-            break
-        time.sleep(.48)
-    print('Farewell final', status(), 'options', choices(), flush=True)
-    require(wire.script(STAGE), '200', 'native completion')
+    completed()
     time.sleep(2)
     print('Driver report', report_reader.probe(profile), flush=True)
     try:
-        print('Driver report read', report_reader.read_report(profile), flush=True)
+        with record('Note', 39, keep=True):
+            print('Driver report read', report_reader.read_report(profile), flush=True)
+            time.sleep(3.4)
     finally:
         shot('read-note')
         print('Driver report now', report_reader.probe(profile), flush=True)
     require(do('CloseActiveMenu'), '1', 'close Data')
+    desk.until('GetActiveMenuMode', '0', 6)
     time.sleep(2)
     print('End on foot', status(), wire.state(), flush=True)

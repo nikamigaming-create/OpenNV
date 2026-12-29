@@ -16,6 +16,12 @@
 
 ## Evidence and changes
 
+## 29 December — timing the first drive and checking the door
+
+- `6333eb9c` contains the integer callback fix, title-only checks and raw recording cleanup. `c6395839` has the larger plume and two authored light sources. Moved the effect to 4,450 units and the drive to dusk. The new cab light drops after half a second. The road pool stays lit. Normal, aborted and load-interrupted returns restore the previous clock and turn both off. All 22 synthetic checks passed. Rebuilt the score plugin into the existing private scratch slot, all three compiled checks passed. Visual quality and live score synchronization **not proven**.
+- Rejected two launch attempts after the private graphics helper changed render paths at load. Waiting for 16 seconds of stable reconstructed views before loading the next signed save. New flat diagnostic omits only the private audio capture wrapper, preserving the display wrapper, profile, scene, volume and route. Logs now include menu topics regardless of the speech flag plus elapsed frames and dialogue events. It can accept the identified closing reply and standard difficulty, then checks both items equipped and the active dispatch report. This is a controlled UI test, **not proven** in game.
+- Reviewed `17618370` and wired its passive frame observer into a separate opt-in trial. No raw keyboard claim. 73 synthetic checks passed across the flat and simulated input, movement, report and exit paths. No change to the installed game or operating system.
+
 ## 29 December — First Light and a signed correction
 
 - New on an empty TTWVR profile reached the moving cab, blast, then physical license machine with all three exits locked. Original Linehaul title motif and cab and station cues played. The simulator reticle and A button moved the rockers, wrapped Strength from 10 to 1 and reset all seven to 5 with five points to allocate. See `outputs/asterisk/robco-reset-rt.png` for the RT cabinet. The old title validator required world views even for the UI-only title. First road footage had a loading hitch and an end transition. Both takes rejected. Retaking after a separate title test and a score clock.

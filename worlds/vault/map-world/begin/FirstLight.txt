@@ -34,6 +34,8 @@ ref rFlash
 ref rColumn
 ref rCrown
 ref rDust
+ref rNear
+ref rFar
 begin function {iAction}
     SetFunctionValue 0
     let iPhase := player.AuxVarGetFlt "*FCFirst"
@@ -57,6 +59,8 @@ begin function {iAction}
     let rColumn := GetFormFromMod "OpenNV.esp" "001B11"
     let rCrown := GetFormFromMod "OpenNV.esp" "001B12"
     let rDust := GetFormFromMod "OpenNV.esp" "001B13"
+    let rNear := GetFormFromMod "OpenNV.esp" "001B14"
+    let rFar := GetFormFromMod "OpenNV.esp" "001B15"
     if iAction == 1
         let rCab := GetFormFromMod "OpenNV.esp" "000A01"
         let rList := CompileScript "FCVault/RoadList.txt"
@@ -64,7 +68,7 @@ begin function {iAction}
         if eval !(IsReference rCab) || !(IsReference rStand) || !(IsFormValid rRoad) || !rList || !rDrive
             return
         endif
-        if eval !(IsReference rFlash) || !(IsReference rColumn) || !(IsReference rCrown) || !(IsReference rDust)
+        if eval !(IsReference rFlash) || !(IsReference rColumn) || !(IsReference rCrown) || !(IsReference rDust) || !(IsReference rNear) || !(IsReference rFar)
             return
         endif
         ; Both durable fields are removed on departure. An interrupted new
@@ -72,7 +76,7 @@ begin function {iAction}
         player.AuxVarSetFlt "_FCFirstHour" GameHour
         player.AuxVarSetFlt "_FCFirstCab" 1
         player.AuxVarSetFlt "*FCFirst" 1
-        set GameHour to 20.5
+        set GameHour to 18.2
         ToggleFirstPerson 1
         SetFunctionValue 1
         player.MoveTo rCab
@@ -86,7 +90,7 @@ begin function {iAction}
     endif
     if iSkip == 0
         let rDrive := CompileScript "FCVault/Road.txt"
-        if eval !rDrive || !(IsReference rFlash) || !(IsReference rColumn) || !(IsReference rCrown) || !(IsReference rDust)
+        if eval !rDrive || !(IsReference rFlash) || !(IsReference rColumn) || !(IsReference rCrown) || !(IsReference rDust) || !(IsReference rNear) || !(IsReference rFar)
             let iSkip := 1
         endif
     endif
@@ -219,6 +223,17 @@ begin function {iAction}
             player.AuxVarSetFlt "*FCRoadLoop" 0
         endif
         if fBeat >= 0
+            ; The fixed road pool lingers after the light in the cab falls.
+            if rFar.GetDisabled
+                rFar.Enable
+            endif
+            if fBeat < 0.5 || fTime >= 23.7
+                if rNear.GetDisabled
+                    rNear.Enable
+                endif
+            elseif rNear.GetDisabled == 0
+                rNear.Disable
+            endif
             ; Column and crown are joined at one ground pivot. Follow them
             ; with a small lift of the driver's gaze as the road stops.
             let fScale := 0.2 + 0.8 * fBeat / 3.5
@@ -282,6 +297,12 @@ begin function {iAction}
     player.AuxVarSetFlt "*FCRoadWheel" 0
     player.AuxVarSetFlt "*FCRoadSide" 0
     player.AuxVarSetFlt "*FCRoadGone" 0
+    if eval IsReference rNear
+        rNear.Disable
+    endif
+    if eval IsReference rFar
+        rFar.Disable
+    endif
     if eval IsReference rFlash
         rFlash.Disable
         rFlash.SetScale 1
@@ -335,6 +356,11 @@ begin function {iAction}
     player.AuxVarErase "*FCFirstAge"
     player.AuxVarErase "*FCFirstDown"
     player.AuxVarErase "*FCFirst"
+    ; Give the driver two seconds to see the cabinet and hear the score
+    ; settle before dispatch speaks. A skipped opening keeps the short beat.
+    if iSkip == 0
+        player.AuxVarSetFlt "*FCWrenBeat" (0 - 12)
+    endif
     player.AuxVarSetFlt "*FCFirstStand" 1
     if eval IsReference rStand
         player.MoveTo rStand

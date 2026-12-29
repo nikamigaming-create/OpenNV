@@ -13,7 +13,7 @@ SCRIPT = Path(__file__).with_name('begin').joinpath('FirstLight.txt').read_text(
 LINES = [s for row in SCRIPT.splitlines() if (s := row.partition(';')[0].strip())]
 START = LINES.index('begin function {iAction}')
 ROAD, CAB, STAND, WHEEL = 0xA00, 0xA01, 0xA62, 0xA22
-FLASH, COLUMN, CROWN, DUST = LIGHTS = tuple(range(0x1B10, 0x1B14))
+FLASH, COLUMN, CROWN, DUST, CAB_FILL, ROAD_FILL = LIGHTS = tuple(range(0x1B10, 0x1B16))
 OPS = [{'||': operator.or_}, {'&&': operator.and_},
        {'==': operator.eq, '!=': operator.ne, '<': operator.lt, '>': operator.gt,
         '<=': operator.le, '>=': operator.ge},
@@ -170,7 +170,7 @@ class FirstLight(unittest.TestCase):
         road = Highway(hour)
         self.assertEqual(road.tick(action=1), 1)
         self.assertEqual(road.moves, [CAB])
-        self.assertEqual(road.hour, 20.5)
+        self.assertEqual(road.hour, 18.2)
         self.assertEqual(road.tick(), 1)
         self.assertFalse(road.cues)
         self.assertEqual(road.aux['*FCRoadLoop'], 1)
@@ -271,6 +271,7 @@ class FirstLight(unittest.TestCase):
         self.assertEqual(road.tick(.1, use=True), 0)
         self.assertFalse(road.cues)
         self.assertFalse(road.messages)
+        self.assertNotIn('*FCWrenBeat', road.aux)
         self.returned(road)
 
     def test_unavailable_audio_cannot_delay_impact_or_the_stand(self):
@@ -290,6 +291,8 @@ class FirstLight(unittest.TestCase):
             self.assertAlmostEqual(road.scale[CROWN], min(1, 0.2 + 0.8 * (t - 20.1) / 3.5))
             self.assertEqual(road.aux['*FCRoadLoop'], int(t < 22))
             self.assertEqual(FLASH in road.lit, t < 20.55 or t > 23.7)
+            self.assertEqual(CAB_FILL in road.lit, t < 20.6 or t >= 23.7)
+            self.assertIn(ROAD_FILL, road.lit)
             if t == 20.21:
                 self.assertEqual(road.scale[FLASH], 1)
             if t >= 22.11:
@@ -300,6 +303,7 @@ class FirstLight(unittest.TestCase):
         self.assertEqual(road.cues, [1])
         self.assertNotIn('*FCScoreCue', road.aux)
         self.assertEqual(road.aux['*FCLNew'], 1)
+        self.assertEqual(road.aux['*FCWrenBeat'], -12)
         self.returned(road)
 
     def test_events_stay_within_one_game_frame_at_different_rates(self):
@@ -402,6 +406,17 @@ class FirstLight(unittest.TestCase):
                 break
         self.assertFalse(road.lit)
         self.assertEqual(road.cues, [1, -1])
+        self.returned(road)
+
+    def test_light_in_cab_falls_while_dust_on_the_highway_is_still_lit(self):
+        road = self.start()
+        road.aux.update({'*FCScoreCue': 0, '*FCScoreVoice': 1})
+        for stamp, near in [(20.12, True), (20.59, True), (20.61, False), (23.69, False), (23.71, True)]:
+            road.aux['*FCScoreFrames'] = round(stamp * 48_000)
+            road.tick(.02)
+            self.assertEqual(CAB_FILL in road.lit, near)
+            self.assertIn(ROAD_FILL, road.lit)
+        road.tick(action=2)
         self.returned(road)
 
     def test_interrupted_load_recovers_the_original_hour_and_moved_road(self):

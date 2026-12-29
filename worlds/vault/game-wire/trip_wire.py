@@ -21,7 +21,8 @@ TITLE = 'FCDispatchSigned'
 
 def prepare(root):
     from dispatch_stage import stage
-    mods = desk.prepare(root)
+    import discharge_wire
+    mods = discharge_wire.prepare(root)
     mods['Dispatch'] = stage(root / 'dispatch')
     return mods
 
@@ -185,6 +186,7 @@ def record_admission():
 
 
 def watch_east():
+    import nursery_walk
     birth = '(GetFormFromMod "FalloutNV.esm" "01F388")'
     deadline = time.monotonic() + 91
     previous = None
@@ -201,6 +203,11 @@ def watch_east():
         observation = (phase, step, start, child, menu, state.get('cell'))
         if observation != previous:
             print('Capital phase step birth child menu cell', observation, flush=True)
+            if child != '0' and menu == '0':
+                try:
+                    print('Nursery state', nursery_walk.probe(), flush=True)
+                except (ValueError, RuntimeError) as error:
+                    print('Nursery observation unavailable', error, flush=True)
             previous = observation
         if phase.startswith('-'):
             raise RuntimeError('Capital handoff rejected')

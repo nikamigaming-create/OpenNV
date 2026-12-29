@@ -173,10 +173,11 @@ def plugin(out, table, letters, land):
     bridge, warning, freight = crossing.made(out)
     cast, witnesses = road_cast.made(out)
     traps, burst, cable = ambush.made(out)
-    cloud, horizon = first_light.made(out, at=(0, 6200, 0))
-    roadside += freight + witnesses + cable + horizon
+    cloud, horizon = first_light.made(out, at=(0, 4450, 0))
+    lamp_bases, lamp_refs = first_light.illumination()
+    roadside += freight + witnesses + cable + horizon + lamp_refs
     stats += traps + cloud
-    lights += burst
+    lights += burst + lamp_bases
     stats += bridge
     lights += warning
     ground, beam, outside = road.made(out / 'meshes' / b.FOLDER,

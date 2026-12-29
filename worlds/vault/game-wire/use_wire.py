@@ -25,7 +25,11 @@ def prepare(root):
     plugin = WIRE_MOD / 'NVSE/Plugins/OpenNVWire.dll'
     if plugin.resolve() != plugin or not plugin.is_file():
         raise ValueError('Missing the isolated wire build')
-    return trip.prepare(root)
+    mods = trip.prepare(root)
+    if os.environ.get('FC_TAP_PROBE') == '1':
+        import tap_probe
+        mods['TapProbe'] = tap_probe.prepare(root)
+    return mods
 
 
 def status():
@@ -36,6 +40,9 @@ def status():
 
 def run(profile):
     trip.load(profile)
+    if os.environ.get('FC_TAP_PROBE') == '1':
+        import tap_probe
+        return tap_probe.run(profile, status)
     before = status()
     require(before['installed'], 1, 'isolated input')
     require(before['guard'], 1, 'private thread')
