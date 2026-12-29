@@ -13,7 +13,7 @@ def look(k):
     x, y, z = PLACES[k]; side, down = math.degrees(math.atan2(x, y + 4.91)), math.degrees(math.atan2(1.88 - z, math.hypot(x, y + 4.91)))
     for more in (0, .5, -.5, 1, -1, 1.5, -1.5, 2, -2):
         script(f'begin function {{}}\nplayer.SetAngle Z {side:.2f}\nplayer.SetAngle X {down + more:.2f}\nSetFunctionValue 1\nend', 3); time.sleep(.35)
-        if ask('GetCrosshairRef')[7:] == f'{0xc5b + k:06X} kind 58': return True
+        if ask('GetCrosshairRef')[7:] == f'{0xc5a + k:06X} kind 58': return True
     return False
 
 def report(name):

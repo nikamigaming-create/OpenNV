@@ -21,7 +21,7 @@ time.sleep(10)
 if not up(60): stop(); (WIRE / 'end').touch(); raise SystemExit('the new game never answered')
 time.sleep(4); told('vault')
 do('ToggleFirstPerson 0'); time.sleep(1.5); sight(SHOTS / 'begin-behind.png'); do('ToggleFirstPerson 1')
-print('chosen', do(f'let rName := GetFormFromMod "OpenNV.esp" "000C5B"', 'rName.Activate player 1', refs='ref rName\n'), flush=True)
+print('chosen', do(f'let rName := GetFormFromMod "OpenNV.esp" "000C5A"', 'rName.Activate player 1', refs='ref rName\n'), flush=True)
 for _ in range(100):                                                         # the game's own film, then the doctor's bed
     time.sleep(2)
     if up(5) and ask('player.GetInCell GSDocMitchellHouse') in ('1', '1.0'): break

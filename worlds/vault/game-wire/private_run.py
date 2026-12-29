@@ -19,7 +19,7 @@ import slot
 import wire
 
 
-def stage(root, target, hall):
+def stage(root, target, hall, trial):
     game = root / 'game'
     game.mkdir()
     for name in slot.rootnames | {'dsound.dll', 'd3d9.dll'}:
@@ -39,8 +39,12 @@ def stage(root, target, hall):
     flat.REAL = LOCAL / 'route-2077/player'
     flat.QA = flat.REAL / 'profiles/Flat TTW'
     mods = {'Wire': HERE / 'mod', 'OpenNV': hall}
+    plugins = ['OpenNV.esp']
+    if hasattr(trial, 'prepare'):
+        mods['Trial'] = trial.prepare(root)
+        plugins.extend(trial.PLUGINS)
     start = f'{len(flat.MASTERS[target]):02X}000B00'
-    return flat.organizer(target, mods, ['OpenNV.esp'], {}, {},
+    return flat.organizer(target, mods, plugins, {}, {},
                           wishes=[('SCharGenQuest', start), ('SLocalSavePath', '__MO_Saves\\\\')])
 
 
@@ -54,7 +58,10 @@ def worker(args):
     wire.WIRE = root / 'wire'
     for name in ('in', 'out'):
         (wire.WIRE / name).mkdir(parents=True)
-    profile = stage(root, args.target, args.hall)
+    import importlib
+    sys.path.insert(0, str(args.trials))
+    trial = importlib.import_module(args.test)
+    profile = stage(root, args.target, args.hall, trial)
     env = dict(os.environ, OPENNV_WIRE=str(wire.WIRE), FC_PRIVATE_WIRE='1',
                PATH=flat.STEAM + ';' + os.environ['PATH'])
     cmd = [sys.executable, '-B', '-u', TESTS / 'usvfs_launch.py',
@@ -73,8 +80,7 @@ def worker(args):
         else:
             raise RuntimeError('No wire from our own game')
         print('Private wire ready', wire.state(), flush=True)
-        import importlib
-        importlib.import_module(args.test).run(profile)
+        trial.run(profile)
     finally:
         for pid in flat.games():
             subprocess.run(['taskkill', '/PID', str(pid), '/F'], check=False)
@@ -83,7 +89,8 @@ def worker(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('test', choices=['locker'])
+    parser.add_argument('test', choices=['locker', 'origin', 'squad_wire'])
+    parser.add_argument('--trials', type=Path, default=LOCAL.parent / 'mods/high-water/trials')
     parser.add_argument('--target', choices=['new-vegas', 'ttw'], default='new-vegas')
     parser.add_argument('--hall', type=Path, default=LOCAL / 'map-world/hall')
     parser.add_argument('--root', type=Path)
@@ -97,7 +104,8 @@ def main():
         root = Path(scratch)
         booth.qa = root / 'checks'
         cmd = [sys.executable, '-B', '-u', Path(__file__).resolve(), args.test,
-               '--target', args.target, '--hall', args.hall.resolve(), '--root', root]
+               '--target', args.target, '--hall', args.hall.resolve(), '--root', root,
+               '--trials', args.trials.resolve()]
         try:
             result = booth.launch(cmd, True)
             if not result:

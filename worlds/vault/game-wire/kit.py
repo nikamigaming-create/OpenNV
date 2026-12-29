@@ -81,7 +81,7 @@ def pick():
     TILT = 60       # the ray leaves the hand this much lower than the hand is held
     def under(): return str(ask('GetCrosshairRef')[0])[-6:]
     def shot(name): said = picture(f'pick-{name}'); taken.append(SHOTS / f'pick-{name}-left.png'); return said
-    for k, name in enumerate(PLACES): point(name, 0, TILT); print(name, under() == f'{0xc5b + k:06X}', flush=True)
+    for k, name in enumerate(PLACES): point(name, 0, TILT); print(name, under() == f'{0xc5a + k:06X}', flush=True)
     point('Vault 13', 0, TILT); xr('btn a press 150'); time.sleep(2.5); print('box', ask('GetActiveMenuMode'), shot('box'), flush=True)
     xr('btn a press 150'); time.sleep(2); print('closed with A', ask('GetActiveMenuMode'), flush=True)
     point('Mojave', 0, TILT); print('Mojave', under(), flush=True); xr('btn a press 150'); time.sleep(6); print('film', picture('pick-film'), flush=True); taken.append(SHOTS / 'pick-film-left.png')
