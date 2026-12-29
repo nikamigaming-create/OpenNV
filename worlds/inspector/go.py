@@ -45,6 +45,8 @@ def main(what, name, *rest):
     if what == 'rays':
         plan = survey.survey(land, folder)
         print(f'{land.title}: {len(plan["squares"])} squares, {len(plan["faults"])} faults found by rays, {len(changed(folder))} squares to picture')
+        for message in plan['warnings']:
+            print(f'Warning: {message}')
     elif what in ('good', 'fault', 'ray'):
         notes = Notes(folder)
         getattr(notes, what)(*rest)

@@ -120,9 +120,11 @@ class Notes:
                 result[square] = GOOD
         return result
 
-    def list(self):
+    def list(self, include_warnings=True):
         """What goes to the builder."""
         lines = []
+        if include_warnings:
+            lines.extend(f'Warning: {message}' for message in self.plan.get('warnings', []))
         for row in self.found():
             rating = f'rating {row["bad"]}' if row['bad'] else 'unreviewed'
             source = f'ray {row["ray"]}' if 'ray' in row else 'picture'
@@ -156,6 +158,10 @@ class Notes:
         waiting = ''.join(self._row(row) for row in rows if not row['bad'])
         squares = ''.join(f'<figure id="{name}"><figcaption><b>{name}</b> {verdicts[name]}</figcaption>{self._sheet(name)}</figure>' for name in sorted(verdicts, key=lambda name: (len(name), name)))
         rest = f'<h2>{CHECK.capitalize()}</h2><div class="faults">{waiting}</div>' if waiting else ''
+        warnings = self.plan.get('warnings', [])
+        if warnings:
+            details = ''.join(f'<li>{html.escape(message)}</li>' for message in warnings)
+            rest = f'<h2>Plugin warnings</h2><ul>{details}</ul>' + rest
         PAGES.mkdir(parents=True, exist_ok=True)
         file = PAGES / f'{self.plan["title"]}.html'
         file.write_text(PAGE.format(title=html.escape(self.plan['title']), day=time.strftime('%d %B %Y, %H:%M'), good=count[GOOD], faulty=count[FAULTY], unseen=count[UNSEEN], grid=grid,

@@ -10,9 +10,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import plugin_records
 import shapes
-from files import DATA, Files, Plugin, clean
+from files import clean
+from plugins import Book
 from rays import GROUND, WATER, Rays
 
 CELL, POSTS, POST = 4096, 33, 128               # units along a cell, heights along it, and units between two of them
@@ -38,11 +38,13 @@ class Thing:
     low: np.ndarray = None
     high: np.ndarray = None
     triangles: tuple = (0, 0)
+    source: str = ''
 
     @property
     def said(self):
         """How a builder knows it."""
-        return f'{self.name or Path(self.model.replace(chr(92), "/")).stem or self.kind} ({self.number & 0xFFFFFF:06X})'
+        identity = self.source or f'{self.number & 0xFFFFFF:06X}'
+        return f'{self.name or Path(self.model.replace(chr(92), "/")).stem or self.kind} ({identity})'
 
 
 @dataclass
@@ -86,49 +88,6 @@ def matrix(turn, size):
     return (rx @ ry @ rz).T * size
 
 
-class Book:
-    """All plugins a land needs, and their files."""
-    def __init__(self, plugin, folders=(), data=DATA):
-        self.files = Files([plugin.parent, *folders], data)
-        self.main = Plugin(plugin)
-        self.known = {self.main.name: self.main}
-        for name in self.main.masters:
-            path = next((folder / name for folder in (*self.files.folders, data) if (folder / name).is_file()), None)
-            if path is None:
-                raise FileNotFoundError(f'Missing master {name} for {plugin.name}')
-            self.known[name] = Plugin(path)
-
-    def every(self):
-        """Every record in the places of the plugin."""
-        for start, end in self.main.tops(places=True):
-            yield from plugin_records.records(self.main.raw, start, end)
-
-    def twice(self):
-        """Numbers that two records share: the game keeps only one of them. Number, and the kinds that want it."""
-        known = {}
-        for places in (False, True):
-            for start, end in self.main.tops(places):
-                for tag, number, *_ in plugin_records.records(self.main.raw, start, end):
-                    known.setdefault(number, []).append(tag.decode())
-        return {number: kinds for number, kinds in known.items() if len(kinds) > 1}
-
-    def rows(self, place):
-        """The record of a room or world by its name, and every record in it."""
-        main = self.main
-        own, found, inside = None, None, []
-        for tag, number, flags, at, size, parents in self.every():
-            if tag in (b'WRLD', b'CELL') and own is None:
-                said = dict(main.fields(flags, at, size))
-                if said.get(b'EDID', b'').rstrip(b'\0').decode('latin1').lower() == place.lower():
-                    own, found = number, (tag.decode(), said)
-                    continue
-            if own is not None and any(struct.unpack('<I', label)[0] == own for _, label in parents):
-                inside.append((tag.decode(), number, flags, main.fields(flags, at, size), parents))
-        if own is None:
-            raise SystemExit(f'{main.name} has no place called {place}')
-        return found, inside
-
-
 def load(book, place, folder, title=None, *, switches=None):
     """Reads a place. ``folder``: where the ray library is kept."""
     (kind, said), rows = book.rows(place)
@@ -149,6 +108,9 @@ def load(book, place, folder, title=None, *, switches=None):
             owners.append(np.full(len(block), -1 if mark == GROUND else -2, np.int32))
             kinds.append(np.full(len(block), mark, np.uint8))
     outdoors = not room or bool(data[0] & 0x80)
+    if not corners:
+        warnings = '\n'.join(book.warnings)
+        raise ValueError(f'{place} has no geometry to inspect\n{warnings}')
     rays = Rays(folder, np.concatenate(corners), np.concatenate(owners), np.concatenate(kinds))
     name = title or said.get(b'FULL', place.encode()).rstrip(b'\0').decode('cp1252')
     return Scene(name, outdoors, room, things, rays, missing, marks, water)
@@ -185,22 +147,22 @@ def _switch(things, references, switches):
 
 def _thing(book, kind, number, flags, fields):
     said = dict(fields)
+    if b'NAME' not in said or len(said.get(b'DATA', b'')) < 24:
+        raise ValueError(f'{book.label(number)}: missing base or position')
     x, y, z, *turn = struct.unpack('<6f', said[b'DATA'][:24])
     size = struct.unpack('<f', said[b'XSCL'])[0] if b'XSCL' in said else 1.
     leads = struct.unpack('<6f', said[b'XTEL'][4:28]) if b'XTEL' in said else ()
-    base = book.main.owner(struct.unpack('<I', said[b'NAME'])[0])
-    return Thing(number, base, kind, '', '', np.array((x, y, z)), np.array(turn), size, bool(flags & OFF), leads)
+    base = book.owner(struct.unpack('<I', said[b'NAME'])[0])
+    return Thing(number, base, kind, '', '', np.array((x, y, z)), np.array(turn), size,
+                 bool(flags & OFF), leads, source=book.label(number))
 
 
 def _named(book, things):
     """Fills in what each thing is. Until here ``base`` is a file and a number."""
-    wanted = {}
-    for thing in things:
-        wanted.setdefault(thing.base[0], set()).add(thing.base[1])
-    known = {name: book.known[name].things(numbers) for name, numbers in wanted.items()}
+    known = book.bases(things)
     for thing in things:
         file, number = thing.base
-        kind, name, model = known[file].get(number, ('????', '', ''))
+        kind, name, model = known.get(thing.base, ('????', '', ''))
         thing.base = f'{file} {number:06X}'
         if thing.kind in PEOPLE:
             thing.name = name
