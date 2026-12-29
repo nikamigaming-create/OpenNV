@@ -1,0 +1,259 @@
+; New only. Call 1 after the kit is on, instead of moving to the desk.
+; A zero result there means use the existing stand immediately. Call 0 in
+; the road driver every game frame while *FCFirst or _FCFirstCab is set.
+; Call 2 to abort. Enter owns controls and clears *FCFirstStand after facing
+; the desk (Z 0, X 15) on the first free frame back in the vault.
+int iAction
+int iPhase
+int iDown
+int iSkip
+int iPiece
+int iCount
+float fTime
+float fStep
+float fBeat
+float fScale
+float fLook
+float fPush
+ref rHere
+ref rRoad
+ref rCab
+ref rStand
+ref rList
+ref rDrive
+ref rPiece
+ref rFlash
+ref rColumn
+ref rCrown
+ref rDust
+begin function {iAction}
+    SetFunctionValue 0
+    let iPhase := player.AuxVarGetFlt "*FCFirst"
+    if iAction == 1
+        if iPhase || player.AuxVarGetFlt "_FCFirstCab" || player.AuxVarGetFlt "*FCFirstStand"
+            SetFunctionValue 1
+            return
+        endif
+        if player.AuxVarGetFlt "_FCLApplication" != 1 || player.AuxVarGetFlt "_FCLIssued" || player.AuxVarGetFlt "_FCTripPhase"
+            return
+        endif
+    elseif iAction != 0 && iAction != 2
+        return
+    elseif iPhase == 0 && player.AuxVarGetFlt "_FCFirstCab" == 0
+        return
+    endif
+    let rHere := player.GetParentCell
+    let rRoad := GetFormFromMod "OpenNV.esp" "000A00"
+    let rStand := GetFormFromMod "OpenNV.esp" "000A62"
+    let rFlash := GetFormFromMod "OpenNV.esp" "001B10"
+    let rColumn := GetFormFromMod "OpenNV.esp" "001B11"
+    let rCrown := GetFormFromMod "OpenNV.esp" "001B12"
+    let rDust := GetFormFromMod "OpenNV.esp" "001B13"
+    if iAction == 1
+        let rCab := GetFormFromMod "OpenNV.esp" "000A01"
+        let rList := CompileScript "FCVault/RoadList.txt"
+        let rDrive := CompileScript "FCVault/Road.txt"
+        if eval !(IsReference rCab) || !(IsReference rStand) || !(IsFormValid rRoad) || !rList || !rDrive
+            return
+        endif
+        if eval !(IsReference rFlash) || !(IsReference rColumn) || !(IsReference rCrown) || !(IsReference rDust)
+            return
+        endif
+        ; Both durable fields are removed on departure. An interrupted new
+        ; game can get out of the cab even if the frame clock was discarded.
+        player.AuxVarSetFlt "_FCFirstHour" GameHour
+        player.AuxVarSetFlt "_FCFirstCab" 1
+        player.AuxVarSetFlt "*FCFirst" 1
+        set GameHour to 20.5
+        ToggleFirstPerson 1
+        SetFunctionValue 1
+        player.MoveTo rCab
+        return
+    endif
+    if iAction == 0 && (rHere != rRoad || MenuMode)
+        return
+    endif
+    if iAction == 2 || iPhase < 1 || iPhase > 2
+        let iSkip := 1
+    endif
+    if iSkip == 0
+        let rDrive := CompileScript "FCVault/Road.txt"
+        if eval !rDrive || !(IsReference rFlash) || !(IsReference rColumn) || !(IsReference rCrown) || !(IsReference rDust)
+            let iSkip := 1
+        endif
+    endif
+    if iSkip == 0 && iPhase == 1
+        let rList := CompileScript "FCVault/RoadList.txt"
+        if eval rList
+            let iCount := Call rList
+        endif
+        if iCount > 0 && iCount == player.AuxVarSize "*FCRoadPieces"
+            player.AuxVarSetFlt "*FCRoadCount" iCount
+            player.AuxVarSetFlt "*FCRoadSpeed" 860
+            player.AuxVarSetFlt "*FCRoadPitch" 1.17
+            player.AuxVarSetFlt "*FCRoadSide" 0
+            player.AuxVarSetFlt "*FCRoadWheel" 0
+            player.AuxVarSetFlt "*FCRoadGone" 0
+            player.AuxVarSetFlt "*FCRoadLoop" 1
+            player.AuxVarSetFlt "*FCScoreCue" 1
+            player.AuxVarSetFlt "*FCFirstTime" 0
+            player.AuxVarSetFlt "*FCFirstDown" 1
+            player.AuxVarSetFlt "*FCFirst" 2
+            ToggleFirstPerson 1
+            player.SetAngle Z 0
+            player.SetAngle X 8
+            SetFunctionValue 1
+            return
+        endif
+        let iSkip := 1
+    endif
+    if iSkip == 0
+        let fStep := GetSecondsPassed
+        let fTime := player.AuxVarGetFlt "*FCFirstTime"
+        if fStep > 0
+            let fTime += fStep
+        endif
+        ; A key still held from New is not a request to skip the drive.
+        let iDown := (IsControlPressed 5) || (IsButtonPressed 4096)
+        if fTime >= 2 && iDown && player.AuxVarGetFlt "*FCFirstDown" == 0
+            let iSkip := 1
+        endif
+        if iSkip == 0 && fTime >= 2 && fTime < 4.5 && player.AuxVarGetFlt "*FCFirstTime" < 2
+            MessageExAlt 2.5 "Activate to skip"
+        endif
+        player.AuxVarSetFlt "*FCFirstDown" iDown
+        player.AuxVarSetFlt "*FCFirstTime" fTime
+    endif
+    if iSkip == 0 && fTime < 24.08
+        ; Lift from the gauges and settle on the vanishing point. The cab
+        ; and the blast stay still while Road moves the pavement and lights.
+        if fTime < 3
+            let fLook := 8 * (1 - fTime / 3) * (1 - fTime / 3)
+        endif
+        let fBeat := fTime - 20.1
+        let fPush := 0.54 + 0.011 * fTime
+        if fBeat >= 0
+            let fPush := 0 - 1
+        endif
+        Call rDrive fPush 0
+        player.AuxVarSetFlt "*FCRoadPitch" (0.84 + (player.AuxVarGetFlt "*FCRoadSpeed") / 2600)
+        if fTime >= 22 && player.AuxVarGetFlt "*FCRoadLoop"
+            player.AuxVarSetFlt "*FCRoadLoop" 0
+        endif
+        if fBeat >= 0
+            ; Column and crown are joined at one ground pivot. Follow them
+            ; with a small lift of the driver's gaze as the road stops.
+            let fScale := 0.2 + 0.8 * fBeat / 3.5
+            if fScale > 1
+                let fScale := 1
+            endif
+            rColumn.SetScale fScale
+            rCrown.SetScale fScale
+            let fLook := (0 - 7.5) * (fScale - 0.2)
+            if rColumn.GetDisabled
+                rColumn.Enable
+            endif
+            if rCrown.GetDisabled
+                rCrown.Enable
+            endif
+            let fScale := fBeat / 2
+            if fScale > 1
+                let fScale := 1
+            endif
+            let fScale := 0.15 + 1.2 * fScale * (2 - fScale)
+            rDust.SetScale fScale
+            if rDust.GetDisabled
+                rDust.Enable
+            endif
+            ; A single short ignition. Reuse the light front in the silent
+            ; tail for a match cut without fading the HUD or locking input.
+            let fScale := 0
+            if fBeat < 0.45
+                let fScale := 0.15 + 8.5 * fBeat
+                if fScale > 1
+                    let fScale := 1
+                endif
+            elseif fTime >= 23.7
+                let fScale := 0.2 + 7 * (fTime - 23.7)
+            endif
+            if fScale > 0
+                rFlash.SetScale fScale
+                if rFlash.GetDisabled
+                    rFlash.Enable
+                endif
+            elseif rFlash.GetDisabled == 0
+                rFlash.Disable
+            endif
+        endif
+        player.SetAngle Z 0
+        player.SetAngle X fLook
+        SetFunctionValue 1
+        return
+    endif
+    ; Exit is also valid on an interrupted load without any temporary
+    ; variables. Never wait for the optional score or stop a later cue.
+    if player.AuxVarGetFlt "*FCScoreCue" == 1
+        player.AuxVarErase "*FCScoreCue"
+    endif
+    if player.AuxVarGetFlt "*FCScoreVoice" == 1 && player.AuxVarGetFlt "*FCScoreCue" == 0
+        player.AuxVarSetFlt "*FCScoreCue" (0 - 1)
+    endif
+    player.AuxVarSetFlt "*FCRoadLoop" 0
+    player.AuxVarSetFlt "*FCRoadSpeed" 0
+    player.AuxVarSetFlt "*FCRoadPitch" 0.84
+    player.AuxVarSetFlt "*FCRoadWheel" 0
+    player.AuxVarSetFlt "*FCRoadSide" 0
+    player.AuxVarSetFlt "*FCRoadGone" 0
+    if eval IsReference rFlash
+        rFlash.Disable
+        rFlash.SetScale 1
+    endif
+    if eval IsReference rColumn
+        rColumn.Disable
+        rColumn.SetScale 1
+    endif
+    if eval IsReference rCrown
+        rCrown.Disable
+        rCrown.SetScale 1
+    endif
+    if eval IsReference rDust
+        rDust.Disable
+        rDust.SetScale 1
+    endif
+    ; Leave a fresh road for the actual trip. No steering in First Light,
+    ; so only the longitudinal coordinate and wheel vibration have changed.
+    if rHere == rRoad
+        let iCount := player.AuxVarSize "*FCRoadPieces"
+        if iCount == 0
+            let rList := CompileScript "FCVault/RoadList.txt"
+            if eval rList
+                let iCount := Call rList
+            endif
+        endif
+        while iPiece < iCount
+            let rPiece := player.AuxVarGetRef "*FCRoadPieces" iPiece
+            if eval IsReference rPiece
+                rPiece.SetPosEx (rPiece.GetPos X) (rPiece.GetStartingPos Y) (rPiece.GetPos Z)
+            endif
+            let iPiece += 1
+        loop
+        let rPiece := GetFormFromMod "OpenNV.esp" "000A22"
+        if eval IsReference rPiece
+            rPiece.SetNifBlockRotation "Wheel" 0 0 0 1
+        endif
+    endif
+    player.AuxVarErase "*FCRoadCount"
+    player.AuxVarErase "*FCRoadPieces"
+    if player.AuxVarSize "_FCFirstHour"
+        set GameHour to player.AuxVarGetFlt "_FCFirstHour"
+    endif
+    player.AuxVarErase "_FCFirstHour"
+    player.AuxVarErase "_FCFirstCab"
+    player.AuxVarErase "*FCFirstTime"
+    player.AuxVarErase "*FCFirstDown"
+    player.AuxVarErase "*FCFirst"
+    player.AuxVarSetFlt "*FCFirstStand" 1
+    if eval IsReference rStand
+        player.MoveTo rStand
+    endif
+end
