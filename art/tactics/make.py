@@ -32,6 +32,13 @@ import mills  # noqa: E402, F401
 import timber  # noqa: E402, F401
 import pylon  # noqa: E402, F401
 import tanks  # noqa: E402, F401
+import kitchens  # noqa: E402, F401
+import consoles  # noqa: E402, F401
+import shelving  # noqa: E402, F401
+import seats  # noqa: E402, F401
+import boxes  # noqa: E402, F401
+import outdoors  # noqa: E402, F401
+import rugs  # noqa: E402, F401
 from scenery import MODELS  # noqa: E402
 from shapes import Shape  # noqa: E402
 

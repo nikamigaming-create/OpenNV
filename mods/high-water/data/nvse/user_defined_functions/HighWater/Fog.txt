@@ -8,6 +8,7 @@ float fShown
 ref rBird
 ref rLamp
 ref rSound
+ref rNight
 begin function { fClock }
     let iCome := player.AuxVarGetFlt "*HWHerd"
     if fClock > 11
@@ -55,5 +56,9 @@ begin function { fClock }
         endif
         SetUIFloat "HUDMainMenu/HWTitle/alpha" (255 * fShown)
     endif
-    SetFunctionValue (fClock > 24)
+    if fClock > 24
+        let rNight := GetFormFromMod "HighWater.esp" "000802"
+        SetWeather rNight 1
+        SetFunctionValue 1
+    endif
 end

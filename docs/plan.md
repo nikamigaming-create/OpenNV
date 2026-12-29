@@ -6,11 +6,22 @@ All work is on one branch, `codex/opennv-unified`, since 27 December 2026.
 
 ## What comes first
 
-The owner's order since 27 December 2026:
+The owner's order since 28 December 2026. A step begins when the one before it is whole, not when it is nearly there:
 
-1. **Mods for New Vegas.** Every world runs in New Vegas's own engine, on plain New Vegas or Tale of Two Wastelands,
-   flat and, through Tale of Two Wastelands in VR, in a headset. This is what people get first.
-2. **OpenNV's own runtime** plays the same worlds straight from the player's game folders. It comes last.
+1. **Everything flat in New Vegas's own engine.** New Vegas, Fallout 3, Fallout, Fallout 2 and Tactics, and The Long Haul, which has to work as
+   well as the real ones. Plain New Vegas or Tale of Two Wastelands. This is what people get first.
+2. **The same in a headset**, through Tale of Two Wastelands in VR, at 100 percent.
+3. **OpenNV's own runtime, flat.** It plays every one of them straight from the player's game folders.
+4. **OpenNV in a headset.**
+
+What each game still needs for step 1:
+
+| Game | Flat in New Vegas today |
+| --- | --- |
+| New Vegas, Fallout 3 | The original games play there. Ours beside them has to leave their quests alone, which is not checked yet |
+| Fallout, Fallout 2 | Load as lands. Not proven playable |
+| Tactics | Not built for New Vegas yet |
+| The Long Haul | Vault, stop, own room and rides work. Most of its story is still to be built. The story is in `worlds/docs/story.md` |
 
 One rule holds for every game: our tool reads the player's own copy and builds on the player's PC. We share the tool and
 what we made ourselves, free of charge, and nothing taken from a game or built out of one.
@@ -30,15 +41,16 @@ One line of work each, so that no two build the same thing.
 
 | Work | Stands | Next |
 | --- | --- | --- |
-| The vault, the story map, the stop, the accidents on the way, the backpack | Vault, stop, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order | The other lands' stories on the map; then the stop's rooms |
+| The vault, the story map, the stop, the accidents on the way, the backpack | Vault, stop, the player's own room, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order | Ten seconds of *House Rules*, how the pool sharks begin, as the test of what our scenes can be; then the first hour, as in `worlds/docs/story.md` |
 | The fighting ring | The rules alone run, with two faults known | Two people on one line in the game, seen from the side |
 | Pinball and the arcade | Two tables play flat in New Vegas; six machines are designed | The two boxing robots, *Tin Tempers* below |
 | Filthy Casuals' own features, flat | Races hold in both games; friends and dogs ride along in Tale of Two Wastelands; bottles, recipes, Easy Pete's hire and the saloon pass there | The saloon and passengers in plain New Vegas, then the headset |
 | High Water | Fourteen hotels, a broken causeway and the swamp stand in the game, and a first film exists | Light, roofs, and a run past the place where the game once crashed |
-| The builder for Fallout, Fallout 2 and Tactics | Builds all three from the player's own games | Collapsed buildings, crashed planes, pylon, oil pump, presses and tanks for Tactics |
-| Fallout 3 from Vault 101 to Megaton, in OpenNV | Played on by ordinary input, not through yet | People who stop beside a seat or a post |
-| New Vegas from Goodsprings to Primm, in OpenNV | The fight for Goodsprings is not won by ordinary input | The same fight again |
-| Fallout and Fallout 2, fights and scripts; Tactics as one land | Done and on the one branch | Rests until New Vegas is through |
+| The lands of Fallout and Fallout 2 in New Vegas: ground, houses, things, looks | Built from the player's own games; load, not walked whole | Vault 13, the way out and Shady Sands, then Arroyo and Klamath |
+| The people, talk, quests, scripts and fights of the same lands in New Vegas | In OpenNV most big scenes pass from prepared saves; in New Vegas not looked at | A list of what works in the running game and what does not, then the gaps |
+| Tactics in New Vegas | Laid out as one land for OpenNV only | The first mission, with the squad orders High Water already uses |
+| The inspector | Begins | Every square of our lands from above, below and four sides, and from a person's eyes all the way round, up and down. It never ends: faults go to the builder and are looked at again |
+| Fallout 3 and New Vegas in OpenNV | Played on by ordinary input, not through yet | Rests at a clean end until step 3 |
 
 Whoever needs New Vegas waits in one line for it; everything else heavy has a line of its own.
 
@@ -335,8 +347,8 @@ edges, from the original picture. They count as picture here.
 Tactics builds its houses from solid blocks, so its doors and windows are really
 open. The things between the houses are now our own models, made by the scripts
 in `art/tactics` and bound in `runtime/config/tactics-scenery-v1.json`. Counted
-over all 116 missions, 199,573 pieces show a model of our own, none borrows one
-from New Vegas any more, and 426 pieces of 182 kinds have none. Those are carved
+over all 116 missions, 199,785 pieces show a model of our own, none borrows one
+from New Vegas any more, and 414 pieces of 179 kinds have none. Those are carved
 roughly from their picture, or not shown. "Seen" means compared with the original
 picture in the running game.
 
@@ -368,22 +380,29 @@ picture in the running game.
 | Log and plank piles, burnt trees, roots of the great old tree | Carved from pictures, or nothing | Models of our own | Missions 03, 06, 08, 21, Z15 |
 | The fallen steel pylon, the sparking pole | Short wooden poles from New Vegas | Models of our own | Missions 06, 16, 21, Z07 |
 | Storage tanks, fuel tanks, water barrels | One small tank stretched to every size | Five models of our own | Missions 01, 06, Z01, bunker 04 |
+| White goods, bathtubs, freezers, sinks | Fallout 1's fridge, tub and counter | Models of our own, open, broken and stacked | Missions 04, 05, 17, 23, Junkyard |
+| Control desks, terminals, great computers, tape banks | Fallout 1's consoles | Models of our own, with lit screens | Missions 21, 25, bunkers 01, 02, 04 |
+| Bars, shop counters, shelves, cupboards, bookcases, desks | Fallout 1's counter, shelf and dresser | Models of our own, tidy, spilt and fallen | Missions 04, 06, 08, 17, 19 |
+| Chairs, benches, beds, bedrolls, boxes, crates, baskets | Fallout 1's furniture | Models of our own | Missions 05, 06, 07, 19, 23 |
+| Wooden fences, stumps, totems, wells, graves, street signs | Fallout 1's fence, stump and headstone | Models of our own | Missions 05, 06, 07, 08, 17, 22 |
+| Rugs | Solid blocks 25 cm high | Woven rugs that lie flat | Missions 08, 19 |
+| Panels with something on their corners | Black all over | Lit like the rest | Missions 23, 25 |
+| Ground of the robots' halls | Green hills straight through the building | Halls with nothing round them | Mission 25 |
 | Columns before the library | Floating lumps of steel | Fluted columns with scrolls | Mission 04 |
 | Land beside a ragged mission edge | A hole one could look through | Closed | Mission 04 |
 | Snow and earth on roofs | Fell through the building to the ground | Ends at the roof | Mission 22 |
 
-Left: the 182 kinds without a model are bottling machines, billboards, a statue,
+Left: the 179 kinds without a model are bottling machines, billboards, a statue,
 a great door, and about 160 small things such as signs, chests, sofas and
-musical instruments. About 25 models made for Fallout 1 also stand in for
-Tactics furniture that looks different, such as white goods, terminals, shelves,
-bars and beds; each needs its own. Wires between corner power poles are not
-drawn. The walls of the robots' bunkers are flat where the original has reliefs
-and machinery. In mission 22 a strip of snow from the mountain hangs down
-through a gap into the robots' hall. Two notes here were wrong: the tree
-planters of mission 04 are low mesh fences in the original too, and the tanks of
-mission 16 do have round tops. Nobody has compared the lockers, medical beds,
-saloon cars and drinks machines close up, and about 100 missions have not been
-photographed since these changes.
+musical instruments. Only cacti, boulders, grass and crops are still shared
+with Fallout 1. Wires between corner power poles are not drawn. The walls of
+the robots' bunkers are flat where the original has reliefs and machinery. In
+mission 22 a strip of snow from the mountain hangs down through a gap into the
+robots' hall. Two notes here were wrong: the tree planters of mission 04 are
+low mesh fences in the original too, and the tanks of mission 16 do have round
+tops. Nobody has compared the lockers, medical beds, saloon cars and drinks
+machines close up, and about 100 missions have not been photographed since
+these changes.
 
 The Tactics actor audit covers 2,593 mission placements. It found body
 bindings for 2,546. The 47 unresolved placements request the same missing
@@ -618,6 +637,10 @@ controller profiles, panels beside the speaker, reload switch and reload lessons
 - No feature may depend on a named land, so that it works in each new world.
 
 ## Where a character comes from
+
+**The story is in `worlds/docs/story.md`,** first draft of 28 December 2026: why the player wakes in each land, the way there, the missions, the scenes on
+the road, the stop with its four roads, and how the pool sharks begin. Where this section says something else, the story page is the newer one: it picks one
+way in for each land out of the ideas below.
 
 The owner's decision of 27 December 2026. A new game first asks for an **origin story**. It decides where the character
 comes from, and nothing else begins until it is chosen.
@@ -1036,7 +1059,10 @@ later games, from a cancelled sequel or from another mod about Miami. It works w
 
 **Decided**
 
+- First person, in real time, with the squad beside the player, and every quest plays out in the open land. No turns and no separate mode.
 - A squad under orders, as in Tactics, through the Troop command page of the Pip-Boy.
+- It sticks to Tactics: the player can take over any trooper of the squad, and gives the others orders. How New Vegas does this is not known
+  yet; see the trial below.
 - Miami stands deep in the ocean. The first thing that lights up in the dark city is a hotel's sign: POOL OPEN.
 - Animals, most important first: gators, crazy pelicans, mutated flamingos. Then giant crabs and mutated sea cows. No crab wears a
   vehicle or a house.
@@ -1044,6 +1070,8 @@ later games, from a cancelled sequel or from another mod about Miami. It works w
   bodies, not only changed skin. How they move, and how their growths and second heads move, has to be top quality.
 - All of Florida, not only the beach. Swamp is part of it.
 - Airboats.
+- A whole story, as complex as those of the other games: several endings, side quests, really well written, every area fleshed out.
+- A genesis story, "something about an RV". Whether it begins only Florida or the whole linked America is still open.
 - No placeholders. An animal goes in with its finished model, movement, sounds and behaviour, or not at all. No borrowed animal stands
   in for a missing one, and no room is empty.
 
@@ -1069,6 +1097,10 @@ airboat.
 | Can a pelican hop and glide from roof to roof? New Vegas has its own low flyers | Three roofs, twenty crossings | It flies only in set scenes |
 | Do a flamingo's thin legs stand and walk without sliding? | Our own bones and walk, looked at from one metre | Other proportions |
 
+**One more question, to try after the opening: taking over a trooper.** The player looks at somebody of the squad, presses a key and is that
+person: their place, eyes, gun, health and what they carry; the one left behind goes on under orders. Twenty changes in the real game, some
+of them in a fight, counted. If it fails: the player and the trooper change places, faces, clothes and gear, which looks the same from inside.
+
 Test pieces for these questions stay in the test world and never ship.
 
 **Measured in New Vegas, 28 December 2026, flat**
@@ -1093,6 +1125,10 @@ piece at a time.
 2. The Keys: broken bridges between islands, giant crabs and sea cows.
 3. The lake and the sugar fields in the middle, then the Atlantic coast up to the launch pads.
 4. The Gulf coast, and the pine woods of the north, where the roads of the other lands arrive.
+
+**After the opening: the story on paper first.** One document for the owner to tear apart: how it all began, the main plot, the choices and
+what each one costs, the endings, who lives in each area and why, and the side quests. Fewer quests, each written by hand and none like
+another. An area is built only when its part of the story is written.
 
 **Suggested, not decided:** the squad belongs to the Brotherhood of the Midwest and looks for a lost airship crew; its base is the top of
 the hotel; hotel robots, ghoul retirees and smugglers are the groups; the pumps can keep one tower standing and the player chooses whose;

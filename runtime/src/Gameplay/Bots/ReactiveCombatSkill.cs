@@ -296,14 +296,17 @@ internal sealed class ReactiveCombatSkill
         if (impact is null && shot.PendingAtDischarge == 1 &&
             (_pendingObserved || state.Firing.ImpactToken != before.Firing.ImpactToken))
             impact = state.Firing.LastImpact;
+        var fault = impact?.Error;
+        // What the shot did to another says nothing about the one aimed at.
+        if (impact?.Reference != _reference) impact = null;
         var contact = shot.Reference == _reference && impact is { Error: null, HealthDamage: > 0 } &&
-            impact.Reference == _reference && impact.Weapon == _weapon && impact.Projectile == _projectile && impact.HitEventMarked;
+            impact.Weapon == _weapon && impact.Projectile == _projectile && impact.HitEventMarked;
         var receipt = new BotCombatReceipt(before.Sample, state.Sample, before.Firing.Shots, state.Firing.Shots,
             _reference!, _weapon!, _ammunition!, _projectile!, before.Weapon!.Loaded, weapon.Loaded,
             before.Weapon.Reserve, weapon.Reserve, impact?.HealthBefore ?? _beforeTarget!.Health!.Value,
             impact?.HealthAfter ?? target.Health!.Value,
             contact ? impact!.HealthDamage : 0, contact, contact && impact!.Died, target.Dead, shot.Collider,
-            impact?.Error, new(before.Sample, _beforeTarget!.BodyOwner!, BotCombatObservation.Coordinates(_beforeTarget.BodyPoint!.Value),
+            fault, new(before.Sample, _beforeTarget!.BodyOwner!, BotCombatObservation.Coordinates(_beforeTarget.BodyPoint!.Value),
                 BotCombatObservation.Coordinates(before.Camera), BotCombatObservation.Coordinates(before.Forward),
                 BotCombatObservation.Coordinates(before.Muzzle), BotCombatObservation.Coordinates(before.MuzzleForward),
                 _beforeTarget.BodyRayReference!, _beforeTarget.MuzzleRayReference!, before.AimedReference!),
@@ -318,7 +321,7 @@ internal sealed class ReactiveCombatSkill
         {
             var hitAlreadyDead = shot.Reference == _reference && impact is
             { Error: null, HealthBefore: <= 0, HealthAfter: <= 0, HealthDamage: 0, Died: false } &&
-                impact.Reference == _reference && impact.Weapon == _weapon && impact.Projectile == _projectile;
+                impact.Weapon == _weapon && impact.Projectile == _projectile;
             if (target.Dead && impact?.Died != true &&
                 (receipt.VerifiedContact || shot.Reference != _reference || hitAlreadyDead))
                 return Refuse("safety-stop", "Target died without an attributable player killing shot.");

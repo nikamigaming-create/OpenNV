@@ -11,12 +11,14 @@ ref rGear
 ref rSpot
 ref rSound
 ref rStart
+ref rFog
 string_var sModel
 begin function { fClock }
     let rBird := GetFormFromMod "HighWater.esp" "000A12"
     if (player.AuxVarGetFlt "*HWGators") == 0
         if (player.GetPos X) > -420 && (player.GetPos X) < 700 && (player.GetPos Y) > 2450
             player.AuxVarSetFlt "*HWGators" 1
+            player.AuxVarSetFlt "*HWSince" fClock
             while iGator < 4
                 let rGator := player.AuxVarGetRef "*HWGator" iGator
                 rGator.Enable 0
@@ -40,9 +42,23 @@ begin function { fClock }
     endif
     while iGator < 4
         let rGator := player.AuxVarGetRef "*HWGator" iGator
-        let iDead += rGator.GetDead
+        ; After a minute whoever still lurks in the water, away from the player, has had enough and dives. The story never waits for it.
+        if fClock > (player.AuxVarGetFlt "*HWSince") + 60 && rGator.GetDead == 0 && (rGator.GetPos Z) < 40 && (rGator.GetDistance player) > 450
+            rGator.Disable 1
+        endif
+        let iDead += (rGator.GetDead || rGator.GetDisabled)
         let iGator += 1
     loop
+    if (player.AuxVarGetFlt "*HWGators") == 0
+        let iDead := 0
+    endif
+
+    ; The last one is dead, and the fog rolls in while the player climbs up to the pelican.
+    if iDead > 3 && (player.AuxVarGetFlt "*HWFoggy") == 0
+        player.AuxVarSetFlt "*HWFoggy" 1
+        let rFog := GetFormFromMod "HighWater.esp" "000807"
+        SetWeather rFog 1
+    endif
 
     let rGear := player.AuxVarGetRef "*HWGear"
     if (IsFormValid rGear) == 0

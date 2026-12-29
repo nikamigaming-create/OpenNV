@@ -391,6 +391,7 @@ internal sealed partial class FalloutReferenceWorld
 
     internal string? CellDisplayName(FalloutFormKey cell) => LentName(FalloutScriptFactKind.CellName, cell);
 
+    /// <summary>Where somebody or something is at this moment, wherever they were first put or last sent.</summary>
     internal FalloutReferencePlacement PlacementNow(FalloutFormKey reference)
     {
         if (Get(reference).QuerySpatialPlacement is not { } live) return Placement(reference);
