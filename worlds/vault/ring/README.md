@@ -10,12 +10,14 @@
 - The computer plays both sides or one. Blows land and are counted, and can be ducked, jumped over and guarded. Seven blows that everybody knows, and one special move for each of the four.
 - All six endings run from the call to the end: four brutal ones, *Second Childhood* and *the Apology*.
 - Big blows throw their word into the room, where it stands, breaks and falls. RobCo's board counts, its loudspeaker speaks.
+- The announcer introduces the two, each seen close, and calls the fight; the fighters and the loudspeaker speak their lines; every blow has a sound of our own.
 - The bell: ringing it brings up the terminal, and its questions lead into a fight. Being right pays 50 caps and wins over the one who lost.
 
 ## What is not tested yet
 
 - Real keys, mouse and gamepad. In the tests scripts press the keys. Two people at one PC therefore neither.
 - Whether the computer is a good opponent for a person: so far it has only fought itself and scripts.
+- The last build of the sounds: 32 lines, mostly Wick's and Mister Pleasant's, the balance of voices and blows and the longer endings came after the last run in the game.
 - Whether the sound is right to the ear beside the game's own music and at other volumes.
 - Other screens than sixteen to nine, and other mods that change the first person's view.
 - The room has no door from or to the vault yet, and the cheat menu does not know it yet. In a headset the plugin does nothing yet.

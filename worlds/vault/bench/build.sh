@@ -1,4 +1,8 @@
-# build.sh: the build my checks use; fails when it does
-cd /d/code/OpenNV; export PATH=/d/code/gd/dotnet:$PATH DOTNET_ROOT=D:/code/gd/dotnet
-powershell -NoProfile -ExecutionPolicy Bypass -File local/bench/quietray.ps1 > local/bench/out/qr.txt 2>&1; grep -E " error |Error" local/bench/out/qr.txt | sort -u | cut -c1-260 | head
-grep -q " 0 Error(s)" local/bench/out/qr.txt
+#!/bin/bash
+# build.sh [project...]: builds OpenNV and its exporter, or only the projects named, and fails when one does. Run it through alone.sh.
+cd /d/code/OpenNV || exit 1; export PATH=/d/code/gd/dotnet:$PATH DOTNET_ROOT=D:/code/gd/dotnet
+[ $# -gt 0 ] || set -- runtime/OpenNV.csproj tools/OpenNV.SharedContent/OpenNV.SharedContent.csproj
+for project in "$@"; do
+  configuration=Release; [[ $project == runtime/* ]] && configuration=Debug
+  dotnet build "$project" -c $configuration --nologo -v q || exit 1
+done

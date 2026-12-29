@@ -106,7 +106,7 @@ public:
 
 // The Apology. The winner has to say sorry for every single blow of the whole fight, one after the other, until the loser would rather lie down.
 class Apology : public Ending {
-    static constexpr float Begins = 3.2f, Pause = .3f, Quick = .09f, Slow = .7f;
+    static constexpr float Begins = 2.7f, Pause = .3f, Quick = .09f, Slow = .7f, Rattles = 3;
     static constexpr std::size_t Spoken = 2;                                 // so many are said with feeling. Then the winner gets into the swing of it
     std::vector<const Move*> blows;
     std::size_t said = 0;
@@ -122,7 +122,7 @@ class Apology : public Ending {
             for (char& letter : file) letter = letter == ' ' ? '_' : char(std::tolower(letter));
             next = clock + Pause + says(won, "sorry" + std::to_string(way) + "_" + file, line);
         } else {
-            if (said == Spoken) each = std::clamp(on.voices.say(won.key + std::string("_rattles")) / float(blows.size() - Spoken), Quick, Slow);
+            if (said == Spoken) on.voices.say(won.key + std::string("_rattles")), each = std::clamp(Rattles / float(blows.size() - Spoken), Quick, Slow);
             on.board.says(won.person.name + ": " + line);
             next = clock + each;
         }
@@ -141,8 +141,9 @@ class Apology : public Ending {
             on.people.act(loser, Act::Calm);
         }
         if (said < blows.size() && clock >= next) sayNext();
-        else if (!accepted && said == blows.size() && clock >= next && !on.voices.busy()) {
+        else if (!accepted && said == blows.size() && clock >= next) {
             accepted = true;
+            on.voices.hush();                                                // nobody can listen to this any longer
             next = clock + says(lost, "enough", lost.enough) + Pause;
             on.voices.play("fall");
             on.people.act(loser, Act::Falls);

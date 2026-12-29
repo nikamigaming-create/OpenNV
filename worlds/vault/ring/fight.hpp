@@ -110,8 +110,8 @@ constexpr float Placed = .45f;                          // by then both stand wh
 inline float lengthOf(Finish finish, const Person& winner) {
     switch (finish) {
     case Finish::Brutal: return winner.brutalLasts;
-    case Finish::Childhood: return 12;
-    case Finish::Apology: return 19;
+    case Finish::Childhood: return 12.4f;
+    case Finish::Apology: return 23.5f;
     default: return 3;
     }
 }
