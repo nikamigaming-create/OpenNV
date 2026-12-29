@@ -1,4 +1,8 @@
-"""The lifts of the old maps. A button on each floor asks where to, and takes the player there."""
+"""The lifts of the old maps. A button on each floor asks where to, and takes the player there.
+
+Open fault, 28 December 2026: in the flat test game the button sets the variable and the main loop answers, but the box
+that asks where to never appears. A plain MessageBoxEx did not appear there either. The function behind the box works.
+"""
 from ..crosscountry.records import sub,rec,ref,glob
 from ..crosscountry.dialogue import assign
 from .gates import UDF,save

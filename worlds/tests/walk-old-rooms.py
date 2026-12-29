@@ -148,7 +148,7 @@ def main():
     ways=Ways(campaign);floors=belonging(campaign,Land(campaign).said['places'],ways)[a.place];leading,moving=doors(data/world.plugin,{ways.numbers[f] for f in floors});lifts=[*rides(data/world.plugin,a.world,ways,floors)]
     steps,looks,seconds=plan(world.plugin,leading,moving,lifts);print(f'{len(leading)} doors that lead somewhere, {len(moving)} that open, {len(lifts)} stops of lifts, {seconds/60:.1f} minutes',flush=True)
     try:
-        begin,starts=flat.beginning('Walk',TICKS);flat.organizer('new-vegas',{world.title:data},[world.plugin],{'Walk':script(steps),'Say':SAY,**begin},starts)
+        begin,starts=flat.beginning('Walk',TICKS,(Path(world.plugin).stem,));flat.organizer('new-vegas',{world.title:data},[world.plugin],{'Walk':script(steps),'Say':SAY,**begin},starts)
         def told(line,number):
             what=looks[int(line.split()[0])][0];print(f'  {time.strftime("%H:%M:%S")} {what} | {line}',flush=True)
             if a.pictures:a.pictures.mkdir(parents=True,exist_ok=True);flat.picture(a.pictures/f'{number:03} {what}.jpg')
