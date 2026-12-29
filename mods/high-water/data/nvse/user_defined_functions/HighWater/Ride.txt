@@ -22,11 +22,17 @@ begin function {}
     if eval !(IsReference rBoat)
         return
     endif
+    ; The seat moves between physics steps. A seated rider is carried by
+    ; the boat even while the controller loses contact with the deck.
+    player.SetActorVelocity Z 0
+    player.ResetFallTime
     let fAngle := rBoat.GetAngle Z
     while iMate < 3
         let iMate += 1
         let rMate := player.AuxVarGetRef "*HWMate" (iMate - 1)
         if eval (IsReference rMate)
+            rMate.SetActorVelocity Z 0
+            rMate.ResetFallTime
             ; Two in front, one behind the driver at the right side.
             let fX := -31
             let fY := 55
