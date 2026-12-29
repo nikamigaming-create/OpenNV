@@ -4,6 +4,9 @@ ref rWho
 ref rBase
 ref rOpen
 ref rCard
+ref rBag
+int iHeld
+int iStored
 int iPage
 int iResult
 int iKey
@@ -13,9 +16,29 @@ begin function {rMachine, rWho}
     endif
     let rBase := rMachine.GetBaseForm
     let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+    if player.AuxVarGetFlt "_FCLIssued"
+        ; A card being read can be missing from inventory until Enter runs.
+        ; Check again at the tray in case the original turned up mid-print.
+        if player.AuxVarGetFlt "*FCLInspect" || player.AuxVarGetFlt "*FCLMode"
+            return
+        endif
+        let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+        if eval !(IsReference rBag) || !(IsFormValid rCard)
+            return
+        endif
+        let iHeld := player.GetItemCount rCard
+        let iStored := rBag.GetItemCount rCard
+        if iHeld + iStored > 1
+            MessageEx "Duplicate licenses on file. Printer locked."
+            return
+        elseif iStored
+            MessageEx "Your signed license is in the duffel."
+            return
+        endif
+    endif
     if rBase == (GetFormFromMod "OpenNV.esp" "000A51")
         if player.AuxVarGetFlt "_FCLIssued" && player.AuxVarGetFlt "_FCLTray" == 2
-            if player.GetItemCount rCard == 0
+            if iHeld == 0
                 player.AddItem rCard 1 1
             endif
             if player.GetItemCount rCard == 1
@@ -32,12 +55,12 @@ begin function {rMachine, rWho}
         return
     endif
     if player.AuxVarGetFlt "_FCLIssued"
-        if player.GetItemCount rCard == 0
+        if iHeld == 0
             ; Issue the same signed print. Keep the gate shut until pickup.
             player.AuxVarSetFlt "*FCLRedraw" 1
             player.AuxVarSetFlt "_FCLTray" 1
             player.AuxVarSetFlt "*FCLFeed" 0
-        elseif player.AuxVarGetFlt "*FCLMode" == 0
+        else
             player.AuxVarSetFlt "*FCLInspect" 1
         endif
         return

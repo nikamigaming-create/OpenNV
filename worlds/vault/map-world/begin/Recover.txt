@@ -28,6 +28,16 @@ begin function {}
     let rKey := GetFormFromMod "OpenNV.esp" "001902"
     let rTruck := GetFormFromMod "OpenNV.esp" "001901"
     let rPart := GetFormFromMod "OpenNV.esp" "001961"
+    ; Using the aid item can briefly remove it. Enter restores it immediately
+    ; after this call, unless another copy is waiting in the duffel or tray.
+    if player.AuxVarGetFlt "*FCLInspect"
+        let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+        if player.GetItemCount rCard == 0
+            if player.AuxVarGetFlt "_FCLTray" || rBag.GetItemCount rCard
+                player.AuxVarErase "*FCLInspect"
+            endif
+        endif
+    endif
     if player.AuxVarGetFlt "*FCRecoveryReady" == 0
         let iLoaded := 1
         let rQuest := GetFormFromMod "OpenNV.esp" "000B1C"
@@ -43,7 +53,7 @@ begin function {}
         endif
         let rCard := GetFormFromMod "OpenNV.esp" "000A50"
         if player.GetItemCount rCard == 0 && player.AuxVarGetFlt "_FCLIssued" && player.AuxVarGetFlt "_FCLTray" == 0
-            if rBag.GetItemCount rCard == 0
+            if rBag.GetItemCount rCard == 0 && player.AuxVarGetFlt "*FCLInspect" == 0 && player.AuxVarGetFlt "*FCLMode" == 0
                 rBag.AddItem rCard 1 1
             endif
         endif
