@@ -16,11 +16,21 @@ PERSON, HERE, VOICE = OWN | 0xE00, OWN | 0x860, OWN | 0xE28
 
 COMMITTEE = 'COMMITTEE\nON CONDUCT'
 def _minutes(c):
-    red = c.mean(2, keepdims=True) / 118; c[:] = red * (62, 78, 112); printed(c, COMMITTEE, (.55, .1, .75, .2), (228, 214, 160))
-def _butcher(c): dyed(c, (150, 142, 126), (.08, 0, .7, .8), contrast=.7); stained(c, (120, 36, 26), 14, .42, .9, (.08, .2, .7, .8)); dyed(c, (44, 46, 40), (.67, .3, 1, 1))
+    red = c.mean(2, keepdims=True) / 118
+    c[:] = red * (62, 78, 112)
+    printed(c, COMMITTEE, (.55, .1, .75, .2), (228, 214, 160))
+def _butcher(c):
+    dyed(c, (150, 142, 126), (.08, 0, .7, .8), contrast=.7)
+    stained(c, (120, 36, 26), 14, .42, .9, (.08, .2, .7, .8))
+    dyed(c, (44, 46, 40), (.67, .3, 1, 1))
 def _neck(c): dyed(c, (96, 34, 28))
-def _boiler(c): dyed(c, (118, 66, 30), contrast=.9); stained(c, (26, 24, 24), 31, .55, .9); printed(c, 'BOILER\nLEVEL 9', (.54, .04, .78, .2), (232, 214, 170))
-def _policy(c): dyed(c, (104, 128, 122), contrast=.75); stained(c, (84, 100, 92), 17, .3, .5)
+def _boiler(c):
+    dyed(c, (118, 66, 30), contrast=.9)
+    stained(c, (26, 24, 24), 31, .55, .9)
+    printed(c, 'BOILER\nLEVEL 9', (.54, .04, .78, .2), (232, 214, 170))
+def _policy(c):
+    dyed(c, (104, 128, 122), contrast=.75)
+    stained(c, (84, 100, 92), 17, .3, .5)
 
 CLOTHES = {'minutes': Wear('Dress of the Secretary', 0x0CB60F, {'outfitm': _minutes, 'outfitf': _minutes}, (30, 120, 1.5, 0)),
            'butcher': Wear("Ham's Apron", 0x0EF1CC, {'suspender_d1': _butcher, 'bandana': _neck}, (24, 160, 3., 4)),
@@ -36,13 +46,18 @@ FIGHTERS = [folk.Person('Agnes Marrow', 1, Face(CAUCASIAN, 1, 1, 5, 1.3, 0x32D37
 
 def lend():
     """Lets the tools of the stop work for the ring."""
-    wear.WEAR = CLOTHES; wear.NUMBER = {key: OWN | wear.FIRST + k for k, key in enumerate(CLOTHES)}; wear.FOLDER = r'FCRing\Wear'
+    wear.WEAR = CLOTHES
+    wear.NUMBER = {key: OWN | wear.FIRST + k for k, key in enumerate(CLOTHES)}
+    wear.FOLDER = r'FCRing\Wear'
     folk.FOLK = FIGHTERS
 
 def made():
     """The records of the people, of what they wear, and where they wait, and the files that go with them."""
-    files = {}; write = files.__setitem__
-    lend(); plain = folk._borrowed(b'NPC_', set(folk.PLAIN.values())); garments, cloths, _ = wear.made(write)
+    files = {}
+    write = files.__setitem__
+    lend()
+    plain = folk._borrowed(b'NPC_', set(folk.PLAIN.values()))
+    garments, cloths, _ = wear.made(write)
     people = b''.join(folk._person(k, p, plain[folk.PLAIN[p.woman]]) for k, p in enumerate(FIGHTERS))
     for k, p in enumerate(FIGHTERS):
         for path, raw in faces.skins(p.face, PLUGIN, PERSON + k): write(path, raw)

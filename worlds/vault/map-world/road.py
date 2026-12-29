@@ -12,7 +12,7 @@ from wastes.crosscountry.records import group, rec, sub
 from stand import b as parts
 
 P, OWN = struct.pack, 1 << 24
-CELL, STAND, FIRST = OWN | 0xA00, OWN | 0xA01, OWN | 0x1000        # the place, where the driver is, the first piece of the road
+CELL, STAND, FIRST = OWN | 0xA00, OWN | 0xA01, OWN | 0x1200        # the place, where the driver is, the first piece of the road
 LONG, COUNT, WIDE = 1024, 14, 7168                                 # one stretch, how many there are, and how far the land reaches to each side
 LANE = 150                                                         # the road lies this far to the left: one drives on the right
 FLOOR, EYE = 44, 117.4                                             # what the driver stands on, unseen, and how high the eyes are over it

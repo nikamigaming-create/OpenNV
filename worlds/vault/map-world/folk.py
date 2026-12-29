@@ -14,7 +14,7 @@ from wastes.crosscountry.records import group, rec, sub
 
 P, OWN = struct.pack, 1 << 24
 PERSON, HERE, STOCK, STOCK_HERE, VOICE, HANG, DISH, QUEST = (OWN | k for k in (0xE00, 0xE10, 0xE18, 0xE20, 0xE28, 0xE30, 0xE38, 0xE48))
-TOPIC, LINE, GREETING, SANDBOX = OWN | 0xE50, OWN | 0xE80, 0xC8, 12
+TOPIC, LINE, GREETING, SANDBOX = OWN | 0x1100, OWN | 0xE80, 0xC8, 12
 TALK = 'FCHaulTalk'                                                      # ten letters, as the game cuts names of sound files there
 CAPS, CLASS, DOG = 0xF, 0x11EB4F, 0x167E46
 WOMAN, FOOD, GOODS = 1, 0x34, 0x47F                                     # what a merchant deals in: food, drink and chems, or whatever there is

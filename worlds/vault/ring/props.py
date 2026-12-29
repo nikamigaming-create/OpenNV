@@ -23,11 +23,13 @@ def older(made, *sources): return not made.exists() or made.stat().st_mtime < ma
 
 def written(folder):
     for prop, file in PROPS.items():
-        if older(folder / f'{prop}.nif', HERE / 'shapes' / f'{file}.npz', Path(__file__)): (folder / f'{prop}.nif').write_bytes(b.model(f'FCRing{prop}', [b.Piece([mesh]) for _, _, mesh in parts(file, LIFT)]))
+        if older(folder / f'{prop}.nif', HERE / 'shapes' / f'{file}.npz', Path(__file__)):
+            (folder / f'{prop}.nif').write_bytes(b.model(f'FCRing{prop}', [b.Piece([mesh]) for _, _, mesh in parts(file, LIFT)]))
 
 def header():
     lines = ['// Written by props.py: the parts of our models, in the order of their files, and where each one turns.', '#pragma once', '', 'namespace ring {', 'struct Part { const char* name; float x, y, z; };']
-    for prop, file in ALIKE.items(): lines += [f'inline constexpr Part {prop}Parts[] = {{'] + ['    {"%s", %.2ff, %.2ff, %.2ff},' % (name, *pivot) for name, pivot, _ in parts(file)] + ['};']
+    for prop, file in ALIKE.items():
+        lines += [f'inline constexpr Part {prop}Parts[] = {{'] + ['    {"%s", %.2ff, %.2ff, %.2ff},' % (name, *pivot) for name, pivot, _ in parts(file)] + ['};']
     (HERE / 'props_parts.hpp').write_text('\n'.join(lines + ['}', '']), encoding='utf8')
 
 if __name__ == '__main__': header()
