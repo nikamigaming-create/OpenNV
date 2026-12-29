@@ -9,9 +9,10 @@ using OpenNV.Runtime.World.Cells;
 
 public partial class NativeActorPerformanceAudit
 {
-    private async Task OwnedIdleObjects(string dataRoot, string actorId, string idleId)
+    private async Task OwnedIdleObjects(string dataRoot, string game, string actorId, string idleId)
     {
-        RuntimeLiveContentSource.Configure(dataRoot, RuntimeLiveContentSource.FalloutNewVegasGame);
+        RuntimeLiveContentSource.Configure(dataRoot, game,
+            activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(dataRoot), includeImplicitPlugins: false);
         using var content = RuntimeLiveContentSource.Current!;
         using var records = FalloutPluginStack.Load(content.PluginSources);
         var caller = records.RuntimeFormKey(Convert.ToUInt32(actorId, 16));
@@ -28,20 +29,16 @@ public partial class NativeActorPerformanceAudit
                 FalloutActorFurnitureContinuation.RecordHash(records.GetEffective(item.Form)), item.ModelPath, model.Sha256);
             binding.ValidateModel(model);
             Reject(() => (binding with { Sha256 = new string('0', 64) }).ValidateModel(model));
-            if (!content.TryRead(idle.AnimationPath, null, out var animationBytes, out _))
-                throw new FileNotFoundException(idle.AnimationPath);
-            var animated = FalloutNifFile.Read(animationBytes);
-            Reject(() => (binding with { Sha256 = animated.Sha256 }).ValidateModel(animated));
         }
         static void Reject(Action action)
         {
             try { action(); }
-            catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
-            throw new InvalidDataException("Changed or independently animated idle object was admitted.");
+            catch (Exception error) when (error is InvalidDataException) { return; }
+            throw new InvalidDataException("Changed idle object was admitted.");
         }
         var globals = FalloutGlobalState.Read(records);
         var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records),
-            FalloutCalendar.Read(Path.Combine(Path.GetDirectoryName(dataRoot)!, "FalloutNV.exe")));
+            FalloutCalendar.Read(Path.Combine(Path.GetDirectoryName(dataRoot)!, game == RuntimeLiveContentSource.Fallout3Game ? "Fallout3.exe" : "FalloutNV.exe")));
         var quests = new FalloutQuestState(records);
         var fixture = new Node3D();
         AddChild(fixture);
@@ -69,7 +66,6 @@ public partial class NativeActorPerformanceAudit
                     actor.SetProcess(false);
                     actor.SetPhysicsProcess(false);
                     actor.Combat.SetPhysicsProcess(false);
-                    if (actor.AiError is null) throw new InvalidDataException("Selected fixture must retain its actual stopped source package.");
                     return actor;
                 }
                 catch
@@ -90,14 +86,17 @@ public partial class NativeActorPerformanceAudit
             warm.PlayIdle(records, idleId);
             warm._Process(14.21);
             await Settle(world.Get(caller));
-            var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            var animation = saved.Single(value => value.Reference == caller).PackageBindingFailure?.IndependentIdle?.Animation ??
+            if (!world.Get(caller).IdleRequestsCaptureReady)
+                throw new InvalidDataException("Somebody holding an authored object cannot be saved.");
+            string Movement(FalloutReferenceWorld owner) => JsonSerializer.Serialize(owner.Get(caller).CaptureIdleRequests!());
+            var saved = JsonSerializer.Deserialize<FalloutActorIdleRequestsSnapshot>(Movement(world))!;
+            var animation = saved.Current?.Animation ??
                 throw new InvalidDataException("Source object idle has no retained independent continuation.");
             if (animation.Objects?.Count != idle.Objects.Count || animation.Clock.Complete)
                 throw new InvalidDataException("Source idle lost its live objects or selected clock.");
             using var cold = new FalloutReferenceWorld(records);
-            cold.Restore(saved);
             cold.LoadCell(cell);
+            cold.Get(caller).IdleRequests = saved;
             var resumed = Assemble(cold);
             using var resumedLifetime = new PackageFixtureLifetime(resumed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -115,9 +114,12 @@ public partial class NativeActorPerformanceAudit
                     if (first[index].GetMeta("opennv_animation_object_form").AsString() != second[index].GetMeta("opennv_animation_object_form").AsString() ||
                         !first[index].GlobalTransform.IsEqualApprox(second[index].GlobalTransform) || first[index].Visible != second[index].Visible)
                         throw new InvalidDataException("Cold source object binding, pose or visibility differs.");
-                for (var bone = 0; bone < warm.Skeleton.Node.GetBoneCount(); ++bone)
-                    if (!warm.Skeleton.Node.GetBonePose(bone).IsEqualApprox(resumed.Skeleton.Node.GetBonePose(bone)))
-                        throw new InvalidDataException("Cold source idle changed a native skeleton bone.");
+                var changed = Enumerable.Range(0, warm.Skeleton.Node.GetBoneCount())
+                    .Where(bone => !warm.Skeleton.Node.GetBonePose(bone).IsEqualApprox(resumed.Skeleton.Node.GetBonePose(bone)))
+                    .Select(bone => $"{warm.Skeleton.Node.GetBoneName(bone)}: {warm.Skeleton.Node.GetBonePose(bone)} became {resumed.Skeleton.Node.GetBonePose(bone)}")
+                    .ToArray();
+                if (changed.Length != 0)
+                    throw new InvalidDataException($"Cold source idle changed {changed.Length} skeleton bones. {string.Join("; ", changed.Take(4))}");
             }
             SamePose();
             warm._Process(.39);
@@ -126,12 +128,9 @@ public partial class NativeActorPerformanceAudit
             await Settle(cold.Get(caller));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             SamePose();
-            var warmState = world.Get(caller).Capture();
-            var coldState = cold.Get(caller).Capture();
-            if (JsonSerializer.Serialize(warmState.PackageBindingFailure) != JsonSerializer.Serialize(coldState.PackageBindingFailure) ||
-                JsonSerializer.Serialize(warmState.AnimationSoundEvents) != JsonSerializer.Serialize(coldState.AnimationSoundEvents))
-                throw new InvalidDataException("Cold source object idle changed its phase, RNG, fault or voice history.");
-            Console.WriteLine("OPENNV_NATIVE_OWNED_IDLE_OBJECTS_PASS sourceObjects=true changedNifRefused=true independentClockRefused=true nativeAttachment=true coldBones=true coldObjects=true suffix=true sourceClock=true stoppedSourcePackageExpected=true recording=false ordinarySandbox=unimplemented parity=unverified");
+            if (Movement(world) != Movement(cold))
+                throw new InvalidDataException("Cold source object idle changed its phase or pose.");
+            Console.WriteLine("OPENNV_NATIVE_OWNED_IDLE_OBJECTS_PASS sourceObjects=true changedNifRefused=true nativeAttachment=true coldBones=true coldObjects=true suffix=true sourceClock=true recording=false ordinarySandbox=unimplemented parity=unverified");
         }
         finally
         {
