@@ -26,6 +26,10 @@ begin function {iButton}
         else
             let iResult := 2
         endif
+    elseif iPage == 1 && iMode == 1 && ((iLeft && iButton == 2) || (iLeft == 0 && iButton == 3))
+        let iNext := 7
+    elseif iPage == 1 && iMode == 1 && ((iLeft && iButton == 3) || (iLeft == 0 && iButton == 4))
+        let iNext := 8
     elseif iPage == 1 && iMode == 1 && iLeft
         if iButton == 0
             let iNext := 6
@@ -53,7 +57,10 @@ begin function {iButton}
         if iButton == 0
             let rSign := CompileScript "FCVault/LicenseSign.txt"
             let iResult := Call rSign
-            if iResult == 0
+            if iResult == 4
+                let iNext := 7
+                let iResult := 0
+            elseif iResult == 0
                 let iNext := 5
             endif
         elseif iButton == 1
@@ -123,6 +130,7 @@ begin function {iButton}
         player.AuxVarErase "*FCLFrom"
         player.AuxVarErase "*FCLLive"
         player.AuxVarErase "*FCLPoints"
+        player.AuxVarErase "*FCLApplicant"
     else
         player.AuxVarSetFlt "*FCLNext" iNext
     endif

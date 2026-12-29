@@ -30,14 +30,19 @@ begin function {}
     let iLeft := player.AuxVarGetFlt "*FCLPoints"
     if iPage == 1
         let sDriver := player.GetName
+        if iMode == 1 && player.AuxVarSize "*FCLApplicant" > 0
+            let sDriver := player.AuxVarGetStr "*FCLApplicant"
+        endif
+        if eval sDriver == "<no name>" || (sv_Length sDriver) == 0
+            let sDriver := "Unsigned"
+        endif
         if iMode == 1 && iLeft
-            MessageBoxExAlt rPick "ACROSS AMERICA%rDriver's license   /   %z%rSTR %.0f   PER %.0f   END %.0f   CHA %.0f%rINT %.0f   AGI %.0f   LCK %.0f%r%.0f points left|Add a point|Spread remaining points" sDriver iStat iSight iEnd iCharm iMind iQuick iLucky iLeft
+            MessageBoxExAlt rPick "ACROSS AMERICA%rDriver's license   /   %z%rSTR %.0f   PER %.0f   END %.0f   CHA %.0f%rINT %.0f   AGI %.0f   LCK %.0f%r%.0f points left|Add a point|Spread remaining points|Driver's name|License photo" sDriver iStat iSight iEnd iCharm iMind iQuick iLucky iLeft
         elseif iMode == 2
             let sDriver := player.AuxVarGetStr "_FCLName"
             MessageBoxExAlt rPick "ACROSS AMERICA%rDriver's license   /   %z%r%rSTR %.0f   PER %.0f   END %.0f   CHA %.0f%rINT %.0f   AGI %.0f   LCK %.0f|That's me|Something's off" sDriver iStat iSight iEnd iCharm iMind iQuick iLucky
-
         elseif iMode == 1
-            MessageBoxExAlt rPick "ACROSS AMERICA%rDriver's license   /   %z%r%rSTR %.0f   PER %.0f   END %.0f   CHA %.0f%rINT %.0f   AGI %.0f   LCK %.0f|Sign license|Move a point|Start over" sDriver iStat iSight iEnd iCharm iMind iQuick iLucky
+            MessageBoxExAlt rPick "ACROSS AMERICA%rDriver's license   /   %z%r%rSTR %.0f   PER %.0f   END %.0f   CHA %.0f%rINT %.0f   AGI %.0f   LCK %.0f|Sign license|Move a point|Start over|Driver's name|License photo" sDriver iStat iSight iEnd iCharm iMind iQuick iLucky
         else
             MessageBoxExAlt rPick "ACROSS AMERICA%rCheck your license   /   %z%r%rSTR %.0f   PER %.0f   END %.0f   CHA %.0f%rINT %.0f   AGI %.0f   LCK %.0f|Sign license|Move a point|Use saved scores|Cancel" sDriver iStat iSight iEnd iCharm iMind iQuick iLucky
         endif
@@ -52,5 +57,18 @@ begin function {}
         MessageBoxExAlt rPick "Your scores and the card no longer match. Check your record.|Back"
     elseif iPage == 6
         MessageBoxExAlt rPick "ACROSS AMERICA%rAdd one point to|Strength  %.0f|Perception  %.0f|Endurance  %.0f|Charisma  %.0f|Intelligence  %.0f|Agility  %.0f|Luck  %.0f|Back" iStat iSight iEnd iCharm iMind iQuick iLucky
+    elseif iPage == 7 && iMode == 1
+        let rPick := CompileScript "FCVault/LicenseName.txt"
+        if eval (ShowTextInputMenu rPick 470 100 "ACROSS AMERICA   /   Driver's name")
+            SetTextInputExtendedProps 0 0 1 24 0
+        else
+            player.AuxVarSetFlt "*FCLNext" 1
+        endif
+    elseif iPage == 8 && iMode == 1
+        player.AuxVarSetFlt "*FCLPage" 0
+        player.AuxVarSetFlt "*FCLNext" 1
+        ShowRaceMenu
+    elseif iPage == 9
+        MessageBoxExAlt rPick "Use one line of up to 24 letters. Leave out the vertical bar.|Back"
     endif
 end

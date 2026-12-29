@@ -8,6 +8,7 @@ int iWhole
 float fOriginal
 ref rRead
 string_var sDriver
+string_var sCheck
 begin function {}
     SetFunctionValue 0
     if player.AuxVarGetFlt "*FCLMode" != 1 && player.AuxVarGetFlt "*FCLMode" != 3
@@ -41,6 +42,16 @@ begin function {}
     if fTotal != 0 || player.AuxVarGetFlt "*FCLPoints"
         return
     endif
+    let sDriver := player.GetName
+    if player.AuxVarGetFlt "*FCLMode" == 1
+        if player.AuxVarSize "*FCLApplicant" > 0
+            let sDriver := player.AuxVarGetStr "*FCLApplicant"
+        endif
+        if eval sDriver == "<no name>" || (sv_Length sDriver) == 0 || (sv_Find "|" sDriver) >= 0
+            SetFunctionValue 4
+            return
+        endif
+    endif
     if iChanged
         if eval !(Call rRead 1)
             if eval !(Call rRead 2)
@@ -49,14 +60,24 @@ begin function {}
             return
         endif
     endif
+    if player.AuxVarGetFlt "*FCLMode" == 1
+        if player.AuxVarSize "*FCLApplicant" > 0
+            player.SetNameEx "%z" sDriver
+            let sCheck := player.GetName
+            if eval sCheck != sDriver
+                Call rRead 2
+                return
+            endif
+        endif
+        player.AuxVarSetStr "_FCLName" (sDriver)
+        player.AuxVarSetRef "_FCLRace" (player.GetRace)
+    endif
     let iIndex := 0
     while iIndex < 7
         let fAfter := player.AuxVarGetFlt "*FCLLive" iIndex
         player.AuxVarSetFlt "_FCLScores" fAfter iIndex
         let iIndex += 1
     loop
-    let sDriver := player.GetName
-    player.AuxVarSetStr "_FCLName" (sDriver)
     sv_Destruct sDriver
     player.AuxVarSetFlt "_FCLIssued" 1
     if iChanged

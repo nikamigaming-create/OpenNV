@@ -2,7 +2,7 @@
 import os
 import time
 
-from boxes import buttons, press
+from boxes import LIST, buttons
 from locker import require
 from origin import click
 from room import do, enter
@@ -36,7 +36,20 @@ def expect(words):
         print('card status', status, state(), flush=True)
         raise RuntimeError(f'Expected {words} in {labels}')
     print('page', labels, flush=True)
-    require(press(words), True, words)
+    row = next(index for index, value in enumerate(labels) if words in value)
+    require(do(f'ClickMenuButton "{LIST}/*:{row}"'), '1', words)
+    time.sleep(.65)
+
+
+def enter_name():
+    old = script('player.GetName')
+    expect("Driver's name")
+    require(script('MenuMode 1051'), '1', 'native text entry')
+    require(do('SetTextInputString "Frankie West"'), '1', 'supply test name')
+    require(do('ClickMenuButton "TextEditMenu#1"'), '1', 'accept application')
+    require(wait('message', '1', 8), True, 'back at card')
+    require(script('player.AuxVarGetStr "*FCLApplicant"'), 'Frankie West', 'applicant')
+    require(script('player.GetName') == old, True, 'unsigned name unchanged')
 
 
 def first():
@@ -58,12 +71,13 @@ def run(profile):
         first()
     else:
         enter()
-    for fn in ('License', 'LicenseStats', 'LicenseShow', 'LicensePick', 'LicenseSign', 'Enter'):
-        print(fn, script(f'CompileScript "FCVault/{fn}.txt"', 3), flush=True)
+    for fn in ('License', 'LicenseStats', 'LicenseShow', 'LicensePick', 'LicenseSign', 'LicenseName', 'Enter'):
+        require(script(f'CompileScript "FCVault/{fn}.txt"', 3).endswith('kind 17'), True, fn)
     before = current()
     print('base', before, 'dressed', script('player.GetEquippedObject 2 != 0'), flush=True)
     if not fresh:
         require(call(1), '1', 'open first issue by script')
+    enter_name()
     if fresh and sum(before) == 35:
         expect('Add a point')
         expect('Luck')
@@ -80,9 +94,9 @@ def run(profile):
     require(current(), draft, 'signed base')
     require(score('_FCLScores'), draft, 'saved scores')
     name = script('player.GetName')
-    print('name present', bool(name), flush=True)
-    require(bool(name), True, 'named driver')
+    require(name, 'Frankie West', 'named driver')
     require(script('player.AuxVarGetStr "_FCLName"'), name, 'signed name')
+    require(script('player.AuxVarGetRef "_FCLRace"'), script('player.GetRace'), 'signed race')
     require(call(1), '0', 'refuse second first issue')
     require(call(2), '1', 'read-only scene')
     expect("That's me")
@@ -105,6 +119,8 @@ def run(profile):
     require(current(), draft, 'reloaded scores')
     require(score('_FCLScores'), draft, 'reloaded license')
     require(script('player.AuxVarGetStr "_FCLName"'), name, 'reloaded name')
+    require(script('player.GetName'), name, 'reloaded player name')
+    require(script('player.AuxVarGetRef "_FCLRace"'), script('player.GetRace'), 'reloaded race')
     require(call(2), '1', 'identify after load')
     expect("Something's off")
     require(script('player.AuxVarGetFlt "_FCLResult"'), '2', 'declined')

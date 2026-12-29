@@ -32,6 +32,9 @@ begin function {iMode}
         let iIndex += 1
     loop
     player.AuxVarSetFlt "*FCLPoints" 0
+    if iMode == 1
+        player.AuxVarErase "*FCLApplicant"
+    endif
     ; New Vegas starts with five in each column and five points still unassigned.
     if iMode == 1 && iTotal == 35 && player.AuxVarGetFlt "*FCVaultEntered" == 2
         player.AuxVarSetFlt "*FCLPoints" 5
