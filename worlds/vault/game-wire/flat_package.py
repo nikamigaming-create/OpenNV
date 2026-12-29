@@ -9,7 +9,8 @@ import dispatch_stage as audio
 
 LOCAL = Path(__file__).resolve().parents[1]
 BUILD = LOCAL / 'asterisk-build'
-ROOM = BUILD / 'revised'
+ROOM = BUILD / 'flat'
+SOURCE = BUILD / 'revised'
 PHOTO = Path('nvse/plugins/FCLicensePhoto.dll')
 
 
@@ -20,10 +21,15 @@ def digest(path):
 
 
 def finish():
-    if ROOM.resolve() != ROOM or not (ROOM / 'OpenNV.esp').is_file():
-        raise RuntimeError('Expected the local generated hall')
-    if any(LOCAL.glob('private-wire-*')):
-        raise RuntimeError('Wait for the private session to exit')
+    if ROOM.resolve() != ROOM or SOURCE.resolve() != SOURCE:
+        raise RuntimeError('Redirected build')
+    if not ROOM.exists():
+        files = [f for f in SOURCE.rglob('*') if f.is_file()]
+        if (not (SOURCE / 'OpenNV.esp').is_file() or any(f != f.resolve() for f in SOURCE.rglob('*'))
+                or sorted(f.name for f in files if f.suffix.lower() == '.dll') != ['OpenNVStage.dll']
+                or {f.suffix.lower() for f in files} - {'.bin','.dds','.dll','.esp','.kf','.lip','.nif','.ogg','.txt','.xml'}):
+            raise RuntimeError('Unexpected files in the generated hall')
+        shutil.copytree(SOURCE, ROOM)
     source = LOCAL.parent.parent / 'ttwvr-seated-controls/build/license-photo/mod' / PHOTO
     if not source.is_file():
         raise RuntimeError('Build the flat license plugin first')

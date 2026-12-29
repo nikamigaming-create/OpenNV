@@ -15,7 +15,7 @@ import numpy as np
 RATE = 48000
 MAX_SECONDS = 30
 # A whole map performance lasts 115 seconds, with a bounded lead for loading.
-SCENE_SECONDS = 125
+SCENE_SECONDS = 140
 PACKET = struct.Struct("<QII")
 CUES = ("WrenDispatch", "WrenPocket", "WrenLate")
 

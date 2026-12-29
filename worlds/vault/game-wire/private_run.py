@@ -154,7 +154,8 @@ def main():
                                         'Bound Use', 'Plate input', 'Simulator Use', 'Using diagnostic', 'On plate',
                                         'Farewell ', 'Transfer ', 'Driver report', 'Inventory ', 'Dialogue',
                                         'Wake ', 'Walk ', 'Door ', 'Nursery ', 'Capital ', 'On foot outside',
-                                        'First road', 'First title', 'First stand', 'Advancing title', 'Exit ')):
+                                        'First road', 'First title', 'First stand', 'Advancing title', 'Table camera',
+                                        'Map stage', 'Independent usable', 'Rejected full map', 'Exit ')):
                         print(line)
             return result
         finally:

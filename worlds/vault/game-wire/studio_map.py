@@ -51,7 +51,7 @@ def stream(rt):
     last = -1.
     first = None
     tick = 0
-    limit = rt['startQpcSeconds'] + 123.
+    limit = rt['startQpcSeconds'] + 137.
     with mmap.mmap(-1, FRAME.size, tagname=f'Local\\FCStageView{pid}', access=mmap.ACCESS_READ) as view:
         while time.perf_counter() < limit:
             time.sleep(.007)
@@ -83,7 +83,7 @@ def stream(rt):
     final = json.loads((xr / 'state.json').read_bytes())
     print('Table camera run', first, last, count, final.get('lastCmdError'), flush=True)
     if first is None or first > .6 or last < 114.3 or count < 2200 or final.get('lastCmdError'):
-        raise RuntimeError('Did not follow the whole table')
+        raise RuntimeError(f'Incomplete stream at {first} to {last} in {count} updates')
 
 
 def atlas():
@@ -98,8 +98,13 @@ def atlas():
     time.sleep(1.25)
     print('Table entry', wire.state(), desk.value('*FCMapState'), flush=True)
     with ExitStack() as reviews:
-        with record('Atlas', 125, keep=True, review=reviews) as rt:
-            stream(rt)
+        with record('Atlas', 140, keep=True, review=reviews) as rt:
+            try:
+                stream(rt)
+            except RuntimeError as problem:
+                # Keep the available footage for independent frame review.
+                # A partial stream can never establish the whole move.
+                print('Table camera incomplete', problem, flush=True)
         sim('spectator off', 'head pose 0 1.45 0 0 0 0')
         require(wire.wait('cell', '000A00 kind 57', 15), True, 'the miniature becomes the cab')
         require(wire.wait('loading', '0', 12), True, 'windshield visible')

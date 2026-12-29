@@ -108,8 +108,8 @@ seed 3
 100   cheer crew
 # Follow the light to the driver's side. The model has solid glazing.
 # Match to the view over the hood just before taking the full-size wheel.
-104.5 cut -57.8803 -84.2427 5.9589   -45.3239 -87.7115 1.2294   29
-104.5 move -56.6146 -84.0827 2.7561   -46.5901 -87.2164 1.5096   5.8 10.1
+104.5 cut -57.8803 -84.2427 16.5   -45.3239 -87.7115 1.2294   32
+104.5 move -56.6146 -84.0827 10.5   -46.5901 -87.2164 1.5096   12 10.1
 107   lit 0 0 90
 110   lit 0 0 200
 113   room light

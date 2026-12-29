@@ -1,6 +1,6 @@
 # Local handoff
 
-## Work board · 29 December 16:24 UTC
+## Work board · 29 December 16:52 UTC
 
 | Row | Work | Who | Current result | Next check |
 | --- | --- | --- | --- | --- |
@@ -10,11 +10,17 @@
 | 8 | Crew quarters | Coordinator | 🟡 Six crossings, three floors walked, slept and resumed same order | Doors and unassisted travel |
 | 9 | Fighting ring | Coordinator | 🟡 Return confirmed after both scripted endings | Natural fight, then a person at the controls |
 | 10 | Funhouse | Coordinator + arcade helper | 🟡 Repaired all three, scored on two after reload | First score on main table, gallery |
-| 12–14 | Opening, story and review film | Coordinator | 🟡 RT New → cabinet, both plate presses and seated check. West stopped after stage 110. Flat reached 200 with pack menu | Restore miniature to cab, validate both destinations, ready flat build and pause |
+| 12–14 | Opening, story and review film | Coordinator | 🟡 New plays the miniature. Two route departures, bedside and Capital intake filmed. Flat playtest slot preflight passed | Inspect final cab cut, test flat New to pickup and pause |
 | 1–4, 11 | Classic rebuilds | Blocked | Not proven | Source material unavailable for this use |
 | 15–16 | Headset and runtime | Deferred | Not started here | Follow handoff order |
 
 ## Evidence and changes
+
+## 29 December — flat playtest slot
+
+- With Steam running, open `worlds/vault/Play The Long Haul.cmd`, keep the console open and choose New. 1280 × 720 window, keyboard and mouse. New saves belong under `local/asterisk-build/player-flat/profile/saves`. Preserve that profile. No files need moving into the installation. Re-run the startup checks with `python -B worlds/vault/play_flat.py` without arguments. That checks the virtual mappings without opening a game.
+- The current `local/asterisk-build/flat` contains 406 files. Checked all three native plugins, the full 30 WAV set including the score, the source play and quest scripts, the TTW load order and private mappings. Startup quest 12000B00. No automation, render helper, sound wrapper or headset in that payload. Owner's visible launch and manual control **not proven**.
+- Corrected the last miniature move to approach the driver from higher up. A prior attempt ran over its recording bound and went below the board. Only the tabletop recorder allows 140 seconds. Other camera takes still stop at 60. Updated `local/asterisk-build/stage/obj/OpenNVStage.dll` was built separately and staged into the two project slots. Regeneration needs that stage build before packaging. On the operator's request the other isolated game received its ordinary quit command. Its own launcher handled teardown and the queue handed over.
 
 ## 29 December — first live table handoff and Capital witness
 
