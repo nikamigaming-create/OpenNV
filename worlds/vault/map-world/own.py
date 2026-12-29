@@ -24,17 +24,17 @@ KEPT = [(CHEST, -174, 92, 0, 90), (LOCKER, 188, 276, 0, 180)]          # what is
 # Every row: a number of the game or the file of a model, x, y, z, turn, and if need be size, tip and roll.
 LOOKS = {
     # A courier's: a bed, somebody else's road sign, and over the bed the shovel. Whoever was dug out of a grave once does not leave that to others again.
-    1: [(0x106A6A, -172, 206, 30, 0), (r'clutter\junk\nv_gscratetall', -100, 288, 0, 90), (r'clutter\graves\gravelantern', -108, 286, 37, 20), (r'dlc04\weapons\2handmelee\dlc04shovel', -128, 329, 150, 90),
-        (0x140FB2, -30, 170, 1, 90), (r'clutter\acousticguitar\acousticguitar', -166, 176, 41, 72), (r'clutter\signnv\nv_signmojave', -214, -110, 62, 270, .5),
+    1: [(0x106A6A, -172, 206, 30, 0), (r'clutter\junk\nv_gscratetall', -100, 288, 0, 90), (r'clutter\graves\gravelantern', -108, 286, 37, 20), (r'dlc04\weapons\2handmelee\dlc04shovel', -128, 334, 150, 90),
+        (0x140FB2, -30, 170, 1, 90), (r'clutter\acousticguitar\acousticguitar', -166, 176, 41, 72), (r'clutter\signnv\nv_signmojave', -214, -110, 62, 90, .5),
         (0x14DA83, -40, -150, 0, 0), (0x153553, -40, -78, 29, 180), (0x153553, 34, -168, 29, 285),
         (r'clutter\cards\nv_carddeck01_static', -58, -146, 58.5, 30), (r'clutter\cards\nv_card_01_static', -44, -122, 58.7, 350), (r'clutter\cards\nv_card_05_static', -36, -121, 58.8, 4), (r'clutter\cards\nv_card_11_static', -28, -123, 58.9, 18), (r'clutter\junk\ssbottle01', -18, -160, 58.5, 0),
         (r'clutter\junk\nv_gscratetall', -40, -308, 0, 90), (r'clutter\junk\nv_gscratetall', 34, -306, 0, 94), (r'clutter\vintageradio\vintageradio01', -44, -308, 37, 176), (r'clutter\snowglobes\snowglobes_goodsprings', 32, -304, 37, 340),
         (0x106C1F, 0, -330, 84, 180, .6), (r'clutter\skeleton\brahminskull', 188, 270, 157, 205)],
     # Vault 101's: nineteen years behind one door. Everything has its place, the birthday is still up, and what the career test said lies beside the cake.
-    2: [(0x097BC5, -174, 206, 37, 0), (0x097C19, -106, 284, 0, 180), (r'clutter\junk\sslamp01', -106, 284, 35, 0), (r'clutter\junk\bookgrognak', -168, 176, 49, 70),
+    2: [(0x097BC5, -174, 206, 37, 0), (0x097C19, -106, 284, 0, 180), (r'clutter\junk\sslamp01', -106, 284, 35, 0), (r'clutter\junk\bookgrognak', -168, 176, 41, 70),
         (0x015AA0, 0, -288, 0, 0), (0x079A73, 0, -222, 34, 180), (r'clutter\bdayclutter\birthdaybanner01', 0, -304, 180, 0), (r'clutter\food\sweetroll', 4, -280, 57, 0), (r'clutter\junk\nvcandlestick', 4, -280, 59, 0, .13),
         (r'clutter\school\globe01', 56, -296, 58, 30), (r'clutter\rorchachtest\pipboycard01', -52, -290, 56, 12, .5), (r'clutter\rorchachtest\pipboycard03', -34, -300, 56.2, -20, .5),
-        (r'clutter\tricycle\tricycleclean01', 150, -236, 7, 150), (r'dungeons\vault\accessories\vchalkboard02', -218, -170, 132, 0, .55), (0x02ED7A, -218, -22, 134, 0), (0x02ED7B, -218, 56, 134, 0),
+        (r'clutter\tricycle\tricycleclean01', 150, -236, 7, 150), (r'dungeons\vault\accessories\vchalkboard02', -222.25, -170, 132, 0, .55), (0x02ED7A, -221.5, -22, 134, 0), (0x02ED7B, -221.5, 56, 134, 0),
         (0x0A1AB8, 222, -190, 112, 90), (r'clutter\sportsequipment\baseballglove', 208, -176, 129, 250), (r'clutter\sportsequipment\baseball', 208, -204, 122, 0),
         (0x063987, 220, 176, 128, 90), (r'clutter\signs\vaulttecbanner01', 0, 300, 178, 0)]}
 NAMES = {1: 'the Mojave', 2: 'Vault 101'}

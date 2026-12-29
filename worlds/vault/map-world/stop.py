@@ -24,18 +24,18 @@ TRUCK, TRAILER, TIRES, TIRES2, BENCH, LAMP, GRILL, MAIL, BOARD = 0x17150C, 0x0BA
 YUCCAS, CACTI = (0x0E8B32, 0x0E8AA1, 0x0E8A9B), (0x10AB65, 0x10AB64, 0x0EC01A, 0x0EC019, 0x0EC017, 0x0EC016)
 
 # What stands where: number, x, y, z, turn. The house and its pumps stand as they do in Goodsprings.
-YARD = [(STATION, 0, 0, 0, 270), (PUMPS, 1012, 13, 33, 270), (DINER, 260, 2150, 218, 180),
-        (NUKA, 520, -430, 0, 90), (SUNSET, 520, -330, 0, 90), (BENCH, 540, 330, 0, 90), (JUKEBOX, 690, 1720, 68, 270),
-        (UMBRELLA, 1040, 1650, 0, 0), (UMBRELLA, 1130, 2560, 0, 40), (UMBRELLA, 980, 2820, 0, 80), (GRILL, 760, 1420, 0, 0),
-        (WINDMILL, -900, 900, 0, 200), (TANK, -760, 1450, 0, 0), (CLOTHES, -700, -700, 0, 20), (MAIL, 1560, 900, 0, 90),
-        (TRUCK, 620, -1500, 0, 20), (TRAILER, 150, -2150, 0, 8), (TIRES, -330, -520, 0, 0), (TIRES2, -250, -600, 0, 30),
-        (LAMP, 1500, -700, 0, 270), (LAMP, 1500, 1500, 0, 270), (BOARD, 2900, 3300, 0, 215)]
+YARD = [(STATION, 0, 0, 0, 270), (PUMPS, 1012, 13, 22, 270), (DINER, 260, 2150, 218, 180),
+        (NUKA, 520, -430, -4, 90), (SUNSET, 520, -330, -4, 90), (BENCH, 540, 330, -4, 90), (JUKEBOX, 690, 1720, 64, 270),
+        (UMBRELLA, 1040, 1650, -4, 0), (UMBRELLA, 1130, 2560, -4, 40), (UMBRELLA, 980, 2820, -4, 80), (GRILL, 760, 1420, -4, 0),
+        (WINDMILL, -900, 900, -4, 200), (TANK, -760, 1450, 0, 0), (CLOTHES, -700, -700, 0, 20), (MAIL, 1560, 900, -11, 90),
+        (TRUCK, 620, -1500, 0, 20), (TRAILER, 150, -2150, 0, 8), (TIRES, -330, -520, 0, 0), (TIRES2, -250, -600, -4, 30),
+        (LAMP, 1500, -700, -7, 270), (LAMP, 1500, 1500, -7, 270), (BOARD, 2900, 3300, 0, 215)]
 # Inside: what a guest sits on, eats from and walks past. The diner's floor is at 35 and its counter at 111, the garage's floor at 17.
 TILL, STOOL, BOOTH, TABLE, CHAIR, LAWN = OWN | 0xD14, 0x07DF86, 0x07DF90, 0x1083A5, 0x0157F2, 0x153553
 URN, RADIO, BENCHWORK, RACK, ENGINE, TIRE, BUCKET, SHADE = 0x02E3B2, 0x16B668, 0x075005, 0x01CC27, 0x0CBC8E, 0x03DDBA, 0x127B45, 0x015744
 ROOMS = [(STOOL, 292, y, 59, 270) for y in range(1840, 2560, 100)]
 for x, y in ((90, 2700), (300, 2700), (90, 1590), (300, 1590)): ROOMS += [(BOOTH, x - 48, y, 55, 90), (BOOTH, x + 48, y, 55, 270), (TABLE, x, y, 35, 90)]
-ROOMS += [(TILL, 205, 2190, 111, 270), (URN, 205, 1880, 143, 90), (RADIO, 205, 2460, 111, 90)] + [(SHADE, x, y, 395, 0) for x, y in ((340, 1800), (340, 2150), (340, 2500), (100, 2150))]
+ROOMS += [(TILL, 205, 2190, 111, 270), (URN, 205, 1880, 143, 90), (RADIO, 205, 2460, 111, 90)] + [(SHADE, x, y, 400 if x == 340 else 395, 0) for x, y in ((340, 1800), (340, 2150), (340, 2500), (100, 2150))]
 ROOMS += [(BENCHWORK, 60, 70, 34, 0), (RACK, 70, 345, 17, 90), (RACK, 200, 345, 17, 90), (ENGINE, -170, 80, 45, 30), (TIRE, -170, 310, 17, 60), (BUCKET, 280, 330, 17, 0), (SHADE, 60, 200, 290, 0)]
 ROOMS += [(LAWN, 470, 60, 29, 90), (LAWN, 480, -60, 29, 80), (LAWN, 1040, 1740, 29, 180), (LAWN, 1130, 2470, 29, 0)]
 # On the shelves, as New Vegas models them: the file, how far its middle is over its foot, and how wide it is.
@@ -61,7 +61,13 @@ def height(x, y):
     waves = 80 * np.sin(x / 410 + 1) * np.cos(y / 290) + 40 * np.sin(x / 170 - y / 330)
     edge = np.maximum(np.abs(x - 500), np.abs(y)); hills = np.clip((edge - 3800) / 2600, 0, 1) ** 1.6 * (900 + 260 * np.sin(x / 700 + 2) + 240 * np.cos(y / 610))
     pass_ = 1 - np.exp(-(np.maximum(road - 380, 0) / 700) ** 2)        # the road finds its way through
-    return wild * waves + hills * pass_ - 4
+    # The old highway disappears under rockfall at both ends. Keep the
+    # inner hills, but give the outer ridge a continuous steep face, including
+    # at diagonal approaches to the corners. The same vertices carry collision.
+    rim = np.maximum(np.abs(x), np.abs(y))
+    cliff = np.clip((rim - 6400) / 640, 0, 1)
+    crest = 2150 + 165 * np.sin(x / 350) + 140 * np.cos(y / 270)
+    return wild * waves + hills * pass_ + cliff * crest - 4
 
 def ground():
     """The desert of the stop with a shape to walk on. Darker where wheels and feet went for two hundred years."""
@@ -81,7 +87,7 @@ def rows():
     while len(here) < 190:
         x, y = luck.uniform(-5600, 5600, 2); near_road, in_yard = abs(x - ROAD_X) < 460, -500 < x < 1750 and -2500 < y < 3000
         if near_road or in_yard: continue
-        plant = int(luck.choice(YUCCAS if luck.random() < .7 else CACTI)); here.append((plant, x, y, float(height(x, y)) + 2, luck.uniform(0, 360), luck.uniform(.8, 1.5)))
+        plant = int(luck.choice(YUCCAS if luck.random() < .7 else CACTI)); here.append((plant, x, y, float(height(x, y)) - 1, luck.uniform(0, 360), luck.uniform(.8, 1.5)))
     return here
 
 def furnished(): return [(*row, 1.) for row in ROOMS] + [(OWN | 0xD15, 0, 0, 0, 0, 1.)] + list(goods())
