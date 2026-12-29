@@ -1,8 +1,10 @@
-"""Private wire diagnostic at the stop. No launcher, saves, recordings or desktop input.
+"""Private wire diagnostics. No launcher, recordings or desktop input.
 
-The host calls prepare(root) after staging its own game copy. Include that mod
-with both PLUGINS after OpenNV.esp and call run(profile) on its fresh wire.
+The host calls prepare(root) after staging its own game copy, loads PLUGINS
+after OpenNV.esp and calls run(profile) on its fresh wire. Only the roster
+diagnostic requests a save in that disposable profile.
 """
+from contextlib import contextmanager
 import mmap
 import os
 from pathlib import Path
@@ -17,8 +19,8 @@ sys.path.insert(0, str(MODS / 'squad'))
 import squad
 
 SCENE = os.environ.get('HW_SQUAD_TRIAL', 'stop')
-if SCENE not in ('stop', 'miami', 'deck'):
-    raise ValueError('HW_SQUAD_TRIAL must be stop, miami or deck')
+if SCENE not in ('stop', 'miami', 'deck', 'roster'):
+    raise ValueError('HW_SQUAD_TRIAL must be stop, miami, deck or roster')
 MIAMI = SCENE == 'miami'
 PLUGINS = ('Squad.esp', 'HighWater.esp' if MIAMI else 'HWCrewTrial.esp')
 if SCENE == 'deck':
@@ -111,6 +113,7 @@ ref rWho
 ref rOther
 ref rBase
 int iResult
+array_var aMembers
 begin function {{}}
 let rWho := player.AuxVarGetRef "*_HWCrewTrial" {index}
 {lines}
@@ -127,6 +130,24 @@ def expect(label, actual, expected):
     print(label, actual, flush=True)
     if actual != expected:
         raise RuntimeError(f'{label} expected {expected}, received {actual}')
+
+
+@contextmanager
+def held_key(profile, code):
+    """One simulated key through the disposable child's in-process input buffer."""
+    from wire import WIRE, order
+
+    root = WIRE.resolve().parent
+    if not 0 < code < 256 or profile.resolve().parent != (root / 'organizer/profiles').resolve():
+        raise ValueError('Expected a private wire profile and an in-game keyboard scan code')
+    try:
+        devices = order('keys', str(code), 4)
+        if 'keys' not in devices.split():
+            raise RuntimeError(f'Private keyboard unavailable: {devices}')
+        yield
+    finally:
+        if 'keys' not in order('keys', '', 4).split():
+            raise RuntimeError('The private child did not acknowledge key release')
 
 
 def call(name, args='', index=0):
@@ -232,10 +253,16 @@ def exchange():
 
 def run(profile):
     from room import enter
+    from wire import WIRE
 
     enter('FCStop')
     broken = []
-    for path in sorted((MODS / 'squad/data/nvse/user_defined_functions/Squad').glob('*.txt')):
+    # Compile the files staged with this process, even when a new revision
+    # is being prepared elsewhere during a long world build.
+    scripts = WIRE.parent / 'squad-trial/nvse/user_defined_functions/Squad'
+    if not (scripts / 'Tick.txt').is_file():
+        raise FileNotFoundError('The staged squad mod is absent')
+    for path in sorted(scripts.glob('*.txt')):
         if query(f'let rCall := CompileScript "Squad/{path.name}"', 'IsFormValid rCall') != 1:
             broken.append(path.name)
     expect('Squad compile failures', broken, [])
@@ -245,7 +272,8 @@ def run(profile):
         return
     if SCENE == 'deck':
         import squad_orders
-        squad_orders.private_trial(PLUGINS[1], int(os.environ.get('HW_SQUAD_BATCH', 0)))
+        squad_orders.private_trial(PLUGINS[1], int(os.environ.get('HW_SQUAD_BATCH', 0)),
+                                   int(os.environ.get('HW_SQUAD_BATCHES', 1)))
         return
     query('player.SetPosEx 1580 -1100 10')
     time.sleep(1)
@@ -256,6 +284,10 @@ player.AuxVarSetRef "*_HWCrewTrial" rWho {index}''', 'IsReference rWho'), 1)
         time.sleep(1.3)
         expect(name + ' join', call('Join', 'rWho', index), index + 1)
     expect('duplicate', call('Join', 'rWho'), 1)
+    if SCENE == 'roster':
+        import roster_wire
+        roster_wire.run(profile)
+        return
     menu('Everyone', 'Fire and stance', 'Hold fire')
     expect('crouch', call('Order', 'player 8 player'), 3)
     time.sleep(2)

@@ -17,8 +17,9 @@ begin function {}
         Call rCall
         return
     endif
-    ; G or Back plus the left shoulder. Act once per press.
-    let iDown := (IsKeyPressed 34) || ((IsButtonPressed 32) && (IsButtonPressed 256))
+    ; G or Back plus the left shoulder. Accept the game's key state and
+    ; keys inserted by script input adapters. Act only once per press.
+    let iDown := (IsKeyPressed 34 5) || ((IsButtonPressed 32) && (IsButtonPressed 256))
     let iPage := player.AuxVarGetFlt "*_FCSqNext"
     if iPage
         player.AuxVarErase "*_FCSqNext"

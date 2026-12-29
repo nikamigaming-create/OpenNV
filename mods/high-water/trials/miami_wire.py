@@ -93,7 +93,7 @@ def prepare(out):
 
 def run(profile):
     """Drive the actual story and inspect combat. No skips, artificial kills or god mode."""
-    from squad_wire import CREW, call, expect, query, report
+    from squad_wire import CREW, call, expect, held_key, query, report
     from wire import script, state
 
     start = time.monotonic()
@@ -115,16 +115,21 @@ float fBeat
 float fDead
 float fFall
 float fBreath
+float fVelocity
 begin function {}
 let fLife := player.GetAV Health
 let fDead := player.GetDead
 let fFall := player.GetFallTimeElapsed
 let fBreath := player.GetActorDiveBreath
+let fVelocity := player.GetActorVelocity Z
 let fBeat := player.AuxVarGetFlt "*HWBeat"
 let fClock := player.AuxVarGetFlt "*HWClock"
-SetFunctionValue ("" + $fBeat + " " + $fClock + " hp " + $fLife + " dead " + $fDead + " falling " + $fFall + " breath " + $fBreath)
+SetFunctionValue ("" + $fBeat + " " + $fClock + " hp " + $fLife + " dead " + $fDead + " fall " + $fFall + " breath " + $fBreath + " vz " + $fVelocity)
 end''', 5)
             print(f'+{now - start:.1f}s y {current.get("y")} z {current.get("z")} scene {values}', flush=True)
+            if ' dead 1 ' in values:
+                print('last hit', script('player.GetHitAttacker'), script('player.GetHitHealthDamage'), flush=True)
+                raise RuntimeError(f'Driver died during {values}')
 
     def wait(label, test, timeout):
         deadline = min(start + 260, time.monotonic() + timeout)
@@ -142,6 +147,22 @@ end''', 5)
 
     def beat(number, seconds):
         wait(f'beat {number}', lambda: kept('Beat') == number, seconds)
+
+    def check_crew(label):
+        values = script('''ref rMate
+int iMate
+string_var sCrew
+begin function {}
+let sCrew := "hp/dead/disabled/combat-off/restraint/vz"
+while iMate < 3
+    let rMate := player.AuxVarGetRef "*HWMate" iMate
+    let sCrew := sCrew + " " + $(rMate.GetAV Health) + "/" + $(rMate.GetDead) + "/" + $(rMate.GetDisabled)
+    let sCrew := sCrew + "/" + $(rMate.GetCombatDisabled) + "/" + $(rMate.GetRestrained) + "/" + $(rMate.GetActorVelocity Z)
+    let iMate += 1
+loop
+SetFunctionValue sCrew
+end''', 5)
+        print(label, values, flush=True)
 
     def steer(push, rudder):
         query(f'player.AuxVarSetFlt "*HWTrialPush" {push}\nplayer.AuxVarSetFlt "*HWTrialSteer" {rudder:.4f}')
@@ -163,37 +184,62 @@ end''', 5)
         print('boat', tuple(round(query(boat, f'rBase.GetPos {axis}')) for axis in 'XY'), flush=True)
 
     def walk(points):
-        # Like play.py, advance the player in short steps. This tests the story
-        # and squad navigation. It does not prove normal player locomotion.
+        # Change the heading, then rely on native walking and collision. This
+        # simulates the game's forward control, never a desktop key.
+        key = int(query('', 'GetControl 0'))
         for x, y in points:
-            deadline = time.monotonic() + 9
+            deadline = min(start + 260, time.monotonic() + 16)
+            best, stalls = math.inf, 0
             while True:
                 here = state()
                 dx, dy = x - float(here['x']), y - float(here['y'])
                 distance = math.hypot(dx, dy)
                 if distance < 54:
+                    print('walked', here['cell'], here['x'], here['y'], here['z'], flush=True)
                     break
-                if time.monotonic() > deadline:
-                    raise RuntimeError(f'Blocked on approach to {(x, y)} at {here}')
-                dx, dy = 29 * dx / distance, 29 * dy / distance
-                query(f'player.SetPosEx ((player.GetPos X) + {dx:.3f}) ((player.GetPos Y) + {dy:.3f}) ((player.GetPos Z) + 24)')
+                if distance < best - 5:
+                    best, stalls = distance, 0
+                else:
+                    stalls += 1
+                angle = math.degrees(math.atan2(dx, dy)) % 360
+                if time.monotonic() > deadline or stalls >= 3 or here['any_menu'] != '0':
+                    raise RuntimeError(f'Blocked on approach to {(x, y)} at {angle:.1f} degrees from {here}')
+                query(f'player.SetAngle Z {angle:.3f}')
+                with held_key(profile, key):
+                    until = time.monotonic() + min(.9, max(.05, (distance - 64) / 180))
+                    while time.monotonic() < until:
+                        current = state()
+                        if current.get('any_menu') == '1':
+                            break
+                        if current and math.hypot(x - float(current['x']), y - float(current['y'])) < 65:
+                            break
+                        time.sleep(.025)
 
     query('player.MoveToCell HWMiami 210 -7000 60')
     wait('Miami loaded', lambda: state().get('loading') == '0' and float(state().get('y', 0)) < -6000, 30)
     expect('in Miami', query('let rBase := GetFormFromMod "HighWater.esp" "000800"', 'player.GetInWorldspace rBase'), 1)
     beat(1, 15)
     wait('all aboard', lambda: kept('Aboard') == 3, 18)
+    health = query('', 'player.GetAV Health')
     expect('roster empty on boat', query('', 'player.AuxVarSize "_FCSquad"'), 0)
+    check_crew('on board')
     drive((0, -3360), 630, 2)
     beat(2, 30)
+    check_crew('sign')
     beat(3, 15)
     beat(4, 50)
+    check_crew('approach')
     drive((-343, 1568), 190, 5)
     beat(5, 12)
+    expect('driver healthy after ride', query('', 'player.GetAV Health'), health)
+    check_crew('on raft')
+    expect('landed roster', query('let rCall := CompileScript "Squad/Members.txt"\nlet aMembers := Call rCall',
+                                  'ar_Size aMembers'), 3)
     for index, name in enumerate(CREW):
         expect(name + ' landed', query(f'''let rWho := player.AuxVarGetRef "*HWMate" {index}
 player.AuxVarSetRef "*_HWCrewTrial" rWho {index}''', 'IsReference rWho'), 1)
         expect(name + ' slot', call('Slot', 'rWho', index), index + 1)
+        expect(name + ' survived ride', query('', 'rWho.GetDead', index), 0)
         expect(name + ' free', query('', 'rWho.GetRestrained', index), 0)
         expect(name + ' armed', query('', 'IsFormValid (rWho.GetEquippedObject 5)', index), 1)
         expect(name + ' switchable', query('', 'rWho.AuxVarGetFlt "_FCSqAllowSwitch"', index), 1)

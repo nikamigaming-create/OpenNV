@@ -1,10 +1,13 @@
 """Synthetic contract checks. No game files, launcher or profile required."""
 from collections import Counter
 from pathlib import Path
+import math
+import random
 import re
 import struct
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -25,6 +28,61 @@ def number(raw):
 
 
 class SquadTests(unittest.TestCase):
+    def test_callees_close_their_own_loops(self):
+        # A caller iterating over actors expects its next 'loop' to belong
+        # to itself. xNVSE maintains a loop stack per scripting thread.
+        for script in (squad.HERE / 'data').rglob('*.txt'):
+            depth = 0
+            for n, source in enumerate(script.read_text().splitlines(), 1):
+                code = source.partition(';')[0].strip().lower()
+                if code.startswith(('while ', 'foreach ')):
+                    depth += 1
+                elif code == 'loop':
+                    depth -= 1
+                    self.assertGreaterEqual(depth, 0, script.name)
+                elif code == 'return':
+                    self.assertEqual(depth, 0, f'{script.name} line {n}')
+            self.assertEqual(depth, 0, script.name)
+
+    def test_private_key_release(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            profile = root / 'organizer/profiles/trial'
+            calls = []
+
+            def order(kind, payload, timeout):
+                calls.append((kind, payload))
+                return 'keys'
+
+            fake = SimpleNamespace(WIRE=root / 'wire', order=order)
+            with patch.dict(sys.modules, wire=fake):
+                with self.assertRaises(ValueError):
+                    with squad_wire.held_key(root, 34):
+                        self.fail('Cannot send input outside the private game')
+                with self.assertRaisesRegex(RuntimeError, 'interrupted'):
+                    with squad_wire.held_key(profile, 34):
+                        raise RuntimeError('interrupted')
+            self.assertEqual(calls, [('keys', '34'), ('keys', '')])
+
+    def test_deck_batches(self):
+        import squad_orders as deck
+
+        rng = random.Random(1307)
+        seen = set()
+        for _ in range(20 * len(deck.ORDERS)):
+            spots = deck.spots(3, rng)
+            self.assertNotIn(tuple(spots), seen)
+            seen.add(tuple(spots))
+            for i, (x, y) in enumerate(spots):
+                self.assertTrue(deck.DECK.west + deck.EDGE <= x <= deck.DECK.east - deck.EDGE)
+                self.assertTrue(deck.DECK.south + deck.EDGE <= y <= deck.DECK.north - deck.EDGE)
+                for other in spots[:i]:
+                    self.assertGreater(math.dist((x, y), other), deck.APART)
+        for order, key, limit in ((deck.FOLLOW, 'player', 480), (deck.WAIT, 'moved', 160),
+                                  (deck.MARKER, 'flag', 300), (deck.GUARD, 'post', 500)):
+            self.assertTrue(deck.obeyed({'order': order, key: limit - 1}))
+            self.assertFalse(deck.obeyed({'order': order, key: limit}))
+
     def test_package_layout(self):
         entries = list(miami_wire.records(squad.orders()))
         self.assertEqual(Counter(tag for tag, *_ in entries), {b'TES4': 1, b'PACK': 16, b'FLST': 3})
@@ -77,7 +135,6 @@ class SquadTests(unittest.TestCase):
 
     def test_loadout_checks_round_and_list(self):
         # One direct AMMO, one FLST with a second supported round.
-        from types import SimpleNamespace
         gun = record('WEAP', 10, field('NAM0', 30))
         gun += record('WEAP', 11, field('NAM0', 40), packed=True)
         rounds = record('FLST', 40, field('LNAM', 50) + field('LNAM', 51))

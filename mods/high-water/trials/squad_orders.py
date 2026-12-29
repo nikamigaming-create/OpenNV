@@ -137,23 +137,95 @@ def one_round(squad, number, chance):
     return rows
 
 
-def attacks(squad, times, end):
-    """Send one soldier at a time, with the others under a hold-fire order."""
+def drills(squad, times):
+    """Measure actual crouch and fire state on each soldier, each transition."""
+    actors = '\n'.join(f'''let rWho := {the(member)}
+if eval (rWho.IsSneaking) == iWant && (rWho.GetCombatDisabled) == iWant
+    let iSaw += 1
+endif''' for member in squad.men)
+    for cycle in range(times):
+        for want in (1, 0):
+            commands = f'''let rCall := CompileScript "Squad/Order.txt"
+let iAccepted := Call rCall player {7 - want} player
+let iAccepted += Call rCall player {9 - want} player
+SetFunctionValue iAccepted'''
+            accepted = squad.game.answer(commands, 'ref rCall\nint iAccepted')
+            if int(float(accepted)) != 2 * len(squad.men):
+                raise RuntimeError(f'Drill {cycle + 1} acceptance count {accepted}')
+
+            def observed():
+                count = squad.game.answer(f'let iWant := {want}\n{actors}\nSetFunctionValue iSaw',
+                                           'ref rWho\nint iWant\nint iSaw')
+                return int(float(count)) == len(squad.men)
+
+            if not squad.game.until(observed, 3):
+                raise RuntimeError(f'Drill {cycle + 1} failed, expected crouch and hold {want}')
+        print('crouch, hold and release', cycle + 1, 'of', times, flush=True)
+
+
+def regroup(squad):
+    """An independent return after walking, including release of guard posts."""
+    squad.game.run('player.SetPosEx ' + ' '.join(map(str, ON_DECK)))
+    if squad.call('Order', order=1) != len(CREW):
+        raise RuntimeError('Could not issue follow to the squad')
+    start = time.monotonic()
+    next_sample = 0
+
+    def together():
+        nonlocal next_sample
+        distances = [squad.of(m, 'GetDistance player') for m in squad.men]
+        elapsed = time.monotonic() - start
+        if elapsed >= next_sample:
+            print(f'after {elapsed:.1f}s', distances, 'from', squad.game.state().get('cell'), flush=True)
+            next_sample += 5
+        return all(d < 500 for d in distances)
+
+    arrived = squad.game.until(together, 25)
+    for name, member in zip(CREW, squad.men):
+        active = squad.game.answer(f'let rWho := {the(member)}\nSetFunctionValue (rWho.GetCurrentStablePackage)',
+                                   'ref rWho')
+        cell = squad.game.answer(f'let rWho := {the(member)}\nSetFunctionValue (rWho.GetParentCell)', 'ref rWho')
+        print('regroup', name, cell, (*squad.place(member), squad.of(member, 'GetPos Z')),
+              'velocity', tuple(squad.of(member, f'GetActorVelocity {axis}') for axis in 'XY'),
+              'distance', squad.of(member, 'GetDistance player'),
+              active, 'combat', squad.of(member, 'IsInCombat'), 'dead', squad.of(member, 'GetDead'), flush=True)
+    return arrived
+
+
+def attacks(squad, times, end, first):
+    """Send one soldier at a time from the initial muster. Check the others hold fire."""
     good = tried = 0
     for n in range(times):
         if time.time() >= end:
             break
         if squad.call('Order', order=6) != len(CREW):
             raise RuntimeError('Group hold fire failed')
-        who = the(squad.men[n % len(CREW)])
+        shooter = (first + n) % len(CREW)
+        who = the(squad.men[shooter])
         prey = squad.spawn(FLAMINGO, WORLD_MOD, 500)
         try:
-            if squad.call('Order', who, 7) != 1 or squad.call('Order', who, 5, the(prey)) != 1:
+            if squad.call('Order', who, 5, the(prey)):
+                raise RuntimeError('Hold fire did not block an attack')
+            if squad.call('Order', who, 7) != 1:
+                raise RuntimeError('Release refused')
+            shield = f'''let rCall := CompileScript "Squad/Spare.txt"
+let rTarget := {the(prey)}
+Call rCall rTarget'''
+            squad.game.run(shield + ' 1', 'ref rCall\nref rTarget')
+            if not squad.of(prey, 'GetIsGhost') or squad.call('Order', who, 5, the(prey)):
+                raise RuntimeError('Protection did not block an attack')
+            squad.game.run(shield + ' 0', 'ref rCall\nref rTarget')
+            if squad.of(prey, 'GetIsGhost') or squad.call('Order', who, 5, the(prey)) != 1:
                 raise RuntimeError('Attack order refused')
             tried += 1
             good += squad.game.until(lambda: squad.of(prey, 'GetDead') > 0, ATTACK_LASTS)
+            for index, member in enumerate(squad.men):
+                if index != shooter and squad.of(member, 'GetCombatDisabled') != 1:
+                    raise RuntimeError('An uncommanded soldier was released')
         finally:
             squad.game.run(f'let rPrey := {the(prey)}\nrPrey.Disable\nrPrey.MarkForDelete', 'ref rPrey')
+    if squad.call('Order', order=7) != len(CREW):
+        raise RuntimeError('Could not release fire after the attack')
     return good, tried
 
 
@@ -167,12 +239,15 @@ def told(rows):
     return '\n'.join(lines)
 
 
-def trial(game, each, end, batch=0, mod='HighWater.esp'):
+def trial(game, each, end, batch=0, mod='HighWater.esp', cycles=0):
     if batch < 0 or each < 1:
         raise ValueError('Choose a nonnegative first batch and at least one of each order')
     rows = []
     chance = random.Random(1307)
     squad = Squad(game, mod)
+    drills(squad, cycles)
+    good, tried = attacks(squad, each, end, batch)
+    print(f'sent at an animal: {good} of {tried}', flush=True)
     # Advance to this batch's own seeded destinations. No previous logs needed.
     first = batch * len(ORDERS)
     for _ in range(first):
@@ -183,16 +258,21 @@ def trial(game, each, end, batch=0, mod='HighWater.esp'):
         fresh = one_round(squad, number, chance)
         rows.extend(fresh)
         print(number, [(r['man'], r['order'], obeyed(r)) for r in fresh], flush=True)
+        for row in fresh:
+            if not obeyed(row):
+                print('miss', row, flush=True)
     print(told(rows), flush=True)
-    good, tried = attacks(squad, each, end)
-    print(f'sent at an animal: {good} of {tried}', flush=True)
-    if len(rows) != each * len(ORDERS) * len(CREW) or good != each or not all(map(obeyed, rows)):
+    arrived = regroup(squad)
+    if len(rows) != each * len(ORDERS) * len(CREW) or good != each or not arrived or not all(map(obeyed, rows)):
         raise RuntimeError('Squad trial incomplete or diverged')
 
 
-def private_trial(mod, batch):
+def private_trial(mod, batch, each):
     """Use only the active host's private wire. Never start, stop or record a game."""
     import wire
+
+    if batch < 0 or not 1 <= each <= 3 or batch + each > 20:
+        raise ValueError('Choose one to three consecutive batches in the twenty-batch sweep')
 
     class PrivateGame:
         state = staticmethod(wire.state)
@@ -232,7 +312,7 @@ SetFunctionValue (IsReference rNew)''', 'ref rNew')
                       and game.state().get('loading') == '0', 30):
         raise RuntimeError('Trial deck did not load')
     time.sleep(1)
-    trial(game, 1, time.time() + 270, batch, mod)
+    trial(game, each, time.time() + 300 * each, batch, mod, cycles=20 if batch == 0 else 1)
 
 
 def main(each=20, minutes=18, batch=0):

@@ -14,9 +14,10 @@ begin function { rWho }
         rWho.SetCombatDisabled 0
         rWho.AuxVarErase "_FCSqCombat"
     endif
-    let iOld := rWho.AuxVarGetFlt "_FCSqSneak"
-    rWho.SetForceSneak iOld
     let iOld := rWho.AuxVarGetFlt "_FCSqTeam"
     rWho.SetPlayerTeammate iOld
     rWho.EvaluatePackage
+    ; Changing teammate status and reevaluating AI may both set stance.
+    let iOld := rWho.AuxVarGetFlt "_FCSqSneak"
+    rWho.SetForceSneak iOld
 end

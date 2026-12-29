@@ -18,6 +18,10 @@ begin function { rWho }
     if (player.AuxVarGetFlt "_FCSqPause") == 0
         let rCall := CompileScript "Squad/Release.txt"
         Call rCall rWho
+        if rWho.AuxVarGetFlt "_FCSqSneak"
+            let rCall := CompileScript "Squad/RestoreStance.txt"
+            CallAfterFrames 3 rCall 0 rWho
+        endif
     endif
     let rPost := rWho.AuxVarGetRef "_FCSqPost"
     if eval IsReference rPost

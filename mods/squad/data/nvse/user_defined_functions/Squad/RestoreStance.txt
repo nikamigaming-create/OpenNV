@@ -1,0 +1,13 @@
+; Removing a package can clear forced sneak one frame later. Hand it back
+; after that transition, only if the actor has not since been enlisted again.
+ref rWho
+ref rSlot
+begin function { rWho }
+    if eval !(IsReference rWho)
+        return
+    endif
+    let rSlot := CompileScript "Squad/Slot.txt"
+    if eval !(Call rSlot rWho) && !(rWho.GetDead) && !(rWho.GetDisabled)
+        rWho.SetForceSneak 1
+    endif
+end
