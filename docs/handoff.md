@@ -33,6 +33,9 @@ Details of each line of work lie in `local/handoff/`, one file each, on the owne
 - **Clean up.** Pictures, films, logs, exports and saves that *your own test* made in *its own test folder* go once they were looked at. Never anything in `Documents/My Games`
   or a Mod Organizer profile, and no worktree or branch you did not make. Less than 1 GB of scratch. Finished things go to `outputs/`, newest version only, then
   renew the gallery as `local/handoff/README.md` says.
+- **Films and showcase pictures are always ray traced.** The owner's rule. New Vegas runs in the simulated headset with TTWVR's ray tracing on, and the right eye is the picture;
+  how is in `local/handoff/README.md`, *Filming*. With real sound. Test pictures of the flat game stay plain, because they have to show what a player on a monitor sees; never
+  call those ray traced, and never call a ray-traced film the flat game. What cannot run beside TTWVR yet gets no showcase film until it can: write that into the log.
 - **Code reads like a book.** Clear names, one statement to a line, no crammed lines, nothing built for later, no caches without a measurement. Every change has a check that fails without it.
 
 ## What to do, in this order
