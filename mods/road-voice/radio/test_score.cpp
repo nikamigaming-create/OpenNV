@@ -59,7 +59,7 @@ struct FakeClock {
 struct Voice {
     XAUDIO2_VOICE_STATE state{};
     const std::int16_t* pcm = nullptr;
-    unsigned frames = 0, starts = 0, destroys = 0, failure = 0;
+    unsigned frames = 0, starts = 0, stops = 0, destroys = 0, failure = 0;
     float level = 0;
     HRESULT SetVolume(float value) {
         level = value;
@@ -78,7 +78,10 @@ struct Voice {
         return failure == 4 ? E_FAIL : S_OK;
     }
     void GetState(XAUDIO2_VOICE_STATE* value) const { *value = state; }
-    void Stop() {}
+    HRESULT Stop() {
+        ++stops;
+        return failure == 5 ? E_FAIL : S_OK;
+    }
     void DestroyVoice() {
         if (pcm) assert(pcm[0] == 0);
         ++destroys;
@@ -171,6 +174,34 @@ void playbackTests() {
     assert(!score.active() && voice.destroys == 4 && score.played() == 3600);
 }
 
+void pauseTests() {
+    Device device;
+    TestScore score;
+    auto& voice = device.voice;
+    const auto before = Fixture::opens;
+    assert(score.play(&device, "", 0, 24, .5f) == 1);
+    voice.state.SamplesPlayed = 964799;
+    FakeClock::time += 20100;
+    assert(score.tick(.5f, true) == 1 && score.played() == 964799 && voice.stops == 1);
+    FakeClock::time += 90000;
+    assert(score.tick(.5f, true) == 1 && voice.stops == 1 && voice.starts == 1);
+    assert(score.tick(.5f) == 1 && voice.starts == 2 && score.played() == 964799);
+    voice.state.SamplesPlayed = 964800;
+    assert(score.tick(.5f) == 1 && score.played() == 964800);
+    assert(Fixture::opens == before + 1 && !voice.destroys && voice.starts == 2);
+    assert(score.tick(.5f, true) == 1);
+    score.stop();
+    assert(score.tick(.5f) == 0 && !score.active() && voice.starts == 2);
+    assert(score.play(&device, "", 0, 24, .5f) == 1);
+    voice.failure = 5;
+    assert(score.tick(.5f, true) == -4 && !score.active());
+    assert(score.play(&device, "", 1, 2, .5f) == 1);
+    voice.failure = 0;
+    assert(score.tick(.5f, true) == 1);
+    voice.failure = 4;
+    assert(score.tick(.5f) == -4 && !score.active());
+}
+
 void failureTests() {
     Device device;
     TestScore score;
@@ -206,5 +237,6 @@ void failureTests() {
 int main() {
     formatTests();
     playbackTests();
+    pauseTests();
     failureTests();
 }

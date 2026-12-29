@@ -109,9 +109,9 @@ class Player {
     Voice* source = nullptr;
     std::unique_ptr<std::int16_t[]> pcm;
     unsigned first = 0, count = 0;
-    ULONGLONG observed = 0, deadline = 0, release = 0;
+    ULONGLONG observed = 0, deadline = 0, release = 0, pauseStart = 0;
     float volume = 0, initial = 0;
-    bool latched = false, stopping = false;
+    bool latched = false, stopping = false, paused = false;
     int result = 0;
 
     int close(int code) {
@@ -124,6 +124,7 @@ class Player {
         pcm.reset();
         if (stopping) latched = false;
         stopping = false;
+        paused = false;
         result = code;
         return code;
     }
@@ -190,14 +191,28 @@ public:
         }
     }
 
-    int tick(float requestedGain) {
+    // Stop/Start retains the queued PCM and sample cursor. Menu time must
+    // not count against the voice deadline, even across a long pause.
+    int tick(float requestedGain, bool hold = false) {
         if (!source) return 0;
+        const ULONGLONG now = Timer::now();
+        if (paused && stopping) return close(0);
+        if (hold && !paused && !stopping) {
+            if (FAILED(source->Stop())) return close(-4);
+            paused = true;
+            pauseStart = now;
+        } else if (!hold && paused) {
+            if (FAILED(source->Start())) return close(-4);
+            deadline += now - pauseStart;
+            paused = false;
+        }
         XAUDIO2_VOICE_STATE state{};
         source->GetState(&state);
         observed = state.SamplesPlayed;
         if (!state.BuffersQueued) return close(observed == count ? 0 : -5);
-        const ULONGLONG now = Timer::now();
-        if (now > deadline || observed > count) return close(-5);
+        if (observed > count) return close(-5);
+        if (paused) return 1;
+        if (now > deadline) return close(-5);
         float next = gain(requestedGain);
         if (stopping) {
             const auto elapsed = now - release;

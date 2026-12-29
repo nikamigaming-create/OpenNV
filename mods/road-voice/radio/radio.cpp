@@ -23,6 +23,8 @@ Scripts* scripts = nullptr;
 Script *world, *say, *fx, *loop, *pitch, *voice, *clear;
 Script *masterVolume, *voiceVolume, *effectsVolume;
 Script *scoreCue, *scoreVoice, *scoreLevel, *dialogue, *titleMenu, *titleCue;
+Script *scoreFrames, *scoreMenu;
+bool clearFrames = false;
 std::string directory, gameSpeech;
 bool ready = false, reset = false, loopRequested = false;
 bool privateRun = false, muted = false;
@@ -190,6 +192,11 @@ struct ScoreChannel {
     ULONGLONG previous = 0;
     float duck = 1.f;
 
+    bool opening() const { return held == 1 && track.active(); }
+    int openingFrames() const {
+        return opening() && track.played() <= track.frames() ? int(track.played()) : 0;
+    }
+
     void halt() {
         const bool playing = track.active();
         track.stop(true);
@@ -201,7 +208,8 @@ struct ScoreChannel {
     // A consumed request never waits on playback. Publish only transitions.
     // Duplicate requests stay latched even after a natural end or missing file.
     template<class Start, class Publish>
-    void update(double request, float gain, bool speaking, ULONGLONG now, Start start, Publish publish) {
+    void update(double request, float gain, bool speaking, ULONGLONG now, Start start, Publish publish,
+                bool menu = false) {
         if (request == -2 || (request == -1 && !track.active())) {
             halt();
             publish(0);
@@ -231,7 +239,7 @@ struct ScoreChannel {
             publish(state > 0 ? held : state);
             return;
         }
-        const int state = track.tick(gain);
+        const int state = track.tick(gain, menu && held == 1);
         if (state != 1) {
             report(state < 0 ? "score-failed" : fading ? "score-stop" : "score-finish",
                    titles[held], track.played(), state);
@@ -269,7 +277,13 @@ void bindScore() {
     // cue, zero for idle, or a negative playback error. Stop to replay a cue.
     // Level is a live linear fader independent of the game's music setting.
     scoreCue = consume("*FCScoreCue");
-    scoreVoice = scripts->compile("int state\nbegin function {state}\nplayer.AuxVarSetFlt \"*FCScoreVoice\" state\nend");
+    // Clear the previous cursor on every transition. One 24 s slice is only
+    // 1,152,000 frames, exact in both the integer call ABI and an NVSE float.
+    scoreVoice = scripts->compile("int state\nbegin function {state}\nplayer.AuxVarSetFlt \"*FCScoreVoice\" state\n"
+                                  "player.AuxVarSetFlt \"*FCScoreFrames\" 0\nend");
+    scoreFrames = scripts->compile("int frames\nbegin function {frames}\n"
+                                   "player.AuxVarSetFlt \"*FCScoreFrames\" frames\nend");
+    scoreMenu = scripts->expression("MenuMode");
     scoreLevel = scripts->compile("begin function {}\nif player.AuxVarSize \"*FCScoreLevel\" == 0\n"
                                   "SetFunctionValue 0.35\nelse\n"
                                   "SetFunctionValue (player.AuxVarGetFlt \"*FCScoreLevel\")\nendif\nend");
@@ -291,7 +305,7 @@ void init() {
     clear = scripts->compile("begin function {}\nplayer.AuxVarSetFlt \"*FCWrenVoice\" 0\n"
                              "player.AuxVarSetFlt \"*FCWrenSay\" 0\nplayer.AuxVarSetFlt \"*FCDeskFX\" 0\n"
                              "player.AuxVarSetFlt \"*FCRoadLoop\" 0\nplayer.AuxVarSetFlt \"*FCScoreCue\" 0\n"
-                             "player.AuxVarSetFlt \"*FCScoreVoice\" 0\nend");
+                             "player.AuxVarSetFlt \"*FCScoreVoice\" 0\nplayer.AuxVarSetFlt \"*FCScoreFrames\" 0\nend");
     ready = world && say && fx && loop && pitch && voice && clear;
     masterVolume = scripts->expression("GetNumericINISetting \"fDefaultMasterVolume:Audio\"");
     voiceVolume = scripts->expression("GetNumericINISetting \"fDefaultVoiceVolume:Audio\"");
@@ -314,9 +328,17 @@ double scoreRequest(bool inWorld) {
     return number(titleCue) == 1. ? 5. : 0.;
 }
 
+void publishFrames(int frames) {
+    Element out{};
+    if (scoreFrames) scripts->call(scoreFrames, nullptr, nullptr, &out, 1, frames);
+}
+
 void scoreTick(bool inWorld) {
     if (!scoreCue || !scoreVoice || !scoreLevel || !dialogue) return;
-    const double request = scoreRequest(inWorld);
+    // 1013 is also the in-game pause menu. Keep the cab on its own voice
+    // and never treat a pause as a private request for the title motif.
+    const bool hold = music.opening() && (!inWorld || number(scoreMenu) != 0);
+    const double request = hold && !inWorld ? 0. : scoreRequest(inWorld);
     if (!request && !music.track.active()) return;
     const float gain = level(scoreLevel, 0.);
     const bool speaking = radio.source || number(dialogue) != 0;
@@ -327,7 +349,8 @@ void scoreTick(bool inWorld) {
         [](int state) {
             Element out{};
             scripts->call(scoreVoice, nullptr, nullptr, &out, 1, state);
-        });
+        }, hold);
+    if (music.opening()) publishFrames(music.openingFrames());
 }
 
 void tick() {
@@ -344,7 +367,12 @@ void tick() {
         Element out{};
         scripts->call(clear, nullptr, nullptr, &out, 0);
         reset = false;
+        clearFrames = false;
         return;
+    }
+    if (clearFrames) {
+        publishFrames(0);
+        clearFrames = false;
     }
     const double line = number(say);
     if (line != 0) {
@@ -386,7 +414,7 @@ void __cdecl heard(Message* message) {
         case DeferredInit: init(); break;
         case MainLoop: if (ready) tick(); break;
         case PreLoadGame: case ExitMenu: halt(); reset = true; break;
-        case NewGame: halt(); reset = false; break;
+        case NewGame: halt(); reset = false; clearFrames = true; break;
         case ExitGame: case ExitGameConsole:
             halt();
             if (trace) std::fclose(trace);

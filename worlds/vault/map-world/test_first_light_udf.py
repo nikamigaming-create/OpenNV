@@ -166,16 +166,25 @@ class Highway:
 
 
 class FirstLight(unittest.TestCase):
-    def start(self, hour=7.5):
+    def enter(self, hour=7.5):
         road = Highway(hour)
         self.assertEqual(road.tick(action=1), 1)
         self.assertEqual(road.moves, [CAB])
         self.assertEqual(road.hour, 20.5)
         self.assertEqual(road.tick(), 1)
-        self.assertEqual(road.cues, [1])
+        self.assertFalse(road.cues)
         self.assertEqual(road.aux['*FCRoadLoop'], 1)
         self.assertEqual(road.fps, 1)
         self.assertEqual(road.angle, {'Z': 0, 'X': 8})
+        return road
+
+    def start(self, hour=7.5):
+        road = self.enter(hour)
+        for _ in range(20):
+            self.assertEqual(road.tick(.1), 1)
+        self.assertEqual(road.cues, [1])
+        self.assertEqual(road.aux['*FCFirstSync'], 1)
+        self.assertEqual(road.aux['*FCFirstTime'], 0)
         return road
 
     def returned(self, road, hour=7.5):
@@ -189,6 +198,7 @@ class FirstLight(unittest.TestCase):
         self.assertEqual(road.lit, set())
         self.assertEqual(road.scale, dict.fromkeys(LIGHTS, 1))
         for key in ('*FCFirst', '_FCFirstCab', '_FCFirstHour', '*FCFirstTime', '*FCFirstDown',
+                    '*FCFirstWarm', '*FCFirstSync', '*FCFirstStill', '*FCFirstLast', '*FCFirstAge',
                     '*FCRoadCount', '*FCRoadPieces'):
             self.assertNotIn(key, road.aux)
         self.assertEqual(road.tick(action=2), 0)
@@ -224,6 +234,13 @@ class FirstLight(unittest.TestCase):
         road.menu = 0
         road.tick()
         road.tick(action=1)
+        road.tick(1.5)
+        self.assertAlmostEqual(road.aux['*FCFirstWarm'], .1)
+        self.assertNotEqual(road.y, road.start)
+        for _ in range(18):
+            road.tick(.1)
+        self.assertFalse(road.cues)
+        road.tick(.1)
         road.tick(3)
         road.menu = 1013
         road.tick(30, use=True)
@@ -234,9 +251,11 @@ class FirstLight(unittest.TestCase):
 
     def test_fresh_press_after_two_seconds_fades_just_the_opening(self):
         for key in ('use', 'pad'):
-            road = self.start()
+            road = self.enter()
+            for _ in range(20):
+                road.tick(.1, **{key: True})
             road.aux.update({'*FCScoreCue': 0, '*FCScoreVoice': 1})
-            road.tick(1.98, **{key: True})
+            road.aux['*FCScoreFrames'] = 2400
             road.tick(0.05, **{key: True})
             self.assertEqual(road.moves, [CAB])
             road.tick(0.03)
@@ -244,6 +263,15 @@ class FirstLight(unittest.TestCase):
             self.assertEqual(road.cues, [1, -1])
             self.assertEqual(len(road.messages), 1)
             self.returned(road)
+
+    def test_skip_on_the_first_eligible_frame_never_posts_a_cue(self):
+        road = self.enter()
+        for _ in range(19):
+            road.tick(.1)
+        self.assertEqual(road.tick(.1, use=True), 0)
+        self.assertFalse(road.cues)
+        self.assertFalse(road.messages)
+        self.returned(road)
 
     def test_unavailable_audio_cannot_delay_impact_or_the_stand(self):
         road = self.start()
@@ -282,8 +310,11 @@ class FirstLight(unittest.TestCase):
                 events = []
                 previous = (False, True)
                 for frame in range(1, 25 * fps):
-                    if frame == 24 * fps:
+                    if frame < 24 * fps:
+                        road.aux['*FCScoreFrames'] = frame * 48000 // fps
+                    else:
                         road.aux['*FCScoreVoice'] = 0
+                        road.aux['*FCScoreFrames'] = 0
                     playing = road.tick(1 / fps)
                     current = (FLASH in road.lit, bool(road.aux['*FCRoadLoop']))
                     if current != previous:
@@ -297,6 +328,81 @@ class FirstLight(unittest.TestCase):
                 self.assertEqual(road.cues, [1])
                 self.assertEqual(len(road.messages), 1)
                 self.returned(road)
+
+    def test_first_played_sample_at_the_impact_and_no_prediction(self):
+        road = self.start()
+        road.aux.update({'*FCScoreCue': 0, '*FCScoreVoice': 1})
+        # The game clock runs fast. A frame also stalls just before impact.
+        for frames in (6000, 532800, 900000, 964799):
+            road.aux['*FCScoreFrames'] = frames
+            road.tick(6)
+            self.assertEqual(road.aux['*FCFirstSync'], 2)
+            self.assertAlmostEqual(road.aux['*FCFirstTime'], frames / 48000)
+            self.assertFalse(road.lit)
+        road.tick(1.5)
+        self.assertFalse(road.lit)
+        self.assertEqual(road.aux['*FCFirstLast'], 964799)
+        road.menu = 1013
+        road.tick(90)
+        road.menu = 0
+        road.aux['*FCScoreFrames'] = 964800
+        road.tick(1 / 60)
+        self.assertEqual(road.lit, set(LIGHTS))
+        self.assertAlmostEqual(road.aux['*FCFirstTime'], 20.1)
+        self.assertEqual(road.scale[CROWN], .2)
+        road.aux['*FCScoreFrames'] = 1056000
+        road.tick(1 / 60)
+        self.assertEqual(road.aux['*FCRoadLoop'], 0)
+        self.assertNotIn(FLASH, road.lit)
+        self.assertEqual(road.cues, [1])
+
+    def test_unconsumed_request_does_not_reuse_the_previous_cursor(self):
+        road = self.start()
+        road.aux.update({'*FCScoreVoice': 1, '*FCScoreFrames': 1000000})
+        road.tick(.05)
+        self.assertFalse(road.lit)
+        self.assertEqual(road.aux['*FCFirstSync'], 1)
+        road.aux.update({'*FCScoreCue': 0, '*FCScoreFrames': 1200})
+        road.tick(.05)
+        self.assertEqual(road.aux['*FCFirstSync'], 2)
+        self.assertAlmostEqual(road.aux['*FCFirstTime'], .025)
+
+    def test_absent_failed_stalled_or_invalid_clock_falls_back_once(self):
+        for failure in ('absent', 'error', 'stopped', 'reversed', 'past_end'):
+            with self.subTest(failure=failure):
+                road = self.start()
+                if failure != 'absent':
+                    road.aux.update({'*FCScoreCue': 0, '*FCScoreVoice': 1, '*FCScoreFrames': 48000})
+                    road.tick(.02)
+                    self.assertEqual(road.aux['*FCFirstSync'], 2)
+                if failure == 'error':
+                    road.aux['*FCScoreVoice'] = -5
+                elif failure == 'reversed':
+                    road.aux['*FCScoreFrames'] = 47999
+                elif failure == 'past_end':
+                    road.aux['*FCScoreFrames'] = 1152001
+                for _ in range(6):
+                    road.tick(.1)
+                self.assertEqual(road.aux['*FCFirstSync'], 3)
+                prior = road.aux['*FCFirstTime']
+                road.aux['*FCScoreFrames'] = 1100000
+                road.tick(.1)
+                self.assertAlmostEqual(road.aux['*FCFirstTime'], prior + .1)
+                self.assertFalse(road.lit)
+                self.assertEqual(road.tick(24.1), 0)
+                self.assertEqual(road.cues.count(1), 1)
+                self.returned(road)
+
+    def test_badly_slow_but_increasing_cursor_cannot_prevent_completion(self):
+        road = self.start()
+        road.aux.update({'*FCScoreCue': 0, '*FCScoreVoice': 1})
+        for frame in range(1, 303):
+            road.aux['*FCScoreFrames'] = frame
+            if not road.tick(.1):
+                break
+        self.assertFalse(road.lit)
+        self.assertEqual(road.cues, [1, -1])
+        self.returned(road)
 
     def test_interrupted_load_recovers_the_original_hour_and_moved_road(self):
         road = self.start(hour=0)

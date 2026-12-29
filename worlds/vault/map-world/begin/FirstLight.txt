@@ -9,8 +9,16 @@ int iDown
 int iSkip
 int iPiece
 int iCount
+int iSync
+int iFrames
+int iLast
+int iVoice
 float fTime
 float fStep
+float fGuard
+float fWarm
+float fStill
+float fAge
 float fBeat
 float fScale
 float fLook
@@ -95,7 +103,11 @@ begin function {iAction}
             player.AuxVarSetFlt "*FCRoadWheel" 0
             player.AuxVarSetFlt "*FCRoadGone" 0
             player.AuxVarSetFlt "*FCRoadLoop" 1
-            player.AuxVarSetFlt "*FCScoreCue" 1
+            player.AuxVarSetFlt "*FCFirstSync" 0
+            player.AuxVarSetFlt "*FCFirstWarm" 0
+            player.AuxVarSetFlt "*FCFirstLast" 0
+            player.AuxVarSetFlt "*FCFirstStill" 0
+            player.AuxVarSetFlt "*FCFirstAge" 0
             player.AuxVarSetFlt "*FCFirstTime" 0
             player.AuxVarSetFlt "*FCFirstDown" 1
             player.AuxVarSetFlt "*FCFirst" 2
@@ -109,19 +121,82 @@ begin function {iAction}
     endif
     if iSkip == 0
         let fStep := GetSecondsPassed
+        if fStep < 0
+            let fStep := 0
+        endif
+        ; Count at most a tenth per rendered game tick for the startup and
+        ; watchdog. A long projection hitch cannot stand in for warm frames.
+        let fGuard := fStep
+        if fGuard > 0.1
+            let fGuard := 0.1
+        endif
         let fTime := player.AuxVarGetFlt "*FCFirstTime"
-        if fStep > 0
-            let fTime += fStep
+        let fWarm := player.AuxVarGetFlt "*FCFirstWarm"
+        let iSync := player.AuxVarGetFlt "*FCFirstSync"
+        if iSync == 0
+            let fWarm += fGuard
+            player.AuxVarSetFlt "*FCFirstWarm" fWarm
         endif
         ; A key still held from New is not a request to skip the drive.
         let iDown := (IsControlPressed 5) || (IsButtonPressed 4096)
-        if fTime >= 2 && iDown && player.AuxVarGetFlt "*FCFirstDown" == 0
+        if fWarm >= 2 && iDown && player.AuxVarGetFlt "*FCFirstDown" == 0
             let iSkip := 1
         endif
-        if iSkip == 0 && fTime >= 2 && fTime < 4.5 && player.AuxVarGetFlt "*FCFirstTime" < 2
-            MessageExAlt 2.5 "Activate to skip"
-        endif
         player.AuxVarSetFlt "*FCFirstDown" iDown
+        if iSkip == 0 && iSync == 0 && fWarm >= 2
+            ; The road is already moving. Request the score once, after
+            ; the windshield has actually had two seconds to settle.
+            MessageExAlt 2.5 "Activate to skip"
+            player.AuxVarSetFlt "*FCScoreCue" 1
+            let iSync := 1
+        elseif iSkip == 0 && iSync > 0
+            let fAge := (player.AuxVarGetFlt "*FCFirstAge") + fGuard
+            player.AuxVarSetFlt "*FCFirstAge" fAge
+            if fAge >= 30
+                let iSkip := 1
+            elseif iSync == 3
+                let fTime += fStep
+            else
+                ; 1 awaits a fresh cursor. 2 follows played stereo frames,
+                ; including jumps after a hitch. Never predict a sample.
+                let iVoice := player.AuxVarGetFlt "*FCScoreVoice"
+                let iFrames := player.AuxVarGetFlt "*FCScoreFrames"
+                let iLast := player.AuxVarGetFlt "*FCFirstLast"
+                if iVoice == 1 && player.AuxVarGetFlt "*FCScoreCue" == 0 && iFrames > iLast && iFrames <= 1152000
+                    let iSync := 2
+                    let fTime := iFrames / 48000.0
+                    player.AuxVarSetFlt "*FCFirstLast" iFrames
+                    player.AuxVarSetFlt "*FCFirstStill" 0
+                else
+                    let fStill := player.AuxVarGetFlt "*FCFirstStill"
+                    if iVoice == 1
+                        let fStill += fGuard
+                    else
+                        let fStill += fStep
+                    endif
+                    player.AuxVarSetFlt "*FCFirstStill" fStill
+                    if iVoice < 0 || fStill >= 0.5 || (iSync == 2 && iVoice != 1) || iFrames < iLast || iFrames > 1152000
+                        ; No plugin, failed/stalled output, or natural end.
+                        ; Continue on game time and never rewind a later cue.
+                        if iSync == 1
+                            let fTime := fStill
+                        else
+                            let fTime += fStep
+                        endif
+                        let iSync := 3
+                        if player.AuxVarGetFlt "*FCScoreCue" == 1
+                            player.AuxVarErase "*FCScoreCue"
+                        endif
+                        if iVoice == 1 && player.AuxVarGetFlt "*FCScoreCue" == 0
+                            player.AuxVarSetFlt "*FCScoreCue" (0 - 1)
+                        endif
+                    else
+                        let iFrames := iLast
+                    endif
+                endif
+            endif
+        endif
+        player.AuxVarSetFlt "*FCFirstSync" iSync
         player.AuxVarSetFlt "*FCFirstTime" fTime
     endif
     if iSkip == 0 && fTime < 24.08
@@ -131,6 +206,9 @@ begin function {iAction}
             let fLook := 8 * (1 - fTime / 3) * (1 - fTime / 3)
         endif
         let fBeat := fTime - 20.1
+        if iSync == 2
+            let fBeat := (iFrames - 964800) / 48000.0
+        endif
         let fPush := 0.54 + 0.011 * fTime
         if fBeat >= 0
             let fPush := 0 - 1
@@ -250,6 +328,11 @@ begin function {iAction}
     player.AuxVarErase "_FCFirstHour"
     player.AuxVarErase "_FCFirstCab"
     player.AuxVarErase "*FCFirstTime"
+    player.AuxVarErase "*FCFirstWarm"
+    player.AuxVarErase "*FCFirstSync"
+    player.AuxVarErase "*FCFirstLast"
+    player.AuxVarErase "*FCFirstStill"
+    player.AuxVarErase "*FCFirstAge"
     player.AuxVarErase "*FCFirstDown"
     player.AuxVarErase "*FCFirst"
     player.AuxVarSetFlt "*FCFirstStand" 1

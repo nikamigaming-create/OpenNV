@@ -13,19 +13,20 @@ struct Script {
 
 namespace {
 struct StubTrack {
-    bool running = false, stopping = false;
+    bool running = false, stopping = false, paused = false;
     int result = 1;
     float volume = 0;
-    unsigned starts = 0, first = 0, last = 0;
+    unsigned starts = 0, first = 0, last = 0, cursor = 0;
     unsigned frames() const { return (last - first) * 48000; }
-    unsigned played() const { return frames(); }
+    unsigned played() const { return cursor; }
     bool active() const { return running; }
     void stop(bool immediate = false) {
         stopping = !immediate && running;
         if (immediate) running = false;
     }
-    int tick(float value) {
+    int tick(float value, bool menu) {
         assert(running);
+        paused = menu;
         volume = value;
         running = result == 1;
         return result;
@@ -38,7 +39,7 @@ struct Fixture {
     int current = 0, updates = 0, startResult = 1;
     ULONGLONG clock = 1000;
 
-    void send(double request, bool speaking = false, unsigned elapsed = 16) {
+    void send(double request, bool speaking = false, unsigned elapsed = 16, bool menu = false) {
         clock += elapsed;
         channel.update(request, .8f, speaking, clock,
             [&](StubTrack& source, unsigned first, unsigned last, float gain) {
@@ -49,13 +50,15 @@ struct Fixture {
                 source.volume = gain;
                 source.running = startResult == 1;
                 source.stopping = false;
+                source.paused = false;
+                source.cursor = 0;
                 source.result = 1;
                 return startResult;
             },
             [&](int state) {
                 current = state;
                 ++updates;
-            });
+            }, menu);
     }
 };
 
@@ -93,6 +96,28 @@ void cutsAndReplay() {
     assert(!f.current && !f.track.running && !f.channel.held);
 }
 
+void openingClock() {
+    Fixture f;
+    f.send(1);
+    assert(f.channel.opening() && !f.channel.openingFrames());
+    f.track.cursor = 964800;
+    f.send(0, false, 20500);
+    assert(f.channel.openingFrames() == 964800 && !f.track.paused);
+    f.send(0, false, 10000, true);
+    assert(f.track.paused && f.channel.openingFrames() == 964800);
+    f.send(0);
+    assert(!f.track.paused && f.track.starts == 1 && f.channel.openingFrames() == 964800);
+    f.track.result = 0;
+    f.send(0);
+    assert(!f.channel.opening() && !f.channel.openingFrames());
+    f.send(1);
+    assert(!f.channel.opening() && f.track.starts == 1);
+    f.send(2);
+    f.track.cursor = 192000;
+    f.send(0, false, 16, true);
+    assert(!f.track.paused && !f.channel.openingFrames());
+}
+
 void speechAndFailures() {
     Fixture f;
     f.send(1);
@@ -127,7 +152,7 @@ void speechAndFailures() {
 }
 
 std::deque<Script> compiled;
-int published = 0;
+int published = 0, cursor = 0;
 
 Script* __cdecl fakeCompile(const char* code) {
     compiled.push_back({code});
@@ -135,11 +160,11 @@ Script* __cdecl fakeCompile(const char* code) {
 }
 
 bool __cdecl fakeCall(Script* fn, Form*, Form*, Element* out, uint8_t count, ...) {
-    if (fn == scoreVoice) {
+    if (fn == scoreVoice || fn == scoreFrames) {
         assert(count == 1);
         va_list args;
         va_start(args, count);
-        published = va_arg(args, int);
+        (fn == scoreVoice ? published : cursor) = va_arg(args, int);
         va_end(args);
     } else {
         assert(count == 0);
@@ -158,6 +183,12 @@ void bridge() {
     bindScore();
     assert(scoreCue->code.find("AuxVarSetFlt \"*FCScoreCue\" 0") != std::string::npos);
     assert(scoreVoice->code.find("AuxVarSetFlt \"*FCScoreVoice\" state") != std::string::npos);
+    assert(scoreVoice->code.find("AuxVarSetFlt \"*FCScoreFrames\" 0") != std::string::npos);
+    assert(scoreFrames->code.find("int frames\nbegin function {frames}") != std::string::npos);
+    assert(scoreFrames->code.find("AuxVarSetFlt \"*FCScoreFrames\" frames") != std::string::npos);
+    assert(scoreMenu->code == "MenuMode");
+    publishFrames(964800);
+    assert(cursor == 964800 && !published);
     assert(scoreLevel->code.find("AuxVarSize \"*FCScoreLevel\"") != std::string::npos);
     assert(scoreLevel->code.find("SetFunctionValue 0.35") != std::string::npos);
     assert(dialogue->code == "MenuMode 1009");
@@ -201,12 +232,18 @@ void bridge() {
         assert(!music.held && !music.track.active() && !device);
         assert(reset == (event != NewGame));
     }
+    assert(clearFrames);
+    world = fakeCompile("world");
+    world->value = 1;
+    tick();
+    assert(!clearFrames && !cursor);
     scripts = nullptr;
 }
 }
 
 int main() {
     cutsAndReplay();
+    openingClock();
     speechAndFailures();
     bridge();
 }
