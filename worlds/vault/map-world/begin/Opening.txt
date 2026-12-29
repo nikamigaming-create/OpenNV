@@ -1,0 +1,65 @@
+; New game at the miniature. The stage acknowledges actual playback
+; after dressing, then reports a normal ending (4) or player skip (5).
+; A lost stage or load from an interrupted opening recovers at the desk.
+int iState
+int iWait
+ref rCall
+ref rDesk
+begin function {}
+    if MenuMode || player.AuxVarGetFlt "_FCMapOpening" != 1
+        return
+    endif
+    let iState := player.AuxVarGetFlt "*FCMapState"
+    let iWait := (player.AuxVarGetFlt "*FCMapWait") + 1
+    player.AuxVarSetFlt "*FCMapWait" iWait
+    if iState == 1
+        if iWait == 1
+            let rCall := CompileScript "FCVault/LicenseGate.txt"
+            Call rCall
+            let rCall := CompileScript "FCVault/Hold.txt"
+            Call rCall
+            player.SetAngle Z 0
+            player.SetAngle X 15
+            ClearMessageQueue
+        endif
+        if iWait >= 20
+            player.AuxVarSetFlt "*FCMapState" 2
+            player.AuxVarSetFlt "*FCMapWait" 0
+            player.AuxVarSetStr "*FCPlay" "opening"
+        endif
+        return
+    endif
+    ; Clock reset by the plugin on advancing stage frames. A missing
+    ; controller never strands the application with controls disabled.
+    if (iState == 2 || iState == 3) && iWait < 150
+        return
+    endif
+    if iState != 4 && iState != 5
+        MessageExAlt 4 "Map projector offline. Report to driver licensing."
+    endif
+    player.AuxVarErase "*FCPlay"
+    player.AuxVarErase "*FCMapState"
+    player.AuxVarErase "*FCMapWait"
+    player.AuxVarErase "_FCMapOpening"
+    player.AuxVarSetFlt "*FCRoadLoop" 0
+    if player.AuxVarGetFlt "*FCScoreCue" == 6
+        player.AuxVarErase "*FCScoreCue"
+    endif
+    if player.AuxVarGetFlt "*FCScoreVoice" == 6
+        player.AuxVarSetFlt "*FCScoreCue" (0 - 1)
+    endif
+    DisablePlayerControls 1 1 1 0 0 0 1
+    if iState == 4
+        let rCall := CompileScript "FCVault/FirstLight.txt"
+        if eval rCall
+            player.AuxVarSetFlt "*FCTruckMatch" 1
+            if eval Call rCall 1
+                return
+            endif
+            player.AuxVarErase "*FCTruckMatch"
+        endif
+    endif
+    let rDesk := GetFormFromMod "OpenNV.esp" "000A62"
+    player.AuxVarSetFlt "*FCFirstStand" 1
+    player.MoveTo rDesk
+end

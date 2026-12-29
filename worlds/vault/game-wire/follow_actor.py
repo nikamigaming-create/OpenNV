@@ -162,6 +162,16 @@ class _Private:
             except (OSError, ValueError, RuntimeError):
                 self._owned()
                 self.sim(*NEUTRAL)
+            # A command ack precedes publication on the next rendered frame.
+            # Wait for our release without overwriting another input.
+            end = time.monotonic() + .55
+            while True:
+                _, xr = self._owned()
+                if all(xr['controls'].get(stick) == [0, 0] for stick in ('stickL', 'stickR')):
+                    break
+                if time.monotonic() >= end:
+                    raise RuntimeError('No observed neutral stick release')
+                time.sleep(.015)
 
 
 def bearing(start, goal):

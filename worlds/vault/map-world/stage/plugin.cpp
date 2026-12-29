@@ -3,6 +3,7 @@
 #include "doll.hpp"
 #include "play.hpp"
 #include "tale.hpp"
+#include "projector.hpp"
 #include <array>
 #include <memory>
 #include <unordered_map>
@@ -23,11 +24,46 @@ Ground ground;
 std::unique_ptr<War> war;
 std::unique_ptr<Play> play;
 bool ready = false, worn = false, playing = false;
+bool opening = false, armed = false, offered = false;
+Projector projector;
 
-struct Calls { Script *lamp, *sound, *music, *menu, *inWorld, *asked, *over, *stage, *sit, *look, *stand; } calls{};
+struct Calls { Script *lamp, *sound, *music, *menu, *inWorld, *asked, *over, *stage, *sit, *look, *stand, *intro, *introTick, *introEnd; } calls{};
 
 void compileCalls() {
     using script::compile;
+    calls.intro = compile("opening", R"(begin function {}
+if player.AuxVarGetFlt "*FCMapState" == 2 && player.AuxVarGetFlt "_FCMapOpening"
+    player.AuxVarSetFlt "*FCMapState" 3
+    player.AuxVarSetFlt "*FCScoreCue" 6
+    SetFunctionValue 1
+endif
+end)");
+    calls.introTick = compile("opening clock", R"(float fClock
+int iOffer
+begin function {fClock, iOffer}
+if player.AuxVarGetFlt "*FCMapState" != 3
+    SetFunctionValue -1
+    return
+endif
+player.AuxVarSetFlt "*FCMapWait" 0
+player.AuxVarSetFlt "*FCMapTime" fClock
+if iOffer
+    MessageExAlt 3 "Activate to skip"
+endif
+if fClock >= 81.5 && fClock < 114.9
+    player.AuxVarSetFlt "*FCRoadPitch" 1.08
+    player.AuxVarSetFlt "*FCRoadLoop" 1
+endif
+SetFunctionValue ((IsControlPressed 5) || (IsButtonPressed 4096))
+end)");
+    calls.introEnd = compile("opening end", R"(int iState
+begin function {iState}
+if player.AuxVarGetFlt "*FCMapState" == 3
+    player.AuxVarSetFlt "*FCMapState" iState
+    player.AuxVarSetFlt "*FCRoadLoop" 0
+    DisablePlayerControls 1 1 1 0 0 0 1
+endif
+end)");
     calls.menu = script::scripts->expression("MenuMode");
     calls.inWorld = compile("in the world", "begin function {}\nif MenuMode 1013 || MenuMode 1007\nreturn\nendif\nif eval player.GetParentCell\nSetFunctionValue 1\nendif\nend");
     calls.lamp = compile("lamp", "int number\nint on\nref rLamp\nbegin function {number, on}\nlet rLamp := BuildRef (GetModIndex \"OpenNV.esp\") number\nif on\nrLamp.Enable\nelse\nrLamp.Disable\nendif\nend");
@@ -317,10 +353,13 @@ public:
     }
 } room;
 
-void finish() {
+void finish(int result = 5) {
     if (!playing) return;
     playing = false;
     film.end(), room.set(false);
+    if (opening) script::number(calls.introEnd, result);
+    projector.close();
+    opening = false;
     script::number(calls.over, 0);
     log("The story is over after %.1f seconds. Side 1 has %d left, side 2 has %d.", play->time(), war->living(1), war->living(2));
     for (const auto& fault : play->faults) log("  %s", fault.c_str());
@@ -557,6 +596,8 @@ void begin(const std::string& name) {
     quietUntil = {};
     if (name.find_first_of("\\/:") != name.npos || !play->read(folder + "plays\\" + name + ".txt", *war)) { log("No story called %s.", name.c_str()); return; }
     cast = play->cast(), models = play->models(), dressed = false, playing = true, worst = 0;
+    opening = name == "opening";
+    armed = false, offered = false;
     script::number(calls.over, 1);
     log("%s: %u people.", name.c_str(), unsigned(cast.size()));
 }
@@ -566,13 +607,13 @@ void frame() {
     const double now = seconds();
     const float whole = float(now - last), passed = std::min(whole, .05f);
     last = now;
-    if (!script::number(calls.inWorld)) { lands.leave(), stand.leave(), film.forget(), playing = false; return; }
+    if (!script::number(calls.inWorld)) { lands.leave(), stand.leave(), film.forget(), projector.close(), playing = opening = false; return; }
     lands.watch(passed);
     Form* const ref = script::form(calls.stage, int(StageNumber));
     void* const model = ref ? scene::root(ref) : nullptr;
     if (model != stand.node()) lands.leave();
     stand.attach(model);
-    if (!stand.here()) { if (playing) film.forget(), playing = false; return; }
+    if (!stand.here()) { if (playing) film.forget(), projector.close(), playing = opening = false; return; }
     if (script::number(calls.menu)) return;
     lands.show(stand.node(), playing, passed);
     const std::string asked = script::text(calls.asked);
@@ -582,15 +623,29 @@ void frame() {
         if (!stand.dress(cast, models)) return;
         dressed = true, stand.show(*war, eye()), room.set(true);
         for (const auto& path : stand.wardrobe.missing) log("  missing: %s", path.c_str());
+        if (opening) {
+            // A manual play is still available without moving to the real cab.
+            opening = script::number(calls.intro) == 1;
+            if (opening && worn) projector.open();
+        }
         log("Everybody is dressed.");
         return;
     }
     worst = std::max(worst, double(whole));
     play->tick(passed, *war);
+    if (opening) {
+        const float at = float(play->time());
+        const bool offer = !offered && at >= 2;
+        offered = offered || offer;
+        const double down = script::number(calls.introTick, script::bits(at), int(offer));
+        if (down < 0 || (down > 0 && offered && armed)) { finish(); return; }
+        armed = down == 0;
+        if (play->hasView()) projector.show(play->view(), at, war->clouds.quake);
+    }
     hear();
     if (play->hasView()) film.show(play->view(), war->clouds.quake, passed);
     stand.show(*war, eye()), stand.show(play->scenery.things), room.show(play->scenery);
-    if (play->over()) log("Longest frame %.1f ms, our own share of the last one %.2f ms.", worst * 1000, (seconds() - now) * 1000), finish();
+    if (play->over()) log("Longest frame %.1f ms, our own share of the last one %.2f ms.", worst * 1000, (seconds() - now) * 1000), finish(play->faults.empty() ? 4 : 6);
 }
 
 void __cdecl heard(Message* message) {
@@ -602,7 +657,7 @@ void __cdecl heard(Message* message) {
         war = std::make_unique<War>(ground), play = std::make_unique<Play>(ground);
         log("%s %s", ready ? "Ready." : "Ground.bin or room.txt cannot be read.", worn ? "In a headset." : "Flat.");
         break;
-    case PreLoadGame: case ExitMenu: case ExitGame: case ExitGameConsole: lands.leave(), stand.leave(), film.forget(), playing = false; break;
+    case PreLoadGame: case ExitMenu: case ExitGame: case ExitGameConsole: lands.leave(), stand.leave(), film.forget(), projector.close(), playing = opening = false; break;
     case MainLoop: if (ready) frame(); break;
     default: break;
     }

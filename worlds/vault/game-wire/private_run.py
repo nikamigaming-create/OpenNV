@@ -23,7 +23,8 @@ def stage(root, target, hall, trial):
     game = root / 'game'
     game.mkdir()
     wrappers = set() if getattr(trial, 'RENDERER', False) else {'dsound.dll', 'd3d9.dll'}
-    native_sound = trial.__name__ == 'trip_wire' and os.environ.get('FC_TRIP_NATIVE_SOUND') == '1'
+    native_sound = trial.__name__ == 'opening_flat' or (
+        trial.__name__ == 'trip_wire' and os.environ.get('FC_TRIP_NATIVE_SOUND') == '1')
     if native_sound:
         wrappers.discard('dsound.dll')
     for name in slot.rootnames | wrappers:
@@ -122,7 +123,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip',
                                         'station', 'arcade_trip', 'license_wire', 'machine_wire', 'rt_trial',
-                                        'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire', 'clinic_wire', 'discharge_wire', 'bedside_wire', 'use_wire'])
+                                        'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire', 'clinic_wire', 'discharge_wire', 'bedside_wire', 'use_wire', 'opening_flat'])
     parser.add_argument('--trials', type=Path, default=LOCAL.parent / 'mods/high-water/trials')
     parser.add_argument('--target', choices=['new-vegas', 'ttw'], default='new-vegas')
     parser.add_argument('--hall', type=Path, default=LOCAL / 'map-world/hall')

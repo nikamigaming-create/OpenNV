@@ -30,6 +30,10 @@ def stage(target):
     if (target != worker / 'dispatch' or worker.parent != BASE / 'local'
             or not worker.name.startswith('private-wire-') or target.resolve() != target):
         raise ValueError('Expected an isolated worker')
+    return _write_new(target)
+
+
+def _write_new(target):
     target.mkdir()
     (target / SOUND).mkdir(parents=True)
     (target / PLUGIN.parent).mkdir(parents=True)

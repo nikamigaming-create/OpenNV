@@ -19,8 +19,9 @@ WISHES = (*renderer.WISHES, ('fDefaultMasterVolume', 0))
 TRACING = os.environ.get('FC_RAY', 'on') == 'on'
 ENV = {}
 PHASE = os.environ.get('FC_RT_PHASE', 'probe')
-ROAD = PHASE in ('voyage', 'incident', 'clinic')
-IGNITION = PHASE == 'ignition'
+CAPITAL = PHASE in ('capital', 'nursery')
+ROAD = CAPITAL or PHASE in ('voyage', 'incident', 'clinic')
+IGNITION = PHASE in ('ignition', 'highway', 'intro')
 DISCHARGE = PHASE == 'discharge'
 WAKE = PHASE == 'wake'
 COLD = ROAD or WAKE or DISCHARGE or PHASE in ('clinic_sound', 'reel', 'cold', 'lighting', 'coldstart', 'sound', 'sequence', 'measure', 'detail', 'slow')
@@ -81,6 +82,8 @@ def prepare(root):
     if WAKE:
         import bedside_wire
         mods['Local arrival observation'] = bedside_wire.prepare(root)['Local arrival observation']
+    if IGNITION and TRACING:
+        ENV['FC_STAGE_CAMERA'] = '1'
     if RECORD:
         from dispatch_stage import stage
         mods['Dispatch'] = stage(root / 'dispatch')
@@ -125,6 +128,10 @@ def snapshot(root):
 def report_worker(root):
     native = root / 'organizer/native/FalloutNV'
     print('XR progress', snapshot(root), flush=True)
+    stage = root / 'game/OpenNVStage.log'
+    if stage.is_file():
+        print('Map stage', [l for l in stage.read_text(errors='replace').splitlines()
+              if 'Users' not in l and ':\\' not in l][-10:], flush=True)
     for path in (root / 'game/SeatedControls.log', root / 'game/FCLicensePhoto.log', root / 'wire/dispatch.log'):
         if path.is_file():
             print(*path.read_text(errors='replace').splitlines()[-9:], sep='\n', flush=True)
@@ -140,6 +147,53 @@ def report_worker(root):
         print('Renderer messages', *matches[:5], *matches[5:][-5:], sep='\n', flush=True)
 
 
+def settled_title(root):
+    """Never queue a load while the first renderer handshake is blocked."""
+    end = time.monotonic() + 175
+    first = None
+    while time.monotonic() < end:
+        state = wire.state()
+        view = snapshot(root)
+        if (wire.alive() and state.get('main_menu') == '1' and view.get('sessionRunning')
+                and view.get('layeredFrames', 0) > 0):
+            if first is None:
+                first = (int(state['frame']), view['layeredFrames'])
+            elif int(state['frame']) >= first[0] + 18 and view['layeredFrames'] >= first[1] + 18:
+                print('Advancing title', first, state['frame'], view['layeredFrames'], flush=True)
+                return
+        else:
+            first = None
+        time.sleep(.16)
+    raise RuntimeError('No advancing title in this simulator')
+
+
+def wait_for_renderer(root, ini):
+    # The simulator can present the menu before its separate DXR helper
+    # starts. Wait for the whole pipeline to settle before a save load.
+    from check_take import check_lighting
+    settings = ini.read_text(encoding='cp1252')
+    deadline = time.monotonic() + 108
+    stable = None
+    native = root / 'organizer/native/FalloutNV/TTWVR.log'
+    while time.monotonic() < deadline:
+        try:
+            check_lighting(settings, native.read_text(errors='replace'))
+        except ValueError as error:
+            if str(error) != 'No renderer readiness evidence':
+                raise
+        else:
+            now = time.monotonic()
+            if not wire.alive():
+                stable = None
+            elif stable is None:
+                stable = now, snapshot(root).get('layeredFrames', 0)
+            elif now - stable[0] >= 16 and snapshot(root).get('layeredFrames', 0) >= stable[1] + 200:
+                print('Private title and DXR stable', flush=True)
+                return
+        time.sleep(.5)
+    raise RuntimeError('No steady DXR title')
+
+
 def run(profile):
     root = wire.WIRE.parent
     ini = root / 'renderer' / renderer.INI
@@ -149,6 +203,10 @@ def run(profile):
         if re.search(r'(?im)^(?:bMusicEnabled|fDefaultMusicVolume|fMainMenuMusicVolume|fDefaultRadioVolume)\s*=\s*(?!0(?:\.0+)?\s*$)\S', path.read_text(encoding='cp1252')):
             raise RuntimeError('Music must be disabled for this test')
     print('Early simulator', snapshot(root), flush=True)
+    if ROAD or WAKE or DISCHARGE or IGNITION:
+        settled_title(root)
+        if TRACING:
+            wait_for_renderer(root, ini)
     if IGNITION:
         import ignition_wire
         ignition_wire.begin(profile)
@@ -221,7 +279,7 @@ def run(profile):
     if PHASE in ('start', 'photo', 'coldstart'):
         from studio_walk import run
         run(profile)
-    if IGNITION:
+    if PHASE == 'ignition':
         ignition_wire.controls(profile)
     if PHASE == 'clinic_sound':
         from clinic_wire import listen
@@ -232,15 +290,23 @@ def run(profile):
     if DISCHARGE:
         from discharge_wire import observe
         observe(profile)
-    if ROAD:
+    if CAPITAL:
+        from studio_east import shoot
+        shoot(profile, PHASE)
+    elif ROAD:
         from studio_road import shoot
         shoot(profile, PHASE)
-    if PHASE == 'sequence':
+    if PHASE in ('sequence', 'highway'):
         from studio_sequence import issue
-        issue(profile)
-        from trip_wire import ISSUED, save
+        from trip_wire import FRESH, ISSUED, save
+        if PHASE == 'highway' and not FRESH:
+            raise RuntimeError('Use the first-shift slot for the title-to-wallet run')
+        issue(profile, signed_in=PHASE == 'highway')
         if not ISSUED.exists():
             save(profile)
+        if FRESH:
+            from studio_road import original_photo
+            original_photo()
     if PHASE == 'reel':
         from studio_reel import opening
         opening()

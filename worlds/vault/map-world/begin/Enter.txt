@@ -44,6 +44,18 @@ begin function {}
 				CloseActiveMenu
 			endif
 		endif
+        ; No application page, speech or travel during the map performance.
+        if rHere == rVault && player.AuxVarGetFlt "_FCMapOpening"
+            let rThing := CompileScript "FCVault/Opening.txt"
+            if eval rThing
+                Call rThing
+            else
+                player.AuxVarErase "_FCMapOpening"
+                player.AuxVarSetFlt "*FCFirstStand" 1
+                player.MoveTo (GetFormFromMod "OpenNV.esp" "000A62")
+            endif
+            return
+        endif
         if rHere == rVault && player.AuxVarGetFlt "*FCFirstStand" && MenuMode == 0
             player.SetAngle Z 0
             player.SetAngle X 15
@@ -234,12 +246,16 @@ begin function {}
 		let rThing := GetFormFromMod "FalloutNV.esm" "025B83"
 		player.RemoveItem rThing 1 1
 		DisablePlayerControls 0 1 1 0 0 0 0
-        let rThing := CompileScript "FCVault/FirstLight.txt"
-        if eval rThing
-            if eval Call rThing 1
-                DisablePlayerControls 1 1 1 0 0 0 1
-                return
-            endif
+        ; Only New enters here. A load in the middle of the story has
+        ; the durable recovery mark but no live stage. Never start it twice.
+        let rThing := GetFormFromMod "OpenNV.esp" "000801"
+        if eval IsReference rThing
+            player.AuxVarSetFlt "_FCMapOpening" 1
+            player.AuxVarSetFlt "*FCMapState" 1
+            DisablePlayerControls 1 1 1 0 1 1 1
+            ToggleFirstPerson 1
+            player.MoveTo rThing
+            return
         endif
         player.MoveTo rStand
 	endif

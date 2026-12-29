@@ -1,6 +1,6 @@
 # Local handoff
 
-## Work board · 29 December 15:48 UTC
+## Work board · 29 December 16:24 UTC
 
 | Row | Work | Who | Current result | Next check |
 | --- | --- | --- | --- | --- |
@@ -10,11 +10,31 @@
 | 8 | Crew quarters | Coordinator | 🟡 Six crossings, three floors walked, slept and resumed same order | Doors and unassisted travel |
 | 9 | Fighting ring | Coordinator | 🟡 Return confirmed after both scripted endings | Natural fight, then a person at the controls |
 | 10 | Funhouse | Coordinator + arcade helper | 🟡 Repaired all three, scored on two after reload | First score on main table, gallery |
-| 12–14 | Opening, story and review film | Coordinator + helpers | 🟡 West stalled at 115 on flat. Separate RT runs proved equip and saw difficulty prompt. Capital reached childhood 10 | Score clock, continuous walk, report, nursery and home |
+| 12–14 | Opening, story and review film | Coordinator | 🟡 RT New → cabinet, both plate presses and seated check. West stopped after stage 110. Flat reached 200 with pack menu | Restore miniature to cab, validate both destinations, ready flat build and pause |
 | 1–4, 11 | Classic rebuilds | Blocked | Not proven | Source material unavailable for this use |
 | 15–16 | Headset and runtime | Deferred | Not started here | Follow handoff order |
 
 ## Evidence and changes
+
+## 29 December — first live table handoff and Capital witness
+
+- With a fresh worker, title New and its confirmation passed with their actual UI projection. In the room the stage reported 82 figures, 115 seconds, all dialogue audio inactive and the full 5,280,000-sample Linehaul playing once. I observed live camera views of a cloud, the road and people on the table. The game transitioned to the surviving cab and then the machine with no license and three exits held. The first atlas recording caught a 0.981 s loading stall and the cab camera was behind the cab. Rejected both. Keep the house lights up except the blackout, wait for the menu to close, return the simulator to head view before the cab. The physical player never wears the spectator camera.
+- East reached the Potomac sign, the stranded crossing, the bedside license and a medic's birth record with the original name and seven numbers. Loaded the next cell and watched 85 → 90. The camera lost one of its two required projections on the transition. Exclude that recording. Adult path, full childhood handoff and free play **not proven**.
+- Reviewed local commits `1ff2189a`, `4b766b4e` and `cf082c04`. New radio passed three executable checks and link. The secondary lane ran 117 gameplay checks, 91 wire checks and 17 recording and music checks successfully. The private recall test remains **not proven** in game. The flat packer uses the existing fixed test slot and flat photo DLL, with no simulator or test inputs. Latest authored project scripts live under worlds/vault, including the stage source. No external distribution.
+
+## 29 December — table opening and one signed driver
+
+- The requested stop point is now a local flat playtest and an RT review cut, then shut down project workers. New should show the original miniature performance before the cab. A fresh Activate skips to the license. The end should push into the last truck. The tabletop rig is opaque, so use a match cut into the real cab. Keep other campaign work parked.
+- Before reconnecting it, a New game on an empty private profile reached the highway. The horizon flashed around 20.1 seconds on Linehaul. Both lamps lit, then only the distant one remained. I saw the blast, name panel, portrait, two wrong clicks, RESET to all fives, five correct clicks, lever, photo and pickup. Three exits went locked to open. The film `outputs/asterisk/the-long-haul-first-light-rt.mp4` is the earlier cab-to-wallet test, 2343 frames, all six voice cues matched in the decoded edit. The UI title shot failed validation. The cabinet uses scripted activations on real objects. A human at the keyboard is **not proven**.
+- Signed the 40-point driver with a new 5531-byte photo. Both branches restored that exact portrait in private games. Both board plates worked with simulator A. West reached the wounded wake, seated name check, build decision, chart, signed waybill, key clue, interview, tags and traits and stage 110. Doc was up at stage 95 and seated again at 105, so the exact chair timing needs work. A stick state was still held on the first walking pulse. Added a wait for neutral without issuing a fresh command. Following on foot **not proven**.
+- Built the opening stage in an isolated directory. The original 115-second four-part map story had been bypassed at New and previously pulled away at the end. Its return, player skip and full-length score **not proven** until a new live test.
+
+## 29 December — the front door on the flat monitor
+
+- With `FC_TRIP_NATIVE_SOUND=1` and the same 0.03 volume, signed profile, draw and station correction as the stalled run, the private game reached stage **200**. The actual return from RobCo kept the revised 40 points and same signed photograph. Patient chart, association, skill and trait pages, and Take All worked. One key, one card, unread report 001904. The script walked neither the corridor nor the approach on this diagnostic. It moved the player to each test position.
+- The live actor progressed through 1057E8, 1057E4 and 1057E6. Count of 015038 rose 0 → 1 during 1057E4. When speech ended, the dialogue had three topics. Accepted the unique closing response, then the recommended difficulty. A separate pack menu with its four items disabled stayed open. Eyewitness check of the diagnostic. Added a precise Done click with no pack changes for next run. **Not proven** on flat yet are equipment after returning control, reading the report, walking outside, and raw Use input. The audio wrapper is implicated by this comparison, not established as the sole cause.
+- Reviewed and applied `647db584` and `2d4149ec`. Returned keys in the original bag redirect the objective without advancing the quest. The optional ring door is locked before issue and during review, a dismissed reader has no authority and the tray can retrieve a card held by the bag after arrival. 115 integrated tests passed. None of these changes has live acceptance yet. `8f8b78bc` passed eleven synthetic motion tests, but a sample of the existing cutaway could not maintain a stable face track. Precise lip timing **not proven**. The two remaining route tests use a shared driver. The cryo chart currently takes the same childhood path as the surrogate, which needs separate adult progression.
+- Refreshed `outputs/asterisk/open-nv-status.pdf` and retired 144 MB of scratch, including the old chair and door sources already in the review edit. Working only in private profiles on the local branches.
 
 ## 29 December — timing the first drive and checking the door
 

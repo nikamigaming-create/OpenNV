@@ -220,7 +220,7 @@ if __name__ == '__main__':
                  'LicenseDesk', 'LicenseNative', 'LicenseFeed', 'LicenseScreen', 'Family', 'Hazard', 'Crossing', 'Cast', 'DialPaint', 'DialStep', 'TripPages', 'TripPick', 'TripMap', 'TruckBody',
                  'Dispatch', 'DeskVoice', 'TripTick', 'TripSound', 'TripDrive', 'TripScene',
                  'Recover', 'TruckInspect', 'TruckPick', 'ArrivalWest', 'ArrivalEast', 'Ambush', 'TruckReturn', 'DriverQuests',
-                 'Clinic', 'ClinicStage', 'FirstLight', 'Revise', 'RevisePick', 'ClinicPick', 'ClinicPaper', 'ClinicEnvelope', 'ClinicChart', 'CapitalChart', 'CourierCopy'):
+                 'Clinic', 'ClinicStage', 'Opening', 'FirstLight', 'Revise', 'RevisePick', 'ClinicPick', 'ClinicPaper', 'ClinicEnvelope', 'ClinicChart', 'CapitalChart', 'CourierCopy'):
         place = 'nvse/plugins/scripts' if name == 'gr_FCVault' else 'nvse/user_defined_functions/FCVault'
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
     shutil.rmtree(out / 'sound', ignore_errors=True); shutil.copytree(Path(__file__).with_name('voices'), out / 'sound/voice' / b.PLUGIN, ignore=shutil.ignore_patterns('*.json'))

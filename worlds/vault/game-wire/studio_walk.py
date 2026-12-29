@@ -32,13 +32,23 @@ def menus(mm=16):
 
 
 def inspect_portrait():
+    from trip_wire import FRESH
     n = int(wire.script('player.AuxVarSize "_FCLPhotoData"', 3))
     if not 1 <= n <= 48:
         raise ValueError('Portrait unavailable')
     code = ''.join(wire.script(f'player.AuxVarGetStr "_FCLPhotoData" {i}', 3) for i in range(n))
     if not code.startswith("J1:"):
         raise ValueError('Photo format')
-    (LIGHTING / 'rt-portrait.jpg').write_bytes(base64.b64decode(code[3:], validate=True))
+    data = base64.b64decode(code[3:], validate=True)
+    if FRESH:
+        with (wire.WIRE.parent / 'portrait.jpg').open('xb') as shot:
+            shot.write(data)
+    else:
+        prior = LIGHTING / 'rt-portrait.jpg'
+        if prior.exists():
+            require(prior.read_bytes() == data, True, 'same fixture portrait')
+        else:
+            prior.write_bytes(data)
 
 
 def run(profile):

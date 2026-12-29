@@ -18,10 +18,14 @@ def announced(index):
     time.sleep(.3)
 
 
-def issue(profile):
-    announced(4)
-    desk.identify()
-    announced(5)
+def issue(profile, *, signed_in=False):
+    if not signed_in:
+        announced(4)
+        desk.identify()
+        announced(5)
+    else:
+        require(wire.script('player.AuxVarGetStr "*FCLApplicant"'), 'Frankie West', 'same applicant')
+        require(desk.value('_FCDeskLine'), '5', 'heard the camera direction')
     sim('spectator off', 'head pose 0 1.14 -.16 0 -1 0',
         'hand l grip pose -0.33 0.78 -0.09 12 -53 6',
         'hand r grip pose 0.33 0.78 -0.09 -12 -53 -6')
@@ -49,7 +53,19 @@ def issue(profile):
         time.sleep(.5)
     sim('spectator pose 0 1.18 -.48 0 -29 0')
     lens(25)
-    with record('SevenSwitches', 28, 'WrenLever', keep=True):
+    with record('SevenSwitches', 39, 'WrenLever', keep=True):
+        if signed_in:
+            sim('spectator to -.065 1.17 -.51 2 -32 0 3500')
+            for i in (1, 2):
+                desk.take_action('000A64')
+                desk.until('player.AuxVarGetFlt "*FCLPoints"', str(5-i))
+                time.sleep(.65)
+            require(desk.score('*FCLDraft'), [7] + [5]*6, 'two wrong clicks')
+            time.sleep(.9)
+            desk.take_action('000A77')
+            desk.until('player.AuxVarGetFlt "*FCLPoints"', '5')
+            require(desk.score('*FCLDraft'), [5]*7, 'all five after RESET')
+            time.sleep(1.15)
         sim('spectator to .025 1.17 -.55 -2 -32 0 6200')
         time.sleep(.6)
         for i in range(5):

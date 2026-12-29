@@ -152,7 +152,8 @@ class GuardTests(unittest.TestCase):
     def setUp(self):
         self.game = object.__new__(follow._Private)
         self.game._ready = Mock()
-        self.game._owned = Mock()
+        self.centered = ({}, {'controls': {'stickL': [0, 0], 'stickR': [0, 0]}})
+        self.game._owned = Mock(return_value=self.centered)
         self.game.sim = Mock()
 
     def test_sticks_always_center_after_a_pulse_or_uncertain_acknowledgement(self):
@@ -169,13 +170,21 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(self.game.sim.call_args_list[0].args, ('stick l 0.2000 0.3000', 'stick r 0.0000 0'))
             self.assertEqual(self.game.sim.call_args.args, follow.NEUTRAL)
 
+    def test_ack_must_be_followed_by_neutral_without_new_commands(self):
+        live = ({}, {'controls': {'stickL': [.5, 0], 'stickR': [0, 0]}})
+        self.game._owned.side_effect = [live, live, self.centered]
+        with patch.object(follow.time, 'sleep'):
+            self.game.pulse((.5, 0.), 0., .05)
+        self.assertEqual(self.game.sim.call_count, 2)
+        self.assertEqual(self.game._owned.call_count, 3)
+
     def test_interrupt_retries_a_failed_release_in_the_same_worker(self):
         self.game.sim.side_effect = [None, RuntimeError('first release'), None]
         with patch.object(follow.time, 'sleep', side_effect=KeyboardInterrupt):
             with self.assertRaises(KeyboardInterrupt):
                 self.game.pulse((0., .45), 0., .15)
         self.assertEqual([c.args for c in self.game.sim.call_args_list[1:]], [follow.NEUTRAL] * 2)
-        self.assertEqual(self.game._owned.call_count, 2)
+        self.assertEqual(self.game._owned.call_count, 3)  # two releases and the observed neutral frame
 
     def test_no_command_on_refused_worker_and_no_retarget_after_replacement(self):
         self.game._ready.side_effect = RuntimeError('wrong worker')

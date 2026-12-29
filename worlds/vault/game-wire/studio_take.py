@@ -60,10 +60,20 @@ def validate(clip, pid, ready, names, title):
     with clip.with_suffix('.packets').open('rb') as raw:
         game = verify.read_packets(raw, start, length, scene=True)
     print('Game clock', clip.stem, verify.find_cues(game, cues), flush=True)
+    cuts = None
     if title:
+        print('First title publication', title,
+              sorted({(f['projectionViews'], f['layers']) for f in meta['frames']}), flush=True)
         verify.check_title(meta, ready, pid, *title)
     else:
-        verify.check_frames(meta, ready, pid, scene=True)
+        try:
+            verify.check_frames(meta, ready, pid, scene=True)
+        except ValueError as reason:
+            if clip.stem != 'Atlas':
+                raise
+            print('Rejected full map take', reason, flush=True)
+            cuts = verify.clean_intervals(meta, ready, pid)
+            print('Independent usable ranges', cuts, flush=True)
     import private_renderer as renderer
     runtime = wire.WIRE.parent
     verify.check_lighting((runtime / 'renderer' / renderer.INI).read_text(encoding='cp1252'),
@@ -72,17 +82,18 @@ def validate(clip, pid, ready, names, title):
     movie = verify.decode_movie(clip, meta, length)
     print('Decoded take', clip.stem, meta['encodedFrames'], meta['repeatedFrames'],
           verify.find_cues(movie, cues), flush=True)
+    return cuts
 
 
 @contextmanager
-def record(name, seconds, *cues, keep=False):
+def record(name, seconds, *cues, keep=False, review=None):
     import flat_desktop
     from rt_trial import RECORD, TRACING
     flat_desktop.guard()
     worker = wire.WIRE.parent
     if (worker.parent != BUILD.parent or not worker.name.startswith('private-wire-')
             or worker != worker.resolve() or not name.isidentifier() or not TRACING or not RECORD
-            or not 1 <= seconds <= verify.SCENE_SECONDS):
+            or not 1 <= seconds <= (verify.SCENE_SECONDS if name == 'Atlas' else 60)):
         raise ValueError('Expected a bounded private RT worker')
     output = worker / 'take' / name
     output.mkdir(parents=True)
@@ -128,10 +139,23 @@ def record(name, seconds, *cues, keep=False):
                     child.wait(timeout=3)
     if any(child.returncode for child in children):
         raise RuntimeError('Recorder failure')
+    if title:
+        title.append(menu_state())
+    # A scheduled review still runs on exception when the ExitStack closes.
+    # This allows an adjacent take to catch the next line after an area load.
+    if review is None:
+        _publish(worker, clip, pid, ready, cues, title, keep)
+    else:
+        review.callback(_publish, worker, clip, pid, ready, cues, title, keep)
+
+
+def _publish(worker, clip, pid, ready, cues, title, keep):
+    output = clip.parent
+    name = clip.stem
+    if output != worker / 'take' / name or clip.resolve() != clip:
+        raise RuntimeError('Unexpected take location')
     try:
-        if title:
-            title.append(menu_state())
-        validate(clip, pid, ready, cues, title)
+        cuts = validate(clip, pid, ready, cues, title)
     except ValueError:
         # Keep one private frame of a rejected take for framing diagnosis.
         frame = BUILD / 'lighting' / ('rejected-' + name + '.png')
@@ -145,7 +169,14 @@ def record(name, seconds, *cues, keep=False):
         TAKES.mkdir(exist_ok=True)
         if TAKES.resolve() != TAKES:
             raise RuntimeError('Unexpected take folder')
-        clip.replace(TAKES / clip.name)
+        if cuts:
+            # Source lives outside the accepted takes. Require explicit in/out
+            # points and a second check before using any of it in an edit.
+            report = BUILD / 'lighting/atlas-ranges.json'
+            report.write_text(json.dumps(cuts))
+            clip.replace(report.with_suffix('.mp4'))
+        else:
+            clip.replace(TAKES / clip.name)
     # This directory was created exclusively for this single take. Release
     # the raw audio and frame metadata before the next recorder starts.
     if output.resolve() != output or output.parent != worker / 'take':

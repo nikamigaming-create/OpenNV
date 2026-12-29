@@ -151,8 +151,13 @@ begin function {iAction}
             ; The road is already moving. Request the score once, after
             ; the windshield has actually had two seconds to settle.
             MessageExAlt 2.5 "Activate to skip"
-            player.AuxVarSetFlt "*FCScoreCue" 1
-            let iSync := 1
+            if player.AuxVarGetFlt "*FCTruckMatch"
+                ; The bombs fell on the table. This is the surviving rig.
+                let iSync := 3
+            else
+                player.AuxVarSetFlt "*FCScoreCue" 1
+                let iSync := 1
+            endif
         elseif iSkip == 0 && iSync > 0
             let fAge := (player.AuxVarGetFlt "*FCFirstAge") + fGuard
             player.AuxVarSetFlt "*FCFirstAge" fAge
@@ -203,7 +208,7 @@ begin function {iAction}
         player.AuxVarSetFlt "*FCFirstSync" iSync
         player.AuxVarSetFlt "*FCFirstTime" fTime
     endif
-    if iSkip == 0 && fTime < 24.08
+    if iSkip == 0 && fTime < 24.08 && (player.AuxVarGetFlt "*FCTruckMatch" == 0 || fTime < 8)
         ; Lift from the gauges and settle on the vanishing point. The cab
         ; and the blast stay still while Road moves the pavement and lights.
         if fTime < 3
@@ -346,6 +351,7 @@ begin function {iAction}
     if player.AuxVarSize "_FCFirstHour"
         set GameHour to player.AuxVarGetFlt "_FCFirstHour"
     endif
+    player.AuxVarErase "*FCTruckMatch"
     player.AuxVarErase "_FCFirstHour"
     player.AuxVarErase "_FCFirstCab"
     player.AuxVarErase "*FCFirstTime"

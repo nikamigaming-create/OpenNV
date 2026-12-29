@@ -15,7 +15,11 @@ PLUGINS = ()
 EXTRA_MODS = desk.EXTRA_MODS
 WISHES = (('fDefaultMasterVolume', .03), ('bMultiThreadAudio', 0), ('bDisable360Controller', 1))
 FIELD = '*FCLMode *FCLSlide _FCTripTo _FCTripDraw _FCTripScene _FCTripPhase _FCTripTime _FCTripLeft *FCTripParts *FCTripActors _FCTripRadio *FCWrenSay *FCWrenVoice _FCTripChoice _FCReaderDone _FCWestArrival _FCEastStep *FCChart *FCChartPaint _FCEastRecord _FCDPacked _FCTripOrigin *FCKitPlace _FCClinicStep _FCClinicAnswer _FCClinicAsk *FCNoRadio _FCClinicMark _FCClinicWord *FCClinicWatch *FCClinicWait *FCWestWait *FCEastGate *FCEastWait *FCEastBirth *FCEastBirthRun *FCEastChild *FCEastChildRun *FCEastMenu _FCReviewedAt _FCRevision *FCRevisePage *FCLReassign *FCLConfirm *FCScoreVoice'
+FRESH = bool(os.environ.get('FC_RT_PHASE')) and os.environ.get('FC_FIRST_SHIFT') == '1'
 ISSUED = seed.SEED.with_name('issued-dispatch' if os.environ.get('FC_RT_PHASE') else 'licensed')
+if FRESH:
+    ISSUED = seed.SEED.with_name('first-shift')
+PORTRAIT = ISSUED / 'portrait.jpg' if FRESH else ISSUED.with_name('rt-portrait.jpg')
 TITLE = 'FCDispatchSigned'
 
 
@@ -60,7 +64,13 @@ def save(profile):
     time.sleep(4)
     source = paths(profile / 'saves')
     require(all(p.is_file() and p.stat().st_size > 100 for p in source), True, 'private signed pair')
+    if FRESH:
+        photo = wire.WIRE.parent / 'portrait.jpg'
+        if not photo.is_file() or photo.resolve() != photo:
+            raise RuntimeError('No matching first-shift print')
     ISSUED.mkdir()
+    if FRESH:
+        shutil.copyfile(photo, PORTRAIT)
     for orig, dest in zip(source, paths(ISSUED)):
         shutil.copyfile(orig, dest)
     (ISSUED / 'pair.sha256').write_text(chr(10).join(seed.digest(p) for p in paths(ISSUED)))

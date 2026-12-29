@@ -206,6 +206,29 @@ class FirstLight(unittest.TestCase):
         self.assertEqual(road.tick(action=1), 1)  # New retried before Enter takes the stand latch
         self.assertEqual(road.moves, [CAB, STAND])
 
+    def test_postwar_rig_never_replays_the_bomb_or_score(self):
+        road = self.enter()
+        road.aux['*FCTruckMatch'] = 1
+        for i in range(140):
+            road.tick(.1)
+            self.assertFalse(road.lit)
+            if road.moves[-1] == STAND:
+                break
+        self.assertIn(i, range(98, 103))
+        self.assertFalse(road.cues)
+        self.assertNotIn('*FCTruckMatch', road.aux)
+        self.returned(road)
+
+    def test_skip_the_postwar_drive_with_a_fresh_press(self):
+        road = self.enter()
+        road.aux['*FCTruckMatch'] = 1
+        for _ in range(25):
+            road.tick(.1, use=True)
+        self.assertEqual(road.moves, [CAB])
+        road.tick(.1)
+        road.tick(.1, pad=True)
+        self.returned(road)
+
     def test_start_only_for_the_new_unsigned_application(self):
         for invalid in [{'_FCLApplication': 0}, {'_FCLIssued': 1}, {'_FCTripPhase': 2}]:
             road = Highway()

@@ -14,8 +14,8 @@ import numpy as np
 
 RATE = 48000
 MAX_SECONDS = 30
-# Uninterrupted conversations in a worker can exceed the pilot window.
-SCENE_SECONDS = 60
+# A whole map performance lasts 115 seconds, with a bounded lead for loading.
+SCENE_SECONDS = 125
 PACKET = struct.Struct("<QII")
 CUES = ("WrenDispatch", "WrenPocket", "WrenLate")
 
@@ -103,6 +103,55 @@ def _publication(meta, ready, pid, limit, *, title):
     require(max(errors) <= 0.25 and np.percentile(errors, 95) <= 0.10, "Delayed frame feed")
     require(np.percentile(mux_errors, 95) <= 0.10, "Stale picture at audio start")
     return first, round(len(frames) * RATE / fps)
+
+
+def clean_intervals(meta, ready, pid):
+    """Eligible cuts around a loading hitch. A rejected *whole take* remains rejected.
+
+    Each returned interval passes the same complete frame checks independently.
+    Keep the original per-frame clock and its position on the process audio track.
+    Never bridge a gap with a freeze frame or change the reported source counters.
+    """
+    frames, fps = meta["frames"], meta["fps"]
+    require(len(frames) == meta["encodedFrames"] and fps == 24 and len(frames) <= SCENE_SECONDS * fps,
+            "Wrong scene length")
+    require(all(f["frame"] == i and not f["readRetryExhausted"] for i, f in enumerate(frames))
+            and sum(f["repeated"] for f in frames) == meta["repeatedFrames"], "Invalid source ledger")
+    freq = frames[0]["qpcFrequency"]
+    require(freq > 0 and all(f["qpcFrequency"] == freq for f in frames), "Invalid clock")
+    first = frames[0]["sourceQpc"] / freq
+    require(abs(first - ready["startQpcSeconds"]) < .09, "Bad mix start")
+    cuts = []
+    head = None
+
+    def check(start, end):
+        if start is None or end - start < fps:
+            return
+        selected = [dict(f, frame=i) for i, f in enumerate(frames[start:end])]
+        section = dict(meta, frames=selected, encodedFrames=len(selected),
+                       repeatedFrames=sum(f["repeated"] for f in selected))
+        sync = dict(ready, startQpcSeconds=ready["startQpcSeconds"] + start / fps)
+        check_frames(section, sync, pid, scene=True)
+        cuts.append((start, end))
+
+    for i, frame in enumerate(frames):
+        qpc = frame["sourceQpc"]
+        if i:
+            previous = frames[i-1]
+            require(qpc >= previous["sourceQpc"] and frame["sourceFrame"] >= previous["sourceFrame"] and
+                    (qpc == previous["sourceQpc"]) == (frame["sourceFrame"] == previous["sourceFrame"])
+                    == frame["repeated"], "Unreliable frame sequence")
+        good = (frame["layers"] > 0 and frame["projectionViews"] == 2 and
+                abs(qpc / freq - first - i / fps) < .085 and
+                abs(qpc / freq - ready["startQpcSeconds"] - i / fps) < .085)
+        if not good:
+            check(head, i)
+            head = None
+        elif head is None and not frame["repeated"]:
+            head = i
+    check(head, len(frames))
+    require(bool(cuts) and sum(b-a for a,b in cuts) >= .95 * len(frames), "Too little usable footage")
+    return cuts
 
 
 def read_packets(stream, start, length, *, scene=False):

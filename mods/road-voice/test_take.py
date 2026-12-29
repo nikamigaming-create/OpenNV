@@ -39,6 +39,30 @@ def fixture():
 
 
 class CaptureChecks(unittest.TestCase):
+    def test_only_clean_sections_of_a_hitch_are_usable(self):
+        from check_take import clean_intervals
+        meta, ready = session()
+        rows = meta["frames"]
+        for i in range(48, 120):
+            rows.append(dict(rows[0], frame=i, sourceFrame=100+i, sourceQpc=2400+100*i))
+        meta.update(encodedFrames=len(rows), repeatedFrames=0)
+        self.assertEqual(clean_intervals(meta, ready, 99), [(0, 120)])
+        rows[51]["projectionViews"] = 0
+        self.assertEqual(clean_intervals(meta, ready, 99), [(0, 51), (52, 120)])
+        with self.assertRaises(ValueError):
+            check_frames(meta, ready, 99, scene=True)
+        for index in range(51, 56):
+            rows[index].update(repeated=True, sourceQpc=7400, sourceFrame=150)
+        meta["repeatedFrames"] = 5
+        self.assertEqual(clean_intervals(meta, ready, 99), [(0, 51), (56, 120)])
+        with self.assertRaises(ValueError):
+            clean_intervals(meta, ready, 98)
+        with self.assertRaises(ValueError):
+            clean_intervals(meta, dict(ready, startQpcSeconds=.5), 99)
+        rows[59]["sourceQpc"] = 1
+        with self.assertRaises(ValueError):
+            clean_intervals(meta, ready, 99)
+
     def test_settings_are_not_evidence_of_rendering(self):
         settings = "Ray Tracing=On\nFrame Gen=Off\n"
         check_lighting(settings, "DXR 1.1 ready")

@@ -1,4 +1,5 @@
 """Start a real new game and observe the privately rendered opening."""
+from contextlib import ExitStack
 import time
 import os
 
@@ -20,7 +21,7 @@ def begin(profile):
     time.sleep(8)
     license_wire.notice()
     # Wait for the title to accept focus before clicking through its own menu.
-    time.sleep(57)
+    time.sleep(23)
     print('First title', wire.state(), flush=True)
     menus(23)
     do('SetCursorPos 36 42')
@@ -39,41 +40,36 @@ def begin(profile):
         print('First confirmation', wire.script('GetActiveMenuMode'), flush=True)
         shot('new-game', .2)
         click('confirm', 'yes', 6)
-    require(wire.wait('cell', '000A00 kind 57', 64), True, 'highway at New')
-    require(wire.wait('loading', '0', 12), True, 'windshield visible')
-    sim('hand l grip pose -0.33 0.78 -0.09 12 -53 6',
-        'hand r grip pose 0.33 0.78 -0.09 -12 -53 -6',
-        'spectator pose 0 1.39 -.06 0 -3 0')
-    lens(18)
-    try:
-        with record('FirstLight', 40, keep=True):
-            prev = None
-            start = time.monotonic()
-            while time.monotonic() - start < 33:
-                now = wire.state()
-                if now.get('loading') == '1' or now.get('cell', '').endswith('000800 kind 57'):
-                    break
-                t = float(desk.value('*FCFirstTime'))
-                if int(t) != prev:
-                    print('First road', round(time.monotonic()-start, 2), t,
-                          desk.value('*FCFirst'), desk.value('*FCScoreVoice'), desk.value('*FCRoadLoop'), flush=True)
-                    prev = int(t)
-                if t >= 23.6:
-                    break
-                time.sleep(.19)
-    except ValueError as why:
-        print('First road picture rejected', why, flush=True)
-    require(wire.wait('cell', '000800 kind 57', 16), True, 'arrival at RobCo')
-    require(wire.wait('loading', '0', 8), True, 'lighting ready')
-    sim('spectator pose 0 1.24 -.35 0 -17 0')
-    lens(21)
-    time.sleep(2)
-    print('First stand', [desk.value(k) for k in ('*FCFirst','_FCFirstCab','*FCFirstStand',
-          '*FCLMode','*FCLSlide','*FCScoreVoice','*FCWrenVoice','_FCDeskLine')], wire.state(), flush=True)
-    shot('initial-plate', .45)
-    require(desk.exits(), ['1'] * 3, 'all exits held')
-    require(desk.card_count(), '0', 'no card yet')
-    require(desk.value('*FCLMode'), '1', 'mandatory issue')
+    from studio_map import atlas
+    atlas()
+
+
+def sign_in():
+    from studio_sequence import announced
+    sim('spectator pose -.86 1.61 -.19 -44 -10 0')
+    lens(15)
+    with record('FirstShift', 39, 'WrenDispatch', 'WrenDesk', 'WrenLens', keep=True):
+        sim('spectator to .07 1.54 -.15 2 -14 0 4900')
+        require(desk.exits(), ['1'] * 3, 'station locked')
+        require(desk.card_count(), '0', 'empty wallet')
+        time.sleep(3.8)
+        sim('spectator to 0 1.42 -.61 0 -15 0 3400')
+        announced(4)
+        desk.take_action('000A75')
+        desk.until('MenuMode 1051', '1')
+        menus(22)
+        name = 'Frankie West'
+        for count in range(1, len(name) + 1):
+            do(f'SetTextInputString "{name[:count]}"')
+            time.sleep(.055)
+        time.sleep(.7)
+        require(do('ClickMenuButton "TextEditMenu#1"'), '1', 'name entered')
+        desk.until('player.AuxVarGetStr "*FCLApplicant"', name)
+        sim('spectator pose 0 1.43 -.35 0 -9 0')
+        lens(20)
+        sim('spectator to 0 1.55 -.71 0 5 0 3800')
+        announced(5)
+        time.sleep(.5)
 
 
 def controls(profile):

@@ -32,15 +32,32 @@ class ExitCheck(unittest.TestCase):
                 flow.close_prompt()
                 query.assert_called_with(f'ClickMenuButton "{boxes.LIST}/*:{options.index("No (Recommended)")}"')
 
+    def test_optional_addons_unchanged(self):
+        packs = [f'Enable {key} Pack (disabled)' for key in 'ABCD']
+        for options in (['Done'] + packs, packs + ['Done']):
+            with patch.object(boxes, 'buttons', return_value=options), \
+                    patch.object(flow.wire, 'script', return_value='1') as query:
+                flow.leave_pack_options()
+                query.assert_called_with(f'ClickMenuButton "{boxes.LIST}/*:{options.index("Done")}"')
+        for unexpected in (packs, packs[1:] + ['Done'], [packs[0]] * 4 + ['Done'],
+                           packs[1:] + ['Done', 'Disable A Pack (enabled)']):
+            with patch.object(boxes, 'buttons', return_value=unexpected), \
+                    patch.object(flow.wire, 'script') as query:
+                with self.assertRaises(RuntimeError):
+                    flow.leave_pack_options()
+                query.assert_not_called()
+
     def test_waits_for_dialogue_to_close_and_native_grant(self):
         frames = [('115', '1009', '1', '1'), ('115', '1001', '1', '0'),
                   ('200', '1001', '1', '0'), ('200', '0', '1', '0')]
         with patch.object(flow, 'status', side_effect=frames), \
                 patch.object(flow, 'close_prompt') as click, \
+                patch.object(flow, 'leave_pack_options') as packs, \
                 patch.object(flow.time, 'sleep'), \
                 patch.object(flow.wire, 'script', return_value='1') as check:
             flow.completed()
             click.assert_called_once_with()
+            packs.assert_called_once_with()
             self.assertEqual(check.call_count, 2)
             self.assertTrue(all('GetEquipped' in call.args[0] for call in check.call_args_list))
 

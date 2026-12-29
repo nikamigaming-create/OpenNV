@@ -191,14 +191,34 @@ def close_prompt():
     print('Farewell standard difficulty selected', flush=True)
 
 
+def leave_pack_options():
+    """Exit the optional four-pack selector without toggling any pack."""
+    import boxes
+    labels = boxes.buttons()
+    norm = [s.strip().lower() for s in labels]
+    packs = [s for s in norm if s.startswith('enable ') and ' pack' in s and 'disabled' in s]
+    if len(norm) != 5 or len(set(packs)) != 4 or norm.count('done') != 1:
+        raise RuntimeError('Unexpected post-discharge message')
+    if wire.script('MenuMode 1001') != '1' or boxes.buttons() != labels:
+        raise RuntimeError('Pack options changed')
+    index = norm.index('done')
+    require(wire.script(f'ClickMenuButton "{boxes.LIST}/*:{index}"'), '1', 'keep existing pack rules')
+    print('Farewell optional packs unchanged', flush=True)
+
+
 def completed(*, timeout=19):
     start = time.monotonic()
     prompt = False
+    packs = False
     while time.monotonic() - start < timeout:
         stage, menu, pip, speaking = status()
         if menu == '1001' and not prompt:
             close_prompt()
             prompt = True
+            time.sleep(.95)
+        elif stage == '200' and menu == '1001' and not packs:
+            leave_pack_options()
+            packs = True
         elif stage == '200' and menu == '0':
             require(pip, '1', 'native transfer')
             for n in ('015038', '025B83'):
