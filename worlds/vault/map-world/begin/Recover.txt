@@ -13,8 +13,12 @@ int iOrigin
 int iValue
 int iState
 int iStep
+int iLoaded
 float fYaw
 begin function {}
+    if MenuMode || GetSecondsPassed <= 0
+        return
+    endif
     let iOrigin := player.AuxVarGetFlt "_FCTripOrigin"
     if iOrigin == 0 || player.AuxVarGetFlt "_FCDPacked" == 0
         return
@@ -25,6 +29,7 @@ begin function {}
     let rTruck := GetFormFromMod "OpenNV.esp" "001901"
     let rPart := GetFormFromMod "OpenNV.esp" "001961"
     if player.AuxVarGetFlt "*FCRecoveryReady" == 0
+        let iLoaded := 1
         let rQuest := GetFormFromMod "OpenNV.esp" "000B1C"
         if player.AuxVarGetFlt "*FCKit" == 0
             let iStep := 2
@@ -49,26 +54,39 @@ begin function {}
     endif
     Call rCases 3 0
     if GetQuestCompleted rTruck
+        ; Completion may have been posted one frame after SetStage.
+        if GetStage rTruck == 50 && player.AuxVarGetFlt "_FCTruckDrive" == 4
+            player.AuxVarErase "_FCTruckDrive"
+            player.AuxVarErase "*FCTruckWait"
+            player.AuxVarErase "*FCTruckYard"
+        endif
         return
     endif
-    if player.AuxVarGetFlt "*FCTruckGo" || player.AuxVarGetFlt "_FCTruckDrive"
+    if player.AuxVarGetFlt "_FCTruckDrive"
         let rBody := CompileScript "FCVault/TruckReturn.txt"
         Call rBody
         return
     endif
     let iState := player.AuxVarGetFlt "_FCTruckState"
     let rMarker := GetFormFromMod "OpenNV.esp" "000B1A"
-    if player.AuxVarGetFlt "_FCTruckParked" == 0 || player.AuxVarGetFlt "*FCTruckFixed"
+    if iLoaded || player.AuxVarGetFlt "_FCTruckParked" == 0 || player.AuxVarGetFlt "*FCTruckFixed" || player.AuxVarGetFlt "*FCTruckGo"
         let rBody := CompileScript "FCVault/TruckBody.txt"
         if iOrigin == 1
             let fYaw := 350
         endif
         let iValue := Call rBody rMarker iState fYaw
-        if iValue < 6
+        if eval iValue != (6 + (iState >= 3))
+            player.AuxVarSetFlt "_FCTruckParked" 0
+            player.AuxVarErase "*FCTruckGo"
             return
         endif
         player.AuxVarSetFlt "_FCTruckParked" iValue
         player.AuxVarErase "*FCTruckFixed"
+    endif
+    if player.AuxVarGetFlt "*FCTruckGo"
+        let rBody := CompileScript "FCVault/TruckReturn.txt"
+        Call rBody
+        return
     endif
     if player.GetItemCount rKey && GetStage rTruck <= 10
         Call rCases 5 rPart

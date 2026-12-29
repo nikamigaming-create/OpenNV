@@ -1,6 +1,7 @@
 ; Call at placement, repair or retrieval, never every frame.
 ; The anchor's origin is the ground under the cab. Yaw 0 looks north.
-; Return 6 or 7 visible pieces, 0 for removal, or -1 for an invalid call.
+; Return 6 or 7 verified pieces, 0 after moving or removing, -1 if invalid.
+; Recheck a move after the game has had time to attach the new references.
 ref rAnchor
 int iVariant
 float fYaw
@@ -8,7 +9,12 @@ int iPkg
 int iPart
 int iShow
 int iCount
+int iMismatch
+int iWanted
+int iRetry
 ref rThing
+ref rLand
+ref rBase
 float fAxS
 float fAxC
 float fX
@@ -17,6 +23,7 @@ float fZ
 float fSide
 float fAhead
 float fHeight
+float fHeading
 float fDX
 float fDY
 begin function { rAnchor, iVariant, fYaw }
@@ -37,6 +44,7 @@ begin function { rAnchor, iVariant, fYaw }
         let fZ := rAnchor.GetPos Z
         let fAxS := sin fYaw
         let fAxC := cos fYaw
+        let rLand := rAnchor.GetParentWorldspace
     endif
 
     ; Resolve the whole set before disturbing a parked vehicle.
@@ -46,8 +54,69 @@ begin function { rAnchor, iVariant, fYaw }
         if eval !(IsReference rThing)
             return
         endif
+        if iPart >= 1 && iPart <= 3
+            let rBase := BuildRef iPkg (6464 + iPart)
+            if eval (rThing.GetBaseForm) != rBase
+                return
+            endif
+        endif
+        ; A saved count cannot distinguish a wreck from the repaired cab.
+        ; Check the condition pieces as well as all three touch points.
+        if iVariant >= 0 && iMismatch == 0
+            let iWanted := (iPart < 4) || (iPart == (4 + iVariant)) || (iPart == 4 && iVariant >= 3)
+            if iPart == 9 || iPart == 10
+                let iWanted := iPart == (9 + (iVariant == 1))
+            endif
+            if rThing.GetDisabled == iWanted
+                let iMismatch := 1
+            elseif iWanted
+                let iCount += 1
+                if eval (rThing.GetParentCell) != (rAnchor.GetParentCell)
+                    if eval !(IsFormValid rLand) || (rThing.GetParentWorldspace) != rLand
+                        let iMismatch := 1
+                    endif
+                endif
+                ; Transform the actual pivot back into cab coordinates.
+                let fDX := (rThing.GetPos X) - fX
+                let fDY := (rThing.GetPos Y) - fY
+                let fSide := fDX * fAxC - fDY * fAxS
+                let fAhead := fDX * fAxS + fDY * fAxC
+                let fHeight := (rThing.GetPos Z) - fZ
+                if iPart == 1
+                    let fSide += 77
+                    let fAhead -= 14
+                    let fHeight -= 108
+                elseif iPart == 2
+                    let fAhead -= 174
+                    let fHeight -= 90
+                elseif iPart == 3
+                    let fAhead += 278
+                    let fHeight -= 92
+                endif
+                let fHeading := (rThing.GetAngle Z) - fYaw
+                if eval (abs fSide) > 2 || (abs fAhead) > 2 || (abs fHeight) > 2 || (cos fHeading) < 0.999
+                    let iMismatch := 1
+                endif
+            endif
+        endif
         let iPart += 1
     loop
+    if iVariant >= 0 && iMismatch == 0
+        player.AuxVarErase "*FCTruckRetry"
+        SetFunctionValue iCount
+        return
+    endif
+    ; Read back on the very next tick, but leave time for the destination
+    ; cell to attach before attempting another physical move.
+    if iVariant >= 0
+        let iRetry := player.AuxVarGetFlt "*FCTruckRetry"
+        if iRetry > 0
+            player.AuxVarSetFlt "*FCTruckRetry" (iRetry - 1)
+            SetFunctionValue 0
+            return
+        endif
+        player.AuxVarSetFlt "*FCTruckRetry" 30
+    endif
 
     let iPart := 0
     let iCount := 0
@@ -97,5 +166,5 @@ begin function { rAnchor, iVariant, fYaw }
         endif
         let iPart += 1
     loop
-    SetFunctionValue iCount
+    SetFunctionValue 0
 end

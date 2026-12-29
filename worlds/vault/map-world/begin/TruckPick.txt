@@ -12,6 +12,15 @@ ref rInspect
 ref rHome
 ref rEvent
 begin function {iButton}
+    ; Only a stopped return drive offers this choice. TruckReturn checks
+    ; the cab and speed again before letting the driver get out.
+    if player.AuxVarGetFlt "*FCTruckOffer"
+        player.AuxVarErase "*FCTruckOffer"
+        if iButton == 1 && player.AuxVarGetFlt "_FCTruckDrive" == 2
+            player.AuxVarSetFlt "*FCTruckPark" 1
+        endif
+        return
+    endif
     let iTicket := player.AuxVarGetFlt "*FCTruckTicket"
     let rPart := player.AuxVarGetRef "*FCTruckPart"
     player.AuxVarErase "*FCTruckTicket"
@@ -90,5 +99,7 @@ begin function {iButton}
     endif
     player.AuxVarErase "_FCTruckWork"
     player.AuxVarSetFlt "_FCTruckState" 0
+    ; A save can be made before the next recovery tick.
+    player.AuxVarSetFlt "_FCTruckParked" 0
     player.AuxVarSetFlt "*FCTruckFixed" 1
 end
