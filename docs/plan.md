@@ -613,15 +613,15 @@ the main road, the north, the bayou, Mexico. Which further squares become places
 
 Our story in Florida, played like Tactics: a squad in a flooded Miami. The name, the place, the squad and
 everything under "Decided" are the owner's words of 27 and 28 December 2026. The city, the swamp, the boat and the
-three animals stand in the game; the opening has not been played through by a person yet. It is ours from the story to the animals. Nothing comes from the
+three animals stand in the game; a test script plays the opening from the dark water to the title; no person has yet. It is ours from the story to the animals. Nothing comes from the
 later games, from a cancelled sequel or from another mod about Miami. It works with New Vegas alone, flat and in VR.
 
 **Decided**
 
 - First person, in real time, with the squad beside the player, and every quest plays out in the open land. No turns and no separate mode.
 - A squad under orders, as in Tactics, through the Troop command page of the Pip-Boy.
-- It sticks to Tactics: the player can take over any trooper of the squad, and gives the others orders. How New Vegas does this is not known
-  yet; see the trial below.
+- It sticks to Tactics: the player can take over any trooper of the squad, and gives the others orders. A trial says that New Vegas can do
+  this; see below.
 - Miami stands deep in the ocean. The first thing that lights up in the dark city is a hotel's sign: POOL OPEN.
 - Animals, most important first: gators, crazy pelicans, mutated flamingos. Then giant crabs and mutated sea cows. No crab wears a
   vehicle or a house.
@@ -656,9 +656,9 @@ airboat.
 | Can a pelican hop and glide from roof to roof? New Vegas has its own low flyers | Three roofs, twenty crossings | It flies only in set scenes |
 | Do a flamingo's thin legs stand and walk without sliding? | Our own bones and walk, looked at from one metre | Other proportions |
 
-**One more question, to try after the opening: taking over a trooper.** The player looks at somebody of the squad, presses a key and is that
-person: their place, eyes, gun, health and what they carry; the one left behind goes on under orders. Twenty changes in the real game, some
-of them in a fight, counted. If it fails: the player and the trooper change places, faces, clothes and gear, which looks the same from inside.
+**One more question: taking over a trooper.** The player looks at somebody of the squad, presses a key and is that person: their place, eyes,
+gun, health and what they carry; the one left behind goes on under orders. The game knows only one player, so the two trade places, faces,
+clothes, gear and health, which looks the same from inside. `mods/high-water/trials/switch.py` counts it.
 
 Test pieces for these questions stay in the test world and never ship.
 
@@ -669,12 +669,14 @@ Test pieces for these questions stay in the test world and never ship.
 | Squad orders | 228 of 234 done as told; the six misses stopped 3 to 6 units too far away |
 | Airboat | A script drives it from the open sea to the hotel. Not tried by hand, and not in VR |
 | Pelican | 20 of 20 crossings landed where they should |
+| Taking over a trooper | 20 trades of 20 right in place, face, clothes and gun, 19 of 20 in health, at 84 pictures a second. The Pip-Boy has to stay with the player, or the game closes. Not tried in a fight, with a key, or in VR |
+| The opening | A test script plays all seven beats to the title in 3 minutes 8 seconds; the squad kills the four gators |
 | Flamingo | Stands, walks and fights on its own legs in the game. Whether its feet slide is not judged from one metre yet |
 
 Miami has fourteen hotels of its own, a broken causeway, a drowned bus and the hotel with the pool. The Everglades have nineteen shapes of
 tree, an airboat stand, a gator's nest, a camp and a visitors' walk. Both are photographed square by square with
 `mods/high-water/trials/grid.py`, and people who have never seen them write down what is wrong. Both run at 80 pictures a second and more
-on this PC. Still open: the opening from start to title, everything in VR, the ray-traced pictures, and an ear for the sounds.
+on this PC. Still open: the opening played by a person, everything in VR, the ray-traced pictures, and an ear for the sounds.
 
 **After the opening: the rest of Florida.** The order and the places are suggested, not decided. Each is built like the street, one finished
 piece at a time.

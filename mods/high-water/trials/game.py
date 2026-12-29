@@ -151,7 +151,18 @@ class Game:
     def _jump(self, world, x, y, z):
         self.run(f'player.MoveToCell {world} {x} {y} {z}')
         near = lambda state: abs(float(state.get('x', 1e9)) - x) < 400 and abs(float(state.get('y', 1e9)) - y) < 400
-        return self.until(lambda: self.state().get('loading') == '0' and self.state().get('cell') != 'no form' and near(self.state()), 40)
+        if not self.until(lambda: self.state().get('loading') == '0' and self.state().get('cell') != 'no form' and near(self.state()), 40): return False
+        self.awake()
+        return True
+
+    def awake(self):
+        """Closes a menu that lies over the game. Behind a menu time stands still, scripts go on answering, and a trial would count things
+        that never happened."""
+        for _ in range(5):
+            if self.state().get('any_menu') == '0': return
+            self.run('CloseActiveMenu 1')
+            time.sleep(.7)
+        raise SystemExit(f'A menu lies over the game and does not close: {self.state()}')
 
     def close_messages(self, quiet=2):
         """The add-ons explain themselves in boxes that stop everything. Ends when none has come for ``quiet`` seconds."""
