@@ -13,6 +13,8 @@ sys.path.append(str(Path(__file__).with_name('stage')))
 import folk, gear, own as room_of_ones_own, places, road, stand, stop, supplies, twice
 import quarters
 import funhouse
+import license_card
+import license_machine
 import walk
 from wastes.crosscountry.records import group, rec, sub
 
@@ -127,6 +129,10 @@ def plugin(out, table, letters, land):
     lights += rec('LIGH', OWN | 0x939, sub('EDID', 'FCVaultBackLight') + sub('OBND', bytes(12)) + sub('DATA', P('<iI4BIffIf', -1, 460, 255, 198, 146, 0, 0, 1., 90., 0, 0.)) + sub('FNAM', P('<f', 1.5)))
     refs += rec('REFR', OWN | 0x93A, sub('NAME', P('<I', OWN | 0x939)) + sub('DATA', P('<6f', STAND[0] + 130, STAND[1] - 190, 190, 0, 0, 0))); room.append(('lamp', 0x93A))
     script, acts, names = begins.made(out / 'meshes' / b.FOLDER, TABLE, Path(__file__).parents[1] / 'vault-model/words.py', letters)
+    kiosk, fixtures = license_machine.made(out / 'meshes' / b.FOLDER, begins.SCRIPT)
+    printed, tray = license_card.physical(out, begins.SCRIPT)
+    acts += kiosk + printed
+    lights += license_machine.lights()
     for own, *at in names: room.append(('name', form.next)); refs += put(form, own, *at, 0)
     (out / 'nvse/plugins/OpenNVStage/room.txt').write_text(''.join(f'{what} {number:X}\n' for what, number in room))
     cell = OWN | 0x800; number = cell & 0xffffff
@@ -148,6 +154,7 @@ def plugin(out, table, letters, land):
          (quarters.TO_MESS, quarters.LANDING)])
     more, bulbs, known, (people, talk, words, days), yard, bag = stop.made(out / 'meshes' / b.FOLDER, hatch); things, errand, waiting = gear.made(gear.LOOKS, bag)
     stand = b.ref(OWN | 0x801, 0x34, STAND, name=b.KEY + 'Stand', persist=True)
+    stand += fixtures + tray
     inside = rec('CELL', cell, said) + group(cell, 6, group(cell, 8, stand + waiting + ladder + own_door + entry) + group(cell, 9, hall_path + refs))
     ground, beam, outside = road.made(out / 'meshes' / b.FOLDER, out / 'nvse/user_defined_functions/FCVault'); stats += ground; lights += beam
     stats += more; lights += bulbs
@@ -163,7 +170,7 @@ def plugin(out, table, letters, land):
     arcade, room, floor_index = funhouse.made()
     interiors += cell_group(funhouse.CELL & 0xffffff, room)
     navigation = walk.index([known, hall_index, bedroom_index, mess_index, bunk_index, floor_index])
-    data = things + arcade + crew_doors + own_things + group('ALCH', 0, supplies.slip()) + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, interiors) + group('NAVI', 0, navigation) + people + talk + days + b.first_quest(errand + words)
+    data = things + arcade + crew_doors + own_things + group('ALCH', 0, supplies.slip() + license_card.inventory()) + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, interiors) + group('NAVI', 0, navigation) + people + talk + days + b.first_quest(errand + words)
     data = ordered(data); count = sum(1 for _ in b.every(data))
     head = sub('HEDR', P('<fII', 1.34, count, 0x2000)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
     if doubled := twice.doubles(data): raise SystemExit(f'numbers used twice, of which the game keeps one: { {f"{n:08X}": r for n, r in doubled.items()} }')
@@ -181,12 +188,15 @@ if __name__ == '__main__':
     for name in (*PARTS, 'Names', *(sign[0] for sign in SIGNS), 'Cab', 'CabWheel', 'RoadSign', 'StageTruck', 'StageRig', 'StageCanyon', 'StageVault'): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
     shutil.copytree(made / 'textures' / b.FOLDER, out / 'textures' / b.FOLDER, dirs_exist_ok=True)
     for name in ('gr_FCVault', 'Enter', 'CrewRest', 'MainPower', 'Hold', 'Gifts', 'Choose', 'ChooseBoth', 'Kit', 'Quest', 'Road', 'Driver', 'RideOut', 'RideBack', 'Travel',
-                 'License', 'LicenseShow', 'LicensePick', 'LicenseSign', 'LicenseStats', 'LicenseName'):
+                 'License', 'LicenseShow', 'LicensePick', 'LicenseSign', 'LicenseStats', 'LicenseName',
+                 'LicenseGate', 'LicenseHold', 'LicenseUsed', 'LicensePaint', 'LicenseMachine',
+                 'LicenseDesk', 'LicenseNative', 'LicenseFeed', 'LicenseScreen', 'Family'):
         place = 'nvse/plugins/scripts' if name == 'gr_FCVault' else 'nvse/user_defined_functions/FCVault'
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
     shutil.rmtree(out / 'sound', ignore_errors=True); shutil.copytree(Path(__file__).with_name('voices'), out / 'sound/voice' / b.PLUGIN, ignore=shutil.ignore_patterns('*.json'))
     (out / 'nvse/plugins/scripts/gr_FCVaultRides.txt').write_text(folk.rides()); (out / 'nvse/user_defined_functions/FCVault/ShopOpen.txt').write_text(folk.shops()); (out / 'nvse/user_defined_functions/FCVault/Places.txt').write_text(places.script()); (out / 'nvse/user_defined_functions/FCVault/OwnRoom.txt').write_text(room_of_ones_own.script())
     supplies.written(out / 'nvse/user_defined_functions/FCVault', out / 'nvse/plugins/scripts/gr_FCVaultRides.txt')
+    license_card.make_art(out)
     stand.made(out); own, plugins = Path(__file__).with_name('stage'), out / 'nvse/plugins'; shutil.rmtree(plugins / 'OpenNVStage', ignore_errors=True); (plugins / 'OpenNVStage').mkdir(parents=True)
     shutil.copy2(own / 'obj/OpenNVStage.dll', plugins); shutil.copy2(own / 'Ground.bin', plugins / 'OpenNVStage'); shutil.copytree(own / 'plays', plugins / 'OpenNVStage/plays'); shutil.copytree(own / 'tales', plugins / 'OpenNVStage/tales')
     plugin(out, [(name, *TABLE, 0, 0, 1.) for name in PARTS] + SIGNS + [('Names', *TABLE, 0, 0, 1.)], np.load(made.parent / 'out/map.npz')['label plate|v'][:, :3] / begins.M, np.load(made.parent / 'out/map.npz')['land|v'][:, :3].astype(float))

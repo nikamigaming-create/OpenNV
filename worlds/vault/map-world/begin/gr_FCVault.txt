@@ -16,6 +16,36 @@ SetGameMainLoopCallback rEnter 1 1 1
 let rChoose := CompileScript "FCVault/Choose.txt"
 let rPlace := GetFormFromMod "OpenNV.esp" "0009A0"
 SetEventHandler "OnActivate" rChoose "first"::rPlace
+; A carried license may be inspected at any time. It never authorizes an edit.
+let rChoose := CompileScript "FCVault/LicenseUsed.txt"
+let rPlace := GetFormFromMod "OpenNV.esp" "000A50"
+SetOnUseAidItemEventHandler rChoose 1 rPlace
+let rChoose := CompileScript "FCVault/LicenseMachine.txt"
+let rPlace := GetFormFromMod "OpenNV.esp" "000A60"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
+let rPlace := GetFormFromMod "OpenNV.esp" "000A51"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
+let rPlace := GetFormFromMod "OpenNV.esp" "000A63"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
+let rPlace := GetFormFromMod "OpenNV.esp" "000A6B"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
+let rPlace := GetFormFromMod "OpenNV.esp" "000A72"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
+let rPlace := GetFormFromMod "OpenNV.esp" "000A74"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
+let rChoose := CompileScript "FCVault/Choose.txt"
 let rPlace := GetFormFromMod "OpenNV.esp" "0009A1"
 SetEventHandler "OnActivate" rChoose "first"::rPlace
 let rPlace := GetFormFromMod "OpenNV.esp" "0009A2"

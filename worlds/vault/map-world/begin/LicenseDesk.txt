@@ -1,0 +1,135 @@
+; One tick at the real machine. Buttons move, the native screens own edits,
+; the shutter flashes and the printer must finish before the card can be taken.
+int iBusy
+int iNative
+int iFrame
+int iResult
+int iPhoto
+ref rCall
+ref rPiece
+ref rFlash
+begin function {}
+    if player.AuxVarGetFlt "_FCLTray"
+        if player.AuxVarGetFlt "*FCLFeed" < 11
+            let rCall := CompileScript "FCVault/LicenseFeed.txt"
+            Call rCall
+        endif
+        return
+    endif
+    if player.AuxVarGetFlt "*FCLMode" != 1
+        return
+    endif
+    let iNative := player.AuxVarGetFlt "*FCLNative"
+    let iPhoto := player.AuxVarGetFlt "*FCLPhotoState"
+    let iFrame := player.AuxVarGetFlt "*FCLWait"
+    if iNative
+        if MenuMode
+            if iNative == 2 && MenuMode 1036
+                player.AuxVarSetFlt "*FCLNative" 12
+            elseif iNative == 3 && MenuMode 1074
+                player.AuxVarSetFlt "*FCLNative" 13
+            endif
+            return
+        endif
+        if iNative < 10 && iFrame < 12
+            player.AuxVarSetFlt "*FCLWait" (iFrame + 1)
+            return
+        endif
+        if iNative == 2 || iNative == 12
+            let rPiece := GetFormFromMod "OpenNV.esp" "000A73"
+            rPiece.SetPos Y (0 - 1650.35)
+            if iPhoto == 1 || iPhoto == 5
+                let rFlash := GetFormFromMod "OpenNV.esp" "000A71"
+                rFlash.Enable
+                player.AuxVarSetFlt "*FCLFlash" 1
+                player.AuxVarSetRef "*FCLFace" (player.GetRace)
+            else
+                player.AuxVarSetFlt "*FCLError" 2
+            endif
+        elseif iNative == 3 || iNative == 13
+            let rPiece := BuildRef (GetModIndex "OpenNV.esp") (2660 + player.AuxVarGetFlt "*FCLKey")
+            rPiece.SetAngle X 0
+            let rCall := CompileScript "FCVault/LicenseNative.txt"
+            Call rCall 2
+        endif
+        player.AuxVarSetFlt "*FCLNative" 0
+        player.AuxVarSetFlt "*FCLWait" 0
+        player.AuxVarSetFlt "*FCLRedraw" 1
+        return
+    endif
+    if player.AuxVarGetFlt "*FCLFlash"
+        let rFlash := GetFormFromMod "OpenNV.esp" "000A71"
+        rFlash.Disable
+        player.AuxVarSetFlt "*FCLFlash" 0
+    endif
+    if MenuMode
+        return
+    endif
+    if player.AuxVarGetFlt "*FCLSigning"
+        if iPhoto != 2 && iPhoto >= 0 && iFrame < 32
+            player.AuxVarSetFlt "*FCLWait" (iFrame + 1)
+            return
+        endif
+        player.AuxVarSetFlt "*FCLWait" 0
+        player.AuxVarSetFlt "*FCLSigning" 0
+        let rCall := CompileScript "FCVault/LicenseSign.txt"
+        let iResult := Call rCall
+        if iResult == 1 || iResult == 3
+            player.AuxVarSetFlt "_FCLResult" iResult
+            player.AuxVarSetFlt "*FCLMode" 0
+            player.AuxVarErase "*FCLBefore"
+            player.AuxVarErase "*FCLDraft"
+            player.AuxVarErase "*FCLLive"
+            player.AuxVarErase "*FCLApplicant"
+            player.AuxVarErase "*FCLTested"
+        else
+            let rPiece := GetFormFromMod "OpenNV.esp" "000A6C"
+            rPiece.SetAngle X 0
+            player.AuxVarSetFlt "*FCLError" 4
+        endif
+        player.AuxVarSetFlt "*FCLRedraw" 1
+        return
+    endif
+    let iBusy := player.AuxVarGetFlt "*FCLBusy"
+    if iBusy == 0
+        return
+    endif
+    player.AuxVarSetFlt "*FCLBusy" 0
+    player.AuxVarSetFlt "*FCLWait" 0
+    if iBusy == 1
+        let rCall := CompileScript "FCVault/LicenseName.txt"
+        player.AuxVarSetFlt "*FCLPage" 7
+        if eval (ShowTextInputMenu rCall 470 100 "ACROSS AMERICA   /   Driver's name")
+            SetTextInputExtendedProps 0 0 1 24 0
+        else
+            player.AuxVarSetFlt "*FCLPage" 0
+            player.AuxVarSetFlt "*FCLError" 1
+        endif
+    elseif iBusy == 2
+        let rPiece := GetFormFromMod "OpenNV.esp" "000A73"
+        rPiece.SetPos Y (0 - 1649.55)
+        player.AuxVarSetFlt "*FCLNative" 2
+        player.AuxVarSetFlt "*FCLPhoto" 1
+        ShowRaceMenu
+    elseif iBusy == 3
+        let rPiece := BuildRef (GetModIndex "OpenNV.esp") (2660 + player.AuxVarGetFlt "*FCLKey")
+        rPiece.SetAngle X (0 - 34)
+        let rCall := CompileScript "FCVault/LicenseNative.txt"
+        Call rCall 1
+    elseif iBusy == 4
+        if player.AuxVarSize "*FCLApplicant" == 0
+            player.AuxVarSetFlt "*FCLError" 1
+        elseif (iPhoto != 1 && iPhoto != 5 && iPhoto != 2) || player.AuxVarGetRef "*FCLFace" != player.GetRace
+            player.AuxVarSetFlt "*FCLError" 2
+        elseif player.AuxVarGetFlt "*FCLTested" == 0 || player.AuxVarGetFlt "*FCLPoints"
+            player.AuxVarSetFlt "*FCLError" 3
+        else
+            let rPiece := GetFormFromMod "OpenNV.esp" "000A6C"
+            rPiece.SetAngle X (0 - 46)
+            player.AuxVarSetFlt "*FCLSigning" 1
+            if iPhoto != 2
+                player.AuxVarSetFlt "*FCLPhoto" 2
+            endif
+        endif
+    endif
+end

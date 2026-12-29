@@ -1,0 +1,80 @@
+; Keep the game's buttons and navigation. Add the printed face of the card to this menu only.
+string_var sDriver
+float fWide
+float fPanel
+float fHeight
+float fPanelHeight
+float fMargin
+float fValue
+int iMode
+int iState
+begin function {}
+    let iMode := player.AuxVarGetFlt "*FCLMode"
+    if iMode == 0 || player.AuxVarGetFlt "*FCLPage" != 1 || MenuMode 1001 == 0
+        return
+    endif
+    if player.AuxVarGetFlt "*FCLPaint" == 1
+        if eval (InjectUIXML "MessageMenu" "menus\prefabs\FCVault\license.xml") == 0
+            return
+        endif
+        player.AuxVarSetFlt "*FCLPaint" 2
+        let fWide := GetUIFloat "MessageMenu/FCVaultLicense/width"
+        let fMargin := GetUIFloat "MessageMenu/FCVaultLicense/x"
+        let fPanel := GetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/width"
+        if iMode == 4 && fWide > 0 && fPanel > 0
+            ; The physical card is the reader. Only Put away remains below it.
+            let fHeight := 2 * (GetUIFloat "MessageMenu/FCVaultLicense/y") + (GetUIFloat "MessageMenu/FCVaultLicense/height")
+            let fPanelHeight := GetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/height"
+            let fMargin := fWide / 0.525
+            let fValue := (fHeight - fPanelHeight - 60) * 1.5
+            if fValue > fMargin * 0.82
+                let fValue := fMargin * 0.82
+            endif
+            if fValue > 350
+                SetUIFloat "MessageMenu/FCVaultLicense/width" fValue
+                SetUIFloat "MessageMenu/FCVaultLicense/x" ((fMargin - fValue) / 2)
+                SetUIFloat "MessageMenu/FCVaultLicense/y" ((fHeight - fPanelHeight - fValue / 1.5) / 2 - 8)
+                SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/x" ((fMargin - fPanel) / 2)
+                SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/y" ((fHeight - fPanelHeight + fValue / 1.5) / 2 + 8)
+            endif
+        elseif fWide > 0 && fPanel > 0
+            let fValue := (fWide / 0.525) - fPanel - fMargin
+            if fValue > 300
+                SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/x" fValue
+                if fWide > fValue - 2 * fMargin
+                    SetUIFloat "MessageMenu/FCVaultLicense/width" (fValue - 2 * fMargin)
+                endif
+            endif
+        endif
+        let sDriver := player.AuxVarGetStr "_FCLName"
+        if iMode == 3
+            SetUIStringEx "MessageMenu/FCVaultLicense/Issue/string" "REVIEW    /    ORIGINAL PHOTO"
+        else
+            SetUIStringEx "MessageMenu/FCVaultLicense/Issue/string" "ROBCO    /    LONG HAUL"
+        endif
+        SetUIStringEx "MessageMenu/FCVaultLicense/Driver/string" "%z" sDriver
+        sv_Destruct sDriver
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 0
+        SetUIStringEx "MessageMenu/FCVaultLicense/Score0/string" "%.0f" fValue
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 1
+        SetUIStringEx "MessageMenu/FCVaultLicense/Score1/string" "%.0f" fValue
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 2
+        SetUIStringEx "MessageMenu/FCVaultLicense/Score2/string" "%.0f" fValue
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 3
+        SetUIStringEx "MessageMenu/FCVaultLicense/Score3/string" "%.0f" fValue
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 4
+        SetUIStringEx "MessageMenu/FCVaultLicense/Score4/string" "%.0f" fValue
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 5
+        SetUIStringEx "MessageMenu/FCVaultLicense/Score5/string" "%.0f" fValue
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 6
+        SetUIStringEx "MessageMenu/FCVaultLicense/Score6/string" "%.0f" fValue
+        player.AuxVarSetFlt "*FCLPhoto" 3
+    elseif player.AuxVarGetFlt "*FCLPaint" == 2 && player.AuxVarGetFlt "*FCLPhoto" == 0
+        let iState := player.AuxVarGetFlt "*FCLPhotoState"
+        if iState == 3
+            SetUIFloat "MessageMenu/FCVaultLicense/Pending/alpha" 0
+            SetUIFloat "MessageMenu/FCVaultLicense/Portrait/alpha" 255
+            player.AuxVarSetFlt "*FCLPaint" 3
+        endif
+    endif
+end

@@ -3,7 +3,7 @@
 Call made(out / 'meshes' / b.FOLDER, script) from hall.plugin. Append the
 returned ACTIs to acts and persistent references to the hall's stand.
 Append lights() to the raw LIGH records. All artwork is original geometry
-except the CRT's dedicated, generated idle texture.
+including the changeable CRT messages.
 """
 from io import BytesIO
 from math import pi
@@ -24,6 +24,17 @@ SWITCH, FIRST_KEY, LEVER, HANDLE = (b.OWN | n for n in (0xA63, 0xA64, 0xA6B, 0xA
 LAMP, LEFT, RIGHT, FLASH, FLASH_HERE = (b.OWN | n for n in range(0xA6D, 0xA72))
 CAMERA, PHOTO, PLATE, NAME = (b.OWN | n for n in range(0xA72, 0xA76))
 CRT, SCREEN = 'FCCardCRT', 'LicenseCRT'
+# The glass and typography stay on the device in flat and stereo views alike.
+SLIDES = (
+    ('NAME PLATE', 'ENTER NAME'),
+    ('CAMERA', 'TAKE PHOTO'),
+    ('SWITCHES', 'SET SPECIAL'),
+    ('RED LEVER', 'PRINT CARD'),
+    ('PRINTING', 'HOLD ON'),
+    ('SLOT', 'TAKE CARD'),
+    ('ROAD OPEN', 'SAFE TRIP'),
+    ('CHECK ID', 'TRY AGAIN'),
+)
 KEY_PIVOT = (0, -23.58, 59.36)
 LEVER_PIVOT = (15.45, -22.51, 45)
 PHOTO_PIVOT = (0, -22.35, 113)
@@ -180,6 +191,10 @@ LETTERS = {
     'S': '675818070514546361501001',
     'T': '0868 3830',
     'V': '083068',
+    'W': '0810335068',
+    'B': '00085867655404 5463615000',
+    'F': '000868 0454',
+    'Y': '083468 3430',
 }
 
 
@@ -234,7 +249,7 @@ def tube(c):
             c.panel(sx * 26, z + .39, 4.1, .38, .16, 21.1, .62, SILVER, 'metal', .1, 2)
 
 
-def screen():
+def screen(texture=SCREEN):
     """Dedicated unlit mesh with a top-left UV origin. Project a 2.27:1 tile."""
     def glass(x, z):
         return 24.25 - .66 * (x / 19)**2 - .5 * ((z - 78.5) / 9)**2
@@ -245,14 +260,14 @@ def screen():
     depth = glass(x, z)
     verts = np.c_[x, -depth, z]
     normals = unit(np.c_[1.32 * x / 19**2, -np.ones_like(x), (z - 78.5) / 81])
-    mesh = b.mesh(verts, normals, np.ones_like(verts), bridge(23, len(v), False), diffuse=SCREEN)
+    mesh = b.mesh(verts, normals, np.ones_like(verts), bridge(23, len(v), False), diffuse=texture)
     mesh.uv = np.c_[.5 + x / 38.5, .5 - (z - 78.5) / 16.96]
     return b.Piece([mesh], bright=True)
 
 
-def idle():
-    """Paint the idle screen once. Its lettering vanishes with a projected tile."""
-    side = 512
+def idle(message=None):
+    """Amber phosphor under a curved pane, with two original lines per instruction."""
+    side = 512 if message is None else 256
     v, u = np.mgrid[0:side, 0:side] / (side - 1)
     shade = .94 - .64 * (u - .5)**2 - .61 * (v - .5)**2
     scan = .9 + .1 * np.cos(v * pi * 48)
@@ -261,7 +276,12 @@ def idle():
     image = Image.fromarray(pixels.astype('u1'))
     draw = ImageDraw.Draw(image)
     c, ink = Cabinet(), 0
-    c.label('LOOK HERE', 0, 78.5, 27.2, 4.85, ink, HOT, 'light', .133)
+    if message:
+        small, action = message
+        c.label(small, 0, 81.5, min(len(small) * 2, 24), 2.28, ink, AMBER, 'light', .14)
+        c.label(action, 0, 76.65, min(len(action) * 3, 27), 3.26, ink, HOT, 'light', .13)
+    else:
+        c.label('LOOK HERE', 0, 78.5, 27.2, 4.85, ink, HOT, 'light', .133)
     for sx in (-1, 1):
         for sz in (-1, 1):
             c.line([(sx * x, 78.5 + sz * h) for x, h in ((12.2, 5.1), (15.8, 5.1), (15.8, 3.1))],
@@ -386,7 +406,7 @@ def cabinet():
     for x in (-24.3, 24.3):
         for z in (12.1, 25.7):
             c.rivet(x, z, 21.39, .81)
-    return c.pieces() + [screen()]
+    return c.pieces() + [screen()] + [screen(SCREEN + str(i)) for i in range(1, len(SLIDES) + 1)]
 
 
 def hull():
@@ -470,12 +490,16 @@ def machine_model(name, pieces, solid):
     if name != 'FCLicenseMachine':
         return raw
     doc, _ = b.nif.check(raw)
-    screens = [shape for shape in doc.roots[0].children
-               if any(getattr(p, 'file_name', None) == b.art(SCREEN).encode()
-                      for p in shape.properties)]
-    if len(screens) != 1:
-        raise ValueError('Missing unique license CRT shape')
-    screens[0].name = CRT.encode()
+    for index in range(len(SLIDES) + 1):
+        suffix = str(index) if index else ''
+        screens = [shape for shape in doc.roots[0].children
+                   if any(getattr(p, 'file_name', None) == b.art(SCREEN + suffix).encode()
+                          for p in shape.properties)]
+        if len(screens) != 1:
+            raise ValueError('Missing unique license CRT shape')
+        screens[0].name = (CRT + suffix).encode()
+        if index:
+            screens[0].flags |= 1   # App-cull all but the idle message until the machine wakes.
     stream = BytesIO()
     doc.write(stream)
     return stream.getvalue()
@@ -485,6 +509,8 @@ def assets(script=None):
     """Emit only original kiosk files, the raw ACTIs and persistent references."""
     acts = b''
     files = {f'textures/{b.FOLDER}/{SCREEN}.dds': idle()}
+    for i, label in enumerate(SLIDES, 1):
+        files[f'textures/{b.FOLDER}/{SCREEN}{i}.dds'] = idle(label)
     meshes = f'meshes/{b.FOLDER}/'
     files[meshes + 'LicenseBulb.nif'] = b.model('FCLicenseBulb', separate(bulb, BULB_PIVOT))
     body = ('Machine', 'ACROSS AMERICA', MACHINE, cabinet(), hull())

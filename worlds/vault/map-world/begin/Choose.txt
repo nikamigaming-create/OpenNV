@@ -12,6 +12,11 @@ begin function {rName, rWho}
 	if player.AuxVarGetFlt "*FCLNew" || player.AuxVarGetFlt "*FCLMode"
 		return
 	endif
+	let rKit := GetFormFromMod "OpenNV.esp" "000A50"
+	if player.AuxVarGetFlt "_FCLIssued" == 0 || player.GetItemCount rKit < 1
+		MessageBoxEx "No license, no load. Use the RobCo machine to sign or reprint yours.|Back"
+		return
+	endif
 	let rBase := rName.GetBaseForm
 	let rBoth := GetFormFromMod "TaleOfTwoWastelands.esm" "001E0F"
 	if IsFormValid rBoth

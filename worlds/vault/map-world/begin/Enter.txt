@@ -24,21 +24,60 @@ begin function {}
 		endif
 		; The start menu stays open over a new game until somebody closes it. Once only: later the same menu is the player's own pause.
 		if player.AuxiliaryVariableGetFloat "*FCVaultEntered" == 1
-			player.SetAngle X 8
+			player.SetAngle X 15
 			player.AuxiliaryVariableSetFloat "*FCVaultEntered" 2
 			if GetActiveMenuMode == 1013
 				CloseActiveMenu
 			endif
 		endif
-		; Only a fresh game requests a license. Wait for the six greeting clears below.
-		if player.AuxVarGetFlt "*FCLNew" && rHere == rVault && player.AuxVarGetFlt "*FCVaultSeen" >= 6 && MenuMode == 0
+		if rHere == rVault
+			let rThing := CompileScript "FCVault/LicenseGate.txt"
+			Call rThing
+			let rThing := CompileScript "FCVault/LicenseDesk.txt"
+			Call rThing
+			let rThing := CompileScript "FCVault/LicenseScreen.txt"
+			Call rThing
+		elseif player.AuxVarGetFlt "*FCLSlide"
+			player.AuxVarSetFlt "*FCLSlide" 0
+			player.AuxVarSetFlt "*FCLRedraw" 1
+		endif
+		; Reopen an unfinished application after a load, with the same five-point allowance.
+		if player.AuxVarGetFlt "_FCLApplication" && rHere == rVault && player.AuxVarGetFlt "*FCVaultSeen" >= 6 && MenuMode == 0 && player.AuxVarGetFlt "*FCLMode" == 0
 			let rThing := CompileScript "FCVault/License.txt"
 			if eval Call rThing 1
 				player.AuxVarErase "*FCLNew"
 			endif
 		endif
+		if player.AuxVarGetFlt "*FCLInspect" && MenuMode == 0
+			player.AuxVarErase "*FCLInspect"
+			let rThing := GetFormFromMod "OpenNV.esp" "000A50"
+			if player.GetItemCount rThing == 0
+				player.AddItem rThing 1 1
+			endif
+			let rThing := CompileScript "FCVault/License.txt"
+			Call rThing 4
+		endif
+		if player.AuxVarGetFlt "*FCLMode" == 3 && player.AuxVarGetFlt "*FCLNative"
+			if MenuMode 1074
+				player.AuxVarSetFlt "*FCLNative" 13
+			elseif MenuMode == 0
+				let fSeen := (player.AuxVarGetFlt "*FCLWait") + 1
+				player.AuxVarSetFlt "*FCLWait" fSeen
+				if player.AuxVarGetFlt "*FCLNative" == 13 || fSeen > 12
+					let rThing := CompileScript "FCVault/LicenseNative.txt"
+					Call rThing 2
+					player.AuxVarSetFlt "*FCLNative" 0
+					player.AuxVarSetFlt "*FCLWait" 0
+					player.AuxVarSetFlt "*FCLNext" 1
+				endif
+			endif
+		endif
 		if player.AuxVarGetFlt "*FCLNext" && MenuMode == 0
 			let rThing := CompileScript "FCVault/LicenseShow.txt"
+			Call rThing
+		endif
+		if player.AuxVarGetFlt "*FCLPage" == 1 && MenuMode 1001
+			let rThing := CompileScript "FCVault/LicensePaint.txt"
 			Call rThing
 		endif
 		; The names on the map are further off than an arm. In the vault the use key reaches that far, and nowhere else.
@@ -142,10 +181,11 @@ begin function {}
 		return
 	endif
 	if GetQuestRunning rBegin
-		let rStand := GetFormFromMod "OpenNV.esp" "000801"
+		let rStand := GetFormFromMod "OpenNV.esp" "000A62"
 		player.AuxiliaryVariableSetFloat "*FCVaultEntered" 1
 		player.AuxiliaryVariableSetFloat "*FCVaultSeen" 0
 		player.AuxVarSetFlt "*FCLNew" 1
+		player.AuxVarSetFlt "_FCLApplication" 1
 		Call rHold
 		Call rGifts 0
 		; Dressed before anything of this game can be saved.

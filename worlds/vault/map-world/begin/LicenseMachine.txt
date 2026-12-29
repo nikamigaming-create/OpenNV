@@ -1,0 +1,85 @@
+; Physical controls are deliberately separate from the inventory reader.
+ref rMachine
+ref rWho
+ref rBase
+ref rOpen
+ref rCard
+int iPage
+int iResult
+int iKey
+begin function {rMachine, rWho}
+    if rWho != player || player.AuxVarGetFlt "_FCTripPhase"
+        return
+    endif
+    let rBase := rMachine.GetBaseForm
+    let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+    if rBase == (GetFormFromMod "OpenNV.esp" "000A51")
+        if player.AuxVarGetFlt "_FCLIssued" && player.AuxVarGetFlt "_FCLTray" == 2
+            if player.GetItemCount rCard == 0
+                player.AddItem rCard 1 1
+            endif
+            if player.GetItemCount rCard == 1
+                rMachine.Disable
+                player.AuxVarSetFlt "_FCLTray" 0
+                player.AuxVarSetFlt "*FCLInspect" 1
+                player.AuxVarSetFlt "*FCLRedraw" 1
+            endif
+        endif
+        return
+    endif
+    if player.AuxVarGetFlt "_FCLTray" || player.AuxVarGetFlt "*FCLNative" || player.AuxVarGetFlt "*FCLBusy" || player.AuxVarGetFlt "*FCLSigning"
+        return
+    endif
+    if player.AuxVarGetFlt "_FCLIssued"
+        if player.GetItemCount rCard == 0
+            ; Issue the same signed print. Keep the gate shut until pickup.
+            player.AuxVarSetFlt "*FCLRedraw" 1
+            player.AuxVarSetFlt "_FCLTray" 1
+            player.AuxVarSetFlt "*FCLFeed" 0
+        elseif player.AuxVarGetFlt "*FCLMode" == 0
+            player.AuxVarSetFlt "*FCLInspect" 1
+        endif
+        return
+    endif
+    if player.AuxVarGetFlt "*FCLMode" == 0
+        let rOpen := CompileScript "FCVault/License.txt"
+        if eval !(Call rOpen 1)
+            return
+        endif
+    endif
+    if player.AuxVarGetFlt "*FCLMode" != 1
+        return
+    endif
+    if rBase == (GetFormFromMod "OpenNV.esp" "000A74")
+        let iPage := 1
+    elseif rBase == (GetFormFromMod "OpenNV.esp" "000A72")
+        let iPage := 2
+    elseif rBase == (GetFormFromMod "OpenNV.esp" "000A63")
+        let iPage := 3
+        let iKey := 0
+        while iKey < 7
+            if rMachine == (BuildRef (GetModIndex "OpenNV.esp") (2660 + iKey))
+                player.AuxVarSetFlt "*FCLKey" iKey
+                break
+            endif
+            let iKey += 1
+        loop
+    elseif rBase == (GetFormFromMod "OpenNV.esp" "000A6B")
+        let iPage := 4
+    elseif rBase == (GetFormFromMod "OpenNV.esp" "000A60")
+        if player.AuxVarSize "*FCLApplicant" == 0
+            let iPage := 1
+        elseif player.AuxVarGetFlt "*FCLPhotoState" != 1 && player.AuxVarGetFlt "*FCLPhotoState" != 5
+            let iPage := 2
+        elseif player.AuxVarGetFlt "*FCLPoints" || player.AuxVarGetFlt "*FCLTested" == 0
+            let iPage := 3
+        else
+            let iPage := 4
+        endif
+    endif
+    if iPage > 0
+        player.AuxVarSetFlt "*FCLError" 0
+        player.AuxVarSetFlt "*FCLBusy" iPage
+        player.AuxVarSetFlt "*FCLRedraw" 1
+    endif
+end

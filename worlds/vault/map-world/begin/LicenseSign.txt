@@ -7,6 +7,7 @@ int iChanged
 int iWhole
 float fOriginal
 ref rRead
+ref rCard
 string_var sDriver
 string_var sCheck
 begin function {}
@@ -36,7 +37,7 @@ begin function {}
         let fOriginal += fBefore
         let iIndex += 1
     loop
-    if player.AuxVarGetFlt "*FCLMode" == 1 && fOriginal == 35 && player.AuxVarGetFlt "*FCVaultEntered" == 2 && player.AuxVarGetFlt "_FCLIssued" == 0
+    if player.AuxVarGetFlt "*FCLMode" == 1 && fOriginal == 35 && player.AuxVarGetFlt "_FCLApplication" && player.AuxVarGetFlt "_FCLIssued" == 0
         let fTotal += 5
     endif
     if fTotal != 0 || player.AuxVarGetFlt "*FCLPoints"
@@ -44,6 +45,13 @@ begin function {}
     endif
     let sDriver := player.GetName
     if player.AuxVarGetFlt "*FCLMode" == 1
+        let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+        if IsFormValid rCard == 0 || player.AuxVarGetFlt "*FCLTested" == 0 || player.AuxVarSize "*FCLApplicant" == 0
+            return
+        endif
+        if player.AuxVarGetFlt "*FCLPhotoState" != 2 || player.AuxVarSize "_FCLPhotoData" == 0
+            return
+        endif
         if player.AuxVarSize "*FCLApplicant" > 0
             let sDriver := player.AuxVarGetStr "*FCLApplicant"
         endif
@@ -71,6 +79,10 @@ begin function {}
         endif
         player.AuxVarSetStr "_FCLName" (sDriver)
         player.AuxVarSetRef "_FCLRace" (player.GetRace)
+        ; Only the separate card reference can put the license in the driver's hand.
+        player.AuxVarSetFlt "_FCLTray" 1
+        player.AuxVarSetFlt "*FCLFeed" 0
+        player.AuxVarErase "_FCLApplication"
     endif
     let iIndex := 0
     while iIndex < 7

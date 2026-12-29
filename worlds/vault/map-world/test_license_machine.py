@@ -1,11 +1,14 @@
 """Synthetic kiosk and hall-layout checks. These do not launch or read a game."""
 from collections import Counter
+from pathlib import Path
 import struct
+import tempfile
 import unittest
 
 import numpy as np
 
 import license_machine as m
+import license_card
 from wastes.plugin_records import body, fields, records
 
 
@@ -57,6 +60,44 @@ class Kiosk(unittest.TestCase):
                 self.assertEqual(bool(self.models[key].collision_object), kind == b'ACTI')
         self.assertEqual(self.rows[m.MARKER][2][b'EDID'], b'FCLicenseStand\0')
         self.assertEqual(struct.unpack('<6f', self.rows[m.MARKER][2][b'DATA']), (*m.STAND, 0, 0, 0))
+
+    def test_console_prompts_are_real_meshes(self):
+        cabinet = self.models[m.FILE]
+        glass = {shape.name.decode(): shape for shape in cabinet.children
+                 if shape.name.startswith(b'FCCardCRT')}
+        self.assertEqual(len(glass), 1 + len(m.SLIDES))
+        instructions = (Path(m.__file__).parent / 'begin/LicenseScreen.txt').read_text()
+        for i in range(1 + len(m.SLIDES)):
+            suffix = str(i) if i else ''
+            shape = glass[m.CRT + suffix]
+            self.assertEqual(bool(shape.flags & 1), bool(i))
+            self.assertIn(f'SetNifBlockFlag "{m.CRT}{suffix}" 0 (iSlide != {i})', instructions)
+            self.assertIn(shape.properties[0].file_name.decode().replace('\\', '/'), self.files)
+
+    def test_paper_and_printed_license(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            out = Path(temporary)
+            (out / 'meshes/OpenNV').mkdir(parents=True)
+            license_card.make_art(out)
+            text = (out / 'menus/prefabs/FCVault/license.xml').read_text()
+            for name, width, height in [('license', 1536, 1024), ('license_photo', 128, 160)]:
+                self.assertIn(rf'<filename>FCVault\{name}.dds</filename>', text)
+                data = (out / f'textures/FCVault/{name}.dds').read_bytes()
+                self.assertEqual(struct.unpack_from('<2I', data, 12), (height, width))
+                self.assertEqual(len(data), 128 + width * height * 4)
+            self.assertEqual(text.count('name="Score'), 7)
+            item, fixed = license_card.physical(out, self.script)
+            rows = dict(parse(license_card.inventory() + item + fixed))
+            self.assertEqual(len(rows), 3)
+            self.assertTrue(rows[0x01000A50][1] & 0x400)
+            self.assertEqual(rows[0x01000A52][1] & 0xC00, 0xC00)
+            self.assertEqual(rows[0x01000A52][2][b'NAME'], struct.pack('<I', 0x01000A51))
+            meshes = (out / 'meshes/OpenNV/AcrossAmerica.nif').read_bytes()
+            body = m.b.nif.check(meshes)[0].roots[0]
+            self.assertTrue(body.collision_object)
+            self.assertEqual({shape.name for shape in body.children}, {b'FCIDEdges', b'FCIDPrint', b'FCIDPhoto'})
+            paper = out / 'textures/FCVault'
+            self.assertTrue((paper / 'IDPrint.dds').samefile(paper / 'license.dds'))
 
     def test_screen_and_idle_texture(self):
         root = self.models[m.FILE]
