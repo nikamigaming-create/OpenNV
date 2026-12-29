@@ -7,13 +7,13 @@ internal partial class RuntimeNativeNpc
 {
     private string? _idleAnimationResource, _idleAnimationSha256;
 
-    private bool CanCaptureIdleObjects() => _idleObjectBindings is { } bindings && bindings.Count == _animationObjects.Count &&
+    private bool CanCaptureIdleObjects() => _idleObjectBindings.Count == _animationObjects.Count &&
         _animationObjects.All(value => Godot.GodotObject.IsInstanceValid(value) && !value.IsQueuedForDeletion());
 
     private IReadOnlyList<FalloutActorIdleObjectBinding>? CaptureIdleObjects()
     {
-        if (!CanCaptureIdleObjects()) throw new NotSupportedException("Idle animation object still has an independent or retired owner.");
-        return _idleObjectBindings!.Count == 0 ? null : _idleObjectBindings.ToArray();
+        if (!CanCaptureIdleObjects()) throw new NotSupportedException("Idle animation object was retired.");
+        return _idleObjectBindings.Count == 0 ? null : _idleObjectBindings.ToArray();
     }
 
     private bool CanCaptureFurnitureIdleAnimation() => _sitting == 1 && _idleOwner == "package-idle" &&
