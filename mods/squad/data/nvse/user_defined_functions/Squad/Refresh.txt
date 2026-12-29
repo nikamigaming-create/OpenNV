@@ -29,12 +29,22 @@ begin function { iRestore }
             endif
             if eval !(rWho.GetDead) && !(rWho.GetDisabled)
                 let iMove := rWho.AuxVarGetFlt "_FCSqMove"
-                if iMove == 3
+                if iMove == 3 || iMove == 2
                     let rPost := rWho.AuxVarGetRef "_FCSqPost"
                     let rCall := CompileScript "Squad/Near.txt"
-                    if eval Call rCall rWho rPost 135
-                        rWho.AuxVarSetFlt "_FCSqMove" 2
-                        let iAgain := 1
+                    if iMove == 3
+                        if eval Call rCall rWho rPost 135
+                            rWho.AuxVarSetFlt "_FCSqMove" 2
+                            let iAgain := 1
+                        endif
+                    elseif eval (IsReference rPost) && !(rWho.IsInCombat) && !(IsReference rTarget)
+                        ; A running follower can keep its old path even after
+                        ; Wait becomes the active package. Walk back to the
+                        ; original marker without changing it or teleporting.
+                        if eval !(Call rCall rWho rPost 180)
+                            rWho.AuxVarSetFlt "_FCSqMove" 3
+                            let iAgain := 1
+                        endif
                     endif
                 endif
                 if iAgain
