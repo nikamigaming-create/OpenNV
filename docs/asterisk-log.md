@@ -1,20 +1,34 @@
 # Local handoff
 
-## Work board · 29 December 09:43 UTC
+## Work board · 29 December 10:21 UTC
 
 | Row | Work | Who | Current result | Next check |
 | --- | --- | --- | --- | --- |
-| 5 | Standalone orders | Squad helper | 🟡 Orders and equipment swap worked. Boat fall killed driver | Check seated fall fix and combat |
-| 6 | Inspector | Inspector helper | 🟡 Stop 61 → 23, room 3 → 1 open rays | Inspect optional patches together |
-| 7 | Room and stop | Coordinator | 🟡 Menu and locker worked, TTW stalled | Station door missed destination |
+| 5 | Standalone orders | Squad helper | 🟡 20 cycles, three armed crew on boat, living driver | Boat movement, roster restoration |
+| 6 | Inspector | Inspector helper | 🟡 Stop 61 → 23 warnings, arcade 8 → 7 | Review doors and table collision |
+| 7 | Room and stop | Coordinator | 🟡 New reached the room, first license has two script errors | Fix prompts and prove the first issue |
 | 8 | Crew quarters | Coordinator | 🟡 Six crossings, three floors walked, slept and resumed same order | Doors and unassisted travel |
 | 9 | Fighting ring | Coordinator | 🟡 Return confirmed after both scripted endings | Natural fight, then a person at the controls |
-| 10 | Funhouse | Coordinator + arcade helper | 🟡 3 of 3 repaired, lamps and guests enabled, reload survived | Play all three after reload and reduce first-entry stall |
-| 12–14 | Package, opening and story | Queue | Waiting | Flat package, opening and scene |
+| 10 | Funhouse | Coordinator + arcade helper | 🟡 Repaired all three, scored on two after reload | First score on main table, gallery |
+| 12–14 | Package, opening and story | Coordinator + helpers | 🔵 Isolated package plan, three original voice tests | Map, license, arrival and return |
 | 1–4, 11 | Classic rebuilds | Blocked | Not proven | Source material unavailable for this use |
 | 15–16 | Headset and runtime | Deferred | Not started here | Follow handoff order |
 
 ## Evidence and changes
+
+## 29 December — Cleanup, license and story direction
+
+The user authorized removing redundant builds, historical exports and backups on both drives. Keep one working build, source, required inputs, recipes, personal data and unique history. Do not download another backup or treat a partial cloud inventory as proof. Other cleanup sessions handle their own projects. The old route-2077 Flat export released about 141 GiB. Its profile links now point at incomplete output and require a rebuild before that old profile is used. The separate current working build and original inputs remain. Also removed old automatic capture data (13 GiB), superseded diagnostics and intermediates (1.44 GiB), the extra test hall (269 MiB), superseded UnColor builds (2.73 GiB), six identical numbered downloads (364 MiB) and 30 superseded Nikami Git bundles (2.82 GiB). Retained six with history outside current refs. At 10:20 UTC the drives had 193.1 GiB free on D and 92.4 GiB on C across sessions.
+
+The user wants an Across America driver's license first. Story scenes may show it for identification or expressly permit a correction. No hotkey. Preserve identity and help avoid a second character setup. For the human surrogate opening another person must read the old card and complete the replacement. A surviving adult, a revived driver, a ghoul and a super mutant need plausible and distinct journeys. Hijacking, wreck, cryostasis and surrogate are proposals. Discover the way home, then travel without replaying creation. Prove the script changes, voice timing and branches before making a ray-traced film with game sound. All of this is **not proven**. Two functions in the first license test failed to compile. The isolated room itself previously loaded from New. The voice pilot has three original local clips. No in-game playback yet.
+
+The arcade session after rebuilding and repairing all three cabinets scored 173250 at Scrap Boxers and 129800 at Night Haul. Eight caps back on the first, one on the second. The main table opened but gave no new score before the time limit. Lowering the lamps reduced the combined room warnings by one. Appearance and remaining collision issues are **not proven**. The squad helper reports the driver survives and three armed crew register on the boat, but forward movement is **not proven**.
+
+## 29 December — Field report and geometry review
+
+The requested one-page status report is in outputs/asterisk/open-nv-status.pdf and .png, timestamped 09:47 UTC. Original diagram, no game picture or sound. Its local generator is local/asterisk_dispatch.py. The squad helper reported all three members passing 20 stance and fire cycles. Miami still failed after resetting the driver's fall counter. The first roster check refused a sixth soldier correctly but failed a stance assertion.
+
+The arcade timers measured from one shared start, so 3830 ms is the time through the third cabinet. A separate helper build spreads the load across frames. The optional arcade patch raises the room's inspector warnings from four to eight. Both lamps sit above the ceiling, so the next test build moves their mounts from 279 to 224 and the sources from 202 to 162. The regression failed at the old height and passed after the change. In-game appearance **not proven**.
 
 ## 29 December — Funhouse in one session
 
