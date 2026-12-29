@@ -1,4 +1,5 @@
-; One rocker press on a first-issue draft. The body changes only at signing.
+; 0..6 step one rocker, 7 resets all seven, 8 checks a complete budget without writing.
+; Only the first issue and a physical correction may edit the draft.
 ; Read the key as a number before narrowing it so a fraction cannot select a neighbour.
 float iKey
 int iSlot
@@ -12,10 +13,12 @@ float fValue
 begin function {iKey}
     SetFunctionValue 0
     if player.AuxVarGetFlt "*FCLMode" != 1
-        return
+        if player.AuxVarGetFlt "*FCLMode" != 3 || player.AuxVarGetFlt "*FCLReassign" != 1
+            return
+        endif
     endif
     let iSlot := iKey
-    if iSlot != iKey || iSlot < 0 || iSlot > 6
+    if iSlot != iKey || iSlot < 0 || iSlot > 8
         return
     endif
     if player.AuxVarSize "*FCLDraft" != 7 || player.AuxVarSize "*FCLPoints" != 1
@@ -43,6 +46,23 @@ begin function {iKey}
         let iIndex += 1
     loop
     if iTotal != 40
+        return
+    endif
+    if iSlot == 8
+        if iPoints == 0
+            SetFunctionValue 1
+        endif
+        return
+    endif
+    if iSlot == 7
+        let iIndex := 0
+        while iIndex < 7
+            player.AuxVarSetFlt "*FCLDraft" 5 iIndex
+            let iIndex += 1
+        loop
+        player.AuxVarSetFlt "*FCLPoints" 5
+        player.AuxVarSetFlt "*FCLTested" 0
+        SetFunctionValue 1
         return
     endif
 

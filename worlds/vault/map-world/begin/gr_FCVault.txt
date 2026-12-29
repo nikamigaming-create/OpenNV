@@ -45,6 +45,10 @@ let rPlace := GetFormFromMod "OpenNV.esp" "000A74"
 if IsFormValid rPlace
     SetEventHandler "OnActivate" rChoose "first"::rPlace
 endif
+let rPlace := GetFormFromMod "OpenNV.esp" "000A76"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
 let rChoose := CompileScript "FCVault/Choose.txt"
 let rPlace := GetFormFromMod "OpenNV.esp" "0009A1"
 SetEventHandler "OnActivate" rChoose "first"::rPlace

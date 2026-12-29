@@ -75,9 +75,9 @@ def press(draft, key):
                     raise ValueError(op)
                 state[name] = int(number) if name.startswith('i') else number
             elif command == 'player.AuxVarSetFlt':
-                write = re.fullmatch(r'"\*FCL(Draft|Points|Tested)" (.+?)( iSlot)?', arg)
+                write = re.fullmatch(r'"\*FCL(Draft|Points|Tested)" (.+?)(?: (iSlot|iIndex))?', arg)
                 name, text, indexed = write.groups()
-                slot = state['iSlot'] if indexed else 0
+                slot = state[indexed] if indexed else 0
                 draft.setdefault(name, [0])[slot] = int(value(expression(text)))
                 writes.append((name, slot))
             elif command == 'SetFunctionValue':
@@ -101,10 +101,12 @@ class Step(unittest.TestCase):
 
     def test_reject_before_writing_anything(self):
         self.assertIn('float iKey', LINES)
-        for key in (-1, .5, 5.99, 7, 18):
+        for key in (-1, .5, 5.99, 7.1, 8.01, 9, 18):
             self.reject(request([5] * 7, 5), key)
         for mode in (0, 2, 3, 4, 1.2):
             self.reject(request([5] * 7, 5, mode))
+            self.reject(request([5] * 7, 5, mode), 7)
+            self.reject(request([5] * 6 + [10], 0, mode), 8)
         for missing in ('Draft', 'Points', 'Mode'):
             data = request([5] * 7, 5)
             del data[missing]
@@ -113,8 +115,39 @@ class Step(unittest.TestCase):
                                ([5] * 7, 6), ([5] * 7, 5.5), ([6] * 7, -2),
                                ([5] * 6 + [0], 10), ([4] * 6 + [11], 5),
                                ([5] * 5 + [4.25, 5.75], 5)):
-            self.reject(request(scores, points))
+            for key in (0, 7, 8):
+                self.reject(request(scores, points), key)
         self.reject(dict(Mode=[1], Draft=[5] * 7, Points=[5, 0]))
+
+    def test_reset_and_signing_budget_for_both_physical_drafts(self):
+        for mode in (1, 3):
+            data = request([10, 5, 6, 8, 7, 3, 1], 0, mode)
+            if mode == 3:
+                data['Reassign'] = [1]
+            data['Tested'] = [1]
+            self.assertEqual(press(data, 8), (1, []))
+            for _ in range(2):
+                self.assertEqual(press(data, 7), (1, [('Draft', i) for i in range(7)] +
+                                                    [('Points', 0), ('Tested', 0)]))
+                self.assertEqual(data['Draft'], [5] * 7)
+                self.assertEqual(data['Points'], [5])
+                self.assertEqual(data['Tested'], [0])
+                self.reject(data, 8)
+            for i in range(5):
+                self.reject(data, 8)
+                self.assertEqual(press(data, 4)[0], 1)
+            self.assertEqual(press(data, 8), (1, []))
+            self.assertEqual(data['Tested'], [1])
+            # Empty bank, lower score. Then ten with points available.
+            self.assertEqual(press(data, 1)[0], 1)
+            self.assertEqual(data['Draft'][1], 1)
+            self.assertEqual(data['Points'], [4])
+            self.reject(data, 8)
+            self.assertEqual(press(data, 4)[0], 1)
+            self.assertEqual(data['Draft'][4], 1)
+            self.assertEqual(data['Points'], [13])
+            self.reject(data, 8)
+            self.assertEqual(sum(data['Draft']) + data['Points'][0], 40)
 
     def test_all_seven_rockers_at_every_legal_score_and_balance(self):
         for key in range(7):

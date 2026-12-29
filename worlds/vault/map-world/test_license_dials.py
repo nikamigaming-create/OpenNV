@@ -57,7 +57,8 @@ class Cabinet(unittest.TestCase):
         # Full original cabinet and controls in the same local frame.
         existing = [triangles(m.cabinet()[:-len(m.SLIDES)])]
         existing.extend(triangles(m.separate(draw, at), at) for draw, at in
-                        ((m.lens, m.PHOTO_PIVOT), (m.plate, m.PLATE_PIVOT), (m.lever, m.LEVER_PIVOT)))
+                        ((m.lens, m.PHOTO_PIVOT), (m.plate, m.PLATE_PIVOT), (m.lever, m.LEVER_PIVOT),
+                         (m.reset_button, m.RESET_PIVOT)))
         existing.extend(triangles(m.separate(m.rocker, m.KEY_PIVOT), (x, *m.KEY_PIVOT[1:]))
                         for x in m.ROCKERS)
         cls.assembly = np.vstack(existing + cls.static)
@@ -122,6 +123,8 @@ class Cabinet(unittest.TestCase):
             targets.extend((x + dx, -25.35 + .31 * dz, m.KEY_PIVOT[2] + dz)
                            for dx in (-1.45, 0., 1.45) for dz in (-2.6, 0., 2.6))
         targets.extend(m.screen().meshes[0].v[:23])
+        targets.extend(np.add(m.RESET_PIVOT, (dx, -1.52 + .15 * dz, dz - 2.8))
+                       for dx in (-3.9, 0., 3.9) for dz in (-1.3, 1.3))
         for height in (96., 110., 117.4, 126.):
             eye = np.array([0., -120., height])
             for target in np.array(targets):
@@ -133,6 +136,12 @@ class Cabinet(unittest.TestCase):
         lever = triangles(m.separate(m.lever, m.LEVER_PIVOT), m.LEVER_PIVOT)
         rail = triangles(d.track())
         meter = triangles(d.meter())
+        reset = triangles(m.separate(m.reset_button, m.RESET_PIVOT))
+        self.assertLess(reset[:, :, 0].max() + m.RESET_PIVOT[0], rocker[:, :, 0].min() + min(m.ROCKERS))
+        for theta in np.radians(np.linspace(-12., 12., 25)):
+            z = reset[:, :, 1] * np.sin(theta) + reset[:, :, 2] * np.cos(theta)
+            self.assertLess(z.max() + m.RESET_PIVOT[2], rail[:, :, 2].min())
+            self.assertGreater(z.min() + m.RESET_PIVOT[2], meter[:, :, 2].max())
         self.assertLess(rail[:, :, 2].max(), m.screen().meshes[0].v[:, 2].min())
         self.assertLess(meter[:, :, 0].max(), lever[:, :, 0].min())
         for theta in np.radians(np.linspace(-34., 34., 69)):

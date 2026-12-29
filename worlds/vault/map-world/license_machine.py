@@ -23,19 +23,23 @@ LENS = (0, -30, 113)
 SWITCH, FIRST_KEY, LEVER, HANDLE = (b.OWN | n for n in (0xA63, 0xA64, 0xA6B, 0xA6C))
 LAMP, LEFT, RIGHT, FLASH, FLASH_HERE = (b.OWN | n for n in range(0xA6D, 0xA72))
 CAMERA, PHOTO, PLATE, NAME = (b.OWN | n for n in range(0xA72, 0xA76))
+RESET, RESET_HERE = (b.OWN | n for n in (0xA76, 0xA77))
 CRT, SCREEN = 'FCCardCRT', 'LicenseCRT'
 # The glass and typography stay on the device in flat and stereo views alike.
 SLIDES = (
     ('NAME PLATE', 'ENTER NAME'),
     ('CAMERA', 'TAKE PHOTO'),
-    ('SWITCHES', 'SET SPECIAL'),
-    ('RED LEVER', 'PRINT CARD'),
+    ('SET SPECIAL', 'AT 10 OR EMPTY', 'NEXT PRESS', '1 + REFUND'),
+    ('RED LEVER', 'PRINT CARD', 'SWITCH AT 0', '1 + REFUND'),
     ('PRINTING', 'HOLD ON'),
     ('SLOT', 'TAKE CARD'),
     ('ROAD OPEN', 'SAFE TRIP'),
     ('CHECK ID', 'TRY AGAIN'),
+    ('RED LEVER', 'SIGN CHANGES', 'SWITCH AT 0', '1 + REFUND'),
+    ('RED LEVER', 'REPRINT'),
 )
 KEY_PIVOT = (0, -23.58, 59.36)
+RESET_PIVOT = (-26.72, -24.8, 62.16)
 LEVER_PIVOT = (15.45, -22.51, 45)
 PHOTO_PIVOT = (0, -22.35, 113)
 PLATE_PIVOT = (0, -20, 96.4)
@@ -166,6 +170,8 @@ class Cabinet:
 
 
 LETTERS = {
+    '+': '0464 3731',
+    '0': '100107185867615010 0167',
     '1': '163830 1050',
     '2': '0718586765540060',
     '3': '07185867655434 546361501001',
@@ -190,8 +196,10 @@ LETTERS = {
     'R': '00085867655404 3460',
     'S': '675818070514546361501001',
     'T': '0868 3830',
+    'U': '080110506168',
     'V': '083068',
     'W': '0810335068',
+    'X': '0860 0068',
     'B': '00085867655404 5463615000',
     'F': '000868 0454',
     'Y': '083468 3430',
@@ -266,7 +274,7 @@ def screen(texture=SCREEN):
 
 
 def idle(message=None):
-    """Amber phosphor under a curved pane, with two original lines per instruction."""
+    """Amber phosphor under a curved pane, with a help strip for the switches."""
     side = 512 if message is None else 256
     v, u = np.mgrid[0:side, 0:side] / (side - 1)
     shade = .94 - .64 * (u - .5)**2 - .61 * (v - .5)**2
@@ -276,7 +284,13 @@ def idle(message=None):
     image = Image.fromarray(pixels.astype('u1'))
     draw = ImageDraw.Draw(image)
     c, ink = Cabinet(), 0
-    if message:
+    if message and len(message) == 4:
+        title, action, hint, refund = message
+        for words, z, h, colour in ((title, 83.65, 2.3, HOT), (action, 80.27, 2.36, HOT),
+                                    (hint, 76.53, 2.04, AMBER), (refund, 73.41, 2.04, AMBER)):
+            c.label(words, 0, z, min(22.4, 2.16 * len(words)), h, ink, colour, 'light', .125)
+        c.line([(-11., 78.36), (11., 78.36)], ink, .08, AMBER, 'light')
+    elif message:
         small, action = message
         c.label(small, 0, 81.5, min(len(small) * 2, 24), 2.28, ink, AMBER, 'light', .14)
         c.label(action, 0, 76.65, min(len(action) * 3, 27), 3.26, ink, HOT, 'light', .13)
@@ -300,8 +314,11 @@ def switches(c):
     for i, x in enumerate(ROCKERS):
         c.panel(x, 59.35, 5.44, 7.9, 1.14, 23.58, 1.45, RUBBER)
         c.label(str(i + 1), x, 64.4, 1.45, 1.91, 22.79, IVORY, weight=.116)
-    for x in (-22.29, 22.29):
-        c.rivet(x, 60.55, 23.33)
+    c.rivet(22.29, 60.55, 23.33)
+    # Separate the reset key from the ivory +1 rockers with a raised chromed rim.
+    x = RESET_PIVOT[0]
+    c.panel(x, 59.36, 10.9, 8.26, 1.58, 23.93, 4.56, SILVER, 'metal', .4, slope=-.15)
+    c.panel(x, 59.36, 10.36, 7.71, 1.28, 24.23, .94, RUBBER, 'matte', slope=-.15)
 
 
 def printer(c):
@@ -352,6 +369,16 @@ def rocker(c):
     for k in (0, 1):
         c.panel(x, 57.3 + k * .68, 3.09, .235, .11, 26.15 - k * .21,
                 .31, BRASS, 'metal', .056, 1)
+
+
+def reset_button(c):
+    """A spring-loaded amber tab hinged along its top edge."""
+    x, _, top = RESET_PIVOT
+    z = top - 2.8
+    c.panel(x, z, 9.5, 6.68, 1.07, 26.13, 2.97, AMBER, bevel=.63, slope=-.15)
+    c.panel(x, z, 8.69, 4.68, .65, 26.25, .47, DARK, 'matte', bevel=.18, slope=-.15)
+    c.label('RESET', x, z, 7.57, 2.33, lambda _, h: 26.32 - .15 * (h - z),
+            HOT, 'light', weight=.134)
 
 
 def lever(c):
@@ -444,7 +471,9 @@ def angle_box():
 
 def controls():
     yield ('Switch', 'Rocker switch', SWITCH, separate(rocker, KEY_PIVOT), angle_box())
-    yield ('Lever', 'Print license', LEVER, separate(lever, LEVER_PIVOT),
+    yield ('Reset', 'RESET - all scores to 5', RESET, separate(reset_button, RESET_PIVOT),
+           control_box((-4.75, -1.48, -6.14), (4.75, -.05, .54)))
+    yield ('Lever', 'Sign license', LEVER, separate(lever, LEVER_PIVOT),
            control_box((-4.17, -13.47, -.33), (4.17, -3.95, 8.15)))
     yield ('Camera', 'Take photograph', CAMERA, separate(lens, PHOTO_PIVOT),
            control_box((-7.35, -7.67, -7.35), (7.35, -.24, 7.35)))
@@ -464,6 +493,7 @@ def references():
         at = world((x, *KEY_PIVOT[1:]))
         fixed += b.ref(FIRST_KEY + i, SWITCH, at, name=f'FCLicenseKey{i+1}', persist=True)
     for ref, base, pivot, name in (
+            (RESET_HERE, RESET, RESET_PIVOT, 'ResetRef'),
             (HANDLE, LEVER, LEVER_PIVOT, 'Handle'), (PHOTO, CAMERA, PHOTO_PIVOT, 'Lens'),
             (NAME, PLATE, PLATE_PIVOT, 'Name'), (LEFT, LAMP, (-21.8, *BULB_PIVOT[1:]), 'Left'),
             (RIGHT, LAMP, BULB_PIVOT, 'Right'), (FLASH_HERE, FLASH, (0, -39, 113), 'Shutter')):

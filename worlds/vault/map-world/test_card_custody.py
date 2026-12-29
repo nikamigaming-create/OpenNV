@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import unittest
 
+from test_dial_step import press
 from test_truck_inspection import number
 
 ROOT = Path(__file__).with_name("begin")
@@ -19,6 +20,7 @@ def script(name):
 
 
 MACHINE = script("LicenseMachine")
+KEYS = script("LicenseDesk")
 RECOVER = script("Recover")
 RECOVER = RECOVER[:RECOVER.index("Call rCases 3 0")]
 ENTER = script("Enter")
@@ -32,13 +34,25 @@ class Desk:
         self.hint = ""
         self.collected = False
         self.allow_pickup = True
+        self.angles = {}
 
     def tick(self):
         self.run(RECOVER)
         self.run(ENTER)
 
-    def run(self, lines=MACHINE, control=KIOSK):
-        names = {"rWho": 20, "player": 20, "MenuMode": 0, "GetSecondsPassed": 0.016}
+    def run(self, lines=MACHINE, control=KIOSK, placed=0xA61):
+        names = {"rWho": 20, "player": 20, "MenuMode": 0, "GetSecondsPassed": 0.016, "rMachine": placed}
+
+        def step(match):
+            if names["rCall"] != 'CompileScript "FCVault/DialStep.txt"':
+                raise AssertionError(names["rCall"])
+            data = {k: [self.state.get("*FCL" + k, 0)] for k in ("Points", "Mode", "Tested", "Reassign")}
+            data["Draft"] = self.state["*FCLDraft"]
+            result, writes = press(data, value(match[1]))
+            for k, _ in writes:
+                if k != "Draft":
+                    self.state["*FCL" + k] = data[k][0]
+            return str(result)
 
         def cards(match):
             if names[match[2]] != CARD or (match[1] == "rBag" and names["rBag"] != BAG):
@@ -50,8 +64,11 @@ class Desk:
                 return expr
             expr = expr.removeprefix("eval ")
             expr = expr.replace("rMachine.GetBaseForm", str(control))
+            expr = expr.replace('BuildRef (GetModIndex "OpenNV.esp") ', '').replace("player.GetRace", "12")
             expr = re.sub(r'GetFormFromMod "OpenNV\.esp" "(\w+)"', lambda m: str(int(m[1], 16)), expr)
-            expr = re.sub(r'player\.AuxVarGetFlt "([^"]+)"', lambda m: str(self.state.get(m[1], 0)), expr)
+            expr = re.sub(r'player\.AuxVarGet(?:Flt|Ref) "([^"]+)"', lambda m: str(self.state.get(m[1], 0)), expr)
+            expr = re.sub(r'player\.AuxVarSize "([^"]+)"', lambda m: str(int(m[1] in self.state)), expr)
+            expr = re.sub(r'Call rCall (\w+)', step, expr)
             expr = re.sub(r"IsReference rBag", lambda m: str(int(names["rBag"] == BAG)), expr)
             expr = re.sub(r"IsFormValid rCard", lambda m: str(int(names["rCard"] == CARD)), expr)
             expr = re.sub(r"(rBag|player)\.GetItemCount (\w+)", cards, expr)
@@ -93,6 +110,8 @@ class Desk:
                     self.inventory[owner] += 1
             elif op == "rMachine.Disable":
                 self.collected = True
+            elif op == "rPiece.SetAngle":
+                self.angles[names["rPiece"]] = value(rest.removeprefix("X "))
             elif line == "Call rThing 4":
                 self.state["*FCLMode"] = 4
             elif op == "MessageEx":
@@ -104,6 +123,64 @@ class Desk:
 
 
 class CardCustody(unittest.TestCase):
+    def test_reset_then_lever_on_first_issue_and_at_arrival(self):
+        for mode in (1, 3):
+            edit = int(mode == 3)
+            desk = Desk(held=edit)
+            desk.state.update({"_FCTripPhase": 55 * edit, "_FCLIssued": edit, "*FCLMode": mode,
+                               "*FCLPoints": 0, "*FCLDraft": [5] * 6 + [10], "*FCLTested": 1})
+            if edit:
+                desk.run(control=0xA76, placed=0xA77)
+                self.assertNotIn("*FCLBusy", desk.state)
+                desk.state["*FCLReassign"] = 1
+                for control in (TRAY, KIOSK, 0xA74, 0xA72):
+                    desk.run(control=control)
+                    self.assertNotIn("*FCLBusy", desk.state)
+            else:
+                desk.state.update({"*FCLFace": 12, "*FCLPhotoState": 5, "*FCLApplicant": 1})
+            desk.run(control=0xA76, placed=0xA77)
+            self.assertEqual(desk.state["*FCLKey"], 7)
+            desk.run(KEYS)
+            self.assertEqual(desk.angles[0xA77], 12)
+            self.assertEqual(desk.state["*FCLDraft"], [5] * 7)
+            self.assertEqual(desk.state["*FCLPoints"], 5)
+            desk.run()
+            self.assertEqual(desk.state["*FCLBusy"], 0)
+            desk.run(control=0xA6B, placed=0xA6C)
+            desk.run(KEYS)
+            self.assertEqual(desk.angles[0xA77], 0)
+            self.assertEqual(desk.state["*FCLError"], 3)
+            self.assertNotIn("*FCLSigning", desk.state)
+            self.assertNotIn("*FCLConfirm", desk.state)
+            for i in range(5):
+                desk.state.update({"*FCLKey": i, "*FCLBusy": 3})
+                desk.run(KEYS)
+            self.assertEqual(desk.state["*FCLDraft"], [6] * 5 + [5] * 2)
+            # A stale "ready" flag and empty bank cannot authorize a short draft.
+            desk.state["*FCLDraft"][-1] = 4
+            desk.run(control=0xA6B, placed=0xA6C)
+            desk.run(KEYS)
+            self.assertEqual(desk.state["*FCLError"], 3)
+            self.assertNotIn("*FCLSigning", desk.state)
+            self.assertNotIn("*FCLConfirm", desk.state)
+            desk.state["*FCLDraft"][-1] = 5
+            desk.run(control=0xA6B, placed=0xA6C)
+            desk.run(KEYS)
+            self.assertEqual(desk.state["_FCLTray"], 0)
+            self.assertEqual(sum(desk.inventory.values()), edit)
+            self.assertEqual(desk.angles[0xA6C], -46)
+            if edit:
+                self.assertEqual(desk.state["*FCLConfirm"], 1)
+                self.assertNotIn("*FCLSigning", desk.state)
+                self.assertNotIn("*FCLPhoto", desk.state)
+                desk.run(control=0xA76, placed=0xA77)
+                desk.run(KEYS)
+                self.assertEqual(desk.angles[0xA6C], 0)
+                self.assertEqual(desk.state["*FCLPoints"], 0)
+            else:
+                self.assertEqual(desk.state["*FCLSigning"], 1)
+                self.assertEqual(desk.state["*FCLPhoto"], 2)
+
     def test_unsigned_driver_cannot_collect_a_stale_print(self):
         desk = Desk(tray=2)
         desk.state["_FCLIssued"] = 0

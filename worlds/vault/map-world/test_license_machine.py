@@ -43,9 +43,9 @@ class Kiosk(unittest.TestCase):
                       for path, data in files.items() if path.endswith('.nif')}
 
     def test_forms_and_lamps(self):
-        self.assertEqual(set(self.rows), set(range(m.MACHINE, m.NAME + 1)))
+        self.assertEqual(set(self.rows), set(range(m.MACHINE, m.RESET_HERE + 1)))
         self.assertEqual(Counter(r[0] for r in self.rows.values()),
-                         {b'ACTI': 5, b'REFR': 15, b'LIGH': 2})
+                         {b'ACTI': 6, b'REFR': 16, b'LIGH': 2})
         for number, (kind, flags, row) in self.rows.items():
             if kind == b'ACTI':
                 self.assertEqual(row[b'SCRI'], struct.pack('<I', self.script))
@@ -61,11 +61,31 @@ class Kiosk(unittest.TestCase):
         self.assertEqual(self.rows[m.MARKER][2][b'EDID'], b'FCLicenseStand\0')
         self.assertEqual(struct.unpack('<6f', self.rows[m.MARKER][2][b'DATA']), (*m.STAND, 0, 0, 0))
 
+    def test_reset_has_a_distinct_printed_key_and_activation(self):
+        button = self.rows[m.RESET][2]
+        self.assertEqual(button[b'FULL'], b'RESET - all scores to 5\0')
+        self.assertEqual(button[b'MODL'], b'OpenNV\\LicenseReset.nif\0')
+        self.assertEqual(self.rows[m.RESET_HERE][2][b'NAME'], struct.pack('<I', m.RESET))
+        np.testing.assert_allclose(struct.unpack('<6f', self.rows[m.RESET_HERE][2][b'DATA']),
+                                   (*m.world(m.RESET_PIVOT), 0, 0, 0), atol=.001)
+        lit, = [s for s in self.models['LicenseReset.nif'].children
+                if type(s.properties[0]).__name__ == 'BSShaderNoLightingProperty']
+        label = np.array([(v.x, v.y, v.z) for v in lit.data.vertices])
+        self.assertGreater(np.ptp(label[:, 0]), 7.5)
+        self.assertGreater(np.ptp(label[:, 2]), 2.3)
+        register = (Path(m.__file__).parent / 'begin/gr_FCVault.txt').read_text()
+        events = register.split('CompileScript "FCVault/LicenseMachine.txt"', 1)[1].split('CompileScript', 1)[0]
+        self.assertIn('let rPlace := GetFormFromMod "OpenNV.esp" "000A76"\nif IsFormValid rPlace\n'
+                      '    SetEventHandler "OnActivate" rChoose "first"::rPlace\nendif', events)
+
     def test_console_prompts_are_real_meshes(self):
         cabinet = self.models[m.FILE]
         glass = {shape.name.decode(): shape for shape in cabinet.children
                  if shape.name.startswith(b'FCCardCRT')}
         self.assertEqual(len(glass), 1 + len(m.SLIDES))
+        self.assertIn('AT 10 OR EMPTY', m.SLIDES[2])
+        for slide in (3, 4, 9):
+            self.assertIn('1 + REFUND', m.SLIDES[slide - 1])
         instructions = (Path(m.__file__).parent / 'begin/LicenseScreen.txt').read_text()
         for i in range(1 + len(m.SLIDES)):
             suffix = str(i) if i else ''
@@ -143,13 +163,19 @@ class Kiosk(unittest.TestCase):
             objects[number] = v[t] + at
             targets[number] = at + (v.min(0) + v.max(0)) / 2
         targets[m.HERE] = np.array((0, -24.25, 78.5))
-        self.assertEqual(len(targets), 11)
+        self.assertEqual(len(targets), 12)
         for height in (96, 110, 126):
             eye = np.array((0., -120., height))
             for wanted, target in targets.items():
                 closest, number = min((hit(eye, target, faces), n) for n, faces in objects.items())
                 self.assertLess(closest, 121)
                 self.assertEqual(number, wanted, (height, hex(wanted), hex(number)))
+            # Aiming off-centre at the lettering must still pick the correct key.
+            for dx in (-3.9, 0., 3.9):
+                for dz in (-1.3, 1.3):
+                    target = np.add(m.RESET_PIVOT, (dx, -1.52 + .15 * dz, dz - 2.8))
+                    _, number = min((hit(eye, target, faces), n) for n, faces in objects.items())
+                    self.assertEqual(number, m.RESET_HERE, (height, dx, dz, hex(number)))
             # A deliberate aim through the body must not reach the space behind it.
             self.assertLess(hit(eye, np.array((0, 35, 75)), objects[m.HERE]), 130)
 

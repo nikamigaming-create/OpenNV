@@ -13,16 +13,26 @@ begin function {}
     endif
     let iError := player.AuxVarGetFlt "*FCLError"
     let iPicture := player.AuxVarGetFlt "*FCLPhotoState"
+    let iUse := player.AuxVarGetFlt "*FCLMode" == 1
     if player.AuxVarGetFlt "_FCLTray" == 2
         let iSlide := 6
     elseif player.AuxVarGetFlt "_FCLTray" == 1 || player.AuxVarGetFlt "*FCLSigning"
         let iSlide := 5
+    elseif player.AuxVarGetFlt "*FCLMode" == 3 && player.AuxVarGetFlt "*FCLReassign" == 1 && player.AuxVarGetFlt "_FCLIssued"
+        let iUse := 1
+        if iError >= 4
+            let iSlide := 8
+        elseif player.AuxVarGetFlt "*FCLPoints" || iError == 3
+            let iSlide := 3
+        else
+            let iSlide := 9
+        endif
     elseif player.AuxVarGetFlt "_FCLIssued"
         let rCard := GetFormFromMod "OpenNV.esp" "000A50"
         if player.GetItemCount rCard
             let iSlide := 7
         else
-            let iSlide := 4
+            let iSlide := 10
         endif
     elseif player.AuxVarGetFlt "*FCLMode" == 1
         if iError >= 4
@@ -51,8 +61,9 @@ begin function {}
     rMachine.SetNifBlockFlag "FCCardCRT6" 0 (iSlide != 6)
     rMachine.SetNifBlockFlag "FCCardCRT7" 0 (iSlide != 7)
     rMachine.SetNifBlockFlag "FCCardCRT8" 0 (iSlide != 8)
+    rMachine.SetNifBlockFlag "FCCardCRT9" 0 (iSlide != 9)
+    rMachine.SetNifBlockFlag "FCCardCRT10" 0 (iSlide != 10)
     player.AuxVarSetFlt "*FCLSlide" iSlide
-    let iUse := player.AuxVarGetFlt "*FCLMode" == 1
     let rBank := CompileScript "FCVault/DialPaint.txt"
     if eval Call rBank iUse
         player.AuxVarSetFlt "*FCLRedraw" 0
