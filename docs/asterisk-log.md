@@ -1,20 +1,28 @@
 # Local handoff
 
-## Work board · 29 December 10:21 UTC
+## Work board · 29 December 10:33 UTC
 
 | Row | Work | Who | Current result | Next check |
 | --- | --- | --- | --- | --- |
-| 5 | Standalone orders | Squad helper | 🟡 20 cycles, three armed crew on boat, living driver | Boat movement, roster restoration |
+| 5 | Standalone orders | Squad helper | 🟡 Five saved orders restored, 11/12 movement checks | Brill walked on Wait, stair test |
 | 6 | Inspector | Inspector helper | 🟡 Stop 61 → 23 warnings, arcade 8 → 7 | Review doors and table collision |
-| 7 | Room and stop | Coordinator | 🟡 New reached the room, first license has two script errors | Fix prompts and prove the first issue |
+| 7 | Room and stop | Coordinator | 🟡 New, dressed, first license signed and restored from disk | Enter name, choose look, travel to both openings |
 | 8 | Crew quarters | Coordinator | 🟡 Six crossings, three floors walked, slept and resumed same order | Doors and unassisted travel |
 | 9 | Fighting ring | Coordinator | 🟡 Return confirmed after both scripted endings | Natural fight, then a person at the controls |
 | 10 | Funhouse | Coordinator + arcade helper | 🟡 Repaired all three, scored on two after reload | First score on main table, gallery |
-| 12–14 | Package, opening and story | Coordinator + helpers | 🔵 Isolated package plan, three original voice tests | Map, license, arrival and return |
+| 12–14 | Package, opening and story | Coordinator + helpers | 🟡 Three Wren lines heard, audio checks passed on fixtures | Live voice, branching road, ray-traced film |
 | 1–4, 11 | Classic rebuilds | Blocked | Not proven | Source material unavailable for this use |
 | 15–16 | Headset and runtime | Deferred | Not started here | Follow handoff order |
 
 ## Evidence and changes
+
+## 29 December — First issue in the game
+
+4213b81b. Corrected an invalid name substitution in the two license scripts. In a private flat New Vegas run, selected New and Yes using the menu buttons. The driver in the room was dressed. The first license appeared automatically. The base was seven fives. Chose Luck, shared out the other four points, moved one from Strength to Agility, then signed. The base stayed unchanged until signing. The resulting scores in order were 5, 6, 6, 6, 5, 6, 6. The game supplied the default name Courier. A second issue was refused. A read-only recognition scene accepted. Canceling a correction left the existing record and character alone. Saved, signed a change, reloaded the saved game and got the original row and name back. Choosing “Something's off” left all values alone. No key or inventory shortcut. A separate jump to the room skipped creation and generated an unnamed driver, so that diagnostic is insufficient for an identity claim. Custom name, portrait, native opening, outside witnesses and normal input **not proven**. The private game, save and checks were removed after each test.
+
+The local dispatch voice branch uses an original Qwen voice. Listened to all three takes individually and heard every scripted word clearly. Reran four studio tests in the existing studio environment and six capture checks including the AAC round trip. In-game sound and ray tracing **not proven**. No showcase file. A compatible isolated renderer has not been identified.
+
+7e0a4609 lowered the lamps, added the repair and score trial and replaced an extra art copy with read-only links. Four Funhouse tests passed. Removed nine archived, superseded July installers (739 MiB). Kept the newest flat and VR pair. The NeonDeduction editor was live, so its four intermediate packages were left untouched.
 
 ## 29 December — Cleanup, license and story direction
 
