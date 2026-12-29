@@ -43,4 +43,3 @@ static_assert(sizeof(InventoryRef)==0x30&&offsetof(InventoryRef,removed)==0x2D);
 enum { PostLoad=0,ExitGame=1,ExitMenu=2,LoadGame=3,SaveGame=4,PreLoadGame=6,ExitGameConsole=7,PostLoadGame=8,PostPostLoad=9,NewGame=14,DeferredInit=18,MainLoop=20 };
 // xNVSE PluginAPI.h dispatches a separate message for the native qqq command.
 constexpr bool exitToDesktop(u32 type){return type==ExitGame||type==ExitGameConsole;}
-

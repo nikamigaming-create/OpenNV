@@ -4,8 +4,11 @@
     python worlds/tests/film-old-worlds.py new-vegas D:/Mods D:/some/folder --world FCF1
 
 One film for each world and no other files. The player is the camera: a script inside the game turns collision and the
-display off and moves the player along the curve every frame, by the clock, so a slow moment shows as a slow moment.
-The far land is drawn further out than usual, or its edge would show from this height.
+display off and moves the player along the curve every frame, by the clock.
+
+The game shows the full things only a few squares around the player and rough ones beyond, however slowly one flies, and
+it needs time to fetch them. So more squares are kept here than people play with, and the game's own clock runs slower
+while the camera is on. The film is played that much faster: in it everything moves as fast as it should.
 Start it from a terminal of its own: inside a packaged app the game does not find Steam.
 """
 import argparse
@@ -25,8 +28,12 @@ FPS=30
 MENU=8000        # milliseconds the loaded game gets
 ARRIVE=20000     # and a world, to load and settle
 READ=700         # between closing one message and the next
-HOLD=5000        # and the far land, once the camera hangs at the start
-FAR=(('fBlockLoadDistance','500000.0'),)
+HOLD=15000       # and the full land, once the camera hangs at the start. By the slow clock
+AWAKE=99999      # seconds without a key before the game shows the player from outside
+SLOW=4           # how many times slower the game's clock runs than the film
+NEAR=9           # squares along each side of the full land around the player. People play with 5
+FAR=(('fBlockLoadDistance','500000.0'),('uGridsToLoad',NEAR),('uExterior Cell Buffer',(NEAR+1)**2))
+CUT=2            # seconds before the end at which a film stops: a game that stands still gives no more pictures
 HOUR=10
 
 @dataclass(frozen=True)
@@ -39,12 +46,12 @@ class Point:
     down:float
 
 FLIGHTS={
-    # From Vault 13 down the coast and out over the desert, back over the Boneyard, the Hub, Junktown and Shady Sands.
-    'FCF1':(Point(0,26000,138000,21000,24),Point(6,-34000,58000,19000,26),Point(12,-14000,-42000,18000,26),Point(17,42000,-96000,15000,24),Point(22,42000,-64000,7500,22),
-            Point(26,16000,-40000,3600,22),Point(31,30000,-6000,3600,20),Point(34,38000,8000,3200,22),Point(38,37000,46000,3000,22),Point(43,60000,100000,4500,18),Point(47,78000,136000,2700,20)),
-    # From Arroyo over the coast to San Francisco, east to NCR, and north over New Reno to Redding.
-    'FCF2':(Point(0,-108000,128000,21000,24),Point(7,-92000,20000,19000,25),Point(14,-52000,-88000,17000,25),Point(20,20000,-120000,12000,22),Point(25,72000,-138000,5200,20),
-            Point(29,94000,-134000,4600,22),Point(35,74000,-84000,8000,18),Point(40,49000,-46000,4200,20),Point(43,45000,-28000,3800,20),Point(48,8000,26000,8000,18),Point(52,-6000,52000,5400,22)),
+    # Low over Shady Sands and its garden, across the mountains to Junktown, on to the Hub, and over the hills to the Boneyard.
+    'FCF1':(Point(0,112000,147000,4200,16),Point(9,84000,141500,2700,20),Point(15,66000,124500,3700,18),Point(24,57000,96000,8300,17),Point(34,44000,66000,2900,20),Point(39.5,37500,46000,2700,20),
+            Point(46,38000,22000,2700,17),Point(52,37500,3000,2800,20),Point(57,34000,-12000,3000,18),Point(63,25000,-24000,6800,17),Point(69,14000,-40000,4400,20)),
+    # Low over NCR, across the hills to New Reno and the Sierra depot, and on to Redding.
+    'FCF2':(Point(0,122000,-147000,7000,16),Point(9,91000,-141000,4700,20),Point(18,78000,-116000,7600,16),Point(30,60000,-72000,7700,16),Point(40,49000,-40000,3800,20),Point(45,46000,-26000,4300,18),
+            Point(50,42000,-12000,6700,17),Point(58,22000,10000,7600,16),Point(67,3000,36000,6900,18),Point(72,-6500,50000,5400,20)),
 }
 
 def curve(points):
@@ -78,9 +85,9 @@ def script(worlds):
     def stage(wait,*lines):stages.append((wait,lines))
     for n,world in enumerate(worlds):
         first=FLIGHTS[world.key][0]
-        if n==0:stage(MENU,'Console "tcl"','Console "tm"','Console "tgm"','SetNumericINISetting "fAutoVanityModeDelay:Camera" 9999','SetNumericINISetting "bDisableAutoVanityMode:Camera" 1')
+        if n==0:stage(MENU,'Console "tcl"','Console "tm"','Console "tgm"',f'SetNumericGameSetting "fVanityModeAutoDelay" {AWAKE}','SetNumericINISetting "bDisableAutoVanityMode:General" 1')
         stage(1000,flat.travel(world.key,first.x,first.y,first.z))
-        stage(ARRIVE,f'set GameHour to {HOUR}')
+        stage(ARRIVE,f'set GameHour to {HOUR}',f'Console "sgtm {1/SLOW:g}"')
         stages.append((world,HOLD))
     stage(1500,flat.stop('Fly'),say(flat.DONE),'Console "qqq"')
     rows=['int fcStage','float fcNow','float fcSince','float fcAt','float fcU','float fcEnd','float fcX','float fcY','float fcZ','float fcDown','float fcTurn','float fcFrames','begin function {}',
@@ -97,7 +104,7 @@ def script(worlds):
                    '        if fcAt > 0',f'            let fcFrames := 1 + {number("Frames")}','            '+keep('Frames','fcFrames'),'        endif',
                    *('        '+l for l in flight(FLIGHTS[title])),
                    '        if fcAt > fcEnd',f'            let fcFrames := {number("Frames")}',f'            WriteStringToFile "{REPORT}" 1 "over {title} frames %.0f" fcFrames',
-                   '            '+keep('Frames','0'),*('            '+l for l in on),'        endif']
+                   '            Console "sgtm 1"','            '+keep('Frames','0'),*('            '+l for l in on),'        endif']
     return '\n'.join([*rows,'    endif','end',''])
 
 def client(window):
@@ -113,7 +120,7 @@ class Camera:
     def __init__(self,folder):self.folder,self.running=folder,None
     def start(self,name,seconds):
         window=next(h for h,title in flat.windows() if title.lower().startswith('fallout: new vegas'));left,top,right,bottom=client(window)
-        view=f'gfxcapture=hwnd={window}:capture_cursor=0:max_framerate={FPS}:crop_left={left}:crop_top={top}:crop_right={right}:crop_bottom={bottom},hwdownload,format=bgra,scale={SIZE[0]}:{SIZE[1]},fps={FPS},format=yuv420p'
+        view=f'gfxcapture=hwnd={window}:capture_cursor=0:max_framerate={2*FPS}:crop_left={left}:crop_top={top}:crop_right={right}:crop_bottom={bottom},hwdownload,format=bgra,scale={SIZE[0]}:{SIZE[1]},setpts=PTS/{SLOW},fps={FPS},format=yuv420p'
         self.running=subprocess.Popen(['ffmpeg','-hide_banner','-nostdin','-v','error','-y','-filter_complex',view,'-t',f'{seconds:g}','-c:v','libx264','-preset','veryfast','-crf','18','-movflags','+faststart',str(self.folder/name)])
     def wait(self):
         if self.running is None:return
@@ -125,14 +132,14 @@ class Camera:
 # A flight outruns the plain game: it waits for ever for its squares. With the fixes that most players have it does not.
 def main():
     a=argparse.ArgumentParser(description=__doc__.splitlines()[0]);a.add_argument('target',choices=flat.MASTERS);a.add_argument('mods',type=Path);a.add_argument('films',type=Path)
-    a.add_argument('--world',choices=list(FLIGHTS));a.add_argument('--minutes',type=float,default=6);a=a.parse_args()
+    a.add_argument('--world',choices=list(FLIGHTS));a.add_argument('--minutes',type=float,default=10);a=a.parse_args()
     mods=a.mods.resolve();worlds=[v for v in WORLDS if a.world in (None,v.key) and (mods/v.title/v.plugin).is_file()]
     if not worlds:raise SystemExit(f'{mods} holds no finished world')
     a.films.mkdir(parents=True,exist_ok=True);camera=Camera(a.films);titles={v.key:v.title for v in worlds}
     def told(line,_):
         print(f'  {time.strftime("%H:%M:%S")} {line}',flush=True)
         kind,key,*_=line.split()
-        if kind=='fly':camera.start(f'{titles[key]}.mp4',FLIGHTS[key][-1].at-.5)
+        if kind=='fly':camera.start(f'{titles[key]}.mp4',FLIGHTS[key][-1].at-CUT)
         else:camera.wait()
     try:
         begin,starts=flat.beginning('Fly',1,[name for v in worlds for name in (Path(v.plugin).stem,Path(v.plugin).stem+'Town') if (mods/v.title/f'NVSE/plugins/scripts/ln_{name}.txt').is_file()])

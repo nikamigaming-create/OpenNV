@@ -7,7 +7,7 @@ W('x 5',138,106)
 sp=art('font/spin_large'); print(sp.size)
 fw=sp.width//14
 for i,c in enumerate('00005'): SC.alpha_composite(sp.crop((int(c)*fw,0,int(c)*fw+fw,sp.height)),(223+15*i,46))
-def key(p,w,x,y): 
+def key(p,w,x,y):
     P('btn/'+p+'_up',x,y); a=art('btn/'+p+'_up').width; W(w,x,y+2,'Large',PL,a)
 for d in range(10):
     x,y=(0,3) if d==0 else ((d-1)%3,2-(d-1)//3); key('roundsm',str(d),179+int(x*39),98+int(y*30.7))

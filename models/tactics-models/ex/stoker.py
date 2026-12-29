@@ -132,7 +132,7 @@ def upper():
 n0 = len(B.parts); shoulder(0.); upper(); B.mirrored(n0, swap)
 # right: the ram
 A(lathe([(0, .02), (.15, .02), (.21, .08), (.235, .12), (.235, .20), (.215, .22), (.215, .50), (.245, .52), (.245, .62), (.19, .64), (0, .64)], 40, .014), 'green', 'farm_r', at=FR)
-for z in (.16, .57): 
+for z in (.16, .57):
     A(lathe([(.236, z - .035), (.262, z - .035), (.262, z + .035), (.236, z + .035)], 40, .009), 'iron', 'farm_r', at=FR)
     for a in range(0, 360, 30): q = math.radians(a + 15); B.bolt((.262 * math.cos(q), .262 * math.sin(q), z), (math.cos(q), math.sin(q), 0), 'farm_r', r=.013, at=FR)
 for k in range(6): a = math.radians(k * 60); m = FR @ move(.275 * math.cos(a), .275 * math.sin(a), 0); A(lathe([(0, .12), (.034, .12), (.034, .44), (.026, .46), (0, .46)], 14, .006), 'copper', 'farm_r', at=m); A(lathe([(.017, .30), (.017, LEN + .16)], 12, 0, 1), 'steel', 'hand_r', at=m)
@@ -178,7 +178,7 @@ if not HALF:
     # ---- feet -------------------------------------------------------------------------------------------------------------------------
     A(ball(.17, 24, 12), 'iron', 'foot_l', 'lower', at=move(*AN)); fx = AN[0] + .02
     A(box(.50, .86, .075, .016), 'rubber', 'foot_l', 'lower', at=move(fx, -.10, .0375))
-    for y in np.linspace(-.46, .26, 8): 
+    for y in np.linspace(-.46, .26, 8):
         for s in (1, -1): A(box(.05, .055, .07, .010), 'rubber', 'foot_l', 'lower', at=move(fx + s * .245, y, .036))
     A(box(.47, .82, .07, .018), 'iron', 'foot_l', 'lower', at=move(fx, -.10, .10))
     sole = Loft([(.12, .215, .30, .03, 3.2), (.22, .205, .26, .04, 3.0), (.33, .165, .19, .05, 2.6), (.40, .12, .14, .05, 2.2)]); v, f = grid(sole.skin(.12, .40, 9, 32), True); f += [tuple(range(32))[::-1], tuple(range(len(v) - 32, len(v)))]; A((v + [fx, 0, 0], f), 'iron', 'foot_l', 'lower')

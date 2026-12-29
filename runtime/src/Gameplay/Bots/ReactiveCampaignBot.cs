@@ -12,7 +12,8 @@ internal readonly record struct BotCampaignDoor(Vector3 Entrance, Vector3 Exit);
 internal sealed record BotCampaignChoice(string Identity, string Path, string Text, string Kind,
     string Menu, bool Goodbye = false, IReadOnlyList<string>? SourceNames = null);
 internal sealed record BotCampaignControl(string Path, string Text, string Name, string? Kind = null,
-    string? Identity = null, string? Menu = null, bool Goodbye = false, IReadOnlyList<string>? SourceNames = null);
+    string? Identity = null, string? Menu = null, bool Goodbye = false, IReadOnlyList<string>? SourceNames = null,
+    float Top = 0, float Left = 0);
 
 internal sealed record BotCampaignSave(ulong Generation, string Disposition, string? Slot, string? Error);
 
@@ -38,6 +39,8 @@ internal sealed class ReactiveCampaignBot
     private readonly Dictionary<(string Quest, uint Objective, string Target), long> _failedActivations = [];
     private readonly HashSet<string> _choices = new(StringComparer.Ordinal);
     private readonly HashSet<(long Progress, string Topic)> _dialogueChoices = [];
+    // Outlives the talk: some lines end it, and the next one should get to what was not asked yet.
+    private readonly HashSet<string> _everSaid = new(StringComparer.Ordinal);
     private readonly HashSet<string> _recipeAttempts = new(StringComparer.Ordinal);
     private string? _recipeMenu;
     private float _quantityElapsed;
@@ -91,6 +94,7 @@ internal sealed class ReactiveCampaignBot
         _pockets = new();
         _choices.Clear();
         _dialogueChoices.Clear();
+        _everSaid.Clear();
         _recipeAttempts.Clear();
         _recipeMenu = null;
         _quantityElapsed = 0;
@@ -356,10 +360,15 @@ internal sealed class ReactiveCampaignBot
                     _quantityElapsed = 0;
                 }
             }
-            else choice = available.OrderBy(value => value.Goodbye || EndsTutorial(value.Text)).FirstOrDefault();
+            else choice = available.OrderBy(value => value.Goodbye || TakesLeave(value.Text))
+                .ThenBy(value => value.Kind == "dialogue" && _everSaid.Contains(value.Identity)).FirstOrDefault();
             if (choice is null)
                 return Fail("bot-policy", "All currently offered source menu choices were attempted without new observable state.");
-            if (choice.Kind == "dialogue") _dialogueChoices.Add((observation.Progress, choice.Identity));
+            if (choice.Kind == "dialogue")
+            {
+                _dialogueChoices.Add((observation.Progress, choice.Identity));
+                _everSaid.Add(choice.Identity);
+            }
             // The way out of a menu is needed again each time that it opens.
             else if (!choice.Goodbye) _choices.Add(menu + "\n" + choice.Identity);
             _pendingChoice = choice.Identity;
@@ -464,12 +473,17 @@ internal sealed class ReactiveCampaignBot
             ? controls.Where(control => control.Kind == "message") :
         controls.Any(control => IsRecipeQuantity(control.Kind)) ? controls.Where(control => IsRecipeQuantity(control.Kind)) :
         controls.Any(control => IsRecipeMenu(control.Kind)) ? controls.Where(control => IsRecipeMenu(control.Kind)) :
-        controls.Any(control => control.Kind == "barter-back") ? controls.Where(control => control.Kind == "barter-back") : controls;
+        controls.Any(control => LeavesTable(control.Kind)) ? controls.Where(control => LeavesTable(control.Kind)) : controls;
+
+    // The player neither trades nor gambles: a shop or a card table over the talk is only left again.
+    private static bool LeavesTable(string? kind) => kind is "barter-back" or "caravan-back";
 
     internal static IEnumerable<BotCampaignChoice> SourceMenuChoices(IReadOnlyList<BotCampaignControl> controls)
     {
-        foreach (var control in ActiveMenuControls(controls))
-            if (control.Kind is "dialogue" or "terminal" or "terminal-back" or "barter-back" or "message" or "chargen" or "special" or "level-up" ||
+        // Read as a person does, from the top down: the buttons come in no order of their own.
+        foreach (var control in ActiveMenuControls(controls).OrderBy(control => control.Top).ThenBy(control => control.Left))
+            if (control.Kind is "dialogue" or "terminal" or "terminal-back" or "message" or "chargen" or "special" or "level-up" ||
+                LeavesTable(control.Kind) ||
                 IsRecipeMenu(control.Kind) || IsRecipeQuantity(control.Kind))
                 yield return new(control.Identity ?? throw new InvalidDataException("Source choice has no identity."),
                     control.Path, control.Text, control.Kind!,
@@ -510,8 +524,10 @@ internal sealed class ReactiveCampaignBot
         return actor && defeat && (hostile || creature) ? "shoot" : "interact";
     }
 
-    internal static bool EndsTutorial(string text) =>
-        text.TrimStart().StartsWith("[END TUTORIAL]", StringComparison.OrdinalIgnoreCase);
+    // Some people have a goodbye of their own, which nothing but its words tells apart.
+    internal static bool TakesLeave(string text) =>
+        text.TrimStart().StartsWith("[END TUTORIAL]", StringComparison.OrdinalIgnoreCase) ||
+        text.TrimStart().StartsWith("Goodbye", StringComparison.OrdinalIgnoreCase);
 
     internal static int NearbyUnselectedQuestBonus(float distanceMeters) =>
         float.IsFinite(distanceMeters) && distanceMeters >= 0 ? Math.Max(0, 1000 - (int)Math.Min(1000, distanceMeters)) : 0;

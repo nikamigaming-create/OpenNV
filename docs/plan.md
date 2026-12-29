@@ -6,11 +6,22 @@ All work is on one branch, `codex/opennv-unified`, since 27 December 2026.
 
 ## What comes first
 
-The owner's order since 27 December 2026:
+The owner's order since 28 December 2026. A step begins when the one before it is whole, not when it is nearly there:
 
-1. **Mods for New Vegas.** Every world runs in New Vegas's own engine, on plain New Vegas or Tale of Two Wastelands,
-   flat and, through Tale of Two Wastelands in VR, in a headset. This is what people get first.
-2. **OpenNV's own runtime** plays the same worlds straight from the player's game folders. It comes last.
+1. **Everything flat in New Vegas's own engine.** New Vegas, Fallout 3, Fallout, Fallout 2 and Tactics, and The Long Haul, which has to work as
+   well as the real ones. Plain New Vegas or Tale of Two Wastelands. This is what people get first.
+2. **The same in a headset**, through Tale of Two Wastelands in VR, at 100 percent.
+3. **OpenNV's own runtime, flat.** It plays every one of them straight from the player's game folders.
+4. **OpenNV in a headset.**
+
+What each game still needs for step 1:
+
+| Game | Flat in New Vegas today |
+| --- | --- |
+| New Vegas, Fallout 3 | The original games play there. Ours beside them has to leave their quests alone, which is not checked yet |
+| Fallout, Fallout 2 | Load as lands. Not proven playable |
+| Tactics | Not built for New Vegas yet |
+| The Long Haul | Vault, stop, own room and rides work. Most of its story is still to be built. The story is in `worlds/docs/story.md` |
 
 One rule holds for every game: our tool reads the player's own copy and builds on the player's PC. We share the tool and
 what we made ourselves, free of charge, and nothing taken from a game or built out of one.
@@ -30,15 +41,16 @@ One line of work each, so that no two build the same thing.
 
 | Work | Stands | Next |
 | --- | --- | --- |
-| The vault, the story map, the stop, the accidents on the way, the backpack | Vault, stop, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order | The map's towns stay dark on a first visit; then the stop's rooms |
+| The vault, the story map, the stop, the accidents on the way, the backpack | Vault, stop, the player's own room, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order | Ten seconds of *House Rules*, how the pool sharks begin, as the test of what our scenes can be; then the first hour, as in `worlds/docs/story.md` |
 | The fighting ring | The rules alone run, with two faults known | Two people on one line in the game, seen from the side |
 | Pinball and the arcade | Two tables play flat in New Vegas; six machines are designed | The two boxing robots, *Tin Tempers* below |
 | Filthy Casuals' own features, flat | Races hold in both games; friends and dogs ride along in Tale of Two Wastelands; bottles, recipes, Easy Pete's hire and the saloon pass there | The saloon and passengers in plain New Vegas, then the headset |
 | High Water | Fourteen hotels, a broken causeway and the swamp stand in the game, and a first film exists | Light, roofs, and a run past the place where the game once crashed |
-| The builder for Fallout, Fallout 2 and Tactics | Builds all three from the player's own games | Tactics' own furniture, fences and rugs instead of those made for Fallout 1 |
-| Fallout 3 from Vault 101 to Megaton, in OpenNV | Played on by ordinary input, not through yet | People who stop beside a seat or a post |
-| New Vegas from Goodsprings to Primm, in OpenNV | The fight for Goodsprings is not won by ordinary input | The same fight again |
-| Fallout and Fallout 2, fights and scripts; Tactics as one land | Done and on the one branch | Rests until New Vegas is through |
+| The lands of Fallout and Fallout 2 in New Vegas: ground, houses, things, looks | Built from the player's own games; load, not walked whole | Vault 13, the way out and Shady Sands, then Arroyo and Klamath |
+| The people, talk, quests, scripts and fights of the same lands in New Vegas | In OpenNV most big scenes pass from prepared saves; in New Vegas not looked at | A list of what works in the running game and what does not, then the gaps |
+| Tactics in New Vegas | Laid out as one land for OpenNV only | The first mission, with the squad orders High Water already uses |
+| The inspector | Begins | Every square of our lands from above, below and four sides, and from a person's eyes all the way round, up and down. It never ends: faults go to the builder and are looked at again |
+| Fallout 3 and New Vegas in OpenNV | Played on by ordinary input, not through yet | Rests at a clean end until step 3 |
 
 Whoever needs New Vegas waits in one line for it; everything else heavy has a line of its own.
 
@@ -626,6 +638,10 @@ controller profiles, panels beside the speaker, reload switch and reload lessons
 
 ## Where a character comes from
 
+**The story is in `worlds/docs/story.md`,** first draft of 28 December 2026: why the player wakes in each land, the way there, the missions, the scenes on
+the road, the stop with its four roads, and how the pool sharks begin. Where this section says something else, the story page is the newer one: it picks one
+way in for each land out of the ideas below.
+
 The owner's decision of 27 December 2026. A new game first asks for an **origin story**. It decides where the character
 comes from, and nothing else begins until it is chosen.
 
@@ -739,12 +755,14 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   squad from the Brotherhood of the Midwest.
 - **The player has a room of their own, and it looks like where they came from.** It is one room with one door, furnished by the origin that
   was picked: Vault 101, the Mojave, Vault 13, Arroyo, the Brotherhood. Another origin gives another look in the same place. The bed, the
-  chests and what the player puts there work the same in all of them.
+  chests and what the player puts there work the same in all of them. Behind the crew's door it stands in the flat game for the Mojave and for
+  Vault 101, and the cheat menu changes the look. The other three follow with their beginnings. Not yet there: a floor that companions can
+  walk on, and the game's own check in the headset.
 - **Whoever acts has a face and clothes of their own.** The owner's rule of 28 December 2026, for all our lands and mods: everybody with a part or a
   voice gets a new head and an outfit made for them, and nobody looks like somebody known from the games. No placeholders. People in the background may be ordinary people of
   the game. First in line: the cook, the shopkeeper, the two drivers and the two guests of the stop.
 - **What runs at the stop,** tested in the flat game with New Vegas alone on 28 December 2026: the station, the diner and the yard; the hatch and ladder to the
-  vault; six people and a dog who walk, sit and answer in voices of their own, each with a face and clothes made for them; the diner's and the garage's shop,
+  vault; the player's own room; six people and a dog who walk, sit and answer in voices of their own, each with a face and clothes made for them; the diner's and the garage's shop,
   which open when somebody asks; lamps after dark; the truck and our sign by the pumps in Goodsprings, where Dot waits and drives the player to the
   stop; Tully, who drives back; and the cheat menu below. Still open: whether Ringo's quest stays undisturbed, and all of it in the headset.
 - **It is a living place.** Guests come and go, eat, play, quarrel and sleep by the hour of the day. All kinds of incidents happen in it and on

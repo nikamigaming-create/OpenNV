@@ -43,7 +43,7 @@ internal abstract partial class NativeOwnedServiceMenu : Control
     protected XElement Named(string name) => Source.DescendantsAndSelf().Single(tile => (string?)tile.Attribute("name") == name);
     protected static XElement Within(XElement tile, string name) => tile.Descendants().Single(value => (string?)value.Attribute("name") == name);
 
-    protected void AddButton(string name, Action action)
+    protected BaseButton AddButton(string name, Action action)
     {
         var tile = Named(name);
         var button = new NativeOwnedTileTarget { Name = name, FocusMode = FocusModeEnum.None };
@@ -60,6 +60,7 @@ internal abstract partial class NativeOwnedServiceMenu : Control
             QueueRedraw();
         };
         AddArea(tile, button);
+        return button;
     }
 
     /// <summary>Does what a button would do, for a key or a pad that stands for it.</summary>

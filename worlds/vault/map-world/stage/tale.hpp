@@ -13,7 +13,7 @@ namespace stage {
 using figure::V;
 
 struct Beat {
-    struct Model { std::string path; V at; float turn = 0; };
+    struct Model { std::string path; V at; float turn = 0; std::string only; };     // only: how the names of the shapes begin that one wants of it
     std::string name, when, lost;
     bool ending = false;
     V at;
@@ -52,7 +52,9 @@ public:
             else if (right && what == "lost") std::getline(in >> std::ws, beats.back().lost);
             else if (right && what == "model") {
                 Beat::Model m;
-                right = bool(in >> m.path >> m.at.x >> m.at.y >> m.at.z), in >> m.turn, beats.back().models.push_back(m);
+                right = bool(in >> m.path >> m.at.x >> m.at.y >> m.at.z);
+                if (std::string word; in >> m.turn >> word) right = word == "only" && in >> m.only;
+                beats.back().models.push_back(m);
             } else if (right && what == "light") right = bool(in >> beats.back().light);
             else right = false;
             if (!right) { fault = path + ", line " + std::to_string(number) + ": " + line; return false; }

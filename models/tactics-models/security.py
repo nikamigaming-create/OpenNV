@@ -104,7 +104,7 @@ def leg(m, k):
     for n, q in enumerate((-90, 25, 155) if front else (90, -25, 205)):
         q += r.uniform(-6, 6); D_ = move(c[0], c[1], 0) @ turn('Z', q); z = np.array; cut = 24 if not (k == 'bl' and n == 1) else 17; p = curve([(.022, 0, .120), (.060, 0, .108), (.080, 0, .066), (.074, 0, .026), (.046, 0, .004)], 24)[:cut]; m.part(swept(p, lambda t: (lambda w, h: np.array([(-w, -h), (w, -h), (w, h * .5), (w * .5, h), (-w * .5, h), (-w, h * .5)]))(np.interp(t, [0, .5, 1], [.022, .020, .009]), np.interp(t, [0, .5, 1], [.013, .013, .005])), (0, 0, 1)), 'iron', F_, D_); m.bolt((.056, 0, .124), (.2, 0, 1), F_, .009, 'bolt', D_, head='hex'); m.part(slab([(.028, .098), (.060, .092), (.066, .070), (.030, .074)], .012, .002), 'dull', F_, D_)
     # cables: a bright one from the drum down to the thigh that hangs out in a loop, a dark one round the knee
-    o = np.array((s * .045, 0, 0)); 
+    o = np.array((s * .045, 0, 0));
     if k != 'br': m.part(pipe([(s * .300, a[1] * .55, 1.930), a + (s * .035, fy * .115, .165), a + (s * .070, fy * .165, -.03), a + o + (0, fy * .110, -.19), (a + (b - a) * .42) + o + (0, fy * .04, 0)], .0085, 8, 30), 'silver', lambda v, a=a, T=T: {H: smooth(a[2] - .20, a[2] + .05, v[:, 2]), T: 1 - smooth(a[2] - .20, a[2] + .05, v[:, 2])})
     w = lambda v, b=b: {T: smooth(b[2] - .10, b[2] + .10, v[:, 2]), S: 1 - smooth(b[2] - .10, b[2] + .10, v[:, 2])}
     m.part(pipe([a + (b - a) * .72 + (-s * .050, .03, 0), b + (-s * .092, .055 if front else -.055, .06), b + (-s * .094, .055 if front else -.05, -.07), b + (c - b) * .22 + (-s * .052, .02, 0)], .0100 if k[1] == 'l' else .0125, 9, None, 30, .22), 'rubber', w)

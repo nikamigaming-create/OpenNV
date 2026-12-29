@@ -22,6 +22,6 @@ for j, who in enumerate((Man, Woman)):
         for row in q.shapes:
             if row['name'] in ('Arms:0', 'outfit01:1'): print(who.name, pose, row['name'], through(v, p, q.points(row, w), .02))
 for j, n in enumerate(('man', 'woman')):
-    shoot(f'{HERE}/out/cut_{n}_back.jpg', (2., -j * 3., 1.0), (2., -j * 3. - 6.5, 1.3), 42, (1800, 800)); 
+    shoot(f'{HERE}/out/cut_{n}_back.jpg', (2., -j * 3., 1.0), (2., -j * 3. - 6.5, 1.3), 42, (1800, 800));
     if j == 0: shoot(f'{HERE}/out/cut_{n}_front.jpg', (2., 0, 1.0), (2.8, 6.5, 1.3), 42, (1800, 800))
 shoot(f'{HERE}/out/cut_near.jpg', (1.35, 0, 1.35), (1.6, -1.5, 1.45), 50, (1200, 1000))

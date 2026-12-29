@@ -34,10 +34,10 @@ def bank(w,h,own,dark,lit,thick,W):
 def dome(W,age=.0,dayl=False):
     u,v=np.meshgrid((np.arange(W)+.5)/W*2-1,2-(np.arange(W)+.5)/W*2)  # x -1..1, y 0..2
     def height(x,y):
-        q=np.sqrt(np.maximum(0,1-(x/.62)**2-((y-1.02)/.52)**2)); 
+        q=np.sqrt(np.maximum(0,1-(x/.62)**2-((y-1.02)/.52)**2));
         a=np.arctan2(x,.35+q*.6)*2.6; b=np.arctan2(y-1.0,.35+q*.6)*2.6-age
         lump=heads(a*1.15+3,b*1.15+1)
-        cut=1-(x/.62)**2-((y-1.02)/.52)**2 
+        cut=1-(x/.62)**2-((y-1.02)/.52)**2
         flat=ss(.52,.72,y+.10*(lump-.6))
         cap=np.where(cut>-1,cut,-1)*flat-(1-flat)
         d=cap+(lump-.62)*.75

@@ -51,7 +51,7 @@ where the player has to go. When the story is over, the land keeps its ending. O
 | `from <file>` | the game's file that the quests belong to; without it in the load order the land has no story |
 | `when <question>` | `done <quest>`, `aim <quest> <objective>`, `stage <quest> <stage>`, `is <global> == <number>`; more than one with `or` between; `unless` before one: if that is true, the answer is no |
 | `lost <question>` | the place sinks again, but not all the way |
-| `model <path> <x> <y> <z> <turn>` | its models, placed among themselves as the game places them; the turn may be left out |
+| `model <path> <x> <y> <z> <turn> only <name>` | its models, placed among themselves as the game places them; the turn may be left out, and so may `only`, which keeps nothing but the shapes whose names begin like that |
 | `light <strength>` | how much its own colours shine, .2 if left out; dark places need more |
 
 What the player saw last is in the save (`*FCTale_<land>_<place>`). Endings are in `endings.txt` beside the plugin, each with the number of the character

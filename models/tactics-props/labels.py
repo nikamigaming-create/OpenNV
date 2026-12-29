@@ -34,7 +34,7 @@ keep(i, 'clock_face')
 S = 1400; i = Image.new('L', (S, S)); d = ImageDraw.Draw(i); c = S / 2
 def feather(x, y, a, n, w):
     a = math.radians(a); u, v = np.array([math.cos(a), -math.sin(a)]), np.array([math.sin(a), math.cos(a)]); p = np.array([x, y])
-    d.polygon([tuple(p + v * w), tuple(p + u * n * .8 + v * w * .9), tuple(p + u * n), tuple(p + u * n * .8 - v * w * .9), tuple(p - v * w)], fill=255); 
+    d.polygon([tuple(p + v * w), tuple(p + u * n * .8 + v * w * .9), tuple(p + u * n), tuple(p + u * n * .8 - v * w * .9), tuple(p - v * w)], fill=255);
 for s in (-1, 1):
     for q in range(9): feather(c + s * (90 + q * 34), 640 - q * 26, 90 - s * (-90 - (-62 + q * 13)) if False else (270 + s * (18 + q * 9)), 330 - q * 13, 22)
     for q in range(6): feather(c + s * (70 + q * 40), 600 - q * 24, 270 + s * (30 + q * 10), 170 - q * 8, 21)

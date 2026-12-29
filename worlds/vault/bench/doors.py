@@ -14,7 +14,7 @@ def walk(p, end, room=None):
                 r = zlib.decompress(r[4:]) if flags & 0x40000 else r; f = {}; k = 0
                 while k + 6 <= len(r): m = U('<H', r, k + 4)[0]; f.setdefault(r[k:k + 4], r[k + 6:k + 6 + m]); k += 6 + m
                 if t == b'CELL': cells[form] = f.get(b'EDID', b'').rstrip(b'\0').decode('latin1')
-                elif b'XTEL' in f: doors[form] = (room, U('<3f', f[b'DATA']), U('<I', f[b'XTEL'])[0], [round(v, 1) for v in U('<6f', f[b'XTEL'], 4)]); 
+                elif b'XTEL' in f: doors[form] = (room, U('<3f', f[b'DATA']), U('<I', f[b'XTEL'])[0], [round(v, 1) for v in U('<6f', f[b'XTEL'], 4)]);
                 elif b'XMRK' in f: name[form] = (f.get(b'FULL', b'').rstrip(b'\0').decode('latin1'), U('<3f', f[b'DATA']))
         p += 24 + n
 walk(24 + U('<I', b, 4)[0], len(b))

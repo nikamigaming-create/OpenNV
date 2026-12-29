@@ -20,6 +20,7 @@ model architecture\primm\bisonstevenorthwing.nif 544 -2160 648
 model architecture\primm\bisonsteveentrance.nif -1496 -3248 648
 
 beat novac -113 -54 .0095 200
+light .6
 when aim 0842DD 50 or done 0842DD
 model architecture\novac\novac_dino.nif 80 0 0
 
@@ -37,13 +38,17 @@ model architecture\hooverdam\nv_hooverdam03a.nif 2850 559 2287
 model architecture\hooverdam\nv_hooverdam03b.nif 2763 -189 -2
 model architecture\hooverdam\nv_hooverdam04a.nif 6653 -2565 2287
 model architecture\hooverdam\nv_hooverdam04b.nif 6204 -2790 -2
+# The canyon that holds it: without it one looks into the dam from both ends.
+model OpenNV\StageCanyon.nif 0 0 0
 
 # What stands over the dam in the end. By this number the game itself chooses its last film.
 ending ncr -142 -14 .058 0
+light .5
 when is VStoryState == 61
 model clutter\flags\nv_ncr_flag_static.nif -167 0 240
 
 ending legion -142 -14 .058 0
+light 1.2
 when is VStoryState == 62
 model furniture\nv_legionflagstatic.nif 0 0 130
 
