@@ -17,6 +17,14 @@ class Film {
     char* slot(long long number) { return reinterpret_cast<char*>(head + 1) + size_t(number % Slots) * (8 + size_t(head->width) * head->height * 4); }
 
 public:
+#ifdef OPENNV_PRIVATE_KEYS
+    HWND gameWindow() {
+        auto dev = device();
+        D3DDEVICE_CREATION_PARAMETERS parameters{};
+        if (!dev || FAILED(dev->GetCreationParameters(&parameters))) return nullptr;
+        return parameters.hFocusWindow;
+    }
+#endif
     std::string start(const std::string& name) {
         stop();
         auto dev = device();
@@ -82,6 +90,7 @@ template <class F> F swap(void* object, int entry, F ours) {
     VirtualProtect(place, 4, was, &was);
     return theirs;
 }
+#ifndef OPENNV_PRIVATE_KEYS
 bool keyboard = false;
 unsigned char keysDown[256];
 using GetState = HRESULT(__stdcall*)(void*, DWORD, void*);
@@ -93,6 +102,7 @@ HRESULT __stdcall ourState(void* device, DWORD size, void* to) {
     for (int k = 0; k < 256; ++k) static_cast<unsigned char*>(to)[k] |= keysDown[k];
     return DI_OK;
 }
+#endif
 using CreateBuffer = HRESULT(__stdcall*)(void*, const DSBUFFERDESC*, IDirectSoundBuffer**, IUnknown*);
 CreateBuffer createBuffer;
 HRESULT __stdcall ourBuffer(void* sound, const DSBUFFERDESC* what, IDirectSoundBuffer** to, IUnknown* outer) {
@@ -103,12 +113,14 @@ HRESULT __stdcall ourBuffer(void* sound, const DSBUFFERDESC* what, IDirectSoundB
 }
 std::string joinDevices() {
     std::string said;
+#ifndef OPENNV_PRIVATE_KEYS
     using MakeInput = HRESULT(__stdcall*)(HINSTANCE, DWORD, REFIID, void**, IUnknown*);
     const auto makeInput = reinterpret_cast<MakeInput>(GetProcAddress(LoadLibraryA("dinput8.dll"), "DirectInput8Create"));
     IDirectInput8A* input = nullptr;
     IDirectInputDevice8A* keys = nullptr;
     if (makeInput && SUCCEEDED(makeInput(GetModuleHandleA(nullptr), DIRECTINPUT_VERSION, IID_IDirectInput8A, reinterpret_cast<void**>(&input), nullptr)) &&
         SUCCEEDED(input->CreateDevice(GUID_SysKeyboard, &keys, nullptr))) getState = swap<GetState>(keys, 9, ourState), said += "keys ";
+#endif
     using MakeSound = HRESULT(__stdcall*)(const GUID*, IDirectSound8**, IUnknown*);
     const auto makeSound = reinterpret_cast<MakeSound>(GetProcAddress(LoadLibraryA("dsound.dll"), "DirectSoundCreate8"));
     IDirectSound8* sound = nullptr;

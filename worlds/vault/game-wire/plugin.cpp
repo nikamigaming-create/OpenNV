@@ -23,6 +23,10 @@
 #include <dsound.h>
 #include <sstream>
 #include <vector>
+#ifdef OPENNV_PRIVATE_KEYS
+#include "frame_sink.hpp"
+#include "key_probe.hpp"
+#endif
 namespace fs = std::filesystem;
 
 namespace {
@@ -82,6 +86,9 @@ std::string picture(const std::string& path) {
 
 double seconds();
 #include "film.hpp"
+#ifdef OPENNV_PRIVATE_KEYS
+#include "private_keys.hpp"
+#endif
 
 std::string obey(const std::string& order) {
     std::istringstream lines(order);
@@ -94,12 +101,17 @@ std::string obey(const std::string& order) {
     if (kind == "picture") { std::getline(lines, line); return picture(line); }
     if (kind == "film") { std::getline(lines, line); return film.start(line); }
     if (kind == "end film") { film.stop(); return "ended"; }
+#ifdef OPENNV_PRIVATE_KEYS
+    if (kind == "keys") return privateKeys::order(lines);
+    if (kind == "key-state") return privateKeys::report();
+#else
     if (kind == "keys") {                                // the keys that are down from now on, by their numbers
         std::memset(keysDown, 0, sizeof keysDown), keyboard = true;
         int key;
         while (lines >> key) if (key > 0 && key < 256) keysDown[key] = 0x80;
         return joined;
     }
+#endif
     if (kind != "script") return "unknown kind: " + kind;
     std::string body((std::istreambuf_iterator<char>(lines)), {});
     Script* script = flat::compile("order", body.c_str());
@@ -143,6 +155,9 @@ void frame() {
         Element value;
         text << field.name << " " << (field.script && flat::call(field.script, value) ? shown(value) : "unknown") << "\n";
     }
+#ifdef OPENNV_PRIVATE_KEYS
+    text << "keyboard " << privateKeys::report() << "\n";
+#endif
     put(wire / "state.txt", text.str());
     told = now, slowest = 0, since = 0;
     orders();
@@ -212,9 +227,16 @@ void __cdecl heard(Message* message) {
     came = GetTickCount64();
     if (!game && message->type == MainLoop && DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &game, 0, FALSE, DUPLICATE_SAME_ACCESS)) CloseHandle(CreateThread(nullptr, 0, watch, nullptr, 0, nullptr));
     if (message->type == DeferredInit) {
+#ifdef OPENNV_PRIVATE_KEYS
+        privateKeys::start();
+#endif
         for (auto& field : fields) field.script = flat::compile(field.name, (std::string("begin function {}\nSetFunctionValue (") + field.text + ")\nend\n").c_str());
         ready = true;
     }
+#ifdef OPENNV_PRIVATE_KEYS
+    if (message->type == PreLoadGame || message->type == ExitMenu ||
+        message->type == ExitGame || message->type == ExitGameConsole) privateKeys::release();
+#endif
     if (message->type == MainLoop) frame();
 }
 }
@@ -228,6 +250,9 @@ extern "C" bool __cdecl NVSEPlugin_Load(const NVSE* nvse) {
     wchar_t folder[MAX_PATH] = {};
     if (!GetEnvironmentVariableW(L"OPENNV_WIRE", folder, MAX_PATH)) return true;
     wire = folder;
+#ifdef OPENNV_PRIVATE_KEYS
+    if (!privateKeys::worker()) return true;
+#endif
     console = static_cast<Console*>(nvse->queryInterface(1));
     AddVectoredExceptionHandler(1, fault);
     CloseHandle(CreateThread(nullptr, 0, [](void*) -> DWORD { joined = joinDevices(); return 0; }, nullptr, 0, nullptr));      // waits by itself until the plugins are loaded
