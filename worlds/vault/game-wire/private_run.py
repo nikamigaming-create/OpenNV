@@ -22,7 +22,8 @@ import wire
 def stage(root, target, hall, trial):
     game = root / 'game'
     game.mkdir()
-    for name in slot.rootnames | {'dsound.dll', 'd3d9.dll'}:
+    wrappers = set() if getattr(trial, 'RENDERER', False) else {'dsound.dll', 'd3d9.dll'}
+    for name in slot.rootnames | wrappers:
         source = slot.game / name
         if source.is_file():
             shutil.copyfile(source, game / name)
@@ -51,8 +52,11 @@ def stage(root, target, hall, trial):
             mods['Trial'] = prepared
         plugins.extend(trial.PLUGINS)
     start = f'{len(flat.MASTERS[target]):02X}000B00'
-    return flat.organizer(target, mods, plugins, {}, {},
-                          wishes=[('SCharGenQuest', start), ('SLocalSavePath', '__MO_Saves\\\\')])
+    wishes = [('SCharGenQuest', start), ('SLocalSavePath', '__MO_Saves\\\\'),
+              ('bMusicEnabled', 0), ('fDefaultMusicVolume', 0), ('fMainMenuMusicVolume', 0),
+              ('fDefaultRadioVolume', 0), *getattr(trial, 'WISHES', ())]
+    return flat.organizer(target, mods, plugins, {}, {}, wishes=wishes,
+                          size=getattr(trial, 'DISPLAY', (1280, 720)))
 
 
 def worker(args):
@@ -71,6 +75,12 @@ def worker(args):
     profile = stage(root, args.target, args.hall, trial)
     env = dict(os.environ, OPENNV_WIRE=str(wire.WIRE), FC_PRIVATE_WIRE='1',
                PATH=flat.STEAM + ';' + os.environ['PATH'])
+    env.pop('FC_PRIVATE_RENDERER', None)
+    if getattr(trial, 'RENDERER', False):
+        if 'private_renderer.seed_native(overlay)' not in (TESTS / 'usvfs_launch.py').read_text():
+            raise RuntimeError('Native isolation required for the renderer')
+        env = trial.launch_environment(env)
+        env['FC_PRIVATE_RENDERER'] = '1'
     cmd = [sys.executable, '-B', '-u', TESTS / 'usvfs_launch.py',
            flat.HOME, root / 'game', args.target, desktop]
     launcher = subprocess.Popen(cmd, env=env)
@@ -89,6 +99,11 @@ def worker(args):
         print('Private wire ready', wire.state(), flush=True)
         trial.run(profile)
     finally:
+        if hasattr(trial, 'report_worker'):
+            try:
+                trial.report_worker(root)
+            except Exception as error:
+                print('Worker report failed', error, flush=True)
         for pid in flat.games():
             subprocess.run(['taskkill', '/PID', str(pid), '/F'], check=False)
         launcher.wait(timeout=20)
@@ -97,7 +112,7 @@ def worker(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip',
-                                        'station', 'arcade_trip', 'license_wire'])
+                                        'station', 'arcade_trip', 'license_wire', 'machine_wire', 'rt_trial'])
     parser.add_argument('--trials', type=Path, default=LOCAL.parent / 'mods/high-water/trials')
     parser.add_argument('--target', choices=['new-vegas', 'ttw'], default='new-vegas')
     parser.add_argument('--hall', type=Path, default=LOCAL / 'map-world/hall')

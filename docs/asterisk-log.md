@@ -1,20 +1,28 @@
 # Local handoff
 
-## Work board · 29 December 11:02 UTC
+## Work board · 29 December 11:16 UTC
 
 | Row | Work | Who | Current result | Next check |
 | --- | --- | --- | --- | --- |
-| 5 | Standalone orders | Squad helper | 🟡 Wait drift corrected in retest | Crouch transitions and combat |
+| 5 | Standalone orders | Squad helper | 🟡 Helper observed 20 stair crossings, 10 crouched | Independent run and combat |
 | 6 | Inspector | Inspector helper | 🟡 Stop 61 → 23 warnings, arcade 8 → 7 | Review doors and table collision |
-| 7 | Room and stop | Coordinator + portrait helper | 🟡 Native tester assigned 40 points, named license inspected | Physical issue, photograph, take it to leave |
+| 7 | Room and stop | Coordinator + portrait helper | 🟡 Physical issue and pickup released three exits in room test | Print image, New, tray reload |
 | 8 | Crew quarters | Coordinator | 🟡 Six crossings, three floors walked, slept and resumed same order | Doors and unassisted travel |
 | 9 | Fighting ring | Coordinator | 🟡 Return confirmed after both scripted endings | Natural fight, then a person at the controls |
 | 10 | Funhouse | Coordinator + arcade helper | 🟡 Repaired all three, scored on two after reload | First score on main table, gallery |
-| 12–14 | Package, opening and story | Coordinator + helpers | 🟡 Three Wren lines heard in isolation, private renderer verified on disk | Live sound, ray tracing, opening film |
+| 12–14 | Package, opening and story | Coordinator + helpers | 🟡 DXR ready and right eye visible in the room | Matched off view, live speech, film |
 | 1–4, 11 | Classic rebuilds | Blocked | Not proven | Source material unavailable for this use |
 | 15–16 | Headset and runtime | Deferred | Not started here | Follow handoff order |
 
 ## Evidence and changes
+
+## 29 December — Physical desk, diagnostics and renderer
+
+Private flat room jump, no conventional creation dialog. Activated the real references by script. The print lever refused a blank application. Entered Frankie West at the name plate, opened the native face menu from the lens, then the native tester from the first rocker. Draft 6, 6, 6, 6, 6, 5, 5 left the underlying seven fives untouched until pulling the red lever. The saved name, race, scores and actor then agreed. The portrait signed 8,655 characters in 10 chunks. The slot reached its pickup position. Inventory zero, all three exits held. Activation of the card gave one item and released all three exits. A second first issue was refused. Accepted a scripted identity check, inspected from inventory, then saw one item and the same story choice. **Not proven** from New, by normal input or across a tray reload. The printed card's two GPU textures actually measured 128 by 256 and 2048 by 1024. The overlay displayed all seven scores but the portrait reported -17. The portrait helper independently observed byte-identical stored data after an appearance change and a save reload. This is not visual proof.
+
+The first private TTW room jump with the verified 1.3.1 package reported DXR 1.1 and DLSS Ray Reconstruction, with 271 composed frames in four seconds. Viewed the actual 1920 by 1080 right eye. The machine, lit bulbs, switches, lever, map and hands were visible. An independent tracing-off frame was all black, rejected. A matched lighting pair and game sound are required before a showcase. Added an exposure gate. No film accepted. No real headset. New launcher protection in the controls repository at f44812e only runs for the explicitly isolated renderer.
+
+The squad helper reported twenty stairs traversals including ten crouched and no orders left after release. My check of the live tail confirmed progression and the final counts. Independent replay **not proven**.
 
 ## 29 December — RobCo machine and opening film
 
