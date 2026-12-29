@@ -63,6 +63,26 @@ class Funhouse(unittest.TestCase):
                 linked.append(kind)
         self.assertCountEqual(linked, [b'ACHR', b'ACHR', b'REFR', b'REFR'])
 
+    def test_pendant_mounts_meet_the_ceiling_and_light_the_floor_below(self):
+        data = self.hall.read_bytes()
+        fixtures = {}
+        bulbs = {}
+        for kind, number, flags, offset, size, _ in records(data):
+            if kind != b'REFR':
+                continue
+            row = dict(fields(body(data, flags, offset, size)))
+            x, y, z, *_ = struct.unpack('<6f', row[b'DATA'])
+            if int.from_bytes(row[b'NAME'], 'little') == 0x09AF5F:
+                fixtures[x, y] = z
+            elif b'XESP' in row:
+                bulbs[x, y] = z
+        self.assertEqual(len(fixtures), 2)
+        self.assertEqual(fixtures.keys(), bulbs.keys())
+        for point, height in fixtures.items():
+            self.assertEqual(height, 224)
+            self.assertLess(bulbs[point], height - 42)
+            self.assertGreater(bulbs[point], 140)
+
 
 if __name__ == '__main__':
     unittest.main()

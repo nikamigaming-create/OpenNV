@@ -55,7 +55,7 @@ def made():
     shell = [(corner, -256, 256, 0, 90), (wall, 0, 256, 0, 180), (corner, 256, 256, 0, 180),
              (wall, -256, 0, 0, 90), (middle, 0, 0, 0, 0), (opening, 256, 0, 0, 270),
              (corner, -256, -256, 0, 0), (wall, 0, -256, 0, 0), (corner, 256, -256, 0, 270)]
-    shell += [(0x09AF5F, x, -130, 279, 0) for x in (-185, 185)]
+    shell += [(0x09AF5F, x, -130, 224, 0) for x in (-185, 185)]
     shell += [(0x07DF90, x, -250, 20, turn) for x, turn in ((-232, 90), (-136, 270))]
     shell += [(0x1083A5, -184, -250, 0, 90), (0x10973F, 240, -236, 68, 180)]
     pieces = quarters.furnishings(CELL + 0x60, shell)
@@ -76,7 +76,7 @@ def made():
         fixed += b.ref(CELL + 0x10 + k, CELL + 0x20 + k, guest.at[:3], guest.at[3],
                        kind='ACHR', extra=parent, persist=True, flags=0x800)
     for k, x in enumerate((-185, 185)):
-        fixed += b.ref(CELL + 0x50 + k, own.LAMP, (x, -130, 202), 0,
+        fixed += b.ref(CELL + 0x50 + k, own.LAMP, (x, -130, 162), 0,
                        persist=True, extra=parent, flags=0x800)
     # A small pilot light is the only light near the controls until all three run.
     pieces += b.ref(CELL + 0x52, own.LAMP + 1, (-260, 0, 124))
