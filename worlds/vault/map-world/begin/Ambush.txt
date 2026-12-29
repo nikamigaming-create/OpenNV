@@ -1,0 +1,205 @@
+; The lamp trap, in seconds after choosing. Call with 0 to clear.
+; The cable takes load at 0.09. The rim hits the hood at 1.08.
+int iVariant
+float fDistance
+float fLane
+float fBeat
+int iPkg
+int iPart
+int iShow
+int iMoved
+ref rPiece
+float fAfter
+float fFall
+float fTilt
+float fPan
+float fSide
+float fAhead
+float fDrag
+float fPivotX
+float fPivotY
+float fWireX
+float fWireY
+float fWireZ
+float fLead
+float fEast
+float fSouth
+float fLink
+float fLift
+float fSlack
+float fAge
+float fSpeed
+float fRise
+float fSlope
+float fX
+float fY
+float fZ
+float fPitch
+float fRoll
+float fYaw
+begin function { iVariant, fDistance, fLane, fBeat }
+    SetFunctionValue 0
+    let iPkg := GetModIndex "OpenNV.esp"
+    if iPkg == 255
+        return
+    endif
+    if iVariant == 1
+        ; Aim the breakaway socket from the side of the lane. At contact
+        ; the 185-unit post has a horizontal reach of 148 and rise of 111.
+        let fPan := 36.869898 - 0.06 * fLane
+        let fSide := cos fPan
+        let fAhead := sin fPan
+        let fAfter := fBeat - 1.08
+        let fDrag := 0
+        let fTilt := 0
+        if fAfter >= 0
+            ; The foot skids away from the cab. Rebound, then a smaller
+            ; bounce on the tarmac, both measured from the same clock.
+            let fFall := fAfter
+            if fFall > 0.75
+                let fFall := 0.75
+            endif
+            let fTilt := 53.130102 - 66 * fFall + 157.6 * fFall * fFall
+            if fAfter > 0.75 && fAfter < 0.98
+                let fFall := (fAfter - 0.75) / 0.23
+                let fTilt -= 14 * fFall * (1 - fFall)
+            endif
+            let fDrag := fAfter / 0.56
+            if fDrag > 1
+                let fDrag := 1
+            endif
+            let fDrag := 54 * fDrag * (2 - fDrag)
+        elseif fBeat > 0.38
+            let fFall := (fBeat - 0.38) / 0.7
+            let fTilt := 53.130102 * fFall * fFall
+        endif
+        let fPivotX := 27 - 148 * fSide
+        let fPivotY := fDistance - 169 + 148 * fAhead + fDrag
+        ; The first link rides on the clevis, on the driver's side of the hub.
+        let fFall := 185 * (sin fTilt)
+        let fWireX := fPivotX + fFall * fSide - 4.5 * fAhead
+        let fWireY := fPivotY - fFall * fAhead - 4.5 * fSide
+        let fWireZ := 14.52 + 185 * (cos fTilt)
+        ; As it slides away, lay the free end beside the car's bumper.
+        let fLead := 7 - 27 * fFall / 148 + 0.34 * fDrag
+        let fEast := 42 * (cos fLead)
+        let fSouth := 42 * (sin fLead)
+    endif
+
+    let iPart := 0
+    let iMoved := 0
+    while iPart < 26
+        let rPiece := BuildRef iPkg (6688 + iPart)
+        let iShow := iVariant == 1
+        if iShow
+            let fPitch := 0
+            let fRoll := 0
+            let fYaw := 0
+            if iPart == 0
+                let fX := fPivotX
+                let fY := fPivotY
+                let fZ := 14.52
+                let fRoll := 0 - fTilt
+                let fYaw := fPan
+            elseif iPart < 11
+                ; A wave of tension climbs out of the slack. Every link is
+                ; exactly 42 units, joined to the end of the preceding link.
+                let fLink := iPart - 1
+                let fLift := (fBeat - 0.09 - 0.032 * fLink) / 0.26
+                if fLift < 0
+                    let fLift := 0
+                elseif fLift > 1
+                    let fLift := 1
+                endif
+                let fSlack := (fAfter - 0.08 - 0.024 * fLink) / 0.39
+                if fSlack < 0
+                    let fSlack := 0
+                elseif fSlack > 1
+                    let fSlack := 1
+                endif
+                let fRoll := (10 * fLink - 67) * (1 - fLift) + 1.3 * fLift
+                let fRoll += 39 * fLift * (1 - fLift) * (sin (820 * fBeat - 52 * fLink))
+                let fRoll += (4 * fLink - 25) * fSlack
+                let fRoll += 32 * fSlack * (1 - fSlack) * (cos (981 * fAfter - 77 * fLink))
+                if fWireZ < 31 && fRoll < 0
+                    let fRoll := fRoll * (fWireZ - 5) / 26
+                endif
+                let fYaw := fLead
+                let fX := fWireX
+                let fY := fWireY
+                let fZ := fWireZ
+                let fWireX += fEast * (cos fRoll)
+                let fWireY -= fSouth * (cos fRoll)
+                let fWireZ += 42 * (sin fRoll)
+            elseif iPart == 11
+                ; A small local pool warms the nose. The sparks themselves
+                ; also emit, even when the engine omits a late point light.
+                let iShow := fAfter >= 0 && fAfter < 0.13
+                let fX := 26
+                let fY := fDistance - 186
+                let fZ := 136
+            else
+                ; Hot metal and paint leave the same contact point. Speeds
+                ; use 70 units per metre, gravity is 686 units per second^2.
+                let fLink := iPart - 12
+                let fAge := fAfter - 0.009 * fLink
+                let iShow := fAge >= 0 && fAge < 1.14
+                if iShow
+                    if iPart < 23
+                        let iShow := fAge < (0.33 + 0.064 * (cos (79 * fLink)))
+                        let fYaw := 18 * fLink - 13 + 8 * (sin (137 * fLink))
+                        let fSpeed := 192 + 35 * (sin (151 * fLink))
+                        let fRise := 253 + 87 * (cos (79 * fLink))
+                        ; Align the incandescent trail with current velocity.
+                        let fSlope := (fRise - 686 * fAge) / fSpeed
+                        if fSlope > 1
+                            let fSlope := 1 / fSlope
+                            let fRoll := 90 - fSlope * (59 - 14 * fSlope)
+                        elseif fSlope < 0
+                            let fRoll := fSlope * (59 + 14 * fSlope)
+                        else
+                            let fRoll := fSlope * (59 - 14 * fSlope)
+                        endif
+                        let fX := 26 + fSpeed * fAge * (cos fYaw)
+                        let fY := fDistance - 171 - fSpeed * fAge * (sin fYaw)
+                    else
+                        let fPitch := 476 * fAge + 53 * fLink
+                        let fRoll := 211 * fAge - 37 * fLink
+                        let fYaw := 760 * fAge - 63 * fLink
+                        if iPart == 23
+                            let fRise := 309
+                            let fX := 26 - 112 * fAge
+                            let fY := fDistance - 171 - 58 * fAge
+                        elseif iPart == 24
+                            let fRise := 276
+                            let fX := 26 + 117 * fAge
+                            let fY := fDistance - 171 + 49 * fAge
+                        else
+                            let fRise := 217
+                            let fX := 26 - 65 * fAge
+                            let fY := fDistance - 171 + 94 * fAge
+                        endif
+                    endif
+                    let fZ := 121 + fRise * fAge - 343 * fAge * fAge
+                    if fZ < 63
+                        let iShow := 0
+                    endif
+                endif
+            endif
+        endif
+        if eval IsReference rPiece
+            if iShow
+                if rPiece.GetDisabled
+                    rPiece.Enable 0
+                endif
+                rPiece.SetAngleEx fPitch fRoll fYaw
+                rPiece.SetPosEx fX fY fZ
+                let iMoved += 1
+            elseif eval !(rPiece.GetDisabled)
+                rPiece.Disable 0
+            endif
+        endif
+        let iPart += 1
+    loop
+    SetFunctionValue iMoved
+end
