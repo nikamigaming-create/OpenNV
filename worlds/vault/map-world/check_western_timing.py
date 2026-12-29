@@ -1,8 +1,13 @@
-"""Estimate the western radio queue from the UDFs and authored WAV lengths.
+"""Estimate the road radio queue from the UDFs and authored WAV lengths.
 
 Run with Python -B and three project directories, for example
   check_western_timing.py local/map-world/begin mods/road-voice tmp/road-voice
 Use --effects-dir to check a freshly rendered, isolated mechanical fixture.
+Use --all-routes to include both eastern starts and every optional warning.
+Use --synthetic-effects to read only the 21 original dispatch WAV headers
+and substitute the nominal effect durations from mechanical.py.
+Handoff here means the road radio is clear. The signed record, any revision
+and actual transfer to the doctor or medic still require player input.
 
 This synthetic clock assumes a neutral pedal, immediate button selection, one
 audio poll per rendered frame and no stalls. No game, decoder or output files.
@@ -15,6 +20,9 @@ import operator
 from pathlib import Path
 import re
 import wave
+
+
+DISPATCH = {'eval Call rSay iNext': 'iNext', 'eval Call rDispatch iLine': 'iLine'}
 
 
 def require(ok, message):
@@ -63,11 +71,12 @@ def script(path):
         if op == 'let':
             name, method, text = args.split(' ', 2)
             if text.startswith('CompileScript '):
-                binding = {'rSay': 'Dispatch', 'rRoad': 'Road', 'rScene': 'TripScene'}[name]
+                binding = {'rSay': 'Dispatch', 'rDispatch': 'Dispatch',
+                           'rRoad': 'Road', 'rScene': 'TripScene'}[name]
                 require(text == f'CompileScript "FCVault/{binding}.txt"', 'Changed script binding')
                 continue
             args = name, method, formula(text)
-        elif op in ('if', 'elseif', 'SetFunctionValue') and args != 'eval Call rSay iNext':
+        elif op in ('if', 'elseif', 'SetFunctionValue') and args not in DISPATCH:
             args = formula(args)
         elif op == 'player.AuxVarSetFlt':
             name, text = args.split(' ', 1)
@@ -82,8 +91,8 @@ def execute(programs, script_name, aux, **inputs):
     stack, active = [], True
 
     def read(expr):
-        if expr == 'eval Call rSay iNext':
-            return execute(programs, 'Dispatch', aux, iCue=local['iNext'])
+        if expr in DISPATCH:
+            return execute(programs, 'Dispatch', aux, iCue=local[DISPATCH[expr]])
         return number(expr, local)
 
     for op, args in programs[script_name]:
@@ -135,12 +144,14 @@ def seconds(path, stereo=False):
         return clip.getnframes() / clip.getframerate()
 
 
-def simulate(programs, speech, effects, durations, stride, initial, strike, scene, choice, fps):
-    aux = Counter(initial, _FCTripPhase=3, _FCTripScene=scene, temp_FCRoadLoop=1)
+def simulate(programs, speech, effects, durations, stride, initial, strike, scene, choice, fps, family=0):
+    west = scene <= 2
+    aux = Counter(initial, _FCTripPhase=3, _FCTripScene=scene, _FCTripFamily=family,
+                  _FCTripTo=1 if west else 2, temp_FCRoadLoop=1)
     start = {}
     voice_end = 0
-    stopped = picked = None
-    for frame in range(1, fps * 30):
+    stopped = picked = result = None
+    for frame in range(1, fps * 40):
         now = frame / fps
         if now >= voice_end:
             aux['temp_FCWrenVoice'] = 0
@@ -155,6 +166,9 @@ def simulate(programs, speech, effects, durations, stride, initial, strike, scen
                 execute(programs, 'TripPick', aux, iButton=choice - 1)
             if phase == 6 and ready:
                 require(not aux['temp_FCRoadLoop'], 'Engine left running')
+                result = now
+                execute(programs, 'TripPick', aux, iButton=0)
+            if phase == 7 and ready:
                 break
         for name, table in (('temp_FCWrenSay', speech), ('temp_FCDeskFX', effects)):
             idx = aux[name]
@@ -168,20 +182,24 @@ def simulate(programs, speech, effects, durations, stride, initial, strike, scen
                     voice_end = now + durations[cue]
                     aux['temp_FCWrenVoice'] = idx
     else:
-        raise ValueError('No consequence page within 30 simulated seconds')
-    warning = 'WrenLamp' if scene == 1 else 'WrenWhite'
-    expected = ['WrenGoods', 'WrenSlip', warning]
+        raise ValueError('No handoff within 40 simulated seconds')
+    warning = speech[18 + family if family else (11, 12, 15, 16)[scene - 1]]
+    expected = list(speech[9:11]) if west else [speech[14]]
+    expected.append(warning)
     horn = scene == 2 and choice == 2
     if horn:
         expected.append('RoadHorn')
     towing = scene == 1 and choice == 2
-    effect = 'RoadTow' if towing else 'RoadImpact'
+    effect = effects[7 if towing else 2 if scene == 4 else 6]
     expected.extend([effect, 'WrenGone'])
+    if not west:
+        expected.append(speech[17])
     require(list(start) == expected, f'Unexpected audio events {start}')
-    require(start['WrenGoods'] >= -initial['_FCTripTime'], 'Radio began during the engine lead-in')
+    require(start[expected[0]] >= -initial['_FCTripTime'], 'Radio began during the engine lead-in')
     require(start[warning] < stopped, 'Warning after vehicle stopped')
     require(picked >= start[warning] + durations[warning], 'Choice over radio')
-    require(now >= voice_end, 'Consequence over radio')
+    require(result >= start['WrenGone'] + durations['WrenGone'], 'Consequence over radio')
+    require(now >= voice_end, 'Handoff over radio')
     offset = start[effect] - picked
     expected_offset = 0 if towing else strike
     require(abs(offset - expected_offset) <= 1 / fps + 1e-6, f'{effect} out of sync')
@@ -189,13 +207,14 @@ def simulate(programs, speech, effects, durations, stride, initial, strike, scen
     if towing:
         require(overlap <= 0, 'Winch masks radio reply')
     cut = durations['RoadHorn'] - (start['RoadImpact'] - start['RoadHorn']) if horn else 0
-    print(f"{warning:10} {choice} {fps:2} fps  goods {start['WrenGoods']:4.2f}  slip {start['WrenSlip']:4.2f}  "
+    slip = f"slip {start[speech[10]]:4.2f}  " if west else ''
+    print(f"{scene}/{family}/{choice} {warning:10} {fps:2} fps  load {start[expected[0]]:4.2f}  {slip}"
           f'warning {start[warning]:5.2f}  stop {stopped:5.2f}  '
           f'choice {picked:5.2f}  wait {picked-stopped:4.2f}  {effect}/voice {max(0, overlap):4.2f}  '
-          f'horn cut {max(0, cut):4.2f}  result {now:5.2f}')
+          f'horn cut {max(0, cut):4.2f}  result {result:5.2f}  handoff {now:5.2f}')
 
 
-def check(begin, voice, audio, effects_dir=None):
+def check(begin, voice, audio, effects_dir=None, all_routes=False, synthetic_effects=False):
     programs = {name: list(script(begin / (name + '.txt')))
                 for name in ('TripDrive', 'Road', 'TripSound', 'TripPick', 'Dispatch')}
     header = (voice / 'radio/cues.hpp').read_text('utf8')
@@ -205,15 +224,22 @@ def check(begin, voice, audio, effects_dir=None):
         return re.findall(r'"(\w*)"', source)
 
     speech, effects = names('speech'), names('effects')
+    require(len(speech) == 22 and len(set(speech)) == 22 and not speech[0], 'Review directed radio slots')
     require(effects[5:8] == ['RoadHorn', 'RoadImpact', 'RoadTow'], 'Unexpected road effect identifiers')
-    effects_dir = effects_dir or audio / 'mechanical'
-    durations = {stem: seconds(folder / (stem + '.wav'))
-                 for folder, cues in ((audio / 'night', speech[9:14]), (effects_dir, effects[5:8]))
-                 for stem in cues}
-    seconds(effects_dir / 'RoadEngine.wav', stereo=True)
+    require(not synthetic_effects or effects_dir is None, 'Select either an effects fixture or synthetic effects')
+    durations = {cue: seconds(audio / 'dispatch' / (cue + '.wav')) for cue in speech[1:]}
+    if synthetic_effects:
+        durations.update(DeskShutter=.6, RoadHorn=1.32, RoadImpact=2.4, RoadTow=1.32)
+        print('Using synthetic effect lengths. Only the dispatch WAV headers were checked.')
+    else:
+        effects_dir = effects_dir or audio / 'mechanical'
+        durations.update({cue: seconds(effects_dir / (cue + '.wav')) for cue in effects[1:]})
+        seconds(effects_dir / 'RoadEngine.wav', stereo=True)
     tick = (begin / 'TripTick.txt').read_text('ascii')
     require('let iReady := Call rCall iPhase' in tick, 'Review trip radio gate')
+    require('if iPhase == 3 || iPhase == 5 || iReady == 0' in tick, 'Trip pages no longer wait for speech')
     require('player.AuxVarSetFlt "*FCRoadLoop" 1' in tick, 'Missing engine start')
+    require('player.AuxVarSetFlt "*FCScoreCue" (iDest + 2)' in tick, 'Review road score selection')
     boot = (begin / 'gr_FCVault.txt').read_text('ascii')
     incident = (begin / 'Ambush.txt').read_text('ascii')
     stride = int(re.search(r'SetGameMainLoopCallback rEnter 1 (\d+) 3', boot)[1])
@@ -225,14 +251,22 @@ def check(begin, voice, audio, effects_dir=None):
     if initial['_FCTripTime'] < 0:
         require('if iPhase == 3 && player.AuxVarGetFlt "_FCTripTime" < 0' in tick, 'Check engine pre-roll gate')
     for fps in (24, 60):
-        for scene in (1, 2):
-            for choice in (1, 2):
-                simulate(programs, speech, effects, durations, stride, initial, strike, scene, choice, fps)
+        for scene in range(1, 5 if all_routes else 3):
+            for family in range(4 if all_routes else 1):
+                for choice in (1, 2):
+                    try:
+                        simulate(programs, speech, effects, durations, stride, initial, strike,
+                                 scene, choice, fps, family)
+                    except ValueError as exc:
+                        raise ValueError(f'{scene}/{family}/{choice} at {fps} fps: {exc}') from exc
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for folder in ('begin', 'voice', 'audio'):
         parser.add_argument(folder, type=Path)
-    parser.add_argument('--effects-dir', type=Path, help='Use this effects fixture instead of audio/mechanical')
+    effects = parser.add_mutually_exclusive_group()
+    effects.add_argument('--synthetic-effects', action='store_true', help='Use nominal effect durations')
+    effects.add_argument('--effects-dir', type=Path, help='Use this effects fixture instead of audio/mechanical')
+    parser.add_argument('--all-routes', action='store_true', help='Also check eastern and optional routes')
     check(**vars(parser.parse_args()))
