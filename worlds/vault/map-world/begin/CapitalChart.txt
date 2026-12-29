@@ -1,0 +1,108 @@
+; The caller sets *FCChart before opening a one-answer MessageBoxExAlt,
+; calls this while that box is open, and clears the flag in its callback.
+; Only the injected menu owns the paint state. 1 means stamped, never consent.
+float fKind
+float fScore
+float fTotal
+int iWhole
+int iIndex
+string_var sDriver
+float fWide
+float fScreen
+float fHeight
+float fPaper
+float fTop
+begin function {}
+    SetFunctionValue 0
+    if MenuMode 1001 == 0
+        return
+    endif
+    let fKind := player.AuxVarGetFlt "*FCChart"
+    if fKind != 1 && fKind != 2
+        return
+    endif
+    if GetUIFloat "MessageMenu/FCVaultRecord/Ink/alpha" == 255
+        SetFunctionValue 1
+        return
+    endif
+    if GetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/width" <= 0
+        return
+    endif
+    ; Check the original card before changing anything on the native prompt.
+    if player.AuxVarGetFlt "_FCLIssued" != 1 || player.AuxVarSize "_FCLScores" != 7
+        return
+    endif
+    while iIndex < 7
+        let fScore := player.AuxVarGetFlt "_FCLScores" iIndex
+        let iWhole := fScore
+        if fScore < 1 || fScore > 10 || fScore != iWhole
+            return
+        endif
+        let fTotal += fScore
+        let iIndex += 1
+    loop
+    if fTotal != 40
+        return
+    endif
+    let sDriver := player.AuxVarGetStr "_FCLName"
+    if eval (sv_Length sDriver) == 0 || sDriver == "<no name>"
+        sv_Destruct sDriver
+        return
+    endif
+    ; An existing unpainted page may be waiting for its initial layout.
+    if GetUIFloat "MessageMenu/FCVaultRecord/depth" != 38
+        if fKind == 1
+            if eval (InjectUIXML "MessageMenu" "menus\prefabs\FCVault\birth_record.xml") == 0
+                sv_Destruct sDriver
+                return
+            endif
+        else
+            if eval (InjectUIXML "MessageMenu" "menus\prefabs\FCVault\rewarming.xml") == 0
+                sv_Destruct sDriver
+                return
+            endif
+        endif
+    endif
+    let fWide := GetUIFloat "MessageMenu/FCVaultRecord/width"
+    let fHeight := 2 * (GetUIFloat "MessageMenu/FCVaultRecord/y") + (GetUIFloat "MessageMenu/FCVaultRecord/height")
+    let fScreen := fWide / 0.525
+    let fPaper := (fHeight - 156) * 2
+    if fPaper > fScreen * 0.85
+        let fPaper := fScreen * 0.85
+    endif
+    if fPaper <= 350
+        SetUIFloat "MessageMenu/FCVaultRecord/visible" 0
+        sv_Destruct sDriver
+        return
+    endif
+    ; Keep the message's single live button and the sheet in one stereo crop.
+    let fTop := (fHeight - fPaper / 2 - 110) / 2
+    SetUIFloat "MessageMenu/FCVaultRecord/width" fPaper
+    SetUIFloat "MessageMenu/FCVaultRecord/x" ((fScreen - fPaper) / 2)
+    SetUIFloat "MessageMenu/FCVaultRecord/y" fTop
+    SetUIFloat "MessageMenu/FCVaultRecord/visible" 1
+    SetUIStringEx "MessageMenu/FCVaultRecord/Driver/string" "%z" sDriver
+    sv_Destruct sDriver
+    let fScore := player.AuxVarGetFlt "_FCLScores" 0
+    SetUIStringEx "MessageMenu/FCVaultRecord/Score0/string" "%.0f" fScore
+    let fScore := player.AuxVarGetFlt "_FCLScores" 1
+    SetUIStringEx "MessageMenu/FCVaultRecord/Score1/string" "%.0f" fScore
+    let fScore := player.AuxVarGetFlt "_FCLScores" 2
+    SetUIStringEx "MessageMenu/FCVaultRecord/Score2/string" "%.0f" fScore
+    let fScore := player.AuxVarGetFlt "_FCLScores" 3
+    SetUIStringEx "MessageMenu/FCVaultRecord/Score3/string" "%.0f" fScore
+    let fScore := player.AuxVarGetFlt "_FCLScores" 4
+    SetUIStringEx "MessageMenu/FCVaultRecord/Score4/string" "%.0f" fScore
+    let fScore := player.AuxVarGetFlt "_FCLScores" 5
+    SetUIStringEx "MessageMenu/FCVaultRecord/Score5/string" "%.0f" fScore
+    let fScore := player.AuxVarGetFlt "_FCLScores" 6
+    SetUIStringEx "MessageMenu/FCVaultRecord/Score6/string" "%.0f" fScore
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/width" (fPaper + 10)
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/x" ((fScreen - fPaper) / 2 - 5)
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/y" fTop
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/height" (fPaper / 2 + 110)
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_ButtonList/y" (fPaper / 2 + 15)
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_MessageText/alpha" 0
+    SetUIFloat "MessageMenu/FCVaultRecord/Ink/alpha" 255
+    SetFunctionValue 1
+end
