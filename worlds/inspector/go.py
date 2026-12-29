@@ -19,9 +19,13 @@ from notes import Notes
 FOLDER = Path(__file__).resolve().parents[2] / 'local/inspector'
 
 
+def _plan(folder):
+    return json.loads((folder / 'plan.json').read_text())
+
+
 def changed(folder):
     """Squares that have no pictures yet, or are no longer what the pictures show."""
-    plan = json.loads((folder / 'plan.json').read_text())['squares']
+    plan = _plan(folder)['squares']
     file = folder / 'pictured.json'
     known = json.loads(file.read_text()) if file.exists() else {}
     return [name for name, square in plan.items() if known.get(name, {}).get('digest') != square['digest']]
@@ -31,6 +35,9 @@ def main(what, name, *rest):
     if what == 'pictures':
         import show                             # opens the way to the game, which nothing else needs
         minutes, *names = rest
+        for one in name.split('+'):
+            if _plan(FOLDER / one).get('build') != survey.build(LANDS[one]):
+                survey.survey(LANDS[one], FOLDER / one)     # it was built anew while we waited for our turn
         wanted = [(LANDS[one], FOLDER / one, names or changed(FOLDER / one)) for one in name.split('+')]
         show.main([row for row in wanted if row[2]], float(minutes))
         return

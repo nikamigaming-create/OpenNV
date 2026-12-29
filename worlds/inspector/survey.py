@@ -1,4 +1,5 @@
 """Everything the rays have to say about a land, square by square, and where the camera has to stand for its pictures."""
+import hashlib
 import json
 from dataclasses import asdict
 
@@ -10,6 +11,11 @@ from squares import Grid, digest
 
 FROM_AFAR = (90, 900)                           # units: how near and how far the picture of a fault is taken
 MOST_ALIKE = 3                                  # pictures of the same fault, at most
+
+
+def build(land):
+    """Which build of the plugin this is."""
+    return hashlib.sha256(land.plugin.read_bytes()).hexdigest()[:16]
 
 
 def survey(land, folder):
@@ -39,7 +45,7 @@ def survey(land, folder):
     for fault in worst:
         fault['square'] = grid.of(fault['where'])
         fault['camera'] = _camera(scene, spots, fault)
-    plan = {'title': land.title, 'day': land.day, 'outdoors': scene.outdoors, 'top': float(high[2]), 'squares': squares, 'faults': worst, 'things': len(scene.drawn), 'triangles': len(scene.rays.corners)}
+    plan = {'title': land.title, 'build': build(land), 'day': land.day, 'outdoors': scene.outdoors, 'top': float(high[2]), 'squares': squares, 'faults': worst, 'things': len(scene.drawn), 'triangles': len(scene.rays.corners)}
     folder.mkdir(parents=True, exist_ok=True)
     (folder / 'plan.json').write_text(json.dumps(plan, indent=1))
     return plan
