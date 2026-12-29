@@ -1,0 +1,67 @@
+; Movement, fire discipline and stance are independent. A new movement
+; order cancels a specific attack, but a crouch never moves a guard post.
+ref rWho
+ref rTarget
+ref rCall
+int iSlot
+int iOrder
+int iSent
+begin function { rWho, iSlot, iOrder, rTarget }
+    SetFunctionValue 0
+    if eval rWho.GetDead || rWho.GetDisabled
+        return
+    endif
+    if iOrder >= 1 && iOrder <= 4
+        if iOrder != 1
+            if iOrder == 2
+                let rTarget := rWho
+            endif
+            let rCall := CompileScript "Squad/Post.txt"
+            if eval !(Call rCall rWho rTarget)
+                return
+            endif
+        endif
+        if (rWho.AuxVarGetFlt "_FCSqCombat") == 2
+            rWho.SetCombatDisabled 0
+            rWho.StopCombat
+            rWho.AuxVarErase "_FCSqCombat"
+            rWho.AuxVarErase "_FCSqTarget"
+        endif
+        rWho.AuxVarSetFlt "_FCSqMove" iOrder
+        let rCall := CompileScript "Squad/Apply.txt"
+        let iSent := Call rCall rWho iSlot
+        SetFunctionValue iSent
+        return
+    elseif iOrder == 5
+        let rCall := CompileScript "Squad/CanAttack.txt"
+        if eval (rWho.AuxVarGetFlt "_FCSqHold") || !(Call rCall rTarget)
+            return
+        endif
+        rWho.AuxVarSetRef "_FCSqTarget" rTarget
+        rWho.AuxVarSetFlt "_FCSqCombat" 2
+        rWho.SetCombatDisabled 1 rTarget
+        rWho.StartCombat rTarget
+    elseif iOrder == 6
+        rWho.AuxVarErase "_FCSqTarget"
+        rWho.AuxVarSetFlt "_FCSqHold" 1
+        rWho.AuxVarSetFlt "_FCSqCombat" 1
+        rWho.SetCombatDisabled 1
+        rWho.SetWeaponOut 0
+    elseif iOrder == 7
+        rWho.AuxVarErase "_FCSqTarget"
+        rWho.AuxVarErase "_FCSqHold"
+        if rWho.AuxVarGetFlt "_FCSqCombat"
+            rWho.SetCombatDisabled 0
+            rWho.AuxVarErase "_FCSqCombat"
+        endif
+    elseif iOrder == 8
+        rWho.AuxVarSetFlt "_FCSqLow" 1
+        rWho.SetForceSneak 1
+    elseif iOrder == 9
+        rWho.AuxVarErase "_FCSqLow"
+        rWho.SetForceSneak 0
+    else
+        return
+    endif
+    SetFunctionValue 1
+end

@@ -1,0 +1,24 @@
+; Address one enlisted actor, or player for everyone. Return the accepted
+; count so callers can distinguish refusal from a group with dead members.
+ref rWho
+ref rTarget
+ref rMember
+ref rTell
+int iOrder
+int iSlot
+int iGiven
+begin function { rWho, iOrder, rTarget }
+    SetFunctionValue 0
+    if eval !(IsReference rWho) || (player.AuxVarGetFlt "_FCSqPause") || (player.AuxVarGetFlt "_FCSqStage")
+        return
+    endif
+    let rTell := CompileScript "Squad/Tell.txt"
+    while iSlot < 5
+        let rMember := player.AuxVarGetRef "_FCSquad" iSlot
+        let iSlot += 1
+        if eval (IsReference rMember) && (rWho == player || rWho == rMember)
+            let iGiven += Call rTell rMember iSlot iOrder rTarget
+        endif
+    loop
+    SetFunctionValue iGiven
+end

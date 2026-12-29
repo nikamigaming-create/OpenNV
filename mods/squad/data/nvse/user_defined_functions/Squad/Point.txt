@@ -1,0 +1,26 @@
+; Mark the player's boots. Each member copies this point to an individual
+; post, so a later mark cannot move an earlier destination.
+ref rPost
+ref rBase
+float fX
+float fY
+float fZ
+begin function {}
+    SetFunctionValue 0
+    let fX := player.GetPos X
+    let fY := player.GetPos Y
+    let fZ := player.GetPos Z
+    let rPost := player.AuxVarGetRef "_FCSqPoint"
+    if eval !(IsReference rPost)
+        let rBase := GetFormFromMod "FalloutNV.esm" "00003B"
+        let rPost := player.PlaceAtMe rBase 1 0
+        if eval !(IsReference rPost)
+            return
+        endif
+        player.AuxVarSetRef "_FCSqPoint" rPost
+    endif
+    rPost.MoveTo player
+    rPost.SetPosEx fX fY fZ
+    MessageEx "Rendezvous marked."
+    SetFunctionValue rPost
+end

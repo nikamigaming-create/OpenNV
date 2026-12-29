@@ -194,16 +194,22 @@ STATS, FACTIONS, SPELLS, MIND, DAY, SCRIPT = 0x2, 0x4, 0x8, 0x10, 0x20, 0x200   
 SURE = 0x10                                                                  # the game works out the skills
 
 
-def human(form, name, person, like, taken_over, day=()):
+def human(form, name, person, like, taken_over, day=(), *, level=1, health=50, assistance=0):
     """Somebody of ours who fights, thinks and behaves ``like`` somebody else, but looks, dresses and is called like nobody."""
     face = person.face
     sliders = drawn(face.race, face.woman, face.bold)[face.seed]
     said = field('EDID', name) + field('OBND', P('<6h', -23, -17, 0, 23, 17, 132)) + field('FULL', person.title) + field('MODL', r'Characters\_Male\Skeleton.NIF')
-    said += field('ACBS', P('<IHHhHHHfhH', SURE | face.woman, 50, 0, 1, 0, 0, 100, 0., 35, taken_over))
-    said += field('VTCK', person.voice) + field('TPLT', like) + field('RNAM', AGED[face.race] if face.old else face.race) + field('EAMT', P('<H', 0xff))
+    said += field('ACBS', P('<IHHhHHHfhH', SURE | face.woman, 50, 0, level, 0, 0, 100, 0., 35, taken_over))
+    said += field('VTCK', person.voice)
+    if like is not None:
+        said += field('TPLT', like)
+    elif taken_over:
+        raise ValueError('Cannot inherit actor traits without a template')
+    said += field('RNAM', AGED[face.race] if face.old else face.race) + field('EAMT', P('<H', 0xff))
     said += b''.join(field('CNTO', P('<Ii', thing, many)) for thing, many in (*((g, 1) for g in person.wears), *person.holds))
-    said += field('AIDT', P('<4B', 1, 3, 50, 50) + bytes(16)) + b''.join(field('PKID', p) for p in day) + field('CNAM', 0x10801)
-    said += field('DATA', P('<i7B', 50, *(5,) * 7)) + field('DNAM', bytes((5,)) * 14 + bytes(14))
+    said += field('AIDT', P('<4B10xB5x', 1, 3, 50, 50, assistance))
+    said += b''.join(field('PKID', p) for p in day) + field('CNAM', 0x10801)
+    said += field('DATA', P('<i7B', health, *(5,) * 7)) + field('DNAM', bytes((5,)) * 14 + bytes(14))
     said += b''.join(field('PNAM', part) for part in face.head) + field('HNAM', face.hair) + field('LNAM', P('<f', .5)) + field('ENAM', face.eyes) + field('HCLR', bytes((*face.colour, 0))) + field('NAM4', 6)
     said += field('FGGS', sliders[:SHAPE].tobytes()) + field('FGGA', sliders[SHAPE:].tobytes()) + field('FGTS', bytes(SKIN * 4))
     said += field('NAM5', P('<H', 0xff)) + field('NAM6', P('<f', face.tall)) + field('NAM7', P('<f', 1.))

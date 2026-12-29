@@ -1,6 +1,6 @@
 #!/bin/bash
 # build.sh [part]...: makes High Water out of its source, into the git-ignored folder local/high-water.
-# Parts, in this order when none is named: gator flamingo pelican surfaces sounds land trials
+# Parts, in this order when none is named: gator flamingo pelican surfaces sounds land trials squad
 # written-gator and the like only write its model and movements again, moves-gator only its movements, bones-gator only its bones.
 # BLENDER names Blender if it is not at its usual place. Nothing in the results is taken from a game.
 set -eo pipefail
@@ -27,10 +27,11 @@ pelican() { animal pelican; }
 surfaces() { (cd $source && python -m kit.surfaces ../../$work/surfaces && python -m kit.leaves ../../$work/surfaces); mkdir -p $mod/textures/highwater; cp $work/surfaces/*.dds $mod/textures/highwater/; }
 sounds() { (cd $source && python -m kit.sounds ../../$mod/sound/fx/highwater); }
 land() { python $source/land.py $mod; }
+squad() { python mods/squad/squad.py local/high-water/squad; }
 trials() {
     python $source/trials/water_world.py $world
     mkdir -p $world/nvse/user_defined_functions/HighWaterTrial
     cp $source/trials/scripts/*.txt $world/nvse/user_defined_functions/HighWaterTrial/
 }
 
-for part in ${@:-gator flamingo pelican surfaces sounds land trials}; do echo "== $part"; ${part/-/ }; done
+for part in ${@:-gator flamingo pelican surfaces sounds land trials squad}; do echo "== $part"; ${part/-/ }; done

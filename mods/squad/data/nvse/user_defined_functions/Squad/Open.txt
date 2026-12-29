@@ -1,0 +1,21 @@
+; Capture the sight line before the menu hides it. Queue pages separately
+; so an answer never opens another message inside a closing one.
+ref rTarget
+ref rCall
+begin function {}
+    SetFunctionValue 0
+    if eval MenuMode || (player.AuxVarGetFlt "_FCSqPause") || (player.AuxVarGetFlt "_FCSqStage")
+        return
+    endif
+    if (player.AuxVarSize "_FCSquad") == 0
+        return
+    endif
+    player.AuxVarErase "*_FCSqAim"
+    let rTarget := GetCrosshairRefEx
+    if eval IsReference rTarget
+        player.AuxVarSetRef "*_FCSqAim" rTarget
+    endif
+    let rCall := CompileScript "Squad/Page.txt"
+    Call rCall 1
+    SetFunctionValue 1
+end

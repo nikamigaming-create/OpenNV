@@ -1,0 +1,51 @@
+; CopyFaceGenFrom changes a base record. Only the campaign that owns a
+; single-instance actor can opt that actor in. Never touch a shared template.
+ref rWho
+ref rCall
+ref rBase
+ref rCopy
+int iBack
+begin function { rWho, iBack }
+    SetFunctionValue 0
+    if eval (player.AuxVarGetFlt "_FCSqStage") || (player.AuxVarGetFlt "_FCSqPause")
+        return
+    endif
+    let rCall := CompileScript "Squad/Slot.txt"
+    if eval !(Call rCall rWho)
+        return
+    endif
+    if eval !(rWho.AuxVarGetFlt "_FCSqAllowSwitch") || rWho.GetIsCreature || rWho.IsChild
+        MessageEx "This soldier cannot trade places."
+        return
+    endif
+    let rCall := CompileScript "Squad/Near.txt"
+    if eval !(Call rCall rWho player 4000) || (rWho.GetNifBlockScale "Bip01") <= 0
+        MessageEx "Move closer to trade places."
+        return
+    endif
+    if eval rWho.GetRestrained || rWho.GetDisabled || rWho.GetDead || player.GetDead
+        return
+    endif
+    if eval (rWho.GetHealthPercentage) <= 0 || (player.GetHealthPercentage) <= 0
+        return
+    endif
+    if eval !(IsFormValid (CompileScript "Squad/Trade.txt")) || !(IsFormValid (CompileScript "Squad/Pack.txt"))
+        return
+    endif
+    if eval !(IsFormValid (CompileScript "Squad/Kit.txt")) || !(IsFormValid (CompileScript "Squad/Exchange.txt"))
+        return
+    endif
+    if iBack == 0
+        let rBase := player.GetBaseObject
+        let rCopy := TempCloneForm rBase
+        if eval !(IsFormValid rCopy)
+            return
+        endif
+        player.AuxVarSetRef "*_FCSqFace" rCopy
+    endif
+    player.AuxVarSetRef "_FCSqTrading" rWho
+    player.AuxVarSetFlt "_FCSqBack" iBack
+    player.AuxVarSetFlt "_FCSqStage" 1
+    player.AuxVarSetFlt "_FCSqDelay" 0
+    SetFunctionValue 1
+end

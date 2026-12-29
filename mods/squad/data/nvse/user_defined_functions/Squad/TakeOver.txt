@@ -1,0 +1,14 @@
+; Only switch from the player's own body. A second switch requires Return.
+ref rWho
+ref rCall
+ref rBody
+begin function { rWho }
+    SetFunctionValue 0
+    let rBody := player.AuxVarGetRef "_FCSqBody"
+    if eval IsReference rBody
+        MessageEx "Return to your own body first."
+        return
+    endif
+    let rCall := CompileScript "Squad/StartTrade.txt"
+    SetFunctionValue (Call rCall rWho 0)
+end

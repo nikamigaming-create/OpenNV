@@ -1,0 +1,72 @@
+; The menu and campaign scripts both give the same orders.
+int iButton
+int iPage
+int iOrder
+int iSent
+ref rWho
+ref rTarget
+ref rCall
+begin function { iButton }
+    let iPage := player.AuxVarGetFlt "*_FCSqPage"
+    player.AuxVarErase "*_FCSqPage"
+    if iButton < 0
+        return
+    endif
+    if iPage == 1
+        let rWho := player.AuxVarGetRef "*_FCSqNames" iButton
+        if eval IsReference rWho
+            player.AuxVarSetRef "*_FCSqWho" rWho
+            player.AuxVarSetFlt "*_FCSqNext" 2
+        elseif iButton == (player.AuxVarSize "*_FCSqNames")
+            let rCall := CompileScript "Squad/Point.txt"
+            Call rCall
+        elseif iButton == (player.AuxVarSize "*_FCSqNames") + 1
+            let rWho := player.AuxVarGetRef "_FCSqBody"
+            if eval IsReference rWho
+                let rCall := CompileScript "Squad/Return.txt"
+                Call rCall
+            endif
+        endif
+        return
+    endif
+    let rWho := player.AuxVarGetRef "*_FCSqWho"
+    if iPage == 2
+        if iButton == 5
+            player.AuxVarSetFlt "*_FCSqNext" 3
+            return
+        elseif iButton == 6
+            player.AuxVarSetFlt "*_FCSqNext" 1
+            return
+        elseif iButton == 7
+            let rCall := CompileScript "Squad/TakeOver.txt"
+            Call rCall rWho
+            return
+        endif
+        let iOrder := iButton + 1
+    elseif iPage == 3
+        if iButton == 4
+            player.AuxVarSetFlt "*_FCSqNext" 2
+            return
+        endif
+        let iOrder := iButton + 6
+    else
+        return
+    endif
+    let rTarget := player
+    if iOrder == 3
+        let rTarget := player.AuxVarGetRef "_FCSqPoint"
+        if eval !(IsReference rTarget)
+            MessageEx "Mark a rendezvous first."
+            return
+        endif
+    elseif iOrder == 5
+        let rTarget := player.AuxVarGetRef "*_FCSqAim"
+    endif
+    let rCall := CompileScript "Squad/Order.txt"
+    let iSent := Call rCall rWho iOrder rTarget
+    if iSent == 0
+        MessageEx "No orders accepted. Check your target and fire orders."
+    else
+        MessageEx "Orders received by %.0f." iSent
+    endif
+end

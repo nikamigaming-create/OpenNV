@@ -1,0 +1,17 @@
+; Restore each soldier's own movement, fire and stance orders.
+int iDepth
+ref rRefresh
+begin function {}
+    let iDepth := player.AuxVarGetFlt "_FCSqPause"
+    SetFunctionValue 0
+    if iDepth == 0
+        return
+    endif
+    let iDepth -= 1
+    player.AuxVarSetFlt "_FCSqPause" iDepth
+    if iDepth == 0
+        let rRefresh := CompileScript "Squad/Refresh.txt"
+        Call rRefresh 1
+    endif
+    SetFunctionValue iDepth
+end

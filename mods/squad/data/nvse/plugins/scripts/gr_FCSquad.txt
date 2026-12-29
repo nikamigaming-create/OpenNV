@@ -1,0 +1,8 @@
+; This mod has no quest and never enlists a vanilla companion by itself.
+ref rPack
+ref rTick
+let rPack := GetFormFromMod "Squad.esp" "000800"
+if IsFormValid rPack
+    let rTick := CompileScript "Squad/Tick.txt"
+    SetGameMainLoopCallback rTick 1 1 3
+endif

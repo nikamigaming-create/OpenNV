@@ -1,0 +1,27 @@
+; Mission opt-in for noncombatants. Ghost protects them against all hits
+; during the protected scene. Restore an existing ghost flag unchanged.
+ref rWho
+int iKeep
+int iWas
+begin function { rWho, iKeep }
+    SetFunctionValue 0
+    if eval !(IsReference rWho) || rWho == player
+        return
+    endif
+    if eval !(rWho.IsActor)
+        return
+    endif
+    if iKeep
+        if (rWho.AuxVarGetFlt "_FCSqSpared") == 0
+            rWho.AuxVarSetFlt "_FCSqGhost" (rWho.GetIsGhost)
+            rWho.AuxVarSetFlt "_FCSqSpared" 1
+            rWho.SetGhost 1
+        endif
+    elseif rWho.AuxVarGetFlt "_FCSqSpared"
+        let iWas := rWho.AuxVarGetFlt "_FCSqGhost"
+        rWho.SetGhost iWas
+        rWho.AuxVarErase "_FCSqGhost"
+        rWho.AuxVarErase "_FCSqSpared"
+    endif
+    SetFunctionValue 1
+end

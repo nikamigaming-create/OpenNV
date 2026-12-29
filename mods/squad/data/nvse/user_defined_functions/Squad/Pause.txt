@@ -1,0 +1,20 @@
+; Nested scenes release the actors only once. The last Resume takes them back.
+ref rWho
+ref rRelease
+int iDepth
+int iIndex
+begin function {}
+    let iDepth := player.AuxVarGetFlt "_FCSqPause"
+    player.AuxVarSetFlt "_FCSqPause" (iDepth + 1)
+    if iDepth == 0
+        let rRelease := CompileScript "Squad/Release.txt"
+        while iIndex < 5
+            let rWho := player.AuxVarGetRef "_FCSquad" iIndex
+            if eval IsReference rWho
+                Call rRelease rWho
+            endif
+            let iIndex += 1
+        loop
+    endif
+    SetFunctionValue (iDepth + 1)
+end

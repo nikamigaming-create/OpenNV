@@ -1,7 +1,6 @@
 ; The squad comes aboard, one after the other: Brill, Pardo, Sato. *HWCrew: how many are made. *HWAboard: how many stand in the boat.
 ; The game breaks when somebody is moved whose body it is still loading. So nobody is touched before their body is there.
-ref rChief
-ref rKnight
+ref rSoldier
 ref rMate
 int iMade
 int iAboard
@@ -13,20 +12,20 @@ begin function { fClock }
     endif
     let iMade := player.AuxVarGetFlt "*HWCrew"
     if iMade == iAboard
-        ; Their orders come from Enclave Commander: whoever is made while squad 1 is active belongs to it.
-        let rChief := GetFormFromMod "EnclaveCommanderNV.esm" "00F73B"
         if iMade == 0
-            let rKnight := GetFormFromMod "HighWater.esp" "001B10"
+            let rSoldier := GetFormFromMod "HighWater.esp" "001B10"
         elseif iMade == 1
-            let rKnight := GetFormFromMod "HighWater.esp" "001B11"
+            let rSoldier := GetFormFromMod "HighWater.esp" "001B11"
         else
-            let rKnight := GetFormFromMod "HighWater.esp" "001B12"
+            let rSoldier := GetFormFromMod "HighWater.esp" "001B12"
         endif
-        if (IsFormValid rChief) == 0
+        if (IsFormValid rSoldier) == 0
             return
         endif
-        SetVariable "iActiveSquad" 1 rChief
-        let rMate := player.PlaceAtMe rKnight 1 100
+        let rMate := player.PlaceAtMe rSoldier 1 100
+        if eval !(IsReference rMate)
+            return
+        endif
         player.AuxVarSetRef "*HWNew" rMate
         player.AuxVarSetFlt "*HWCrew" (iMade + 1)
         player.AuxVarSetFlt "*HWMadeAt" fClock

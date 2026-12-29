@@ -1,0 +1,8 @@
+; Undo the temporary appearance changes and exchange positions and kits again.
+ref rWho
+ref rCall
+begin function {}
+    let rWho := player.AuxVarGetRef "_FCSqBody"
+    let rCall := CompileScript "Squad/StartTrade.txt"
+    SetFunctionValue (Call rCall rWho 1)
+end

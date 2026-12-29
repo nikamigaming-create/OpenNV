@@ -49,7 +49,7 @@ begin function {}
             let rSound := GetFormFromMod "HighWater.esp" "000898"
             rBoat.PlaySound3D rSound
         endif
-        if fClock > 12 && (fNorth > -3700 || fClock > 60)
+        if fClock > 12 && (fNorth > -3700 || fClock > 60) && (player.AuxVarGetFlt "*HWAboard") == 3
             let iNext := 2
         endif
     elseif iBeat == 2

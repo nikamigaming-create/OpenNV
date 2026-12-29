@@ -1,0 +1,55 @@
+; The message callback receives a zero-based button number. Keep exactly
+; those references which made it onto the page, even with holes in the roster.
+ref rPick
+ref rWho
+ref rBody
+int iPage
+int iSlot
+int iCount
+string_var sText
+begin function { iPage }
+    let rPick := CompileScript "Squad/Pick.txt"
+    player.AuxVarSetFlt "*_FCSqPage" iPage
+    if iPage == 1
+        player.AuxVarErase "*_FCSqNames"
+        player.AuxVarSetRef "*_FCSqNames" player
+        let rBody := player.AuxVarGetRef "_FCSqBody"
+        let sText := "SQUAD ORDERS|Everyone"
+        while iSlot < 5
+            let rWho := player.AuxVarGetRef "_FCSquad" iSlot
+            let iSlot += 1
+            if eval IsReference rWho
+                if eval !(rWho.GetDead) && !(rWho.GetDisabled)
+                    let iCount += 1
+                    player.AuxVarSetRef "*_FCSqNames" rWho iCount
+                    if eval rBody == rWho
+                        let sText := sText + "|My body"
+                    else
+                        let sText := sText + "|" + (GetName rWho)
+                    endif
+                endif
+            endif
+        loop
+        let sText := sText + "|Mark rendezvous here"
+        if eval IsReference rBody
+            let sText := sText + "|Return to my body"
+        endif
+        let sText := sText + "|Close"
+        MessageBoxExAlt rPick "%z" sText
+        sv_Destruct sText
+    elseif iPage == 2
+        let rWho := player.AuxVarGetRef "*_FCSqWho"
+        let rBody := player.AuxVarGetRef "_FCSqBody"
+        if eval rWho == player
+            MessageBoxExAlt rPick "EVERYONE|Follow me|Wait here|Go to rendezvous|Guard my position|Attack that|Fire and stance|Back"
+        elseif eval rBody == rWho
+            MessageBoxExAlt rPick "MY BODY|Follow me|Wait here|Go to rendezvous|Guard my position|Attack that|Fire and stance|Back"
+        elseif eval (IsReference rBody) || !(rWho.AuxVarGetFlt "_FCSqAllowSwitch")
+            MessageBoxExAlt rPick "%n|Follow me|Wait here|Go to rendezvous|Guard my position|Attack that|Fire and stance|Back" rWho
+        else
+            MessageBoxExAlt rPick "%n|Follow me|Wait here|Go to rendezvous|Guard my position|Attack that|Fire and stance|Back|Take over" rWho
+        endif
+    elseif iPage == 3
+        MessageBoxExAlt rPick "FIRE AND STANCE|Hold fire|Weapons free|Crouch|Stand|Back"
+    endif
+end

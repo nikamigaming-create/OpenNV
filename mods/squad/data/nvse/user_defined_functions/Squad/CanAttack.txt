@@ -1,0 +1,22 @@
+; Recheck the target when a shot is ordered and again after a scene.
+ref rTarget
+ref rSlot
+begin function { rTarget }
+    SetFunctionValue 0
+    if eval !(IsReference rTarget) || rTarget == player
+        return
+    endif
+    if eval !(rTarget.IsActor)
+        return
+    endif
+    if eval rTarget.GetDead || rTarget.GetDisabled || rTarget.GetPlayerTeammate
+        return
+    endif
+    if eval rTarget.GetIsGhost || rTarget.IsChild || (rTarget.AuxVarGetFlt "_FCSqSpared")
+        return
+    endif
+    let rSlot := CompileScript "Squad/Slot.txt"
+    if eval !(Call rSlot rTarget)
+        SetFunctionValue 1
+    endif
+end

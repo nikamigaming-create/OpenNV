@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).parents[1] / part) for part in ('.', 'things')]
 import deco
-from clip import NIGHT, SIGN, knight
+from clip import NIGHT, SIGN, soldier
 from feet import FOLLOW
 from game import said
 from wild import UNIT, Wild
@@ -16,7 +16,7 @@ from wild import UNIT, Wild
 WORLD, GATORS = 'HWMiami', ('000A16', '000A17', '000A18', '000A19')
 THIEF, PERCH, GULP, SNATCH, FLIGHT = '000A12', '000A14', '00091C', '00091B', dict(Leave='000918', Arrive='000919', Fly='00091A')
 EYES, FLOCK, LOOKUP, QUARREL = [f'{n:06X}' for n in range(0xa1a, 0xa20)], [f'{n:06X}' for n in range(0xa20, 0xa3e)], '000928', '000929'
-MARK = '"*HWMate" rIt 0'                   # the name that the knight is kept under
+MARK = '"*HWMate" rIt 0'
 MATE = 'let rTo := player.AuxVarGetRef "*HWMate" 0\n'
 
 
@@ -39,8 +39,8 @@ def walks(c):
 
 
 def attacks(c):
-    """Two of them against a knight on the walkway."""
-    knight(c, MARK)
+    """Two of them against Brill on the walkway."""
+    soldier(c, MARK)
     c.do(MATE + f'rTo.SetPosEx {2 * UNIT} {38.4 * UNIT} {1.7 * UNIT}\nrTo.SetAV Health 900')
     for form, x in zip(GATORS[1:3], (-8, 9)): c.do(c.find(form) + f'rIt.SetPosEx {x * UNIT} {38.4 * UNIT} {1.7 * UNIT}')
     c.look(GATORS[1], (-1., 44.5, 3.0), (3., 45., 2.6), 12, 60)

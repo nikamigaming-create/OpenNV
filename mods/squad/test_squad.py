@@ -1,0 +1,97 @@
+"""Synthetic contract checks. No game files, launcher or profile required."""
+from collections import Counter
+from pathlib import Path
+import re
+import struct
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+
+import squad
+from kit import people
+from kit.records import field, group, plugin, record
+
+sys.path.insert(0, str(squad.HERE.parent / 'high-water/trials'))
+import company
+import miami_wire
+import squad_wire
+
+
+def number(raw):
+    return struct.unpack('<I', raw)[0]
+
+
+class SquadTests(unittest.TestCase):
+    def test_package_layout(self):
+        entries = list(miami_wire.records(squad.orders()))
+        self.assertEqual(Counter(tag for tag, *_ in entries), {b'TES4': 1, b'PACK': 16, b'FLST': 3})
+        header = list(people.fields(entries[0][-1]))
+        self.assertEqual([v for name, v in header if name == 'MAST'], [b'FalloutNV.esm\0'])
+        forms = {form: list(people.fields(raw)) for _, form, _, raw in entries[1:]}
+        self.assertEqual(len(forms), len(entries) - 1)
+        self.assertEqual(set(x >> 24 for x in forms), {1})
+        self.assertEqual(number(dict(header)['HEDR'][8:]), (max(forms) & 0xFFFFFF) + 1)
+        follow = dict(forms[0x01000800])
+        self.assertEqual(follow['PKDT'][4], 1)
+        self.assertEqual(struct.unpack('<iIiI', follow['PTDT']), (0, 0x14, 200, 0))
+        seen = set()
+        for index, (behavior, radius) in enumerate(((5, 32), (6, 100), (14, 320))):
+            members = [number(v) for k, v in forms[0x01000830 + index] if k == 'LNAM']
+            self.assertEqual(len(members), 5)
+            for member in members:
+                self.assertNotIn(member, seen)
+                seen.add(member)
+                pack = dict(forms[member])
+                self.assertEqual(pack['PKDT'][4], behavior)
+                self.assertEqual(struct.unpack('<iIi', pack['PLDT']), (0, 0x14, radius))
+
+    def test_build_once_and_resolve_scripts(self):
+        with tempfile.TemporaryDirectory() as home:
+            mod = Path(home) / 'mod'
+            squad.build(mod)
+            with self.assertRaises(FileExistsError):
+                squad.build(mod)
+            self.assertEqual((mod / 'Squad.esp').read_bytes(), squad.orders())
+            for script in (mod / 'nvse').rglob('*.txt'):
+                source = script.read_text(encoding='ascii')
+                for ref in re.findall(r'CompileScript "([^"]+)"', source):
+                    self.assertTrue((mod / 'nvse/user_defined_functions' / ref).is_file(), ref)
+                for master in re.findall(r'GetFormFromMod "([^"]+)"', source):
+                    self.assertIn(master, ('Squad.esp', 'FalloutNV.esm'))
+
+    def test_no_template_crew(self):
+        sliders = np.zeros((10, people.SHAPE + people.UNEVEN), dtype='<f4')
+        with patch.object(people, 'drawn', return_value=sliders):
+            crew = list(miami_wire.records(company.crew('HW')))
+        self.assertEqual(len(crew), 3)
+        for index, (tag, form, _, body) in enumerate(crew):
+            self.assertEqual((tag, form), (b'NPC_', 0x01001B10 + index))
+            values = dict(people.fields(body))
+            self.assertFalse({'TPLT', 'SCRI', 'PKID'} & values.keys())
+            self.assertEqual(values['ACBS'][-2:], bytes(2))
+            contents = [struct.unpack('<Ii', raw) for tag, raw in people.fields(body) if tag == 'CNTO']
+            self.assertTrue(set(company.THE_SQUAD[index].holds).issubset(contents))
+
+    def test_loadout_checks_round_and_list(self):
+        # One direct AMMO, one FLST with a second supported round.
+        from types import SimpleNamespace
+        gun = record('WEAP', 10, field('NAM0', 30))
+        gun += record('WEAP', 11, field('NAM0', 40), packed=True)
+        rounds = record('FLST', 40, field('LNAM', 50) + field('LNAM', 51))
+        data = group('WEAP', 0, gun) + group('FLST', 0, rounds)
+        with tempfile.TemporaryDirectory() as home:
+            source = Path(home) / 'base'
+            source.write_bytes(plugin(data, 52, 'test'))
+            first = SimpleNamespace(title='first', holds=((10, 1), (30, 20)))
+            second = SimpleNamespace(title='second', holds=((11, 1), (51, 10)))
+            squad_wire.validate_ammo(source, [first, second])
+            second.holds = ((11, 1), (30, 10))
+            with self.assertRaisesRegex(ValueError, 'second'):
+                squad_wire.validate_ammo(source, [first, second])
+
+
+if __name__ == '__main__':
+    unittest.main()

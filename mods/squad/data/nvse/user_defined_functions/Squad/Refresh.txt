@@ -1,0 +1,50 @@
+; End specific attacks and change travel into a wait at the same marker.
+; Rebind package locations on load because the package records are in memory.
+int iRestore
+int iSlot
+int iMove
+int iAgain
+ref rWho
+ref rPost
+ref rTarget
+ref rCall
+begin function { iRestore }
+    if (player.AuxVarGetFlt "_FCSqPause") > 0
+        return
+    endif
+    while iSlot < 5
+        let rWho := player.AuxVarGetRef "_FCSquad" iSlot
+        let iSlot += 1
+        if eval IsReference rWho
+            let iAgain := iRestore
+            let rTarget := rWho.AuxVarGetRef "_FCSqTarget"
+            if (rWho.AuxVarSize "_FCSqTarget") > 0
+                let rCall := CompileScript "Squad/CanAttack.txt"
+                if eval !(Call rCall rTarget)
+                    rWho.SetCombatDisabled 0
+                    rWho.StopCombat
+                    rWho.AuxVarErase "_FCSqCombat"
+                    rWho.AuxVarErase "_FCSqTarget"
+                endif
+            endif
+            if eval !(rWho.GetDead) && !(rWho.GetDisabled)
+                let iMove := rWho.AuxVarGetFlt "_FCSqMove"
+                if iMove == 3
+                    let rPost := rWho.AuxVarGetRef "_FCSqPost"
+                    let rCall := CompileScript "Squad/Near.txt"
+                    if eval Call rCall rWho rPost 135
+                        rWho.AuxVarSetFlt "_FCSqMove" 2
+                        let iAgain := 1
+                    endif
+                endif
+                if iAgain
+                    let rCall := CompileScript "Squad/Apply.txt"
+                    Call rCall rWho iSlot
+                endif
+                if eval (rWho.AuxVarGetFlt "_FCSqLow") && !(rWho.GetForceSneak)
+                    rWho.SetForceSneak 1
+                endif
+            endif
+        endif
+    loop
+end

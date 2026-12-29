@@ -1,0 +1,78 @@
+# Squad orders
+
+`python -B mods/squad/squad.py <new-folder>` writes an independent `Squad.esp`
+and its NVSE scripts. Choose an absent directory. The writer refuses to replace
+an existing one. It shares the Python record writer in `mods/high-water/kit` and
+requires NumPy. Only `FalloutNV.esm` is a master. The scripts use xNVSE and JIP
+LN. The mod has no map, preselected actors or recruitment quest.
+
+## In play
+
+Once the campaign has enlisted someone, press **G** or **Back + left shoulder**.
+Pick Everyone or one living soldier. To send people somewhere, mark a
+rendezvous while standing there. Later choose Go to rendezvous. Guard my
+position keeps a larger area around the place where you gave the order.
+For Attack that, put the actor under the crosshair before opening the radio.
+The radio captures the target when it opens. Fire and stance has a separate
+hold, release, crouch and stand. A new movement order cancels a specific
+attack. A crouch leaves the destination alone.
+
+Only campaign actors marked safe to switch can trade places. Select that
+soldier and Take over. Return to my body appears on the first page. Stay
+close enough for both bodies to remain loaded. Let one exchange finish
+before opening the radio again. The engine player reference remains
+`player`. The exchange swaps places, appearance, health fractions, equipped
+non-quest items and the relevant ammunition. It leaves the Pip-Boy in place.
+It does not swap the full character sheet, player name or inventory.
+
+## Calling from a campaign
+
+Use `CompileScript "Squad/Join.txt"`, then `Call` with the arguments below.
+Names in the table refer to files under `nvse/user_defined_functions/Squad`.
+A zero result means refusal unless specified.
+
+| Call | Result |
+| --- | --- |
+| `Join actor` | Stable slot from 1 to 5. Joining again returns the same slot. The player makes six. |
+| `Slot actor` | Slot, or zero when absent. |
+| `Members` | Array of enlisted references in slot order, including casualties. Use `GetDead` and `GetPos` on each actor. |
+| `Leave actor` | One after restoring controls and dismissing the actor. Other slots stay put. |
+| `AllWithin point radius` | One if the player and every living member are in range, in the same world or interior. A disabled living member blocks arrival. |
+| `Order recipient code target` | Number accepting. Use `player` for everyone. Pass `player` for an unused target. |
+| `Pause`, `Resume` | Remaining pause depth. The first pause releases actors. The final resume reapplies orders. |
+| `Spare actor 1`, `Spare actor 0` | One on success. Protects against **all** hits with the ghost flag. Pair these calls to restore the previous flag. |
+| `TakeOver actor`, `Return` | One when a transfer starts. While `player.AuxVarGetFlt "_FCSqStage"` is positive a transfer is in progress. |
+| `Player` | Current campaign identity. This returns the enlisted actor during a takeover and the player after return. |
+| `Open` | One when the radio opens. Other input adapters can call this same entry point. |
+
+Movement codes are 1 follow, 2 wait, 3 travel to the target then wait, and
+4 guard the target's current position. Code 5 orders an attack on a living,
+non-protected target outside the squad. Code 6 holds fire, 7 releases fire,
+8 crouches and 9 stands.
+
+For a single-instance actor whose base belongs to the campaign,
+`actor.AuxVarSetFlt "_FCSqAllowSwitch" 1` opts into switching. Do not opt in
+a shared actor base. Face changes apply to the base. Return before
+dismissing that actor or unloading the scene. Do not rely on recovery from
+death or a reload in the middle of a switch.
+
+## Checks
+
+Run `python -B -m unittest discover -s mods/squad` to check synthetic records,
+loadouts and script references. This needs the High Water build dependencies.
+
+The local private test host accepts `squad_wire` with the High Water trials
+directory. Run it through the game lane. Set the process variable
+`HW_SQUAD_ALONE` to the absolute path of `local/bench/alone.sh` so only
+the mod build holds the build gate. Its default stop trial checks radio pages, individual and group
+movement, pause, roster, health and equipment. The process variable
+`HW_SQUAD_TRIAL=miami` selects the story trial. It measures current model
+bounds and uses local artwork in the High Water worktree, builds new plugin
+records and substitutes only the trial steering input. The story trial uses
+short scripted steps and a scripted pickup. It records no pictures or sound.
+
+`HW_SQUAD_TRIAL=deck` selects a four-round movement batch plus an attack.
+Set `HW_SQUAD_BATCH` from 0 through 19 in separate runs to cover twenty
+seeded batches. A partial batch fails. The private host owns the game,
+isolated profile and cleanup. These are diagnostics. Physical controls,
+ordinary play, reloads, other campaigns and VR require separate live checks.

@@ -1,0 +1,39 @@
+; Keep the frame callback idle until this save actually has recruits.
+int iLoaded
+int iDown
+int iPage
+float fTime
+ref rCall
+begin function {}
+    if MenuMode
+        return
+    endif
+    let iLoaded := GetGameLoaded
+    if (player.AuxVarSize "_FCSquad") == 0
+        return
+    endif
+    if player.AuxVarGetFlt "_FCSqStage"
+        let rCall := CompileScript "Squad/Trade.txt"
+        Call rCall
+        return
+    endif
+    ; G or Back plus the left shoulder. Act once per press.
+    let iDown := (IsKeyPressed 34) || ((IsButtonPressed 32) && (IsButtonPressed 256))
+    let iPage := player.AuxVarGetFlt "*_FCSqNext"
+    if iPage
+        player.AuxVarErase "*_FCSqNext"
+        let rCall := CompileScript "Squad/Page.txt"
+        Call rCall iPage
+    elseif iDown && (player.AuxVarGetFlt "*_FCSqDown") == 0
+        let rCall := CompileScript "Squad/Open.txt"
+        Call rCall
+    endif
+    player.AuxVarSetFlt "*_FCSqDown" iDown
+    let fTime := (player.AuxVarGetFlt "*_FCSqClock") + GetSecondsPassed
+    if iLoaded || fTime >= 0.25
+        let rCall := CompileScript "Squad/Refresh.txt"
+        Call rCall iLoaded
+        let fTime := 0
+    endif
+    player.AuxVarSetFlt "*_FCSqClock" fTime
+end

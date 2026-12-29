@@ -299,10 +299,13 @@ def light(morning):
     return {'IMGS': tone, 'WTHR': sky, 'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(MORNING if morning else WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', *sea, murk=320., chop=3.2)}
 
 
-def build(out, morning=False):
-    pictures(out)
+def build(out, morning=False, *, records_only=False):
+    """Build records from source. A diagnostic can use already-built models and pictures."""
+    model_out = None if records_only else out
+    if not records_only:
+        pictures(out)
     forms, still = {}, {'STAT': b'', 'ACTI': b''}
-    for n, (name, (kind, bounds)) in enumerate(things(out).items()):
+    for n, (name, (kind, bounds)) in enumerate(things(model_out).items()):
         forms[name] = THINGS + n
         still[kind] += said(KEY, name, kind, forms[name], bounds, NAMES.get(name, ''))
     lamps = {'Sign': LAMPS, 'Terrace': LAMPS + 1, 'Eyes': LAMPS + 2}
@@ -327,12 +330,12 @@ def build(out, morning=False):
             cells[x, y] = cell_form((x, y)), record('LAND', GROUNDS + cell_number((x, y)), flat_ground(SEABED, SOIL), packed=True) + paths.get((x, y), b'')
     for cell, rows in theirs.laid(belongings(), LYING, UNIT, REACH).items(): cells[cell] = cells[cell][0], cells[cell][1] + rows
     cells.update(rim(REACH, OPEN_SEA, lambda cell: flat_ground(SEABED, SOIL)))
-    for cell, rows in town(out, still, LAMPS + 3).items(): cells[cell] = cells[cell][0], cells[cell][1] + rows
+    for cell, rows in town(model_out, still, LAMPS + 3).items(): cells[cell] = cells[cell][0], cells[cell][1] + rows
     spots = places(forms, lamps)
     following = linked([name for name, *_ in spots])
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0, more=field('XLKR', REFS + following[n]) if n in following else b'') for n, (name, base, at, way, kind, away) in enumerate(spots))
     miami = world(WORLD, PERSISTENT, KEY + 'Miami', 'High Water', (CLIMATE, WATER, TONE), (SEABED, SEA_LEVEL), REACH, cells, stays)
-    glades = swampland.build(out, still, ANIMALS, SOUND['swamp'])
+    glades = swampland.build(model_out, still, ANIMALS, SOUND['swamp'])
     looks = light(morning)
 
     kin = b''.join(family(form, f'{KEY}{name.capitalize()}s') for name, form in FAMILIES.items())

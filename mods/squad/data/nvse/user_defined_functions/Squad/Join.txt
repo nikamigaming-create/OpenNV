@@ -1,0 +1,49 @@
+; Join once. Save original controls so a scene or dismissal can release them.
+ref rWho
+ref rMember
+ref rPack
+ref rSlot
+ref rOrder
+int iSlot
+begin function { rWho }
+    SetFunctionValue 0
+    if eval !(IsReference rWho) || rWho == player
+        return
+    endif
+    if eval !(rWho.IsActor)
+        return
+    endif
+    if eval rWho.GetDisabled || rWho.GetDead
+        return
+    endif
+    let rSlot := CompileScript "Squad/Slot.txt"
+    let iSlot := Call rSlot rWho
+    if iSlot
+        SetFunctionValue iSlot
+        return
+    endif
+    ; Leave combat overrides owned by other mods alone.
+    if rWho.GetCombatDisabled
+        return
+    endif
+    let rPack := GetFormFromMod "Squad.esp" "000800"
+    if eval !(IsFormValid rPack)
+        return
+    endif
+    while iSlot < 5
+        let rMember := player.AuxVarGetRef "_FCSquad" iSlot
+        if eval !(IsReference rMember)
+            player.AuxVarSetRef "_FCSquad" rWho iSlot
+            rWho.AuxVarSetFlt "_FCSqTeam" (rWho.GetPlayerTeammate)
+            rWho.AuxVarSetFlt "_FCSqSneak" (rWho.GetForceSneak)
+            rWho.AuxVarSetFlt "_FCSqMove" 1
+            if (player.AuxVarGetFlt "_FCSqPause") == 0
+                let rOrder := CompileScript "Squad/Apply.txt"
+                Call rOrder rWho (iSlot + 1)
+            endif
+            SetFunctionValue (iSlot + 1)
+            return
+        endif
+        let iSlot += 1
+    loop
+end

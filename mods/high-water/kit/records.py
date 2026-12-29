@@ -1,4 +1,4 @@
-"""Writes the records of a New Vegas plugin. Its masters are the game and Enclave Commander, whose orders the squad obeys."""
+"""Writes a New Vegas plugin with only the base game as its master."""
 import math
 import struct
 import zlib
@@ -6,8 +6,8 @@ import zlib
 import numpy as np
 
 P = struct.pack
-MASTERS = 'FalloutNV.esm', 'EnclaveCommanderNV.esm'
-SQUAD_MOD, OWN = 1 << 24, 2 << 24                  # the first byte of every form of Enclave Commander, and of ours
+MASTERS = ('FalloutNV.esm',)
+OWN = len(MASTERS) << 24
 IS_MASTER = 1                 # the game looks for the skins of a mod's people only if the mod calls itself a master
 CELL = 4096                   # units along one side of an outdoor cell
 SPACING = 128                 # units between two points of the ground

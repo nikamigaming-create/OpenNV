@@ -1,0 +1,22 @@
+; Remove only the package we applied. Keep the saved orders until dismissal.
+ref rWho
+ref rPack
+ref rCurrent
+int iOld
+begin function { rWho }
+    let rPack := rWho.AuxVarGetRef "_FCSqPackage"
+    let rCurrent := rWho.GetCurrentStablePackage
+    if eval (IsFormValid rPack) && rCurrent == rPack
+        rWho.RemoveScriptPackage
+    endif
+    rWho.AuxVarErase "_FCSqPackage"
+    if rWho.AuxVarGetFlt "_FCSqCombat"
+        rWho.SetCombatDisabled 0
+        rWho.AuxVarErase "_FCSqCombat"
+    endif
+    let iOld := rWho.AuxVarGetFlt "_FCSqSneak"
+    rWho.SetForceSneak iOld
+    let iOld := rWho.AuxVarGetFlt "_FCSqTeam"
+    rWho.SetPlayerTeammate iOld
+    rWho.EvaluatePackage
+end

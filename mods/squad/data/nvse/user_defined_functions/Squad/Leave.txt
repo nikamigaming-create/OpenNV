@@ -1,0 +1,59 @@
+; Leave a hole, so the other members keep their own package numbers.
+ref rWho
+ref rPost
+ref rCall
+ref rBody
+int iSlot
+begin function { rWho }
+    SetFunctionValue 0
+    if player.AuxVarGetFlt "_FCSqStage"
+        return
+    endif
+    let rCall := CompileScript "Squad/Slot.txt"
+    let iSlot := Call rCall rWho
+    let rBody := player.AuxVarGetRef "_FCSqBody"
+    if eval iSlot == 0 || rWho == rBody
+        return
+    endif
+    if (player.AuxVarGetFlt "_FCSqPause") == 0
+        let rCall := CompileScript "Squad/Release.txt"
+        Call rCall rWho
+    endif
+    let rPost := rWho.AuxVarGetRef "_FCSqPost"
+    if eval IsReference rPost
+        rPost.Disable 0
+        rPost.MarkForDelete
+    endif
+    rWho.AuxVarErase "_FCSqPost"
+    rWho.AuxVarErase "_FCSqTeam"
+    rWho.AuxVarErase "_FCSqSneak"
+    rWho.AuxVarErase "_FCSqMove"
+    rWho.AuxVarErase "_FCSqLow"
+    rWho.AuxVarErase "_FCSqHold"
+    rWho.AuxVarErase "_FCSqTarget"
+    rWho.AuxVarErase "_FCSqAllowSwitch"
+    player.AuxVarSetFlt "_FCSquad" 0 (iSlot - 1)
+    let iSlot := player.AuxVarSize "_FCSquad"
+    while iSlot > 0
+        let iSlot -= 1
+        let rBody := player.AuxVarGetRef "_FCSquad" iSlot
+        if eval IsReference rBody
+            break
+        endif
+        player.AuxVarErase "_FCSquad" iSlot
+    loop
+    if (player.AuxVarSize "_FCSquad") == 0
+        let rPost := player.AuxVarGetRef "_FCSqPoint"
+        if eval IsReference rPost
+            rPost.Disable 0
+            rPost.MarkForDelete
+        endif
+        player.AuxVarErase "_FCSqPoint"
+        player.AuxVarErase "*_FCSqNames"
+        player.AuxVarErase "*_FCSqWho"
+        player.AuxVarErase "*_FCSqAim"
+        player.AuxVarErase "*_FCSqNext"
+        player.AuxVarErase "*_FCSqDown"
+    endif
+    SetFunctionValue 1
+end

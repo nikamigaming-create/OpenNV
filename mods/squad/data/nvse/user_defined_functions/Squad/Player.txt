@@ -1,0 +1,10 @@
+; Current identity. The player's live world reference is always player.
+ref rWho
+begin function {}
+    let rWho := player.AuxVarGetRef "_FCSqBody"
+    if eval IsReference rWho
+        SetFunctionValue rWho
+    else
+        SetFunctionValue player
+    endif
+end

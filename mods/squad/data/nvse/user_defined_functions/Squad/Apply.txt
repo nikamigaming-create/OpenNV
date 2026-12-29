@@ -1,0 +1,69 @@
+; Reconstruct one soldier's movement order after a command, scene or load.
+ref rWho
+ref rPost
+ref rPack
+ref rList
+ref rCurrent
+ref rTarget
+ref rCan
+int iSlot
+int iMove
+int iLow
+begin function { rWho, iSlot }
+    SetFunctionValue 0
+    if eval (player.AuxVarGetFlt "_FCSqPause") || rWho.GetDead || rWho.GetDisabled
+        return
+    endif
+    let iMove := rWho.AuxVarGetFlt "_FCSqMove"
+    if iMove == 1
+        let rPack := GetFormFromMod "Squad.esp" "000800"
+    else
+        let rPost := rWho.AuxVarGetRef "_FCSqPost"
+        if eval !(IsReference rPost)
+            return
+        endif
+        if iMove == 2
+            let rList := GetFormFromMod "Squad.esp" "000830"
+        elseif iMove == 3
+            let rList := GetFormFromMod "Squad.esp" "000831"
+        elseif iMove == 4
+            let rList := GetFormFromMod "Squad.esp" "000832"
+        endif
+        if eval !(IsFormValid rList)
+            return
+        endif
+        let rPack := ListGetNthForm rList (iSlot - 1)
+        if eval !(IsFormValid rPack)
+            return
+        endif
+        SetPackageLocationReference rPack rPost
+    endif
+    if eval !(IsFormValid rPack)
+        return
+    endif
+    rWho.SetPlayerTeammate 1
+    let iLow := rWho.AuxVarGetFlt "_FCSqLow"
+    rWho.SetForceSneak iLow
+    let rCurrent := rWho.AuxVarGetRef "_FCSqPackage"
+    if eval (IsFormValid rCurrent) && (rWho.GetCurrentStablePackage) == rCurrent
+        rWho.RemoveScriptPackage
+    endif
+    rWho.AuxVarSetRef "_FCSqPackage" rPack
+    rWho.AddScriptPackage rPack
+    rWho.EvaluatePackage
+    if rWho.AuxVarGetFlt "_FCSqHold"
+        rWho.SetCombatDisabled 1
+        rWho.AuxVarSetFlt "_FCSqCombat" 1
+    else
+        let rTarget := rWho.AuxVarGetRef "_FCSqTarget"
+        if eval IsReference rTarget
+            let rCan := CompileScript "Squad/CanAttack.txt"
+            if eval Call rCan rTarget
+                rWho.SetCombatDisabled 1 rTarget
+                rWho.AuxVarSetFlt "_FCSqCombat" 2
+                rWho.StartCombat rTarget
+            endif
+        endif
+    endif
+    SetFunctionValue 1
+end

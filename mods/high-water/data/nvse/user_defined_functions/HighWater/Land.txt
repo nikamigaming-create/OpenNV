@@ -3,22 +3,48 @@ ref rBoat
 ref rMate
 ref rSound
 ref rBird
+ref rJoin
+ref rFollow
 int iMate
+int iSlot
+int iJoined
 begin function { rBoat }
     player.AuxVarErase "*HWBoat"
     player.SyncPos rBoat 0 0 "Null"
     rBoat.SetPosEx -330 1610 4
     rBoat.SetAngleEx 0 0 0
     player.SetPosEx -455 1590 40
+    let rFollow := GetFormFromMod "Squad.esp" "000800"
+    if IsFormValid rFollow
+        let rJoin := CompileScript "Squad/Join.txt"
+    endif
     while iMate < 3
         let iMate += 1
         let rMate := player.AuxVarGetRef "*HWMate" (iMate - 1)
         if eval (IsReference rMate)
             rMate.SetPosEx (-640 - 70 * iMate) (1580 + 60 * iMate) 112
             rMate.SetRestrained 0
-            rMate.SetAV Variable03 0
+            let iSlot := 0
+            if IsFormValid rJoin
+                let iSlot := Call rJoin rMate
+            endif
+            if iSlot
+                ; These are our own single-instance NPCs, safe to exchange looks.
+                rMate.AuxVarSetFlt "_FCSqAllowSwitch" 1
+                let iJoined += 1
+            else
+                ; A missing radio must not leave a crew stranded on the raft.
+                let rFollow := GetFormFromMod "FalloutNV.esm" "1554DC"
+                rMate.SetPlayerTeammate 1
+                rMate.AddScriptPackage rFollow
+            endif
         endif
     loop
+    if iJoined < 3
+        MessageEx "Some crew cannot receive orders. Check Squad.esp and the roster."
+    else
+        MessageEx "Crew ready. Press G for squad orders."
+    endif
     ; The one that will steal sits on the terrace already.
     let rBird := GetFormFromMod "HighWater.esp" "000A12"
     rBird.Enable 0

@@ -1,0 +1,25 @@
+; True only if the player and every living soldier have reached the area.
+ref rPost
+ref rWho
+ref rNear
+int iSlot
+float fRange
+begin function { rPost, fRange }
+    SetFunctionValue 0
+    let rNear := CompileScript "Squad/Near.txt"
+    if eval !(Call rNear player rPost fRange)
+        return
+    endif
+    while iSlot < 5
+        let rWho := player.AuxVarGetRef "_FCSquad" iSlot
+        if eval IsReference rWho
+            if eval !(rWho.GetDead)
+                if eval (rWho.GetDisabled) || !(Call rNear rWho rPost fRange)
+                    return
+                endif
+            endif
+        endif
+        let iSlot += 1
+    loop
+    SetFunctionValue 1
+end

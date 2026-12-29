@@ -1,0 +1,15 @@
+; Enlisted references in roster order, including the dead. The player is separate.
+array_var aRoster
+ref rWho
+int iSlot
+begin function {}
+    let aRoster := ar_Construct Array
+    while iSlot < 5
+        let rWho := player.AuxVarGetRef "_FCSquad" iSlot
+        if eval IsReference rWho
+            ar_Append aRoster rWho
+        endif
+        let iSlot += 1
+    loop
+    SetFunctionValue aRoster
+end

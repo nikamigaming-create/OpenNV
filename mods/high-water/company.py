@@ -1,22 +1,21 @@
 """Everybody who has a part in High Water: the squad in the boat, and the family that skins gators in the swamp."""
-from kit.people import ASIAN, BLACK, DAY, FACTIONS, HISPANIC, MIND, SCRIPT, SPELLS, STATS, WHITE, Face, Person, human
-from kit.records import OWN, SQUAD_MOD
+from kit.people import ASIAN, BLACK, FACTIONS, HISPANIC, MIND, SPELLS, STATS, WHITE, Face, Person, human
+from kit.records import OWN
 from kit.theirs import RAIDERS, WANDERS
 
 SQUAD, SKINNERS = OWN | 0x1b10, OWN | 0x1b00
-SOLDIER = SQUAD_MOD | 0x034eb6             # the knight of Enclave Commander. Whoever takes over his script and his day obeys the squad's orders.
 
 DARK_BROWN, HAZEL, BLUE, GREEN = 0x4256, 0x4255, 0x4253, 0x4252            # not 0x4254: its picture is missing from the game, and the eyes turn purple
 EYEPATCH, MUTTONCHOPS, CHOPPER = 0x73d56, 0x66fd1, 0x66fd6
 OLD_BUN, SHAGGY, BEDRAGGLED, THINNING, WASTER, CREST, RIDGE = 0x44529, 0x5dc73, 0x5dc6b, 0x2a185, 0x298cd, 0x6fc19, 0x72e34
 OLD_WOMAN, SOLDIERLY_MAN, YOUNG_WOMAN, RAIDER, RAIDER_WOMAN = 0x19fd5, 0x2ab62, 0x2e, 0x94eee, 0x9c468
 LEVER_SHOTGUN, SMALL_MACHINE_GUN, HUNTING_RIFLE, SINGLE_SHOTGUN, VARMINT_RIFLE, MACHETE = 0x8ed0c, 0x4321, 0x4333, 0xe393b, 0x7ea24, 0xce569
-SHELLS_12, SHELLS_20, ROUNDS_10MM, ROUNDS_308, ROUNDS_556 = 0x8ecf5, 0xe86f2, 0x4241, 0x6b53c, 0x4240
+SHELLS_20, ROUNDS_10MM, ROUNDS_308, ROUNDS_556 = 0xe86f2, 0x4241, 0x6b53c, 0x4240
 
 THE_SQUAD = (
     # She lost the eye to a pelican and does not talk about it.
     Person('Sergeant Odessa Brill', Face(BLACK, True, True, 3, 1.3, (-46, -44, -42), ('spots_of_age', 'bitten'), OLD_BUN, (188, 184, 176), (EYEPATCH,), DARK_BROWN, 1.02),
-           OLD_WOMAN, (0x10d8dc, 0xcd270), ((LEVER_SHOTGUN, 1), (SHELLS_12, 80))),
+           OLD_WOMAN, (0x10d8dc, 0xcd270), ((LEVER_SHOTGUN, 1), (SHELLS_20, 80))),
     # He keeps the engine alive, and wears the hard hat because of the pelicans.
     Person('Corporal Hollis Pardo', Face(HISPANIC, False, False, 1, 1.3, (-26, -32, -34), ('sunburn', 'stubble'), THINNING, (44, 34, 28), (MUTTONCHOPS,), DARK_BROWN, 1.08),
            SOLDIERLY_MAN, (0x109a93, 0xe78c6), ((SMALL_MACHINE_GUN, 1), (ROUNDS_10MM, 240))),
@@ -38,7 +37,14 @@ THE_FAMILY = (
 EVERYBODY = {SQUAD + n: person for n, person in enumerate(THE_SQUAD)} | {SKINNERS + n: person for n, (_, person) in enumerate(THE_FAMILY)}
 
 
+def crew(key):
+    """No inherited scripts, factions or packages. Orders begin at the landing."""
+    return b''.join(
+        human(SQUAD + index, f'{key}Squad{index + 1}', soldier, None, 0, level=8, health=130, assistance=1)
+        for index, soldier in enumerate(THE_SQUAD)
+    )
+
+
 def records(key):
     """The records of all of them. ``key`` begins the names under which the game's own editor lists them."""
-    said = b''.join(human(SQUAD + n, f'{key}Squad{n + 1}', person, SOLDIER, STATS | FACTIONS | SPELLS | MIND | DAY | SCRIPT) for n, person in enumerate(THE_SQUAD))
-    return said + b''.join(human(SKINNERS + n, f'{key}Skinner{n + 1}', person, RAIDERS[like], STATS | FACTIONS | SPELLS | MIND, (WANDERS,)) for n, (like, person) in enumerate(THE_FAMILY))
+    return crew(key) + b''.join(human(SKINNERS + n, f'{key}Skinner{n + 1}', person, RAIDERS[like], STATS | FACTIONS | SPELLS | MIND, (WANDERS,)) for n, (like, person) in enumerate(THE_FAMILY))
