@@ -58,6 +58,79 @@ class FirstLight(unittest.TestCase):
             self.assertEqual(int.from_bytes(data[b'NAME'], 'little'), bases[i][0])
             np.testing.assert_allclose(struct.unpack('<6f', data[b'DATA']), (-521, 6000, 14, 0, 0, radians(-5)))
 
+    def test_flash_and_road_have_real_independently_switchable_lights(self):
+        light, refs = fx.illumination()
+        lights, fixed = list(read(light)), list(read(refs))
+        self.assertEqual([n for n, *_ in lights], [0x1001B04, 0x1001B05])
+        self.assertEqual([n for n, *_ in fixed], [0x1001B14, 0x1001B15])
+        for i, ((number, tag, _, data), (_, kind, flags, place)) in enumerate(zip(lights, fixed)):
+            self.assertEqual((tag, kind, flags), (b'LIGH', b'REFR', 0xC00))
+            self.assertEqual(int.from_bytes(place[b'NAME'], 'little'), number)
+            self.assertNotIn(b'MODL', data)
+            self.assertNotIn(b'XSCL', place)
+            parts = struct.unpack('<iI4BIffIf', data[b'DATA'])
+            self.assertEqual((parts[0], parts[2], parts[5], parts[6]), (-1, 255, 0, 0))
+            self.assertGreater(parts[3], parts[4])
+            self.assertGreater(struct.unpack('<f', data[b'FNAM'])[0], 2.)
+            point = np.array(struct.unpack('<6f', place[b'DATA'])[:3])
+            if i == 0:
+                # cab.py puts the instrument faces 0.632 m ahead of the eye
+                # facing south. The cab roof is 0.4 m above it.
+                self.assertTrue(161.4 < point[2] < 161.4 + .4*70)
+                self.assertTrue(0 < point[1] < .5*70)
+                targets = [(0, 35, 126.4), (-13, 44.24, 126.4), (13, 44.24, 126.4),
+                           (0, 44.24, 128.15), (90, 47, 130), (-31, 41, 144)]
+            else:
+                self.assertTrue(900 < point[1] < 1700)
+                self.assertGreater(point[2], 170)
+                # Two lanes, the first roadside poles, and the near pressure front.
+                targets = [(-300, 900, 0), (0, 1426, 0), (0, 2150, 0), (560, 1340, 130)]
+            distances = np.linalg.norm(np.asarray(targets) - point, axis=1)
+            self.assertLess(distances.max(), .75 * parts[1])
+
+    def test_crown_and_dust_expand_inside_the_drivers_pane(self):
+        def projection(number, scale):
+            cloud = self.scenes[fx.BASE + number]
+            shape, = [s for s in cloud.children if any(getattr(p, 'file_name', b'').endswith(b'Smoke.dds')
+                                                       for p in s.properties)]
+            x, y, z = scale * np.array([(p.x, p.y, p.z) for p in shape.data.vertices]).T
+            z -= 161.4
+            # The windshield in cab.windows leans 0.42 units for every unit up.
+            u, v = np.array([x, z]) * 57.19 / (4450 + y + .42*z)
+            self.assertLess(v.max(), 13.)
+            self.assertGreater(u.min(), -28.)
+            self.assertLess(u.max(), 36.)
+            return np.ptp(u) / 64, v.max()
+
+        stages = [projection(2, s) for s in (.2, .4, .7, 1.)]
+        self.assertTrue((np.diff(stages, axis=0) > 0).all())
+        self.assertGreater(stages[-1][0], .5)
+        self.assertGreater(stages[-1][1], 10.)
+        self.assertGreater(projection(3, 1.35)[0], .75)
+        # The flash's second pulse can reach 2.86 times its native size.
+        # Even then the nearest vertex must be beyond the bonnet.
+        nearest = min(v.y for shape in self.scenes[fx.BASE].children for v in shape.data.vertices)
+        self.assertGreater(4450 + 2.86*nearest, 171.5)
+
+    def test_pressure_front_advances_through_the_lane_with_transparent_hems(self):
+        # Both sides of each ring sample a thin vertical slice of the glare
+        # texture. The near and far rims must be at different world depths.
+        rings = [row for row in fx.dust().glow if np.ptp(row[2][:, 0]) < .1]
+        self.assertEqual(len(rings), 4)
+        front = min(rings, key=lambda row: row[0])
+        near = np.min(front[1][:, 1])
+        self.assertGreater(max(row[1][:, 1].max() for row in rings) - near, 4000)
+        self.assertAlmostEqual(4450 + 1.35*near, 1426)
+        for _, v, uv, rgba, _ in rings:
+            self.assertGreater(np.ptp(v[:, 0]), 3000)
+            self.assertTrue(np.all((uv[:, 1] < .02) | (uv[:, 1] > .98)))
+            self.assertTrue(np.all((0 <= rgba) & (rgba <= 1)))
+            self.assertLess(rgba[0, 3], rgba[len(v)//4, 3])
+            # An abrupt edge at the apparent turn of a band reads as a box.
+            u = v[:, 0] / (4450 + 1.35*v[:, 1])
+            self.assertLess(rgba[np.argmax(u), 3], .1)
+            self.assertLess(rgba[np.argmin(u), 3], .1)
+
     def test_original_materials_and_render_budget(self):
         paths = set()
         count = draws = 0
@@ -123,6 +196,10 @@ class FirstLight(unittest.TestCase):
                 soot = pixels[:fx.SIDE, :fx.SIDE]
                 self.assertGreater(core[core[:, :, 3] > 180, 0].mean(),
                                    soot[soot[:, :, 3] > 180, 0].mean() + 75)
+                self.assertGreater(core[core[:, :, 3] > 180, 1].mean(), 175)
+            else:
+                self.assertGreater((pixels[:, :, 3] < 12).mean(), .35)
+                self.assertLess((pixels[:, :, 3] > 220).mean(), .06)
 
     def test_no_overwrite_even_when_the_last_output_is_occupied(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as folder:
