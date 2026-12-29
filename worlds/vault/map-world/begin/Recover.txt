@@ -14,6 +14,7 @@ int iValue
 int iState
 int iStep
 int iLoaded
+int iHeld
 float fYaw
 begin function {}
     if MenuMode || GetSecondsPassed <= 0
@@ -77,6 +78,15 @@ begin function {}
         Call rBody
         return
     endif
+    ; Keep the same inventory read for Take All and later transfers.
+    ; Sample before placement, which can take several updates on load.
+    let iHeld := player.GetItemCount rKey
+    if iLoaded || iHeld != player.AuxVarGetFlt "*FCTruckHeld"
+        player.AuxVarSetFlt "*FCTruckHeld" iHeld
+        if iLoaded == 0 && GetStage rTruck >= 20
+            Call rCases 11 rBag
+        endif
+    endif
     let iState := player.AuxVarGetFlt "_FCTruckState"
     let rMarker := GetFormFromMod "OpenNV.esp" "000B1A"
     if iLoaded || player.AuxVarGetFlt "_FCTruckParked" == 0 || player.AuxVarGetFlt "*FCTruckFixed" || player.AuxVarGetFlt "*FCTruckGo"
@@ -98,7 +108,7 @@ begin function {}
         Call rBody
         return
     endif
-    if player.GetItemCount rKey && GetStage rTruck <= 10
+    if iHeld == 1 && GetStage rTruck <= 10
         Call rCases 5 rPart
     endif
 end

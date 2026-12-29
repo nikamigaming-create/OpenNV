@@ -3,8 +3,9 @@
 ; a carried license in inspection mode. 3 0 checks only that trip's report.
 ; 4 bag at access. 5 truck after transfer, including Take All. 6 truck at
 ; discovery. 7 home after repair or 8 home at handoff. 9 home on driven return.
-; 0 0 restores the current map targets on load. Successful events return the
-; resulting stage. Assembly and restore return 1. Ignored events return 0.
+; 0 0 restores the current map targets on load. 11 bag checks a key transfer
+; after the original pickup without advancing the quest. Actions 0, 10 and 11
+; return 1 on success. Other events return the new stage. Ignore returns 0.
 int iAction
 ref rTarget
 ref rBag
@@ -99,15 +100,31 @@ begin function {iAction rTarget}
                 SetObjectiveNthTarget rIdentity iStage 0 rGoal
             endif
         endif
+    elseif iAction == 11
+        if rTarget != rBag || player.AuxVarGetFlt "_FCDPacked" != 1 || GetQuestCompleted rTruck
+            return
+        endif
+    endif
+    if iAction == 0 || iAction == 11
         let iStage := GetStage rTruck
-        if iStage == 10 || iStage == 20 || iStage == 30 || iStage == 40 || iStage == 45
-            if iStage == 45
-                let iStage := 40
-            endif
+        if iStage == 45
+            let iStage := 40
+        endif
+        if (iStage == 10 && iAction == 0) || iStage == 20 || iStage == 30 || iStage == 40
             let rGoal := player.AuxVarGetRef "_FCDGoal"
-            if eval IsReference rGoal
-                SetObjectiveNthTarget rTruck iStage 0 rGoal
+            if eval !(IsReference rBag) || !(IsReference rGoal) || (iStage >= 20 && rGoal == rBag)
+                return
             endif
+            ; Keep the actual rig or yard in _FCDGoal. Only the marker
+            ; follows a single verified key back to the original duffel.
+            if iStage >= 20 && player.GetItemCount rKey == 0 && rBag.GetItemCount rKey == 1
+                let rGoal := rBag
+            elseif iAction == 11 && (player.GetItemCount rKey != 1 || rBag.GetItemCount rKey)
+                return
+            endif
+            SetObjectiveNthTarget rTruck iStage 0 rGoal
+        elseif iAction == 11
+            return
         endif
         SetFunctionValue 1
         return

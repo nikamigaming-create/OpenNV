@@ -291,6 +291,69 @@ class Routes(unittest.TestCase):
             for action in range(4, 10):
                 self.assertEqual(run.call(action, HOME), 0)
 
+    def test_duffel_retarget_preserves_progress_and_restores_the_destination(self):
+        for stage in (20, 30, 40, 45):
+            with self.subTest(stage=stage):
+                run = Events()
+                run.call(10, BAG)
+                run.call(1, BAG)
+                run.call(4, BAG)
+                self.assertEqual(run.call(11, BAG), 0)
+                self.assertEqual(run.targets[TRUCK, 10], BAG)
+                run.take(KEY)
+                run.call(5, RIG)
+                if stage >= 30:
+                    run.call(6, RIG)
+                if stage >= 40:
+                    run.call(7 if stage == 40 else 8, HOME)
+                objective = TRUCK, min(stage, 40)
+                destination = RIG if stage < 40 else HOME
+                before = run.displayed.copy(), run.completed.copy(), run.saved.copy()
+                run.bag[KEY] = run.pocket.pop(KEY)
+                self.assertEqual(run.call(11, RIG), 0)
+                self.assertEqual(run.targets[objective], destination)
+                self.assertEqual(run.call(11, BAG), 1)
+                self.assertEqual(run.targets[objective], BAG)
+                run.load()
+                self.assertEqual(run.targets[objective], BAG)
+                self.assertEqual(run.stage[TRUCK], stage)
+                self.assertEqual(run.pocket[CARD], 1)
+                self.assertEqual(run.pocket[KEY], 0)
+                self.assertEqual(run.bag[KEY], 1)
+                run.take(KEY)
+                self.assertEqual(run.call(11, BAG), 1)
+                self.assertEqual(run.targets[objective], destination)
+                self.assertEqual(run.targets[WHO, 10], BAG)
+                self.assertEqual((run.displayed, run.completed, run.saved), before)
+                self.assertEqual(run.pocket[KEY], 1)
+                self.assertFalse(run.bag[KEY])
+
+    def test_unverified_key_location_and_completed_case_never_retarget(self):
+        run = Events()
+        run.call(10, BAG)
+        run.take(KEY)
+        run.call(5, RIG)
+        for held, stored in ((0, 0), (1, 1), (0, 2), (2, 0)):
+            run.pocket[KEY], run.bag[KEY] = held, stored
+            self.assertEqual(run.call(11, BAG), 0)
+            self.assertEqual(run.targets[TRUCK, 20], RIG)
+            self.assertEqual((run.pocket[KEY], run.bag[KEY]), (held, stored))
+        run.pocket[KEY], run.bag[KEY] = 1, 0
+        for bad in (0, BAG):
+            run.saved['_FCDGoal'] = bad
+            self.assertEqual(run.call(11, BAG), 0)
+            self.assertEqual(run.targets[TRUCK, 20], RIG)
+        run.saved['_FCDGoal'] = RIG
+        run.saved['_FCDPacked'] = 2
+        self.assertEqual(run.call(11, BAG), 0)
+        run.saved['_FCDPacked'] = 1
+        run.call(6, RIG)
+        run.call(7, HOME)
+        run.call(9, HOME)
+        run.bag[KEY] = run.pocket.pop(KEY)
+        self.assertEqual(run.call(11, BAG), 0)
+        self.assertEqual(run.targets[TRUCK, 40], HOME)
+
     def test_unready_or_interrupted_assembly(self):
         for name in ('_FCTripTo', '_FCTripChoice', '_FCTripDraw', '_FCTripFamily', '_FCLIssued'):
             run = Events()

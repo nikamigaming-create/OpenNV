@@ -30,6 +30,7 @@ class Journey(Truck):
         self.blocked = set()
         self.ready = True
         self.controls = []
+        self.key_events = []
         self.finishes = 0
         self.cells = {PLAYER: 11, MARKER: 11, HOME: STOP, YARD: STOP, CAB: ROAD}
         self.cells.update(dict.fromkeys(PIECES, 17))
@@ -77,6 +78,8 @@ class Journey(Truck):
                 inputs = [value(p) for p in params]
                 if scope[handle] != "DriverQuests":
                     return self.run(scope[handle], *inputs)
+                if inputs[0] in (0, 11):
+                    self.key_events.append(tuple(inputs))
                 if inputs[0] != 9:
                     return 0
                 if inputs[1] != HOME or self.stage not in (40, 45):
@@ -203,6 +206,24 @@ class Journey(Truck):
 
 
 class Recovery(unittest.TestCase):
+    def test_key_changes_reported_once_after_menu_or_load(self):
+        j = Journey()
+        j.tick(8)
+        self.assertEqual(j.key_events, [(0, 0)])
+        j.menu = True
+        j.key, j.bag = 0, 1
+        j.tick(8)
+        self.assertEqual(j.key_events, [(0, 0)])
+        j.menu = False
+        j.tick(8)
+        self.assertEqual(j.key_events, [(0, 0), (11, 0xB19)])
+        j.reload()
+        j.tick(8)
+        self.assertEqual(j.key_events, [(0, 0), (11, 0xB19), (0, 0)])
+        j.key, j.bag = 1, 0
+        j.tick(8)
+        self.assertEqual(j.key_events, [(0, 0), (11, 0xB19), (0, 0), (11, 0xB19)])
+
     def test_repair_then_save_before_the_body_updates(self):
         for fault in range(5):
             with self.subTest(fault=fault):
