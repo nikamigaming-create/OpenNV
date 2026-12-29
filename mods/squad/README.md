@@ -61,6 +61,13 @@ death or a reload in the middle of a switch.
 Run `python -B -m unittest discover -s mods/squad` to check synthetic records,
 loadouts and script references. This needs the High Water build dependencies.
 
+The inspector reads the existing Miami and Everglades geometry in place.
+For play it prepares a single temporary mod with both fresh plugins,
+production scripts and links to local art. It checks model identities,
+filenames and bounds against the current build before linking anything.
+The overlay uses the staged test master and runs under the build gate.
+Leaving the inspection removes the overlay and retains the original build.
+
 The local private test host accepts `squad_wire` with the High Water trials
 directory. Run it through the game lane. Set the process variable
 `HW_SQUAD_ALONE` to the absolute path of `local/bench/alone.sh` so only

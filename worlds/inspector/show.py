@@ -262,6 +262,14 @@ def record(folder, plan, done):
 
 def main(wanted, minutes):
     """``wanted``: rows of a land, its folder and the names of its squares. All of them lie in the same plugin."""
+    from lands import game_inputs
+
+    with game_inputs(wanted) as rows:
+        if rows:
+            _show(rows, minutes)
+
+
+def _show(wanted, minutes):
     end = time.time() + minutes * 60
     first = wanted[0][0]
     games.WIRE = wanted[0][1].parent / 'wire'

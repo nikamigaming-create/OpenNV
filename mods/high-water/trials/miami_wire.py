@@ -61,11 +61,11 @@ def models(path, fresh=False):
     return result
 
 
-def prepare(out):
+def prepare(out, *, art=ART, trial_helm=True):
     import land
 
     started = time.monotonic()
-    previous = models(ART / PLUGIN)
+    previous = models(art / PLUGIN)
     land.build(out, records_only=True)
     fresh = models(out / PLUGIN, fresh=True)
     if previous != fresh:
@@ -73,22 +73,39 @@ def prepare(out):
         raise RuntimeError(f'Models need a fresh build at {changed[:10]}')
     for _, _, model, _ in fresh.values():
         relative = model.rstrip(b'\0').decode('cp1252')
-        if not (ART / 'meshes' / relative).is_file():
+        if not (art / 'meshes' / relative).is_file():
             raise FileNotFoundError(relative)
     print(f'Miami trial verified {len(fresh)} models in {time.monotonic() - started:.1f}s', flush=True)
-    # The private desktop receives no keys. Only the simulated helm changes.
-    shutil.copytree(HERE / 'data', out, dirs_exist_ok=True, ignore=shutil.ignore_patterns('Helm.txt'))
-    shutil.copytree(HERE / 'trials/helm', out, dirs_exist_ok=True)
+    # Only the automated voyage uses a simulated helm. The inspector gets
+    # the same controls as the player, with no test commands.
+    ignore = shutil.ignore_patterns('Helm.txt') if trial_helm else None
+    shutil.copytree(HERE / 'data', out, dirs_exist_ok=True, ignore=ignore)
+    if trial_helm:
+        shutil.copytree(HERE / 'trials/helm', out, dirs_exist_ok=True)
     # Only immutable art. Do not bring the previous plugin, scripts or NPC skins.
     for folder in ('meshes', 'textures/highwater', 'menus', 'sound'):
-        source = ART / folder
+        source = art / folder
         if not source.is_dir():
             raise FileNotFoundError(source.name)
         for asset in source.rglob('*'):
             if asset.is_file() and asset.suffix.lower() in ('.nif', '.kf', '.dds', '.xml', '.wav'):
-                destination = out / asset.relative_to(ART)
+                destination = out / asset.relative_to(art)
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 destination.hardlink_to(asset)
+
+
+def inspect_overlay(out, source, art):
+    """Use a fresh directory on the art volume for the lifetime of one inspection."""
+    if out.parent.parent.resolve() != art.parent.resolve() or not out.parent.name.startswith('inspect-'):
+        raise ValueError('Expected a temporary inspector directory beside the art')
+    if not source.is_file() or source.name != 'FalloutNV.esm':
+        raise FileNotFoundError('Missing the staged test master')
+    sys.path.insert(0, str(HERE.parent / 'squad'))
+    import squad
+
+    people.GAME = source
+    squad.build(out)
+    prepare(out, art=art, trial_helm=False)
 
 
 def run(profile):
@@ -295,3 +312,9 @@ loop''', 'iResult'), 1)
         raise RuntimeError('Invisible title')
     beat(8, 18)
     report('end of opening')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 5 or sys.argv[1] != '--inspect':
+        raise SystemExit('Expected --inspect NEW_MOD STAGED_MASTER READ_ONLY_ART')
+    inspect_overlay(*(Path(arg) for arg in sys.argv[2:]))

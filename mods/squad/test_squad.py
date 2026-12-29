@@ -1,5 +1,6 @@
 """Synthetic contract checks. No game files, launcher or profile required."""
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 import math
 import random
@@ -22,12 +23,51 @@ import company
 import miami_wire
 import squad_wire
 
+sys.path.insert(0, str(squad.HERE.parents[1] / 'worlds/inspector'))
+import lands
+
 
 def number(raw):
     return struct.unpack('<I', raw)[0]
 
 
 class SquadTests(unittest.TestCase):
+    def test_inspector_uses_one_temporary_overlay(self):
+        with tempfile.TemporaryDirectory() as home:
+            old = Path(home) / 'mod/HighWater.esp'
+            old.parent.mkdir()
+            old.write_bytes(b'original')
+            wanted = []
+            for name in ('miami', 'everglades'):
+                land = lands.LANDS[name]
+                self.assertEqual(land.plugins, ('Squad.esp',))
+                self.assertEqual(land.also, (squad.HERE.parent / 'high-water/data', squad.HERE / 'data'))
+                wanted.append((replace(land, plugin=old), Path(name), ['a']))
+            other = [(lands.LANDS['stop'], Path('stop'), ['b'])]
+
+            def stage(out):
+                squad.build(out)
+                (out / old.name).write_bytes(b'new')
+
+            with patch.object(lands, 'HIGH_WATER', old), patch.object(lands, '_overlay', side_effect=stage) as build:
+                with lands.game_inputs(other) as rows:
+                    self.assertIs(rows, other)
+                with self.assertRaises(ValueError), lands.game_inputs(wanted + other):
+                    self.fail('Expected a single plugin')
+                build.assert_not_called()
+                with self.assertRaisesRegex(RuntimeError, 'interrupted'), lands.game_inputs(wanted) as rows:
+                    mod = rows[0][0].plugin.parent
+                    self.assertNotEqual(mod, old.parent)
+                    self.assertEqual((mod / 'Squad.esp').read_bytes(), squad.orders())
+                    for (land, folder, names), original in zip(rows, wanted, strict=True):
+                        self.assertEqual(land.plugin, mod / old.name)
+                        self.assertEqual(land.also, ())
+                        self.assertEqual((folder, names), original[1:])
+                    raise RuntimeError('interrupted')
+                build.assert_called_once_with(mod)
+                self.assertFalse(mod.parent.exists())
+                self.assertEqual(old.read_bytes(), b'original')
+
     def test_callees_close_their_own_loops(self):
         # A caller iterating over actors expects its next 'loop' to belong
         # to itself. xNVSE maintains a loop stack per scripting thread.
