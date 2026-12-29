@@ -24,7 +24,7 @@ from worlds.crosscountry import records as R
 
 TALKING = '1009'                                           # the number of the conversation's menu
 ANSWERS = 'DialogMenu/NOGLOW_BRANCH/DM_TopicList'
-USE, FORWARD, DOWN, ENTER = 18, 17, 208, 28                # the keys E, W, arrow down and Enter, by their scan codes
+USE, FORWARD = 18, 17                                      # the keys E and W, by their scan codes
 KEYS = T4WVR/'build/test-picture'                          # a plugin that gives the game the keys of the test and no others
 HELD = 'FCTestKeys.txt'                                    # where it reads them, in the game's folder
 SIDES = ((0, 110), (110, 0), (0, -110), (-110, 0))         # where to stand, from the person, in game units
@@ -121,10 +121,20 @@ class Land(Game):
     def talking(self):
         return self.ask(f'MenuMode {TALKING}') == '1'
 
+    def lines(self):
+        """What the player can say now, from the top of the list down, with the place of each in the menu."""
+        said = [(n, self.ask(f'GetUIString "{ANSWERS}/*:{n}/string"')) for n in range(9)]
+        return [(n, line) for n, line in reversed(said) if len(line.strip(' 0.')) > 2]
+
     def answers(self):
-        """What the player can say now, from the top of the list down."""
-        lines = [self.ask(f'GetUIString "{ANSWERS}/*:{n}/string"') for n in range(9)]
-        return [line for line in reversed(lines) if len(line.strip(' 0.')) > 2]
+        return [line for _, line in self.lines()]
+
+    def choose(self):
+        """Clicks on the first answer. Says whether there was one."""
+        lines = self.lines()
+        if lines:
+            self.run(f'ClickMenuButton "{ANSWERS}/*:{lines[0][0]}"')
+        return bool(lines)
 
     def meet(self, person, pictures):
         """One line of the report about one person."""
@@ -140,6 +150,11 @@ class Land(Game):
             self.until(self.answers, 12)                   # they say their first words before one can answer
             self.picture(pictures/f'{person.town}-{person.number}-answers.jpg')
             print('  answers', self.answers(), flush=True)
+            if self.choose():
+                time.sleep(2)
+                self.picture(pictures/f'{person.town}-{person.number}-next.jpg')
+                self.until(self.answers, 12)
+                print('  and then', self.answers() if self.talking() else 'the talk is over', flush=True)
             self.run('CloseActiveMenu')
             time.sleep(1)
         return opened

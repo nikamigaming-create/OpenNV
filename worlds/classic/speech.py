@@ -92,6 +92,10 @@ class Speech:
             unset={c[0][1][1] for c in path.when if c[1] and c[0][0]=='==' and c[0][2]==0 and isinstance(c[0][1],tuple) and c[0][1][0]=='local_var'}
             for t in path.then:
                 if t[0]=='set_local_var' and t[1] in unset and isinstance(t[2],int) and t[2]:out[t[1]]=t[2]
+        # Finding this out may already have asked for one of them, which then stands at nothing.
+        for n,start in out.items():
+            name=f'{self.key}L_{self.script}_{n}'
+            if name in self.vars:self.vars[name]=(self.vars[name][0],start)
         return out
     def faction(self,script):
         if script not in self.factions:self.factions[script]=self.own|0x380100+len(self.factions)

@@ -48,6 +48,10 @@ def convert(campaign, stem, script):
 
 
 def main():
+    gizmo = Speech('fallout-1', 'TEST', 0x5000000, ITEMS, THINGS)
+    gizmo.talk('gizmo', 'junkcsno')
+    if gizmo.vars['TESTL_gizmo_7'][1] != 1000:
+        raise SystemExit("Gizmo's reward does not start at what his script says")
     wrong = []
     with Pool(5) as pool:
         waiting = [(campaign, script, pool.apply_async(convert, (campaign, stem, script)))
