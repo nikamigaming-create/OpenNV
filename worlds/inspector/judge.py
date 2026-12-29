@@ -18,6 +18,8 @@ SMALL = 6                                       # square degrees: what is smalle
 DOWN = np.array((0, 0, -1.))
 UP = -DOWN
 SIDES = np.array([(np.cos(a), np.sin(a), 0) for a in np.arange(8) * np.pi / 4])
+BODY_HEIGHTS = (STEP + 6, 80, 115)
+WALL_HEIGHTS = (60, 100)
 
 
 @dataclass
@@ -76,14 +78,19 @@ def _afloat(rays, floors):
 
 def _fits(rays, floors):
     """Whether a body fits on each floor, and how far it is to the next wall."""
+    height, near = _clearance(rays, floors)
+    return (height >= HEAD) & (near > BODY), near
+
+
+def _clearance(rays, floors):
+    """Measure from the floor, starting the vertical ray just above surface seams."""
     above, _, _ = rays.cast(floors + UP * 4, UP, HEAD, wanted=SOLID | GROUND, passed=0)
-    fits = above >= HEAD - 4
     near = np.full(len(floors), FAR)
-    for high in (STEP + 6, 80, 115):
+    for high in BODY_HEIGHTS:
         for side in SIDES:
             reach, _, _ = rays.cast(floors + UP * high, side, ROOMY, wanted=SOLID | GROUND, passed=0)
             near = np.minimum(near, reach)
-    return fits & (near > BODY), near
+    return above + 4, near
 
 
 def _walked(rays, floors, columns, shape, start):
@@ -378,29 +385,71 @@ def _people(scene):
     return faults
 
 
+@dataclass
+class _Wall:
+    """Keep one reproducible sightline per object, favouring a clear approach."""
+    count: int = 0
+    clear: bool = False
+    feet: tuple = ()
+    hit: tuple = ()
+
+    def add(self, feet, hit, clear=False):
+        if not self.count or (clear and not self.clear):
+            self.feet = tuple(feet)
+            self.hit = tuple(hit)
+            self.clear = clear
+        self.count += 1
+
+
 def walls(scene, spots, near=48., big=70., most=60000):
-    """Things one can walk through, and walls that nobody sees, as somebody meets them at every place to stand, or at ``most`` of them."""
+    """Compare visible and solid surfaces from up to ``most`` standing positions."""
     rays = scene.rays
     places = spots.places[:: len(spots.places) // most + 1]
     reach = 60 + near + 1
-    through, unseen = defaultdict(list), defaultdict(list)
-    for high in (60, 100):
+    through, unseen = defaultdict(_Wall), defaultdict(_Wall)
+    for high in WALL_HEIGHTS:
         for side in SIDES:
             start = places + UP * high
             seen, what, _ = rays.cast(start, side, reach, passed=SOLID | SEE_THROUGH, drawn=True)
             glimpsed, _, _ = rays.cast(start, side, reach, passed=SOLID)
             felt, body, _ = rays.cast(start, side, reach, wanted=SOLID | GROUND, passed=0)
-            for k in np.flatnonzero((what >= 0) & (seen < 60) & (felt > seen + near)):
-                through[int(rays.whose(what[k:k + 1])[0])].append(start[k] + side * seen[k])
-            for k in np.flatnonzero((body >= 0) & (felt < 60) & (glimpsed > felt + near)):
-                unseen[int(rays.whose(body[k:k + 1])[0])].append(start[k] + side * felt[k])
+            gaps = np.flatnonzero((what >= 0) & (seen < 60) & (felt > seen + near))
+            if len(gaps):
+                clear = _gaps(rays, places[gaps], side, seen[gaps])
+                for k, owner, open_way in zip(gaps, rays.whose(what[gaps]), clear):
+                    through[owner].add(places[k], start[k] + side * seen[k], open_way)
+            solid = np.flatnonzero((body >= 0) & (felt < 60) & (glimpsed > felt + near))
+            for k, owner in zip(solid, rays.whose(body[solid])):
+                unseen[owner].add(places[k], start[k] + side * felt[k])
     faults = []
-    for what, met in (('One can walk through it', through), ('One bumps into it where nothing is to be seen', unseen)):
-        for k, where in met.items():
-            if k < 0 or len(where) < 4 or scene.things[k].low is not None and (scene.things[k].high - scene.things[k].low).max() < big:
+    for met in (through, unseen):
+        for k, wall in met.items():
+            if k < 0 or wall.count < 4:
                 continue
-            faults.append(Fault(what, tuple(where[len(where) // 2]), scene.things[k].said, len(where)))
+            thing = scene.things[k]
+            if thing.low is not None and (thing.high - thing.low).max() < big:
+                continue
+            what = 'Collision extends past the visible surface'
+            if met is through:
+                if wall.clear:
+                    what = 'Possible gap in collision behind a visible surface'
+                else:
+                    what = 'Visible surface lacks matching collision here, approach blocked at another height'
+            faults.append(Fault(what, wall.hit, thing.said, wall.count, wall.feet))
     return faults
+
+
+def _gaps(rays, feet, side, seen):
+    """A clear ray through a surface can pass over a solid barrier at waist height."""
+    # Check to one body radius past the visible surface along that exact approach.
+    distance = seen + BODY
+    clear = np.ones(len(feet), dtype=bool)
+    for height in BODY_HEIGHTS + WALL_HEIGHTS:
+        reach, _, _ = rays.cast(feet + UP * height, side, 60 + BODY + 1, wanted=SOLID | GROUND, passed=0)
+        clear &= reach >= distance
+        if not clear.any():
+            break
+    return clear
 
 
 def edges(scene, spots):
@@ -425,10 +474,27 @@ def edges(scene, spots):
 
 
 def doors(scene, others):
-    """Doors that let somebody out where there is no floor. ``others``: the doors of the whole plugin that may lead here, as (its name, where one comes out)."""
-    faults = []
-    for name, at in others:
-        reach, number, _ = scene.rays.cast(np.array(at[:3])[None] + UP * 40, DOWN, 400, wanted=SOLID | GROUND, passed=0)
-        if number[0] < 0 or abs(reach[0] - 40) > 45:
-            faults.append(Fault('Whoever comes through this door does not land on a floor', tuple(at[:3]), name, 1000))
-    return faults
+    """Check the exact door arrivals with the same slope and clearance limits as standing spots."""
+    entries = list(others)
+    if not entries:
+        return []
+    arrivals = np.array([at[:3] for _, at in entries], float)
+    rays = scene.rays
+    reach, number, _ = rays.cast(arrivals + UP * STEP, DOWN, 400, wanted=SOLID | GROUND, passed=0)
+    supported = (number >= 0) & (np.abs(reach - STEP) <= 45)
+    issues = dict.fromkeys(np.flatnonzero(~supported), 'Whoever comes through this door does not land on a floor')
+    near = np.flatnonzero(supported)
+    if len(near):
+        level = np.abs(rays.normal(number[near])[:, 2]) > LEVEL
+        for k in near[~level]:
+            issues[k] = 'The surface at the door landing is too steep to stand on'
+        landings = near[level]
+        if len(landings):
+            feet = arrivals[landings] + UP * (STEP - reach[landings, None])
+            heights, sides = _clearance(rays, feet)
+            for k, height, side in zip(landings, heights, sides):
+                if height < HEAD:
+                    issues[k] = f'Only {height:.1f} units of headroom at the door landing'
+                elif side <= BODY:
+                    issues[k] = f'Only {side:.1f} units of side clearance at the door landing'
+    return [Fault(issues[k], tuple(arrivals[k]), entries[k][0], 1000) for k in sorted(issues)]

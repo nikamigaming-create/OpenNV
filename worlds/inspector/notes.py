@@ -98,7 +98,8 @@ class Notes:
                 continue
             what = said['what'] if said and said['what'] else f'{fault["thing"]}: {fault["what"]}'.removeprefix(': ')
             rows.append({'square': fault['square'], 'bad': said['bad'] if said else 0, 'what': what,
-                         'file': f'fault-{k:03d}.jpg', 'box': [], 'where': fault['where'], 'ray': k})
+                         'file': f'fault-{k:03d}.jpg', 'box': [], 'where': fault['where'], 'ray': k,
+                         'feet': fault.get('seen_from', [])})
         for square, said in self.squares.items():
             if square in self.plan['squares'] and self.looked(square):
                 for fault in said['faults']:
@@ -130,6 +131,9 @@ class Notes:
             source = f'ray {row["ray"]}' if 'ray' in row else 'picture'
             where = ', '.join(str(round(v)) for v in row['where'])
             location = f' [at {where}]' if where else ''
+            if row.get('feet'):
+                xyz = ', '.join(f'{v:.1f}' for v in row['feet'])
+                location += f' [feet {xyz}]'
             lines.append(f'{row["square"]}, {source}, {rating}: {row["what"]}{location}')
         return '\n'.join(lines)
 
