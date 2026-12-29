@@ -1,0 +1,151 @@
+; Call every road frame with the same distance, lane and beat as the hazard.
+; Zero clears all parts. Return the visible role, or zero while loading.
+int iVariant
+float fDistance
+float fLane
+float fBeat
+int iMod
+int iPerson
+int iCue
+int iBefore
+float fBlend
+float fRoot
+float fX
+float fY
+float fZ
+float fTurn
+float fNose
+float fCross
+float fYaw
+float fSin
+float fCos
+ref rLace
+ref rPerson
+ref rLead
+ref rMotion
+begin function { iVariant, fDistance, fLane, fBeat }
+    SetFunctionValue 0
+    let iMod := GetModIndex "OpenNV.esp"
+    if iMod == 255
+        return
+    endif
+
+    ; The four persistent actors start disabled at 0018B0. On a change of
+    ; scene release the previous actor even if the caller skipped clear.
+    let rLace := GetFormFromMod "OpenNV.esp" "0018D1"
+    if iVariant != 2 && (IsReference rLace)
+        if eval !(rLace.GetDisabled)
+            rLace.Disable 0
+        endif
+    endif
+    let iPerson := 1
+    while iPerson <= 4
+        let rPerson := BuildRef iMod (6319 + iPerson)
+        if eval IsReference rPerson
+            if iPerson == iVariant
+                let rLead := rPerson
+            elseif eval !(rPerson.GetDisabled)
+                rPerson.SetRestrained 0
+                rPerson.SetGhost 0
+                rPerson.Disable 0
+            endif
+        endif
+        let iPerson += 1
+    loop
+    if eval !(IsReference rLead)
+        player.AuxVarErase "*FCRoadCastIdle"
+        player.AuxVarErase "*FCRoadCastBlend"
+        return
+    endif
+
+    ; Each pair of movements begins at 0018C0. React only once per cue.
+    let iCue := 6336 + (iVariant - 1) * 2
+    let fTurn := 180
+    let fZ := 0
+    if iVariant == 1
+        ; Wave with the right hand, then look down. The left keeps the grip.
+        let fX := 76 - fLane
+        let fY := fDistance - 2
+        if fDistance <= 485
+            let iCue += 1
+        endif
+    elseif iVariant == 2
+        ; Follow the car's bumper, turn and suspension. The hip is over
+        ; the bench, the driver's wheel is at (27,169,81) in the car.
+        let fCross := (2900 - fDistance) / 2480
+        if fCross > 1
+            let fCross := 1
+        elseif fCross < 0
+            let fCross := 0
+        endif
+        let fNose := 285 * fCross * fCross * (3 - 2 * fCross) - 300 - fLane
+        let fYaw := (0 - 39.5) * fCross * (1 - fCross)
+        let fSin := sin fYaw
+        let fCos := cos fYaw
+        let fX := fNose + 27 * fCos + 185 * fSin
+        let fY := fDistance - 27 * fSin + 185 * fCos
+        let fZ := 0.54 * (sin (283 * fBeat)) + 0.18 * (cos (529 * fBeat))
+        let fTurn := 180 + fYaw
+        if fDistance <= 830
+            let iCue += 1
+        endif
+    elseif iVariant == 3
+        ; Stay on the approach ramp, ahead of the falling east span.
+        let fX := 90 - fLane
+        let fY := fDistance - 80
+        let fZ := 48
+        let fTurn := 194
+        if fBeat >= 0.18
+            let iCue += 1
+        endif
+    elseif iVariant == 4
+        ; The escaped passenger stands just outside the left shutter.
+        let fX := (0 - 254) - fLane
+        let fY := fDistance
+        let fTurn := 156
+        if fBeat >= 0.74
+            let iCue += 1
+        endif
+    endif
+
+    if rLead.GetDisabled
+        rLead.Enable 0
+        player.AuxVarSetFlt "*FCRoadCastIdle" 0
+        player.AuxVarSetFlt "*FCRoadCastBlend" 0
+    endif
+    let iBefore := player.AuxVarGetFlt "*FCRoadCastIdle"
+    let fBlend := player.AuxVarGetFlt "*FCRoadCastBlend"
+    if iBefore != iCue
+        ; An enabled actor can spend a few frames waiting for a skeleton.
+        ; Keep the standing pose out of the windscreen during that time.
+        let fRoot := rLead.GetNifScale "Bip01" 1
+        if fRoot <= 0
+            rLead.SetPosEx fX fY (0 - 220)
+            return
+        endif
+        let rMotion := BuildRef iMod iCue
+        rLead.SetGhost 1
+        rLead.SetRestrained 1
+        rLead.PlayIdleEx rMotion
+        player.AuxVarSetFlt "*FCRoadCastIdle" iCue
+        if iBefore == 0 && iVariant == 2
+            let fBlend := 0.45
+        endif
+    endif
+    if fBlend > 0
+        let fBlend -= GetSecondsPassed
+        player.AuxVarSetFlt "*FCRoadCastBlend" fBlend
+        rLead.SetPosEx fX fY (0 - 220)
+        return
+    endif
+    rLead.SetAngle Z fTurn
+    rLead.SetPosEx fX fY fZ
+    if iVariant == 2 && (IsReference rLace)
+        if rLace.GetDisabled
+            rLace.Enable 0
+        endif
+        rLace.SetAngleEx 0 0 fYaw
+        rLace.SetPosEx fNose fDistance fZ
+    endif
+    SetFunctionValue iVariant
+end
