@@ -57,7 +57,7 @@ def beam():
     sheet = lambda up: nif.Mesh(nif.Skin(b.art('white'), ''), np.c_[x, y, up + .011 * y], np.tile((0, 0, 1.), (len(x), 1)), np.zeros((len(x), 2)), np.c_[colour, np.ones(len(x))], np.r_[np.c_[i, i + 1, i + 58], np.c_[i, i + 58, i + 57]])
     return [parts.Piece([sheet(up)], soft=parts.BRIGHTER) for up in (9, 10, 11)]
 
-def made(folder, scripts):
+def made(folder, scripts, encounters=b''):
     """Writes the models and the list of the pieces. Gives the records by kind, and the inside of the place."""
     stats = lights = refs = b''
     for kind in range(3):
@@ -77,5 +77,5 @@ def made(folder, scripts):
     # A clear night with stars. The bit 80 gives an inside place the sky of the land.
     night = bytes((14, 18, 30, 0)) + bytes((20, 26, 42, 0)) + bytes((6, 8, 14, 0)) + P('<2f2i3f', 1500, 12000, 220, 40, 1., 12000, 1.)
     said = sub('EDID', 'FCRoad') + sub('FULL', 'The road') + sub('DATA', b'\x81') + sub('XCLL', night) + sub('XCCM', P('<I', CLIMATE))
-    inside = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (0, 0, FLOOR + 1), name='FCRoadStand', persist=True)) + group(CELL, 9, refs))
+    inside = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (0, 0, FLOOR + 1), name='FCRoadStand', persist=True) + encounters) + group(CELL, 9, refs))
     return stats, lights, inside

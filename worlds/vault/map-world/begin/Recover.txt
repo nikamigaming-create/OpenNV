@@ -1,0 +1,76 @@
+; Restore quest targets and observe transfers, including Take All.
+; Only the signed first arrival can bring these two cases to life.
+ref rCases
+ref rBag
+ref rTruck
+ref rKey
+ref rCard
+ref rQuest
+ref rMarker
+ref rBody
+ref rPart
+int iOrigin
+int iValue
+int iState
+int iStep
+float fYaw
+begin function {}
+    let iOrigin := player.AuxVarGetFlt "_FCTripOrigin"
+    if iOrigin == 0 || player.AuxVarGetFlt "_FCDPacked" == 0
+        return
+    endif
+    let rCases := CompileScript "FCVault/DriverQuests.txt"
+    let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+    let rKey := GetFormFromMod "OpenNV.esp" "001902"
+    let rTruck := GetFormFromMod "OpenNV.esp" "001901"
+    let rPart := GetFormFromMod "OpenNV.esp" "001961"
+    if player.AuxVarGetFlt "*FCRecoveryReady" == 0
+        let rQuest := GetFormFromMod "OpenNV.esp" "000B1C"
+        if player.AuxVarGetFlt "*FCKit" == 0
+            let iStep := 2
+            if GetStage rQuest >= 20
+                let iStep := 4
+            elseif GetStage rQuest >= 10
+                let iStep := 3
+            endif
+            player.AuxVarSetFlt "*FCKit" iStep
+            player.AuxVarSetFlt "*FCKitPlace" iOrigin
+        endif
+        let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+        if player.GetItemCount rCard == 0 && player.AuxVarGetFlt "_FCLIssued" && player.AuxVarGetFlt "_FCLTray" == 0
+            if rBag.GetItemCount rCard == 0
+                rBag.AddItem rCard 1 1
+            endif
+        endif
+        Call rCases 0 0
+        Call rCases 1 rBag
+        Call rCases 4 rBag
+        player.AuxVarSetFlt "*FCRecoveryReady" 1
+    endif
+    Call rCases 3 0
+    if GetQuestCompleted rTruck
+        return
+    endif
+    if player.AuxVarGetFlt "*FCTruckGo" || player.AuxVarGetFlt "_FCTruckDrive"
+        let rBody := CompileScript "FCVault/TruckReturn.txt"
+        Call rBody
+        return
+    endif
+    let iState := player.AuxVarGetFlt "_FCTruckState"
+    let rMarker := GetFormFromMod "OpenNV.esp" "000B1A"
+    if player.AuxVarGetFlt "_FCTruckParked" == 0 || player.AuxVarGetFlt "*FCTruckFixed"
+        let rBody := CompileScript "FCVault/TruckBody.txt"
+        if iOrigin == 1
+            let fYaw := 350
+        endif
+        let iValue := Call rBody rMarker iState fYaw
+        if iValue < 6
+            return
+        endif
+        player.AuxVarSetFlt "_FCTruckParked" iValue
+        player.AuxVarErase "*FCTruckFixed"
+    endif
+    if player.GetItemCount rKey && GetStage rTruck <= 10
+        Call rCases 5 rPart
+    endif
+end

@@ -7,6 +7,10 @@ ref rBag
 ref rMark
 ref rGoal
 ref rRoom
+ref rCase
+ref rKey
+int iState
+int iPack
 begin function {iPlace}
 	if iPlace == 0
 		let iPiece := 0
@@ -25,6 +29,26 @@ begin function {iPlace}
 		endif
 		return
 	endif
+    if player.AuxVarGetFlt "_FCDPacked"
+        return
+    endif
+    if player.AuxVarGetFlt "_FCTripPhase" == 8
+        let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+        let rCase := CompileScript "FCVault/DriverQuests.txt"
+        let iPack := Call rCase 10 rBag
+        if iPack != 1
+            return
+        endif
+        ; A stolen battery, a crushed nose, a flooded cab or a frozen reefer.
+        ; Calling a tow or waking the other driver gives the rig a chance.
+        let iState := player.AuxVarGetFlt "_FCTripScene"
+        if iState <= 2 && player.AuxVarGetFlt "_FCTripChoice" == 2
+            let iState := 0
+        endif
+        player.AuxVarSetFlt "_FCTruckState" iState
+        let rKey := GetFormFromMod "OpenNV.esp" "000D01"
+        player.AuxVarSetRef "_FCTruckHome" rKey
+    endif
 	let iPiece := 0
 	while iPiece < 3
 		let rThing := GetFormFromMod "OpenNV.esp" ("000B1" + $iPiece)
@@ -42,7 +66,7 @@ begin function {iPlace}
 		let rGoal := GetFormFromMod "FalloutNV.esm" "103E61"
 		rBag.MoveTo rGoal -52 138 0
 		let rGoal := GetFormFromMod "FalloutNV.esm" "109040"
-		rMark.MoveTo rGoal 600 300 0
+		rMark.MoveTo rGoal 1376 -302 -43
 		let rThing := GetFormFromMod "OpenNV.esp" "000B1B"
 	else
 		; Beside the last door of Vault 101. Whoever is born there grows into other clothes first. The road is the one through Springvale.

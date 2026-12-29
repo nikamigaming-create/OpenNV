@@ -1,0 +1,115 @@
+; The recovered truck has to travel. Neither moving into the stop on
+; foot nor riding with a stranger completes the driver's last objective.
+ref rQuest
+ref rKey
+ref rBag
+ref rDoor
+ref rCab
+ref rRoad
+ref rHome
+ref rStop
+ref rYard
+ref rBody
+ref rEvent
+int iStage
+int iStep
+int iParts
+int iDone
+float fTurn
+begin function {}
+    if MenuMode || player.AuxVarGetFlt "_FCTripPhase"
+        return
+    endif
+    let iStep := player.AuxVarGetFlt "_FCTruckDrive"
+    let rQuest := GetFormFromMod "OpenNV.esp" "001901"
+    let rKey := GetFormFromMod "OpenNV.esp" "001902"
+    let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+    let rDoor := GetFormFromMod "OpenNV.esp" "001961"
+    let rCab := GetFormFromMod "OpenNV.esp" "000A01"
+    let rRoad := GetFormFromMod "OpenNV.esp" "000A00"
+    let rHome := player.AuxVarGetRef "_FCTruckHome"
+    let rStop := GetFormFromMod "OpenNV.esp" "000D00"
+    let rYard := GetFormFromMod "OpenNV.esp" "0019B0"
+    let iStage := GetStage rQuest
+    if iStep == 0
+        if player.AuxVarGetFlt "*FCTruckGo" == 0
+            return
+        endif
+        player.AuxVarErase "*FCTruckGo"
+        if iStage != 40 && iStage != 45
+            return
+        endif
+        if eval !(IsReference rCab) || !(IsReference rHome) || !(IsReference rYard) || !(IsReference rDoor)
+            return
+        endif
+        if eval (rHome.GetParentCell) != rStop || (rYard.GetParentCell) != rStop || (rCab.GetParentCell) != rRoad
+            return
+        endif
+        if eval (player.AuxVarGetRef "_FCDGoal") != rHome || (player.AuxVarGetFlt "_FCTruckState") || rDoor.GetDisabled
+            return
+        endif
+        if player.GetItemCount rKey != 1 || rBag.GetItemCount rKey || player.GetDistance rDoor > 225
+            return
+        endif
+        if player.IsInCombat || GetPlayerControlsDisabled 1 0 0 0 0 0 0
+            MessageEx "Get clear before starting the truck."
+            return
+        endif
+        player.AuxVarSetFlt "_FCTruckDrive" 1
+        player.AuxVarSetFlt "_FCTruckRun" 0
+        ToggleFirstPerson 1
+        DisablePlayerControls 1 0 0 0 0 0 0
+        player.MoveTo rCab
+        return
+    endif
+    if iStep == 1 || iStep == 2
+        if eval (player.GetParentCell) != rRoad
+            return
+        endif
+        if iStep == 1 || player.AuxVarGetFlt "*FCTruckWheel" == 0
+            player.AuxVarSetFlt "*FCTruckWheel" 1
+            player.AuxVarSetFlt "*FCRoadLoop" 1
+            player.AuxVarSetFlt "*FCRoadWheel" 0
+            player.AuxVarSetFlt "*FCRoadSpeed" 0
+            player.AuxVarSetFlt "*FCRoadGone" 0
+            player.AuxVarSetFlt "*FCRoadSide" 0
+            player.AuxVarSetFlt "*FCRoadPitch" 0.84
+            player.SetAngle X 0
+            player.SetAngle Z 0
+            player.AuxVarSetFlt "_FCTruckDrive" 2
+            MessageEx "Truck 77. Hold forward for gas, back for the brake. Steer left or right."
+            return
+        endif
+        if player.AuxVarGetFlt "_FCTruckRun" < 8500
+            return
+        endif
+        player.AuxVarSetFlt "*FCRoadLoop" 0
+        player.AuxVarSetFlt "*FCRoadSpeed" 0
+        player.AuxVarErase "*FCTruckWheel"
+        player.AuxVarSetFlt "_FCTruckDrive" 3
+        EnablePlayerControls 1 0 0 0 0 0 0
+        player.MoveTo rHome
+        return
+    endif
+    if iStep != 3 || player.AuxVarGetFlt "_FCTruckRun" < 8500
+        return
+    endif
+    if eval (player.GetParentCell) != rStop || (player.GetDistance rHome) > 250
+        return
+    endif
+    let rBody := CompileScript "FCVault/TruckBody.txt"
+    let iParts := Call rBody rYard 0 0
+    if iParts < 6
+        return
+    endif
+    player.AuxVarSetFlt "_FCTruckParked" iParts
+    let rEvent := CompileScript "FCVault/DriverQuests.txt"
+    let iDone := Call rEvent 9 rHome
+    if iDone == 50
+        player.AuxVarErase "_FCTruckDrive"
+        let fTurn := player.GetAngle Z + player.GetHeadingAngle rYard
+        player.SetAngle Z fTurn
+        player.SetAngle X 0
+        MessageEx "Truck 77 is back in the yard. Keep the keys."
+    endif
+end

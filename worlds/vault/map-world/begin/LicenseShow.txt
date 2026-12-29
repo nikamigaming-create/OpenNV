@@ -20,7 +20,13 @@ begin function {}
     player.AuxVarSetFlt "*FCLPage" 1
     player.AuxVarSetFlt "*FCLPaint" 1
     if iMode == 4
-        MessageBoxExAlt rPick " |Put away"
+        if player.AuxVarGetFlt "*FCReader" == 2
+            MessageBoxExAlt rPick " |Let the medic copy the record"
+        elseif player.AuxVarGetFlt "*FCReader" == 1
+            MessageBoxExAlt rPick " |Confirm the photograph"
+        else
+            MessageBoxExAlt rPick " |Put away"
+        endif
     elseif iMode == 2
         MessageBoxExAlt rPick "Is this you?|That's me|Something's off"
     elseif player.AuxVarGetFlt "*FCLError"

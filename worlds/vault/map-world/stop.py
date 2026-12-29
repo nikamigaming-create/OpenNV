@@ -156,5 +156,5 @@ def made(folder, hatch):
     refs = put(FIRST, [(OWN | 0xD10, 0, 0, 0, 0, 1.), (OWN | 0xD11, *SIGN, 1.)] + rows()) + put(OWN | 0xF00, furnished()) + shine
     light = bytes((92, 88, 84, 0)) + bytes((255, 226, 178, 0)) + bytes((196, 178, 150, 0)) + P('<2f2i3f', 3000, 26000, 300, 45, 1., 26000, 1.)
     said = sub('EDID', 'FCStop') + sub('FULL', 'The Long Haul') + sub('DATA', DAY) + sub('XCLL', light) + sub('XCCM', P('<I', CLIMATE))
-    place = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (1500, -300, 20), name='FCStopStand', persist=True) + hatch + funhouse.entrance() + here + places.waiting() + dusk) + group(CELL, 9, path + refs))
+    place = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (1500, -300, 20), name='FCStopStand', persist=True) + b.ref(OWN | 0x19B0, 0x34, (1280, -1300, -4), name='FCTruckYard', persist=True) + hatch + funhouse.entrance() + here + places.waiting() + dusk) + group(CELL, 9, path + refs))
     return stats, bulbs, known, (things, talk, quest, days), place, bag

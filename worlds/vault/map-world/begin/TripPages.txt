@@ -1,0 +1,67 @@
+; Set the job, wait for the driver's choice, then show what the driver can remember.
+int iPage
+int iEast
+int iDraw
+int iFamily
+int iChoice
+ref rPick
+begin function {iPage}
+    let iEast := player.AuxVarGetFlt "_FCTripTo"
+    let iDraw := player.AuxVarGetFlt "_FCTripDraw"
+    let iFamily := player.AuxVarGetFlt "_FCTripFamily"
+    let iChoice := player.AuxVarGetFlt "_FCTripChoice"
+    let rPick := CompileScript "FCVault/TripPick.txt"
+    if iPage == 1
+        if iEast == 1
+            MessageBoxExAlt rPick "GOODSPRINGS   /   One small parcel%r%rSlate, green felt, sixteen balls. The man who ordered them paid for delivery to a room under a town. No stairs on the plans.|Take the load|Leave it on the board"
+        else
+            MessageBoxExAlt rPick "CAPITAL WASTELAND   /   Two of them%r%rTwo copying machines on the bill. One signature on the receipt. Wren wants you to find out who took the other one.|Take the load|Leave it on the board"
+        endif
+    elseif iPage == 4
+        if iFamily == 1
+            MessageBoxExAlt rPick "A toll clerk leans out into the beam. She calls you by name. Your skin has changed since the picture. Hers has changed too.|Hold up the old license|Ask her to ride along"
+        elseif iFamily == 2
+            MessageBoxExAlt rPick "Six people hammer on the door of a prison truck. Your hands could take it off its hinges. Somebody inside is calling you the guard.|Tear the door off|Offer the driver a trade"
+        elseif iFamily == 3
+            MessageBoxExAlt rPick "An old service beacon asks for the serial number under your casing. It has a work order to strip you for parts.|Transmit the driver's name|Cut the receiver"
+        elseif iEast == 1 && iDraw == 1
+            MessageBoxExAlt rPick "A hood is up on the last hill. A boy lifts a lamp. He keeps his eyes on your boots.|Pull over to help|Call for a tow"
+        elseif iEast == 1
+            MessageBoxExAlt rPick "A white car comes across the center line. A bridal veil is caught in the door. The driver is asleep.|Take the ditch|Sound the horn"
+        elseif iDraw == 1
+            MessageBoxExAlt rPick "A woman in labor waves you down. Ash sifts through the bridge. The last span begins to fold.|Get her across|Send her back to the clinic"
+        else
+            MessageBoxExAlt rPick "The reefer has lost pressure. A woman inside bangs twice on the glass. One of the two cold beds is still working.|Open her pod|Divert power to both pods"
+        endif
+    elseif iPage == 6
+        if iFamily == 1 && iChoice == 1
+            MessageBoxExAlt rPick "She still has the carbon copy. When the toll roof comes down she drags you out by your belt. No one at the clinic believes the issue date.|Follow the voice"
+        elseif iFamily == 1
+            MessageBoxExAlt rPick "The toll clerk takes the wheel. She gets you through the fallout, then a tire goes. She carries you the last mile with the old card in her teeth.|Follow the voice"
+        elseif iFamily == 2 && iChoice == 1
+            MessageBoxExAlt rPick "Six get out. The seventh seat holds a rifle on a wire. You wake on a stretcher. The one who called you the guard has pinned your license to your coat.|Follow the voice"
+        elseif iFamily == 2
+            MessageBoxExAlt rPick "He takes your truck for six prisoners. They carry you out of the wreck he leaves behind. One swears he knows whose face was on your old license.|Follow the voice"
+        elseif iFamily == 3 && iChoice == 1
+            MessageBoxExAlt rPick "The beacon finds a living driver on the books. The salvage crew loads you into the ambulance with a paper copy of the order.|Follow the voice"
+        elseif iFamily == 3
+            MessageBoxExAlt rPick "Your last battery runs dry in the fast lane. A mechanic finds your license tucked behind the fuse panel and signs for the tow.|Follow the voice"
+        elseif iEast == 1 && iDraw == 1 && iChoice == 1
+            MessageBoxExAlt rPick "Somebody pulled the wire. The boy whispers sorry. Behind you a shovel scrapes gravel. Your truck is halfway down the hill before the lamp goes out.|Follow the voice"
+        elseif iEast == 1 && iDraw == 1
+            MessageBoxExAlt rPick "The tow driver knows your call sign before you give it. The hook catches your axle. You see the boy running after the truck, waving your license.|Follow the voice"
+        elseif iEast == 1 && iChoice == 1
+            MessageBoxExAlt rPick "The white car makes the turn. The slate breaks loose and punches through the cab. Someone pulls you from the wash with your license still in your pocket.|Follow the voice"
+        elseif iEast == 1
+            MessageBoxExAlt rPick "She wakes and misses you by inches. The trailer swings around. A woman in a torn veil keeps her hand on your wound until the doctor comes.|Follow the voice"
+        elseif iDraw == 1 && iChoice == 1
+            MessageBoxExAlt rPick "She reaches the bank. You go under. At the clinic a medic opens the machine's birth file. A surrogate is waiting. He dries your license under a lamp.|Follow the voice"
+        elseif iDraw == 1
+            MessageBoxExAlt rPick "She gets back with your wallet. The bridge takes the cab. A medic puts the card beside a surrogate's chart and starts copying the seven numbers.|Follow the voice"
+        elseif iChoice == 1
+            MessageBoxExAlt rPick "She steps out. The emergency seal throws you into the cold bed. The next hand on the latch belongs to someone who found the truck two centuries later.|Follow the voice"
+        else
+            MessageBoxExAlt rPick "Both beds freeze. Only one alarm sounds when the power returns. Through the frost you can see your license taped to the glass.|Follow the voice"
+        endif
+    endif
+end

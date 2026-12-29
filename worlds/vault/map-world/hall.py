@@ -15,6 +15,7 @@ import quarters
 import funhouse
 import license_card
 import license_machine
+import hazards, crossing, road_cast, license_dials, dispatch_hood, driver_quests, fleet_truck, ambush
 import walk
 from wastes.crosscountry.records import group, rec, sub
 
@@ -91,7 +92,7 @@ def sounds():
 
 def music(): return b''.join(rec('MUSC', OWN | 0x950 + k, sub('EDID', f'FCStageMusic{k}') + (sub('FNAM', piece[0]) + sub('ANAM', P('<f', piece[1])) if piece else b'')) for k, piece in enumerate(MUSIC))
 
-ORDER = 'TXST SOUN SCPT ACTI ARMO CONT DOOR LIGH STAT NPC_ CREA ALCH NOTE NAVI CELL DIAL QUST PACK VTYP ECZN MUSC'.split()
+ORDER = 'TXST SOUN SCPT ACTI ARMO CONT DOOR LIGH STAT NPC_ CREA KEYM ALCH NOTE NAVI CELL IDLE DIAL QUST PACK VTYP ECZN MUSC'.split()
 
 def ordered(data):
     """One list of each kind, in the order New Vegas's own editor writes them."""
@@ -130,6 +131,12 @@ def plugin(out, table, letters, land):
     refs += rec('REFR', OWN | 0x93A, sub('NAME', P('<I', OWN | 0x939)) + sub('DATA', P('<6f', STAND[0] + 130, STAND[1] - 190, 190, 0, 0, 0))); room.append(('lamp', 0x93A))
     script, acts, names = begins.made(out / 'meshes' / b.FOLDER, TABLE, Path(__file__).parents[1] / 'vault-model/words.py', letters)
     kiosk, fixtures = license_machine.made(out / 'meshes' / b.FOLDER, begins.SCRIPT)
+    counter, windows = license_dials.made(out / 'meshes' / b.FOLDER)
+    stats += counter
+    with (out / 'meshes' / b.FOLDER / 'DispatchHood.nif').open('xb') as stream:
+        stream.write(dispatch_hood.finder())
+    with (out / 'meshes' / b.FOLDER / 'DispatchShade.nif').open('xb') as stream:
+        stream.write(dispatch_hood.shade())
     printed, tray = license_card.physical(out, begins.SCRIPT)
     acts += kiosk + printed
     lights += license_machine.lights()
@@ -154,9 +161,22 @@ def plugin(out, table, letters, land):
          (quarters.TO_MESS, quarters.LANDING)])
     more, bulbs, known, (people, talk, words, days), yard, bag = stop.made(out / 'meshes' / b.FOLDER, hatch); things, errand, waiting = gear.made(gear.LOOKS, bag)
     stand = b.ref(OWN | 0x801, 0x34, STAND, name=b.KEY + 'Stand', persist=True)
-    stand += fixtures + tray
+    truck, parts = fleet_truck.made(out, begins.SCRIPT)
+    stand += fixtures + tray + windows + parts
     inside = rec('CELL', cell, said) + group(cell, 6, group(cell, 8, stand + waiting + ladder + own_door + entry) + group(cell, 9, hall_path + refs))
-    ground, beam, outside = road.made(out / 'meshes' / b.FOLDER, out / 'nvse/user_defined_functions/FCVault'); stats += ground; lights += beam
+    cars, lamps, roadside = hazards.made(out)
+    bridge, warning, freight = crossing.made(out)
+    cast, witnesses = road_cast.made(out)
+    traps, burst, cable = ambush.made(out)
+    roadside += freight + witnesses + cable
+    stats += traps
+    lights += burst
+    stats += bridge
+    lights += warning
+    ground, beam, outside = road.made(out / 'meshes' / b.FOLDER,
+                                      out / 'nvse/user_defined_functions/FCVault', roadside)
+    stats += ground + cars
+    lights += beam + lamps
     stats += more; lights += bulbs
     def cell_group(key, body):
         return group(key % 10, 2, group(key // 10 % 10, 3, body))
@@ -170,7 +190,7 @@ def plugin(out, table, letters, land):
     arcade, room, floor_index = funhouse.made()
     interiors += cell_group(funhouse.CELL & 0xffffff, room)
     navigation = walk.index([known, hall_index, bedroom_index, mess_index, bunk_index, floor_index])
-    data = things + arcade + crew_doors + own_things + group('ALCH', 0, supplies.slip() + license_card.inventory()) + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, interiors) + group('NAVI', 0, navigation) + people + talk + days + b.first_quest(errand + words)
+    data = things + arcade + crew_doors + own_things + group('ALCH', 0, supplies.slip() + license_card.inventory()) + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, interiors) + group('NAVI', 0, navigation) + people + talk + days + truck + cast + b.first_quest(errand + words) + driver_quests.made(out, include_script=False)
     data = ordered(data); count = sum(1 for _ in b.every(data))
     head = sub('HEDR', P('<fII', 1.34, count, 0x2000)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
     if doubled := twice.doubles(data): raise SystemExit(f'numbers used twice, of which the game keeps one: { {f"{n:08X}": r for n, r in doubled.items()} }')
@@ -190,7 +210,9 @@ if __name__ == '__main__':
     for name in ('gr_FCVault', 'Enter', 'CrewRest', 'MainPower', 'Hold', 'Gifts', 'Choose', 'ChooseBoth', 'Kit', 'Quest', 'Road', 'Driver', 'RideOut', 'RideBack', 'Travel',
                  'License', 'LicenseShow', 'LicensePick', 'LicenseSign', 'LicenseStats', 'LicenseName',
                  'LicenseGate', 'LicenseHold', 'LicenseUsed', 'LicensePaint', 'LicenseMachine',
-                 'LicenseDesk', 'LicenseNative', 'LicenseFeed', 'LicenseScreen', 'Family'):
+                 'LicenseDesk', 'LicenseNative', 'LicenseFeed', 'LicenseScreen', 'Family', 'Hazard', 'Crossing', 'Cast', 'DialPaint', 'DialStep', 'TripPages', 'TripPick', 'TripMap', 'TruckBody',
+                 'Dispatch', 'DeskVoice', 'TripTick', 'TripSound', 'TripDrive', 'TripScene',
+                 'Recover', 'TruckInspect', 'TruckPick', 'ArrivalWest', 'ArrivalEast', 'Ambush', 'TruckReturn', 'DriverQuests'):
         place = 'nvse/plugins/scripts' if name == 'gr_FCVault' else 'nvse/user_defined_functions/FCVault'
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
     shutil.rmtree(out / 'sound', ignore_errors=True); shutil.copytree(Path(__file__).with_name('voices'), out / 'sound/voice' / b.PLUGIN, ignore=shutil.ignore_patterns('*.json'))

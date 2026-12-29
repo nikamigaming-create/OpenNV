@@ -101,7 +101,7 @@ class Truck:
             for cmd, v in {
                 "rPart.GetBaseForm": self.base.get(local.get("rPart"), 0),
                 "player.GetParentCell": self.cell, "rPart.GetParentCell": 11,
-                "player.GetWorldspace": self.world, "rPart.GetWorldspace": 12,
+                "player.GetParentWorldspace": self.world, "rPart.GetParentWorldspace": 12,
                 "player.IsInInterior": self.interior, "player.GetDistance rPart": self.distance,
                 "rDoor.GetDistance rEngine": self.front, "rDoor.GetDistance rRear": self.back,
                 "rEngine.GetDistance rRear": self.length, "GetQuestCompleted rQuest": self.stage == 50,

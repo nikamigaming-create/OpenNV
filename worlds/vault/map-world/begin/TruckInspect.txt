@@ -49,8 +49,8 @@ begin function {rPart, rWho}
     endif
     ; A parked truck can straddle two exterior cells.
     if eval (player.GetParentCell) != (rPart.GetParentCell)
-        let rLand := player.GetWorldspace
-        if eval player.IsInInterior || !(IsFormValid rLand) || (rPart.GetWorldspace) != rLand
+        let rLand := player.GetParentWorldspace
+        if eval player.IsInInterior || !(IsFormValid rLand) || (rPart.GetParentWorldspace) != rLand
             return
         endif
     endif

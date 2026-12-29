@@ -154,15 +154,16 @@ def questions():
     return identity + truck
 
 
-def made(out):
+def made(out, *, include_script=True):
     out = Path(out)
     icon = key_icon()
     files = {
         'meshes/' + MESH.replace('\\', '/'): key_model(),
         'textures/' + ICON.replace('\\', '/'): b.dds(np.asarray(icon)),
         'textures/' + SMALL.replace('\\', '/'): b.dds(np.asarray(icon.resize((32, 32)))),
-        FUNCTION: (Path(__file__).with_name('begin') / 'DriverQuests.txt').read_bytes(),
     }
+    if include_script:
+        files[FUNCTION] = (Path(__file__).with_name('begin') / 'DriverQuests.txt').read_bytes()
     data = group('KEYM', 0, ignition()) + group('NOTE', 0, b''.join(reports()))
     data += group('QUST', 0, questions())
     if any((out / path).exists() for path in files):

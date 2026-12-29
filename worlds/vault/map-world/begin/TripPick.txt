@@ -1,0 +1,29 @@
+; The first prompt lets the driver put a load down. The second commits the turn.
+int iButton
+int iStep
+begin function {iButton}
+    let iStep := player.AuxVarGetFlt "_FCTripPhase"
+    if iStep == 1
+        if iButton == 0
+            player.AuxVarSetFlt "_FCTripPhase" 2
+        else
+            player.AuxVarSetFlt "_FCTripPhase" 0
+        endif
+    elseif iStep == 4
+        if iButton < 0 || iButton > 1
+            return
+        endif
+        player.AuxVarSetFlt "_FCTripChoice" (iButton + 1)
+        player.AuxVarSetFlt "_FCTripTime" 0
+        player.AuxVarSetFlt "_FCTripImpact" 0
+        player.AuxVarSetFlt "_FCTripPhase" 5
+        if player.AuxVarGetFlt "_FCTripScene" == 2
+            player.AuxVarSetFlt "*FCRoadSpeed" 280
+            if iButton == 1
+                player.AuxVarSetFlt "*FCDeskFX" 5
+            endif
+        endif
+    elseif iStep == 6 && iButton == 0
+        player.AuxVarSetFlt "_FCTripPhase" 7
+    endif
+end

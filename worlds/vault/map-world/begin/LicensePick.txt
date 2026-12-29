@@ -3,6 +3,8 @@ int iButton
 int iMode
 int iResult
 ref rSign
+ref rCases
+ref rBag
 begin function {iButton}
     let iMode := player.AuxVarGetFlt "*FCLMode"
     if iMode < 2 || iMode > 4 || player.AuxVarGetFlt "*FCLPage" != 1
@@ -10,6 +12,16 @@ begin function {iButton}
     endif
     player.AuxVarSetFlt "*FCLPage" 0
     if iMode == 4
+        if player.AuxVarGetFlt "*FCReader"
+            if player.AuxVarGetFlt "*FCLPaint" == 3
+                player.AuxVarSetFlt "_FCReaderDone" 1
+            endif
+            player.AuxVarErase "*FCReader"
+        elseif player.AuxVarGetFlt "_FCDPacked" && player.AuxVarGetFlt "*FCLPaint" == 3
+            let rCases := CompileScript "FCVault/DriverQuests.txt"
+            let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+            Call rCases 2 rBag
+        endif
         let iResult := 1
     elseif iMode == 2
         if iButton == 0

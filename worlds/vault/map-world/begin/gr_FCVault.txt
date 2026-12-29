@@ -62,3 +62,10 @@ SetEventHandler "OnActivate" rChoose "first"::rPlace
 let rChoose := CompileScript "FCVault/MainPower.txt"
 let rPlace := GetFormFromMod "OpenNV.esp" "001506"
 SetEventHandler "OnActivate" rChoose "first"::rPlace
+let rChoose := CompileScript "FCVault/TruckInspect.txt"
+let rPlace := GetFormFromMod "OpenNV.esp" "001941"
+SetEventHandler "OnActivate" rChoose "first"::rPlace
+let rPlace := GetFormFromMod "OpenNV.esp" "001942"
+SetEventHandler "OnActivate" rChoose "first"::rPlace
+let rPlace := GetFormFromMod "OpenNV.esp" "001943"
+SetEventHandler "OnActivate" rChoose "first"::rPlace

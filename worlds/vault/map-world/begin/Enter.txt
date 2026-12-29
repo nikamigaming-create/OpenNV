@@ -11,6 +11,8 @@ ref rHold
 ref rGifts
 ref rBoth
 ref rKit
+string_var sLive
+string_var sDriver
 begin function {}
 	let rHere := player.GetParentCell
 	let rHold := CompileScript "FCVault/Hold.txt"
@@ -18,6 +20,18 @@ begin function {}
 	let rKit := CompileScript "FCVault/Kit.txt"
 	let rVault := GetFormFromMod "OpenNV.esp" "000800"
 	if IsFormValid rHere
+        ; SetNameEx can leave an unnamed player on a cold launch from
+        ; the signing desk. Restore only a missing name, once per load.
+        if player.AuxVarGetFlt "_FCLIssued" && player.AuxVarGetFlt "*FCLNameSeen" == 0 && MenuMode == 0
+            let sLive := player.GetName
+            let sDriver := player.AuxVarGetStr "_FCLName"
+            if eval (sLive == "<no name>" || (sv_Length sLive) == 0) && (sv_Length sDriver) > 0 && sDriver != "<no name>"
+                player.SetNameEx "%z" sDriver
+            endif
+            sv_Destruct sLive
+            sv_Destruct sDriver
+            player.AuxVarSetFlt "*FCLNameSeen" 1
+        endif
 		if eval (player.AuxVarGetRef "_FCCrewRest") && rHere != (GetFormFromMod "OpenNV.esp" "001401")
 			let rThing := CompileScript "FCVault/CrewRest.txt"
 			Call rThing player player
@@ -30,12 +44,22 @@ begin function {}
 				CloseActiveMenu
 			endif
 		endif
+        if player.AuxVarGetFlt "_FCTripPhase" > 0
+            let rThing := CompileScript "FCVault/TripTick.txt"
+            Call rThing
+        endif
+        if player.AuxVarGetFlt "_FCTripOrigin" && MenuMode == 0
+            let rThing := CompileScript "FCVault/Recover.txt"
+            Call rThing
+        endif
 		if rHere == rVault
 			let rThing := CompileScript "FCVault/LicenseGate.txt"
 			Call rThing
 			let rThing := CompileScript "FCVault/LicenseDesk.txt"
 			Call rThing
 			let rThing := CompileScript "FCVault/LicenseScreen.txt"
+			Call rThing
+			let rThing := CompileScript "FCVault/DeskVoice.txt"
 			Call rThing
 		elseif player.AuxVarGetFlt "*FCLSlide"
 			player.AuxVarSetFlt "*FCLSlide" 0
@@ -105,7 +129,7 @@ begin function {}
 		elseif player.AuxiliaryVariableGetFloat "*FCVaultEntered" == 3
 			; On the way from the map to the beginning the add-ons see a player who is not at the doctor's. So they are told once more after it.
 			Call rHold
-			if rHere != rVault
+			if rHere != rVault && rHere != (GetFormFromMod "OpenNV.esp" "000A00")
 				player.AuxiliaryVariableSetFloat "*FCVaultEntered" 4
 				let rBoth := GetFormFromMod "TaleOfTwoWastelands.esm" "001E0F"
 				if IsFormValid rBoth == 0

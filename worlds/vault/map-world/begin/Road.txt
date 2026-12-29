@@ -46,6 +46,10 @@ begin function { fPush, fSteer }
 	let fShift := fShift - fSide
 	let fAhead := fSpeed * fSeconds
 	player.AuxVarSetFlt "*FCRoadGone" ((player.AuxVarGetFlt "*FCRoadGone") + fAhead)
+    if player.AuxVarGetFlt "_FCTruckDrive" == 2
+        player.AuxVarSetFlt "_FCTruckRun" ((player.AuxVarGetFlt "_FCTruckRun") + fAhead)
+        player.AuxVarSetFlt "*FCRoadPitch" (0.84 + fSpeed / 2600)
+    endif
 	let iCount := player.AuxVarGetFlt "*FCRoadCount"
 	while iPiece < iCount
 		let rPiece := player.AuxVarGetRef "*FCRoadPieces" iPiece

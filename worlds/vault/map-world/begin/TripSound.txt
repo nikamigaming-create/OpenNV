@@ -1,0 +1,55 @@
+; Hold a spoken cue until the previous one has finished. The driver
+; can still steer during a transmission. Wait for the last word at a choice.
+int iPhase
+int iScene
+int iFamily
+int iSaid
+int iNext
+ref rSay
+begin function {iPhase}
+    SetFunctionValue 0
+    let rSay := CompileScript "FCVault/Dispatch.txt"
+    let iSaid := player.AuxVarGetFlt "_FCTripRadio"
+    let iScene := player.AuxVarGetFlt "_FCTripScene"
+    let iFamily := player.AuxVarGetFlt "_FCTripFamily"
+    if iPhase == 3 || iPhase == 4
+        if iSaid == 0
+            let iNext := 9
+            if iScene > 2
+                let iNext := 14
+            endif
+        elseif iSaid == 1 && iScene <= 2
+            let iNext := 10
+        elseif iSaid < 3
+            if player.AuxVarGetFlt "_FCTripLeft" > 3100
+                return
+            endif
+            if iFamily
+                let iNext := 18 + iFamily
+            elseif iScene < 3
+                let iNext := 10 + iScene
+            else
+                let iNext := 12 + iScene
+            endif
+            let iSaid := 2
+        endif
+    elseif iPhase == 5 || iPhase == 6
+        if iSaid < 4
+            if iPhase == 5 && player.AuxVarGetFlt "_FCTripTime" < 1.4
+                return
+            endif
+            let iSaid := 3
+            let iNext := 13
+        endif
+    elseif iPhase == 7 && iScene > 2 && iSaid < 5
+        let iSaid := 4
+        let iNext := 17
+    endif
+    if eval Call rSay iNext
+        if iNext == 0
+            SetFunctionValue 1
+        else
+            player.AuxVarSetFlt "_FCTripRadio" (iSaid + 1)
+        endif
+    endif
+end

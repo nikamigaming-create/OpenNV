@@ -22,6 +22,11 @@ begin function {}
 		let fPush := player.AuxVarGetFlt "*FCRoadTrial" 1
 		let fSteer := player.AuxVarGetFlt "*FCRoadTrial" 2
 	endif
+	if player.AuxVarGetFlt "_FCTripPhase"
+		let rRoad := CompileScript "FCVault/TripDrive.txt"
+		Call rRoad fPush fSteer
+		return
+	endif
 	let rRoad := CompileScript "FCVault/Road.txt"
 	Call rRoad fPush fSteer
 end

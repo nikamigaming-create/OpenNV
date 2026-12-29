@@ -1,0 +1,130 @@
+; The first trip uses the ordinary moving road and wheel. Between prompts
+; the cab holds a cruising speed. Pedal and steering still affect the approach.
+float fPush
+float fSteer
+float fTime
+float fStep
+float fAhead
+float fLane
+float fBeat
+float fDistance
+float fSpeed
+float fStop
+float fLeft
+float fBrake
+int iPhase
+int iScene
+int iChoice
+int iCue
+ref rRoad
+ref rScene
+begin function {fPush fSteer}
+    let iPhase := player.AuxVarGetFlt "_FCTripPhase"
+    if iPhase != 3 && iPhase != 5
+        return
+    endif
+    let iScene := player.AuxVarGetFlt "_FCTripScene"
+    let fStep := GetSecondsPassed
+    if fStep <= 0
+        return
+    elseif fStep > 0.1
+        let fStep := 0.1
+    endif
+    let iChoice := player.AuxVarGetFlt "_FCTripChoice"
+    let fTime := player.AuxVarGetFlt "_FCTripTime"
+    if iPhase == 3 && fTime < 0
+        player.AuxVarSetFlt "_FCTripTime" (fTime + fStep)
+        if fTime + fStep >= 0
+            player.AuxVarSetFlt "*FCRoadSpeed" 300
+        endif
+        return
+    endif
+    let fDistance := player.AuxVarGetFlt "_FCTripLeft"
+    let fLane := player.AuxVarGetFlt "*FCRoadSide"
+    let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
+    if iScene == 1
+        let fStop := 340
+    elseif iScene == 2
+        let fStop := 420
+    elseif iScene == 3
+        let fStop := 640
+    elseif iScene == 4
+        let fStop := 500
+    else
+        return
+    endif
+    let fTime += fStep
+    let fLeft := fDistance - fStop
+    let fAhead := player.AuxVarGetFlt "*FCRoadGone"
+    if iPhase == 3
+        let fPush := 0.49 + 0.13 * fPush
+        ; Brake over the true current stopping distance, then creep to the mark.
+        let fBrake := fSpeed * fSpeed / 1200 + 80
+        if fLeft < fBrake && fSpeed > 105
+            let fPush := 0 - 0.88
+        elseif fLeft < 120
+            let fPush := 0.065
+        endif
+        if fLeft < 1650
+            let fSteer := 0 - fLane / 60
+            if fSteer < (0 - 1)
+                let fSteer := 0 - 1
+            elseif fSteer > 1
+                let fSteer := 1
+            endif
+        endif
+    else
+        let fPush := 0
+        let fSteer := 0
+        let fBeat := fTime
+        if iScene == 2
+            if iChoice == 2 && fTime < 0.2
+                let fSteer := 0.2
+            else
+                let fSteer := 1
+            endif
+            if fDistance > (0 - 250)
+                let fPush := 1
+            else
+                let fPush := 0 - 1
+            endif
+        endif
+    endif
+    let rRoad := CompileScript "FCVault/Road.txt"
+    Call rRoad fPush fSteer
+    let fDistance -= (player.AuxVarGetFlt "*FCRoadGone") - fAhead
+    let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
+    let fLane := player.AuxVarGetFlt "*FCRoadSide"
+    player.AuxVarSetFlt "*FCRoadPitch" (0.84 + fSpeed / 2600)
+    if iPhase == 3
+        if fDistance <= fStop
+            let fDistance := fStop
+            player.AuxVarSetFlt "*FCRoadSpeed" 0
+            player.AuxVarSetFlt "_FCTripPhase" 4
+            player.AuxVarErase "*FCTripPage"
+        endif
+    else
+        if iScene == 2 && fTime >= 0.8
+            ; The other driver slips left by the width of the trailer.
+            let fLane += 144 * (fTime - 0.8)
+        endif
+        if fTime >= 1.08 && player.AuxVarGetFlt "_FCTripImpact" == 0
+            player.AuxVarSetFlt "_FCTripImpact" 1
+            if iScene != 4
+                player.AuxVarSetFlt "*FCDeskFX" 6
+            else
+                player.AuxVarSetFlt "*FCDeskFX" 2
+            endif
+        endif
+        if fTime >= 4
+            player.AuxVarSetFlt "*FCRoadSpeed" 0
+            player.AuxVarSetFlt "*FCRoadLoop" 0
+            player.AuxVarSetFlt "_FCTripPhase" 6
+            player.AuxVarErase "*FCTripPage"
+        endif
+    endif
+    let rScene := CompileScript "FCVault/TripScene.txt"
+    Call rScene iScene fDistance fLane fBeat
+    player.AuxVarSetFlt "_FCTripTime" fTime
+    player.AuxVarSetFlt "_FCTripLeft" fDistance
+end
