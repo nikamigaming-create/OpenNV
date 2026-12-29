@@ -14,6 +14,9 @@ begin function {iButton}
     if iMode == 4
         if player.AuxVarGetFlt "*FCReader"
             if player.AuxVarGetFlt "*FCLPaint" == 3
+                if player.AuxVarGetFlt "*FCReader" == 1 && (iButton == 0 || iButton == 1)
+                    player.AuxVarSetFlt "_FCClinicAnswer" (iButton + 1)
+                endif
                 player.AuxVarSetFlt "_FCReaderDone" 1
             endif
             player.AuxVarErase "*FCReader"
@@ -21,6 +24,9 @@ begin function {iButton}
             let rCases := CompileScript "FCVault/DriverQuests.txt"
             let rBag := GetFormFromMod "OpenNV.esp" "000B19"
             Call rCases 2 rBag
+            if iButton == 0 && player.AuxVarGetFlt "_FCTripOrigin" == 1 && player.AuxVarGetFlt "_FCClinicStep" == 9 && player.AuxVarGetFlt "_FCClinicAsk"
+                player.AuxVarSetFlt "*FCCopyNext" 1
+            endif
         endif
         let iResult := 1
     elseif iMode == 2

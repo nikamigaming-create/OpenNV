@@ -115,7 +115,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip',
                                         'station', 'arcade_trip', 'license_wire', 'machine_wire', 'rt_trial',
-                                        'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire'])
+                                        'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire', 'clinic_wire', 'use_wire'])
     parser.add_argument('--trials', type=Path, default=LOCAL.parent / 'mods/high-water/trials')
     parser.add_argument('--target', choices=['new-vegas', 'ttw'], default='new-vegas')
     parser.add_argument('--hall', type=Path, default=LOCAL / 'map-world/hall')
@@ -136,11 +136,15 @@ def main():
             result = booth.launch(cmd, True)
             if not result:
                 print((booth.qa / 'desktop-test.log').read_text(errors='replace')[-2200:])
-            elif args.test == 'rt_trial':
+            if args.test in ('rt_trial', 'use_wire', 'trip_wire'):
                 lines = (booth.qa / 'desktop-test.log').read_text(errors='replace').splitlines()
                 for line in lines:
                     if line.startswith(('Preview cadence', 'Game clock', 'Decoded take', 'Recorded mix',
-                                        'Captured game peak', 'Moving view', 'View delta', 'Diagnostic ')):
+                                        'Captured game peak', 'Moving view', 'View delta', 'Diagnostic ',
+                                        'Mix levels', 'Cue', 'Active', 'End ', 'Private audio', 'Signed photograph',
+                                        'Private keyboard', 'Reticle', 'Dispatch input', 'Envelope clue',
+                                        'Bound Use', 'Plate input', 'Simulator Use', 'Using diagnostic', 'On plate',
+                                        'Farewell ', 'Transfer ', 'Driver report', 'Inventory ', 'Dialogue')):
                         print(line)
             return result
         finally:

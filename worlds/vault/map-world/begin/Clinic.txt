@@ -1,0 +1,183 @@
+; An original bedside exchange. It starts inside the house, between
+; dispatch and the normal tag/trait choices. The later farewell belongs to
+; the game. The patient may remember the name or only recognize a photo.
+ref rRoad
+ref rDoor
+ref rBag
+ref rDoc
+ref rCall
+ref rCard
+ref rPick
+ref rSay
+ref rHere
+int iStep
+int iWait
+int iReady
+string_var sName
+begin function {}
+    if player.AuxVarGetFlt "_FCTripPhase" != 8 || player.AuxVarGetFlt "_FCTripTo" != 1 || player.AuxVarGetFlt "_FCTripOrigin"
+        return
+    endif
+    let iStep := player.AuxVarGetFlt "_FCClinicStep"
+    let rDoor := GetFormFromMod "FalloutNV.esm" "103E61"
+    let rDoc := GetFormFromMod "FalloutNV.esm" "104C0F"
+    let rHere := player.GetParentCell
+    if iStep == 0
+        if MenuMode
+            return
+        endif
+        let rRoad := GetFormFromMod "OpenNV.esp" "000A00"
+        let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+        if rHere != rRoad || player.GetItemCount rCard != 1 || player.AuxVarGetFlt "_FCLIssued" != 1
+            return
+        endif
+        player.AuxVarSetFlt "_FCClinicStep" 1
+        player.AuxVarErase "_FCReaderDone"
+        player.AuxVarErase "_FCClinicAnswer"
+        player.AuxVarErase "_FCClinicAsk"
+        player.AuxVarErase "_FCClinicRead"
+        player.AuxVarErase "_FCClinicFile"
+        player.AuxVarErase "*FCClinicWait"
+        DisablePlayerControls 1 0 0 0 0 0 0
+        ToggleFirstPerson 1
+        player.MoveTo rDoor -452 16 4
+        return
+    endif
+    if eval rHere != (rDoor.GetParentCell)
+        return
+    endif
+    if player.AuxVarGetFlt "*FCClinicPaint" && MenuMode 1001
+        let rCall := CompileScript "FCVault/ClinicPaper.txt"
+        if eval rCall
+            Call rCall
+        endif
+    endif
+    ; The chart stays in the driver's hands during the explanation.
+    ; Only the doctor's current line may advance over this specific page.
+    if player.AuxVarGetFlt "*FCLMode"
+        return
+    endif
+    if MenuMode
+        if iStep != 4 || MenuMode 1001 == 0 || player.AuxVarGetFlt "*FCClinicPage" != 4
+            return
+        endif
+    endif
+    let rSay := CompileScript "FCVault/Dispatch.txt"
+    let rPick := CompileScript "FCVault/ClinicPick.txt"
+    if eval !rSay || !rPick
+        player.AuxVarSetFlt "_FCTripPhase" (0 - 8)
+        EnablePlayerControls 1 0 0 0 0 0 0
+        return
+    endif
+    let iReady := Call rSay 0
+    if iReady == 0
+        return
+    endif
+    if iStep == 1
+        let iWait := player.AuxVarGetFlt "*FCClinicWait"
+        if iWait < 18
+            player.AuxVarSetFlt "*FCClinicWait" (iWait + 1)
+            player.SetAngle Z 110
+            player.SetAngle X 0
+            return
+        endif
+        if eval !(IsReference rDoc) || (rDoc.GetParentCell) != rHere || rDoc.GetDisabled || rDoc.GetDead
+            ; A conflicting start must not manufacture another speaker.
+            player.AuxVarSetFlt "_FCTripPhase" (0 - 8)
+            EnablePlayerControls 1 0 0 0 0 0 0
+            MessageEx "The clinic is empty. Dispatch is waiting for the doctor."
+            return
+        endif
+        ; The real duffel should be there when the patient asks about it.
+        ; Kit will place the belongings and key only after skills and traits.
+        let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+        if eval (IsReference rBag) && (rBag.GetParentCell) != rHere
+            rBag.MoveTo rDoor -320 -4 1
+        endif
+        player.AuxVarErase "*FCClinicWait"
+        if rDoc.IsTalking || player.IsTalking
+            return
+        endif
+        player.AuxVarSetFlt "_FCClinicStep" 2
+        Call rSay 101
+        return
+    endif
+    ; Only the papers and the driver's own replies carry
+    ; details added by this story. The doctor never identifies the gunman.
+    if rDoc.IsTalking || player.IsTalking
+        return
+    endif
+    if iStep == 2
+        if player.AuxVarGetFlt "_FCReaderDone" == 0
+            let rCall := CompileScript "FCVault/License.txt"
+            if eval Call rCall 4
+                player.AuxVarSetFlt "*FCReader" 1
+                Call rSay 103
+            endif
+            return
+        endif
+        if player.AuxVarGetFlt "_FCClinicAnswer" == 1
+            Call rSay 104
+        else
+            Call rSay 105
+        endif
+        player.AuxVarSetFlt "_FCClinicStep" 3
+        return
+    endif
+    if iStep == 3
+        player.AuxVarSetFlt "_FCClinicStep" 4
+        Call rSay 106
+    endif
+    if iStep >= 3 && iStep <= 5 && player.AuxVarGetFlt "_FCClinicFile" == 0 && MenuMode == 0
+        player.AuxVarSetFlt "*FCClinicPage" 4
+        player.AuxVarSetFlt "*FCClinicPaint" 1
+        MessageBoxExAlt rPick "GOODSPRINGS   /   PATIENT RECORD%rBrought in from the cemetery. Lead removed. The receipt in your wallet is clipped to the chart.|Look at the slip behind my license."
+        return
+    endif
+    if iStep == 4
+        Call rSay 107
+        player.AuxVarSetFlt "_FCClinicStep" 5
+        return
+    elseif iStep == 5
+        if player.AuxVarGetFlt "_FCClinicAsk" == 0
+            player.AuxVarSetFlt "*FCClinicPage" 1
+            player.AuxVarSetFlt "*FCClinicPaint" 1
+            Call rSay 108
+            let sName := player.AuxVarGetStr "_FCLName"
+            MessageBoxExAlt rPick "Found behind your license.%r%r%z   /   COURIER SIX%rOne sealed parcel. Hand delivery. Black and white thread in the clip.|That's my signature. Where's the parcel?|That check. The man on the hill wore it." sName
+            sv_Destruct sName
+            return
+        endif
+        player.AuxVarSetFlt "_FCClinicStep" 6
+        let iStep := 6
+    endif
+    if iStep == 6
+        if player.AuxVarGetFlt "_FCClinicRead" == 0
+            player.AuxVarSetFlt "*FCClinicPage" 2
+            player.AuxVarSetFlt "*FCClinicPaint" 1
+            Call rSay 114
+            MessageBoxExAlt rPick "PATIENT PROPERTY   /   GOODSPRINGS%rRecovered from your coat at the cemetery. Brass tag and ignition key. Fleet 77. In the bag by the door.|My keys. Thanks, Doc."
+            return
+        endif
+        player.AuxVarSetFlt "_FCClinicStep" 7
+        ; Keep the reply in the same acoustic space as his other recorded
+        ; lines. The unmodified in-person farewell comes after the exam.
+        Call rSay 116
+        return
+    elseif iStep == 7
+        let iWait := player.AuxVarGetFlt "*FCClinicWait"
+        if iWait < 3
+            player.AuxVarSetFlt "*FCClinicWait" (iWait + 1)
+            return
+        endif
+        player.AuxVarErase "*FCClinicWait"
+        Call rSay 117
+        player.AuxVarSetFlt "_FCClinicStep" 8
+        return
+    elseif iStep == 8
+        ; Let the driver see the form while he makes the joke.
+        Call rSay 118
+        player.AuxVarSetFlt "_FCClinicStep" 9
+        EnablePlayerControls 1 0 0 0 0 0 0
+    endif
+end

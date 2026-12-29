@@ -1,0 +1,69 @@
+; Keep both choices on the native menu. If the paper is unavailable
+; the text of the original prompt remains the readable copy.
+float fWide
+float fScreen
+float fHeight
+float fPaper
+float fTop
+string_var sDriver
+ref rKey
+begin function {}
+    if MenuMode 1001 == 0
+        return
+    endif
+    if player.AuxVarGetFlt "*FCClinicPage" == 4
+        let rKey := CompileScript "FCVault/ClinicChart.txt"
+        if eval rKey
+            Call rKey
+        endif
+        return
+    elseif player.AuxVarGetFlt "*FCClinicPage" == 2
+        let rKey := CompileScript "FCVault/ClinicEnvelope.txt"
+        if eval rKey
+            Call rKey
+        endif
+        return
+    endif
+    if player.AuxVarGetFlt "*FCClinicPage" != 1 && player.AuxVarGetFlt "*FCClinicPage" != 3
+        return
+    endif
+    if player.AuxVarGetFlt "*FCClinicPaint" != 1
+        return
+    endif
+    if eval (InjectUIXML "MessageMenu" "menus\prefabs\FCVault\waybill.xml") == 0
+        return
+    endif
+    player.AuxVarErase "*FCClinicPaint"
+    let fWide := GetUIFloat "MessageMenu/FCVaultWaybill/width"
+    let fHeight := 2 * (GetUIFloat "MessageMenu/FCVaultWaybill/y") + (GetUIFloat "MessageMenu/FCVaultWaybill/height")
+    let fScreen := fWide / 0.525
+    let fPaper := (fHeight - 202) * 2
+    if fPaper > fScreen * 0.85
+        let fPaper := fScreen * 0.85
+    endif
+    if fPaper <= 350
+        SetUIFloat "MessageMenu/FCVaultWaybill/visible" 0
+        return
+    endif
+    let fTop := (fHeight - fPaper / 2 - 156) / 2
+    SetUIFloat "MessageMenu/FCVaultWaybill/width" fPaper
+    SetUIFloat "MessageMenu/FCVaultWaybill/x" ((fScreen - fPaper) / 2)
+    SetUIFloat "MessageMenu/FCVaultWaybill/y" fTop
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/width" (fPaper + 10)
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/x" ((fScreen - fPaper) / 2 - 5)
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/y" fTop
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/height" (fPaper / 2 + 156)
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_ButtonList/y" (fPaper / 2 + 15)
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_MessageText/alpha" 0
+    let sDriver := player.AuxVarGetStr "_FCLName"
+    SetUIStringEx "MessageMenu/FCVaultWaybill/Driver/string" "%z" sDriver
+    sv_Destruct sDriver
+    if player.AuxVarGetFlt "*FCClinicPage" == 3
+        SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_ButtonList/y" (fPaper / 2 + 70)
+        if player.AuxVarGetFlt "*FCCopyKnown"
+            SetUIStringEx "MessageMenu/FCVaultWaybill/Thread/string" "Benny. The Tops. Same check as the thread in this clip."
+        else
+            SetUIStringEx "MessageMenu/FCVaultWaybill/Thread/string" "A short black and white thread is caught in the clip."
+        endif
+    endif
+end

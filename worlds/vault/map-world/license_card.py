@@ -52,7 +52,7 @@ def panel():
     <y><copy src="screen()" trait="height"/><sub src="me()" trait="height"/><div>2</div></y>
 """
     xml += image('Paper', r'FCVault\license.dds', 0, 0, 1536, 1024, 1)
-    xml += text('Pending', 100, 536, 1, 'PHOTO DUE')
+    xml += text('Pending', 100, 536, 1, 'READING...')
     xml += image('Portrait', r'FCVault\license_photo.dds', 52, 327, 400, 500, 8, 0)
     xml += text('Driver', 515, 295)
     xml += text('Issue', 314, 882)

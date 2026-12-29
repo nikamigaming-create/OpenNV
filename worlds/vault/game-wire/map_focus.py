@@ -149,6 +149,10 @@ def _binding(profile, destination, *, expected=None, tap=False, xr=False):
         if tap:
             action += 'TapControl 5\n'
         action += f'SetFunctionValue {int(expected)}'
+    # The headset uses its own A action. Never synthesize the keyboard
+    # binding when the game says it is disabled. We can still exercise
+    # the separate controller path without changing a single binding.
+    disabled = '' if xr else 'IsControlDisabled 5 || '
     key = wire.script(f'''ref rPlate
 ref rCard
 begin function {{}}
@@ -174,7 +178,7 @@ endif
 if player.AuxVarGetFlt "_FCTripPhase" || player.AuxVarGetFlt "_FCTripOrigin" || player.AuxVarGetFlt "*FCRide" || player.AuxVarGetFlt "*FCKitPlace"
     return
 endif
-if IsControlDisabled 5 || IsControlPressed 5
+if {disabled}IsControlPressed 5
     return
 endif
 {action}
@@ -207,9 +211,25 @@ def _simulator(wire):
             or state.get('pid') != int(wire.state().get('process', 0))
             or not isinstance(state.get('controls'), dict) or state['controls'].get('a') is not False):
         raise RuntimeError('Need a live simulator for this game with A released')
-    for name in ('next.tmp', 'command.txt'):
-        pending = folder / name
-        if pending.exists() or pending.is_symlink():
+    temp = folder / 'next.tmp'
+    batch = folder / 'command.txt'
+    if temp.exists() or temp.is_symlink() or batch.is_symlink():
+        raise RuntimeError('Another simulator command is pending')
+    if batch.exists():
+        # The simulator keeps the latest command file, including one it
+        # already consumed. Match the complete batch and live sequence.
+        ack = folder / 'ack.txt'
+        if not ack.is_file() or ack.resolve() != ack or ack.stat().st_mtime_ns < batch.stat().st_mtime_ns:
+            raise RuntimeError('Another simulator command is pending')
+        try:
+            last = ack.read_text('ascii').splitlines()
+            sent = batch.read_text('ascii').splitlines()
+        except (OSError, UnicodeError) as error:
+            raise RuntimeError('Could not verify the simulator acknowledgement') from error
+        seq = state.get('cmdSeq')
+        if (type(seq) is not int or seq < 1 or not sent or len(last) != 2
+                or re.fullmatch(rf'seq={seq} frame=[0-9]+ error=-', last[0]) is None
+                or last[1] != 'last=' + ' | '.join(sent)):
             raise RuntimeError('Another simulator command is pending')
 
 

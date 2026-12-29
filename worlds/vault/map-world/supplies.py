@@ -57,7 +57,7 @@ def pick():
 '''
             elif isinstance(does, Look): text += f'\t\tlet rThing := CompileScript "FCVault/OwnRoom.txt"\n\t\tCall rThing {does.place}\n\t\tplayer.AuxVarSetFlt "*FCPageNext" {NUMBER[page]}\n'
             elif isinstance(does, int):
-                if does == 0xB24: text += '\t\tif player.AuxVarGetFlt "*FCPlaces" == 0\n\t\t\tplayer.AuxVarSetFlt "*FCPlaces" 1\n\t\t\tlet rThing := CompileScript "FCVault/Places.txt"\n\t\t\tCall rThing\n\t\tendif\n'
+                if does == 0xB24: text += '\t\tif player.AuxVarGetFlt "_FCPlaces" == 0\n\t\t\tlet rThing := CompileScript "FCVault/Places.txt"\n\t\t\tCall rThing\n\t\tendif\n'
                 text += f'\t\tlet rThing := GetFormFromMod "{OURS}" "{does:06X}"\n\t\tplayer.MoveTo rThing\n'
             else:
                 for mod, number, count in does: text += f'\t\tlet rThing := GetFormFromMod "{mod}" "{number:06X}"\n\t\tif IsFormValid rThing\n\t\t\tplayer.AddItem rThing {count} 1\n\t\telse\n\t\t\tlet fMissing := 1\n\t\tendif\n'

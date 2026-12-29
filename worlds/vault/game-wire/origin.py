@@ -32,8 +32,15 @@ def run(profile):
     label = '000C5B' if capital else '000C5A'
     base = '0009A1' if capital else '0009A0'
     require(query(label, 'rThing.GetBaseForm')[7:], base + ' kind 21', 'label base')
-    require(do(f'let rName := GetFormFromMod "OpenNV.esp" "{label}"',
-               'rName.Activate player 1', refs='ref rName\n'), '1', 'map')
+    # Some starts play the opening movie before the script can return.
+    activated = script(f'''ref rName
+begin function {{}}
+let rName := GetFormFromMod "OpenNV.esp" "{label}"
+rName.Activate player 1
+SetFunctionValue 1
+end''', 95)
+    print('after activation', state(), flush=True)
+    require(activated, '1', 'map')
     quest = '01F388' if capital else '102037'
     for _ in range(30):
         time.sleep(4)

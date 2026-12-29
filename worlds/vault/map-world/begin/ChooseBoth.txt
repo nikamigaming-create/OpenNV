@@ -24,7 +24,7 @@ begin function {rBase}
 		let rQuest := GetFormFromMod "Fallout3.esm" "014E87"
 		StartQuest rQuest
 		rRadio.Enable
-		set GameHour to 12
+		player.AuxVarSetFlt "_FCTripHour" 12
 		set GameYear to 2281
 		set GameMonth to 9
 		set GameDay to 12

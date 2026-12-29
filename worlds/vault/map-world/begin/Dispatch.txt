@@ -17,7 +17,7 @@ begin function {iCue}
         player.AuxVarSetFlt "*FCWrenSay" 0
         player.AuxVarSetFlt "*FCNoRadio" 1
     endif
-    if iCue < 0 || iCue > 21
+    if iCue < 0 || (iCue > 21 && iCue < 101) || iCue > 119
         return
     endif
     player.AuxVarSetFlt "*FCWrenWait" 0

@@ -26,14 +26,14 @@ FUNCTION = 'nvse/user_defined_functions/FCVault/DriverQuests.txt'
 # drivers have their own crossroads instead, regardless of the random draw.
 ROUTES = (
     ('Mojave', 'Goodsprings / One pool table', (
-        'You stopped for a boy with a lamp. We found a length of wire stretched across the road at ankle height. '
-        'By the time he got the shovel away from the man behind you, 77 was halfway down the grade.',
-        'You called for a tow. The man on the line already knew your call sign. '
-        'He had 77 on the hook before the boy with the lamp could give you back your license.',
-        'You put 77 in the ditch to miss a white car. The slate came through the back of the cab. '
-        'The fellow who pulled you out of the wash found your license in the only pocket that was still dry.',
-        'Your horn woke the bride in the white car. She got clear. Your trailer came around and hit the cab. '
-        'She tore a strip off her veil to keep you from bleeding out.',
+        'You stopped for a boy with a lamp. A cable brought the post down on your hood. '
+        'The boy saw two men take 77. When we found it they had pulled the battery.',
+        'The tow ticket has no name on it. The boy remembered where they dropped 77. '
+        'Check the battery cutoff before you try to start it.',
+        'You swerved to miss a white car. Three slabs of slate came loose. '
+        'The front of 77 folded in on the fan. There should be a jack in the rear locker.',
+        'The bride heard your horn. She says 77 rolled to a stop with the cutoff tripped. '
+        'She tore a strip off her veil for your arm.',
     )),
     ('Capital', 'Capital Wasteland / Two copiers', (
         'You got the woman in labor to the far bank. Then the span gave way under 77. '
@@ -60,6 +60,12 @@ CROSSROADS = (
     'You cut the wire to the salvage beacon. The last battery ran flat in traffic. '
     'The tow mechanic found your license in the fuse box and signed for a driver as well as a truck.',
 )
+MOJAVE_COPY = (
+    "The clip held two jobs. The slate stayed with 77. You took the sealed parcel up the hill on foot. "
+    "The second slip is signed Courier Six, in the same hand as your license. "
+    "Somebody in a checkered coat asked after that parcel in Goodsprings. "
+    "Whoever dug you out left the license in your coat. The parcel was gone."
+)
 SIGNATURE = ("I pulled the first bill of lading we ever wrote for 77. Your driver file was stapled to the back. "
              "Same name as the card in your hand. Same seven scores. The signature is two hundred years old.\n\n"
              "You drove for the Long Haul then. You still do.\n\nWren")
@@ -69,6 +75,8 @@ def reports():
     for destination, (slug, route, accounts) in enumerate(ROUTES):
         for n, account in enumerate(accounts + CROSSROADS):
             number = FIRST_REPORT + destination * 10 + n
+            if destination == 0:
+                account += '\n\n' + MOJAVE_COPY
             text = f'ACROSS AMERICA   /   PLATE 77\n{route}\n\n{account}\n\n{SIGNATURE}'
             data = sub('EDID', f'FCDispatch77{slug}{n}') + sub('OBND', bytes(12))
             data += sub('FULL', 'Dispatch Report - Plate 77') + sub('DATA', b'\1')
@@ -131,12 +139,12 @@ def quest(number, name, title, stages, objectives):
 def questions():
     identity = quest(WHO, 'FCWhoAmI', 'Who Am I?', {
         10: "I've got an Across America driver's license. I need a good look at it.",
-        20: "That's my face on the license. The date makes no sense. My bag might tell me what happened.",
+        20: "That's my face on the license. My bag might tell me what happened.",
         30: "Wren matched my license to a bill of lading from two hundred years ago. I drove truck 77 for the Long Haul.",
     }, {
         10: "Examine your Across America driver's license in the Aid tab.",
         20: "Find the dispatch report for plate 77 in your bag.",
-        21: "Read Dispatch Report - Plate 77 in your Pip-Boy.",
+        21: "Read Dispatch Report - Plate 77 once you have a Pip-Boy.",
     })
     truck = quest(TRUCK, 'FCWheresMyTruck', 'Where’s My Truck?', {
         10: "There's a brass key in the bottom of my bag. The tag says 77.",

@@ -19,9 +19,10 @@ WISHES = (*renderer.WISHES, ('fDefaultMasterVolume', 0))
 TRACING = os.environ.get('FC_RAY', 'on') == 'on'
 ENV = {}
 PHASE = os.environ.get('FC_RT_PHASE', 'probe')
-COLD = PHASE in ('reel', 'cold', 'lighting', 'coldstart', 'sound', 'sequence', 'measure', 'detail', 'slow')
+ROAD = PHASE in ('voyage', 'incident', 'clinic')
+COLD = ROAD or PHASE in ('clinic_sound', 'reel', 'cold', 'lighting', 'coldstart', 'sound', 'sequence', 'measure', 'detail', 'slow')
 STUDIO = COLD or PHASE in ('photo', 'start')
-RECORD = PHASE in ('sound', 'sequence', 'reel')
+RECORD = ROAD or PHASE in ('clinic_sound', 'sound', 'sequence', 'reel')
 if RECORD:
     WISHES = (*renderer.WISHES, ('fDefaultMasterVolume', .35),
               ('fDefaultEffectsVolume', .25), ('fDefaultVoiceVolume', .92))
@@ -30,7 +31,7 @@ if RECORD:
 def prepare(root):
     mods, environment = renderer.prepare(root, tracing=TRACING)
     ENV.update(environment)
-    if PHASE == 'sequence':
+    if PHASE in ('sequence', 'clinic_sound') or ROAD:
         path = root / 'renderer' / renderer.INI
         config = path.read_bytes()
         if config.count(b'Resolution=100%') != 1:
@@ -83,7 +84,13 @@ def prepare(root):
 
 
 def before_launch(profile):
-    if COLD:
+    if PHASE == 'clinic_sound':
+        import recovery_wire
+        recovery_wire.seed(profile)
+    elif ROAD:
+        from trip_wire import seed_issued
+        seed_issued(profile)
+    elif COLD:
         from studio_start import seed
         seed(profile)
 
@@ -136,7 +143,13 @@ def run(profile):
         if re.search(r'(?im)^(?:bMusicEnabled|fDefaultMusicVolume|fMainMenuMusicVolume|fDefaultRadioVolume)\s*=\s*(?!0(?:\.0+)?\s*$)\S', path.read_text(encoding='cp1252')):
             raise RuntimeError('Music must be disabled for this test')
     print('Early simulator', snapshot(root), flush=True)
-    if COLD:
+    if PHASE == 'clinic_sound':
+        from recovery_wire import load
+        load(profile)
+    elif ROAD:
+        from trip_wire import load
+        load(profile)
+    elif COLD:
         from studio_start import load
         if PHASE == 'slow' or os.environ.get('FC_STUDIO_PACE') == '1':
             wire.wait('main_menu', '1', 60)
@@ -199,9 +212,18 @@ def run(profile):
     if PHASE in ('start', 'photo', 'coldstart'):
         from studio_walk import run
         run(profile)
+    if PHASE == 'clinic_sound':
+        from clinic_wire import listen
+        listen()
+    if ROAD:
+        from studio_road import shoot
+        shoot(profile, PHASE)
     if PHASE == 'sequence':
         from studio_sequence import issue
         issue(profile)
+        from trip_wire import ISSUED, save
+        if not ISSUED.exists():
+            save(profile)
     if PHASE == 'reel':
         from studio_reel import opening
         opening()

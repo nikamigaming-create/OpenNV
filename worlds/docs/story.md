@@ -86,16 +86,37 @@ looks like, and at least three ways out. When a scene comes back after many trip
 
 ## The lands, one by one
 
-Each has a load, a way in that is played and not watched, three stories of ours, and what the map shows afterwards. The games' own stories stay
-as they are, and ours never touch their people or their endings.
+Each has a load, a playable way in, three stories of ours, and what the map shows afterwards. A Long Haul start can change
+the first conversation. The local story keeps its own suspects, discoveries and ending.
 
 ### The Mojave: one small parcel
 
 **Why you go.** A crate on the board: slate, felt, sixteen balls, for a room under Goodsprings that nobody has heard of. It has been here a while.
 
-**How you get there.** Night, the last hill. A man waves a lantern beside a car with its hood up. A boy of nine holds the lamp for you so that you can
-see the engine. You find what is wrong, and it is a wire that somebody pulled out. The boy is looking at your boots. "Sorry, mister," he says. You have time to
-turn your head. Last you see the dog, who will not leave. A shovel. Then a ceiling fan, and a doctor asking your name.
+**Two jobs, one clip.** A pool table in the trailer. A sealed parcel in your coat. Tear along the perforation and the same number
+shows on both halves. You signed for the freight under the name on your driver's license. You signed for the hand delivery as
+Courier Six. Wren has an older bill for that parcel. The date on hers is October 22, 2077.
+
+**The last hill.** A boy with a lamp, or a white car with a bridal veil caught in the door. Help the boy and a cable brings a post
+down across the hood. Call for a tow and a stranger who already knows your call sign hauls 77 away. Swerve for the bride and
+loose slate crushes the fan. Lean on the horn and she binds your arm with her veil. Whichever costs you the truck, you finish
+the small job on foot. Someone has been asking after the parcel in Goodsprings.
+
+**At the clinic.** The first thing Doc wants to know is your name. There it is in your hand, under a picture you may or
+may not recognize. He tells you what he had to dig out of your head. He turns over the receipt behind your photo and asks
+what you see. The signature is yours. Or maybe what you remember is the man on the hill and the check caught in that clip.
+An envelope lists what else came in with you. Red glass in the lining if you stopped for the boy. A tow stub if you called
+for help. The brass tag and key are in your bag by the door. You can go after the rig or follow the paper trail first.
+
+**Voices on arrival.** In each place, let the locals speak in their own recorded voices. Use complete responses available
+in the player's game. Listen for the point where Wren loses the signal, then leave room for the first voice in the new place.
+The slip and envelope tell us what changed on this particular trip. Doc's own farewell still explains who found you and
+why he read your note. At a birth, the person filling out the form puts down the pen before the family starts talking.
+
+**What happened.** Benny caught the Courier on the way in and took the parcel. He had a reason to intercept the driver
+on foot. Whether he paid anyone to stop the truck is still an open question. Let the player learn his name in the Mojave.
+Only connect the check to the Tops on the card after the player finds evidence of both. Never turn the clinic into a second
+character creation or send an ordinary start through the Long Haul exchange.
 
 **Our stories there**
 

@@ -64,7 +64,7 @@ begin function {iPlace}
 		player.EquipItem rThing 0 1
 		; Beside his front door, inside. The way out of Goodsprings is its old gas station, under the roof of the pumps.
 		let rGoal := GetFormFromMod "FalloutNV.esm" "103E61"
-		rBag.MoveTo rGoal -52 138 0
+		rBag.MoveTo rGoal -320 -4 1
 		let rGoal := GetFormFromMod "FalloutNV.esm" "109040"
 		rMark.MoveTo rGoal 1376 -302 -43
 		let rThing := GetFormFromMod "OpenNV.esp" "000B1B"

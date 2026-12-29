@@ -79,7 +79,9 @@ begin function {iAction}
         return
     endif
     if iStep != 6 && rHere != rRoad
-        return
+        if iAction != 1 || rHere != rHouse || player.AuxVarGetFlt "_FCClinicStep" != 9
+            return
+        endif
     endif
     if iStep == 6
         if eval rHere != rHouse || (rBag.GetParentCell) != rHouse
@@ -147,7 +149,7 @@ begin function {iAction}
             endif
             let fTurn := player.GetAngle Z + player.GetHeadingAngle rBag
             player.SetAngle Z fTurn
-            player.SetAngle X 0
+            player.SetAngle X 35
         endif
         player.AuxVarErase "*FCWestWait"
         player.AuxVarSetFlt "_FCWestArrival" 7
@@ -195,6 +197,9 @@ begin function {iAction}
         return
     endif
 
+    if player.AuxVarGetFlt "*FCWrenVoice" > 0 || player.AuxVarGetFlt "*FCWrenSay"
+        return
+    endif
     ; Claim the one placement before calling out. A failed Kit is reported
     ; instead of running its inventory and room setup a second time.
     SetFunctionValue (0 - 1)
@@ -210,10 +215,12 @@ begin function {iAction}
     if GetStage rClinic != 110
         return
     endif
-    ; This persistent floor marker is in the house but outside the exit
-    ; trigger. Walking to the door is what starts the ordinary farewell.
+    ; An older road save can still reach this handoff without the earlier
+    ; move. Use the same clear landing in front of the bag.
     ToggleFirstPerson 1
     player.AuxVarSetFlt "_FCWestArrival" 6
     SetFunctionValue 0
-    player.MoveTo rFloor
+    if rHere != rHouse
+        player.MoveTo rDoor -452 16 4
+    endif
 end

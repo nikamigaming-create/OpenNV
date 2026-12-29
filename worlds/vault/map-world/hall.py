@@ -14,6 +14,10 @@ import folk, gear, own as room_of_ones_own, places, road, stand, stop, supplies,
 import quarters
 import funhouse
 import license_card
+import waybill
+import key_envelope
+import clinic_chart
+import birth_record
 import license_machine
 import hazards, crossing, road_cast, license_dials, dispatch_hood, driver_quests, fleet_truck, ambush
 import walk
@@ -212,13 +216,26 @@ if __name__ == '__main__':
                  'LicenseGate', 'LicenseHold', 'LicenseUsed', 'LicensePaint', 'LicenseMachine',
                  'LicenseDesk', 'LicenseNative', 'LicenseFeed', 'LicenseScreen', 'Family', 'Hazard', 'Crossing', 'Cast', 'DialPaint', 'DialStep', 'TripPages', 'TripPick', 'TripMap', 'TruckBody',
                  'Dispatch', 'DeskVoice', 'TripTick', 'TripSound', 'TripDrive', 'TripScene',
-                 'Recover', 'TruckInspect', 'TruckPick', 'ArrivalWest', 'ArrivalEast', 'Ambush', 'TruckReturn', 'DriverQuests'):
+                 'Recover', 'TruckInspect', 'TruckPick', 'ArrivalWest', 'ArrivalEast', 'Ambush', 'TruckReturn', 'DriverQuests',
+                 'Clinic', 'ClinicPick', 'ClinicPaper', 'ClinicEnvelope', 'ClinicChart', 'CapitalChart', 'CourierCopy'):
         place = 'nvse/plugins/scripts' if name == 'gr_FCVault' else 'nvse/user_defined_functions/FCVault'
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
     shutil.rmtree(out / 'sound', ignore_errors=True); shutil.copytree(Path(__file__).with_name('voices'), out / 'sound/voice' / b.PLUGIN, ignore=shutil.ignore_patterns('*.json'))
     (out / 'nvse/plugins/scripts/gr_FCVaultRides.txt').write_text(folk.rides()); (out / 'nvse/user_defined_functions/FCVault/ShopOpen.txt').write_text(folk.shops()); (out / 'nvse/user_defined_functions/FCVault/Places.txt').write_text(places.script()); (out / 'nvse/user_defined_functions/FCVault/OwnRoom.txt').write_text(room_of_ones_own.script())
     supplies.written(out / 'nvse/user_defined_functions/FCVault', out / 'nvse/plugins/scripts/gr_FCVaultRides.txt')
     license_card.make_art(out)
+    for key, root in [('waybill', 'Waybill'), ('key_envelope', 'Envelope'),
+                      ('clinic_chart', 'Chart'), ('birth_record', 'Record'), ('rewarming', 'Record')]:
+        paper = out / f'menus/prefabs/FCVault/{key}.xml'
+        if paper.exists():
+            marker = f'<rect name="FCVault{root}">'.encode('ascii')
+            if paper.resolve() != paper.absolute() or not paper.read_bytes().startswith(marker):
+                raise FileExistsError('Unexpected file at the generated paper path')
+            paper.unlink()
+    waybill.made(out)
+    key_envelope.made(out)
+    clinic_chart.made(out)
+    birth_record.made(out)
     stand.made(out); own, plugins = Path(__file__).with_name('stage'), out / 'nvse/plugins'; shutil.rmtree(plugins / 'OpenNVStage', ignore_errors=True); (plugins / 'OpenNVStage').mkdir(parents=True)
     shutil.copy2(own / 'obj/OpenNVStage.dll', plugins); shutil.copy2(own / 'Ground.bin', plugins / 'OpenNVStage'); shutil.copytree(own / 'plays', plugins / 'OpenNVStage/plays'); shutil.copytree(own / 'tales', plugins / 'OpenNVStage/tales')
     plugin(out, [(name, *TABLE, 0, 0, 1.) for name in PARTS] + SIGNS + [('Names', *TABLE, 0, 0, 1.)], np.load(made.parent / 'out/map.npz')['label plate|v'][:, :3] / begins.M, np.load(made.parent / 'out/map.npz')['land|v'][:, :3].astype(float))

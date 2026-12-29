@@ -20,7 +20,7 @@ begin function {rBase}
     endif
     if player.AuxVarGetFlt "_FCTripOrigin" || player.AuxVarGetFlt "*FCKitPlace"
         ; Retain the first kit, the room and the original quest. Do not start a second childhood.
-        if iPlace == 1 && player.AuxVarGetFlt "*FCStopFound" && player.AuxVarGetFlt "*FCPlaces"
+        if iPlace == 1 && player.AuxVarGetFlt "_FCStopFound" && player.AuxVarGetFlt "_FCPlaces"
             player.AuxVarSetFlt "*FCRide" 2
         else
             MessageBoxEx "No pickup on the board yet. Find a driver at the other end first.|Back to the map"

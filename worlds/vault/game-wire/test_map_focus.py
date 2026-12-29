@@ -237,6 +237,24 @@ class Input(unittest.TestCase):
         self.assertEqual(self.orders, [])
         self.assertEqual(self.buttons, [])
 
+    def test_previous_pose_must_be_fully_acknowledged_before_press(self):
+        folder = self.simulator(cmdSeq=33)
+        batch = folder / 'command.txt'
+        batch.write_text('spectator off\nhead pose 0 1 0 0 0 0\n')
+        ack = folder / 'ack.txt'
+        text = 'seq=33 frame=239 error=-\nlast=spectator off | head pose 0 1 0 0 0 0\n'
+        for bad in (text.replace('seq=33', 'seq=31'), text.replace('error=-', 'error=bad'),
+                    text.replace('pose 0', 'pose 1')):
+            ack.write_text(bad)
+            with self.assertRaises(RuntimeError):
+                m.press(self.profile, m.MOJAVE, method='xr')
+        self.assertEqual(self.buttons, [])
+        ack.write_text(text)
+        self.assertTrue(m.press(self.profile, m.MOJAVE, method='xr'))
+        self.assertEqual(self.buttons, ['btn a press 150'])
+        self.assertEqual(self.orders, [])
+        self.assertFalse(any('IsControlDisabled 5' in cmd for cmd in self.commands))
+
     def test_simulator_no_keyboard_required_and_no_double_press(self):
         self.simulator()
         self.binding = '255'

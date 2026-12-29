@@ -1,0 +1,40 @@
+; Show the signed name while the clinician reads the chart.
+float fWide
+float fScreen
+float fHeight
+float fPaper
+float fTop
+string_var sDriver
+begin function {}
+    if MenuMode 1001 == 0 || player.AuxVarGetFlt "*FCClinicPage" != 4 || player.AuxVarGetFlt "*FCClinicPaint" != 1
+        return
+    endif
+    if eval (InjectUIXML "MessageMenu" "menus\prefabs\FCVault\clinic_chart.xml") == 0
+        return
+    endif
+    player.AuxVarErase "*FCClinicPaint"
+    let fWide := GetUIFloat "MessageMenu/FCVaultChart/width"
+    let fHeight := 2 * (GetUIFloat "MessageMenu/FCVaultChart/y") + (GetUIFloat "MessageMenu/FCVaultChart/height")
+    let fScreen := fWide / 0.525
+    let fPaper := (fHeight - 156) * 2
+    if fPaper > fScreen * 0.85
+        let fPaper := fScreen * 0.85
+    endif
+    if fPaper <= 350
+        SetUIFloat "MessageMenu/FCVaultChart/visible" 0
+        return
+    endif
+    let fTop := (fHeight - fPaper / 2 - 110) / 2
+    SetUIFloat "MessageMenu/FCVaultChart/width" fPaper
+    SetUIFloat "MessageMenu/FCVaultChart/x" ((fScreen - fPaper) / 2)
+    SetUIFloat "MessageMenu/FCVaultChart/y" fTop
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/width" (fPaper + 10)
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/x" ((fScreen - fPaper) / 2 - 5)
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/y" fTop
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/height" (fPaper / 2 + 110)
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_ButtonList/y" (fPaper / 2 + 15)
+    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_MessageText/alpha" 0
+    let sDriver := player.AuxVarGetStr "_FCLName"
+    SetUIStringEx "MessageMenu/FCVaultChart/Driver/string" "%z" sDriver
+    sv_Destruct sDriver
+end

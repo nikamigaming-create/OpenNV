@@ -139,6 +139,14 @@ begin function {iAction rTarget}
         if iAction == 1 && iStage == 0 && player.AuxVarGetFlt "_FCLTray" == 0
             StartQuest rIdentity
             let iNext := 10
+            ; The signed bedside photo and either answer count as looking.
+            ; An earlier save without that exchange still needs an inspection.
+            if player.AuxVarGetFlt "_FCTripOrigin" == 1 && player.AuxVarGetFlt "_FCClinicStep" == 9 && player.AuxVarGetFlt "_FCReaderDone"
+                let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+                if player.GetItemCount rCard == 1 && player.AuxVarGetFlt "_FCClinicAnswer" > 0 && player.AuxVarGetFlt "_FCClinicAsk" > 0
+                    let iNext := 20
+                endif
+            endif
         elseif iAction == 2 && iStage == 10
             let rCard := GetFormFromMod "OpenNV.esp" "000A50"
             if player.AuxVarGetFlt "*FCLMode" != 4 || player.GetItemCount rCard != 1

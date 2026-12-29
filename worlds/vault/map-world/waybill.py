@@ -315,6 +315,11 @@ def panel():
         <red>32</red><green>42</green><blue>87</blue><systemcolor>0</systemcolor>
         <string></string>
     </text>
+    <text name="Thread"><depth>5</depth><font>1</font>
+        {fraction('x', 170)}{fraction('y', 1040)}
+        <red>250</red><green>207</green><blue>132</blue><systemcolor>0</systemcolor>
+        <string></string>
+    </text>
 </rect>
 """
 

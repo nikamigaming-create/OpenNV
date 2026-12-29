@@ -32,6 +32,15 @@ def wait_for(child, ready):
     raise RuntimeError('No start clock from the final eye')
 
 
+def reference(folder, name):
+    if name.startswith('Doc_'):
+        import verify_dialogue
+        _, info, response = name.split('_')
+        archive = BUILD.parent / 'cast-runtime/local/flat-capture/game/Data/Fallout - Voices1.bsa'
+        return verify_dialogue.reference(archive, 'maleuniquedocmitchell', int(info, 16), int(response))
+    return verify.reference(folder / (name + '.wav'))
+
+
 def validate(clip, pid, ready, names):
     meta = json.loads(clip.with_suffix('.json').read_bytes())
     # Even if a take fails, keep a diagnosis of its other channels.
@@ -42,11 +51,15 @@ def validate(clip, pid, ready, names):
           round(start - ready['startQpcSeconds'], 4), flush=True)
     verify.require((meta['width'], meta['height']) == (1920, 1080), 'Need the complete right eye')
     folder = wire.WIRE.parent / 'dispatch' / SOUND
-    cues = {name: verify.reference(folder / (name + '.wav')) for name in names}
+    cues = {name: reference(folder, name) for name in names}
     with clip.with_suffix('.packets').open('rb') as raw:
         game = verify.read_packets(raw, start, length)
     print('Game clock', clip.stem, verify.find_cues(game, cues), flush=True)
     verify.check_frames(meta, ready, pid)
+    import private_renderer as renderer
+    runtime = wire.WIRE.parent
+    verify.check_lighting((runtime / 'renderer' / renderer.INI).read_text(encoding='cp1252'),
+                          (runtime / 'organizer/native/FalloutNV/TTWVR.log').read_text(errors='replace'))
     mux(clip, meta)
     movie = verify.decode_movie(clip, meta, length)
     print('Decoded take', clip.stem, meta['encodedFrames'], meta['repeatedFrames'],

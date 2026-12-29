@@ -96,6 +96,13 @@ begin function {}
 				endif
 			endif
 		endif
+        if player.AuxVarGetFlt "*FCCopyNext" && MenuMode == 0
+            let rThing := CompileScript "FCVault/CourierCopy.txt"
+            Call rThing
+        elseif player.AuxVarGetFlt "*FCClinicPage" == 3 && player.AuxVarGetFlt "*FCClinicPaint" && MenuMode 1001
+            let rThing := CompileScript "FCVault/ClinicPaper.txt"
+            Call rThing
+        endif
 		if player.AuxVarGetFlt "*FCLNext" && MenuMode == 0
 			let rThing := CompileScript "FCVault/LicenseShow.txt"
 			Call rThing
@@ -148,10 +155,10 @@ begin function {}
 				rThing.Disable
 			endif
 		endif
-		if rHere == (GetFormFromMod "OpenNV.esp" "000D00") && player.AuxVarGetFlt "*FCStopFound" == 0
+		if rHere == (GetFormFromMod "OpenNV.esp" "000D00") && player.AuxVarGetFlt "_FCStopFound" == 0
 			let rThing := GetFormFromMod "OpenNV.esp" "000D03"
 			rThing.Enable
-			player.AuxVarSetFlt "*FCStopFound" 1
+			player.AuxVarSetFlt "_FCStopFound" 1
 		endif
 		; The lamps of the stop burn from dusk to dawn.
 		if rHere == (GetFormFromMod "OpenNV.esp" "000D00")
@@ -166,8 +173,7 @@ begin function {}
 		endif
 		; The leaving place of a land is set out when the player first comes near it, in old saves too.
 		let rThing := GetFormFromMod "FalloutNV.esm" "109040"
-		if player.AuxVarGetFlt "*FCPlaces" == 0 && player.IsInInterior == 0 && player.GetDistance rThing < 9000
-			player.AuxVarSetFlt "*FCPlaces" 1
+		if player.AuxVarGetFlt "_FCPlaces" == 0 && player.IsInInterior == 0 && player.GetDistance rThing < 9000
 			let rKit := CompileScript "FCVault/Places.txt"
 			Call rKit
 		endif

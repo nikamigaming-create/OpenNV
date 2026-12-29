@@ -1,0 +1,25 @@
+; Only the slip the doctor just showed can answer this question.
+int iButton
+int iPage
+begin function {iButton}
+    let iPage := player.AuxVarGetFlt "*FCClinicPage"
+    if iPage == 0 || iButton < 0 || iButton > 1
+        return
+    endif
+    player.AuxVarErase "*FCClinicPage"
+    player.AuxVarErase "*FCClinicPaint"
+    if iPage == 3
+        player.AuxVarErase "*FCCopyKnown"
+        return
+    endif
+    if player.AuxVarGetFlt "_FCTripPhase" != 8 || player.AuxVarGetFlt "_FCTripTo" != 1
+        return
+    endif
+    if iPage == 4 && iButton == 0 && (player.AuxVarGetFlt "_FCClinicStep" == 4 || player.AuxVarGetFlt "_FCClinicStep" == 5)
+        player.AuxVarSetFlt "_FCClinicFile" 1
+    elseif iPage == 1 && player.AuxVarGetFlt "_FCClinicStep" == 5
+        player.AuxVarSetFlt "_FCClinicAsk" (iButton + 1)
+    elseif iPage == 2 && iButton == 0 && player.AuxVarGetFlt "_FCClinicStep" == 6
+        player.AuxVarSetFlt "_FCClinicRead" 1
+    endif
+end

@@ -77,6 +77,10 @@ begin function {fPush fSteer}
         let fPush := 0
         let fSteer := 0
         let fBeat := fTime
+        if iScene == 1 && iChoice == 2 && player.AuxVarGetFlt "_FCTripImpact" == 0
+            player.AuxVarSetFlt "_FCTripImpact" 1
+            player.AuxVarSetFlt "*FCDeskFX" 7
+        endif
         if iScene == 2
             if iChoice == 2 && fTime < 0.2
                 let fSteer := 0.2

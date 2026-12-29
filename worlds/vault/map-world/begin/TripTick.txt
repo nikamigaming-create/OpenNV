@@ -100,8 +100,8 @@ begin function {}
         Call rCall iPhase
         return
     endif
-    if iPhase == 7 && player.AuxVarGetFlt "_FCReaderDone" == 0
-        ; Confirm the picture in the west. In the east a medic reads for the driver.
+    if iPhase == 7 && iDest == 2 && player.AuxVarGetFlt "_FCReaderDone" == 0
+        ; Only the Capital medic needs the card before moving into the next room.
         let rCall := CompileScript "FCVault/License.txt"
         if eval Call rCall 4
             player.AuxVarSetFlt "*FCReader" iDest
@@ -142,6 +142,16 @@ begin function {}
         if rHere != rRoad && player.AuxVarSize "_FCTripHour"
             set GameHour to player.AuxVarGetFlt "_FCTripHour"
             player.AuxVarErase "_FCTripHour"
+        endif
+        if iDest == 1 && player.AuxVarGetFlt "_FCWestArrival" == 0 && player.AuxVarGetFlt "_FCClinicStep" != 9
+            let rCall := CompileScript "FCVault/Clinic.txt"
+            if eval !rCall
+                player.AuxVarSetFlt "_FCTripPhase" (0 - 8)
+                EnablePlayerControls 1 0 0 0 0 0 0
+                return
+            endif
+            Call rCall
+            return
         endif
         let iDone := Call rEnd 1
         if iDone == 1

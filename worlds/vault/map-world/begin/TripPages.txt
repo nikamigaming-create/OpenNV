@@ -13,7 +13,7 @@ begin function {iPage}
     let rPick := CompileScript "FCVault/TripPick.txt"
     if iPage == 1
         if iEast == 1
-            MessageBoxExAlt rPick "GOODSPRINGS   /   One small parcel%r%rSlate, green felt, sixteen balls. The man who ordered them paid for delivery to a room under a town. No stairs on the plans.|Take the load|Leave it on the board"
+            MessageBoxExAlt rPick "GOODSPRINGS   /   One small parcel%r%rOne pool table for the room under Goodsprings. A second job is clipped to the bill. One sealed parcel. Hand delivery. Signed, Courier Six.|Take the load|Leave it on the board"
         else
             MessageBoxExAlt rPick "CAPITAL WASTELAND   /   Two of them%r%rTwo copying machines on the bill. One signature on the receipt. Wren wants you to find out who took the other one.|Take the load|Leave it on the board"
         endif
@@ -27,7 +27,7 @@ begin function {iPage}
         elseif iEast == 1 && iDraw == 1
             MessageBoxExAlt rPick "A hood is up on the last hill. A boy lifts a lamp. He keeps his eyes on your boots.|Pull over to help|Call for a tow"
         elseif iEast == 1
-            MessageBoxExAlt rPick "A white car comes across the center line. A bridal veil is caught in the door. The driver is asleep.|Take the ditch|Sound the horn"
+            MessageBoxExAlt rPick "A white car comes across the center line. A bridal veil is caught in the door. The driver is asleep.|Swerve clear|Sound the horn"
         elseif iDraw == 1
             MessageBoxExAlt rPick "A woman in labor waves you down. Ash sifts through the bridge. The last span begins to fold.|Get her across|Send her back to the clinic"
         else
@@ -47,13 +47,13 @@ begin function {iPage}
         elseif iFamily == 3
             MessageBoxExAlt rPick "Your last battery runs dry in the fast lane. A mechanic finds your license tucked behind the fuse panel and signs for the tow.|Follow the voice"
         elseif iEast == 1 && iDraw == 1 && iChoice == 1
-            MessageBoxExAlt rPick "Somebody pulled the wire. The boy whispers sorry. Behind you a shovel scrapes gravel. Your truck is halfway down the hill before the lamp goes out.|Follow the voice"
+            MessageBoxExAlt rPick "The cable snaps tight. Red glass sprays across your coat. The boy slips your license back into your hand as 77 rolls away. You still have the small parcel.|Carry it to Goodsprings on foot"
         elseif iEast == 1 && iDraw == 1
-            MessageBoxExAlt rPick "The tow driver knows your call sign before you give it. The hook catches your axle. You see the boy running after the truck, waving your license.|Follow the voice"
+            MessageBoxExAlt rPick "The tow driver knows your call sign. He tears off a ticket and takes 77 down the hill. The boy brings you your license. The small parcel fits inside your coat.|Carry it to Goodsprings on foot"
         elseif iEast == 1 && iChoice == 1
-            MessageBoxExAlt rPick "The white car makes the turn. The slate breaks loose and punches through the cab. Someone pulls you from the wash with your license still in your pocket.|Follow the voice"
+            MessageBoxExAlt rPick "The white car makes the turn. The slate breaks loose and buckles the hood. You climb out with the license, the keys and a parcel small enough for one hand.|Carry it to Goodsprings on foot"
         elseif iEast == 1
-            MessageBoxExAlt rPick "She wakes and misses you by inches. The trailer swings around. A woman in a torn veil keeps her hand on your wound until the doctor comes.|Follow the voice"
+            MessageBoxExAlt rPick "The bride wakes and clears the cab. She tears her veil to bind your arm. Before she goes, she points out the little parcel under your seat.|Carry it to Goodsprings on foot"
         elseif iDraw == 1 && iChoice == 1
             MessageBoxExAlt rPick "She reaches the bank. You go under. At the clinic a medic opens the machine's birth file. A surrogate is waiting. He dries your license under a lamp.|Follow the voice"
         elseif iDraw == 1

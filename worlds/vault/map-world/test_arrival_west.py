@@ -7,8 +7,8 @@ import unittest
 SOURCE = Path(__file__).with_name('begin') / 'ArrivalWest.txt'
 LINES = [s.partition(';')[0].strip() for s in SOURCE.read_text('ascii').splitlines()]
 ACTIONS = ('SetTagSkills 3 1', 'ShowTraitMenu', 'Call rKit 1', 'StartQuest rClinic',
-           'SetStage rClinic 110', 'ToggleFirstPerson 1', 'player.MoveTo rFloor',
-           'player.SetAngle Z fTurn', 'player.SetAngle X 0')
+           'SetStage rClinic 110', 'ToggleFirstPerson 1', 'player.MoveTo rDoor -452 16 4',
+           'player.SetAngle Z fTurn', 'player.SetAngle X 35')
 STATS = 'Strength Perception Endurance Charisma Intelligence Agility Luck'.split()
 
 
@@ -148,6 +148,20 @@ class Arrival(unittest.TestCase):
         self.assertEqual(trip.actions, list(ACTIONS))
         self.assertEqual(trip.saved['_FCWestArrival'], 7)
 
+    def test_doc_must_finish_before_skills_in_house(self):
+        trip = Trip()
+        trip.query['player.GetParentCell'] = 2
+        trip.query['GetQuestRunning rBegin'] = 0
+        for step in (0, 1, 3, 8):
+            trip.saved['_FCClinicStep'] = step
+            self.assertEqual(trip.call(), -1)
+            self.assertEqual(trip.actions, [])
+        trip.saved['_FCClinicStep'] = 9
+        self.assertEqual(trip.call(0), -1)
+        self.assertEqual(trip.choose(), [0] * 5)
+        self.assertEqual(trip.call(), 1)
+        self.assertEqual(trip.actions, [op for op in ACTIONS if not op.startswith('player.MoveTo')])
+
     def test_missing_menu_does_not_advance(self):
         trip = Trip()
         trip.query['GetQuestRunning rBegin'] = 0
@@ -187,7 +201,7 @@ class Arrival(unittest.TestCase):
             trip.query[query] = 0
         trip.query['GetStage rClinic'] = 115
         self.assertEqual(trip.call(), 1)
-        self.assertEqual(trip.actions[-1], 'player.MoveTo rFloor')
+        self.assertEqual(trip.actions[-1], 'player.MoveTo rDoor -452 16 4')
         self.assertEqual([s for s in LINES if s.startswith('SetStage ')], ['SetStage rClinic 110'])
 
 

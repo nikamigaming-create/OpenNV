@@ -1,4 +1,5 @@
 """Private smoke test of driver's license physical controls and dispatch UDFs."""
+import os
 import time
 import machine_wire as desk
 from room import do, enter
@@ -11,7 +12,7 @@ WISHES = desk.WISHES
 from pathlib import Path
 
 BEGIN = Path(__file__).resolve().parents[1] / 'map-world/begin'
-PROBES = ('DialPaint', 'TruckBody', 'Hazard', 'Cast')
+PROBES = tuple('Enter Choose ChooseBoth Kit Driver LicenseShow LicensePick Dispatch DeskVoice TripScene TripSound TripDrive TripTick TripMap TripPick TripPages DriverQuests ArrivalWest ArrivalEast Recover TruckBody TruckInspect TruckPick Family Hazard Crossing Cast Ambush TruckReturn Road Clinic ClinicPick ClinicPaper ClinicEnvelope ClinicChart CapitalChart CourierCopy LicensePaint DialPaint DialStep LicenseDesk LicenseMachine LicenseScreen'.split())
 
 
 def prepare(root):
@@ -68,12 +69,17 @@ end''', 4)
 
 def run(profile):
     enter()
+    refused = []
     for name in PROBES:
-        diagnose(name)
-    for name in ('DialPaint', 'DialStep', 'LicenseDesk', 'LicenseMachine', 'LicenseScreen',
-                 'TripMap', 'TripPages', 'TripPick', 'DriverQuests', 'Crossing', 'Cast', 'Hazard',
-                 'TruckBody', 'Family', 'Enter', 'Driver', 'Road'):
-        print(name, script(f'CompileScript "FCVault/{name}.txt"', 4), flush=True)
+        if not script(f'CompileScript "FCVault/{name}.txt"', 4).endswith('kind 17'):
+            refused.append(name)
+            diagnose(name)
+        else:
+            print('Compiled', name, flush=True)
+    if refused:
+        raise RuntimeError('Game compiler refused ' + ', '.join(refused))
+    if os.getenv('FC_MACHINE') != 'desk':
+        return
     print('Armed', do('player.AuxVarSetFlt "_FCLApplication" 1'), desk.call(1))
     desk.readout()
     print('Scores', desk.score('*FCLDraft'), desk.value('*FCLRedraw'))

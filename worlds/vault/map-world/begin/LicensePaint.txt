@@ -38,7 +38,11 @@ begin function {}
                 SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/width" (fValue + 10)
                 SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/x" ((fMargin - fValue) / 2 - 5)
                 SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/y" ((fHeight - fPanelHeight - fValue / 1.5) / 2 - 8)
-                SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/height" (fValue / 1.5 + 110)
+                if player.AuxVarGetFlt "*FCReader" == 1 || (player.AuxVarGetFlt "_FCTripOrigin" == 1 && player.AuxVarGetFlt "_FCClinicStep" == 9 && player.AuxVarGetFlt "_FCClinicAsk")
+                    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/height" (fValue / 1.5 + 156)
+                else
+                    SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/height" (fValue / 1.5 + 110)
+                endif
                 SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_ButtonList/y" (fValue / 1.5 + 22)
             endif
         elseif fWide > 0 && fPanel > 0

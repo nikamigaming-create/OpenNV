@@ -191,13 +191,33 @@ class Routes(unittest.TestCase):
             note = run.saved['_FCDReport']
             reached.add(note)
             self.assertEqual(run.bag, {KEY: 1, note: 1})
-            expected = (('wire', 'tow', 'ditch', 'bride'), ('bank', 'wallet', 'seal', 'power'))
+            expected = (('cable', 'tow', 'slate came loose', 'bride'), ('bank', 'wallet', 'seal', 'power'))
             personal = (('carbon', 'tire'), ('rifle', 'traded'), ('serial', 'battery'))
             clue = personal[family - 1][choice - 1] if family else expected[to - 1][2 * draw + choice - 3]
+            if to == 1:
+                self.assertIn('Courier Six', notes[note])
+                self.assertIn('checkered coat', notes[note])
+                self.assertNotIn('ditch', notes[note].lower())
+                self.assertNotIn('Benny', notes[note])
+            else:
+                self.assertNotIn('Courier Six', notes[note])
             for word in ('PLATE 77', ('Goodsprings', 'Capital')[to - 1], clue):
                 self.assertIn(word, notes[note])
         self.assertEqual(reached, set(notes))
         self.assertEqual(len(set(notes.values())), 20)
+
+    def test_actual_bedside_read_only_credits_the_returned_card(self):
+        for answer, ask, origin, done, step, card in product((0, 1, 2), (0, 1, 2), (1, 2), (0, 1), (8, 9), (0, 1)):
+            run = Events(to=origin)
+            run.call(10, BAG)
+            run.saved.update(_FCTripOrigin=origin, _FCClinicAnswer=answer, _FCClinicAsk=ask,
+                             _FCReaderDone=done, _FCClinicStep=step)
+            run.pocket[CARD] = card
+            credited = bool(origin == 1 and answer and ask and step == 9 and done and card)
+            self.assertEqual(run.call(1, BAG), 20 if credited else 10)
+            self.assertEqual(run.displayed, {(WHO, 20 if credited else 10)})
+            self.assertEqual(run.call(1, BAG), 0)
+            self.assertEqual(run.stage[TRUCK], 0)
 
     def test_take_all_and_read_the_right_report(self):
         run = Events()
