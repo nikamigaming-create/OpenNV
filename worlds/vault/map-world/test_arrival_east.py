@@ -10,6 +10,8 @@ import re
 import unittest
 
 SOURCE = (Path(__file__).parent / 'begin' / 'ArrivalEast.txt').read_text(encoding='ascii')
+TICK = (Path(__file__).parent / 'begin' / 'TripTick.txt').read_text(encoding='ascii')
+CALLER = [s for row in TICK.splitlines() if (s := row.partition(';')[0].strip())]
 LINES = [s for row in SOURCE.splitlines() if (s := row.partition(';')[0].strip())]
 START = LINES.index('begin function {iAction}')
 STATS = 'Strength Perception Endurance Charisma Intelligence Agility Luck'.split()
@@ -18,12 +20,15 @@ BIRTH, NURSERY = 'GetQuestRunning rBirth', 'GetQuestRunning CG01'
 BOOK = 'GetStageDone CG01 50'
 MOVE, LOOK = 'GetPlayerControlsDisabled 1 0 0 0 0 0 0', 'GetPlayerControlsDisabled 0 0 0 0 1 0 0'
 STEP = '_FCEastStep'
+WAIT = '*FCEastWait'
+GATE = '*FCEastGate'
+POLL = ('*FCEastBirth', '*FCEastBirthRun', '*FCEastChild', '*FCEastChildRun', '*FCEastMenu')
 FORMS = {'GetFormFromMod "TaleOfTwoWastelands.esm" "001E0F"': 1,
          'GetFormFromMod "FalloutNV.esm" "01F388"': 2,
          'GetFormFromMod "Fallout3.esm" "039562"': 3,
          'GetFormFromMod "OpenNV.esp" "000A50"': 4,
          'CompileScript "FCVault/Kit.txt"': 5}
-OPS = {'==': operator.eq, '!=': operator.ne, '<': operator.lt, '>': operator.gt}
+OPS = {'==': operator.eq, '!=': operator.ne, '<': operator.lt, '>': operator.gt, '>=': operator.ge}
 
 
 class Driver:
@@ -40,7 +45,7 @@ class Driver:
         self.kit_succeeds = True
         self.stage_succeeds = True
 
-    def tick(self, action=1):
+    def tick(self, action=1, *, rejected_trip=None):
         """Interpret the small subset used by this source, including numeric guards."""
         variables = {line.split()[1]: 0 for line in LINES[:START]}
         variables['iAction'] = action
@@ -66,6 +71,8 @@ class Driver:
                 return variables[expr]
             if expr == 'MenuMode 1060':
                 return self.game['MenuMode'] == 1060
+            if expr == 'GetActiveMenuMode':
+                return self.game['MenuMode']
             if expr.startswith('IsFormValid '):
                 return bool(variables[expr.split()[1]])
             if expr.startswith('sv_Length '):
@@ -79,9 +86,13 @@ class Driver:
                 return data if index is None else data[read(index)]
             return self.game[expr]
 
-        pc, stack, active, result = START + 1, [], True, None
+        lines, pc = LINES, START + 1
+        if rejected_trip:
+            variables = {'iDone': -1, 'iPhase': 8, 'iDest': rejected_trip}
+            lines, pc = CALLER, CALLER.index('if iDone < 0')
+        stack, active, result = [], True, None
         for _ in range(400):
-            line = LINES[pc]
+            line = lines[pc]
             pc += 1
             cmd, _, arg = line.partition(' ')
             if cmd in ('if', 'while'):
@@ -113,11 +124,22 @@ class Driver:
                 elif cmd == 'sv_Destruct':
                     for name in arg.split():
                         del variables[name]
+                elif rejected_trip and line == 'player.AuxVarSetFlt "_FCTripPhase" (0 - iPhase)':
+                    self.aux['_FCTripPhase'] = -variables['iPhase']
+                elif rejected_trip and line == 'player.AuxVarSetFlt "*FCRoadLoop" 0':
+                    self.aux['*FCRoadLoop'] = 0
+                elif rejected_trip and line == 'EnablePlayerControls 1 0 0 0 0 1 1':
+                    self.events.append('unlock')
+                elif rejected_trip and cmd == 'MessageEx':
+                    self.events.append('notice')
                 elif cmd == 'player.AuxVarSetFlt':
                     key, value = arg.split()
-                    if key != f'"{STEP}"':
+                    key = read(key)
+                    if key not in (STEP, WAIT, GATE, *POLL):
                         raise ValueError(line)
-                    self.aux[STEP] = int(value)
+                    self.aux[key] = read(value)
+                elif line == 'player.AuxVarErase "*FCEastWait"':
+                    self.aux.pop(WAIT, None)
                 elif line == 'Call rKit 2':
                     self.events.append('bag')
                     if self.kit_succeeds:
@@ -146,7 +168,14 @@ class Capital(unittest.TestCase):
     def unchanged(self, driver, expected, action=1):
         before = deepcopy(vars(driver))
         self.assertEqual(driver.tick(action), expected)
-        self.assertEqual(vars(driver), before)
+        after = deepcopy(vars(driver))
+        if action == 1 and before['aux'].get(STEP) in (2, 3, 4):
+            # Only the diagnostic observations may change during these waits.
+            # The wait budget, durable receipts, identity and events still match.
+            for state in (before, after):
+                for key in (GATE, *POLL):
+                    state['aux'].pop(key, None)
+        self.assertEqual(after, before)
 
     def test_preflight_cannot_change_a_character(self):
         driver = Driver()
@@ -250,6 +279,85 @@ class Capital(unittest.TestCase):
         driver.game[CG01] = 40
         return driver
 
+    def test_native_transfer_can_pause_across_quest_and_cell_changes(self):
+        driver = self.enter()
+        driver.game.update({CG00: 80, 'MenuMode': 1084})
+        self.unchanged(driver, 0)
+        driver.game.update({CG00: 90, 'MenuMode': 0, BIRTH: 0})
+        self.assertEqual(driver.tick(), 0)
+        self.assertEqual(driver.aux[GATE], 23)
+        self.assertEqual(driver.aux[WAIT], 1)
+        for _ in range(150):
+            driver.game['MenuMode'] = 1001
+            self.unchanged(driver, 0)
+        driver.game.update({CG00: 100, CG01: 5, NURSERY: 1, 'MenuMode': 0})
+        self.assertEqual(driver.tick(), 0)
+        self.assertNotIn(WAIT, driver.aux)
+        self.assertEqual(driver.aux[STEP], 2)
+        self.assertEqual(tuple(driver.aux[key] for key in POLL), (100, 0, 5, 1, 0))
+        driver.aux = {k: v for k, v in driver.aux.items() if k.startswith('_')}
+        self.unchanged(driver, 0, 0)
+        self.unchanged(driver, 0)
+        driver.game[CG01] = 10
+        self.assertEqual(driver.tick(), 0)
+        self.assertEqual(driver.aux[STEP], 3)
+        driver.game[CG01] = 40
+        self.assertEqual(driver.tick(), 0)
+        self.assertEqual(driver.tick(), 1)
+        self.assertEqual(driver.events, ['bag', 'move', 'face', 'start', 'traits', 'credit'])
+
+    def test_late_quest_start_cannot_grant_early_credit(self):
+        driver = self.enter()
+        driver.game.update({CG00: 95, BIRTH: 0})
+        self.assertEqual(driver.tick(), 0)
+        self.assertEqual(driver.aux[GATE], 22)
+        driver.game[CG00] = 100
+        for child in (0, 5, 10):
+            driver.game[CG01] = child
+            self.assertEqual(driver.tick(), 0)
+            self.assertEqual(driver.aux[GATE], 24)
+            self.assertEqual(driver.aux[STEP], 2)
+            self.assertNotIn('credit', driver.events)
+        driver.game[NURSERY] = 1
+        self.assertEqual(driver.tick(), 0)
+        self.assertEqual(driver.aux[STEP], 3)
+        self.assertNotIn(WAIT, driver.aux)
+
+    def test_timeout_and_bad_stages_report_the_rejecting_poll(self):
+        driver = self.enter()
+        driver.game.update({CG00: 90, BIRTH: 0})
+        for attempt in range(1, 121):
+            self.assertEqual(driver.tick(), 0)
+            self.assertEqual(driver.aux[WAIT], attempt)
+        self.unchanged(driver, -1)
+        self.assertEqual(driver.aux[GATE], 23)
+        self.assertEqual(tuple(driver.aux[key] for key in POLL), (90, 0, 0, 0, 0))
+        for stage in (0, 79, 101):
+            driver.game[CG00] = stage
+            self.unchanged(driver, -1)
+            self.assertEqual(driver.aux[GATE], 20)
+            self.assertEqual(driver.aux[POLL[0]], stage)
+        self.assertEqual(driver.events.count('traits'), 1)
+        self.assertNotIn('credit', driver.events)
+
+    def test_active_book_collision_captures_exact_menu_without_advancing(self):
+        driver = self.playroom()
+        driver.game['MenuMode'] = 1060
+        self.unchanged(driver, -1)
+        self.assertEqual(driver.aux[GATE], 10)
+        self.assertEqual(tuple(driver.aux[key] for key in POLL), (100, 0, 40, 1, 1060))
+        self.assertNotIn('credit', driver.events)
+
+    def test_failed_dispatch_releases_its_lock_only_before_native_transfer(self):
+        for dest, step, can_unlock in [(1, 0, True), (2, 0, True), (2, 1, True),
+                                       (2, 2, False), (2, 3, False), (2, 4, False)]:
+            driver = Driver()
+            driver.aux.update({STEP: step, '_FCTripPhase': 8, '*FCRoadLoop': 1})
+            driver.tick(rejected_trip=dest)
+            self.assertEqual(driver.aux['_FCTripPhase'], -8)
+            self.assertEqual(driver.aux['*FCRoadLoop'], 0)
+            self.assertEqual(driver.events, ['unlock', 'notice'] if can_unlock else ['notice'])
+
     def test_one_native_choice_and_one_credit_with_no_escort_skip(self):
         driver = self.playroom()
         self.assertEqual(driver.tick(), 0)
@@ -269,12 +377,13 @@ class Capital(unittest.TestCase):
         self.unchanged(driver, 1, 0)
 
     def test_ambiguous_book_or_changed_character_never_gets_credit(self):
-        for key, bad in [('player.GetItemCount rCard', 0), ('player.GetName', 'Eastbound'),
-                         ('player.GetBaseAV Luck', 7), (BOOK, 1), (CG01, 50),
-                         (NURSERY, 0), ('MenuMode', 1060)]:
+        for key, bad, gate in [('player.GetItemCount rCard', 0, 50), ('player.GetRace', 12, 51),
+                               ('player.GetName', 'Eastbound', 52), ('player.GetBaseAV Luck', 7, 54),
+                               (BOOK, 1, 30), (CG01, 50, 30), (NURSERY, 0, 30), ('MenuMode', 1060, 10)]:
             driver = self.playroom()
             driver.game[key] = bad
             self.unchanged(driver, -1)
+            self.assertEqual(driver.aux[GATE], gate)
             self.assertNotIn('credit', driver.events)
 
     def test_partial_calls_do_not_replay_work(self):

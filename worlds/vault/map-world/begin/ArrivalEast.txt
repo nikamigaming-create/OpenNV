@@ -15,6 +15,13 @@ string_var sSigned
 string_var sNow
 int iBad
 int iStage
+int iChild
+int iBirthRun
+int iChildRun
+int iBook
+int iMenu
+int iHold
+int iWait
 int iIndex
 int iWhole
 float fScore
@@ -37,17 +44,40 @@ begin function {iAction}
         SetFunctionValue 0
         return
     endif
-    ; A book activation that beat this callback is a conflict, not a credit.
+    ; Keep ordinary menus out of the transition budget. An active book
+    ; is a conflict. Observe that tick before refusing to touch the quest.
     if MenuMode 1060
-        return
-    endif
-    if MenuMode || player.AuxVarGetFlt "*FCWrenVoice" > 0 || player.AuxVarGetFlt "*FCWrenSay" || player.AuxVarGetFlt "*FCLMode" || player.AuxVarGetFlt "*FCLInspect"
+        let iBook := 1
+    elseif MenuMode || player.AuxVarGetFlt "*FCWrenVoice" > 0 || player.AuxVarGetFlt "*FCWrenSay" || player.AuxVarGetFlt "*FCLMode" || player.AuxVarGetFlt "*FCLInspect"
         SetFunctionValue 0
         return
     endif
     let rTTW := GetFormFromMod "TaleOfTwoWastelands.esm" "001E0F"
     let rBirth := GetFormFromMod "FalloutNV.esm" "01F388"
     if IsFormValid rTTW == 0 || IsFormValid rBirth == 0
+        if fStep >= 2
+            player.AuxVarSetFlt "*FCEastGate" 11
+        endif
+        return
+    endif
+    ; Native quests can keep moving after dispatch stops. Retain the
+    ; exact poll in session variables, never in the signed record.
+    if fStep >= 2
+        let iStage := GetStage rBirth
+        let iBirthRun := GetQuestRunning rBirth
+        let iChild := GetStage CG01
+        let iChildRun := GetQuestRunning CG01
+        let iMenu := GetActiveMenuMode
+        player.AuxVarSetFlt "*FCEastBirth" iStage
+        player.AuxVarSetFlt "*FCEastBirthRun" iBirthRun
+        player.AuxVarSetFlt "*FCEastChild" iChild
+        player.AuxVarSetFlt "*FCEastChildRun" iChildRun
+        player.AuxVarSetFlt "*FCEastMenu" iMenu
+        if iBook
+            player.AuxVarSetFlt "*FCEastGate" 10
+        endif
+    endif
+    if iBook
         return
     endif
     if fStep < 2
@@ -60,18 +90,47 @@ begin function {iAction}
             return
         endif
     elseif fStep == 2
-        let iStage := GetStage rBirth
+        if iStage < 80 || iStage > 100
+            player.AuxVarSetFlt "*FCEastGate" 20
+            return
+        endif
+        if iStage == 80 && iBirthRun == 0
+            player.AuxVarSetFlt "*FCEastGate" 21
+            return
+        endif
+        if iChild > 40 || GetStageDone CG01 50
+            player.AuxVarSetFlt "*FCEastGate" 26
+            return
+        endif
+        ; Stopping the old quest and starting the new one need not be
+        ; atomic. Neither an intermediate stage nor a stopped quest can
+        ; grant credit. Bound only these gaps, never a player's choice.
         if iStage != 80 && iStage != 90 && iStage != 100
-            return
+            let iHold := 22
+        elseif iStage == 90 && iBirthRun == 0
+            let iHold := 23
+        elseif iStage == 100 && iChildRun == 0
+            if iBirthRun == 0 || iChild > 0
+                let iHold := 24
+            endif
         endif
-        if iStage < 100 && GetQuestRunning rBirth == 0
-            return
-        endif
-        if iStage < 100 || GetStage CG01 < 10
+        let iWait := player.AuxVarGetFlt "*FCEastWait"
+        if iHold
+            player.AuxVarSetFlt "*FCEastGate" iHold
+            if iWait >= 120
+                return
+            endif
+            let iWait += 1
+            player.AuxVarSetFlt "*FCEastWait" iWait
             SetFunctionValue 0
             return
         endif
-        if GetQuestRunning CG01 == 0
+        if iWait
+            player.AuxVarErase "*FCEastWait"
+        endif
+        if iStage < 100 || iChild < 10
+            player.AuxVarSetFlt "*FCEastGate" 25
+            SetFunctionValue 0
             return
         endif
         player.AuxVarSetFlt "_FCEastStep" 3
@@ -80,26 +139,32 @@ begin function {iAction}
     if fStep == 3
         ; Let the family scene and the playpen run. Catch the pre-book
         ; checkpoint before the activation script can ask for 40 again.
-        let iStage := GetStage CG01
-        if GetQuestRunning CG01 == 0 || iStage < 10 || iStage > 40 || GetStageDone CG01 50
+        if iChildRun == 0 || iChild < 10 || iChild > 40 || GetStageDone CG01 50
+            player.AuxVarSetFlt "*FCEastGate" 30
             return
         endif
-        if iStage < 40
+        if iChild < 40
+            player.AuxVarSetFlt "*FCEastGate" 31
             SetFunctionValue 0
             return
         endif
     elseif fStep == 4
-        if GetStageDone CG01 50 == 0 || GetStage CG01 < 50 || GetQuestRunning CG01 == 0
+        if GetStageDone CG01 50 == 0 || iChild < 50 || iChildRun == 0
+            player.AuxVarSetFlt "*FCEastGate" 40
             return
         endif
         ; Test only movement and looking. TTW still owns age restrictions.
         if GetPlayerControlsDisabled 1 0 0 0 0 0 0 || GetPlayerControlsDisabled 0 0 0 0 1 0 0
+            player.AuxVarSetFlt "*FCEastGate" 41
             SetFunctionValue 0
             return
         endif
     endif
     ; Entry and the book are the only checkpoints. Never edit or reissue
     ; a signed record, or keep enforcing a character build after transfer.
+    if fStep >= 3
+        player.AuxVarSetFlt "*FCEastGate" 50
+    endif
     let rCard := GetFormFromMod "OpenNV.esp" "000A50"
     if IsFormValid rCard == 0 || player.AuxVarGetFlt "_FCLIssued" != 1 || player.AuxVarGetFlt "_FCLTray"
         return
@@ -109,6 +174,9 @@ begin function {iAction}
     endif
     let rRace := player.AuxVarGetRef "_FCLRace"
     if IsFormValid rRace == 0 || player.GetRace != rRace
+        if fStep >= 3
+            player.AuxVarSetFlt "*FCEastGate" 51
+        endif
         return
     endif
     let sSigned := player.AuxVarGetStr "_FCLName"
@@ -118,7 +186,13 @@ begin function {iAction}
     endif
     sv_Destruct sSigned sNow
     if iBad
+        if fStep >= 3
+            player.AuxVarSetFlt "*FCEastGate" 52
+        endif
         return
+    endif
+    if fStep >= 3
+        player.AuxVarSetFlt "*FCEastGate" 53
     endif
     while iIndex < 7
         let fScore := player.AuxVarGetFlt "_FCLScores" iIndex
@@ -131,6 +205,9 @@ begin function {iAction}
     loop
     if fTotal != 40
         return
+    endif
+    if fStep >= 3
+        player.AuxVarSetFlt "*FCEastGate" 54
     endif
     if player.GetBaseAV Strength != player.AuxVarGetFlt "_FCLScores" 0 || player.GetBaseAV Perception != player.AuxVarGetFlt "_FCLScores" 1
         return
@@ -172,19 +249,21 @@ begin function {iAction}
         ; native choice. The name and appearance already belong to the driver.
         player.SetAngle Z 180
         player.AuxVarSetFlt "_FCEastStep" 2
+        SetFunctionValue 0
         StartQuest rBirth
         SetStage rBirth 80
-        SetFunctionValue 0
         return
     endif
     if fStep == 3
         ; The book normally starts its own timer before opening the menu.
         ; Credit that same stage exactly once, never skip the return or escort.
         player.AuxVarSetFlt "_FCEastStep" 4
-        SetStage CG01 50
+        player.AuxVarSetFlt "*FCEastGate" 42
         SetFunctionValue 0
+        SetStage CG01 50
         return
     endif
+    player.AuxVarSetFlt "*FCEastGate" 0
     player.AuxVarSetFlt "_FCEastStep" 5
     SetFunctionValue 1
 end
