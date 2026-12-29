@@ -17,7 +17,7 @@ STRIDE = .42                                                            # metres
 BEATS = ('begins', 'dark water', 'the sign', 'Old Glory', 'to the landing', 'the pelican', 'the walkway', 'the fog', 'done')
 WAITING_PLACE, RAFT = (0., -48.), (-4.9, 22.4)                          # metres: where the boat lies while Old Glory swims past; the landing
 TO_THE_TERRACE = ((-7.9, 23.), (-8.7, 24.6), (-11., 26.))
-TO_THE_ROOF = ((-9.4, 37.9), (-6.5, 38.), (2., 38.), (11.5, 38.), (13.2, 34.), (13.2, 27.6), (15.5, 27.6), (20.5, 34.))
+TO_THE_ROOF = ((-9.4, 37.9), (-6.5, 38.), (2., 38.), (11.5, 38.), (13.2, 34.), (13.2, 27.6), (15.5, 27.6), (16.9, 36.), (16.4, 43.))
 
 
 class Player:
@@ -152,14 +152,14 @@ def walkway(player):
     if dead() < 4:                                                         # the rest of the story is wanted all the same
         for g in GATORS: player.game.run(f'let rIt := GetFormFromMod "{player.LAND}" "{g:06X}"\nrIt.Kill', 'ref rIt')
     said('walked up to the roof', player.walk(TO_THE_ROOF[3:]))
-    time.sleep(1.5), player.look(310, 25), player.picture('dropped')
+    time.sleep(1.5), player.look(0, 10), player.picture('dropped')
     player.game.run('let rGear := player.AuxVarGetRef "*HWGear"\nif (player.GetItemCount rGear) == 0\nplayer.AddItem rGear 1 1\nendif', 'ref rGear')      # picking up is a key press that needs an eye
     player.wait(lambda: player.beat >= 7, 10)
 
 
 def fog(player):
-    player.walk(((20.5, 39.8),))
-    player.look_at(5, 69, 3)
+    player.walk(((16.4, 46.4),), .4)
+    player.look_at(6, 64, 5)
     for name, at in (('one', 5.5), ('five', 9.5), ('thirty', 14.), ('title', 18.)):
         player.wait(lambda: player.kept('Clock') > at, 20)
         player.picture(name)
@@ -174,8 +174,9 @@ def opening(player):
 def main():
     game = Game([], [], 0)
     game.console('tgm')
-    # Dressed, and with their own eyes: two minutes without a key and the game would show the player from outside.
-    game.run(f'SetNumericGameSetting fVanityModeAutoDelay {10 ** 6}\nToggleFirstPerson 1\nlet rArmour := GetFormFromMod "FalloutNV.esm" "{ARMOUR}"\nplayer.AddItem rArmour 1 1\nplayer.EquipItem rArmour 0 1', 'ref rArmour')
+    # Dressed, and with their own eyes: two minutes without a key and the game would show the player from outside. Nobody rises a level,
+    # because the page for that stops the game.
+    game.run(f'SetNumericGameSetting iXPBase 1000000\nSetNumericGameSetting fVanityModeAutoDelay {10 ** 6}\nToggleFirstPerson 1\nlet rArmour := GetFormFromMod "FalloutNV.esm" "{ARMOUR}"\nplayer.AddItem rArmour 1 1\nplayer.EquipItem rArmour 0 1', 'ref rArmour')
     # Another trial may have used the boat and told the story to keep still.
     game.run(f'let rBoat := GetFormFromMod "{Player.LAND}" "{BOAT:06X}"\nrBoat.SetPosEx 210 -7000 4\nrBoat.SetAngleEx 0 0 0\nrBoat.AuxVarSetFlt "*HWSpeed" 0\nplayer.AuxVarSetFlt "*HWClock" 0\nplayer.AuxVarSetFlt "*HWCrew" 0\nplayer.AuxVarSetFlt "*HWAboard" 0\nplayer.AuxVarSetFlt "*HWBeat" 0', 'ref rBoat')
     said('arrived', game.move('HWMiami', 210, -7000, 60))

@@ -288,7 +288,7 @@ def house():
     for n, hole in enumerate(holes): front.window(hole, ('glass', 'broken', 'curtain', 'glass', 'boards', 'broken', 'gone')[n % 7])
     front.band('cream', 0, west, 4.22, .13, .55)
     for z in (4.62, 4.86, 5.10): front.band('red', 0, west, z, .10, .06)
-    gone = (west + 18.7, west + 20.7), (front.side('n')[0] + 5.6, front.side('n')[0] + 9.)      # where the stairs come up, and a bite
+    gone = (west + 18.7, west + 20.7), (front.side('n')[0] + 11.2, front.side('n')[0] + 16.6)      # where the stairs come up, and a bite over the flamingos
     front.roof(ROOF, .6, gaps=gone), front.done()
     made.fin(((x0 + x1) / 2, y0), 0, 1.7, .9, 0, ROOF + 4.4, 'SURF', 1, 1.05)
     wall(b, 'mint', (lx, y1), (lx, y0), DEEP, TOP), wall(b, 'mint', (lx, y0), (x0, y0), DEEP, TOP), wall(b, 'mint', (x0, y1), (lx, y1), DEEP, TOP)
@@ -328,10 +328,10 @@ def house():
     stairhouse(b, 24.2, 27.2, 28.4, 31.0, ROOF, 2.5, 'cream', 'w')
     b.rod('rust', [(18.2, 45.1, ROOF + .3), (18.2, 41.0, ROOF + .3), (23.0, 41.0, ROOF + .3), (23.0, 43.2, ROOF + .3), (26.4, 43.2, ROOF + .3), (26.4, 43.2, ROOF + 2.4)], .06, 12)
     for y in (42.2, 44.0): b.box('planks', (18.0, y, ROOF), (18.4, y + .2, ROOF + .24), .01)
-    mast = [(15.4, 46.8, ROOF), (15.42, 46.8, ROOF + 4.6)]
+    mast = [(30.6, 46.8, ROOF), (30.62, 46.8, ROOF + 4.6)]
     b.rod('steel', mast, .024)
-    for z, long in ((4.5, .8), (4.2, 1.0), (3.9, 1.2), (3.3, .5)): b.rod('steel', [(15.41 - long / 2, 46.8, ROOF + z), (15.41 + long / 2, 46.86, ROOF + z)], .008, 6)
-    for x, y in ((14.4, 45.), (17.2, 47.5)): b.rod('rubber', [(15.41, 46.8, ROOF + 3.6), (x, y, ROOF + .05)], .005, 5)
+    for z, long in ((4.5, .8), (4.2, 1.0), (3.9, 1.2), (3.3, .5)): b.rod('steel', [(30.61 - long / 2, 46.8, ROOF + z), (30.61 + long / 2, 46.86, ROOF + z)], .008, 6)
+    for x, y in ((31.4, 44.8), (28.9, 47.5)): b.rod('rubber', [(30.61, 46.8, ROOF + 3.6), (x, y, ROOF + .05)], .005, 5)
     return b
 
 
@@ -430,12 +430,12 @@ def street_lamps():
 def shoal():
     """A drowned roof garden north of the street where the water is only ankle deep. The flamingos stand here."""
     b = Build(61)
-    x0, y0, x1, y1, z = -16., 66., 22., 96., -.22
+    x0, y0, x1, y1, z = -16., 57., 22., 87., -.22
     deck(b, 'slime', x0, y0, x1, y1, z, step=4.)
     b.solid_box((x0, y0, z - .5), (x1, y1, z))
     for a, c in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))): b.faces('slime', [(*a, -8), (*c, -8), (*c, z), (*a, z)], .6)
     parapet(b, 'mint', (x0, y0), (x1, y0), z, .5, gaps=[(4, 9), (14, 27), (31, 36)]), parapet(b, 'mint', (x1, y1), (x0, y1), z, .5, gaps=[(8, 20)])
-    for x, y in ((-9, 80), (15, 74), (12, 90)): machine(b, (x, y, z), 20 * x % 90)
+    for x, y in ((-9, 71), (15, 65), (12, 81)): machine(b, (x, y, z), 20 * x % 90)
     return b
 
 

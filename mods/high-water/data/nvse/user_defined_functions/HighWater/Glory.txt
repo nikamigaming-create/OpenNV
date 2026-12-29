@@ -40,6 +40,6 @@ begin function { fClock }
     if fRise < 0
         let fRise := 0
     endif
-    rGlory.SetPosEx (-3300 + 5700 * fWay) (fNorth + 160 * fRise) (-420 + 240 * fRise ^ 0.5)
+    rGlory.SetPosEx (-3300 + 5700 * fWay) (fNorth + 160 * fRise) (-420 + 262 * fRise ^ 0.25)
     rGlory.SetAngleEx 0 0 (90 - 14 * (cos (fWay * 180)))
 end
