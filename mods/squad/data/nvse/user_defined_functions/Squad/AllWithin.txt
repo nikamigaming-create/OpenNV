@@ -3,6 +3,7 @@ ref rPost
 ref rWho
 ref rNear
 int iSlot
+int iReady
 float fRange
 begin function { rPost, fRange }
     SetFunctionValue 0
@@ -10,16 +11,18 @@ begin function { rPost, fRange }
     if eval !(Call rNear player rPost fRange)
         return
     endif
+    let iReady := 1
     while iSlot < 5
         let rWho := player.AuxVarGetRef "_FCSquad" iSlot
         if eval IsReference rWho
             if eval !(rWho.GetDead)
                 if eval (rWho.GetDisabled) || !(Call rNear rWho rPost fRange)
-                    return
+                    let iReady := 0
+                    break
                 endif
             endif
         endif
         let iSlot += 1
     loop
-    SetFunctionValue 1
+    SetFunctionValue iReady
 end

@@ -14,16 +14,24 @@ begin function { rBoat }
     rBoat.SetPosEx -330 1610 4
     rBoat.SetAngleEx 0 0 0
     player.SetPosEx -455 1590 40
+    ; Finish unloading everyone before any AI or radio call takes control.
+    while iMate < 3
+        let rMate := player.AuxVarGetRef "*HWMate" iMate
+        let iMate += 1
+        if eval IsReference rMate
+            rMate.SetPosEx (-640 - 70 * iMate) (1580 + 60 * iMate) 112
+            rMate.SetRestrained 0
+        endif
+    loop
+    let iMate := 0
     let rFollow := GetFormFromMod "Squad.esp" "000800"
     if IsFormValid rFollow
         let rJoin := CompileScript "Squad/Join.txt"
     endif
     while iMate < 3
+        let rMate := player.AuxVarGetRef "*HWMate" iMate
         let iMate += 1
-        let rMate := player.AuxVarGetRef "*HWMate" (iMate - 1)
         if eval (IsReference rMate)
-            rMate.SetPosEx (-640 - 70 * iMate) (1580 + 60 * iMate) 112
-            rMate.SetRestrained 0
             let iSlot := 0
             if IsFormValid rJoin
                 let iSlot := Call rJoin rMate

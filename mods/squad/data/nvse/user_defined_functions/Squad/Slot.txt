@@ -12,7 +12,7 @@ begin function { rWho }
         let iSlot += 1
         if eval rMember == rWho
             SetFunctionValue iSlot
-            return
+            break
         endif
     loop
 end

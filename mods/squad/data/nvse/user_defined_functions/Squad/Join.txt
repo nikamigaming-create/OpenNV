@@ -42,7 +42,8 @@ begin function { rWho }
                 Call rOrder rWho (iSlot + 1)
             endif
             SetFunctionValue (iSlot + 1)
-            return
+            ; Close our own loop before the caller advances its crew loop.
+            break
         endif
         let iSlot += 1
     loop
