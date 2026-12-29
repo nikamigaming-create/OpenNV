@@ -1,0 +1,246 @@
+; Call once per road frame, then once with variant zero on exit.
+; Distance measures to the near pier (1) or the outer seal (2).
+; Approach with a zero beat. After braking, play seconds 0 through 4.
+int iVariant
+float fDistance
+float fLane
+float fBeat
+int iPart
+int iShow
+int iMoved
+ref rPiece
+float fEast
+float fWest
+float fRoll
+float fGateY
+float fGateZ
+float fLatch
+float fOpen
+float fTrace
+float fSignal
+float fTime
+float fSign
+float fX
+float fY
+float fZ
+begin function { iVariant, fDistance, fLane, fBeat }
+	SetFunctionValue 0
+	if (player.AuxVarSize "*FCCrossing") != 21
+		player.AuxVarErase "*FCCrossing"
+		let rPiece := GetFormFromMod "OpenNV.esp" "001870"
+		player.AuxVarSetRef "*FCCrossing" rPiece 0
+		let rPiece := GetFormFromMod "OpenNV.esp" "001871"
+		player.AuxVarSetRef "*FCCrossing" rPiece 1
+		let rPiece := GetFormFromMod "OpenNV.esp" "001872"
+		player.AuxVarSetRef "*FCCrossing" rPiece 2
+		let rPiece := GetFormFromMod "OpenNV.esp" "001873"
+		player.AuxVarSetRef "*FCCrossing" rPiece 3
+		let rPiece := GetFormFromMod "OpenNV.esp" "001874"
+		player.AuxVarSetRef "*FCCrossing" rPiece 4
+		let rPiece := GetFormFromMod "OpenNV.esp" "001875"
+		player.AuxVarSetRef "*FCCrossing" rPiece 5
+		let rPiece := GetFormFromMod "OpenNV.esp" "001876"
+		player.AuxVarSetRef "*FCCrossing" rPiece 6
+		let rPiece := GetFormFromMod "OpenNV.esp" "001877"
+		player.AuxVarSetRef "*FCCrossing" rPiece 7
+		let rPiece := GetFormFromMod "OpenNV.esp" "001878"
+		player.AuxVarSetRef "*FCCrossing" rPiece 8
+		let rPiece := GetFormFromMod "OpenNV.esp" "001879"
+		player.AuxVarSetRef "*FCCrossing" rPiece 9
+		let rPiece := GetFormFromMod "OpenNV.esp" "00187A"
+		player.AuxVarSetRef "*FCCrossing" rPiece 10
+		let rPiece := GetFormFromMod "OpenNV.esp" "00187B"
+		player.AuxVarSetRef "*FCCrossing" rPiece 11
+		let rPiece := GetFormFromMod "OpenNV.esp" "00187C"
+		player.AuxVarSetRef "*FCCrossing" rPiece 12
+		let rPiece := GetFormFromMod "OpenNV.esp" "00187D"
+		player.AuxVarSetRef "*FCCrossing" rPiece 13
+		let rPiece := GetFormFromMod "OpenNV.esp" "00187E"
+		player.AuxVarSetRef "*FCCrossing" rPiece 14
+		let rPiece := GetFormFromMod "OpenNV.esp" "00187F"
+		player.AuxVarSetRef "*FCCrossing" rPiece 15
+		let rPiece := GetFormFromMod "OpenNV.esp" "001880"
+		player.AuxVarSetRef "*FCCrossing" rPiece 16
+		let rPiece := GetFormFromMod "OpenNV.esp" "001881"
+		player.AuxVarSetRef "*FCCrossing" rPiece 17
+		let rPiece := GetFormFromMod "OpenNV.esp" "001882"
+		player.AuxVarSetRef "*FCCrossing" rPiece 18
+		let rPiece := GetFormFromMod "OpenNV.esp" "001883"
+		player.AuxVarSetRef "*FCCrossing" rPiece 19
+		let rPiece := GetFormFromMod "OpenNV.esp" "001884"
+		player.AuxVarSetRef "*FCCrossing" rPiece 20
+	endif
+
+	if fBeat < 0
+		let fBeat := 0
+	elseif fBeat > 4
+		let fBeat := 4
+	endif
+	if iVariant == 1
+		; The seats break on the near bank. Two independent leaves fall
+		; about the far bearings. East goes first, west follows 0.68 s later.
+		let fEast := (fBeat - 0.18) / 1.35
+		if fEast < 0
+			let fEast := 0
+		elseif fEast > 1
+			let fEast := 1
+		endif
+		let fEast := 0 - 38 * fEast * fEast
+		let fWest := (fBeat - 0.86) / 1.35
+		if fWest < 0
+			let fWest := 0
+		elseif fWest > 1
+			let fWest := 1
+		endif
+		let fWest := 0 - 34 * fWest * fWest
+		; The crosshead tears away at the east end. Keep the west pin
+		; on the top chord as that chord follows its deck down.
+		let fRoll := (fBeat - 0.23) / 1.35
+		if fRoll < 0
+			let fRoll := 0
+		elseif fRoll > 1
+			let fRoll := 1
+		endif
+		let fRoll := 0 - 34 * fRoll * fRoll
+		let fGateY := 840 - 792 * (cos fWest) + 268 * (sin fWest)
+		let fGateZ := 64 + 792 * (sin fWest) + 268 * (cos fWest)
+	elseif iVariant == 2
+		; Withdraw and rotate the emergency dog. Drive both leaves on
+		; the rack only after the keeper clears.
+		let fLatch := fBeat / 0.64
+		if fLatch > 1
+			let fLatch := 1
+		endif
+		let fLatch := fLatch * fLatch * (3 - 2 * fLatch)
+		let fOpen := (fBeat - 0.64) / 1.42
+		if fOpen < 0
+			let fOpen := 0
+		elseif fOpen > 1
+			let fOpen := 1
+		endif
+		let fOpen := fOpen * fOpen * (3 - 2 * fOpen)
+
+		; A single moving point runs the trace, once per 1.08 s.
+		let fTime := fBeat / 1.08
+		let fTrace := 112 * (fTime - (Floor (fTime))) - 56
+		let fSignal := 0
+		if fTrace < (0 - 40)
+			let fSignal := 0
+		elseif fTrace < (0 - 32)
+			let fSignal := (fTrace + 40) * 0.5
+		elseif fTrace < (0 - 24)
+			let fSignal := 0 - (fTrace + 24) * 0.5
+		elseif fTrace < (0 - 16)
+			let fSignal := 0
+		elseif fTrace < (0 - 8)
+			let fSignal := 0 - (fTrace + 16) * 1.125
+		elseif fTrace < 0
+			let fSignal := 31 + fTrace * 5
+		elseif fTrace < 8
+			let fSignal := 31 - fTrace * 6.125
+		elseif fTrace < 16
+			let fSignal := (fTrace - 16) * 2.25
+		elseif fTrace < 24
+			let fSignal := 0
+		elseif fTrace < 34
+			let fSignal := (fTrace - 24) * 0.6
+		elseif fTrace < 44
+			let fSignal := (44 - fTrace) * 0.6
+		endif
+	endif
+
+	while iPart < 21
+		let rPiece := player.AuxVarGetRef "*FCCrossing" iPart
+		let iShow := (iVariant == 1 && iPart < 11) || (iVariant == 2 && iPart >= 11)
+		if iShow == 1
+			if iPart == 5 || iPart == 6
+				let fTime := fBeat - 0.45 - 0.68 * (iPart == 6)
+				let iShow := fTime >= 0 && fTime < 1.3
+			elseif iPart == 8
+				let iShow := fGateZ + 305 * (sin fRoll) + 26 * (cos fRoll) > 35
+			elseif iPart == 15 || iPart == 16
+				let fTime := fBeat - 0.74
+				let iShow := fTime >= 0 && fTime < 1.81
+			endif
+		endif
+		if eval IsReference rPiece
+			if iShow == 0
+				if eval !(rPiece.GetDisabled)
+					rPiece.Disable 0
+				endif
+			else
+				if rPiece.GetDisabled
+					rPiece.Enable 0
+				endif
+				let fX := 0
+				let fY := 0
+				let fZ := 0
+				if iPart == 0
+					let fX := 0 - 150
+				elseif iPart == 1
+					let fX := 0 - 150 + 46 * fBeat
+					let fY := 3.1 * (sin (179 * fBeat))
+					let fZ := 32 + 1.8 * (sin (197 * fBeat))
+				elseif iPart == 2 || iPart == 3
+					let fX := 0 - 150
+					let fY := 840
+					let fZ := 64
+					if iPart == 2
+						rPiece.SetAngleEx fEast 0 0
+					else
+						rPiece.SetAngleEx fWest 0 0
+					endif
+				elseif iPart == 4
+					let fX := 0 - 455
+					let fY := fGateY
+					let fZ := fGateZ
+					rPiece.SetAngleEx 0 fRoll 0
+				elseif iPart == 5 || iPart == 6
+					let fSign := 1 - 2 * (iPart == 6)
+					let fX := 0 - 150 + fSign * (130 + 44 * fTime)
+					let fY := 104 + 43 * fTime
+					let fZ := 34 - 516 * (fTime - 0.65) * (fTime - 0.65)
+				elseif iPart == 7
+					let fX := 0 - 150 - 45 * fBeat
+					let fY := 0 - 37 * fBeat
+					let fZ := 0 - 70 * fBeat
+				elseif iPart == 8
+					let fX := 0 - 455 + 305 * (cos fRoll) - 26 * (sin fRoll)
+					let fY := fGateY - 66
+					let fZ := fGateZ + 305 * (sin fRoll) + 26 * (cos fRoll)
+				elseif iPart < 11
+					let fX := 190 - 680 * (iPart == 10)
+					let fY := 0 - 70
+					let fZ := 182
+				elseif iPart == 12 || iPart == 13
+					let fX := (2 * (iPart == 13) - 1) * 98 * fOpen
+				elseif iPart == 14
+					let fX := 98 * fOpen
+					let fY := 0 - 11 - 14 * fLatch
+					let fZ := 96
+					rPiece.SetAngleEx 0 (90 * fLatch) 0
+				elseif iPart == 15 || iPart == 16
+					let fSign := 2 * (iPart == 16) - 1
+					let fX := fSign * (6 + 116 * fTime)
+					let fY := 36 - 114 * fTime
+					let fZ := 96 + 21 * fTime - 56 * fTime * fTime
+				elseif iPart == 17 || iPart == 20
+					let fX := fTrace
+					let fY := 11 - 2 * (iPart == 20)
+					let fZ := 127 + fSignal
+				elseif iPart == 18
+					let fX := 0 - 112 + 22 * (sin (394 * fBeat))
+					let fY := 33 - 29 * (cos (394 * fBeat))
+					let fZ := 270
+				elseif iPart == 19
+					let fY := 51 - 112 * fOpen
+					let fZ := 141
+				endif
+				rPiece.SetPosEx (fX - fLane) (fDistance + fY) fZ
+				let iMoved += 1
+			endif
+		endif
+		let iPart += 1
+	loop
+	SetFunctionValue iMoved
+end
