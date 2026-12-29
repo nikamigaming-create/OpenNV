@@ -68,6 +68,14 @@ def spray(b, at, aim, size, chance, light):
 
 # ---- trees ----
 
+def softened(heights, line, new, reach=1.5):
+    """A crooked line through a few heights, given at ``new`` ones without its kinks. ``reach``: metres over which it is rounded."""
+    fine = np.arange(heights[0], heights[-1] + .1, .1)
+    many = int(reach / .1) | 1
+    rounded = lambda row: np.convolve(np.pad(row, many // 2, 'edge'), np.ones(many) / many, 'valid')
+    return np.stack([np.interp(new, fine, rounded(rounded(np.interp(fine, heights, row)))) for row in line.T], 1)
+
+
 def trunk(b, chance, high, foot, lean=(0., 0.), broken=False, sides=41, grain=1.):
     """A foot that spreads into ridges, and a shaft above it. Gives its middle and its half width at every height."""
     heights = np.r_[np.linspace(-2.6, 0, 6)[:-1], np.linspace(0, 1, 9)[:-1] ** 1.3 * 3.4, np.linspace(3.4, high, 11)]
@@ -76,7 +84,9 @@ def trunk(b, chance, high, foot, lean=(0., 0.), broken=False, sides=41, grain=1.
     wander = np.cumsum(chance.normal(0, .10, (len(heights), 2)), 0) * np.clip(heights / 6, 0, 1.4)[:, None]
     part = np.clip(heights / high, 0, 1)[:, None]
     line = wander + np.asarray(lean) * (part * 1.25 - .25 * part ** 3)     # it bends back up towards the light
-    thick = shaft * (1 - .86 * part[:, 0] ** 1.15)
+    crooked, heights = heights, np.r_[heights[heights < 3.4], np.linspace(3.4, high, max(11, int((high - 3.4) / .55)))]
+    line = softened(crooked, line, heights)
+    thick = shaft * (1 - .86 * np.clip(heights / high, 0, 1) ** 1.15)
     rows, shade = [], []
     for z, off, r in zip(heights, line, thick):
         down = np.exp(-max(z, 0) / (1.17 * foot))
@@ -179,11 +189,11 @@ def claw(seed, high=13., foot=1.5, arms=9, long=(2.4, 4.6), lean=.8):
     return b
 
 
-def snag(seed, high=8., foot=1.):
+def snag(seed, high=8., foot=1., stubs=4):
     """What a storm has left of one: a splintered post with a few stubs."""
     b, chance = Build(seed), np.random.default_rng(seed)
     middle, wide = trunk(b, chance, high, foot, chance.normal(0, .5, 2), broken=True)
-    for z in chance.uniform(high * .4, high * .9, 4): limb(b, middle(z), around(chance.uniform(0, 6.28), .5), chance.uniform(.6, 1.7), wide(z) * .5, chance, 1, wide(z))
+    for z in chance.uniform(high * .4, high * .9, stubs): limb(b, middle(z), around(chance.uniform(0, 6.28), .5), chance.uniform(.6, 1.7), wide(z) * .5, chance, 1, wide(z))
     return b
 
 
@@ -254,7 +264,7 @@ def clod(b, middle, chance):
 def shelf(b, at, way, wide):
     """Foxfire: a fungus that grows on dead wood like a small shelf, and glows."""
     a, r = np.radians(np.linspace(-90, 90, 8)) + way, np.array((0., .7, 1., .8, 0.))
-    lift = np.array((.34, .26, .03, -.09, -.05)) * wide
+    lift = np.array((.52, .40, .04, -.22, -.16)) * wide                    # thick, or it is a mere dash from the side
     ring = 1 + .10 * np.sin(5 * a + at[2] * 9)
     points = np.stack([at[0] + wide * r[:, None] * ring * np.cos(a), at[1] + wide * r[:, None] * ring * np.sin(a), at[2] + np.repeat(lift[:, None], 8, 1)], -1)
     normal = np.stack([np.cos(a) * r[:, None], np.sin(a) * r[:, None], np.repeat(np.sign(lift + 1e-6)[:, None], 8, 1)], -1)

@@ -1059,7 +1059,10 @@ later games, from a cancelled sequel or from another mod about Miami. It works w
 
 **Decided**
 
+- First person, in real time, with the squad beside the player, and every quest plays out in the open land. No turns and no separate mode.
 - A squad under orders, as in Tactics, through the Troop command page of the Pip-Boy.
+- It sticks to Tactics: the player can take over any trooper of the squad, and gives the others orders. How New Vegas does this is not known
+  yet; see the trial below.
 - Miami stands deep in the ocean. The first thing that lights up in the dark city is a hotel's sign: POOL OPEN.
 - Animals, most important first: gators, crazy pelicans, mutated flamingos. Then giant crabs and mutated sea cows. No crab wears a
   vehicle or a house.
@@ -1067,6 +1070,8 @@ later games, from a cancelled sequel or from another mod about Miami. It works w
   bodies, not only changed skin. How they move, and how their growths and second heads move, has to be top quality.
 - All of Florida, not only the beach. Swamp is part of it.
 - Airboats.
+- A whole story, as complex as those of the other games: several endings, side quests, really well written, every area fleshed out.
+- A genesis story, "something about an RV". Whether it begins only Florida or the whole linked America is still open.
 - No placeholders. An animal goes in with its finished model, movement, sounds and behaviour, or not at all. No borrowed animal stands
   in for a missing one, and no room is empty.
 
@@ -1092,6 +1097,10 @@ airboat.
 | Can a pelican hop and glide from roof to roof? New Vegas has its own low flyers | Three roofs, twenty crossings | It flies only in set scenes |
 | Do a flamingo's thin legs stand and walk without sliding? | Our own bones and walk, looked at from one metre | Other proportions |
 
+**One more question, to try after the opening: taking over a trooper.** The player looks at somebody of the squad, presses a key and is that
+person: their place, eyes, gun, health and what they carry; the one left behind goes on under orders. Twenty changes in the real game, some
+of them in a fight, counted. If it fails: the player and the trooper change places, faces, clothes and gear, which looks the same from inside.
+
 Test pieces for these questions stay in the test world and never ship.
 
 **Measured in New Vegas, 28 December 2026, flat**
@@ -1116,6 +1125,10 @@ piece at a time.
 2. The Keys: broken bridges between islands, giant crabs and sea cows.
 3. The lake and the sugar fields in the middle, then the Atlantic coast up to the launch pads.
 4. The Gulf coast, and the pine woods of the north, where the roads of the other lands arrive.
+
+**After the opening: the story on paper first.** One document for the owner to tear apart: how it all began, the main plot, the choices and
+what each one costs, the endings, who lives in each area and why, and the side quests. Fewer quests, each written by hand and none like
+another. An area is built only when its part of the story is written.
 
 **Suggested, not decided:** the squad belongs to the Brotherhood of the Midwest and looks for a lost airship crew; its base is the top of
 the hotel; hotel robots, ghoul retirees and smugglers are the groups; the pumps can keep one tower standing and the player chooses whose;

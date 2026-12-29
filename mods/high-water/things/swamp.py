@@ -73,16 +73,24 @@ def kinds():
             growth.cypress(310, 18.5, 1.3, .36, 14, (1.2, 4.8), 'cone', (-1.6, 1.8), moss=3, grain=1.3),
             growth.claw(320, 17., 1.7, 13, (1.6, 3.4), .3), growth.claw(323, 9.5, 1.9, 5, (3.4, 6.2), 1.9), growth.twins(326, ((16., .9, (.3, 3.4), (.2, .9)), (11., .8, (-2., -1.2), (-.8, -.3)))),
             growth.cypress(331, 16.5, 1.35, .34, 15, (1.5, 3.4), 'loose', (-2.6, 3.4), moss=5, grain=1.2), growth.cypress(334, 23., 1.5, .22, 24, (1.4, 4.4), 'cone', (.8, -.6), moss=4, grain=1.5), growth.cypress(336, 10.5, 1.9, .5, 12, (2.2, 5.2), 'flat', (1.1, -.9), rise=.35, thick=.15, moss=6, grain=1.7),
-            growth.cypress(311, 19., 1.3, .40, 9, (2.6, 5.2), 'loose', sides=17, moss=3, tuft=1.7, full=.7), growth.cypress(312, 24., 1.7, .52, 9, (3.4, 6.4), 'flat', rise=.4, thick=.14, sides=17, moss=3, tuft=1.9, full=.7), growth.cypress(313, 14., 1.1, .25, 9, (2., 4.6), 'cone', (2.6, -1.), sides=17, moss=2, tuft=1.6, full=.7), growth.claw(341, 15., 1.4, 7, (2., 4.4))]
+            growth.cypress(311, 19., 1.3, .40, 9, (2.6, 5.2), 'loose', sides=17, moss=3, tuft=1.7, full=.7), growth.cypress(312, 24., 1.7, .52, 9, (3.4, 6.4), 'flat', rise=.4, thick=.14, sides=17, moss=3, tuft=1.9, full=.7), growth.cypress(313, 14., 1.1, .25, 9, (2., 4.6), 'cone', (2.6, -1.), sides=17, moss=2, tuft=1.6, full=.7), growth.claw(341, 15., 1.4, 7, (2., 4.4)),
+            growth.snag(351, 13.5, .85, 7), growth.snag(356, 4.4, 1.7, 2)]
 
 
-FOOT = 1.15, 1.35, 1.2, 1., 2.7, 1.5, 1.6, .5, 1.3, 1.7, 1.9, 1.7, 1.35, 1.5, 1.9      # half width of the foot of each
+FOOT = 1.15, 1.35, 1.2, 1., 2.7, 1.5, 1.6, .5, 1.3, 1.7, 1.9, 1.7, 1.35, 1.5, 1.9, 1.3, 1.7, 1.1, 1.4, .85, 1.7      # half width of the foot of each
 SNAG, GRANDMOTHER, CLAW, YOUNG, NEAR = 3, 4, 5, 7, 15
-DEAD, OFTEN = (SNAG, CLAW, 9, 10), (.10, .10, .08, .05, .07, .04, .05, .09, .09, .04, .04, .05, .08, .08, .04)      # how often each kind stands there
+SNAGS = SNAG, 19, 20                                     # a crooked one, a tall thin one, a stump
+DEAD, OFTEN = (*SNAGS, CLAW, 9, 10), (.10, .10, .08, .05, .07, .04, .05, .09, .09, .04, .04, .05, .08, .08, .04)      # how often each kind stands there
 ROOM = {GRANDMOTHER: 2.6, YOUNG: -2.2}                   # metres more than others that these keep from their neighbours
 
 
 def lies_free(x, y, hut=6.2, camp=5.6): return np.hypot((x - NEST[0]) / 1.2, y - NEST[1] + 2) > 6.5 and np.hypot(x - HUT[0], y - HUT[1]) > hut and np.hypot(x - CAMP[0], y - CAMP[1]) > camp and all(np.hypot(x - a, y - b) > 5 for a, b, *_ in GIANTS) and np.hypot(x - LOTS[0], y - LOTS[1]) > 5 and np.hypot(x + 98, y + 24.6) > 4
+
+
+def settled(kind, x, y, size):
+    """How high a tree stands: its foot reaches the ground on the low side of a slope too."""
+    reach, ring = .8 * size * FOOT[kind], np.linspace(0, 2 * np.pi, 9)[:-1]
+    return float(ground(x + reach * np.cos(ring), y + reach * np.sin(ring)).min()) + .12
 
 
 def trees():
@@ -94,6 +102,7 @@ def trees():
         if len(found) >= 330: break
         if not -1.7 < z < .8 or far < 17 or not lies_free(x, y, 11, 7) or beside(x, y, WAY_IN) < 6: continue
         kind = int(chance.choice(NEAR, p=OFTEN))
+        if kind == SNAG: kind = int(chance.choice(SNAGS))
         if min(np.hypot(x - t[1], y - t[2]) - ROOM.get(kind, 0) - ROOM.get(t[0], 0) for t in found) < (4.4 if edge > 85 else 5.2): continue
         if lumps(x, y, 26, 7) < -.35 and edge < 85: continue
         if any(t[0] == kind and np.hypot(x - t[1], y - t[2]) < (26 if kind != YOUNG else 9) for t in found): continue      # never two alike in one view
@@ -140,11 +149,12 @@ def undergrowth():
         foot = size * FOOT[kind]
         if chance.random() < (.45 if kind in DEAD else .04) and inside(x, y):     # foxfire winds up a trunk, on dead ones most
             way, high = chance.uniform(0, 2 * np.pi), float(ground(x, y)) + chance.uniform(.7, 1.2)
-            for n in range(chance.integers(4, 10)):
-                up = high + .19 * n + chance.normal(0, .06)
+            many = chance.integers(6, 13)
+            for n in range(many):                                          # close together, the largest in the middle
+                up = high + .115 * n + chance.normal(0, .03)
                 out = foot * (.30 + .50 * np.exp(-(up - ground(x, y)) / (1.17 * foot)))
-                turned = way + .22 * n + chance.normal(0, .3)
-                growth.shelf(piece(x, y), (x + out * np.cos(turned), y + out * np.sin(turned), up), turned, chance.uniform(.07, .19))
+                turned = way + .13 * n + chance.normal(0, .42)
+                growth.shelf(piece(x, y), (x + out * np.cos(turned), y + out * np.sin(turned), up), turned, chance.uniform(.10, .17) + .16 * np.sin(np.pi * (n + .5) / many))
         if kind == YOUNG: continue
         for _ in range(chance.integers(2, 5)):                             # its knees crowd round the foot, the tall ones close to it
             way = chance.uniform(0, 2 * np.pi)
@@ -459,6 +469,8 @@ def shapes():
     """The board from behind, a thrown giant, and trees with bare arms, side by side, to look at."""
     b = Build()
     b.add(lots(), (0, 0, 0), turn('z', 180)), b.add(growth.fallen_giant(401), (14, 4, 0), turn('z', 40)), b.add(kinds()[CLAW], (26, 0, 0)), b.add(kinds()[1], (38, 4, 0)), b.add(kinds()[SNAG], (32, -6, 0))
+    for n, kind in enumerate((*SNAGS, 6, 2)): b.add(kinds()[kind], (-30 + 6 * n, 30, 0))
+    for n in range(9): growth.shelf(b, (-18 + .52 * np.cos(-1.4 + .13 * n), 30 + .52 * np.sin(-1.4 + .13 * n), 1. + .115 * n), -1.4 + .13 * n, .13 + .16 * np.sin(np.pi * (n + .5) / 9))
     for n in range(7): growth.knee(b, (22 + .5 * n, -6 + .3 * (n % 3), -.2), .5 + .1 * n, b.chance)
     growth.vine(b, (26, 0, 5), (33, -6, 4), b.chance)
     return b
