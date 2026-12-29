@@ -1,0 +1,112 @@
+"""Run a bounded wire test from lane.sh on a private desktop and disposable profile."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = Path(__file__).resolve().parent
+LOCAL = HERE.parent
+CAPTURE = LOCAL / 'cast-runtime/tools/OpenNV.FlatCapture'
+TESTS = LOCAL.parents[1] / 'ttwvr-seated-controls/tests'
+sys.path[:0] = [str(CAPTURE), str(TESTS)]
+import flat_desktop as booth
+import flat_game as flat
+import slot
+import wire
+
+
+def stage(root, target, hall):
+    game = root / 'game'
+    game.mkdir()
+    for name in slot.rootnames | {'dsound.dll', 'd3d9.dll'}:
+        source = slot.game / name
+        if source.is_file():
+            shutil.copyfile(source, game / name)
+    for source in (slot.game / 'Data').rglob('*'):
+        if not source.is_file():
+            continue
+        destination = game / source.relative_to(slot.game)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if source.suffix.lower() in slot.assets:
+            destination.hardlink_to(source)
+        elif source.name.lower() == 'nvse_config.ini':
+            shutil.copyfile(source, destination)
+    flat.HOME = root / 'organizer'
+    flat.REAL = LOCAL / 'route-2077/player'
+    flat.QA = flat.REAL / 'profiles/Flat TTW'
+    mods = {'Wire': HERE / 'mod', 'OpenNV': hall}
+    start = f'{len(flat.MASTERS[target]):02X}000B00'
+    return flat.organizer(target, mods, ['OpenNV.esp'], {}, {},
+                          wishes=[('SCharGenQuest', start), ('SLocalSavePath', '__MO_Saves\\\\')])
+
+
+def worker(args):
+    desktop = booth.guard()
+    import camera
+    camera.probe()
+    if flat.games(anyone=True):
+        raise RuntimeError('A game is already running')
+    root = args.root
+    wire.WIRE = root / 'wire'
+    for name in ('in', 'out'):
+        (wire.WIRE / name).mkdir(parents=True)
+    profile = stage(root, args.target, args.hall)
+    env = dict(os.environ, OPENNV_WIRE=str(wire.WIRE), FC_PRIVATE_WIRE='1',
+               PATH=flat.STEAM + ';' + os.environ['PATH'])
+    cmd = [sys.executable, '-B', '-u', TESTS / 'usvfs_launch.py',
+           flat.HOME, root / 'game', args.target, desktop]
+    launcher = subprocess.Popen(cmd, env=env)
+    flat.FAMILY.add(launcher.pid)
+    try:
+        deadline = time.monotonic() + 75
+        while time.monotonic() < deadline:
+            children = flat.games()
+            if launcher.poll() is not None:
+                raise RuntimeError(f'Launcher ended early {launcher.returncode}')
+            if wire.alive() and int(wire.state().get('process', 0)) in children:
+                break
+            time.sleep(.03)
+        else:
+            raise RuntimeError('No wire from our own game')
+        print('Private wire ready', wire.state(), flush=True)
+        import importlib
+        importlib.import_module(args.test).run(profile)
+    finally:
+        for pid in flat.games():
+            subprocess.run(['taskkill', '/PID', str(pid), '/F'], check=False)
+        launcher.wait(timeout=20)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('test', choices=['locker'])
+    parser.add_argument('--target', choices=['new-vegas', 'ttw'], default='new-vegas')
+    parser.add_argument('--hall', type=Path, default=LOCAL / 'map-world/hall')
+    parser.add_argument('--root', type=Path)
+    args = parser.parse_args()
+    if args.root:
+        worker(args)
+        return 0
+    if not (args.hall / 'OpenNV.esp').is_file():
+        parser.error('Missing hall build')
+    with tempfile.TemporaryDirectory(dir=LOCAL, prefix='private-wire-') as scratch:
+        root = Path(scratch)
+        booth.qa = root / 'checks'
+        cmd = [sys.executable, '-B', '-u', Path(__file__).resolve(), args.test,
+               '--target', args.target, '--hall', args.hall.resolve(), '--root', root]
+        try:
+            result = booth.launch(cmd, True)
+            if not result:
+                print((booth.qa / 'desktop-test.log').read_text(errors='replace')[-2200:])
+            return result
+        finally:
+            if (root / 'organizer/mods').is_dir():
+                flat.clean(root / 'organizer')
+
+
+if __name__ == '__main__':
+    sys.exit(main())
