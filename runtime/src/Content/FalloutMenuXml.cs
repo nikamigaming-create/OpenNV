@@ -77,26 +77,34 @@ internal static class FalloutMenuXml
     internal static XElement Parse(ReadOnlySpan<byte> bytes)
     {
         var text = Regex.Replace(Encoding.UTF8.GetString(bytes), @"<!--.*?-->", "", RegexOptions.Singleline);
-        // A small set of malformed tags is present in the selected owned JAM/
-        // MCM resources. Retail's tile loader accepts these source-local
-        // corrections; all other mismatched XML remains rejected.
+        // A small set of misspelt opening tags is present in the selected owned
+        // JAM/MCM resources. Retail's tile loader accepts these source-local
+        // corrections; a file that still leaves a tag open is rejected.
         text = text.Replace("<_KeyInut>", "<_KeyInput>", StringComparison.Ordinal);
-        text = text.Replace("</_hightlightHeight>", "</_highlightHeight>", StringComparison.Ordinal);
         text = text.Replace("<or src=\"me()\" trait=\"_altTarget\"/> </_target>",
             "<or src=\"me()\" trait=\"_altTarget\"/> </onlyif> </_target>", StringComparison.Ordinal);
-        text = text.Replace("<_JHMOffsetBase> <copy src=\"JHM\" trait=\"_JHMOffset\"/> </_JHMOffset>",
-            "<_JHMOffsetBase> <copy src=\"JHM\" trait=\"_JHMOffset\"/> </_JHMOffsetBase>", StringComparison.Ordinal);
         text = text.Replace("<_JHMOffsetBase> 20 <_JHMOffsetBase>", "<_JHMOffsetBase> 20 </_JHMOffsetBase>", StringComparison.Ordinal);
-        text = text.Replace("<_JLMAction1> 1 </_JLMInteract1>", "<_JLMAction1> 1 </_JLMAction1>", StringComparison.Ordinal);
-        text = text.Replace("<_JLMAction2> 7 </_JLMInteract2>", "<_JLMAction2> 7 </_JLMAction2>", StringComparison.Ordinal);
-        text = text.Replace("<_JLMAction3> 5 </_JLMInteract3>", "<_JLMAction3> 5 </_JLMAction3>", StringComparison.Ordinal);
         // The owned tile grammar admits an empty property whose opening tag
         // omits its final bracket. Keep it empty; never invent a trait value.
         text = Regex.Replace(text, @"<([A-Za-z_][A-Za-z0-9_.-]*)</\1\s*>", "<$1></$1>");
         // The retail tile grammar also terminates engine entities at
         // whitespace/end-of-property (the owned Stats title omits ';').
         text = Regex.Replace(text, @"&(-?[A-Za-z_][A-Za-z0-9_]*)(?:;|(?=\s|<|$))", match => "entity_" + match.Groups[1].Value);
-        return XElement.Parse("<source>" + text + "</source>");
+        return XElement.Parse("<source>" + CloseInnermost(text) + "</source>");
+    }
+
+    // The game's own menus close a tile under another kind's name (a rect as a
+    // hotrect) and even once too often, and nest rightly only when a closing
+    // tag ends the innermost open one whatever it is called.
+    private static string CloseInnermost(string text)
+    {
+        var open = new Stack<string>();
+        return Regex.Replace(text, @"<(?<closes>/?)(?<name>[A-Za-z_][A-Za-z0-9_.-]*)[^<>]*>", tag =>
+        {
+            if (tag.Groups["closes"].Length != 0) return open.TryPop(out var innermost) ? $"</{innermost}>" : "";
+            if (!tag.Value.EndsWith("/>", StringComparison.Ordinal)) open.Push(tag.Groups["name"].Value);
+            return tag.Value;
+        });
     }
 
     internal static float Number(XElement property, Func<string, string, float> reference)

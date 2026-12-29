@@ -544,6 +544,25 @@ internal static class CampaignBotContracts
         Require(barter.Tick(barterMenu, Idle, .2f).Path == "cancel-path", "Campaign did not leave the observed barter menu.");
         Require(barter.Tick(afterResponse with { Sample = 3 }, Idle, .2f).Path == "b-path", "Returning from barter lost dialogue choice history.");
         Require(barter.Tick(barterMenu with { Sample = 4 }, Idle, .2f).Path == "cancel-path", "Campaign could not leave a shop that opened a second time.");
+        BotCampaignControl[] cards = [layered[0], new("exit", "Exit", "exit", "caravan-back", "exit", "caravan", true)];
+        Require(ReactiveCampaignBot.SourceMenuChoices(cards).Select(choice => choice.Path).SequenceEqual(["exit"]),
+            "A card table over the talk was not left through its own exit.");
+        BotCampaignControl[] shuffled = [new("own", "Goodbye.", "own", "dialogue", "own", "talk", Top: 90),
+            new("second", "Who took it?", "second", "dialogue", "second", "talk", Top: 60),
+            new("first", "What was strange about it?", "first", "dialogue", "first", "talk", Top: 30)];
+        Require(ReactiveCampaignBot.SourceMenuChoices(shuffled).Select(choice => choice.Path).SequenceEqual(["first", "second", "own"]),
+            "Lines were not read from the top of the list down.");
+        var farewell = new ReactiveCampaignBot();
+        farewell.Start();
+        var ownFarewell = firstTopics with { Choices = [new("own", "own-path", "Goodbye.", "dialogue", "talk"), firstTopics.Choices[1]] };
+        Require(farewell.Tick(ownFarewell, Idle, .2f).Path == "b-path", "Somebody's own goodbye was said while there was still something to ask.");
+        // A line that ends the talk must not be all that the next talk gets to.
+        var again = new ReactiveCampaignBot();
+        again.Start();
+        Require(again.Tick(firstTopics, Idle, .2f).Path == "a-path", "Repeated talk fixture did not start.");
+        again.Tick(firstTopics with { Sample = 2, Paused = false, ModalInput = false, Choices = [] }, Idle, .2f);
+        Require(again.Tick(firstTopics with { Sample = 3 }, Idle, .2f).Path == "b-path",
+            "The next talk repeated a line while another had not been said yet.");
         var tutorial = new ReactiveCampaignBot();
         tutorial.Start();
         var tutorialMenu = State() with

@@ -101,6 +101,22 @@ internal static class CombatSkillContracts
         var step = skill.Tick(state, .016f);
         Require(!step.Input.Forward && step.Input.Combat?.Fire != true && step.Input.Combat?.Aim == true &&
             step.Input.AimAt == original.Targets[0].BodyPoint, "Ordinary aim did not use the actual posed body or fired before the exact ray.");
+        var letGo = false;
+        for (var frame = 0; frame < 8; frame++)
+        {
+            state = state with { Sample = state.Sample + 1, Forward = Vector3.UnitZ, AimedReference = Target };
+            letGo |= skill.Tick(state, .25f).Input.Combat?.Aim != true;
+        }
+        Require(letGo && skill.Active, "The aim button stayed held although the gun never came up.");
+        var close = original.Targets[0] with { Position = new(0, 0, 1.5f), BodyPoint = new(.06f, 1, 1.5f) };
+        var closeUp = original with { Targets = [close] };
+        var closeFight = Start(closeUp);
+        closeUp = closeUp with { Sample = 2 };
+        Require(closeFight.Tick(closeUp, .016f).Input.Combat?.Fire == true,
+            "An animal at the player's feet was not shot because its very middle was missed by a few centimetres.");
+        Require(closeFight.Tick(Discharge(closeUp), .016f).Finished && closeFight.Feedback is { Success: true },
+            "A kill at the player's feet was not accepted as one.");
+        new VerifiedBotSkillLibrary().Record(closeFight.Feedback!);
         Refusal(original with { Targets = [original.Targets[0] with { BodyPoint = null }] }, "engine-owner");
         Refusal(original with { Targets = [original.Targets[0] with { BodyOwner = "guessed-height" }] }, "engine-owner");
         Refusal(original with { Targets = [original.Targets[0], original.Targets[0]] }, "observation-loss");

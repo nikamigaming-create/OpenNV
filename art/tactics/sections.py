@@ -69,12 +69,47 @@ def _split(corners, rule):
     return below, above, line
 
 
-def loft(s, rings, stuff, smooth=True, caps=True, gone=None, stain=None, edge=None):
+PATCH = .7
+
+
+def _finely(corners, rules):
+    """The face in small squares when a rule runs through it, or its blotches would have straight edges. Otherwise the face itself."""
+    (a, b, c, d) = corners
+    many = [max(1, round(max((q[0] - p[0]).length for p, q in pair) / PATCH)) for pair in (((a, b), (d, c)), ((a, d), (b, c)))]
+    if max(many) == 1:
+        return [corners]
+
+    def at(i, j):
+        u, v = i / many[0], j / many[1]
+        return (a[0].lerp(b[0], u).lerp(d[0].lerp(c[0], u), v),
+                tuple((ka + (kb - ka) * u) * (1 - v) + (kd + (kc - kd) * u) * v for ka, kb, kc, kd in zip(a[1], b[1], c[1], d[1])))
+    grid = [[at(i, j) for i in range(many[0] + 1)] for j in range(many[1] + 1)]
+    if all(len({rule(p) < 0 for row in grid for p, _ in row}) == 1 for rule in rules):
+        return [corners]
+    return [[grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]] for j in range(many[1]) for i in range(many[0])]
+
+
+def _looks_in(rings):
+    """Whether the skin over these outlines would face its own inside."""
+    out = 0
+    for one, two in zip(rings, rings[1:]):
+        middle = (sum(one, Vector()) + sum(two, Vector())) / (len(one) * 2)
+        for p, a in enumerate(one):
+            b = one[(p + 1) % len(one)]
+            out += (b - a).cross(two[p] - a).dot((a + b) / 2 - middle)
+    return out < 0
+
+
+def loft(s, rings, stuff, smooth=True, caps=True, gone=None, stain=None, edge=None, inward=False):
     """A skin over outlines that follow each other. The stuff is one name or a rule: which ring, which point of it. No stuff leaves a hole.
 
     Gone is a rule that leaves ragged holes where it is above 0. A stain is another stuff with such a rule. An edge is how thick the
-    skin shows at its holes, and of what stuff."""
+    skin shows at its holes, and of what stuff. It looks outward, whichever way round the outlines run, for its shade is what it looks at."""
     rings = [[Vector(p) for p in ring] for ring in rings]
+    turned_over = _looks_in(rings) != inward
+
+    def face(corners, name, uv, smooth):
+        s.face(corners[::-1] if turned_over else corners, name, uv[::-1] if turned_over else uv, smooth)
     firsts, sides, run = [s.add(ring) for ring in rings], len(rings[0]), 0
     middles = [sum(ring, Vector()) / sides for ring in rings]
     # Parts of a face share their corners, or its roundness would break along every stain.
@@ -96,28 +131,31 @@ def loft(s, rings, stuff, smooth=True, caps=True, gone=None, stain=None, edge=No
             if not made:
                 continue
             whole = list(zip((one[p], one[q], two[q], two[p]), uv))
-            parts = [(whole, made)]
+            squares = _finely(whole, [rule for rule in (gone, stain and stain[1]) if rule])
+            parts = [(square, made) for square in squares]
             if gone:
-                left, _, line = _split(whole, gone)
-                parts = [(left, made)]
-                if edge and len(line) == 2:
-                    thick, name = edge
-                    rim = line + [c + (middles[r] - c).normalized() * thick for c in reversed(line)]
-                    first = s.add(rim)
-                    s.face([first, first + 1, first + 2, first + 3], name)
-                    s.face([first + 3, first + 2, first + 1, first], name)
+                parts = []
+                for square in squares:
+                    left, _, line = _split(square, gone)
+                    parts.append((left, made))
+                    if edge and len(line) == 2:
+                        thick, name = edge
+                        rim = line + [c + (middles[r] - c).normalized() * thick for c in reversed(line)]
+                        first = s.add(rim)
+                        s.face([first, first + 1, first + 2, first + 3], name)
+                        s.face([first + 3, first + 2, first + 1, first], name)
             if stain:
                 name, rule = stain
-                parts = [part for face, own in parts if face for clean, foul, _ in [_split(face, rule)] for part in ((clean, own), (foul, name))]
-            for face, own in parts:
-                if face is whole:
-                    s.face((firsts[r] + p, firsts[r] + q, firsts[r + 1] + q, firsts[r + 1] + p), own, uv, smooth)
-                elif len(face) > 2:
-                    s.face([corner(c) for c, _ in face], own, [spot for _, spot in face], smooth)
+                parts = [half for part, own in parts if part for clean, foul, _ in [_split(part, rule)] for half in ((clean, own), (foul, name))]
+            for part, own in parts:
+                if part is whole:
+                    face((firsts[r] + p, firsts[r] + q, firsts[r + 1] + q, firsts[r + 1] + p), own, uv, smooth)
+                elif len(part) > 2:
+                    face([corner(c) for c, _ in part], own, [spot for _, spot in part], smooth)
         run += far
     if caps:
-        for ring, order in ((0, reversed(range(sides))), (-1, range(sides))):
-            s.face([firsts[ring] + p for p in order], stuff(len(rings) - 2 if ring else 0, 0) if callable(stuff) else stuff, [(p.x * .25, p.z * .25) for p in (rings[ring] if ring else rings[ring][::-1])])
+        for ring, order in ((0, range(sides)[::-1]), (-1, range(sides))):
+            face([firsts[ring] + p for p in order], stuff(len(rings) - 2 if ring else 0, 0) if callable(stuff) else stuff, [(rings[ring][p].x * .25, rings[ring][p].z * .25) for p in order], False)
 
 
 def lined(s, rings, stuff, lining, thick=.25, caps=False, gone=None, stain=None):
@@ -129,7 +167,7 @@ def lined(s, rings, stuff, lining, thick=.25, caps=False, gone=None, stain=None)
         middle = sum(ring, Vector()) / len(ring)
         inner.append([p + (middle - p).normalized() * thick for p in reversed(ring)])
     many = len(rings[0])
-    loft(s, inner, lambda r, p: lining if (stuff(r, (many - 2 - p) % many) if callable(stuff) else stuff) else None, True, False, gone)
+    loft(s, inner, lambda r, p: lining if (stuff(r, (many - 2 - p) % many) if callable(stuff) else stuff) else None, True, False, gone, inward=True)
 
 
 def rag(s, grid, stuff, gone, thick=.08):

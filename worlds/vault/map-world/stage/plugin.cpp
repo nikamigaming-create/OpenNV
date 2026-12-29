@@ -116,6 +116,9 @@ public:
         for (void* const b : bombs) native::hide(b, true);
         for (void* const t : spots) native::hide(t, true);
         for (auto& all : pictures) for (void* const p : all) native::hide(p, true);
+        // The game takes the lamps away from them when somebody leaves the room, so the next story dresses everybody anew.
+        for (auto& doll : dolls) doll.undress();
+        standing = {};
     }
 
     void hang(std::size_t spot, const std::string& path) {
@@ -367,15 +370,27 @@ class Lands {
     void place(Land& land, std::size_t k) {
         const Beat& b = land.tale.beats[k];
         void* const node = land.spots[k];
-        const float out = b.risen(), ground_ = ground.high(b.at.x, b.at.y);
+        const float out = lamps == Shine ? b.risen() : 1, ground_ = ground.high(b.at.x, b.at.y);
         constexpr float Deep = 40, Around = 100;                    // the Lucky 38 is the tallest; everything turns while it is wound up
         Beat now = b;
         now.facing -= (1 - out) * Around;
         const float tall = b.tilt || b.ending ? 24 : heights[std::make_pair(&land - lands.data(), k)];
         scene::local(node) = upright(now, ground_ - (1 - out) * (tall > 0 ? tall + 2 : Deep));
-        // What is hidden would never be lit, so a place that is still in the table is there as a grain.
-        if (out <= 0) scene::local(node).scale = .001f;
+        // What is hidden would never be lit, so a place that is still in the table is there as a grain. The lamps pass over a grain
+        // too, so everything stands on the table for a moment while they look for what they shine on.
+        if (out <= 0 && lamps == Shine) scene::local(node).scale = .001f;
         scene::update(node), native::hide(node, false);
+    }
+    void placeAll() { for (Land& land : lands) for (std::size_t k = 0; k < land.spots.size(); ++k) place(land, k); }
+    // The room's lamps shine on what was there when they went on. So they go off and on once, while the picture is still coming up.
+    void lightAgain(float passed) {
+        constexpr float Looking = .25f;
+        switch (lamps) {
+        case Off: placeAll(), room.lampsOf(false), lamps = On; break;
+        case On: room.lampsOf(true), lamps = Look, looking = Looking; break;
+        case Look: if ((looking -= passed) <= 0) lamps = Shine, placeAll(); break;
+        case Shine: break;
+        }
     }
     struct Pair { std::size_t operator()(const std::pair<std::ptrdiff_t, std::size_t>& p) const { return std::size_t(p.first) * 64 + p.second; } };
     std::unordered_map<std::pair<std::ptrdiff_t, std::size_t>, float, Pair> heights;
@@ -397,8 +412,10 @@ class Lands {
         scene::local(plain) = at, scene::moveParent(plain, spot);
         native::moveChildren(model, plain);
         scene::release(model);
-        // The lamps hang above, and one looks at the fronts, so every piece shines a little.
-        native::meetTheLamps(plain), native::everything(plain, [&](void* shape) { native::glow(shape, b.light); });
+        if (const std::string& only = b.models[wish.model].only; !only.empty()) native::keepOnly(plain, only);
+        native::meetTheLamps(plain);
+        // The lamps hang above, and one looks at the fronts, so every piece of the game shines a little. Ours are painted for this room.
+        if (b.models[wish.model].path.find("OpenNV") == std::string::npos) native::everything(plain, [&](void* shape) { native::glow(shape, b.light); });
         // How tall it is, so that it comes out of the ground from the first moment on.
         scene::update(spot);
         std::vector<scene::Box> shapes;
@@ -413,11 +430,27 @@ class Lands {
         place(land, wish.beat);
     }
 
-    // The pictures of a model come later than the model. When some have come, the lamps go off and on again.
+    // The pictures of a model come later than the model, so it is asked again and again whether something has come.
     void letShine() {
-        unsigned changed = 0;
-        for (const Land& land : lands) for (void* const spot : land.spots) native::everything(spot, [&](void* shape) { changed += native::glowLikeItself(shape); });
-        if (changed) lamps = Off, log("%u shapes shine in their own colours.", changed);
+        for (const Land& land : lands) for (void* const spot : land.spots) native::everything(spot, native::glowLikeItself);
+    }
+    // The game keeps the room for a while after somebody has left it. When they come back it takes the lamps and the shine away from
+    // whatever it has not put there itself, so with every coming everything is hung up anew.
+    void hangAll(void* root) {
+        if (root == table) for (const Land& land : lands) for (void* const node : land.spots) scene::moveParent(node, nullptr);
+        leave(), table = root;
+        if (!root) return;
+        ask();
+        for (std::size_t l = 0; l < lands.size(); ++l) {
+            Land& land = lands[l];
+            for (std::size_t k = 0; k < land.tale.beats.size(); ++k) {
+                land.tale.beats[k].out = std::clamp(float(script::number(land.seen[k])), 0.f, 1.f);        // as it was when the player last looked
+                void* const node = reinterpret_cast<void*(__cdecl*)()>(0xA5F030)();
+                scene::retain(node), scene::moveParent(node, root), land.spots.push_back(node), place(land, k);
+                for (std::size_t m = 0; m < land.tale.beats[k].models.size(); ++m) wishes.push_back({l, k, m});
+            }
+        }
+        waits = 2.5f, looks = 0, beat = -1;
     }
 
 public:
@@ -467,33 +500,19 @@ public:
     }
     // ``root``: the stage's own model, there while the player is in the room.
     void show(void* root, bool warOnIt, float passed) {
-        if (root != table) {
-            leave(), table = root;
-            if (!root) return;
-            ask();
-            for (std::size_t l = 0; l < lands.size(); ++l) {
-                Land& land = lands[l];
-                for (std::size_t k = 0; k < land.tale.beats.size(); ++k) {
-                    land.tale.beats[k].out = std::clamp(float(script::number(land.seen[k])), 0.f, 1.f);        // as it was when the player last looked
-                    void* const node = reinterpret_cast<void*(__cdecl*)()>(0xA5F030)();
-                    scene::retain(node), scene::moveParent(node, root), land.spots.push_back(node), place(land, k);
-                    for (std::size_t m = 0; m < land.tale.beats[k].models.size(); ++m) wishes.push_back({l, k, m});
-                }
-            }
-            waits = 2.5f, looks = 0, beat = -1;
-        }
+        const bool here = root && script::number(inTheRoom, int(StageNumber)) != 0, came = here && !there;
+        there = here;
+        if (root != table || came) hangAll(root);
         if (!root) return;
-        if (!wishes.empty()) { hang(wishes.front()), wishes.erase(wishes.begin()), lamps = Off; return; }
-        // The room's lamps shine on what was there when they went on. So they go off and on once, while the picture is still coming up.
-        if (lamps != Shine) { room.lampsOf(lamps == On), lamps = lamps == Off ? On : Shine; return; }
-        if (warOnIt) { for (Land& land : lands) for (void* const node : land.spots) native::hide(node, true); hidden = true; return; }
-        if (hidden) { hidden = false; for (Land& land : lands) for (std::size_t k = 0; k < land.spots.size(); ++k) place(land, k); }
-        // The game keeps the room for a while after the player has left it, so the story is asked again and again, and waits for eyes.
-        if ((looks -= passed) <= 0) {
-            looks = 1, there = script::number(inTheRoom, int(StageNumber)) != 0;
-            if (there) ask(), letShine();
-            else waits = 2.5f;
+        if (!wishes.empty()) {
+            hang(wishes.front()), wishes.erase(wishes.begin());
+            if (wishes.empty()) letShine(), lamps = Off;
+            return;
         }
+        if (lamps != Shine) { lightAgain(passed); return; }
+        if (warOnIt) { for (Land& land : lands) for (void* const node : land.spots) native::hide(node, true); hidden = true; return; }
+        if (hidden) { hidden = false, placeAll(); }
+        if (there && (looks -= passed) <= 0) looks = 1, ask(), letShine();
         if (!there || (waits -= passed) > 0) return;
         for (std::size_t l = 0; l < lands.size(); ++l) {
             Land& land = lands[l];
@@ -511,7 +530,8 @@ public:
     }
 
 private:
-    enum { Off, On, Shine } lamps = Shine;                          // what they have to do next
+    enum { Off, On, Look, Shine } lamps = Shine;                    // what they have to do next
+    float looking = 0;                                              // how long they still look for what they shine on
     bool hidden = false, there = false;
 } lands;
 

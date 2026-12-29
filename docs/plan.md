@@ -30,12 +30,12 @@ One line of work each, so that no two build the same thing.
 
 | Work | Stands | Next |
 | --- | --- | --- |
-| The vault, the story map, the stop, the accidents on the way, the backpack | Vault, stop, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order | The map's towns stay dark on a first visit; then the stop's rooms |
+| The vault, the story map, the stop, the accidents on the way, the backpack | Vault, stop, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order | The other lands' stories on the map; then the stop's rooms |
 | The fighting ring | The rules alone run, with two faults known | Two people on one line in the game, seen from the side |
 | Pinball and the arcade | Two tables play flat in New Vegas; six machines are designed | The two boxing robots, *Tin Tempers* below |
 | Filthy Casuals' own features, flat | Races hold in both games; friends and dogs ride along in Tale of Two Wastelands; bottles, recipes, Easy Pete's hire and the saloon pass there | The saloon and passengers in plain New Vegas, then the headset |
 | High Water | Fourteen hotels, a broken causeway and the swamp stand in the game, and a first film exists | Light, roofs, and a run past the place where the game once crashed |
-| The builder for Fallout, Fallout 2 and Tactics | Builds all three from the player's own games | Trains, helicopters, chimneys and furnaces for Tactics |
+| The builder for Fallout, Fallout 2 and Tactics | Builds all three from the player's own games | Collapsed buildings, crashed planes, pylon, oil pump, presses and tanks for Tactics |
 | Fallout 3 from Vault 101 to Megaton, in OpenNV | Played on by ordinary input, not through yet | People who stop beside a seat or a post |
 | New Vegas from Goodsprings to Primm, in OpenNV | The fight for Goodsprings is not won by ordinary input | The same fight again |
 | Fallout and Fallout 2, fights and scripts; Tactics as one land | Done and on the one branch | Rests until New Vegas is through |
@@ -335,8 +335,8 @@ edges, from the original picture. They count as picture here.
 Tactics builds its houses from solid blocks, so its doors and windows are really
 open. The things between the houses are now our own models, made by the scripts
 in `art/tactics` and bound in `runtime/config/tactics-scenery-v1.json`. Counted
-over all 116 missions, 199,393 pieces show a model of our own, 45 still borrow
-one from New Vegas, and 531 pieces of 214 kinds have none. Those are carved
+over all 116 missions, 199,573 pieces show a model of our own, none borrows one
+from New Vegas any more, and 426 pieces of 182 kinds have none. Those are carved
 roughly from their picture, or not shown. "Seen" means compared with the original
 picture in the running game.
 
@@ -362,15 +362,24 @@ picture in the running game.
 | Helicopters, cola lorries, logging trailer | Carved from pictures, or nothing | Models of our own | Missions 11, 12, 16, 21, 24 |
 | Chimneys, blast furnace, cooling towers, brewing vats | Carved from pictures, or nothing | Models of our own | Missions 08, 16, 21 |
 | Crashed space station, airship and bombers | Carved from pictures, or nothing | Models of our own | Missions 12, Z17 |
+| Collapsed flats, memorial, subway, gun bunkers, clock gable | Carved from pictures, or nothing | Models of our own | Missions 04, 11, 12, Z01 |
+| Crashed fighters and airliner, the robots' flyer | Carved from pictures, or nothing | Models of our own | Missions 11, 12, 22, Z08, Z21 |
+| Oil pump, presses, purifier, coal pit | Carved from pictures, or nothing | Models of our own | Missions 12, 16, 19, Z11 |
+| Log and plank piles, burnt trees, roots of the great old tree | Carved from pictures, or nothing | Models of our own | Missions 03, 06, 08, 21, Z15 |
+| The fallen steel pylon, the sparking pole | Short wooden poles from New Vegas | Models of our own | Missions 06, 16, 21, Z07 |
+| Storage tanks, fuel tanks, water barrels | One small tank stretched to every size | Five models of our own | Missions 01, 06, Z01, bunker 04 |
+| Columns before the library | Floating lumps of steel | Fluted columns with scrolls | Mission 04 |
 | Land beside a ragged mission edge | A hole one could look through | Closed | Mission 04 |
 | Snow and earth on roofs | Fell through the building to the ground | Ends at the roof | Mission 22 |
 
-Left: 37 small power poles and 8 dead trees still come from New Vegas. The 214
-kinds without a model are collapsed buildings, two kinds of crashed plane, an oil
-pump, presses, bottling machines, billboards, log piles, and about 140 small
-things such as signs, chests and musical instruments. Wires between
-corner power poles are not drawn. The walls of the robots' bunkers are flat where
-the original has reliefs and machinery. Two notes here were wrong: the tree
+Left: the 182 kinds without a model are bottling machines, billboards, a statue,
+a great door, and about 160 small things such as signs, chests, sofas and
+musical instruments. About 25 models made for Fallout 1 also stand in for
+Tactics furniture that looks different, such as white goods, terminals, shelves,
+bars and beds; each needs its own. Wires between corner power poles are not
+drawn. The walls of the robots' bunkers are flat where the original has reliefs
+and machinery. In mission 22 a strip of snow from the mountain hangs down
+through a gap into the robots' hall. Two notes here were wrong: the tree
 planters of mission 04 are low mesh fences in the original too, and the tanks of
 mission 16 do have round tops. Nobody has compared the lockers, medical beds,
 saloon cars and drinks machines close up, and about 100 missions have not been
@@ -723,12 +732,14 @@ base game alone, so it works in New Vegas with or without Tale of Two Wastelands
   squad from the Brotherhood of the Midwest.
 - **The player has a room of their own, and it looks like where they came from.** It is one room with one door, furnished by the origin that
   was picked: Vault 101, the Mojave, Vault 13, Arroyo, the Brotherhood. Another origin gives another look in the same place. The bed, the
-  chests and what the player puts there work the same in all of them.
+  chests and what the player puts there work the same in all of them. Behind the crew's door it stands in the flat game for the Mojave and for
+  Vault 101, and the cheat menu changes the look. The other three follow with their beginnings. Not yet there: a floor that companions can
+  walk on, and the game's own check in the headset.
 - **Whoever acts has a face and clothes of their own.** The owner's rule of 28 December 2026, for all our lands and mods: everybody with a part or a
   voice gets a new head and an outfit made for them, and nobody looks like somebody known from the games. No placeholders. People in the background may be ordinary people of
   the game. First in line: the cook, the shopkeeper, the two drivers and the two guests of the stop.
 - **What runs at the stop,** tested in the flat game with New Vegas alone on 28 December 2026: the station, the diner and the yard; the hatch and ladder to the
-  vault; six people and a dog who walk, sit and answer in voices of their own, each with a face and clothes made for them; the diner's and the garage's shop,
+  vault; the player's own room; six people and a dog who walk, sit and answer in voices of their own, each with a face and clothes made for them; the diner's and the garage's shop,
   which open when somebody asks; lamps after dark; the truck and our sign by the pumps in Goodsprings, where Dot waits and drives the player to the
   stop; Tully, who drives back; and the cheat menu below. Still open: whether Ringo's quest stays undisturbed, and all of it in the headset.
 - **It is a living place.** Guests come and go, eat, play, quarrel and sleep by the hour of the day. All kinds of incidents happen in it and on

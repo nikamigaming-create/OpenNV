@@ -125,7 +125,7 @@ def box(low, high, colour, **more):
     return mesh(v, n, np.tile(colour, (len(v), 1)), t, **more)
 
 
-def together(meshes): 
+def together(meshes):
     v, t, at = [], [], 0
     for m in meshes: v.append(m.v); t.append(m.t + at); at += len(m.v)
     return np.concatenate(v), np.concatenate(t)
@@ -195,7 +195,7 @@ def moved(m, at=(0, 0, 0), turn=0., roll=0.):
     m.v = m.v + np.array(at, float); return m
 
 
-def block(low, high, colour): 
+def block(low, high, colour):
     m = box(low, high, colour, diffuse='soil', normal='soil_n', shine=.15); axis = np.abs(m.n).argmax(1); m.uv = np.array([p[[k for k in range(3) if k != a]] for p, a in zip(m.v, axis)]) / 70; return m
 
 

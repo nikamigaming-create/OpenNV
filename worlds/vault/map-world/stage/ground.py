@@ -1,7 +1,7 @@
 """ground.py: how high the map stands and what is in the way of its small people, for the plugin. Writes Ground.bin.
 
 Head: four letters, the south-west corner, the size of a square, how many squares across and along. Then the height of every square as a
-float and its hardship as a byte: 0 open, 1 slow (trees), 2 a wall, 3 water or the end of the land. All in the game's units from the middle of the map.
+float and its hardship as a byte: 0 open, 1 slow (trees), 2 a wall, 3 water. The sea counts as ground where nothing else is. All in the game's units from the middle of the map.
 """
 import struct, sys
 from pathlib import Path
@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[1] / 'vault-model')]
 SQUARE, OPEN, SLOW, WALL, WATER = 1., 0, 1, 2, 3
 SHORE = 33.                                    # below this the land falls off into the sea
+SEA = .42 * 70                                 # how high the water lies, as map_.py paints it
 
 
 def spread(v, t, finest=.45):
@@ -42,7 +43,7 @@ def made():
     tall = squares.highest(spread(*pieces[0])) - height; hard[(tall > 1.2) & (hard == OPEN)] = SLOW
     for v, t in pieces[1:]: tall = squares.highest(spread(v, t)) - height; hard[(tall > .8) & (hard <= SLOW)] = WALL
     v, t = mesh('label plate'); low = squares.highest(spread(v, t)) - height; hard[(low > .8) & (hard <= SLOW)] = WALL
-    return squares, np.where(np.isfinite(height), height, 0.).astype('f4'), hard
+    return squares, np.maximum(np.where(np.isfinite(height), height, SEA), SEA).astype('f4'), hard
 
 
 if __name__ == '__main__':

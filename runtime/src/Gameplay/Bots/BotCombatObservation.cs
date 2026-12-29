@@ -99,6 +99,11 @@ internal sealed record BotCombatAimEvidence(long Sample, string BodyOwner, float
     float[] Forward, float[] Muzzle, float[] MuzzleForward, string BodyRayReference, string MuzzleRayReference,
     string AimedReference)
 {
+    private const float BodyMiddleMeters = .1f;
+
+    // Up close the body is wide, and its middle moves faster than anybody can follow.
+    internal static float AllowedRadians(float distanceMeters) => MathF.Max(.025f, MathF.Atan(BodyMiddleMeters / distanceMeters));
+
     internal bool Matches(string reference, string mode)
     {
         if (BodyOwner != "source-BPNT-current-skeleton-pose" || BodyRayReference != reference ||
@@ -108,7 +113,7 @@ internal sealed record BotCombatAimEvidence(long Sample, string BodyOwner, float
         var forward = mode == "simulator" ? Vector(MuzzleForward) : Vector(Forward);
         var direction = Vector(BodyPoint) - origin;
         return direction.LengthSquared() > .0001f && forward.LengthSquared() >= .9f &&
-            Vector3.Dot(Vector3.Normalize(forward), Vector3.Normalize(direction)) >= MathF.Cos(.0251f);
+            Vector3.Dot(Vector3.Normalize(forward), Vector3.Normalize(direction)) >= MathF.Cos(AllowedRadians(direction.Length()) + .0001f);
     }
 
     private static bool Valid(float[]? values) => values is { Length: 3 } && values.All(float.IsFinite);

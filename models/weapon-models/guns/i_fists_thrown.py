@@ -50,7 +50,7 @@ class Own(Gun):
         if not closed: bm.faces.new(loops[0]); bm.faces.new(loops[-1])
         return s.add(bm, mat)
     def orb(s, p, r, mat, scale=(1, 1, 1), u=14, v=9):
-        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=u, v_segments=v, radius=r / 1000); 
+        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=u, v_segments=v, radius=r / 1000);
         for w in bm.verts: w.co = Vector((w.co.x * scale[0], w.co.y * scale[2], w.co.z * scale[1])) + V(p)
         return s.add(bm, mat)
     def rivet(s, p, n, r, mat='gun_steel', high=.45): n = Vector(n).normalized(); p = Vector(p); return s.lathe(p - n * r * .5, n, [(0, r), (r * .5, r), (r * (.5 + high * .5), r * .86), (r * (.5 + high * .85), r * .5), (r * (.5 + high), .05)], mat, 10, split=0)
@@ -159,7 +159,7 @@ TURN = lambda deg, axis='Y': Matrix.Rotation(math.radians(deg), 4, axis)
 
 # A pair of red boxing gloves with white cuffs, one standing and one fallen over behind it.
 def pair(g, first, second):
-    n = len(g.parts); [g.set(o) for o in g.parts]; g.turned(0, second, True); 
+    n = len(g.parts); [g.set(o) for o in g.parts]; g.turned(0, second, True);
     for o in g.parts[:n]: o.data.transform(first)
 def white_cuff(g): g.lathe((-92, 0, 0), (-1, 0, 0), [(0, 44.6), (0, 46.4), (1.5, 47), (31, 49.4), (32.5, 48.6), (32.5, 45)], 'glove_white', 48, .88, cap=False)
 def one_glove(name, left, plates):
