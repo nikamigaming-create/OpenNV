@@ -1,6 +1,6 @@
-"""Writes a cast and painted animal for the game: python write.py <animal> <folder of the cast> <mod folder> [moves]
+"""Writes a cast and painted animal for the game: python write.py <animal> <folder of the cast> <mod folder> [moves|bones]
 
-With ``moves`` only its movements are written again, which takes seconds. The model takes a minute.
+With ``moves`` only its bones and movements are written again, with ``bones`` only its bones, which takes seconds. The model takes a minute.
 """
 import shutil
 import subprocess
@@ -14,7 +14,7 @@ import numpy as np
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE.parent), str(HERE / sys.argv[1])]
 import move
-from kit.animal import Skin, movement, skeleton, skin
+from kit.animal import Skin, limber, movement, skeleton, skin
 from kit.painting import normals, save
 from shape import shape
 
@@ -86,10 +86,10 @@ def reading(wire):
     return number in subprocess.run(['tasklist', '/fi', f'pid eq {number}', '/nh'], capture_output=True, text=True).stdout
 
 
-def main(animal, folder, out, moves=False):
-    names, files = list(move.motions()), {'skeleton.nif': skeleton(move.bones(), *move.ROOM)}
+def main(animal, folder, out, only=''):
+    names, files = [] if only == 'bones' else list(move.motions()), {'skeleton.nif': skeleton(limber(move.bones(), move.motions().values()), *move.ROOM)}
     with ProcessPoolExecutor(HANDS) as hands:
-        if not moves:
+        if not only:
             if hasattr(move, 'SEEN_THROUGH'): veil(animal, folder)
             hides = ['', *('_aged' for _ in folder.glob(f'{animal}_aged.dds'))]
             files |= {f'{animal}{hide}.nif': made for hide, made in [(hide, hands.submit(dressed, animal, folder, hide)) for hide in hides]}
@@ -98,9 +98,9 @@ def main(animal, folder, out, moves=False):
     # Only now is anything replaced.
     if reading(out.parent / 'wire'): sys.exit(f'The game is open: {animal} is not written')
     place = out / 'meshes/creatures/highwater' / animal
-    if moves:
+    if only == 'moves':
         for old in place.rglob('*.kf'): old.unlink()
-    else: shutil.rmtree(place, ignore_errors=True)
+    elif not only: shutil.rmtree(place, ignore_errors=True)
     for name, raw in files.items():
         path = place / name.replace('\\', '/')
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -111,4 +111,4 @@ def main(animal, folder, out, moves=False):
     print(f"{animal}: {len(files)} files, {sum(map(len, files.values())) >> 10} KB of shapes and movements")
 
 
-if __name__ == '__main__': main(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), 'moves' in sys.argv[4:])
+if __name__ == '__main__': main(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), *sys.argv[4:])

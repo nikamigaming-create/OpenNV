@@ -138,6 +138,7 @@ class Game:
         time.sleep(3)
         self.close_messages(quiet=12)
         self.run('SetInCharGen 0\nEnablePlayerControls\nplayer.SetAV Speedmult 100')
+        self.run('SetNumericGameSetting iXPBase 1000000')                         # nobody rises a level: the page for that stops the game
         self.run('SetNumericINISetting "fAutoVanityModeDelay:Camera" 99999')      # or the camera walks round a player who touches nothing
 
     def move(self, world, x, y, z):
