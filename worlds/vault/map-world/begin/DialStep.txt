@@ -1,0 +1,63 @@
+; One rocker press on a first-issue draft. The body changes only at signing.
+; Read the key as a number before narrowing it so a fraction cannot select a neighbour.
+float iKey
+int iSlot
+int iIndex
+int iWhole
+int iTotal
+int iPoints
+int iOld
+int iNew
+float fValue
+begin function {iKey}
+    SetFunctionValue 0
+    if player.AuxVarGetFlt "*FCLMode" != 1
+        return
+    endif
+    let iSlot := iKey
+    if iSlot != iKey || iSlot < 0 || iSlot > 6
+        return
+    endif
+    if player.AuxVarSize "*FCLDraft" != 7 || player.AuxVarSize "*FCLPoints" != 1
+        return
+    endif
+
+    ; Account for all forty points, including the six unselected scores.
+    let fValue := player.AuxVarGetFlt "*FCLPoints"
+    let iPoints := fValue
+    if fValue != iPoints || iPoints < 0 || iPoints > 33
+        return
+    endif
+    let iTotal := iPoints
+    let iIndex := 0
+    while iIndex < 7
+        let fValue := player.AuxVarGetFlt "*FCLDraft" iIndex
+        let iWhole := fValue
+        if fValue != iWhole || iWhole < 1 || iWhole > 10
+            return
+        endif
+        if iIndex == iSlot
+            let iOld := iWhole
+        endif
+        let iTotal += iWhole
+        let iIndex += 1
+    loop
+    if iTotal != 40
+        return
+    endif
+
+    ; The counter rolls over at ten or when the bank is empty.
+    ; A one with nothing left is already in its reset position.
+    if iOld == 10 || iPoints == 0
+        let iNew := 1
+    else
+        let iNew := iOld + 1
+    endif
+    if iNew != iOld
+        let iPoints += iOld - iNew
+        player.AuxVarSetFlt "*FCLDraft" iNew iSlot
+        player.AuxVarSetFlt "*FCLPoints" iPoints
+    endif
+    player.AuxVarSetFlt "*FCLTested" (iPoints == 0)
+    SetFunctionValue 1
+end
