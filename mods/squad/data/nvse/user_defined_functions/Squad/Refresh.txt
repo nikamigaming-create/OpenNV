@@ -35,7 +35,12 @@ begin function { iRestore }
                     if iMove == 3
                         if eval Call rCall rWho rPost 135
                             rWho.AuxVarSetFlt "_FCSqMove" 2
-                            let iAgain := 1
+                            ; Swapping packages here makes a crouching actor
+                            ; stand briefly. Let the current package finish
+                            ; on the same marker and watch it as a wait.
+                            if eval !(rWho.AuxVarGetFlt "_FCSqLow")
+                                let iAgain := 1
+                            endif
                         endif
                     elseif eval (IsReference rPost) && !(rWho.IsInCombat) && !(IsReference rTarget)
                         ; A running follower can keep its old path even after
@@ -51,7 +56,7 @@ begin function { iRestore }
                     let rCall := CompileScript "Squad/Apply.txt"
                     Call rCall rWho iSlot
                 endif
-                if eval (rWho.AuxVarGetFlt "_FCSqLow") && !(rWho.GetForceSneak)
+                if eval (rWho.AuxVarGetFlt "_FCSqLow") && (!(rWho.GetForceSneak) || !(rWho.IsSneaking))
                     rWho.SetForceSneak 1
                 endif
             endif

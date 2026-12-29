@@ -41,9 +41,10 @@ begin function { rWho, iSlot }
     if eval !(IsFormValid rPack)
         return
     endif
-    rWho.SetPlayerTeammate 1
+    if eval !(rWho.GetPlayerTeammate)
+        rWho.SetPlayerTeammate 1
+    endif
     let iLow := rWho.AuxVarGetFlt "_FCSqLow"
-    rWho.SetForceSneak iLow
     let rCurrent := rWho.AuxVarGetRef "_FCSqPackage"
     if eval (IsFormValid rCurrent) && (rWho.GetCurrentStablePackage) == rCurrent
         rWho.RemoveScriptPackage
@@ -52,7 +53,9 @@ begin function { rWho, iSlot }
     rWho.AddScriptPackage rPack
     rWho.EvaluatePackage
     if rWho.AuxVarGetFlt "_FCSqHold"
-        rWho.SetCombatDisabled 1
+        if eval !(rWho.GetCombatDisabled)
+            rWho.SetCombatDisabled 1
+        endif
         rWho.AuxVarSetFlt "_FCSqCombat" 1
     else
         let rTarget := rWho.AuxVarGetRef "_FCSqTarget"
@@ -65,5 +68,8 @@ begin function { rWho, iSlot }
             endif
         endif
     endif
+    ; Teammate and package changes can reset stance. Give the stance order
+    ; last, including when a trip turns into a wait on arrival.
+    rWho.SetForceSneak iLow
     SetFunctionValue 1
 end

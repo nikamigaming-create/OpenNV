@@ -72,7 +72,7 @@ begin function {}
 let rWho := player.AuxVarGetRef "*_HWCrewTrial" 0
 let sResult := "" + $(rWho.GetPos X) + " " + $(rWho.GetPos Y) + " " + $(rWho.GetPos Z)
 let sResult := sResult + " " + $(rWho.AuxVarGetFlt "_FCSqMove") + " " + $(rWho.IsSneaking)
-let sResult := sResult + " " + $(rWho.GetCombatDisabled) + " " + $(rWho.GetDead)
+let sResult := sResult + " " + $(rWho.GetCombatDisabled) + " " + $(rWho.GetDead) + " " + $(rWho.GetForceSneak)
 SetFunctionValue sResult
 end''', 4)
         return tuple(map(float, value.split()))
@@ -98,7 +98,7 @@ rOther.SetPosEx {x} {y} {z}''', 'Call rCall rWho 3 rOther'), 1)
             now = current()
             samples.append(now)
             arrived, steps = crossing(samples, goal, flight)
-            if state().get('any_menu') == '1' or now[5:] != (1., 0.):
+            if state().get('any_menu') == '1' or now[5:7] != (1., 0.):
                 raise RuntimeError(f'Game interrupted on leg {n + 1} at {now}')
             if arrived and now[3] == 2:
                 break
@@ -106,6 +106,21 @@ rOther.SetPosEx {x} {y} {z}''', 'Call rCall rWho 3 rOther'), 1)
             raise RuntimeError(f'Stair leg {n + 1} timed out going to {goal} at {now}, samples {samples[-6:]}')
         print('stair leg', n + 1, 'steps', len(steps), 'state', now, flush=True)
         if not steps or now[4] != sneak or any(row[4] != sneak for row in steps):
+            for _ in range(4):
+                time.sleep(.15)
+                print('stair stance after arrival', current(), flush=True)
             raise RuntimeError(f'Missing stair or stance evidence on leg {n + 1} at {now}, steps {steps}')
+        # Check the actual stop too. A soldier can be in range while still
+        # approaching, or briefly stand up during a package handoff.
+        for _ in range(3):
+            time.sleep(.2)
+            still = current()
+            parked, _ = crossing([still], goal, flight)
+            if not parked or still[3:] != (2., sneak, 1., 0., sneak):
+                raise RuntimeError(f'Stair leg {n + 1} did not hold at {still}, arrival {now}')
     expect('release', call('Leave', 'rWho'), 1)
+    time.sleep(.75)
+    for package in (0x800, 0x801, 0x811):
+        expect('no leftover orders', query(f'let rBase := GetFormFromMod "Squad.esp" "{package:06X}"',
+                                            '(rWho.GetCurrentStablePackage) == rBase'), 0)
     print('20 crossings, 10 up, 10 down, 10 crouched', flush=True)
