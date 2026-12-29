@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import build as b
 import folk, places, shapes, walk
+import funhouse
 from wastes.classic import nif
 from wastes.crosscountry.records import group, rec, sub
 
@@ -148,11 +149,12 @@ def made(folder, hatch):
     stats += stat(0xD15, 'StopStrings', 400, 400, 180, 1010, 2820, 340) + stat(0xD16, 'StopGlow', 400, 400, 180, 1010, 2820, 340)
     stats += b''.join(rec('STAT', GOOD + k, sub('EDID', 'FCGood' + name) + sub('OBND', P('<6h', -8, -8, -16, 8, 8, 24)) + sub('MODL', f'Clutter\\{model}.NIF')) for k, (name, model, *_) in enumerate(GOODS))
     put = lambda first, things: b''.join(rec('REFR', first + k, sub('NAME', P('<I', base)) + (sub('XSCL', P('<f', size)) if size != 1 else b'') + sub('DATA', P('<6f', x, y, z, 0, 0, radians(turn)))) for k, (base, x, y, z, turn, size) in enumerate(things))
-    bulbs, shine, dusk = lamps(); points, faces = walked(); path, known = walk.made(WALK, CELL, points, faces, [(HATCH_HERE, GATE)]); root = folder.parents[1]
+    bulbs, shine, dusk = lamps(); points, faces = walked(); path, known = walk.made(WALK, CELL, points, faces, [(HATCH_HERE, GATE), (funhouse.HATCH, funhouse.OUTSIDE)]); root = folder.parents[1]
     def write(path, raw): file = root / path.replace('\\', '/'); file.parent.mkdir(parents=True, exist_ok=True); file.write_bytes(raw)
     things, talk, quest, days, here, bag = folk.made(write)
+    things += funhouse.guests(write)
     refs = put(FIRST, [(OWN | 0xD10, 0, 0, 0, 0, 1.), (OWN | 0xD11, *SIGN, 1.)] + rows()) + put(OWN | 0xF00, furnished()) + shine
     light = bytes((92, 88, 84, 0)) + bytes((255, 226, 178, 0)) + bytes((196, 178, 150, 0)) + P('<2f2i3f', 3000, 26000, 300, 45, 1., 26000, 1.)
     said = sub('EDID', 'FCStop') + sub('FULL', 'The Long Haul') + sub('DATA', DAY) + sub('XCLL', light) + sub('XCCM', P('<I', CLIMATE))
-    place = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (1500, -300, 20), name='FCStopStand', persist=True) + hatch + here + places.waiting() + dusk) + group(CELL, 9, path + refs))
+    place = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (1500, -300, 20), name='FCStopStand', persist=True) + hatch + funhouse.entrance() + here + places.waiting() + dusk) + group(CELL, 9, path + refs))
     return stats, bulbs, known, (things, talk, quest, days), place, bag

@@ -12,6 +12,7 @@ import build as b
 sys.path.append(str(Path(__file__).with_name('stage')))
 import folk, gear, own as room_of_ones_own, places, road, stand, stop, supplies, twice
 import quarters
+import funhouse
 import walk
 from wastes.crosscountry.records import group, rec, sub
 
@@ -159,8 +160,10 @@ def plugin(out, table, letters, land):
     interiors += cell_group(bedroom.CELL & 0xffffff, own_room)
     interiors += cell_group(quarters.MESS & 0xffffff, mess)
     interiors += cell_group(quarters.BUNKS & 0xffffff, bunks)
-    navigation = walk.index([known, hall_index, bedroom_index, mess_index, bunk_index])
-    data = things + crew_doors + own_things + group('ALCH', 0, supplies.slip()) + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, interiors) + group('NAVI', 0, navigation) + people + talk + days + b.first_quest(errand + words)
+    arcade, room, floor_index = funhouse.made()
+    interiors += cell_group(funhouse.CELL & 0xffffff, room)
+    navigation = walk.index([known, hall_index, bedroom_index, mess_index, bunk_index, floor_index])
+    data = things + arcade + crew_doors + own_things + group('ALCH', 0, supplies.slip()) + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, interiors) + group('NAVI', 0, navigation) + people + talk + days + b.first_quest(errand + words)
     data = ordered(data); count = sum(1 for _ in b.every(data))
     head = sub('HEDR', P('<fII', 1.34, count, 0x2000)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
     if doubled := twice.doubles(data): raise SystemExit(f'numbers used twice, of which the game keeps one: { {f"{n:08X}": r for n, r in doubled.items()} }')
@@ -177,7 +180,7 @@ if __name__ == '__main__':
     for kind in ('meshes', 'textures'): shutil.rmtree(out / kind, ignore_errors=True); (out / kind / b.FOLDER).mkdir(parents=True)
     for name in (*PARTS, 'Names', *(sign[0] for sign in SIGNS), 'Cab', 'CabWheel', 'RoadSign', 'StageTruck', 'StageRig', 'StageCanyon', 'StageVault'): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
     shutil.copytree(made / 'textures' / b.FOLDER, out / 'textures' / b.FOLDER, dirs_exist_ok=True)
-    for name in ('gr_FCVault', 'Enter', 'CrewRest', 'Hold', 'Gifts', 'Choose', 'ChooseBoth', 'Kit', 'Quest', 'Road', 'Driver', 'RideOut', 'RideBack', 'Travel'):
+    for name in ('gr_FCVault', 'Enter', 'CrewRest', 'MainPower', 'Hold', 'Gifts', 'Choose', 'ChooseBoth', 'Kit', 'Quest', 'Road', 'Driver', 'RideOut', 'RideBack', 'Travel'):
         place = 'nvse/plugins/scripts' if name == 'gr_FCVault' else 'nvse/user_defined_functions/FCVault'
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
     shutil.rmtree(out / 'sound', ignore_errors=True); shutil.copytree(Path(__file__).with_name('voices'), out / 'sound/voice' / b.PLUGIN, ignore=shutil.ignore_patterns('*.json'))

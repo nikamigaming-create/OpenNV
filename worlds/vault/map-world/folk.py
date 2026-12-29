@@ -98,23 +98,24 @@ def _routine(number, name, roams, away, sells):
     return rec('PACK', number, sub('EDID', name) + sub('PKDT', P('<IBBHI', 1 if sells else 0, SANDBOX, 0, 0, 0x22 if roams < 200 else 0x02)) + sub('PLDT', P('<iIi', 2 if away else 3, 0, roams)) + sub('PSDT', bytes.fromhex('ffff00ff00000000')) + done)
 
 PLAIN = {0: 0x1532FD, 1: 0x120B98}                                      # two nameless travellers: strength, luck and the like of an ordinary person, and nothing of their looks
-def _person(k, person, plain):
+def _person(k, person, plain, *, ids=None):
+    base, package, voice = ids or (PERSON + k, HANG + k, VOICE + k)
     keep = ('OBND', 'MODL', 'RNAM', 'EAMT', 'DATA', 'DNAM', 'ZNAM', 'NAM4', 'NAM5', 'NAM6', 'NAM7'); said = sub('EDID', 'FC' + person.name); face = person.face; shape = faces.sliders(face)
     looks = (sub('PNAM', P('<I', face.beard)) if face.beard else b'') + sub('HNAM', P('<I', face.hair)) + sub('LNAM', P('<f', .5)) + sub('ENAM', P('<I', face.eyes)) + sub('HCLR', bytes((*face.colour, 0)))
     for tag, data in plain:
         if tag == 'ZNAM' or tag == 'NAM4' and looks: said += looks; looks = b''
         if tag == 'ACBS': data = P('<I', 0x12 | person.woman) + data[4:8] + P('<H', 8) + data[10:22] + bytes(2)        # cannot be killed for good, and wears no template
         elif tag == 'AIDT': data = bytes((0, 3, 50, 50, 0, 0, 0, 0)) + P('<I', person.deals) + bytes(8)
-        elif tag == 'CNAM': said += sub('PKID', HANG + k); data = P('<I', CLASS)
+        elif tag == 'CNAM': said += sub('PKID', package); data = P('<I', CLASS)
         elif tag == 'RNAM': data = P('<I', faces.OLD[face.race] if face.old else face.race)
         elif tag == 'NAM6': data = P('<f', face.tall)
         elif tag not in keep: continue
         if tag == 'NAM5': said += sub('FGGS', shape[:50].tobytes()) + sub('FGGA', shape[50:80].tobytes()) + sub('FGTS', shape[80:].tobytes())
         said += sub(tag, data)
         if tag == 'OBND': said += sub('FULL', person.name)
-        if tag == 'ACBS': said += sub('VTCK', VOICE + k)
+        if tag == 'ACBS': said += sub('VTCK', voice)
         if tag == 'EAMT': said += b''.join(sub('CNTO', P('<Ii', wear.NUMBER[thing], 1)) for thing in person.wears)
-    return rec('NPC_', PERSON + k, said)
+    return rec('NPC_', base, said)
 
 def _dog(face):
     drop = ('EDID', 'FULL', 'TPLT', 'INAM', 'PKID', 'SNAM', 'SCRI'); said = sub('EDID', 'FCDog')

@@ -45,9 +45,9 @@ def files():
 
 def door(number, name, says, model): return rec('DOOR', number, sub('EDID', name) + sub('OBND', P('<6h', -113, -39, 0, 113, 39, 192)) + sub('FULL', says) + sub('MODL', model) + sub('SNAM', P('<I', OPENS)) + sub('FNAM', b'\0'))
 
-def leads(number, base, at, other, stand):
+def leads(number, base, at, other, stand, *, flags=0x400):
     """One end of the way between hall and room: where it hangs, the door at its other end, and where one comes out there."""
-    return rec('REFR', number, sub('NAME', P('<I', base)) + sub('XTEL', P('<I6fI', other, *stand[:3], 0, 0, radians(stand[3]), 0)) + sub('DATA', P('<6f', *at[:3], 0, 0, radians(at[3]))), 0x400)
+    return rec('REFR', number, sub('NAME', P('<I', base)) + sub('XTEL', P('<I6fI', other, *stand[:3], 0, 0, radians(stand[3]), 0)) + sub('DATA', P('<6f', *at[:3], 0, 0, radians(at[3]))), flags)
 
 def box(number, name, says, model, *size): return rec('CONT', number, sub('EDID', name) + sub('OBND', P('<6h', *size)) + sub('FULL', says) + sub('MODL', model) + sub('DATA', P('<Bf', 0, 0)))
 
