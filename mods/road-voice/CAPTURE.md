@@ -5,6 +5,39 @@ It is for the original dispatch sequence. Limit one take to 30 seconds. The loca
 simulator publishes the final right eye, but it does not provide the ray tracer.
 The flat recorder alone cannot provide a showcase take.
 
+## Optional test renderer
+
+Run `python -B mods/road-voice/private_renderer.py` for a read-only check of
+the local 1.3.1 distribution and the project's 32-bit simulator. It checks
+the SHA-256 of the original archive, renderer, both graphics hosts and
+simulator. Only that specific distribution and simulator build qualify.
+The add-on packages and the older development DLL do not contain this
+renderer. Run `python -B mods/road-voice/test_renderer.py -v` to exercise
+staging with synthetic, disposable inputs.
+
+For a coordinated private worker only, call `mods, xr = private_renderer.prepare(root)`
+from its trial preparation hook. Add the resulting mod entry to the
+temporary organizer. Use `DISPLAY` and `WISHES` from the module with the
+existing private settings and save redirection. Pass
+`private_renderer.child_environment(env, xr)` only to the worker's launcher
+child. The API never edits the current process environment or selects a
+system runtime. Use a separate fresh trial with `tracing=False` for the
+lighting comparison.
+
+Before startup, have the launcher's isolated wire branch call
+`private_renderer.seed_native(overlay)` immediately after it creates the
+empty native output folder, before mapping that folder. This supplies empty
+state, command and log files within the temporary mapping. Verify that the
+launcher enforces private saves, settings, native output mapping and a private
+desktop. Stop if any guard fails. No personal state is a test input.
+
+The worker owns its entire temporary directory and all its children. Close
+the child processes, release the organizer links and remove the disposable
+directory in its existing cleanup path. Do not retain a second archive or a
+runtime installation. The mounted files alone use approximately 626 MiB of
+the scratch budget. Neither this gate nor the synthetic checks prove
+in-game isolation, rendering or sound.
+
 ## Private speech pickup without a film
 
 In the checkout holding the ignored pilot WAVs, run
