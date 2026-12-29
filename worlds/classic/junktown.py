@@ -3,10 +3,9 @@
 The conversations come from ``speech``. This is what the old maps' scripts did around them, written anew for New Vegas:
 the man who comes for Killian, the bug and the tape, the raid on the casino, and the price on Killian's head.
 """
-import re,textwrap
-from . import owned
-from ..crosscountry.records import sub,rec,ref,P,u
+from ..crosscountry.records import sub,rec,ref,P
 from .speech import OWN
+from .towns import Towns
 
 TOWN='fallout-1'
 MAPS=('junkkill','junkcsno','junkent')
@@ -18,19 +17,18 @@ FOLLOW=0x119230
 STOCK=(('Stimpak',8),('Ammo10mm',120),('Ammo12Ga',40),('Ammo44magnum',24),('Weap10mmPistol',2),('WeapKnife',2),('NukaCola',6),('ArmorLeather',1),('Ammo308',40))
 SHOP=0x47f
 
-class Junktown:
-    STILL,SHOP=STILL,SHOP
+class Junktown(Towns):
+    STILL,SHOP,ROOMS,LOOPS=STILL,SHOP,False,(('Junk',20,1),)
     def __init__(self,speech,folk,own):
-        self.s,self.folk,self.own=speech,folk,own;self.k=speech.key;self.people=[];self.chest=own|0x380060;self.box=own|0x380061;self.quest=own|0x380062;self.where={}
-        self.sides={n:own|0x380050+i for i,n in enumerate(('Town','Casino','Skulz'))};self.stock=[];self.map='';self.s_maps={};self.voices={'kenji':[(0x2d,0,'any')]};self.next=own|0x380800;self.serials={}
-    def heard(self,script,voice):self.voices.setdefault(script,[]).append(voice)
+        super().__init__(speech);self.folk,self.own=folk,own;self.k=speech.key;self.people=[];self.chest=own|0x380060;self.box=own|0x380061;self.quest=own|0x380062;self.where={}
+        self.sides={n:own|0x380050+i for i,n in enumerate(('Town','Casino','Skulz'))};self.stock=[];self.shop=None;self.voices={'kenji':[(0x2d,0,'any')]};self.next=own|0x380800;self.serials={}
     def side(self,script):return 'Casino' if script in CASINO else 'Skulz' if script in SKULZ else 'Town'
     def ranks(self,script):
         """The factions somebody with this script belongs to."""
         return [self.s.faction(script),self.sides[self.side(script)]]
     def stand(self,form,script,xyz,yaw,kind):
         """A reference that keeps its name, so that events can find it."""
-        self.s_maps.setdefault(self.map,[]).append(script);n=self.serials.get(script,0);self.serials[script]=n+1;name=f'{self.k}Who_{script}'+(str(n+1) if n else '');i=self.next;self.next+=1
+        n=self.serials.get(script,0);self.serials[script]=n+1;name=f'{self.k}Who_{script}'+(str(n+1) if n else '');i=self.next;self.next+=1
         extra=sub('XMRC',self.chest) if script=='killian' else b''
         self.people.append(ref(i,form,xyz,yaw,name=name,persist=True,kind=kind,extra=extra));self.where[name]=(i,xyz,yaw,script);return name
     def names(self,script):return [n for n,w in self.where.items() if w[3]==script]
@@ -52,9 +50,15 @@ class Junktown:
         for n,(a,b) in enumerate(((-150,-260),(0,-300),(150,-260),(300,-300))):
             self.people.append(ref(self.next,0x34,(gx+a,gy+b,gz+10),0,name=f'{k}Raid{n}',persist=True));self.next+=1
         return box
-    def records(self,model):
-        """Items, sides and the journal page. ``model`` finds a stock record's picture by its name."""
-        k,s=self.k,self.s;misc=b''
+    def models(self):
+        """The pictures of the stock things that the bug, the tape and the tags borrow."""
+        from .target import sources
+        want={'dogtag':0x123054,'bug':0x22109,'tape':0x6ca30};stock={i:dict(row)[b'MODL'].strip(b'\0').decode('cp1252') for i,row in next(sources()).named(b'MISC') if i in want.values()}
+        return {name:stock[i] for name,i in want.items()}
+    def story(self,save):
+        """The scripts around the conversations, and the records they need: items, sides, the journal page and the shop's stock."""
+        if self.shop is None:self.shop=self.extra()
+        self.functions(save);k,s,model,misc=self.k,self.s,self.models(),b''
         for pid,(form,ed,title) in s.own_items.items():
             misc+=rec('MISC',form,sub('EDID',ed)+sub('OBND',P('<6h',-4,-4,-1,4,4,1))+sub('FULL',title)+sub('MODL',model[{56:'dogtag',57:'bug',104:'tape'}[pid]])+sub('DATA',P('<if',5,.2)))
         facts=b''
@@ -64,57 +68,12 @@ class Junktown:
         for n,words,who in GOALS:
             page+=sub('QOBJ',n)+sub('NNAM',words)
             if k+'Who_'+who in self.where:page+=sub('QSTA',P('<IB3x',self.where[k+'Who_'+who][0],0))
-        return misc,facts,rec('QUST',self.quest,page)
+        return dict(MISC=misc,FACT=facts,QUST=rec('QUST',self.quest,page),CONT=self.shop)
     def functions(self,save):
-        """The town's running script and the one that keeps what conversations ask about up to date."""
-        k,s=self.k,self.s;v=lambda n,start=0:(s.var(n,start),k+n)[1];L=lambda script,n:v(f'L_{script}_{n}');M=lambda where,n:v(f'M_{where}_{n}');G=lambda n:v(f'G{n}');X=lambda n:v('X_'+n)
+        """The town's running script and what it calls."""
+        k,s=self.k,self.s;v=lambda n,start=0:(s.var(n,start),k+n)[1];L=lambda script,n:v(f'L_{script}_{n}');M=lambda where,n:(s.place(where,n),f'{k}M_{where}_{n}')[1];G=lambda n:(s.world(n),f'{k}G{n}')[1];X=lambda n:v('X_'+n)
         say=lambda script,file,n:s.bark(script,file,n)
         kenji,killian,gizmo,izo,lars=(k+'Who_'+n for n in ('kenji','killian','gizmo','izo','lars'));gang=self.names('gizguard');guards=self.names('jtgengrd');stage,raid,seen=v('KenjiStage'),v('Raid'),v('Seen')
-        shifts='\n'.join(f'    set {k}{n} to {k}{"Dice" if kind=="Dice" else "Ten"} - ({-by})' if by<0 else f'    set {k}{n} to {k}{"Dice" if kind=="Dice" else "Ten"} + {by}' for n,(kind,by) in s.shifts.items())
-        save(k+'Mind',f'''
-float fcShare
-int fcRoll
-begin function {{}}
-    set {v('Armed')} to player.IsWeaponOut
-    set {v('Sneaking')} to player.IsSneaking
-    set {v('Dice')} to 1 + GetRandomPercent
-    let fcRoll := GetRandomPercent
-    let fcRoll := fcRoll / 10
-    set {v('Ten')} to 1 + fcRoll
-{shifts}
-    let fcShare := player.GetHealthPercentage
-    set {v('Health',100)} to 100 * fcShare
-    set {v('Hurt')} to (1 - fcShare) * 40
-    if {k}Hurt < 1
-        set {k}Hurt to 0
-    endif
-    set {v('Purse')} to player.GetItemCount Caps001
-    let fcRoll := GameDaysPassed
-    set {v('Third')} to fcRoll % 3
-    set {v('Charm',50)} to 25 + 5 * (player.GetAV Charisma) + {G(155)}
-    if {v('Due')} > 0
-        let fcRoll := {k}Due
-        player.AddItem Caps001 fcRoll
-        set {k}Due to 0
-    elseif {k}Due < 0
-        let fcRoll := 0 - {k}Due
-        player.RemoveItem Caps001 fcRoll
-        set {k}Due to 0
-    endif
-    if {v('Heal')} == 1
-        player.RestoreAV Health 2000
-        player.RestoreAV PerceptionCondition 100
-        player.RestoreAV EnduranceCondition 100
-        player.RestoreAV LeftAttackCondition 100
-        player.RestoreAV RightAttackCondition 100
-        player.RestoreAV LeftMobilityCondition 100
-        player.RestoreAV RightMobilityCondition 100
-        set {k}Heal to 0
-    elseif {k}Heal == 2
-        player.RestoreAV RadiationRads 1000
-        set {k}Heal to 0
-    endif
-end''')
         fight=lambda rows,at,pad:'\n'.join(f'{pad}if eval !({n}.GetDead)\n{pad}    {n}.StartCombat {at}\n{pad}endif' for n in rows)
         save(k+'Junk',f'''
 int fcTalk
@@ -306,77 +265,6 @@ begin function {{}}
         {k}Who_junkdog.AddScriptPackage DefaultFollowPlayerClose
     endif
 end''')
-def register(k,save,title):
-    """Start both loops with the game. What conversations ask about has to be right while one is open."""
-    save('NVSE/Plugins/Scripts','ln_FCFallout1Town',f'''
-if IsModLoaded "FCFallout1.esp"
-    ref mind = CompileScript "FCWorlds/{k}Mind.txt"
-    ref town = CompileScript "FCWorlds/{k}Junk.txt"
-    if eval IsFormValid mind
-        SetGameMainLoopCallback mind 1 15 3
-    else
-        PrintToConsole "{k} mind did not compile"
-    endif
-    if eval IsFormValid town
-        SetGameMainLoopCallback town 1 20 1
-    else
-        PrintToConsole "{k} town did not compile"
-    endif
-endif''')
 GOALS=((10,'Look for Killian Darkwater in his store at the north end of Junktown.','killian'),(20,'Stop the man who came to kill Killian.','kenji'),(30,'Talk to Killian.','killian'),
  (40,'Get proof against Gizmo. Carry the recorder and make him talk, or slip the bug into his pocket.','gizmo'),(50,'Take the proof to Killian.','killian'),(60,'Find Lars at the guards\' post.','lars'),
  (70,'Help Lars and his men take Gizmo\'s casino.','gizmo'),(80,'Gizmo wants Killian dead. Bring his dog tags as proof.','killian'),(90,'Take the dog tags to Gizmo.','gizmo'))
-
-def recordings(talk,script):
-    """Lines of one script that the old game has spoken words for: {(message file, number): the recording}."""
-    sounds={n.replace('/','\\').rsplit('\\',1)[-1][:-4]:n for a in owned.archives(talk.campaign) for n in a.files if 'speech' in n and n.endswith('.acm')};raw=owned.read(talk.campaign,f'text\\english\\dialog\\{script}.msg')
-    rows=re.findall(r'\{(\d+)\}\s*\{([^}]*)\}\s*\{[^}]*\}',raw.decode('cp1252')) if raw else [];return {(talk.files.index(script)+1,int(n)):sounds[s.strip().lower()] for n,s in rows if s.strip().lower() in sounds}
-
-def speak(talk,junk,data,esp,box=None):
-    """Run every conversation in town and write the scripts around them. Answers the records to add to the plugin."""
-    import json
-    from .target import greeting,notes,sources
-    models={}
-    for i,row in next(sources()).named(b'MISC'):
-        for name,form in (('dogtag',0x123054),('bug',0x22109),('tape',0x6ca30)):
-            if i==form and name not in models:models[name]=dict(row)[b'MODL'].strip(b'\0').decode('cp1252')
-    box=box or junk.extra();done=[]
-    for stem in MAPS:
-        for script in dict.fromkeys(s for s in junk.voices if s!='kenji'):
-            if script not in done and script in junk.s_maps.get(stem,()):done.append(script);talk.talk(script,stem,recorded=recordings(talk,script))
-    def save(folder,name,text):
-        path=data/folder/(name+'.txt');path.parent.mkdir(parents=True,exist_ok=True);made=textwrap.dedent(text).strip()
-        if len(made)>24000 or any(len(l)>440 for l in made.splitlines()):raise ValueError(name)
-        path.write_bytes((made+'\n').replace('\n','\r\n').encode('cp1252'))
-    junk.functions(lambda name,text:save('NVSE/user_defined_functions/FCWorlds',name,text));register(talk.key,save,'')
-    misc,facts,page=junk.records(models)
-    out=talk.records(greeting());out['FACT']+=facts;out['QUST']+=page;out['MISC']=misc;out['CONT']=box;junk.box_=box
-    (data.parent/'voices.json').write_text(json.dumps(dict(esp=esp,campaign=talk.campaign,lines=talk.lines,voices=junk.voices,files=talk.files,spoken=[[*k,v] for s in junk.voices for k,v in recordings(talk,s).items()]),indent=0),encoding='utf8')
-    print('  Junktown:',dict(talk.count),len(talk.vars),'remembered,',len({(a[1],a[2]) for a in talk.lines}),'different lines; not carried over:',dict(talk.lost.most_common(14)),flush=True)
-    return out
-
-def keep(junk,folder,before,own):
-    """Remember who stands where, so that the words can be changed without building the country again."""
-    import pickle
-    names='people chest box quest where sides stock next voices map s_maps serials box_'.split()
-    (folder/'junktown.pickle').write_bytes(pickle.dumps(dict(state={n:getattr(junk,n) for n in names},ranks=dict(junk.s.factions),items=junk.folk.items,before=before,own=own)))
-
-def again(campaign=TOWN):
-    """Only the conversations and the town's scripts, put into the world that is already built: a few seconds."""
-    import pickle,struct
-    from types import SimpleNamespace
-    from .build import BOOKS,described,output,plugin
-    from ..crosscountry.records import group
-    from .people import THINGS
-    from .speech import Speech
-    from .target import notes
-    esp,key=BOOKS[campaign][:2];data=output(campaign);was=pickle.loads((notes(campaign)/'junktown.pickle').read_bytes());talk=Speech(campaign,key,was['own'],was['items'],THINGS);talk.factions.update(was['ranks'])
-    junk=Junktown(talk,SimpleNamespace(items=was['items']),was['own']);junk.__dict__.update(was['state']);out=speak(talk,junk,data,esp,junk.box_);raw=(data/esp).read_bytes();p=24+struct.unpack_from('<I',raw,4)[0];head=raw[:p];parts=[];seen=set()
-    while p<len(raw):
-        size,=struct.unpack_from('<I',raw,p+4);tag=raw[p+8:p+12].decode();body=raw[p+24:p+size];p+=size;seen.add(tag)
-        if tag in out:body=was['before'].get(tag,b'')+out[tag]
-        parts.append(group(tag,0,body))
-    assert set(out)<=seen,set(out)-seen
-    last,=struct.unpack_from('<I',head,24+6+8);(data/esp).write_bytes(plugin(b''.join(parts),max(last,(talk.info&0xffffff)+1),described(BOOKS[campaign][2])))
-    return talk,junk
-if __name__=='__main__':again()

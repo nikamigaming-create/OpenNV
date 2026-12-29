@@ -83,11 +83,17 @@ class Speech:
         ed=self.key+name
         if ed not in self.vars:self.vars[ed]=(self.own|0x381000+len(self.vars),start)
         return self.vars[ed][0]
+    def world(self,n):
+        """The variable for something the whole old game knows by number."""
+        return self.var(f'G{n}',dict(enumerate(owned.beginnings(self.campaign))).get(n,0))
+    def place(self,where,n):
+        """The variable for something one map knows by number."""
+        return self.var(f'M_{where}_{n}',dict(enumerate(owned.beginnings(self.campaign,'maps\\'+where))).get(n,0))
     def memory(self,e):
         """The variable behind one of the old ones, or nothing."""
         k,v=e[0],e[1] if len(e)>1 else None
-        if k=='global_var' and isinstance(v,int):return self.var(f'G{v}')
-        if k=='map_var' and isinstance(v,int):return self.var(f'M_{self.map}_{v}')
+        if k=='global_var' and isinstance(v,int):return self.world(v)
+        if k=='map_var' and isinstance(v,int):return self.place(self.map,v)
         if k=='local_var' and isinstance(v,int):return self.var(f'L_{self.script}_{v}',self.first.get(v,0))
         if k=='script_var':return self.var(f'S_{self.script}_{v}',self.program.globals[v])
         if k=='extern':return self.var('X_'+v,1 if v.lower().endswith('ptr') else 0)
@@ -312,6 +318,9 @@ class Speech:
         elif name=='downreactlevel':code.put(l,('-',L,('>',L,1)));code.put(s,score(L))
         elif name=='reacttolevel':code.put(l,level(S))
         elif name=='leveltoreact':code.put(s,score(L))
+    def experience(self,n):
+        """An old reward in New Vegas's own measure."""
+        return max(5,round(n*.08)*5)
     def follow(self,then,path):
         """What one way through changes: now, and once the words are spoken."""
         now,after,left=Code(),Code(),[];made=set()
@@ -323,7 +332,7 @@ class Speech:
                 if m is None or v is None:self.lost[f'{k} {I.show(t[2])[:40]}']+=1
                 else:now.put(m,v)
             elif k=='call' and t[1].lower() in STEPS:self.feel(t[1],now)
-            elif k=='give_exp' and isinstance(t[1],int):now.call(0x1177,max(5,round(t[1]*.08)*5),by=PLAYER)
+            elif k=='give_exp' and isinstance(t[1],int):now.call(0x1177,self.experience(t[1]),by=PLAYER)
             elif k=='caps_adjust' and t[1]==('dude',) and isinstance(t[2],int):
                 if t[2]:now.give(CAPS,t[2])
             elif k=='caps_adjust' and t[1]==('dude',) and self.worth(t[2]) is not None:now.put(self.var('Due'),self.worth(t[2]))
@@ -438,14 +447,16 @@ class Speech:
     def about(self,topic):
         out=b'';picks=[self.dial(t,f'*{n}',0) for n,t in self.subjects.items()]
         return self.response(topic,[],[],picks,Code(),Code(),False)
+    def enter(self,script,where):
+        """Take up one script, as it stands on one map, with all it remembers."""
+        self.script,self.map=script,where;self.program=I.program(self.campaign,script);self.nature=owned.natures(self.campaign,where).get(script,(5,)*7)
+        self.start=dict(enumerate(self.program.globals));self.kept={k:('script_var',k) for k in I.shared(self.program) if isinstance(self.program.globals[k],int)};self.tempers={}
+        self.first={};self.sure={};behave=I.way_in(self.program,'critter_p_proc');self.heeds=I.reads(self.program,behave[0]) if behave else set();self.first=self.beginning();return self.program
     def talk(self,script,where,recorded=()):
         """Everything one script has to say."""
-        self.script,self.map=script,where;self.program=I.program(self.campaign,script)
-        begin=self.program and I.way_in(self.program,'talk_p_proc')
+        begin=I.way_in(self.program,'talk_p_proc') if I.program(self.campaign,script) and self.enter(script,where) else None
         if not begin:return False
-        self.nature=owned.natures(self.campaign,where).get(script,(5,)*7)
-        self.start=dict(enumerate(self.program.globals));self.kept={k:('script_var',k) for k in I.shared(self.program) if isinstance(self.program.globals[k],int)};self.tempers={};self.recorded=set(recorded);number=self.files.index(script)+1
-        self.first={};self.sure={};behave=I.way_in(self.program,'critter_p_proc');self.heeds=I.reads(self.program,behave[0]) if behave else set();self.first=self.beginning();self.said(number,0);told={};self.subjects={}
+        self.recorded=set(recorded);number=self.files.index(script)+1;self.said(number,0);told={};self.subjects={}
         for n,t in sorted(self.notes[number].items()):
             answer=self.said(number,n+100)
             if 1000<=n<1100 and answer and answer not in told:told[answer]=n;self.subjects[n]=self.said(number,n)

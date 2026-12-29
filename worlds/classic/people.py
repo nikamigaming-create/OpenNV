@@ -126,7 +126,7 @@ class Folk:
     def settle(self,x,origin,middle,town=None,room=None):
         """Put everyone of one map in place, out of doors or, with a list as ``room``, inside. Each row of that list is the
         form, the place, the way it faces, ACHR or ACRE, its editor name or nothing, whether scripts call it by name, and its number on the old map."""
-        if town and room is not None:raise ValueError('The people of a town with a story of its own have no rooms yet')
+        if town and room is not None and not town.ROOMS:raise ValueError('The people of a town with a story of its own have no rooms yet')
         stem=x.name.rsplit('-',1)[0];run=owned.scripts(self.campaign,stem);uses=Counter(run.get(o['script']) for o in x.objects if o['type']==1);kinds=owned.kinds(self.campaign,'pro_crit');hostile=stem in HOSTILE_TOWNS;known=[]
         for o in x.objects:
             if o['type']!=1:continue
@@ -143,11 +143,13 @@ class Folk:
             spot=TURN@(np.array(o['at'],'f8')-middle)*M+origin;dx,dz=STEP[o['rotation']%6];way=TURN@np.array([dx,0,dz])
             at,yaw=(float(spot[0]),float(spot[1]),float(spot[2])+6),math.degrees(math.atan2(way[0],way[1]))%360
             if ranks and star and script in desk.DESKS:at,yaw=desk.furnish(self,script,town,at,output(self.campaign))
-            if ranks:town.stand(made[0],script,at,yaw,made[1]);town.heard(script,self.voice if made[1]=='ACHR' else (0x2d,0,'beast'));self.count['people' if made[1]=='ACHR' else 'creatures']+=1;continue
+            self.count['people' if made[1]=='ACHR' else 'creatures']+=1
+            if ranks:
+                town.heard(script,self.voice if made[1]=='ACHR' else (0x2d,0,'beast'))
+                if town.stand(made[0],script,at,yaw,made[1]):continue
             row=(made[0],at,yaw,made[1],ed+'Ref' if own else '')
             if room is None:self.loose.append(row)
             else:room.append((*row,bool(own),o['serial']))
-            self.count['people' if made[1]=='ACHR' else 'creatures']+=1
         return known
     def cupboards(self,x):
         """Serial numbers of what can be opened or picked up."""
