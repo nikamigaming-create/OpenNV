@@ -19,7 +19,7 @@ def build(land):
     return hashlib.sha256(land.plugin.read_bytes()).hexdigest()[:16]
 
 
-def survey(land, folder, *, book=None, switches=None):
+def survey(land, folder, *, book=None, switches=None, capture=False):
     """Reads the land, sends out all rays and writes ``plan.json``."""
     if book is None:
         book = scenes.Book(land.plugin, land.also)
@@ -52,6 +52,21 @@ def survey(land, folder, *, book=None, switches=None):
     plan['sources'] = dict(Counter(book.winners[thing.number].plugin.name for thing in scene.drawn))
     plan['arrivals'] = [source for source, _ in incoming]
     plan['warnings'] = list(book.warnings)
+    if capture:
+        record, _ = book.place(land.place)
+        owner, number = book.owner(record.number)
+        if record.tag != b'CELL' or owner != book.main.name:
+            raise ValueError('The room must be defined by the inspected plugin')
+        # Loose geometry can change independently of the ESP. An absent local
+        # override matters too, since adding one would hide the archived model.
+        local = book.main.path.parent
+        plan['capture'] = {
+            'place': land.place,
+            'cell': number,
+            'plugin': hashlib.sha256(book.main.raw).hexdigest(),
+            'meshes': {path: mark if (local / path).is_file() else None
+                       for path, mark in sorted(scene.marks.items())},
+        }
     folder.mkdir(parents=True, exist_ok=True)
     (folder / 'plan.json').write_text(json.dumps(plan, indent=1))
     return plan

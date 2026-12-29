@@ -1,5 +1,6 @@
 """What eyes said about a land, kept beside what the rays said, and the page and the list that come out of both."""
 import base64
+from hashlib import sha256
 import html
 import io
 import json
@@ -32,6 +33,19 @@ def picture_set(plan, square):
     return files
 
 
+def view_digest(folder, views):
+    """Tie a review to the actual captures, even if the geometry has not changed."""
+    pictures = (folder / 'pictures').absolute()
+    current = sha256()
+    for name in sorted(views):
+        path = pictures / name
+        if path.resolve() != path or not path.is_file() or path.stat().st_nlink != 1:
+            raise ValueError(f'Missing or linked view {name}')
+        current.update(name.encode('utf-8'))
+        current.update(sha256(path.read_bytes()).digest())
+    return current.hexdigest()
+
+
 class Notes:
     def __init__(self, folder):
         self.folder, self.file = folder, folder / 'notes.json'
@@ -50,11 +64,16 @@ class Notes:
         required = picture_set(self.plan, square)
         if saved.get('views') != required:
             return False
-        return all((self.folder / 'pictures' / name).is_file() for name in required)
+        try:
+            return view_digest(self.folder, required) == saved.get('view_digest')
+        except (OSError, ValueError):
+            return False
 
     def looked(self, square):
         """Its pictures were looked at, and they still show what is there."""
-        return self.current(square) and self.squares.get(square, {}).get('digest') == self.pictured[square]['digest']
+        review = self.squares.get(square, {})
+        return (self.current(square) and review.get('digest') == self.pictured[square]['digest']
+                and review.get('view_digest') == self.pictured[square]['view_digest'])
 
     def good(self, *squares):
         """Notes that somebody looked and found nothing. Faults found earlier in the same picture stay."""
@@ -62,7 +81,11 @@ class Notes:
             if not self.current(square):
                 raise ValueError(f'{square} needs a complete set of current pictures')
             if not self.looked(square):
-                self.squares[square] = {'digest': self.pictured[square]['digest'], 'faults': []}
+                self.squares[square] = {
+                    'digest': self.pictured[square]['digest'],
+                    'view_digest': self.pictured[square]['view_digest'],
+                    'faults': [],
+                }
 
     def fault(self, square, bad, what, picture='', *box):
         """``bad``: 1 to 9, 9 is the worst. ``picture``: a view of the square, such as 'from above', and a box in it as four parts of one."""
@@ -147,8 +170,8 @@ class Notes:
         view.save(raw, 'JPEG', quality=78)
         return 'data:image/jpeg;base64,' + base64.b64encode(raw.getvalue()).decode()
 
-    def page(self):
-        """Writes the one page of this land."""
+    def page(self, *, private=False):
+        """Keep private review pages with their diagnostic images."""
         verdicts, rows = self.verdicts(), self.found()
         count = {word: list(verdicts.values()).count(word) for word in (GOOD, FAULTY, UNSEEN)}
         letters = sorted({name.rstrip('0123456789') for name in verdicts}, key=lambda name: (len(name), name))
@@ -162,10 +185,17 @@ class Notes:
         if warnings:
             details = ''.join(f'<li>{html.escape(message)}</li>' for message in warnings)
             rest = f'<h2>Plugin warnings</h2><ul>{details}</ul>' + rest
-        PAGES.mkdir(parents=True, exist_ok=True)
-        file = PAGES / f'{self.plan["title"]}.html'
-        file.write_text(PAGE.format(title=html.escape(self.plan['title']), day=time.strftime('%d %B %Y, %H:%M'), good=count[GOOD], faulty=count[FAULTY], unseen=count[UNSEEN], grid=grid,
-                                    letters=''.join(f'<th>{letter}</th>' for letter in letters), faults=faults or '<p>None.</p>', rest=rest, squares=squares), encoding='utf-8')
+        if private:
+            file = self.folder / 'inspection.html'
+        else:
+            PAGES.mkdir(parents=True, exist_ok=True)
+            file = PAGES / f'{self.plan["title"]}.html'
+        page = PAGE.format(title=html.escape(self.plan['title']), day=time.strftime('%d %B %Y, %H:%M'),
+                           good=count[GOOD], faulty=count[FAULTY], unseen=count[UNSEEN], grid=grid,
+                           letters=''.join(f'<th>{letter}</th>' for letter in letters),
+                           faults=faults or '<p>None.</p>', rest=rest, squares=squares)
+        with file.open('x' if private else 'w', encoding='utf-8') as output:
+            output.write(page)
         return file
 
     def _row(self, row):

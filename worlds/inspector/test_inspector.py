@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import numpy as np
+from PIL import Image
 
 import check
 import go
@@ -289,15 +290,24 @@ class Reports(unittest.TestCase):
         pictures = self.folder / 'pictures'
         pictures.mkdir()
         for file in picture_set(self.plan, 'A1'):
-            (pictures / file).write_bytes(b'example')
+            size = (show.WINDOW, show.WINDOW)
+            if file == 'A1.jpg':
+                size = (4 * show.SMALL, 3 * show.SMALL)
+            elif file.startswith('fault-'):
+                size = (720, 720)
+            elif file.endswith((' by day.jpg', ' at night.jpg')):
+                size = show.DOME
+            Image.new('RGB', size, 'white').save(pictures / file)
         show.record(self.folder, self.plan, ['A1'])
         self.assertEqual(go.changed(self.folder), [])
         night = pictures / 'A1 at night.jpg'
+        captured = night.read_bytes()
         night.unlink()
         self.assertEqual(go.changed(self.folder), ['A1'])
         with self.assertRaisesRegex(ValueError, 'complete set'):
             Notes(self.folder).good('A1')
-        night.write_bytes(b'example')
+        night.write_bytes(captured)
+        self.assertEqual(go.changed(self.folder), [])
         self.plan['faults'].reverse()
         (self.folder / 'plan.json').write_text(json.dumps(self.plan))
         self.assertEqual(go.changed(self.folder), ['A1'])

@@ -12,9 +12,10 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-from notes import picture_set
+from notes import picture_set, view_digest
 
-EYES, WINDOW, SIGHT = 118, 1080, 90             # units over the feet, pixels, and degrees asked of the camera
+EYES, WINDOW = 118, 1080                        # units over the feet, and pixels per side
+SIGHT = 100                                     # leave overlap at the seams between cube faces
 SMALL, DOME = 512, (2048, 1024)                 # one view on a sheet, and the picture of everything round somebody
 NOON, MIDNIGHT = 12, 0
 SETTLE = .3                                     # seconds: a quick turn leaves a blur
@@ -52,7 +53,10 @@ class Camera:
         said = self.game.picture(self.wire / 'one.png')
         if not isinstance(said, Path):
             raise SystemExit(f'No picture: {said}')
-        return np.asarray(Image.open(said).convert('RGB'))
+        with Image.open(said) as original:
+            if original.size != (WINDOW, WINDOW):
+                raise ValueError(f'Expected a square inspection view, got {original.size}')
+            return np.asarray(original.convert('RGB'))
 
     def at(self, place, target):
         """Eyes at ``place``, looking at ``target``."""
@@ -65,6 +69,8 @@ class Camera:
         first = self.picture(1).astype(np.float32)
         self.turn(50, 0)
         second = self.picture(1).astype(np.float32)
+        if np.array_equal(first, second) or min(first.std(), second.std()) < 1:
+            raise ValueError('The two calibration views are static or blank')
         side = first.shape[0]
         grid = np.arange(0, side, 4, np.float32)
         x, y = np.meshgrid(grid, grid)
@@ -94,6 +100,8 @@ class Camera:
             better = seen & (ahead > nearest)
             whole[better] = shown[better]
             nearest[better] = ahead[better]
+        if np.any(nearest < 0):
+            raise ValueError('The measured field of view left gaps in the panorama')
         return whole.astype(np.uint8)
 
 
@@ -256,6 +264,25 @@ def tour(camera, plan, folder, names, end):
     return done
 
 
+def check_views(folder, plan, name):
+    """Validate every sheet, source image and close-up before recording a square."""
+    views = picture_set(plan, name)
+    digest = view_digest(folder, views)
+    for file in views:
+        size = (WINDOW, WINDOW)
+        if file == f'{name}.jpg':
+            size = (4 * SMALL, 3 * SMALL)
+        elif file.startswith('fault-'):
+            size = (720, 720)
+        elif file.endswith((' by day.jpg', ' at night.jpg')):
+            size = DOME
+        with Image.open(folder / 'pictures' / file) as picture:
+            if picture.format != 'JPEG' or picture.size != size:
+                raise ValueError(f'Unexpected view dimensions or format for {file}')
+            picture.load()
+    return {'views': views, 'view_digest': digest}
+
+
 def record(folder, plan, done):
     """Notes which squares have pictures, and of which state of them."""
     file = folder / 'pictured.json'
@@ -263,7 +290,7 @@ def record(folder, plan, done):
     for name in done:
         pictured[name] = plan['squares'][name] | {
             'day': time.strftime('%Y-%m-%d %H:%M'),
-            'views': picture_set(plan, name),
+            **check_views(folder, plan, name),
         }
     file.write_text(json.dumps(pictured, indent=1))
 

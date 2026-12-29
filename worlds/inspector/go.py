@@ -9,6 +9,7 @@ fault <land> <square> <1 to 9> <what> [view] [four parts of one]    somebody loo
 ray <land> <number> <0 to 9> [what]   the rays are right about this one, and how bad it is; 0: they are not, and why
 list <land>                       what goes to the builder
 page <land>                       writes the page
+For a private review replace <land> with --view-slot <name> in good, fault, ray, list or page.
 """
 import json
 import sys
@@ -32,7 +33,16 @@ def changed(folder):
 
 
 def main(what, name, *rest):
-    if what == 'pictures':
+    if name == '--view-slot':
+        from private_views import slot
+        if not rest or what not in ('good', 'fault', 'ray', 'list', 'page'):
+            raise SystemExit(__doc__)
+        folder = slot(rest[0])
+        rest = rest[1:]
+        if what == 'page':
+            print(Notes(folder).page(private=True))
+            return
+    elif what == 'pictures':
         import show                             # opens the way to the game, which nothing else needs
         minutes, *names = rest
         for one in name.split('+'):
@@ -41,7 +51,8 @@ def main(what, name, *rest):
         wanted = [(LANDS[one], FOLDER / one, names or changed(FOLDER / one)) for one in name.split('+')]
         show.main([row for row in wanted if row[2]], float(minutes))
         return
-    land, folder = LANDS[name], FOLDER / name
+    else:
+        land, folder = LANDS[name], FOLDER / name
     if what == 'rays':
         plan = survey.survey(land, folder)
         print(f'{land.title}: {len(plan["squares"])} squares, {len(plan["faults"])} faults found by rays, {len(changed(folder))} squares to picture')
