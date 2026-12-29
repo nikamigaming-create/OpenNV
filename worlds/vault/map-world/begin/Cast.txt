@@ -4,7 +4,7 @@ int iVariant
 float fDistance
 float fLane
 float fBeat
-int iMod
+int iPkg
 int iPerson
 int iCue
 int iBefore
@@ -17,16 +17,16 @@ float fTurn
 float fNose
 float fCross
 float fYaw
-float fSin
-float fCos
+float fAxS
+float fAxC
 ref rLace
 ref rPerson
 ref rLead
 ref rMotion
 begin function { iVariant, fDistance, fLane, fBeat }
     SetFunctionValue 0
-    let iMod := GetModIndex "OpenNV.esp"
-    if iMod == 255
+    let iPkg := GetModIndex "OpenNV.esp"
+    if iPkg == 255
         return
     endif
 
@@ -40,7 +40,7 @@ begin function { iVariant, fDistance, fLane, fBeat }
     endif
     let iPerson := 1
     while iPerson <= 4
-        let rPerson := BuildRef iMod (6319 + iPerson)
+        let rPerson := BuildRef iPkg (6319 + iPerson)
         if eval IsReference rPerson
             if iPerson == iVariant
                 let rLead := rPerson
@@ -80,10 +80,10 @@ begin function { iVariant, fDistance, fLane, fBeat }
         endif
         let fNose := 285 * fCross * fCross * (3 - 2 * fCross) - 300 - fLane
         let fYaw := (0 - 39.5) * fCross * (1 - fCross)
-        let fSin := sin fYaw
-        let fCos := cos fYaw
-        let fX := fNose + 27 * fCos + 185 * fSin
-        let fY := fDistance - 27 * fSin + 185 * fCos
+        let fAxS := sin fYaw
+        let fAxC := cos fYaw
+        let fX := fNose + 27 * fAxC + 185 * fAxS
+        let fY := fDistance - 27 * fAxS + 185 * fAxC
         let fZ := 0.54 * (sin (283 * fBeat)) + 0.18 * (cos (529 * fBeat))
         let fTurn := 180 + fYaw
         if fDistance <= 830
@@ -123,7 +123,7 @@ begin function { iVariant, fDistance, fLane, fBeat }
             rLead.SetPosEx fX fY (0 - 220)
             return
         endif
-        let rMotion := BuildRef iMod iCue
+        let rMotion := BuildRef iPkg iCue
         rLead.SetGhost 1
         rLead.SetRestrained 1
         rLead.PlayIdleEx rMotion

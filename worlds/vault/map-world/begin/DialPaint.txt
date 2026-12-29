@@ -3,7 +3,7 @@
 ; A return value of zero means retry after the windows have loaded
 ; or correct an incomplete draft. No gameplay values are changed.
 int iEnabled
-int iMod
+int iPkg
 int iIndex
 int iDigit
 int iPoints
@@ -29,13 +29,13 @@ begin function {iEnabled}
 
     ; A98 through AA0 are the windows. Preflight the whole row before
     ; changing the first numeral, including the frame at A97.
-    let iMod := GetModIndex "OpenNV.esp"
-    if iMod < 1 || iMod > 254
+    let iPkg := GetModIndex "OpenNV.esp"
+    if iPkg < 1 || iPkg > 254
         return
     endif
     let iIndex := 0 - 1
     while iIndex < 9
-        let rWindow := BuildRef iMod (2712 + iIndex)
+        let rWindow := BuildRef iPkg (2712 + iIndex)
         if IsFormValid rWindow == 0
             return
         endif
@@ -54,7 +54,7 @@ begin function {iEnabled}
 
     let iIndex := 0
     while iIndex < 9
-        let rWindow := BuildRef iMod (2712 + iIndex)
+        let rWindow := BuildRef iPkg (2712 + iIndex)
         ; Value 11 hides every face. A visible zero is a real numeral.
         let iDigit := 11
         if iEnabled

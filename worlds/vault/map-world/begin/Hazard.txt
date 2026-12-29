@@ -12,8 +12,8 @@ ref rPiece
 float fCross
 float fNose
 float fYaw
-float fCos
-float fSin
+float fAxC
+float fAxS
 float fRide
 float fRoll
 float fSwing
@@ -78,8 +78,8 @@ begin function { iVariant, fDistance, fLane, fBeat }
         endif
         let fNose := 285 * fCross * fCross * (3 - 2 * fCross) - 300 - fLane
         let fYaw := (0 - 39.5) * fCross * (1 - fCross)
-        let fCos := cos fYaw
-        let fSin := sin fYaw
+        let fAxC := cos fYaw
+        let fAxS := sin fYaw
         let fRide := 0.54 * (sin (283 * fBeat)) + 0.18 * (cos (529 * fBeat))
         ; A radius of 24, about nine metres a second. The tyres stay on
         ; the tarmac while the sprung body rocks over the joints.
@@ -144,7 +144,7 @@ begin function { iVariant, fDistance, fLane, fBeat }
                     if iPart < 6 || iPart >= 8
                         rPiece.SetAngleEx fPitch 0 fYaw
                     endif
-                    rPiece.SetPosEx (fNose + fX * fCos + fY * fSin) (fDistance - fX * fSin + fY * fCos) fZ
+                    rPiece.SetPosEx (fNose + fX * fAxC + fY * fAxS) (fDistance - fX * fAxS + fY * fAxC) fZ
                 endif
                 let iMoved += 1
             endif

@@ -4,13 +4,13 @@
 ref rAnchor
 int iVariant
 float fYaw
-int iMod
+int iPkg
 int iPart
 int iShow
 int iCount
 ref rThing
-float fSin
-float fCos
+float fAxS
+float fAxC
 float fX
 float fY
 float fZ
@@ -24,8 +24,8 @@ begin function { rAnchor, iVariant, fYaw }
     if iVariant < (0 - 1) || iVariant > 4
         return
     endif
-    let iMod := GetModIndex "OpenNV.esp"
-    if iMod == 255
+    let iPkg := GetModIndex "OpenNV.esp"
+    if iPkg == 255
         return
     endif
     if iVariant >= 0
@@ -35,14 +35,14 @@ begin function { rAnchor, iVariant, fYaw }
         let fX := rAnchor.GetPos X
         let fY := rAnchor.GetPos Y
         let fZ := rAnchor.GetPos Z
-        let fSin := sin fYaw
-        let fCos := cos fYaw
+        let fAxS := sin fYaw
+        let fAxC := cos fYaw
     endif
 
     ; Resolve the whole set before disturbing a parked vehicle.
     let iPart := 0
     while iPart < 11
-        let rThing := BuildRef iMod (6496 + iPart)
+        let rThing := BuildRef iPkg (6496 + iPart)
         if eval !(IsReference rThing)
             return
         endif
@@ -52,7 +52,7 @@ begin function { rAnchor, iVariant, fYaw }
     let iPart := 0
     let iCount := 0
     while iPart < 11
-        let rThing := BuildRef iMod (6496 + iPart)
+        let rThing := BuildRef iPkg (6496 + iPart)
         let iShow := 0
         if iVariant >= 0
             if iPart < 4
@@ -87,8 +87,8 @@ begin function { rAnchor, iVariant, fYaw }
                 let fAhead := 0 - 278
                 let fHeight := 92
             endif
-            let fDX := fSide * fCos + fAhead * fSin
-            let fDY := fAhead * fCos - fSide * fSin
+            let fDX := fSide * fAxC + fAhead * fAxS
+            let fDY := fAhead * fAxC - fSide * fAxS
             rThing.MoveTo rAnchor fDX fDY fHeight
             rThing.SetAngleEx 0 0 fYaw
             rThing.SetPosEx (fX + fDX) (fY + fDY) (fZ + fHeight)

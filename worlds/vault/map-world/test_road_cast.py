@@ -69,7 +69,7 @@ def xyz(at):
 class Cues(unittest.TestCase):
     def test_bindings_and_clear(self):
         self.assertIn('begin function { iVariant, fDistance, fLane, fBeat }', LINES)
-        self.assertIn(f'let rPerson := BuildRef iMod ({(cast.HERE & 0xffffff) - 1} + iPerson)', LINES)
+        self.assertIn(f'let rPerson := BuildRef iPkg ({(cast.HERE & 0xffffff) - 1} + iPerson)', LINES)
         self.assertIn(f'let rLace := GetFormFromMod "OpenNV.esp" "{cast.LACE_HERE & 0xffffff:06X}"', LINES)
         self.assertIn('while iPerson <= 4', LINES)
         self.assertIn('rPerson.SetRestrained 0', LINES)

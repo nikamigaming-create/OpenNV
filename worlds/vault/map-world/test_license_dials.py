@@ -202,8 +202,8 @@ def pattern(visible, scores, balance, enabled, loaded=None, broken=None, mod=1):
     def evaluate(arg):
         if arg == 'GetModIndex "OpenNV.esp"':
             return mod
-        if arg.startswith('BuildRef iMod '):
-            return state['iMod'] << 24 | evaluate(arg[14:])
+        if arg.startswith('BuildRef iPkg '):
+            return state['iPkg'] << 24 | evaluate(arg[14:])
         if arg.startswith('Floor '):
             return np.floor(evaluate(arg[6:]))
         if arg == 'IsFormValid rWindow == 0':

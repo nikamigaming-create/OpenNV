@@ -45,7 +45,7 @@ def placements(variant, yaw, visible=()):
     def position(text):
         return np.array([number(v) for v in re.findall(r'\([^()]*\)|\S+', text)])
 
-    for function in ('fSin', 'fCos'):
+    for function in ('fAxS', 'fAxC'):
         prefix = f'let {function} := '
         line, = [s for s in LINES if s.startswith(prefix)]
         state[function] = number(line[len(prefix):])
@@ -101,7 +101,7 @@ class Placement(unittest.TestCase):
         self.assertIn('if iVariant < (0 - 1) || iVariant > 4', LINES)
         self.assertLess(LINES.index('if iVariant >= 0'), LINES.index('if eval !(IsReference rAnchor)'))
         self.assertEqual(LINES.count(f'while iPart < {len(truck.PARTS)}'), 2)
-        self.assertEqual(LINES.count(f'let rThing := BuildRef iMod ({truck.HERE & 0xffffff} + iPart)'), 2)
+        self.assertEqual(LINES.count(f'let rThing := BuildRef iPkg ({truck.HERE & 0xffffff} + iPart)'), 2)
         self.assertLess(LINES.index('if eval !(IsReference rThing)'), LINES.index('rThing.Disable 0'))
         self.assertIn('SetFunctionValue iCount', LINES)
 
