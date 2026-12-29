@@ -6,6 +6,7 @@ from .records import P, field, record
 SWIMS, FLIES, WALKS, NEVER_ASLEEP, NO_BLOOD_SPRAY = 0x10, 0x20, 0x40, 0x200, 0x400000
 TORSO, HEAD, LEFT_LEG, RIGHT_LEG = 0, 1, 7, 10
 HEALTH_OF = {TORSO: 0x1a, HEAD: 0x19, LEFT_LEG: 0x1d, RIGHT_LEG: 0x1e}      # an animal without legs in its list walks as if both were broken
+ALLY = 2                                  # how the members of a group see each other
 ORGANIC, MEDIUM = 6, 1                    # what it sounds like when hit, and how loud
 
 
@@ -50,6 +51,11 @@ class Creature:
     style: int = 0                        # how it fights
     sounds: tuple = ()                    # (when, form)
     box: tuple = own(default=((-20, -30, 0), (20, 30, 60)))
+
+
+def family(form, name):
+    """A group whose members leave each other alone and help each other. Animals of no group bite their own brothers."""
+    return record('FACT', form, field('EDID', name) + field('XNAM', P('<IiI', form, 100, ALLY)) + field('DATA', bytes(4)) + field('CNAM', P('<f', 1.)))
 
 
 def creature(form, c):

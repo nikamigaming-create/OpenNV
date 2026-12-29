@@ -470,12 +470,6 @@ if (args is ["--owned-info-script", var infoRoot, var infoId])
     return;
 }
 
-if (args is ["--owned-idle-static-object", var idleObjectRoot])
-{
-    AnimationResourceContracts.RunOwnedIdleStaticObject(idleObjectRoot);
-    return;
-}
-
 if (args is ["--audit-food-order", var foodOrderRoot])
 {
     OwnedIngestibleProbe.RunActorInventory(foodOrderRoot, 0x157c8f, validateTraversal: true);

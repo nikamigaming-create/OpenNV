@@ -11,6 +11,8 @@ internal sealed partial class ClassicPlayerHud
     private int _sequentialColor;
     private double _captionClock;
     internal int FloatingCount => _captions.Count;
+    /// <summary>The words over somebody's head, if there are any.</summary>
+    internal string? Over(int handle) => _captions.FirstOrDefault(row => row.Source.ObjectHandle == handle)?.Source.Text;
 
     // A presentation mapping for the classic float_msg color indices. The
     // retained effect identifies the source object, palette code and message.

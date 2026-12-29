@@ -9,6 +9,7 @@ internal sealed partial class ClassicHands
 {
     private const int MostRounds = 80, Pursuit = 8;
     private readonly HashSet<int> _met = [];
+    private int _heard;
 
     /// <summary>Which answer to give, by the lines on offer. The last one ends most conversations.</summary>
     internal Func<ClassicConversation, int> Reply { get; set; } = turn => turn.Options.Length - 1;
@@ -17,6 +18,7 @@ internal sealed partial class ClassicHands
     {
         var turn = Player.Doors.Conversation!;
         _met.Add(turn.Serial);
+        _heard++;
         await Until(() => Shown<ClassicConversationScreen>() is not null, "Nobody could be heard.");
         // Longer speeches go on line by line before there is anything to answer.
         for (var line = 1; line < turn.Replies.Length; line++)
@@ -40,7 +42,7 @@ internal sealed partial class ClassicHands
         var (started, kills) = (Player.HitPoints, Kills);
         while (Player.Combat.Active == true && !Player.Dead)
         {
-            await Until(() => MyTurn || Player.Combat.Active != true || Player.Dead, "The turn never came back.");
+            await Until(() => MyTurn || Player.Combat.Active != true || Player.Dead, "The turn never came back.", FramesPerRound);
             if (!MyTurn) break;
             if (Player.Combat.Round > MostRounds) throw new InvalidOperationException($"The fight on {Player.MapPath} did not end.");
             var points = Player.Combat.PlayerActionPoints;
@@ -85,7 +87,7 @@ internal sealed partial class ClassicHands
             if (Player.Combat.Active != true && Player.Combat.IsLivingTarget(serial)) await ClickThing(serial, attack: true);
             while (Player.Combat.Active == true && !Player.Dead)
             {
-                await Until(() => MyTurn || Player.Combat.Active != true || Player.Dead, "The turn never came back.");
+                await Until(() => MyTurn || Player.Combat.Active != true || Player.Dead, "The turn never came back.", FramesPerRound);
                 if (MyTurn) Press(Key.Space);
                 await Frames(2);
             }

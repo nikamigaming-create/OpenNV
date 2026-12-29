@@ -64,7 +64,7 @@ internal partial class RuntimeNativeNpc
 
     private sealed record OutgoingIdle(IdleRequest Request, RuntimeNativeNifAnimation Animation,
         FalloutIdleAnimationPlayback Clock, FalloutIdleAnimationData Timing, long Revision,
-        IReadOnlyList<Node3D> Objects, IReadOnlyList<FalloutActorIdleObjectBinding>? Bindings,
+        IReadOnlyList<Node3D> Objects, IReadOnlyList<FalloutActorIdleObjectBinding> Bindings,
         FalloutIdleDeactivation Deactivation, FalloutFurnitureClipSnapshot? Incoming);
 
     private IdleRequest? _currentIdleRequest, _queuedIdleRequest;

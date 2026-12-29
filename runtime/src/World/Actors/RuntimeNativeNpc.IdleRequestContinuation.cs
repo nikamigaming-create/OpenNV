@@ -13,7 +13,7 @@ internal partial class RuntimeNativeNpc
         return !_bindingInitialBase && AnimationError is null && _queuedIdleRequest?.Procedure is null &&
             (_currentIdleRequest?.State != 2 || _currentIdleRequest.Procedure is not null ||
                 _animation is not null && _idlePlayback is not null && CanCaptureIdleObjects()) &&
-            _outgoingIdles.All(outgoing => outgoing.Bindings is { } bindings && bindings.Count == outgoing.Objects.Count &&
+            _outgoingIdles.All(outgoing => outgoing.Bindings.Count == outgoing.Objects.Count &&
                 outgoing.Objects.All(node => GodotObject.IsInstanceValid(node) && !node.IsQueuedForDeletion()));
     }
 
@@ -60,9 +60,9 @@ internal partial class RuntimeNativeNpc
         if (!CanCaptureIdleRequestContinuation()) throw new NotSupportedException("Idle requests still have unowned sequence/object bindings.");
         var pose = CaptureCompleteIdlePose();
         FalloutActorPackageIdleAnimation Animation(IdleRequest request, FalloutIdleAnimationPlayback clock, long revision,
-            IReadOnlyList<FalloutActorIdleObjectBinding>? bindings) => new(request.Idle,
+            IReadOnlyList<FalloutActorIdleObjectBinding> bindings) => new(request.Idle,
                 FalloutActorFurnitureContinuation.RecordHash(request.Stack.GetEffective(request.Idle)), request.Resource!, request.Sha256!,
-                clock.Capture(), revision, pose.Copy(), bindings?.ToArray());
+                clock.Capture(), revision, pose.Copy(), bindings.ToArray());
         FalloutActorIdleRequestSnapshot Pending(IdleRequest request, bool retiring = false)
         {
             var collection = retiring || request.State == 3 ? null : request.Collection;

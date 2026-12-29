@@ -40,9 +40,9 @@ public partial class NativeActorPerformanceAudit : Node
                 GetTree().Quit();
                 return;
             }
-            if (args is ["--owned-idle-objects", var objectData, var objectActor, var objectIdle])
+            if (args is ["--owned-idle-objects", var objectData, var objectGame, var objectActor, var objectIdle])
             {
-                await OwnedIdleObjects(objectData, objectActor, objectIdle);
+                await OwnedIdleObjects(objectData, objectGame, objectActor, objectIdle);
                 GetTree().Quit();
                 return;
             }

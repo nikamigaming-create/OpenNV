@@ -1,4 +1,4 @@
-; Three knights come aboard, one after the other. *HWCrew: how many are made. *HWAboard: how many stand in the boat.
+; The squad comes aboard, one after the other: Brill, Pardo, Sato. *HWCrew: how many are made. *HWAboard: how many stand in the boat.
 ; The game breaks when somebody is moved whose body it is still loading. So nobody is touched before their body is there.
 ref rChief
 ref rKnight
@@ -13,9 +13,15 @@ begin function { fClock }
     endif
     let iMade := player.AuxVarGetFlt "*HWCrew"
     if iMade == iAboard
-        ; The knights and their orders come from Enclave Commander: whoever is made while squad 1 is active belongs to it.
+        ; Their orders come from Enclave Commander: whoever is made while squad 1 is active belongs to it.
         let rChief := GetFormFromMod "EnclaveCommanderNV.esm" "00F73B"
-        let rKnight := GetFormFromMod "EnclaveCommanderNV.esm" "034EB6"
+        if iMade == 0
+            let rKnight := GetFormFromMod "HighWater.esp" "001B10"
+        elseif iMade == 1
+            let rKnight := GetFormFromMod "HighWater.esp" "001B11"
+        else
+            let rKnight := GetFormFromMod "HighWater.esp" "001B12"
+        endif
         if (IsFormValid rChief) == 0
             return
         endif

@@ -3,7 +3,7 @@ from .records import P, field, record
 
 TIMES = 6                                 # sunrise, day, sunset, night, noon, midnight: here it is always the same night
 SKY = ('high', 'fog', 'cloud', 'shade', 'light', 'sun', 'stars', 'low', 'horizon', 'far')          # the ten colours of a weather
-HIDDEN = 8000                             # units at which fog hides everything: a little before the last of the cells the game holds
+HIDDEN = 9600                             # units at which fog hides everything: a little before the game stops drawing, at about 10,000
 LOOPS, SMALL = 0x10, 0x1000               # a sound that runs on; one that comes from a place
 
 

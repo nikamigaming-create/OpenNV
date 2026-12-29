@@ -1,4 +1,4 @@
-"""Writes the records of a New Vegas plugin whose only master is FalloutNV.esm."""
+"""Writes the records of a New Vegas plugin. Its masters are the game and Enclave Commander, whose orders the squad obeys."""
 import math
 import struct
 import zlib
@@ -6,7 +6,9 @@ import zlib
 import numpy as np
 
 P = struct.pack
-OWN = 1 << 24                 # the first byte of every form of ours
+MASTERS = 'FalloutNV.esm', 'EnclaveCommanderNV.esm'
+SQUAD_MOD, OWN = 1 << 24, 2 << 24                  # the first byte of every form of Enclave Commander, and of ours
+IS_MASTER = 1                 # the game looks for the skins of a mod's people only if the mod calls itself a master
 CELL = 4096                   # units along one side of an outdoor cell
 SPACING = 128                 # units between two points of the ground
 POINTS = CELL // SPACING + 1
@@ -114,4 +116,4 @@ def count(data):
 
 def plugin(data, following, about):
     head = field('HEDR', P('<fII', 1.34, count(data), following)) + field('CNAM', 'Filthy Casuals') + field('SNAM', about)
-    return record('TES4', 0, head + field('MAST', 'FalloutNV.esm') + field('DATA', bytes(8))) + data
+    return record('TES4', 0, head + b''.join(field('MAST', name) + field('DATA', bytes(8)) for name in MASTERS), IS_MASTER) + data

@@ -11,6 +11,7 @@ import numpy as np
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE / 'things'), str(HERE / 'animals')]
 import airboat
+import company
 import deco
 import plastic
 import records as animals
@@ -18,8 +19,10 @@ import street
 import swampland
 from kit import nif, nights, theirs
 from kit.building import FOLDER, Build, turn
+from kit.creature import family
 from kit.models import said, write
 from kit.painting import save
+from kit.people import write_skins
 from kit.records import OWN, P, field, flat_ground, group, placed, plugin, record, rim, world
 from kit.walkable import listing, meshes as walkable, slopes
 
@@ -30,10 +33,11 @@ SEA_LEVEL = 1.                            # the game draws no water in a cell th
 WIDE = 2 * REACH
 
 # Forms. The story asks for them by these numbers, so they never move: places are REFS + their row in places().
-WORLD, PERSISTENT, WEATHER, CLIMATE, WATER, TONE, MORNING = (OWN | n for n in range(0x800, 0x807))
+WORLD, PERSISTENT, WEATHER, CLIMATE, WATER, TONE, MORNING, FOGGY = (OWN | n for n in range(0x800, 0x808))
 THINGS, SOUNDS, LAMPS = OWN | 0x810, OWN | 0x880, OWN | 0x8c0
 ANIMALS = {'gator': OWN | 0x900, 'pelican': OWN | 0x910, 'flamingo': OWN | 0x920}        # the animal, then its parts, then its acts from +8
-GLORY = OWN | 0x930
+GLORY, YOUNG = OWN | 0x930, OWN | 0x940
+FAMILIES = {'gator': OWN | 0x950, 'pelican': OWN | 0x951, 'flamingo': OWN | 0x952}
 LYING = OWN | 0x1a00                      # what people left on the roofs
 MARKER = 0x3b                             # the game's own point that nobody sees
 REFS = OWN | 0xa00
@@ -148,13 +152,15 @@ def pictures(out):
     page.write_text(TITLE_PAGE)
 
 
-# The title on the screen: 1100 wide, a quarter as high, in the middle and a little above it. The story sets its alpha.
+# The title on the screen: 1100 wide, a quarter as high, in the middle and a little above it. Zoom -1 fits the whole
+# picture into that; without it the game shows only its empty corner. The story sets its alpha.
 TITLE_PAGE = """<image name="HWTitle">
     <filename>HighWater\\title.dds</filename>
     <width>1100</width>
     <height>275</height>
     <x><copy src="screen()" trait="width"/><sub>1100</sub><div>2</div></x>
     <y><copy src="screen()" trait="height"/><mult>0.27</mult></y>
+    <zoom>-1</zoom>
     <depth>30</depth>
     <red>255</red>
     <green>255</green>
@@ -225,26 +231,26 @@ def places(forms, lamps):
         ('OldGlory', GLORY, (-47., -10., -3.3), 90, 'ACRE', True),
         # The pelican, the place where it lands to snatch, the far roof it flies to, and where it goes in the end.
         ('Thief', ANIMALS['pelican'], (-12.5, 29.5, street.TOP), 150, 'ACRE', True), ('Snatch', MARKER, (-12., 27., street.TOP), 0, 'REFR', False),
-        ('Perch', MARKER, (22.5, 37., roof), 0, 'REFR', False), ('Away', MARKER, (9., 112., 6.), 0, 'REFR', False),
+        ('Perch', MARKER, (16.3, 45.6, roof), 0, 'REFR', False), ('Away', MARKER, (9., 112., 6.), 0, 'REFR', False),
         # Two at the foot of each fallen slab, under water.
-        *((f'Gator{n + 1}', ANIMALS['gator'], at, way, 'ACRE', True) for n, (at, way) in enumerate((((-2.6, 41.4, -2.4), 270), ((5.6, 30.8, -2.5), 0), ((-1.4, 42.6, -2.6), 270), ((4.8, 29.4, -2.7), 0)))),
+        *((f'Gator{n + 1}', YOUNG, at, way, 'ACRE', True) for n, (at, way) in enumerate((((-2.6, 41.4, -2.4), 270), ((5.6, 30.8, -2.5), 0), ((-1.4, 42.6, -2.6), 270), ((4.8, 29.4, -2.7), 0)))),
         *((f'Eyes{n + 1}', lamps['Eyes'], (x, y, 1.5), 0, 'REFR', True) for n, (x, y, _) in enumerate(flock()[:6])),
         *((f'Flock{n + 1}', ANIMALS['flamingo'], (x, y, -.22), way, 'ACRE', True) for n, (x, y, way) in enumerate(flock()))]
 
 
 HERD, ELBOW_ROOM = 30, 2.6                # flamingos, and metres between two of them
-MACHINES = ((-9, 80), (15, 74), (12, 90))                                    # what else stands on the shoal
+MACHINES = ((-9, 71), (15, 65), (12, 81))                                    # what else stands on the shoal
 
 
 def flock():
     """Where the flamingos stand and look: the first in the middle of the near edge, then the ones around it, then the rest. Nearly all of
     them look at the roof where the player is."""
-    chance, at = np.random.default_rng(12), [(5., 69.)]
+    chance, at = np.random.default_rng(12), [(7., 60.)]
     while len(at) < HERD:
-        spot = chance.uniform((-14.5, 67.5), (20.5, 94.))
+        spot = chance.uniform((-14.5, 58.5), (20.5, 85.))
         if min(np.hypot(*(spot - other)) for other in (*at, *MACHINES)) > ELBOW_ROOM: at.append(tuple(spot))
     at[1:] = sorted(at[1:], key=lambda p: np.hypot(p[0] - at[0][0], (p[1] - at[0][1]) * 1.6))
-    return [(x, y, np.degrees(np.arctan2(20. - x, 40. - y)) + chance.normal(0, 14) + (150 if n % 9 == 7 else 0)) for n, (x, y) in enumerate(at)]
+    return [(x, y, np.degrees(np.arctan2(16. - x, 45. - y)) + chance.normal(0, 14) + (150 if n % 9 == 7 else 0)) for n, (x, y) in enumerate(at)]
 
 
 def belongings():
@@ -258,19 +264,17 @@ def belongings():
 
 
 def town(out, still, lamp):
-    """The hotels, the causeway and what drifts. Every one lies in its own cell, so that the game shows each for itself. Gives the
-    records by their cells."""
-    forms, lying = {}, {}
+    """The hotels, the causeway and what drifts. The game holds two cells round the player and drops the rest, and a tower that goes away
+    is seen from everywhere. So all of them belong to the cell in the middle, which is near enough wherever the player can go."""
+    forms, rows = {}, []
     for n, (name, make) in enumerate(deco.models().items()):
         forms[name] = TOWN + n
         still['STAT'] += said(KEY, name, 'STAT', forms[name], write(out, KEY, name, make(), solid=not name.startswith('Wrack'), skins=TOWN_GLOWS))
     def lay(form, base, at, way=0.):
-        spot = tuple(float(v) * UNIT for v in at)
-        cell = tuple(int(v // 4096) for v in spot[:2])
-        lying[cell] = lying.get(cell, b'') + placed(form, base, spot, way)
+        rows.append(placed(form, base, tuple(float(v) * UNIT for v in at), way))
     for n, (name, at, way) in enumerate(deco.standing()): lay(STANDING + n, forms[name], at, -way)
     for n, at in enumerate(deco.LAMPS): lay(SHINING + n, lamp, at)
-    return lying
+    return {(0, 0): b''.join(rows)}
 
 
 def linked(names):
@@ -281,11 +285,15 @@ def linked(names):
 
 def light(morning):
     """Tone, weathers, climate and water: the records that make the night of the story, or an early morning."""
-    dark = dict(high=(6, 11, 22), fog=(20, 31, 44), cloud=(44, 58, 78), shade=(58, 76, 106), light=(112, 140, 190), sun=(150, 170, 200), low=(38, 56, 74), horizon=(42, 61, 80), stars=(200, 210, 230), far=(19, 29, 41))
+    # The fog has the colour of the sky above the water. A darker one would cut the far towers out of the sky, and the game cuts through them.
+    dark = dict(high=(6, 11, 22), fog=(36, 52, 69), cloud=(44, 58, 78), shade=(58, 76, 106), light=(112, 140, 190), sun=(150, 170, 200), low=(38, 56, 74), horizon=(42, 61, 80), stars=(200, 210, 230), far=(19, 29, 41))
     clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds')
-    sky = nights.weather(WEATHER, KEY + 'Night', dark, 900., nights.HIDDEN, (*clouds[:3], 'sky\\wastelandcloudcloudyupper01.dds'), [(30, 39, 54)] * 4)
+    sky = nights.weather(WEATHER, KEY + 'Night', dark, 900., nights.HIDDEN, (*clouds[:3], 'sky\\wastelandcloudcloudyupper01.dds'), [(30, 39, 54)] * 4, rise=2.6)
     dawn = dict(high=(56, 84, 132), fog=(186, 150, 142), cloud=(214, 160, 150), shade=(112, 112, 138), light=(255, 190, 140), sun=(255, 206, 160), low=(186, 150, 142), horizon=(186, 150, 142), far=(160, 146, 150))
-    sky += nights.weather(MORNING, KEY + 'Morning', dawn, 1500., nights.HIDDEN, (*clouds[:3], 'sky\\NVCloudlight.dds'), [(255, 210, 190)] * 4)
+    sky += nights.weather(MORNING, KEY + 'Morning', dawn, 1500., nights.HIDDEN, (*clouds[:3], 'sky\\NVCloudlight.dds'), [(255, 210, 190)] * 4, rise=2.2)
+    # The fog that the flamingos come out of. It takes the city away and keeps some of their pink.
+    fog = dict(dark, high=(26, 24, 36), fog=(64, 46, 62), cloud=(52, 44, 60), low=(64, 46, 62), horizon=(64, 46, 62), far=(64, 46, 62))
+    sky += nights.weather(FOGGY, KEY + 'Fog', fog, 120., 4300., (*clouds[:3], 'sky\\wastelandcloudcloudyupper01.dds'), [(52, 44, 60)] * 4, wind=4, rise=.8)
     tone = nights.tone(TONE, KEY + 'Tone', (1., .86, .76), .06, 1.05) if morning else nights.tone(TONE, KEY + 'Tone', (.55, .70, 1.), .12, 1.3)
     sea = ((34, 58, 62), (8, 22, 30), (176, 158, 156)) if morning else ((10, 17, 20), (2, 4, 6), (22, 30, 38))
     return {'IMGS': tone, 'WTHR': sky, 'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(MORNING if morning else WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', *sea, murk=320., chop=3.2)}
@@ -305,9 +313,11 @@ def build(out, morning=False):
     alive = bodies = acts = b''
     for name, form in ANIMALS.items():
         bodies += animals.body(name, form + 1, KEY)
-        alive += getattr(animals, name)(form, KEY + name.capitalize(), form + 1, sounds=VOICES[name])
+        alive += getattr(animals, name)(form, KEY + name.capitalize(), form + 1, sounds=VOICES[name], factions=(FAMILIES[name],))
         acts += animals.acts(name, form + 8, KEY)[0]
-    alive += animals.gator(GLORY, KEY + 'OldGlory', ANIMALS['gator'] + 1, 'Old Glory', size=3.4, health=9000, harm=300, model='gator_aged.nif')
+    alive += animals.gator(GLORY, KEY + 'OldGlory', ANIMALS['gator'] + 1, 'Old Glory', size=3.4, health=9000, harm=300, model='gator_aged.nif', factions=(FAMILIES['gator'],))
+    # The first fight is against the young ones: three soldiers can win it while the player's hands are empty.
+    alive += animals.gator(YOUNG, KEY + 'YoungGator', ANIMALS['gator'] + 1, 'Young Gator', size=.78, health=130, harm=11, sounds=VOICES['gator'], factions=(FAMILIES['gator'],))
 
     floors, holes = street.ways()
     paths, listed = walkable(slopes([tuple(v * UNIT for v in f) for f in floors], [tuple(v * UNIT for v in h) for h in holes]), WORLD, cell_form, mesh_form)
@@ -325,9 +335,11 @@ def build(out, morning=False):
     glades = swampland.build(out, still, ANIMALS, SOUND['swamp'])
     looks = light(morning)
 
-    data = group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('NPC_', 0, glades.people) + group('LIGH', 0, lights + glades.lights)
+    kin = b''.join(family(form, f'{KEY}{name.capitalize()}s') for name, form in FAMILIES.items())
+    data = group('FACT', 0, kin) + group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('NPC_', 0, company.records(KEY)) + group('LIGH', 0, lights + glades.lights)
     data += b''.join(group(kind, 0, rows) for kind, rows in {k: looks.get(k, b'') + glades.looks.get(k, b'') for k in (*looks, *glades.looks)}.items()) + group('NAVI', 0, listing(listed, glades.listed)) + group('WRLD', 0, miami + glades.world)
     data += group('IDLE', 0, acts) + group('BPTD', 0, bodies)
+    write_skins(out, PLUGIN, company.EVERYBODY)
     (out / PLUGIN).write_bytes(plugin(data, swampland.NEXT, 'High Water by Filthy Casuals'))
     print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths) + glades.paths} walkable meshes')
 

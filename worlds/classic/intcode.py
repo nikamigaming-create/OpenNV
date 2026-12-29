@@ -23,7 +23,7 @@ OPS={0x80a1:('give_exp',1,0),0x80a2:('script_returns',1,0),0x80a3:('play_sfx',1,
  0x80f3:('has_trait',3,1),0x80f4:('destroy_object',1,0),0x80f5:('can_hear',2,1),0x80f6:('game_hour',0,1),0x80f7:('fixed_param',0,1),0x80f8:('tile_is_visible',1,1),0x80f9:('dialogue_system_enter',0,0),
  0x80fa:('action_being_used',0,1),0x80fb:('critter_state',1,1),0x80fc:('game_time_advance',1,0),0x80fd:('radiation_inc',2,0),0x80fe:('radiation_dec',2,0),0x80ff:('attempt_placement',3,1),
  0x8100:('obj_pid',1,1),0x8101:('map_index',0,1),0x8102:('critter_add_trait',4,1),0x8103:('critter_rm_trait',4,1),0x8104:('proto_data',2,1),0x8105:('msg',2,1),0x8106:('critter_inven_obj',2,1),
- 0x8107:('obj_set_light',3,0),0x8108:('world_map',0,0),0x8109:('town_map',0,0),0x810a:('float_msg',3,0),0x810b:('metarule',2,1),0x810c:('anim',3,0),0x810d:('carried_obj',2,1),0x810e:('reg_anim_func',2,0),
+ 0x8107:('obj_set_light',3,0),0x8108:('world_map',0,0),0x8109:('inven_cmds',3,1),0x810a:('float_msg',3,0),0x810b:('metarule',2,1),0x810c:('anim',3,0),0x810d:('carried_obj',2,1),0x810e:('reg_anim_func',2,0),
  0x810f:('reg_anim_animate',3,0),0x8110:('reg_anim_reverse',3,0),0x8111:('reg_walk_to_obj',3,0),0x8112:('reg_run_to_obj',3,0),0x8113:('reg_walk_to_tile',3,0),0x8114:('reg_run_to_tile',3,0),
  0x8115:('play_movie',1,0),0x8116:('add_mult',3,0),0x8117:('rm_mult',3,1),0x8118:('get_month',0,1),0x8119:('get_day',0,1),0x811a:('explosion',3,0),0x811b:('days_since_visited',0,1),
  0x811c:('gsay_start',0,0),0x811d:('gsay_end',0,0),0x811e:('gsay_reply',2,0),0x811f:('gsay_option',4,0),0x8120:('gsay_message',3,0),0x8121:('giq_option',5,0),0x8122:('poison',2,0),0x8123:('get_poison',1,1),
@@ -97,6 +97,8 @@ def holds(path,e):
     """What this path already knows about a question: yes, no or nothing."""
     if isinstance(e,(int,float)):return bool(e)
     if e[0]=='str' or e[0] in ('self','dude'):return True
+    if e[0]=='msg':return True              # a line that is missing still answers with words
+    if e[0] in ('==','!=') and isinstance(e[1],tuple) and e[1][0]=='msg' and e[2]==0:return e[0]=='!='
     if e in path.known:return path.known[e]
     if no(e) in path.known:return not path.known[no(e)]
     if e[0] in DO and len(e)==3 and isinstance(e[2],(int,float)) and e[0] in OPPOSITE:
@@ -127,6 +129,12 @@ def holds(path,e):
             if len(k)==3 and k[1]==e and v and k[0]=='==' and isinstance(k[2],int):return bool(k[2])
     return None
 
+def apart(e):
+    """A sum as the one part of it that is not settled and the number that goes with it. No such part: nothing and 0."""
+    if isinstance(e,tuple) and e[0]=='+' and isinstance(e[1],int):inner,n=apart(e[2]);return inner,n+e[1]
+    if isinstance(e,tuple) and e[0] in ('+','-') and isinstance(e[2],int):inner,n=apart(e[1]);return inner,n+(e[2] if e[0]=='+' else -e[2])
+    return (e,0) if isinstance(e,tuple) else (None,0)
+
 def simpler(path,e):
     """The same question without the parts this path has already settled."""
     if not isinstance(e,tuple):return e
@@ -141,11 +149,22 @@ def simpler(path,e):
         return out
     return e
 
+# What the game tells a script is happening to it, for the procedures that are followed here.
+HAPPENS={'talk_p_proc':11,'critter_p_proc':12,'map_enter_p_proc':15,'destroy_p_proc':18}
+ACTION=next(op for op,(name,*_) in OPS.items() if name=='script_action')
+def way_in(program,proc):
+    """Where the game enters a script for ``proc``, and what is known there, or nothing. The oldest scripts have no such
+    procedure: they always start at the top and ask what is happening."""
+    if proc in program.index:return proc,{}
+    if struct.pack('>HHiH',ACTION,0xc001,HAPPENS[proc],0x8033) not in program.raw:return None
+    return 'start',{('==',('script_action',),n):n==HAPPENS[proc] for n in range(1,30)}
+
 class TooMany(Exception):pass
 
-def paths(program,proc,start=None,most=4000,inline=lambda name:True,begin=(),stop=(),given=None):
+def paths(program,proc,start=None,most=4000,inline=lambda name:True,begin=(),stop=(),given=None,settled=lambda e:None):
     """Every path through ``proc``. ``start`` seeds what is known and ``given`` what variables hold. Calls that ``inline``
-    refuses are listed, not followed. A path ends early at anything named in ``stop``."""
+    refuses are listed, not followed. A path ends early at anything named in ``stop``. ``settled`` says yes or
+    no to a question with the same answer on every path, so that only one side of it is followed, and otherwise nothing."""
     raw=program.raw;done=[];i=program.index[proc.lower()];first=Path()
     if start:first.known.update(start)
     first.globals=dict(enumerate(program.globals));first.globals.update(given or {});first.then=list(begin);todo=[(first,program.procs[i][1],[])]
@@ -178,9 +197,12 @@ def paths(program,proc,start=None,most=4000,inline=lambda name:True,begin=(),sto
             if op==0x8004:p=S.pop();continue
             if op==0x802f or op==0x8030:
                 test=simpler(path,S.pop());target=S.pop() if op==0x802f else S[-1];known=holds(path,test)
+                if known is None:
+                    known=settled(test)
+                    if known is not None:_learn(path,test,known)     # so that the opposite question gets the opposite answer
                 if op==0x8030:
                     path.turns+=1
-                    if path.turns>40:known=False
+                    if path.turns>40 or known is None and path.turns>4:known=False     # around again and again teaches nothing new
                 if known is None:
                     other=path.copy();_learn(other,test,False);oc=list(calls)
                     if op==0x8030:other.stack.pop()
@@ -200,7 +222,7 @@ def paths(program,proc,start=None,most=4000,inline=lambda name:True,begin=(),sto
                 else:path.globals[k]=S.pop()
                 continue
             if op in (0x8014,0x8015):
-                k=S.pop();k=program.text(program.ids+k[1]) if isinstance(k,tuple) else k
+                k=S.pop();k=program.text(program.ids+(k[1] if isinstance(k,tuple) else k))
                 if op==0x8014:S.append(('extern',k))
                 else:path.then.append(('set_extern',k,S.pop()))
                 continue
@@ -215,7 +237,9 @@ def paths(program,proc,start=None,most=4000,inline=lambda name:True,begin=(),sto
             if op==0x8046:v=S.pop();S.append(-v if isinstance(v,(int,float)) else ('-',0,v));continue
             if op==0x8044:continue
             if op==0x8028:
-                v=S.pop();name=v[1] if isinstance(v,tuple) and v[0]=='str' else program.text((program.words if True else 0)+v[1]);S.append(program.index[name.lower()]);continue
+                v=S.pop()
+                # A step that is only known while the game runs stays a name, and the call to it is listed.
+                S.append(program.index[(v[1] if v[0]=='str' else program.text(program.words+v[1])).lower()] if isinstance(v,tuple) and v[0] in ('str','name') else show(v));continue
             if op==0x8027:S.pop();S.pop();continue
             if op in (0x8003,0x8002,0x802c):continue
             if op==0x800f:break
@@ -245,6 +269,22 @@ def _write(path,k,v):path.globals[k]=v
 @lru_cache(None)
 def program(campaign,name):
     raw=owned.read(campaign,f'scripts\\{name}.int');return Program(raw,name) if raw else None
+def reads(program,proc):
+    """Every variable that ``proc`` and what it calls look at, or nothing when the code works out which one while it runs."""
+    starts=sorted({b for _,b,_ in program.procs if b>0}|{len(program.raw)});found=set();done=set();todo=[program.index[proc]]
+    while todo:
+        i=todo.pop();p=program.procs[i][1]
+        if i in done or p<=0:continue
+        done.add(i);end=starts[starts.index(p)+1];before=None
+        while p<end:
+            op,=struct.unpack_from('>H',program.raw,p);p+=2;name=OPS[op][0] if op in OPS else ''
+            if op in (0xc001,0xa001,0x9001,0x9801):before,=struct.unpack_from('>i',program.raw,p);p+=4;continue
+            if op in (0x8012,0x8005) or name in ('local_var','map_var','global_var'):
+                if before is None:return None
+                if op==0x8005:todo.append(before)
+                else:found.add(before if op==0x8012 else (name,before))
+            before=None
+    return found
 @lru_cache(None)
 def shared(program):
     """The script's own variables that one procedure sets and another asks about."""
