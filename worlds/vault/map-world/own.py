@@ -56,7 +56,7 @@ def script():
     return '; Written by map-world/own.py: the look of the player\'s own room. 1: the Mojave, 2: Vault 101.\nint iPlace\nref rMark\nbegin function {iPlace}\n' + ''.join(
         f'\tlet rMark := GetFormFromMod "OpenNV.esp" "{MARKS + k & 0xFFFFFF:06X}"\n\tif iPlace == {k}\n\t\trMark.Enable\n\telse\n\t\trMark.Disable\n\tendif\n' for k in LOOKS) + 'end\n'
 
-def made():
+def made(paths=b''):
     """The records of doors, boxes, models, lamps and the zone; the door in the hall; and the room."""
     own = files(); doors = door(DOORS, 'FCOwnDoor', 'Your room', r'Dungeons\VaultRuined\Doors\VDoorSlidingRR01.NIF') + door(DOORS + 1, 'FCOwnDoorOut', 'The vault', r'Dungeons\Vault\Doors\VDoorSliding02.NIF')
     boxes = box(CHEST, 'FCOwnChest', 'Your footlocker', r'Clutter\Footlocker\Footlocker01.NIF', -12, -33, 0, 12, 33, 24) + box(LOCKER, 'FCOwnLocker', 'Your locker', r'Dungeons\Vault\Accessories\LockerVault01.NIF', -23, -20, 0, 23, 23, 144)
@@ -71,6 +71,6 @@ def made():
         size, tip, roll = (*more, *(1., 0, 0)[len(more):]); refs += b.ref(THINGS + k, own.get(base, base), (x, y, z), turn, extra=extra, scale=size, flags=flags, pitch=tip, roll=roll)
     light = bytes((62, 58, 54, 0)) + bytes(4) + bytes((38, 40, 42, 0)) + P('<2f2i3f', 200, 3600, 0, 0, 1., 3600, 1.)
     said = sub('EDID', 'FCOwnRoom') + sub('FULL', 'Your Room') + sub('DATA', b'\1') + sub('XCLL', light) + sub('XCIM', P('<I', 0x099DCF)) + sub('XEZN', P('<I', ZONE)) + sub('XCAS', P('<I', 0x1445CB)) + sub('XCMO', P('<I', 0x090907))
-    place = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, leads(ROOM_DOOR, DOORS + 1, (256, 0, 0, 90), HALL_DOOR, HALL_STAND) + b.ref(STAND, 0x34, ROOM_STAND[:3], ROOM_STAND[3], name='FCOwnRoomStand', persist=True) + marks) + group(CELL, 9, refs))
+    place = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, leads(ROOM_DOOR, DOORS + 1, (256, 0, 0, 90), HALL_DOOR, HALL_STAND) + b.ref(STAND, 0x34, ROOM_STAND[:3], ROOM_STAND[3], name='FCOwnRoomStand', persist=True) + marks) + group(CELL, 9, paths + refs))
     things = group('CONT', 0, boxes) + group('DOOR', 0, doors) + group('LIGH', 0, lamp) + group('STAT', 0, models) + group('ECZN', 0, zone)
     return things, leads(HALL_DOOR, DOORS, HALL, ROOM_DOOR, ROOM_STAND), place

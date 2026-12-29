@@ -41,7 +41,11 @@ def stage(root, target, hall, trial):
     mods = {'Wire': HERE / 'mod', 'OpenNV': hall}
     plugins = ['OpenNV.esp']
     if hasattr(trial, 'prepare'):
-        mods['Trial'] = trial.prepare(root)
+        prepared = trial.prepare(root)
+        if isinstance(prepared, dict):
+            mods.update(prepared)
+        else:
+            mods['Trial'] = prepared
         plugins.extend(trial.PLUGINS)
     start = f'{len(flat.MASTERS[target]):02X}000B00'
     return flat.organizer(target, mods, plugins, {}, {},
@@ -89,7 +93,7 @@ def worker(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('test', choices=['locker', 'origin', 'squad_wire'])
+    parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip'])
     parser.add_argument('--trials', type=Path, default=LOCAL.parent / 'mods/high-water/trials')
     parser.add_argument('--target', choices=['new-vegas', 'ttw'], default='new-vegas')
     parser.add_argument('--hall', type=Path, default=LOCAL / 'map-world/hall')

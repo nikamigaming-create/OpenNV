@@ -11,6 +11,8 @@ import begins
 import build as b
 sys.path.append(str(Path(__file__).with_name('stage')))
 import folk, gear, own as room_of_ones_own, places, road, stand, stop, supplies, twice
+import quarters
+import walk
 from wastes.crosscountry.records import group, rec, sub
 
 P, OWN, TILE = struct.pack, 1 << 24, 256
@@ -32,7 +34,7 @@ HALL = [(OUT, 0, -3, 90), (MID, 1, -3, 0), (WALL2, 2, -3, 270),
         (CORNER, -2, -4, 90), (WALL2, -1, -4, 180), (OUT, 0, -4, 180), (MID, 1, -4, 90), (WALL3, 2, -4, 270),
         (SIDE, -2, -5, 90), (MID, -1, -5, 0), (MID, 0, -5, 180), (MID, 1, -5, 0), (SIDE, 2, -5, 270),
         (SIDE, -2, -6, 90), (MID, -1, -6, 90), (MID, 0, -6, 0), (MID, 1, -6, 270), (SIDE, 2, -6, 270),
-        (CORNER, -2, -7, 0), (WALL, -1, -7, 0), (WALL3, 0, -7, 0), (WALL, 1, -7, 0), (CORNER, 2, -7, 270)]
+        (CORNER, -2, -7, 0), (WALL, -1, -7, 0), (WALL3, 0, -7, 0), (SIDE, 1, -7, 0), (CORNER, 2, -7, 270)]
 
 def side_doors():
     """The three rooms still to come: the kennel in the west, garage and workshop in the east. Behind the crew's door is the player's own room."""
@@ -129,13 +131,36 @@ def plugin(out, table, letters, land):
     cell = OWN | 0x800; number = cell & 0xffffff
     light = bytes((58, 56, 54, 0)) + bytes((0, 0, 0, 0)) + bytes((38, 40, 42, 0)) + P('<2f2i3f', 200, 3600, 0, 0, 1., 3600, 1.)
     said = sub('EDID', b.KEY) + sub('FULL', 'OpenNV') + sub('DATA', b'\1') + sub('XCLL', light) + sub('XCIM', P('<I', 0x099DCF)) + sub('XCAS', P('<I', 0x1445CB)) + sub('XCMO', P('<I', 0x090907))
-    doors, hatch, ladder = stop.way_down(); own_things, own_door, own_room = room_of_ones_own.made()
+    doors, hatch, ladder = stop.way_down()
+    crew_doors, mess, bunks, mess_index, bunk_index = quarters.made()
+    entry = room_of_ones_own.leads(quarters.TO_MESS, quarters.MESS_DOOR, quarters.HALL,
+                                   quarters.FROM_HALL, quarters.ENTRY)
+    bedroom = room_of_ones_own
+    bedroom_path, bedroom_index = quarters.floor(
+        quarters.OWN_MESH, bedroom.CELL, [(-2, 0, 4, 2), (-1, 2, 2, 5), (2, -4, 4, 0)],
+        [(bedroom.ROOM_DOOR, quarters.ENTRY)])
+    own_things, own_door, own_room = bedroom.made(bedroom_path)
+    # Around the table on three sides, clear of the desk and the stairwell.
+    hall_path, hall_index = quarters.floor(
+        quarters.HALL_MESH, cell, [(-11, -38, 10, -35), (-11, -35, -8, -24), (8, -35, 10, -24)],
+        [(bedroom.HALL_DOOR, bedroom.HALL_STAND), (stop.LADDER_HERE, (390, -1760, 4)),
+         (quarters.TO_MESS, quarters.LANDING)])
     more, bulbs, known, (people, talk, words, days), yard, bag = stop.made(out / 'meshes' / b.FOLDER, hatch); things, errand, waiting = gear.made(gear.LOOKS, bag)
     stand = b.ref(OWN | 0x801, 0x34, STAND, name=b.KEY + 'Stand', persist=True)
-    inside = rec('CELL', cell, said) + group(cell, 6, group(cell, 8, stand + waiting + ladder + own_door) + group(cell, 9, refs))
+    inside = rec('CELL', cell, said) + group(cell, 6, group(cell, 8, stand + waiting + ladder + own_door + entry) + group(cell, 9, hall_path + refs))
     ground, beam, outside = road.made(out / 'meshes' / b.FOLDER, out / 'nvse/user_defined_functions/FCVault'); stats += ground; lights += beam
     stats += more; lights += bulbs
-    data = things + own_things + group('ALCH', 0, supplies.slip()) + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group((road.CELL & 0xffffff) % 10, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group((stop.CELL & 0xffffff) % 10, 2, group((stop.CELL & 0xffffff) // 10 % 10, 3, yard)) + group(number % 10, 2, group(number // 10 % 10, 3, inside)) + group((room_of_ones_own.CELL & 0xffffff) % 10, 2, group((room_of_ones_own.CELL & 0xffffff) // 10 % 10, 3, own_room))) + group('NAVI', 0, known) + people + talk + days + b.first_quest(errand + words)
+    def cell_group(key, body):
+        return group(key % 10, 2, group(key // 10 % 10, 3, body))
+
+    interiors = cell_group(road.CELL & 0xffffff, outside)
+    interiors += cell_group(stop.CELL & 0xffffff, yard)
+    interiors += cell_group(number, inside)
+    interiors += cell_group(bedroom.CELL & 0xffffff, own_room)
+    interiors += cell_group(quarters.MESS & 0xffffff, mess)
+    interiors += cell_group(quarters.BUNKS & 0xffffff, bunks)
+    navigation = walk.index([known, hall_index, bedroom_index, mess_index, bunk_index])
+    data = things + crew_doors + own_things + group('ALCH', 0, supplies.slip()) + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, interiors) + group('NAVI', 0, navigation) + people + talk + days + b.first_quest(errand + words)
     data = ordered(data); count = sum(1 for _ in b.every(data))
     head = sub('HEDR', P('<fII', 1.34, count, 0x2000)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
     if doubled := twice.doubles(data): raise SystemExit(f'numbers used twice, of which the game keeps one: { {f"{n:08X}": r for n, r in doubled.items()} }')
@@ -152,7 +177,7 @@ if __name__ == '__main__':
     for kind in ('meshes', 'textures'): shutil.rmtree(out / kind, ignore_errors=True); (out / kind / b.FOLDER).mkdir(parents=True)
     for name in (*PARTS, 'Names', *(sign[0] for sign in SIGNS), 'Cab', 'CabWheel', 'RoadSign', 'StageTruck', 'StageRig', 'StageCanyon', 'StageVault'): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
     shutil.copytree(made / 'textures' / b.FOLDER, out / 'textures' / b.FOLDER, dirs_exist_ok=True)
-    for name in ('gr_FCVault', 'Enter', 'Hold', 'Gifts', 'Choose', 'ChooseBoth', 'Kit', 'Quest', 'Road', 'Driver', 'RideOut', 'RideBack', 'Travel'):                      # what a new game does first
+    for name in ('gr_FCVault', 'Enter', 'CrewRest', 'Hold', 'Gifts', 'Choose', 'ChooseBoth', 'Kit', 'Quest', 'Road', 'Driver', 'RideOut', 'RideBack', 'Travel'):
         place = 'nvse/plugins/scripts' if name == 'gr_FCVault' else 'nvse/user_defined_functions/FCVault'
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
     shutil.rmtree(out / 'sound', ignore_errors=True); shutil.copytree(Path(__file__).with_name('voices'), out / 'sound/voice' / b.PLUGIN, ignore=shutil.ignore_patterns('*.json'))

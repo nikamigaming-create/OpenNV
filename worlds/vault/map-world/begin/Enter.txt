@@ -18,6 +18,10 @@ begin function {}
 	let rKit := CompileScript "FCVault/Kit.txt"
 	let rVault := GetFormFromMod "OpenNV.esp" "000800"
 	if IsFormValid rHere
+		if eval (player.AuxVarGetRef "_FCCrewRest") && rHere != (GetFormFromMod "OpenNV.esp" "001401")
+			let rThing := CompileScript "FCVault/CrewRest.txt"
+			Call rThing player player
+		endif
 		; The start menu stays open over a new game until somebody closes it. Once only: later the same menu is the player's own pause.
 		if player.AuxiliaryVariableGetFloat "*FCVaultEntered" == 1
 			player.SetAngle X 8

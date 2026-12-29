@@ -26,3 +26,6 @@ let rPlace := GetFormFromMod "OpenNV.esp" "0009A4"
 SetEventHandler "OnActivate" rChoose "first"::rPlace
 let rPlace := GetFormFromMod "OpenNV.esp" "0009A5"
 SetEventHandler "OnActivate" rChoose "first"::rPlace
+let rChoose := CompileScript "FCVault/CrewRest.txt"
+let rPlace := GetFormFromMod "OpenNV.esp" "00140D"
+SetEventHandler "OnActivate" rChoose "first"::rPlace

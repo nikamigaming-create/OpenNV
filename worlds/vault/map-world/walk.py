@@ -92,5 +92,19 @@ def made(number, cell, points, faces, doors=()):
     lo, hi = points.min(0), points.max(0); grid = P('<I8fH', 1, *(hi - lo)[:2], *lo, *hi, len(faces)) + P(f'<{len(faces)}H', *range(len(faces)))
     said = sub('NVER', P('<I', 11)) + sub('DATA', P('<6I', cell, len(points), len(faces), 0, 0, len(gates))) + sub('NVVX', points.astype('<f4').tobytes()) + sub('NVTR', rows)
     if gates: said += sub('NVDP', b''.join(P('<IHH', door, k, 0) for door, k in gates))
-    known = sub('NVER', P('<I', 11)) + sub('NVMI', P('<IIIhh3fI', 0, number, cell, 0, 0, *points.mean(0), 0)) + sub('NVCI', P('<4I', number, 0, 0, len(gates)) + b''.join(P('<I', door) for door, _ in gates))
-    return rec('NAVM', number, said + sub('NVGD', grid)), rec('NAVI', 0x14B92, known)
+    known = sub('NVMI', P('<IIIhh3fI', 0, number, cell, 0, 0, *points.mean(0), 0)) + sub('NVCI', P('<4I', number, 0, 0, len(gates)) + b''.join(P('<I', door) for door, _ in gates))
+    return rec('NAVM', number, said + sub('NVGD', grid)), known
+
+
+def index(entries):
+    """One navigation index for every interior, with all mesh descriptions before connections."""
+    descriptions = []
+    connections = []
+    for entry in entries:
+        split = 6 + struct.unpack_from('<H', entry, 4)[0]
+        if entry[:4] != b'NVMI' or entry[split:split + 4] != b'NVCI':
+            raise ValueError('Incomplete navigation entry')
+        descriptions.append(entry[:split])
+        connections.append(entry[split:])
+    body = sub('NVER', P('<I', 11)) + b''.join(descriptions) + b''.join(connections)
+    return rec('NAVI', 0x14B92, body)
