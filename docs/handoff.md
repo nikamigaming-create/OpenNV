@@ -13,7 +13,8 @@ Details of each line of work lie in `local/handoff/`, one file each, on the owne
 ## How the work is run
 
 - **One branch.** Everything is on `codex/opennv-unified`; Filthy Casuals is on `ttwvr-1.3.1` in `D:/code/ttwvr-seated-controls`. While this handoff is in force, work goes on
-  `asterisk/next`, cut from that branch, in each of the two repositories. Helpers work in worktrees of their own and are merged into `asterisk/next`. **Nothing is pushed.** The next
+  `asterisk/next`, cut from that branch, in each of the two repositories, and the two folders themselves are switched to it. Wherever a note says to merge
+  `codex/opennv-unified`, take `asterisk/next`. Helpers work in worktrees of their own and are merged into `asterisk/next`. **Nothing is pushed.** The next
   coordinator reads the changes, runs the check and pushes.
 - **A step is done** when it was seen working in the running game, by ordinary play, and the log says how. A build that succeeds, a count of records or a fine picture prove nothing.
 - **Two lines for the PC.** Whatever opens New Vegas: `bash local/bench/lane.sh <place> <minutes> <command>`. Whatever else is heavy, such as Godot, exports and voices:
@@ -38,6 +39,20 @@ Details of each line of work lie in `local/handoff/`, one file each, on the owne
   call those ray traced, and never call a ray-traced film the flat game. What cannot run beside TTWVR yet gets no showcase film until it can: write that into the log.
 - **Code reads like a book.** Clear names, one statement to a line, no crammed lines, nothing built for later, no caches without a measurement. Every change has a check that fails without it.
 
+## Work folders that must stay
+
+These worktrees under `.claude/worktrees/` hold builds, models or a save that Git does not have. Work on those rows there: in the folder, `git switch -c asterisk/<row> asterisk/next`, and
+merge back into `asterisk/next`. Remove none of them, and do not start again somewhere else what already lies there.
+
+| Folder | Rows | Holds |
+| --- | --- | --- |
+| `bespoke-towns` | 1, 2, 3, 11 | The newest exports and builds of Fallout 1 and 2 in `local/worlds`, 732 models of Tactics |
+| `interesting-albattani-141faa` | 5, 13 | High Water's built mod, models and test scripts in `local/high-water` |
+| `amazing-wing-0e209f` | 6 | What the inspector's rays found, in `local/inspector` |
+| `fnv-goodsprings-to-primm-805b87` | 16 | The one save of New Vegas in OpenNV, in `tmp/play/newgame` |
+
+Everything else is done in `D:/code/OpenNV` itself.
+
 ## What to do, in this order
 
 Take the first that is not done. Where two do not touch the same files, two helpers may work side by side, never more than the PC's two lines can test.
@@ -56,7 +71,7 @@ Take the first that is not done. Where two do not touch the same files, two help
 | 9 | The fighting ring: real keys and gamepad, the door from the vault, the cheat menu | Bulk | A fight that began at the vault's door can be won and lost, and one gets back. A person tries the keys later | `ring.md` |
 | 10 | Astr0's Funhouse: first the room at the stop, then pieces, repairs, dark until the last machine runs | Bulk | The three machines that exist repaired one by one in one game; then light and visitors. Then the other machines | `long-haul.md` step 4, `pinball-arcade.md` |
 | 11 | Fallout 2: Arroyo, Klamath, then on as in 1 and 2 | Bulk | As above | `world-builder.md`, `classic-play.md` |
-| 12 | One package that installs like any mod, for New Vegas alone | Bulk | Installed with Mod Organizer into an empty profile, begun from New | `long-haul.md` |
+| 12 | One package that installs like any mod, for New Vegas alone | Bulk | Installed with Mod Organizer into an empty profile of a test copy, never in `D:/TTWVR`, begun from New | `long-haul.md` |
 | 13 | High Water: the opening played through | Taste | From the hurricane to the title without a stop | `high-water.md` |
 | 14 | Ten seconds of *House Rules*, then the first hour | Taste | Pictures and a film for the owner | `pool-scene.md`, `long-haul.md` |
 | 15 | The headset at 100 percent, through Tale of Two Wastelands | Bulk | Only after 1 to 12. Every feature proven in the simulated headset, then by a person | `filthy-casuals.md` |
@@ -69,13 +84,15 @@ Stuck for more than an hour on one thing, or refused twice: write down what was 
 ## What nobody may do
 
 - **Nothing taken from a game leaves the PC**, nor anything built out of one: models, textures, people, voices, maps, plugins, saves, films with the game's sound. Not to GitHub, not to
-  any service, not to an online tool. The owner's game folders are only read.
+  any service, not to an online tool. The owner's game folders are only read; the logs that our own test plugins write there are fine.
 - **Do not push, publish, release, upload, open or merge pull requests, or write to anybody.** Never push `refs/local-safety/*`.
-- **Do not delete for good** what you did not make yourself, and touch no saves, installed mods or Mod Organizer profiles other than `OpenNV`. Never `git reset --hard`,
+- **Do not delete for good** what you did not make yourself, and touch none of the owner's saves, installed mods or Mod Organizer
+  profiles, the one called `OpenNV` included. Test profiles are copies in a folder of your own. Never `git reset --hard`,
   `git clean`, a bare `git stash`, a forced checkout or a rewritten history.
 - **Do not download or install** anything, do not change settings of Windows, Defender or the headset, and do not touch
   `D:/TTWVR`, `D:/TTW` or any file of T4WVR, Kupo or Enclave Commander. `D:/code/ttwvr-seated-controls` is ours.
-- No code from OpenMW, no decompiler output, no private name, address or path of the owner in anything that is committed.
+- No code from OpenMW, no decompiler output, no private name, address or path of the owner in any file or message that is committed. Git's own author
+  setting stays as it is.
 - No Fallout 4, no Fallout 76. The names are "OpenNV by Filthy Casuals" and "The Long Haul". No real person's or other game's name for our people, and nobody recognizable.
 - Never weaken, skip or delete a check to make it pass. Never call something finished that was not seen.
 - Mods under `worlds/`, `mods/` and `local/` may place people and things by hand; OpenNV's runtime may not.

@@ -39,17 +39,17 @@ One line of work each, so that no two build the same thing.
 
 **Everybody cleans up.** Test pictures, clips, logs, builds and saves go as soon as they were looked at, after a failed run too.
 
-| Work | Stands | Next |
+| Work | Stands, evening of 28 December | Next |
 | --- | --- | --- |
-| The vault, the story map, the stop, the accidents on the way, the backpack | Vault, stop, the player's own room, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order | Ten seconds of *House Rules*, how the pool sharks begin, as the test of what our scenes can be; then the first hour, as in `worlds/docs/story.md` |
-| The fighting ring | The rules alone run, with two faults known | Two people on one line in the game, seen from the side |
-| Pinball and the arcade | Two tables play flat in New Vegas; six machines are designed | The two boxing robots, *Tin Tempers* below |
-| Filthy Casuals' own features, flat | Races hold in both games; friends and dogs ride along in Tale of Two Wastelands; bottles, recipes, Easy Pete's hire and the saloon pass there | The saloon and passengers in plain New Vegas, then the headset |
-| High Water | Fourteen hotels, a broken causeway and the swamp stand in the game, and a first film exists | Light, roofs, and a run past the place where the game once crashed |
-| The lands of Fallout and Fallout 2 in New Vegas: ground, houses, things, looks | Built from the player's own games; load, not walked whole | Vault 13, the way out and Shady Sands, then Arroyo and Klamath |
-| The people, talk, quests, scripts and fights of the same lands in New Vegas | In OpenNV most big scenes pass from prepared saves; in New Vegas not looked at | A list of what works in the running game and what does not, then the gaps |
-| Tactics in New Vegas | Laid out as one land for OpenNV only | The first mission, with the squad orders High Water already uses |
-| The inspector | Begins | Every square of our lands from above, below and four sides, and from a person's eyes all the way round, up and down. It never ends: faults go to the builder and are looked at again |
+| The vault, the story map, the stop, the accidents on the way, the backpack | Vault, stop, the player's own room, road, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order. Of *House Rules* the movements are staged, the game has not shown them | The ten seconds of *House Rules* in the game, then the first hour, as in `worlds/docs/story.md` |
+| The fighting ring | Four fighters, six endings, bets, announcer and voices run in the game. The last 32 lines and louder voices were not heard there yet. No person has played it | The last build in the game, then real keys and the door from the vault |
+| Pinball and the arcade | Two pinball tables and two boxing robots play flat; five more machines are designed | The Funhouse's room, then its broken machines |
+| Filthy Casuals' own features | Races, bottles, recipes, Easy Pete and passengers pass flat in both games. In the simulated headset most pass on an older package | One package from today's source, then its whole test sheet |
+| High Water | The opening played to its title before the last build, not since. Troopers can be taken over in a test. Orders still need Enclave Commander | Prove the last build, look at every square, then our own squad orders |
+| The lands of Fallout and Fallout 2 in New Vegas | Vault 13's floors, doors and ways out were seen; its lift asks nothing. Arroyo and Klamath are built, not seen | The walk to Shady Sands, then town by town |
+| The people, talk and quests of the same lands | Thirteen places load; in the few that were asked, people answer with the original's words. Quest lists and deaths are written, not seen | Everybody's words in the built land, then the quests |
+| Tactics in New Vegas | Its documents are read and its materials made. No ground yet | Brahmin Wood: ground, houses, people, mission |
+| The inspector | Its rays work and found faults at the stop, in the vault, the own room and Miami. Its pictures were never taken | The first pictures, then the faults |
 | Fallout 3 and New Vegas in OpenNV | Played on by ordinary input, not through yet | Rests at a clean end until step 3 |
 
 Whoever needs New Vegas waits in one line for it; everything else heavy has a line of its own.
@@ -1110,7 +1110,7 @@ Test pieces for these questions stay in the test world and never ship.
 | Squad orders | 228 of 234 done as told; the six misses stopped 3 to 6 units too far away |
 | Airboat | A script drives it from the open sea to the hotel. Not tried by hand, and not in VR |
 | Pelican | 20 of 20 crossings landed where they should |
-| Taking over a trooper | 20 trades of 20 right in place, face, clothes and gun, 19 of 20 in health, at 84 pictures a second. The Pip-Boy has to stay with the player, or the game closes. Not tried in a fight, with a key, or in VR |
+| Taking over a trooper | 20 trades of 20 right in place, face, clothes and gun, 19 of 20 in health, at 84 pictures a second. The Pip-Boy has to stay with the player, or the game closes. In a fight with gators 12 of 12. Not tried with a key or in VR |
 | The opening | A test script plays all seven beats to the title in 3 minutes 8 seconds; the squad kills the four gators |
 | Flamingo | Stands, walks and fights on its own legs in the game. Whether its feet slide is not judged from one metre yet |
 
