@@ -1,86 +1,131 @@
-// What stands over the fight: names, health, rounds, blows in one go, and what the vault's polite loudspeaker has to say.
+// The arbitration board over the fight and the loudspeaker under it: names, composure, points, blows in one go, the clock, and what the vault's polite
+// voice says, to be read.
 #pragma once
-#include "fight.hpp"
-#include "../map-world/stage/script.hpp"
-#include <map>
-#include <string>
+#include "machines.hpp"
+#include "words.hpp"
 
 namespace ring {
 class Board {
-    static constexpr float Bar = 460, HitsStay = 1.4f;
-    Script *has = nullptr, *add = nullptr, *show = nullptr, *health = nullptr, *speaker = nullptr, *sound = nullptr;
-    std::map<std::string, Script*> lines;               // the script that writes each line of text
-    struct Side { float shown = 100; float hitsLeft = 0; std::string hits; };
+    static constexpr float HitsStay = 1.4f, BoardIn = 14.2f, SpeakerIn = 5.7f, Away = 17, Moves = 9;
+    static constexpr float Names = -5.7f, NameHigh = 3, ClockHigh = 7.2f, Clock = -1.9f, SpeakHigh = 3.35f, Pace = 85, Reads = .026f;
+    static constexpr std::size_t Speaks = 44;
+    Models* models = nullptr;
+    Words* words = nullptr;
+    Machine board, speaker;
+    std::array<Line, 2> names;
+    Line clock, speech;
+    struct Side { float shown = 100, hitsLeft = 0; std::string hits; };
     std::array<Side, 2> sides;
-    float callLeft = 0;
-    int second = -1;
+    std::vector<std::string> sentences;                 // what is still to be said, line by line
+    float spoken = 0, typing = 0, boardUp = 1, speakerDown = 1, burns = 0;
+    int counted = -1;                                   // something else than the time, on the clock
+    bool ending = false;
 
-    void text(const char* where, const std::string& what) { script::number(lines[where], what.c_str()); }
+    void next() { speech.end(), speech.say(sentences.front(), {-54, -1.2f, -SpeakHigh / 2}, SpeakHigh), spoken = typing = 0; }
 
 public:
-    void call(const std::string& what, float time) { text("Call", what), callLeft = time; }
-    void says(const std::string& what) { text("Says", what), script::number(speaker, int(!what.empty())); }
-    void play(int number) { script::number(sound, number); }
-    void compile() {
-        has = script::scripts->expression("IsComponentLoaded \"HUDMainMenu/FCRing\"");
-        add = script::scripts->expression("InjectUIXML \"HUDMainMenu\" \"Data\\Menus\\prefabs\\FCRing\\hud.xml\"");
-        show = script::compile("board", "int iOn\nbegin function {iOn}\nSetUIFloat \"HUDMainMenu/FCRing/visible\" iOn\nend");
-        health = script::compile("health", "float fLeft\nfloat fRight\nfloat fFrom\nint iA0\nint iA1\nint iB0\nint iB1\nbegin function {fLeft, fRight, fFrom, iA0, iA1, iB0, iB1}\n"
-                                           "SetUIFloat \"HUDMainMenu/FCRing/AHealth/width\" fLeft\nSetUIFloat \"HUDMainMenu/FCRing/AHealth/x\" fFrom\nSetUIFloat \"HUDMainMenu/FCRing/BHealth/width\" fRight\n"
-                                           "SetUIFloat \"HUDMainMenu/FCRing/AWon0/visible\" iA0\nSetUIFloat \"HUDMainMenu/FCRing/AWon1/visible\" iA1\nSetUIFloat \"HUDMainMenu/FCRing/BWon0/visible\" iB0\nSetUIFloat \"HUDMainMenu/FCRing/BWon1/visible\" iB1\nend");
-        for (const char* const line : {"AName", "BName", "AHits", "BHits", "Time", "Call", "Says"})
-            lines[line] = script::compile(line, (std::string("string_var sWhat\nbegin function {sWhat}\nSetUIStringEx \"HUDMainMenu/FCRing/") + line + "/string\" \"%z\" sWhat\nend").c_str());
-        speaker = script::compile("speaker", "int iOn\nbegin function {iOn}\nSetUIFloat \"HUDMainMenu/FCRing/Speaker/visible\" iOn\nend");
-        sound = script::compile("sound", "int iNumber\nref rSound\nbegin function {iNumber}\nlet rSound := BuildRef 0 iNumber\nplayer.PlaySound rSound\nend");
+    // A sign with these words comes down for a moment.
+    void call(const std::string& what, float time) const { if (words && !what.empty()) words->show(*models, what, time); }
+    void count(int number) { counted = number; }
+    void says(const std::string& what) {
+        sentences.clear();
+        if (what.empty()) return;
+        sentences = broken(what, Speaks);
+        next();
     }
-    void begin(const Match& match) {
-        sides = {}, callLeft = 0, second = -1;
-        if (!script::number(has)) script::number(add);
-        text("AName", match.two[0].who.name), text("BName", match.two[1].who.name), text("AHits", ""), text("BHits", ""), text("Call", ""), says("");
-        script::number(show, 1);
+    void begin(Models& models_, Words& words_) {
+        models = &models_;
+        words = &words_;
+        sides = {};
+        counted = -1;
+        ending = false;
+        boardUp = speakerDown = 1;
+        board.hang(*models, "Board", BoardParts);
+        speaker.hang(*models, "Speaker", SpeakerParts);
     }
-    void end() { says(""), script::number(show, 0); }
+    void end() {
+        for (Line* const line : {&names[0], &names[1], &clock, &speech}) line->end();
+        sentences.clear();
+        board.drop();
+        speaker.drop();
+        words = nullptr;
+    }
 
     void hear(const Match& match, const Event& e) {
-        constexpr int Hail = 0x063996, Buzzer = 0x05A23A, Swing = 0x165BE4, Light = 0x07E617, Heavy = 0x151DDA, Blocked = 0x0250AA, Drops = 0x0250AB;
         const std::string& name = match.two[std::size_t(e.who)].who.name;
         switch (e.kind) {
-        case Event::Round: play(Hail), says(e.count == 1 ? "Conflict Resolution is in session. Please take your places." : "The committee has time for another round. Please take your places."), call("", 0); break;
-        case Event::Fight: play(Buzzer), says(""), call("RESOLVE IT", .9f); break;
-        case Event::Swing: play(Swing); break;
-        case Event::Hit: play(e.move->big ? Heavy : Light); break;
-        case Event::Guarded: play(Blocked); break;
-        case Event::Big: break;
-        case Event::Fall: play(Drops); break;
-        case Event::RoundWon: if (match.phase == Match::Phase::Won) says("The committee notes a point for " + name + "."), call("NOTED", 1.6f); break;
-        case Event::Even: says("The committee was looking at something else. Once more, please."), call("NOT NOTED", 1.6f); break;
-        case Event::Conclude: play(Hail), says("Kindly conclude the matter, " + name + "."), call("CONCLUDE IT", 2.2f); break;
-        case Event::Ending: says(""), call("", 0); break;
-        case Event::Over: break;
+        case Event::Round:
+            says("");
+            break;
+        case Event::Fight:
+            call("RESOLVE IT", 1.1f);
+            break;
+        case Event::RoundWon:
+            if (match.phase == Match::Phase::Won) {
+                says("A point for " + name + ".");
+                call("NOTED", 1.6f);
+            }
+            break;
+        case Event::Even:
+            says("Nobody was looking. Once more, please.");
+            call("NOT NOTED", 1.6f);
+            break;
+        case Event::Conclude:
+            says("Kindly conclude the matter, " + name + ".");
+            call("CONCLUDE IT", 2.2f);
+            break;
+        case Event::Ending:
+            says("");
+            ending = true;
+            break;
+        default: break;
         }
-        if (e.kind != Event::Hit) return;
+        if (e.kind != Event::Hit || e.count < 2) return;
         Side& side = sides[std::size_t(e.who)];
-        if (e.count > 1) side.hits = std::to_string(e.count) + " IN A ROW", side.hitsLeft = HitsStay, text(e.who ? "BHits" : "AHits", side.hits);
+        side.hits = std::to_string(e.count) + " IN A ROW";
+        side.hitsLeft = HitsStay;
     }
-    void pass(const Match& match, float passed) {
+    void pass(const Match& match, const Lens& lens, float passed) {
+        if (!board || !speaker) return;
+        burns += passed;
+        const auto drift = [&](float& where, bool away) { where += ((away ? 1.f : 0.f) - where) * (1 - std::exp(-passed * Moves)); };
+        drift(boardUp, ending && counted < 0);
+        drift(speakerDown, sentences.empty());
         for (std::size_t k = 0; k < 2; ++k) {
             Side& side = sides[k];
-            side.shown += (match.two[k].health - side.shown) * std::min(1.f, passed * 12);
-            if (side.hitsLeft > 0 && (side.hitsLeft -= passed) <= 0) text(k ? "BHits" : "AHits", "");
+            const Fighter& f = match.two[k];
+            const std::string letter(1, k ? 'B' : 'A');
+            side.shown += (f.health - side.shown) * std::min(1.f, passed * 9);
+            side.hitsLeft -= passed;
+            // The outermost valve that still burns trembles when it is one of the last, or about to go out.
+            const float lit = side.shown / 100 * Valves;
+            for (int valve = 0; valve < Valves; ++valve) {
+                const bool last = lit > float(valve) && lit <= float(valve + 1), weak = last && (lit < 4 || side.shown - f.health > 1);
+                board.light(letter + "Tube" + std::to_string(valve), lit > float(valve) + .02f && (!weak || std::sin(burns * 47) > -.3f));
+            }
+            for (int round = 0; round < 2; ++round) board.light(letter + "Won" + std::to_string(round), f.wins > round);
+            names[k].say(side.hitsLeft > 0 ? side.hits : f.who.name, {k ? 64.f : -64.f, -1.2f, Names}, NameHigh, k ? Line::Side::Right : Line::Side::Left);
+            names[k].type(*models, board, 2);
         }
-        if (callLeft > 0 && (callLeft -= passed) <= 0) text("Call", "");
-        // Both bars shrink towards the middle, where the clock is.
-        const float left = sides[0].shown / 100 * Bar, right = sides[1].shown / 100 * Bar, from = middle() - 60 - left;
-        const auto won = [&](std::size_t who, int round) { return int(match.two[who].wins >= round); };
-        script::number(health, script::bits(left), script::bits(right), script::bits(from), won(0, 1), won(0, 2), won(1, 1), won(1, 2));
-        const int now = int(std::ceil(std::max(0.f, match.left)));
-        if (now != second) second = now, text("Time", std::to_string(now));
+        clock.say(std::to_string(counted < 0 ? int(std::ceil(std::max(0.f, match.left))) : counted), {0, -2.4f, Clock}, ClockHigh, Line::Side::Middle);
+        clock.type(*models, board, 2);
+        speak(passed);
+        // Last, so that new letters are in their place at once.
+        board.atTheEdge(lens, BoardIn - 2 * Away * boardUp, true);
+        speaker.atTheEdge(lens, SpeakerIn - Away * speakerDown, false);
     }
 
 private:
-    static float middle() {
-        static Script* const width = script::scripts->expression("GetUIFloat \"HUDMainMenu/FCRing/width\"");
-        return float(script::number(width)) / 2;
+    void speak(float passed) {
+        if (sentences.empty()) return;
+        typing += passed * Pace;
+        const int letters = int(typing);
+        typing -= float(letters);
+        speech.type(*models, speaker, letters);
+        if (speech.whole() && (spoken += passed) > .4f + Reads * float(sentences.front().size()) && sentences.size() > 1) {
+            sentences.erase(sentences.begin());
+            next();
+        }
     }
 };
 }
