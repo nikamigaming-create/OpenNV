@@ -18,10 +18,11 @@ def build(land):
     return hashlib.sha256(land.plugin.read_bytes()).hexdigest()[:16]
 
 
-def survey(land, folder):
+def survey(land, folder, *, book=None, switches=None):
     """Reads the land, sends out all rays and writes ``plan.json``."""
-    book = scenes.Book(land.plugin, land.also)
-    scene = scenes.load(book, land.place, folder.parent, land.title)
+    if book is None:
+        book = scenes.Book(land.plugin, land.also)
+    scene = scenes.load(book, land.place, folder.parent, land.title, switches=switches)
     low, high = _part(scene, land)
     spots = judge.stand(scene, low[:2], high[:2], land.start)
     if not len(spots.places):
