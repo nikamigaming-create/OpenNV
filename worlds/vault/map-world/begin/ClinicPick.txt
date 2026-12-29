@@ -15,7 +15,9 @@ begin function {iButton}
     if player.AuxVarGetFlt "_FCTripPhase" != 8 || player.AuxVarGetFlt "_FCTripTo" != 1
         return
     endif
-    if iPage == 4 && iButton == 0 && (player.AuxVarGetFlt "_FCClinicStep" == 4 || player.AuxVarGetFlt "_FCClinicStep" == 5)
+    if iPage == 5 && player.AuxVarGetFlt "_FCClinicStep" == 7
+        player.AuxVarSetFlt "_FCClinicWord" (iButton + 1)
+    elseif iPage == 4 && iButton == 0 && (player.AuxVarGetFlt "_FCClinicStep" == 4 || player.AuxVarGetFlt "_FCClinicStep" == 5)
         player.AuxVarSetFlt "_FCClinicFile" 1
     elseif iPage == 1 && player.AuxVarGetFlt "_FCClinicStep" == 5
         player.AuxVarSetFlt "_FCClinicAsk" (iButton + 1)

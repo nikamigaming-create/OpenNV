@@ -1,0 +1,184 @@
+; A scripted recollection of the actual station. The departure handlers
+; stay locked and the driver cannot leave the stand. Only the lever can
+; commit an allocation. The clinic or cab is paused at the same question.
+int iStep
+int iDest
+int iAsk
+int iRefuse
+int iIndex
+int iOk
+ref rPick
+ref rCall
+ref rStart
+ref rCard
+ref rBag
+ref rVault
+ref rHere
+ref rCab
+ref rBed
+ref rReturn
+begin function {}
+    let iStep := player.AuxVarGetFlt "_FCRevision"
+    let iDest := player.AuxVarGetFlt "_FCTripTo"
+    if player.AuxVarGetFlt "_FCReviewedAt" || player.AuxVarGetFlt "_FCTripOrigin" || MenuMode
+        return
+    endif
+    if iDest == 1
+        if player.AuxVarGetFlt "_FCTripPhase" != 8 || player.AuxVarGetFlt "_FCClinicStep" != 3 || player.AuxVarGetFlt "_FCClinicMark" != 30
+            return
+        endif
+    elseif iDest != 2 || player.AuxVarGetFlt "_FCTripPhase" != 7 || player.AuxVarGetFlt "_FCEastRecord"
+        return
+    endif
+    let rPick := CompileScript "FCVault/RevisePick.txt"
+    let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+    let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+    let rHere := player.GetParentCell
+    let rVault := GetFormFromMod "OpenNV.esp" "000800"
+    let rStart := GetFormFromMod "OpenNV.esp" "000A62"
+    let rBed := GetFormFromMod "FalloutNV.esm" "103E6B"
+    let rCab := GetFormFromMod "OpenNV.esp" "000A01"
+    let rReturn := rBed
+    if iDest == 2
+        let rReturn := rCab
+    endif
+    if eval !rPick || !(IsReference rStart) || !(IsReference rReturn) || !(IsFormValid rCard) || !(IsFormValid rVault)
+        player.AuxVarSetFlt "_FCTripPhase" (0 - 8)
+        MessageEx "RobCo cannot verify the record. License unchanged."
+        return
+    endif
+    if iStep < 3
+        if eval iStep < 2 && (rReturn.GetParentCell) != rHere
+            return
+        endif
+        if iStep == 2 && rHere != rVault
+            return
+        endif
+        if iStep == 0 && (player.AuxVarGetFlt "*FCLMode" || player.AuxVarGetFlt "_FCReaderDone" != 1)
+            return
+        endif
+        if player.AuxVarGetFlt "*FCLInspect" || player.AuxVarGetFlt "*FCLNative" || player.AuxVarGetFlt "*FCLSigning"
+            return
+        endif
+        ; Custody can change while a prompt is open. Never trap the player
+        ; in a prompt they cannot accept, and never repair inventory here.
+        if player.AuxVarGetFlt "_FCReaderDone" != 1 || player.AuxVarGetFlt "_FCLIssued" != 1 || player.GetItemCount rCard != 1 || player.AuxVarGetFlt "_FCLTray"
+            let iRefuse := 1
+        elseif eval !(IsReference rBag) || rBag.GetItemCount rCard
+            let iRefuse := 1
+        elseif player.AuxVarSize "_FCLPhotoData" < 1 || player.AuxVarSize "_FCLScores" != 7 || player.GetRace != player.AuxVarGetRef "_FCLRace"
+            let iRefuse := 1
+        elseif iStep == 2 && player.AuxVarGetFlt "*FCLReassign" && player.AuxVarGetFlt "*FCLMode" != 3
+            let iRefuse := 1
+        endif
+        if iRefuse
+            MessageEx "One matching signed license required. No correction made."
+            player.AuxVarSetFlt "_FCLResult" 2
+            player.AuxVarErase "*FCRevisePage"
+            if iStep < 2
+                player.AuxVarSetFlt "_FCReviewedAt" iDest
+                player.AuxVarErase "_FCRevision"
+                return
+            endif
+            let iStep := 3
+        endif
+    endif
+    if iStep == 0
+        player.AuxVarSetFlt "*FCRevisePage" 1
+        MessageBoxExAlt rPick "ROBCO   /   DRIVER RECORD%rSame name, same photograph. Change your S.P.E.C.I.A.L. scores for this trip?|Keep my build|Go back to the license machine"
+        return
+    endif
+    if iStep == 1
+        player.AuxVarSetFlt "_FCRevision" 2
+        DisablePlayerControls 1 1 1 0 0 0 1
+        if iDest == 1
+            player.RemoveScriptPackage
+        endif
+        player.MoveTo rStart
+        return
+    endif
+    if iStep == 2 && rHere == rVault
+        if player.AuxVarGetFlt "*FCLReassign" == 0
+            player.SetAngle Z 0
+            player.SetAngle X 15
+            EnablePlayerControls 0 0 0 1 1 1 0
+            let rCall := CompileScript "FCVault/License.txt"
+            if eval rCall
+                let iOk := Call rCall 3
+            endif
+            if iOk
+                let iIndex := 0
+                while iIndex < 7
+                    if eval (player.AuxVarGetFlt "_FCLScores" iIndex) != (player.AuxVarGetFlt "*FCLBefore" iIndex)
+                        let iOk := 0
+                    endif
+                    let iIndex += 1
+                loop
+            endif
+            player.AuxVarErase "*FCLNext"
+            player.AuxVarErase "*FCLConfirm"
+            player.AuxVarErase "*FCLBusy"
+            player.AuxVarErase "*FCLSigning"
+            player.AuxVarErase "*FCLNative"
+            if iOk == 0
+                player.AuxVarSetFlt "_FCLResult" 2
+                player.AuxVarSetFlt "_FCRevision" 3
+                MessageEx "The record has changed. No correction made."
+                return
+            endif
+            player.AuxVarSetFlt "*FCLReassign" 1
+            player.AuxVarSetFlt "*FCLRedraw" 1
+            MessageEx "RESET gives five points back. Touch the cabinet to cancel."
+            return
+        endif
+        let iAsk := player.AuxVarGetFlt "*FCLConfirm"
+        if player.AuxVarGetFlt "*FCLHeld" || iAsk == 0
+            return
+        endif
+        if iAsk == 1
+            player.AuxVarSetFlt "*FCRevisePage" 2
+            MessageBoxExAlt rPick "ROBCO   /   SIGN CORRECTION%rOnly your seven scores will change.|Sign the new scores|Keep adjusting|Discard changes"
+        elseif iAsk == 2
+            player.AuxVarSetFlt "*FCRevisePage" 3
+            MessageBoxExAlt rPick "Return with the original scores?|Keep adjusting|Discard changes"
+        endif
+        return
+    endif
+    if iStep == 3
+        player.AuxVarErase "*FCRevisePage"
+        player.AuxVarErase "*FCLBusy"
+        player.AuxVarErase "*FCLKey"
+        player.AuxVarErase "*FCLWait"
+        player.AuxVarErase "*FCLReassign"
+        player.AuxVarErase "*FCLConfirm"
+        player.AuxVarErase "*FCLMode"
+        player.AuxVarErase "*FCLBefore"
+        player.AuxVarErase "*FCLDraft"
+        player.AuxVarErase "*FCLLive"
+        player.AuxVarErase "*FCLPoints"
+        player.AuxVarErase "*FCLTested"
+        player.AuxVarErase "*FCLError"
+        player.AuxVarErase "*FCLNext"
+        player.AuxVarSetFlt "_FCRevision" 4
+        if iDest == 1
+            DisablePlayerControls 1 1 1 1 0 0 1
+        else
+            DisablePlayerControls 1 1 1 0 0 1 1
+        endif
+        player.MoveTo rReturn
+        return
+    endif
+    if eval iStep == 4 && (rReturn.GetParentCell) == rHere
+        if iDest == 1
+            player.SetAngle Z 180
+            player.SetAngle X 0
+            let rCall := GetFormFromMod "FalloutNV.esm" "1055C3"
+            player.AddScriptPackage rCall
+        else
+            player.SetAngle Z 0
+            player.SetAngle X 0
+        endif
+        player.AuxVarSetFlt "_FCReviewedAt" iDest
+        player.AuxVarErase "_FCRevision"
+    endif
+end

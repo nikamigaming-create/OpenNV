@@ -1,0 +1,115 @@
+; Only an open request from the current arrival can sign a correction.
+float iButton
+int iPage
+int iResult
+int iDest
+int iIndex
+int iMatch
+ref rSign
+ref rCard
+ref rBag
+ref rPlace
+string_var sSigned
+string_var sLive
+begin function {iButton}
+    let iPage := player.AuxVarGetFlt "*FCRevisePage"
+    let iDest := player.AuxVarGetFlt "_FCTripTo"
+    if iPage < 1 || iPage > 3
+        return
+    endif
+    player.AuxVarErase "*FCRevisePage"
+    if iButton != 0 && iButton != 1 && (iButton != 2 || iPage != 2)
+        return
+    endif
+    if player.AuxVarGetFlt "_FCTripOrigin" || player.AuxVarGetFlt "_FCReviewedAt"
+        return
+    endif
+    if iDest == 1
+        if player.AuxVarGetFlt "_FCTripPhase" != 8 || player.AuxVarGetFlt "_FCClinicStep" != 3 || player.AuxVarGetFlt "_FCClinicMark" != 30
+            return
+        endif
+    elseif iDest != 2 || player.AuxVarGetFlt "_FCTripPhase" != 7 || player.AuxVarGetFlt "_FCEastRecord"
+        return
+    endif
+    if player.AuxVarGetFlt "_FCReaderDone" != 1 || player.AuxVarGetFlt "*FCLInspect" || player.AuxVarGetFlt "*FCLNative" || player.AuxVarGetFlt "*FCLSigning"
+        return
+    endif
+    let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+    let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+    ; Revise owns the refusal and the return trip on the next gameplay tick.
+    if eval !(IsFormValid rCard) || !(IsReference rBag) || player.AuxVarGetFlt "_FCLIssued" != 1 || player.AuxVarGetFlt "_FCLTray"
+        return
+    endif
+    if player.GetItemCount rCard != 1 || rBag.GetItemCount rCard || player.AuxVarSize "_FCLPhotoData" < 1
+        return
+    endif
+    if player.AuxVarSize "_FCLScores" != 7 || player.GetRace != player.AuxVarGetRef "_FCLRace"
+        return
+    endif
+    if iPage == 1
+        if player.AuxVarGetFlt "_FCRevision" || player.AuxVarGetFlt "*FCLMode"
+            return
+        endif
+        if iDest == 1
+            let rPlace := GetFormFromMod "FalloutNV.esm" "103E6B"
+        else
+            let rPlace := GetFormFromMod "OpenNV.esp" "000A01"
+        endif
+        if eval !(IsReference rPlace) || (player.GetParentCell) != (rPlace.GetParentCell)
+            return
+        endif
+        if iButton == 0
+            player.AuxVarSetFlt "_FCReviewedAt" iDest
+        elseif iButton == 1
+            player.AuxVarSetFlt "_FCRevision" 1
+        endif
+        return
+    endif
+    if player.AuxVarGetFlt "_FCRevision" != 2 || player.AuxVarGetFlt "*FCLMode" != 3 || player.AuxVarGetFlt "*FCLReassign" != 1
+        return
+    endif
+    if eval (player.GetParentCell) != (GetFormFromMod "OpenNV.esp" "000800") || player.AuxVarGetFlt "*FCLBusy" || player.AuxVarGetFlt "*FCLHeld"
+        return
+    endif
+    if player.AuxVarGetFlt "*FCLConfirm" != (iPage - 1)
+        return
+    endif
+    if iPage == 2 && iButton == 0
+        ; LicenseSign checks the live actor. Check the signed record as well.
+        let sSigned := player.AuxVarGetStr "_FCLName"
+        let sLive := player.GetName
+        let iMatch := sSigned == sLive
+        sv_Destruct sSigned
+        sv_Destruct sLive
+        let iIndex := 0
+        while iIndex < 7
+            if eval (player.AuxVarGetFlt "_FCLScores" iIndex) != (player.AuxVarGetFlt "*FCLBefore" iIndex)
+                let iMatch := 0
+            endif
+            let iIndex += 1
+        loop
+        if iMatch == 0
+            MessageEx "The signed record has changed. No correction made."
+            player.AuxVarErase "*FCLConfirm"
+            player.AuxVarSetFlt "_FCLResult" 2
+            player.AuxVarSetFlt "_FCRevision" 3
+            return
+        endif
+        let rSign := CompileScript "FCVault/LicenseSign.txt"
+        if eval rSign
+            let iResult := Call rSign
+        endif
+        if iResult != 1 && iResult != 3
+            MessageEx "Record unchanged. Check the seven scores."
+            let iResult := 0
+        endif
+    elseif (iPage == 2 && iButton == 2) || (iPage == 3 && iButton == 1)
+        let iResult := 2
+    endif
+    player.AuxVarErase "*FCLConfirm"
+    player.AuxVarSetFlt "*FCLRedraw" 1
+    if iResult
+        player.AuxVarSetFlt "_FCLResult" iResult
+        player.AuxVarSetFlt "_FCRevision" 3
+    endif
+end

@@ -12,7 +12,7 @@ WISHES = desk.WISHES
 from pathlib import Path
 
 BEGIN = Path(__file__).resolve().parents[1] / 'map-world/begin'
-PROBES = tuple('Enter Choose ChooseBoth Kit Driver LicenseShow LicensePick Dispatch DeskVoice TripScene TripSound TripDrive TripTick TripMap TripPick TripPages DriverQuests ArrivalWest ArrivalEast Recover TruckBody TruckInspect TruckPick Family Hazard Crossing Cast Ambush TruckReturn Road Clinic ClinicPick ClinicPaper ClinicEnvelope ClinicChart CapitalChart CourierCopy LicensePaint DialPaint DialStep LicenseDesk LicenseMachine LicenseScreen'.split())
+PROBES = tuple('Enter Choose ChooseBoth Kit Driver LicenseShow LicensePick Dispatch DeskVoice TripScene TripSound TripDrive TripTick TripMap TripPick TripPages DriverQuests ArrivalWest ArrivalEast Recover TruckBody TruckInspect TruckPick Family Hazard Crossing Cast Ambush TruckReturn Road Clinic ClinicStage FirstLight Revise RevisePick ClinicPick ClinicPaper ClinicEnvelope ClinicChart CapitalChart CourierCopy LicensePaint DialPaint DialStep LicenseDesk LicenseMachine LicenseScreen'.split())
 
 
 def prepare(root):

@@ -115,7 +115,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip',
                                         'station', 'arcade_trip', 'license_wire', 'machine_wire', 'rt_trial',
-                                        'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire', 'clinic_wire', 'use_wire'])
+                                        'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire', 'clinic_wire', 'discharge_wire', 'bedside_wire', 'use_wire'])
     parser.add_argument('--trials', type=Path, default=LOCAL.parent / 'mods/high-water/trials')
     parser.add_argument('--target', choices=['new-vegas', 'ttw'], default='new-vegas')
     parser.add_argument('--hall', type=Path, default=LOCAL / 'map-world/hall')

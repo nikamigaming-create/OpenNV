@@ -10,6 +10,11 @@ begin function {}
 		let rRoad := CompileScript "FCVault/RoadList.txt"
 		player.AuxVarSetFlt "*FCRoadCount" (Call rRoad)
 	endif
+    if player.AuxVarGetFlt "*FCFirst" || player.AuxVarGetFlt "_FCFirstCab"
+        let rRoad := CompileScript "FCVault/FirstLight.txt"
+        Call rRoad 0
+        return
+    endif
 	let fPush := GetLeftStickY
 	if (abs fPush) < 0.15
 		let fPush := (IsControlPressed 0) - (IsControlPressed 1)

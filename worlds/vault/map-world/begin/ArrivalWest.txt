@@ -7,7 +7,9 @@ int iStep
 int iWait
 int iMatch
 int iStage
-float fTurn
+ref rRise
+ref rStrain
+int iBedside
 string_var sSigned
 string_var sLive
 ref rHere
@@ -31,7 +33,7 @@ begin function {iAction}
         SetFunctionValue 1
         return
     endif
-    if iStep < 0 || iStep > 6 || iStep == 5 || (iAction == 0 && iStep)
+    if iStep < 0 || iStep > 6 || (iAction == 0 && iStep)
         return
     endif
 
@@ -134,6 +136,35 @@ begin function {iAction}
     endif
 
     let iStage := GetStage rClinic
+    let iBedside := player.AuxVarGetFlt "_FCClinicMark" == 98
+    if iStep == 5
+        ; Let the native standing motion finish. The transition topic ends
+        ; by directing the doctor to the door and starting his exit package.
+        if iBedside == 0 || rHere != rHouse || player.AuxVarGetFlt "_FCDPacked" != 1
+            return
+        endif
+        if iStage != 105 && iStage != 110 && iStage != 115
+            return
+        endif
+        let iWait := player.AuxVarGetFlt "*FCWestWait"
+        if iWait >= 240
+            return
+        endif
+        if iWait < 18 || iStage == 105
+            player.AuxVarSetFlt "*FCWestWait" (iWait + 1)
+            SetFunctionValue 0
+            return
+        endif
+        if iStage != 110 && iStage != 115
+            return
+        endif
+        player.RemoveScriptPackage
+        AutoDisplayObjectives 1
+        player.AuxVarSetFlt "_FCWestArrival" 6
+        player.AuxVarErase "*FCWestWait"
+        SetFunctionValue 0
+        return
+    endif
     if iStep == 6
         ; The player may have already walked over the trigger while loading.
         ; Only the game's own farewell is allowed to proceed beyond 110.
@@ -147,9 +178,7 @@ begin function {iAction}
             if GetPlayerControlsDisabled 0 0 0 1 0 0 0
                 return
             endif
-            let fTurn := player.GetAngle Z + player.GetHeadingAngle rBag
-            player.SetAngle Z fTurn
-            player.SetAngle X 35
+            ; The player chooses where to look and when to follow.
         endif
         player.AuxVarErase "*FCWestWait"
         player.AuxVarSetFlt "_FCWestArrival" 7
@@ -162,7 +191,17 @@ begin function {iAction}
     if GetQuestRunning rIntro || GetStage rIntro || GetStageDone rIntro 0
         return
     endif
-    if iStage || GetStageDone rClinic 0 || GetQuestCompleted rClinic
+    if GetQuestCompleted rClinic
+        return
+    endif
+    if iBedside
+        if iAction != 1 || iStage != 98 || rHere != rHouse || GetQuestRunning rClinic == 0
+            return
+        endif
+        if player.AuxVarGetFlt "_FCClinicWord" == 0 || GetVariable "bBeganTest" rClinic == 0
+            return
+        endif
+    elseif iStage || GetStageDone rClinic 0
         return
     endif
     ; The old kit flags are temporary and can be absent after a road save.
@@ -206,6 +245,19 @@ begin function {iAction}
     player.AuxVarSetFlt "_FCWestArrival" 5
     Call rKit 1
     if player.AuxVarGetFlt "*FCKitPlace" != 1 || player.AuxVarGetFlt "*FCKit" != 2
+        return
+    endif
+    if iBedside
+        let rRise := GetFormFromMod "FalloutNV.esm" "1055C4"
+        let rStrain := GetFormFromMod "FalloutNV.esm" "16A8A3"
+        if IsFormValid rRise == 0 || IsFormValid rStrain == 0
+            return
+        endif
+        player.AuxVarErase "*FCWestWait"
+        player.AddScriptPackage rRise
+        ApplyImageSpaceModifier rStrain
+        SetStage rClinic 105
+        SetFunctionValue 0
         return
     endif
     if GetQuestRunning rClinic == 0

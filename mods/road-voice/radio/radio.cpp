@@ -22,7 +22,7 @@ using namespace dispatch;
 Scripts* scripts = nullptr;
 Script *world, *say, *fx, *loop, *pitch, *voice, *clear;
 Script *masterVolume, *voiceVolume, *effectsVolume;
-Script *scoreCue, *scoreVoice, *scoreLevel, *dialogue;
+Script *scoreCue, *scoreVoice, *scoreLevel, *dialogue, *titleMenu, *titleCue;
 std::string directory, gameSpeech;
 bool ready = false, reset = false, loopRequested = false;
 bool privateRun = false, muted = false;
@@ -274,6 +274,8 @@ void bindScore() {
                                   "SetFunctionValue 0.35\nelse\n"
                                   "SetFunctionValue (player.AuxVarGetFlt \"*FCScoreLevel\")\nendif\nend");
     dialogue = scripts->expression("MenuMode 1009");
+    titleMenu = scripts->expression("MenuMode 1013");
+    titleCue = consume("*FCTitleCue");
 }
 
 void init() {
@@ -303,9 +305,18 @@ float level(Script* setting, double fallback) {
     return float(master * std::clamp(number(setting, fallback), 0., 1.));
 }
 
+// Only an explicit request in a private, audible worker can play the
+// original closing motif over New. Never consume a pending road request
+// in menus. The game's New/Load notifications stop the title immediately.
+double scoreRequest(bool inWorld) {
+    if (inWorld) return number(scoreCue);
+    if (!privateRun || muted || number(titleMenu) != 1.) return 0.;
+    return number(titleCue) == 1. ? 5. : 0.;
+}
+
 void scoreTick(bool inWorld) {
     if (!scoreCue || !scoreVoice || !scoreLevel || !dialogue) return;
-    const double request = inWorld ? number(scoreCue) : 0;
+    const double request = scoreRequest(inWorld);
     if (!request && !music.track.active()) return;
     const float gain = level(scoreLevel, 0.);
     const bool speaking = radio.source || number(dialogue) != 0;

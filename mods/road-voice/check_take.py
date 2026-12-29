@@ -14,6 +14,8 @@ import numpy as np
 
 RATE = 48000
 MAX_SECONDS = 30
+# Uninterrupted conversations in a worker can exceed the pilot window.
+SCENE_SECONDS = 60
 PACKET = struct.Struct("<QII")
 CUES = ("WrenDispatch", "WrenPocket", "WrenLate")
 
@@ -46,7 +48,8 @@ def check_lighting(settings, log):
     require(ready or legacy or paired, "No renderer readiness evidence")
 
 
-def check_frames(meta, ready, pid):
+def check_frames(meta, ready, pid, *, scene=False):
+    limit = SCENE_SECONDS if scene else MAX_SECONDS
     require(pid > 0 and meta["pid"] == ready["pid"] == pid, "Wrong session")
     require(meta["source"] == "private simulator final composited stereo"
             and meta["transportVersion"] == 2 and meta["eye"] == "right", "Wrong image source")
@@ -55,7 +58,7 @@ def check_frames(meta, ready, pid):
     fps = meta["fps"]
     frames = meta["frames"]
     require(meta["ffmpegExit"] == 0 and fps in (24, 30, 60)
-            and fps <= len(frames) <= MAX_SECONDS * fps
+            and fps <= len(frames) <= limit * fps
             and meta["encodedFrames"] == len(frames), "Incomplete or oversized take")
     require(0 < meta["width"] <= 4096 and 0 < meta["height"] <= 4096, "Invalid picture size")
     frequency = frames[0]["qpcFrequency"]
@@ -88,9 +91,10 @@ def check_frames(meta, ready, pid):
     return first, round(len(frames) * RATE / fps)
 
 
-def read_packets(stream, start, length):
+def read_packets(stream, start, length, *, scene=False):
     """Decode the process-only float loopback with its own 100 ns packet timestamps."""
-    require(0 < length <= MAX_SECONDS * RATE, "Audio duration outside bounds")
+    limit = SCENE_SECONDS if scene else MAX_SECONDS
+    require(0 < length <= limit * RATE, "Audio duration outside bounds")
     result = np.zeros((length, 2), np.float32)
     covered = np.zeros(length, bool)
     previous = None

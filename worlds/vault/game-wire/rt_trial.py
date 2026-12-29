@@ -20,9 +20,12 @@ TRACING = os.environ.get('FC_RAY', 'on') == 'on'
 ENV = {}
 PHASE = os.environ.get('FC_RT_PHASE', 'probe')
 ROAD = PHASE in ('voyage', 'incident', 'clinic')
-COLD = ROAD or PHASE in ('clinic_sound', 'reel', 'cold', 'lighting', 'coldstart', 'sound', 'sequence', 'measure', 'detail', 'slow')
-STUDIO = COLD or PHASE in ('photo', 'start')
-RECORD = ROAD or PHASE in ('clinic_sound', 'sound', 'sequence', 'reel')
+IGNITION = PHASE == 'ignition'
+DISCHARGE = PHASE == 'discharge'
+WAKE = PHASE == 'wake'
+COLD = ROAD or WAKE or DISCHARGE or PHASE in ('clinic_sound', 'reel', 'cold', 'lighting', 'coldstart', 'sound', 'sequence', 'measure', 'detail', 'slow')
+STUDIO = COLD or IGNITION or PHASE in ('photo', 'start')
+RECORD = IGNITION or ROAD or WAKE or DISCHARGE or PHASE in ('clinic_sound', 'sound', 'sequence', 'reel')
 if RECORD:
     WISHES = (*renderer.WISHES, ('fDefaultMasterVolume', .35),
               ('fDefaultEffectsVolume', .25), ('fDefaultVoiceVolume', .92))
@@ -31,7 +34,7 @@ if RECORD:
 def prepare(root):
     mods, environment = renderer.prepare(root, tracing=TRACING)
     ENV.update(environment)
-    if PHASE in ('sequence', 'clinic_sound') or ROAD:
+    if IGNITION or PHASE in ('sequence', 'clinic_sound') or ROAD or WAKE or DISCHARGE:
         path = root / 'renderer' / renderer.INI
         config = path.read_bytes()
         if config.count(b'Resolution=100%') != 1:
@@ -75,6 +78,9 @@ def prepare(root):
         shutil.copyfile(source, target)
         mods['Private portrait'] = root / 'portrait'
         ENV['FC_STUDIO_PORTRAIT'] = '1'
+    if WAKE:
+        import bedside_wire
+        mods['Local arrival observation'] = bedside_wire.prepare(root)['Local arrival observation']
     if RECORD:
         from dispatch_stage import stage
         mods['Dispatch'] = stage(root / 'dispatch')
@@ -84,10 +90,10 @@ def prepare(root):
 
 
 def before_launch(profile):
-    if PHASE == 'clinic_sound':
+    if PHASE == 'clinic_sound' or DISCHARGE:
         import recovery_wire
         recovery_wire.seed(profile)
-    elif ROAD:
+    elif ROAD or WAKE:
         from trip_wire import seed_issued
         seed_issued(profile)
     elif COLD:
@@ -143,10 +149,13 @@ def run(profile):
         if re.search(r'(?im)^(?:bMusicEnabled|fDefaultMusicVolume|fMainMenuMusicVolume|fDefaultRadioVolume)\s*=\s*(?!0(?:\.0+)?\s*$)\S', path.read_text(encoding='cp1252')):
             raise RuntimeError('Music must be disabled for this test')
     print('Early simulator', snapshot(root), flush=True)
-    if PHASE == 'clinic_sound':
+    if IGNITION:
+        import ignition_wire
+        ignition_wire.begin(profile)
+    elif PHASE == 'clinic_sound' or DISCHARGE:
         from recovery_wire import load
         load(profile)
-    elif ROAD:
+    elif ROAD or WAKE:
         from trip_wire import load
         load(profile)
     elif COLD:
@@ -212,9 +221,17 @@ def run(profile):
     if PHASE in ('start', 'photo', 'coldstart'):
         from studio_walk import run
         run(profile)
+    if IGNITION:
+        ignition_wire.controls(profile)
     if PHASE == 'clinic_sound':
         from clinic_wire import listen
         listen()
+    if WAKE:
+        from bedside_wire import shoot
+        shoot()
+    if DISCHARGE:
+        from discharge_wire import observe
+        observe(profile)
     if ROAD:
         from studio_road import shoot
         shoot(profile, PHASE)

@@ -53,9 +53,9 @@ def validate(clip, pid, ready, names):
     folder = wire.WIRE.parent / 'dispatch' / SOUND
     cues = {name: reference(folder, name) for name in names}
     with clip.with_suffix('.packets').open('rb') as raw:
-        game = verify.read_packets(raw, start, length)
+        game = verify.read_packets(raw, start, length, scene=True)
     print('Game clock', clip.stem, verify.find_cues(game, cues), flush=True)
-    verify.check_frames(meta, ready, pid)
+    verify.check_frames(meta, ready, pid, scene=True)
     import private_renderer as renderer
     runtime = wire.WIRE.parent
     verify.check_lighting((runtime / 'renderer' / renderer.INI).read_text(encoding='cp1252'),
@@ -74,7 +74,7 @@ def record(name, seconds, *cues, keep=False):
     worker = wire.WIRE.parent
     if (worker.parent != BUILD.parent or not worker.name.startswith('private-wire-')
             or worker != worker.resolve() or not name.isidentifier() or not TRACING or not RECORD
-            or not 1 <= seconds <= verify.MAX_SECONDS):
+            or not 1 <= seconds <= verify.SCENE_SECONDS):
         raise ValueError('Expected a bounded private RT worker')
     output = worker / 'take' / name
     output.mkdir(parents=True)

@@ -44,6 +44,13 @@ begin function {}
 				CloseActiveMenu
 			endif
 		endif
+        if rHere == rVault && player.AuxVarGetFlt "*FCFirstStand" && MenuMode == 0
+            player.SetAngle Z 0
+            player.SetAngle X 15
+            EnablePlayerControls 1 0 0 1 1 1 1
+            player.AuxVarErase "*FCFirstStand"
+            player.AuxVarSetFlt "*FCScoreCue" 2
+        endif
         if player.AuxVarGetFlt "_FCTripPhase" > 0
             let rThing := CompileScript "FCVault/TripTick.txt"
             Call rThing
@@ -227,6 +234,13 @@ begin function {}
 		let rThing := GetFormFromMod "FalloutNV.esm" "025B83"
 		player.RemoveItem rThing 1 1
 		DisablePlayerControls 0 1 1 0 0 0 0
-		player.MoveTo rStand
+        let rThing := CompileScript "FCVault/FirstLight.txt"
+        if eval rThing
+            if eval Call rThing 1
+                DisablePlayerControls 1 1 1 0 0 0 1
+                return
+            endif
+        endif
+        player.MoveTo rStand
 	endif
 end

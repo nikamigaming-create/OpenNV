@@ -145,7 +145,7 @@ bool __cdecl fakeCall(Script* fn, Form*, Form*, Element* out, uint8_t count, ...
         assert(count == 0);
         out->type = 1;
         out->value.number = fn->value;
-        if (fn == scoreCue) fn->value = 0;
+        if (fn == scoreCue || fn == titleCue) fn->value = 0;
     }
     return true;
 }
@@ -169,6 +169,21 @@ void bridge() {
     assert(level(scoreLevel, 0.) == 0);
     scoreLevel->value = 3;
     assert(level(scoreLevel, 0.) == .5f);
+    titleMenu->value = 1;
+    titleCue->value = 1;
+    assert(scoreRequest(false) == 0 && titleCue->value == 1);
+    privateRun = true;
+    muted = true;
+    assert(scoreRequest(false) == 0 && titleCue->value == 1);
+    muted = false;
+    titleMenu->value = 0;
+    assert(scoreRequest(false) == 0 && titleCue->value == 1);
+    titleMenu->value = 1;
+    assert(scoreRequest(true) == 0 && titleCue->value == 1);
+    assert(scoreRequest(false) == 5 && scoreRequest(false) == 0);
+    titleCue->value = 3;
+    assert(scoreRequest(false) == 0 && titleCue->value == 0);
+    privateRun = false;
     scoreCue->value = 6;
     scoreTick(false);
     assert(scoreCue->value == 6 && !published);

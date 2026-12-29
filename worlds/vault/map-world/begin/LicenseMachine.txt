@@ -22,6 +22,16 @@ begin function {rMachine, rWho}
         if player.AuxVarGetFlt "*FCLConfirm" || player.AuxVarGetFlt "*FCLInspect"
             return
         endif
+        if player.AuxVarGetFlt "_FCRevision" > 2 || player.AuxVarGetFlt "*FCLBusy" || player.AuxVarGetFlt "*FCLNative" || player.AuxVarGetFlt "*FCLSigning" || player.AuxVarGetFlt "_FCLTray"
+            return
+        endif
+        if rMachine == (GetFormFromMod "OpenNV.esp" "000A61") && player.AuxVarGetFlt "_FCRevision" == 2
+            if player.AuxVarGetFlt "*FCLHeld"
+                return
+            endif
+            player.AuxVarSetFlt "*FCLConfirm" 2
+            return
+        endif
         if rBase != (GetFormFromMod "OpenNV.esp" "000A63") && rBase != (GetFormFromMod "OpenNV.esp" "000A76") && rBase != (GetFormFromMod "OpenNV.esp" "000A6B")
             return
         endif

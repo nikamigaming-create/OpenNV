@@ -13,11 +13,17 @@ from room import do
 
 PLUGINS = ()
 EXTRA_MODS = desk.EXTRA_MODS
-WISHES = (*seed.WISHES, ('bDisable360Controller', 1))
-prepare = desk.prepare
-FIELD = '*FCLMode *FCLSlide _FCTripTo _FCTripDraw _FCTripScene _FCTripPhase _FCTripTime _FCTripLeft *FCTripParts *FCTripActors _FCTripRadio *FCWrenSay *FCWrenVoice _FCTripChoice _FCReaderDone _FCWestArrival _FCEastStep _FCDPacked _FCTripOrigin *FCKitPlace _FCClinicStep _FCClinicAnswer _FCClinicAsk *FCNoRadio'
+WISHES = (('fDefaultMasterVolume', .03), ('bMultiThreadAudio', 0), ('bDisable360Controller', 1))
+FIELD = '*FCLMode *FCLSlide _FCTripTo _FCTripDraw _FCTripScene _FCTripPhase _FCTripTime _FCTripLeft *FCTripParts *FCTripActors _FCTripRadio *FCWrenSay *FCWrenVoice _FCTripChoice _FCReaderDone _FCWestArrival _FCEastStep *FCChart *FCChartPaint _FCEastRecord _FCDPacked _FCTripOrigin *FCKitPlace _FCClinicStep _FCClinicAnswer _FCClinicAsk *FCNoRadio _FCClinicMark _FCClinicWord *FCClinicWatch *FCClinicWait *FCWestWait *FCEastGate *FCEastWait *FCEastBirth *FCEastBirthRun *FCEastChild *FCEastChildRun *FCEastMenu _FCReviewedAt _FCRevision *FCRevisePage *FCLReassign *FCLConfirm *FCScoreVoice'
 ISSUED = seed.SEED.with_name('issued-dispatch' if os.environ.get('FC_RT_PHASE') else 'licensed')
 TITLE = 'FCDispatchSigned'
+
+
+def prepare(root):
+    from dispatch_stage import stage
+    mods = desk.prepare(root)
+    mods['Dispatch'] = stage(root / 'dispatch')
+    return mods
 
 
 def paths(folder):
@@ -129,6 +135,94 @@ def traits(*, diagnostic=True):
     desk.until('MenuMode 1084', '0', 6)
 
 
+
+def review(profile, mode, original):
+    require(wire.wait('message', '1', 46), True, 'arrival build options')
+    before = desk.current()
+    if 'revise' not in mode:
+        desk.expect('Keep my build')
+        require(desk.current(), before, 'kept build')
+        return
+    from dial_check import signed, _identity
+    desk.expect('license machine')
+    require(wire.wait('cell', '000800 kind 57', 20), True, 'return to original station')
+    desk.until('player.AuxVarGetFlt "*FCLReassign"', '1', 14)
+    desk.until('player.AuxVarGetFlt "*FCLRedraw"', '0', 8)
+    time.sleep(2)
+    desk.diagnostic_frame('revision')
+    scores = signed(profile, method='tap' if 'tap' in mode else 'direct')
+    desk.diagnostic_frame('reallocated')
+    desk.take_action('000A6C')
+    require(desk.current(), before, 'lever confirmation still a draft')
+    cancel = 'cancel' in mode
+    desk.expect('Discard' if cancel else 'Sign the new scores')
+    end = '000A00 kind 57' if mode.startswith('east') else '103DF9 kind 57'
+    require(wire.wait('cell', end, 20), True, 'returned to patient')
+    desk.until('player.AuxVarGetFlt "_FCRevision"', '0', 10)
+    require(desk.current(), before if cancel else scores, 'confirmed build')
+    require(desk.current(), desk.score('_FCLScores'), 'card updated')
+    require(desk.card_count(), '1', 'same single card')
+    require(wire.script('player.GetName'), 'Frankie West', 'same driver name')
+    require(_identity(wire, 3) == original, True, 'same signed photograph as this save')
+    print('End revision', desk.current(), 'result', desk.value('_FCLResult'), flush=True)
+
+
+def record_admission():
+    panel = 'MessageMenu/FCVaultRecord/'
+    require(wire.wait('message', '1', 9), True, 'medical record')
+    desk.until(f'GetUIFloat "{panel}Ink/alpha"', '255', 7)
+    kind = '1' if desk.value('_FCTripScene') == '3' and desk.value('_FCTripFamily') == '0' else '2'
+    require(desk.value('*FCChart'), kind, 'admission route')
+    require(desk.value('*FCWrenVoice'), '0', 'radio quiet')
+    require(desk.value('*FCNoRadio'), '0', 'dispatcher available')
+    require(wire.script(f'GetUIString "{panel}Driver/string"'), wire.script('player.GetName'), 'driver copied')
+    values = [int(wire.script(f'GetUIString "{panel}Score{i}/string"')) for i in range(7)]
+    require(values, desk.score('_FCLScores'), 'all seven scores copied')
+    desk.diagnostic_frame('admission-' + kind)
+    desk.expect('birth record' if kind == '1' else 'recovery record')
+    desk.until('player.AuxVarGetFlt "_FCEastRecord"', kind, 5)
+    require(desk.value('*FCChart'), '0', 'form closed')
+
+
+def watch_east():
+    birth = '(GetFormFromMod "FalloutNV.esm" "01F388")'
+    deadline = time.monotonic() + 91
+    previous = None
+    frames = set()
+    while time.monotonic() < deadline:
+        state = wire.state()
+        if state.get('loading') != '0':
+            time.sleep(.5)
+            continue
+        menu = wire.script('GetActiveMenuMode')
+        phase, step = desk.value('_FCTripPhase'), desk.value('_FCEastStep')
+        start = wire.script('GetStage ' + birth)
+        child = wire.script('GetStage CG01')
+        observation = (phase, step, start, child, menu, state.get('cell'))
+        if observation != previous:
+            print('Capital phase step birth child menu cell', observation, flush=True)
+            previous = observation
+        if phase.startswith('-'):
+            raise RuntimeError('Capital handoff rejected')
+        moment = (step, start, child, menu)
+        if moment not in frames and len(frames) < 12:
+            frames.add(moment)
+            desk.diagnostic_frame('east-' + '-'.join(moment))
+        if menu == '1084':
+            traits()
+        elif menu == '1001':
+            print('Capital interruption', boxes.buttons(), flush=True)
+            break
+        elif phase == '0' and step == '5':
+            require(desk.score('_FCLScores'), desk.current(), 'signed stats preserved')
+            require(desk.card_count(), '1', 'retained license')
+            return
+        time.sleep(.65)
+    print('Capital reached', previous, 'controls', wire.script('GetPlayerControlsDisabled'), flush=True)
+    desk.diagnostic_frame('capital-stop')
+    raise RuntimeError('Capital handoff incomplete')
+
+
 def case_report():
     for form in ('001900', '001901', '000B1C'):
         print('case', form, query(form, 'GetStage rThing'), query(form, 'GetQuestRunning rThing'), flush=True)
@@ -146,6 +240,8 @@ def run(profile):
             recovery_wire.run(profile)
             return
         verify_issued(profile)
+        from dial_check import _identity
+        original = _identity(wire, 3)
         place, draw = (2 if mode.startswith('east') else 1), int(mode[-1])
         var = '_FCEastDraw' if place == 2 else '_FCWestDraw'
         if draw:
@@ -182,21 +278,28 @@ def run(profile):
                   'compile', wire.script('CompileScript "FCVault/Clinic.txt"'), flush=True)
             print('speaker', [wire.script(f'(GetFormFromMod "FalloutNV.esm" "104C0F").{field}') for field in
                              ('GetDisabled', 'GetDead', 'GetParentCell', 'IsTalking')], flush=True)
-        desk.until('player.AuxVarGetFlt "*FCLPaint"', '3', 15)
+        desk.until('player.AuxVarGetFlt "*FCLPaint"', '3', 48)
         desk.diagnostic_frame('road-id')
         if place == 1:
             desk.expect("don't remember" if alternative else "Frankie West")
+            review(profile, mode, original)
         else:
             desk.expect("Let the medic")
+            review(profile, mode, original)
+            record_admission()
+            watch_east()
+            report()
+            case_report()
+            return
         if place == 1:
-            require(wire.wait('message', '1', 9), True, 'clinic chart')
+            require(wire.wait('message', '1', 38), True, 'clinic chart')
             desk.until('GetUIString "MessageMenu/FCVaultChart/Driver/string"', 'Frankie West', 7)
             desk.diagnostic_frame('patient')
             desk.expect("Look at the slip")
             require(wire.wait('message', '1', 9), True, 'courier receipt')
             time.sleep(1.6)
             desk.diagnostic_frame('receipt')
-            desk.expect("That check" if alternative else "my signature")
+            desk.expect("That pattern" if alternative else "my signature")
             require(wire.wait('message', '1', 9), True, 'key envelope')
             time.sleep(.65)
             desk.diagnostic_frame('envelope')
@@ -204,13 +307,18 @@ def run(profile):
             require(desk.value('_FCClinicAnswer'), target, 'name response')
             require(desk.value('_FCClinicAsk'), target, 'slip response')
             print('Envelope clue', wire.script('GetUIString "MessageMenu/FCVaultEnvelope/Route/string"'), flush=True)
-            desk.expect('Thanks, Doc')
+            desk.expect('get the keys')
+            require(wire.wait('message', '1', 25), True, 'association')
+            desk.expect('dog barking' if alternative else 'mutt')
+            desk.until('MenuMode 1048', '1', 36)
         time.sleep(5)
         desk.diagnostic_frame('arrival')
         if place == 1:
             tags()
         traits()
-        time.sleep(6)
+        if place == 1:
+            desk.until('player.AuxVarGetFlt "_FCWestArrival"', '7', 36)
+        time.sleep(1)
         desk.diagnostic_frame('aftertraits')
         report()
         case_report()
@@ -220,6 +328,10 @@ def run(profile):
             import recovery_wire
             recovery_wire.run(profile)
     except Exception:
+        print('End clinic', [wire.script(q) for q in ('GetStage VCG01', 'GetStageDone VCG01 0',
+                  'GetVariable "bRunTimer" VCG01', 'GetVariable "bGiveTest" VCG01',
+                  'GetVariable "bBeganTest" VCG01', 'GetActiveMenuMode',
+                  '(GetFormFromMod "FalloutNV.esm" "104C0F").GetSitting', 'GetPlayerControlsDisabled')], flush=True)
         print('clinic UDF', wire.script('CompileScript "FCVault/Clinic.txt"'), 'step', desk.value('_FCClinicStep'), flush=True)
         desk.diagnostic_frame('trip-error')
         report()

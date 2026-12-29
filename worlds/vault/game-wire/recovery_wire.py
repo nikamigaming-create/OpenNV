@@ -68,7 +68,8 @@ def seed(profile):
 def load(profile):
     from license_wire import notice
     require(wire.wait('main_menu', '1', 70), True, 'main menu')
-    time.sleep(5)
+    import os
+    time.sleep(12 if os.environ.get('FC_RT_PHASE') else 5)
     notice()
     print(wire.order('console', 'load ' + TITLE, 16), flush=True)
     require(wire.wait('cell', '103DF9 kind 57', 45), True, 'clinic')
@@ -129,9 +130,15 @@ def run(profile):
     print('Arrival', wire.state(), 'bag', position(BAG), query(BAG, 'rThing.GetDistance player'),
           'controls', wire.script('GetPlayerControlsDisabled 1 0 0 0 0 0 0'), flush=True)
     desk.diagnostic_frame('case-room')
-    if desk.value('_FCTripScene') == '1':
+    if desk.value('_FCTripScene') in ('1', '2'):
         snapshot(profile)
     inspect()
+    require(do('player.SetPosEx 2034 1548 7364', 'player.SetAngle Z 101', 'player.SetAngle X 49'),
+            '1', 'diagnostic approach to return bag')
+    time.sleep(1)
+    print('At duffle', wire.script('GetCrosshairRef'), 'want', wire.script('GetFormFromMod "OpenNV.esp" "000B19"'),
+          'distance', query(BAG, 'rThing.GetDistance player'), flush=True)
+    desk.diagnostic_frame('duffle')
     open_bag()
     desk.diagnostic_frame('case-bag')
     take_all()
@@ -140,6 +147,49 @@ def run(profile):
     print('handoff', wire.state(), 'stage', wire.script('GetStage (GetFormFromMod "FalloutNV.esm" "104C1C")'),
           'door', position(DOOR), 'rear', position(REAR), 'grille', position(GRILLE), flush=True)
     farewell()
+    finish(profile)
+
+
+def finish(profile):
+    import report_reader
+    topic = 'DialogMenu/NOGLOW_BRANCH/DM_TopicList'
+    deadline = time.monotonic() + 86
+    seen = None
+    while time.monotonic() < deadline:
+        menu = wire.script('GetActiveMenuMode')
+        stage = wire.script('GetStage (GetFormFromMod "FalloutNV.esm" "104C1C")')
+        pip = wire.script('player.GetItemCount (GetFormFromMod "FalloutNV.esm" "015038")')
+        talking = wire.script('(GetFormFromMod "FalloutNV.esm" "104C0F").IsTalking')
+        stamp = (menu, stage, pip, talking)
+        if stamp != seen:
+            print('Native farewell menu stage pip speaking', stamp, flush=True)
+            seen = stamp
+        if stage == '200' and menu != '1009':
+            require(pip, '1', 'Pip-Boy given by native handoff')
+            break
+        if menu == '1001':
+            print('Native prompt', boxes.buttons(), flush=True)
+            desk.diagnostic_frame('exit-prompt')
+            return
+        if menu == '1009' and talking == '0':
+            rows = [wire.script(f'GetUIString "{topic}/*:{i}/string"') for i in range(8)]
+            options = [(i, row) for i, row in enumerate(rows)
+                       if len(row.strip(' 0.')) > 2 and not row.startswith(('does not', 'no answer'))]
+            if options:
+                print('Native options', options, flush=True)
+                desk.diagnostic_frame('exit-options')
+                return
+        time.sleep(.8)
+    else:
+        desk.diagnostic_frame('exit-block')
+        raise RuntimeError('Native farewell did not complete')
+    time.sleep(2)
+    print('Clinic inventory', report_reader.probe(profile), flush=True)
+    try:
+        print('Dispatch note read', report_reader.read_report(profile), flush=True)
+    finally:
+        desk.diagnostic_frame('dispatch-note')
+        print('Notes menu', report_reader.probe(profile), flush=True)
 
 
 def farewell():

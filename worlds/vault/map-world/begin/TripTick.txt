@@ -24,6 +24,11 @@ begin function {}
     let iDraw := player.AuxVarGetFlt "_FCTripDraw"
     let rHere := player.GetParentCell
     let rRoad := GetFormFromMod "OpenNV.esp" "000A00"
+    if player.AuxVarGetFlt "_FCRevision"
+        let rCall := CompileScript "FCVault/Revise.txt"
+        Call rCall
+        return
+    endif
     if iPhase < 8 && MenuMode
         if iPhase == 7 && iDest == 2 && MenuMode 1001 && player.AuxVarGetFlt "*FCChart" && player.AuxVarGetFlt "*FCChartPaint" == 0
             let rCall := CompileScript "FCVault/CapitalChart.txt"
@@ -72,6 +77,7 @@ begin function {}
             return
         endif
         player.AuxVarErase "*FCTripMoving"
+        player.AuxVarSetFlt "*FCScoreCue" (iDest + 2)
         player.AuxVarSetFlt "*FCRoadSpeed" 0
         player.AuxVarSetFlt "*FCRoadPitch" 0.84
         player.AuxVarSetFlt "*FCRoadGone" 0
@@ -114,6 +120,12 @@ begin function {}
         if eval Call rCall 4
             player.AuxVarSetFlt "*FCReader" iDest
         endif
+        return
+    endif
+    ; The signature must be final before the medic copies the scores.
+    if iPhase == 7 && iDest == 2 && player.AuxVarGetFlt "_FCEastRecord" == 0 && player.AuxVarGetFlt "_FCReviewedAt" == 0
+        let rCall := CompileScript "FCVault/Revise.txt"
+        Call rCall
         return
     endif
     ; The medic needs a visible, signed record before leaving the cab.

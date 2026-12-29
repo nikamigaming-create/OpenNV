@@ -2,6 +2,7 @@
 from pathlib import Path
 import shutil
 import sys
+import wave
 
 BASE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BASE / 'mods/road-voice'))
@@ -41,4 +42,14 @@ def stage(target):
     mechanical.render(target / SOUND)
     if len(list((target / SOUND).glob('*.wav'))) != 29:
         raise ValueError('Incomplete dispatch library')
+    # A locally composed score is optional. Never start music from the
+    # archive, the desktop or a user library to fill a missing slot.
+    score = BASE / 'outputs/asterisk/Linehaul.wav'
+    if score.exists():
+        if score.resolve() != score or not score.is_file() or score.stat().st_size != 21_120_044:
+            raise ValueError('Unexpected Linehaul master')
+        with wave.open(str(score), 'rb') as music:
+            if music.getparams()[:5] != (2, 2, 48_000, 5_280_000, 'NONE'):
+                raise ValueError('Expected the stereo 110-second master')
+        shutil.copyfile(score, target / SOUND / score.name)
     return target

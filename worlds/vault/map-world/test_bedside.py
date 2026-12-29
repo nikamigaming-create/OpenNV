@@ -30,6 +30,8 @@ class Visit(Trip):
         self.saved.update(_FCTripPhase=7, _FCTripHour=11)
         self.query.update({'rDoc.GetParentCell': HOUSE, 'rReturn.GetParentCell': HOUSE,
                            'rDoc.GetSitting': 3, 'rDoc.GetDisabled': 0, 'rDoc.GetDead': 0,
+                           'rBag.GetItemCount rCard': 0, 'player.AuxVarSize "_FCLPhotoData"': 8,
+                           'rPlace.GetParentCell': HOUSE,
                            'rDoc.IsTalking': 0, 'player.IsTalking': 0, GIVE: 0, TIMER: 1,
                            'GetModIndex "TaleOfTwoWastelands.esm"': 255})
         self.calls, self.events = [], []
