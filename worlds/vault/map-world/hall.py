@@ -10,7 +10,7 @@ import numpy as np
 import begins
 import build as b
 sys.path.append(str(Path(__file__).with_name('stage')))
-import folk, gear, own as room_of_ones_own, places, road, stand, stop, supplies
+import folk, gear, own as room_of_ones_own, places, road, stand, stop, supplies, twice
 from wastes.crosscountry.records import group, rec, sub
 
 P, OWN, TILE = struct.pack, 1 << 24, 256
@@ -137,7 +137,8 @@ def plugin(out, table, letters, land):
     stats += more; lights += bulbs
     data = things + own_things + group('ALCH', 0, supplies.slip()) + group('SOUN', 0, sounds()) + group('MUSC', 0, music()) + group('SCPT', 0, script) + group('ACTI', 0, acts) + group('DOOR', 0, doors) + group('STAT', 0, stats) + group('LIGH', 0, lights) + group('CELL', 0, group((road.CELL & 0xffffff) % 10, 2, group((road.CELL & 0xffffff) // 10 % 10, 3, outside)) + group((stop.CELL & 0xffffff) % 10, 2, group((stop.CELL & 0xffffff) // 10 % 10, 3, yard)) + group(number % 10, 2, group(number // 10 % 10, 3, inside)) + group((room_of_ones_own.CELL & 0xffffff) % 10, 2, group((room_of_ones_own.CELL & 0xffffff) // 10 % 10, 3, own_room))) + group('NAVI', 0, known) + people + talk + days + b.first_quest(errand + words)
     data = ordered(data); count = sum(1 for _ in b.every(data))
-    head = sub('HEDR', P('<fII', 1.34, count, 0x1200)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
+    head = sub('HEDR', P('<fII', 1.34, count, 0x2000)) + sub('CNAM', 'Filthy Casuals') + sub('SNAM', 'OpenNV by Filthy Casuals: the vault') + sub('MAST', 'FalloutNV.esm') + sub('DATA', bytes(8))
+    if doubled := twice.doubles(data): raise SystemExit(f'numbers used twice, of which the game keeps one: { {f"{n:08X}": r for n, r in doubled.items()} }')
     (out / b.PLUGIN).write_bytes(rec('TES4', 0, head, 1) + data); print('plugin', count, 'records')
 
 PARTS = ('Table', 'Step', 'Map', 'Run1', 'Run2', 'Run3', 'Trucks')     # our own table, all of it made about one point on the floor

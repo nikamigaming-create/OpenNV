@@ -1,74 +1,20 @@
 // The big comic words. A word jumps into the room behind the two, stands and trembles for a moment, cracks into the pieces its letters are made
-// of, and falls to the floor.
+// of, and falls to the floor. The committee's own signs only come down for a moment, and are pulled up again whole.
 #pragma once
-#include "fight.hpp"
-#include "../map-world/stage/native.hpp"
-#include <map>
+#include "models.hpp"
+#include "view.hpp"
 #include <random>
-#include <string>
 #include <vector>
 
 namespace ring {
-namespace native = stage::native;
-using scene::Transform;
-using scene::Vec;
-
-inline Transform still(float scale = 1) {
-    Transform t{};
-    t.r[0][0] = t.r[1][1] = t.r[2][2] = 1, t.scale = scale;
-    return t;
-}
-// A turn about any axis of length one.
-inline void turn(Transform& t, Vec axis, float angle) {
-    const float c = std::cos(angle), s = std::sin(angle), d = 1 - c, a[3] = {axis.x, axis.y, axis.z};
-    const float cross[3][3] = {{0, -axis.z, axis.y}, {axis.z, 0, -axis.x}, {-axis.y, axis.x, 0}};
-    for (int row = 0; row < 3; ++row) for (int column = 0; column < 3; ++column) t.r[row][column] = (row == column ? c : 0) + s * cross[row][column] + d * a[row] * a[column];
-}
-
-// Our own models in the room, each read from its file once.
-class Models {
-    std::map<std::string, void*> read;
-
-public:
-    void* above = nullptr;                              // the room's own part of the scene
-
-    bool enter(Form* somebody) {
-        void* const body = scene::root(somebody);
-        above = body ? scene::parent(body) : nullptr;
-        scene::retain(above);
-        return above != nullptr;
-    }
-    void leave() {
-        for (auto& [path, model] : read) scene::release(model);
-        read.clear(), scene::release(above), above = nullptr;
-    }
-    void* hang(const std::string& path) {
-        auto found = read.find(path);
-        if (found == read.end()) {
-            void* const model = native::model(path.c_str());
-            scene::retain(model), found = read.emplace(path, model).first;
-            if (!model) script::log("missing: %s", path.c_str());
-        }
-        void* const copy = found->second && above ? native::copyOf(found->second) : nullptr;
-        if (!copy) return nullptr;
-        scene::retain(copy);
-        void* plain = reinterpret_cast<void*(__cdecl*)()>(0xA5F030)();      // a model that keeps its own root fades away and gets no light
-        scene::retain(plain), scene::local(plain) = still(), scene::moveParent(plain, above);
-        native::moveChildren(copy, plain), scene::release(copy), native::meetTheLamps(plain);
-        return plain;
-    }
-    static void drop(void*& thing) {
-        if (thing && scene::parent(thing)) scene::moveParent(thing, nullptr);
-        scene::release(thing), thing = nullptr;
-    }
-};
-
 class Words {
     static constexpr float Pops = .09f, Stands = .62f, Cracks = .78f, Lies = 2.3f, Gone = 2.7f;       // seconds
-    static constexpr float Size = 3.6f, Heavy = 760, Behind = 34, High = 146;
+    static constexpr float Size = 3.6f, Heavy = 760, Behind = 34, High = 100;
     struct Shard { void* node; Vec middle, at, speed, axis; float angle = 0, spin = 0; };
     struct Word { void* node; Vec at; float clock = 0; std::vector<Shard> shards; };
     std::vector<Word> all;
+    static constexpr float Ahead = 90, Comes = .22f, Leaves = .2f, Fills = .66f, Largest = 1.05f, Under = .45f;       // a sign: how far before the eyes, and under which part of the picture
+    struct Sign { void* node = nullptr; float clock = 0, stays = 0, wide = 1; } sign;
     std::mt19937 chance{77};
 
     float between(float a, float b) { return std::uniform_real_distribution<float>(a, b)(chance); }
@@ -76,12 +22,15 @@ class Words {
         for (Shard& s : word.shards) {
             s.speed = {s.middle.x * between(1.2f, 2.6f), between(-46, 6), between(-10, 90)};
             Vec axis{between(-1, 1), between(-1, 1), between(-1, 1)};
-            s.axis = axis * (1 / std::max(.1f, scene::distance(axis, {}))), s.spin = between(2, 7);
+            s.axis = axis * (1 / std::max(.1f, scene::distance(axis, {})));
+            s.spin = between(2, 7);
         }
     }
     // In the word's own measure: its floor lies this far under it.
     static void fall(Shard& s, float floor, float passed) {
-        s.speed.z -= Heavy / Size * passed, s.at = s.at + s.speed * (passed / 1), s.angle += s.spin * passed;
+        s.speed.z -= Heavy / Size * passed;
+        s.at = s.at + s.speed * (passed / 1);
+        s.angle += s.spin * passed;
         const float bottom = floor + 1.5f;
         if (s.at.z + s.middle.z >= bottom) return;
         s.at.z = bottom - s.middle.z;
@@ -89,9 +38,31 @@ class Words {
         s.spin *= .35f;
     }
 
+    static std::string file(std::string word) {
+        std::replace(word.begin(), word.end(), ' ', '_');
+        return "FCRing\\Word" + word + ".nif";
+    }
+
 public:
-    void say(Models& models, const char* word, float where) {
-        Word made{models.hang(std::string("FCRing\\Word") + word + ".nif"), {where, Behind, High}, 0, {}};
+    // A sign of the committee, for so many seconds.
+    void show(Models& models, const std::string& word, float stays) {
+        Models::drop(sign.node);
+        sign = {models.hang(file(word)), 0, stays};
+        std::vector<scene::Box> boxes;
+        native::everything(sign.node, [&](void* node) { if (native::isShape(node)) scene::boxes(node, boxes); });
+        for (const scene::Box& box : boxes) sign.wide = std::max(sign.wide, 2 * box.hi.x);
+    }
+    void passSign(const Lens& lens, float passed) {
+        if (!sign.node) return;
+        sign.clock += passed;
+        const float size = std::min(Fills * 2 * lens.wide * Ahead / sign.wide, Largest), left = sign.stays - sign.clock;
+        const float falls = std::min(sign.clock / Comes, 1.f), swings = sign.clock > Comes ? std::exp(-(sign.clock - Comes) * 7) * std::sin((sign.clock - Comes) * 26) : 0;
+        const float up = 1 - falls * falls + std::clamp(1 - left / Leaves, 0.f, 1.f);
+        if (left <= 0) { Models::drop(sign.node); return; }
+        scene::setWorld(sign.node, lens.before({0, Ahead, lens.tall * Ahead * (Under + 1.4f * up) - 14 * size - swings * 1.2f}, size));
+    }
+    void say(Models& models, const std::string& word, float where) {
+        Word made{models.hang(file(word)), {where, Behind, High}, 0, {}};
         if (!made.node) return;
         native::everything(made.node, [&](void* node) {
             if (!native::isShape(node)) return;
@@ -99,7 +70,7 @@ public:
             scene::boxes(node, box);
             if (!box.empty()) made.shards.push_back({node, (box[0].lo + box[0].hi) * .5f, {}, {}, {0, 0, 1}});
         });
-        script::log("%s in %d pieces", word, int(made.shards.size()));
+        script::log("%s in %d pieces", word.c_str(), int(made.shards.size()));
         all.push_back(std::move(made));
     }
     void pass(float passed) {
@@ -126,6 +97,7 @@ public:
     void leave() {
         for (Word& w : all) Models::drop(w.node);
         all.clear();
+        Models::drop(sign.node);
     }
 };
 }
