@@ -14,6 +14,9 @@ begin function {}
     let rCard := GetFormFromMod "OpenNV.esp" "000A50"
     if player.AuxVarGetFlt "_FCLIssued" == 0 || player.GetItemCount rCard != 1 || player.AuxVarGetFlt "_FCLTray"
         let iLock := 1
+    elseif player.AuxVarGetFlt "_FCRevision" == 2 || player.AuxVarGetFlt "_FCRevision" == 3
+        ; The signed driver can still reach doors while fixed at the stand.
+        let iLock := 1
     endif
     let rHold := CompileScript "FCVault/LicenseHold.txt"
     let rDoor := GetFormFromMod "OpenNV.esp" "001001"
@@ -22,5 +25,9 @@ begin function {}
     Call rHold rDoor iLock
     let rDoor := GetFormFromMod "OpenNV.esp" "000D03"
     Call rHold rDoor iLock
+    if GetModIndex "FCVaultRing.esp" < 255
+        let rDoor := GetFormFromMod "FCVaultRing.esp" "000800"
+        Call rHold rDoor iLock
+    endif
     SetFunctionValue iLock
 end

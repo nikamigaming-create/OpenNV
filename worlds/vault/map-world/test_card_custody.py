@@ -13,6 +13,7 @@ from test_truck_inspection import number
 
 ROOT = Path(__file__).with_name("begin")
 CARD, BAG, KIOSK, TRAY = 0xA50, 0xB19, 0xA60, 0xA51
+VAULT, LEVER, HANDLE, SLOT = 0x800, 0xA6B, 0xA6C, 0xA52
 
 
 def script(name):
@@ -35,6 +36,9 @@ class Desk:
         self.collected = False
         self.allow_pickup = True
         self.angles = {}
+        self.cell = VAULT
+        self.transfers = 0
+        self.added = 0
 
     def tick(self):
         self.run(RECOVER)
@@ -64,6 +68,8 @@ class Desk:
                 return expr
             expr = expr.removeprefix("eval ")
             expr = expr.replace("rMachine.GetBaseForm", str(control))
+            expr = expr.replace("player.GetParentCell", str(self.cell))
+            expr = expr.replace("GetStage rQuest", "20")  # The driver's kit was collected before the reload.
             expr = expr.replace('BuildRef (GetModIndex "OpenNV.esp") ', '').replace("player.GetRace", "12")
             expr = re.sub(r'GetFormFromMod "OpenNV\.esp" "(\w+)"', lambda m: str(int(m[1], 16)), expr)
             expr = re.sub(r'player\.AuxVarGet(?:Flt|Ref) "([^"]+)"', lambda m: str(self.state.get(m[1], 0)), expr)
@@ -108,6 +114,14 @@ class Desk:
                     raise AssertionError(line)
                 if owner == "rBag" or self.allow_pickup:
                     self.inventory[owner] += 1
+                    self.added += 1
+            elif line == "rBag.RemoveItemTarget rCard player 1 1":
+                if names["rBag"] != BAG or names["rCard"] != CARD or self.inventory != {"player": 0, "rBag": 1}:
+                    raise AssertionError(self.inventory)
+                self.transfers += 1
+                if self.allow_pickup:
+                    self.inventory["rBag"] -= 1
+                    self.inventory["player"] += 1
             elif op == "rMachine.Disable":
                 self.collected = True
             elif op == "rPiece.SetAngle":
@@ -123,6 +137,64 @@ class Desk:
 
 
 class CardCustody(unittest.TestCase):
+    def test_recall_moves_the_single_card_only_on_pickup_even_across_reload(self):
+        for origin in (1, 2):
+            desk = Desk()
+            desk.state.update(_FCTripOrigin=origin, _FCLPhotoData=["signed"], _FCLName="sample")
+            desk.tick()  # Recover found no carried card and put one in the duffel.
+            self.assertEqual(desk.inventory, {"player": 0, "rBag": 1})
+            desk.run(control=LEVER, placed=HANDLE)
+            desk.run(control=LEVER, placed=HANDLE)
+            self.assertEqual(desk.state["_FCLTray"], 1)
+            desk.run(control=TRAY, placed=SLOT)
+            self.assertEqual(desk.transfers, 0)
+            desk.state = {k: v for k, v in desk.state.items() if k.startswith("_")}
+            desk.tick()
+            self.assertEqual(desk.inventory, {"player": 0, "rBag": 1})
+            desk.state["_FCLTray"] = 2
+            desk.run(control=TRAY, placed=SLOT)
+            desk.run(control=TRAY, placed=SLOT)
+            desk.tick()
+            self.assertEqual((desk.added, desk.transfers), (1, 1))
+            self.assertEqual(desk.inventory, {"player": 1, "rBag": 0})
+            self.assertEqual(desk.state["_FCLTray"], 0)
+            self.assertFalse(desk.state.get("_FCLRecall"))
+            self.assertEqual(desk.state["*FCLMode"], 4)
+            self.assertEqual(desk.state["_FCLPhotoData"], ["signed"])
+            self.assertEqual(desk.state["_FCLName"], "sample")
+
+    def test_failed_recall_rolls_back_to_bag_and_allows_retry(self):
+        desk = Desk(stored=1)
+        for success in (False, True):
+            desk.run(control=LEVER, placed=HANDLE)
+            self.assertEqual(desk.state["_FCLTray"], 1)
+            desk.state["_FCLTray"] = 2
+            desk.allow_pickup = success
+            desk.run(control=TRAY, placed=SLOT)
+            desk.state.pop("*FCRecoveryReady", None)
+            desk.tick()
+            self.assertEqual(desk.state["_FCLTray"], 0)
+            self.assertFalse(desk.state.get("_FCLRecall"))
+            self.assertEqual(desk.added, 0)
+            self.assertEqual(desk.inventory, {"player": int(success), "rBag": int(not success)})
+            self.assertEqual(desk.state.get("*FCLMode", 0), 4 if success else 0)
+        self.assertEqual(desk.transfers, 2)
+
+    def test_no_recall_outside_the_signed_return_or_without_one_card(self):
+        for key, value in (("_FCTripOrigin", 0), ("_FCDPacked", 0), ("_FCTripPhase", 7),
+                           ("*FCLInspect", 1), ("*FCLMode", 4), ("cell", 0xD00), ("rBag", 2)):
+            with self.subTest(key=key):
+                desk = Desk(stored=1)
+                if key == "cell":
+                    desk.cell = value
+                elif key == "rBag":
+                    desk.inventory[key] = value
+                else:
+                    desk.state[key] = value
+                desk.run(control=LEVER, placed=HANDLE)
+                self.assertFalse(desk.state.get("_FCLRecall") or desk.state["_FCLTray"])
+                self.assertEqual((desk.added, desk.transfers), (0, 0))
+
     def test_reset_then_lever_on_first_issue_and_at_arrival(self):
         for mode in (1, 3):
             edit = int(mode == 3)

@@ -13,11 +13,14 @@ begin function {iButton}
     player.AuxVarSetFlt "*FCLPage" 0
     if iMode == 4
         if player.AuxVarGetFlt "*FCReader"
+            ; A dismissed menu has no answer. The arrival will ask again.
             if player.AuxVarGetFlt "*FCLPaint" == 3
                 if player.AuxVarGetFlt "*FCReader" == 1 && (iButton == 0 || iButton == 1)
                     player.AuxVarSetFlt "_FCClinicAnswer" (iButton + 1)
+                    player.AuxVarSetFlt "_FCReaderDone" 1
+                elseif player.AuxVarGetFlt "*FCReader" == 2 && iButton == 0
+                    player.AuxVarSetFlt "_FCReaderDone" 1
                 endif
-                player.AuxVarSetFlt "_FCReaderDone" 1
             endif
             player.AuxVarErase "*FCReader"
         elseif player.AuxVarGetFlt "_FCDPacked" && player.AuxVarGetFlt "*FCLPaint" == 3

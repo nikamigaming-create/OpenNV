@@ -18,6 +18,8 @@ ROAD, CLINIC, VAULT = 0xA00, 0x333, 0x800
 CAB, BED, STAND, DOC = 0xA01, 0x103E6B, 0xA62, 0x104C0F
 CELLS = {CAB: ROAD, BED: CLINIC, STAND: VAULT, DOC: CLINIC, 0x103E61: CLINIC, 0xB19: CLINIC}
 BODY, LEVER, RESET = 0xA61, 0xA6C, 0xA77
+EXITS = {0x1001, 0x1404, 0xD03}
+RING = 0x07000800
 STATS = 'Strength Perception Endurance Charisma Intelligence Agility Luck'.split()
 SCORES = [6, 6, 6, 6, 6, 5, 5]
 
@@ -37,6 +39,8 @@ class Arrival:
             self.data.update(_FCClinicStep=3, _FCClinicMark=30)
         self.actor = dict(zip(STATS, SCORES))
         self.hand, self.bag = 1, 0
+        self.begin, self.ring = 0, False
+        self.blocked, self.held = set(), set()
         self.menu, self.talking = False, False
         self.calls, self.moves, self.packages, self.locks = [], [], [], []
         self.dialog, self.warnings, self.writes = [], [], []
@@ -88,6 +92,17 @@ class Arrival:
                 return 'sample'
             expr = expr.replace('BuildRef (GetModIndex "OpenNV.esp") ', '')
             expr = expr.replace('GetModIndex "TaleOfTwoWastelands.esm"', '2')
+            if name == 'LicenseGate':
+                expr = expr.replace('GetQuestRunning rBegin', str(self.begin))
+                expr = expr.replace('GetModIndex "FCVaultRing.esp"', '7' if self.ring else '255')
+                if self.ring:
+                    expr = expr.replace('GetFormFromMod "FCVaultRing.esp" "000800"', str(RING))
+            if name == 'Choose' and local.get('rKit') == 0xA50:
+                expr = expr.replace('player.GetItemCount rKit', str(self.hand))
+            if name == 'LicenseHold':
+                door = local['rDoor']
+                expr = expr.replace('rDoor.GetInteractionDisabled', str(int(door in self.blocked)))
+                expr = expr.replace('rDoor.AuxVarGetFlt "*FCLHeld"', str(int(door in self.held)))
             expr = re.sub(r'GetFormFromMod "(?:OpenNV\.esp|FalloutNV\.esm)" "(\w+)"',
                           lambda m: str(int(m[1], 16)), expr)
             expr = re.sub(r'player\.AuxVarGet(?:Ref|Flt) "([^"]+)"(?: (iIndex|\d+))?', aux, expr)
@@ -102,6 +117,7 @@ class Arrival:
             base = 0xA63 if 0xA64 <= part <= 0xA6A else part - 1
             for cmd, n in {'player.GetParentCell': self.cell, 'player.GetRace': 9,
                            'player.GetItemCount rCard': self.hand, 'rBag.GetItemCount rCard': self.bag,
+                           'GetStageDone rClinic 0': 1, 'GetStage rClinic': 10,
                            'player.IsTalking': 0, 'rDoc.IsTalking': int(self.talking),
                            'rMachine.GetBaseForm': base, 'MenuMode 1001': int(self.menu)}.items():
                 expr = expr.replace(cmd, str(n))
@@ -152,6 +168,12 @@ class Arrival:
                 result = value(arg)
             elif op == 'Call':
                 value(lines[pc-1])
+            elif op == 'rDoor.SetInteractionDisabled':
+                (self.blocked.add if value(arg) else self.blocked.discard)(local['rDoor'])
+            elif lines[pc-1] == 'rDoor.AuxVarSetFlt "*FCLHeld" 1':
+                self.held.add(local['rDoor'])
+            elif lines[pc-1] == 'rDoor.AuxVarErase "*FCLHeld"':
+                self.held.discard(local['rDoor'])
             elif op == 'player.AuxVarErase':
                 self.data.pop(arg.strip('"'), None)
             elif op == 'player.AuxVarSetFlt':
@@ -176,12 +198,90 @@ class Arrival:
                 self.menu = True
             elif op == 'MessageEx':
                 self.warnings.append(arg)
+            elif op == 'MessageBoxEx':
+                self.warnings.append(arg)
+                self.menu = True
             elif op not in ('SetOnQuestStageEventHandler', 'player.SetAngle', 'rPiece.SetAngle', 'sv_Destruct'):
                 raise AssertionError((name, lines[pc-1]))
         raise AssertionError('Unbounded loop or missing end in ' + name)
 
 
 class Revision(unittest.TestCase):
+    def test_dismissing_a_painted_reader_is_not_an_answer(self):
+        for dest in (1, 2):
+            for button in (-1, 255, 2, *([1] if dest == 2 else [])):
+                with self.subTest(dest=dest, button=button):
+                    a = Arrival(dest)
+                    a.data.pop('_FCReaderDone')
+                    if dest == 1:
+                        a.data.update(_FCClinicStep=2, _FCClinicMark=10)
+                    for pick in (button, 0):
+                        a.tick()
+                        self.assertEqual(a.data['*FCReader'], dest)
+                        a.run('LicenseShow')
+                        a.menu = False
+                        a.data['*FCLPaint'] = 3
+                        a.run('LicensePick', pick)
+                        self.assertFalse(a.data.get('*FCLMode') or a.data.get('*FCReader'))
+                        self.assertEqual(a.data.get('_FCReaderDone', 0), int(pick == 0))
+                        self.assertEqual(a.data.get('_FCClinicAnswer', 0), int(pick == 0 and dest == 1))
+                    self.unedited(a)
+
+    def test_all_installed_exits_wait_for_one_collected_card(self):
+        for ring in (False, True):
+            doors = EXITS | ({RING} if ring else set())
+            a = Arrival(1)
+            a.cell, a.ring, a.begin = VAULT, ring, 1
+            a.data = {'_FCLApplication': 1}
+            a.blocked.add(0xD03)  # Another owner already controls this exit.
+            for issued, tray, held in ((0, 0, 0), (1, 1, 0), (1, 2, 0), (1, 2, 1), (1, 0, 2), (1, 0, 0)):
+                with self.subTest(ring=ring, issued=issued, tray=tray, held=held):
+                    a.data.update(_FCLIssued=issued, _FCLTray=tray)
+                    a.hand = held
+                    self.assertEqual(a.run('LicenseGate'), 1)
+                    self.assertEqual(a.blocked, doors)
+            a.hand = 1
+            self.assertEqual(a.run('LicenseGate'), 0)
+            self.assertEqual(a.blocked, {0xD03})
+            self.assertFalse(a.held)
+
+    def test_signed_correction_keeps_the_exits_closed_until_return(self):
+        for dest in (1, 2):
+            a = self.station(dest)
+            a.ring = True
+            a.reload()
+            self.assertEqual(a.run('LicenseGate'), 1)
+            self.assertEqual(a.blocked, EXITS | {RING})
+            a.tick()
+            a.use(BODY)
+            a.tick()
+            a.choose(1)
+            self.assertEqual(a.run('LicenseGate'), 1)
+            self.returned(a, 2)
+            a.cell = VAULT
+            self.assertEqual(a.run('LicenseGate'), 0)
+            self.assertFalse(a.blocked)
+
+    def test_legacy_character_with_no_application_leaves_doors_alone(self):
+        a = Arrival(1)
+        a.cell, a.ring, a.hand = VAULT, True, 0
+        a.data.clear()
+        self.assertEqual(a.run('LicenseGate'), 0)
+        self.assertFalse(a.blocked)
+
+    def test_duffel_recall_never_authorizes_a_trip_before_pickup(self):
+        for held, bag, tray in ((0, 1, 0), (0, 1, 1), (0, 1, 2), (1, 0, 2)):
+            a = Arrival(1)
+            a.cell, a.ring, a.hand, a.bag = VAULT, True, held, bag
+            a.data.update(_FCTripOrigin=1, _FCTripPhase=0, _FCDPacked=1, _FCStopFound=1, _FCPlaces=1,
+                          _FCLTray=tray, _FCLRecall=int(tray > 0))
+            self.assertEqual(a.run('LicenseGate'), 1)
+            self.assertEqual(a.blocked, EXITS | {RING})
+            a.run('Choose', 0x9A0, 20)
+            self.assertIn('No license', a.warnings[-1])
+            self.assertFalse(a.moves or a.data.get('*FCRide') or a.data.get('_FCTripPhase'))
+            self.assertNotIn('TripMap', [name for name, _ in a.calls])
+
     def test_callback_accepts_the_integer_supplied_by_message_box(self):
         lines = load(BEGIN / 'RevisePick.txt')
         self.assertEqual(lines[0], 'int iButton')

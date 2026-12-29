@@ -50,14 +50,41 @@ begin function {rMachine, rWho}
         if iHeld + iStored > 1
             MessageEx "Duplicate licenses on file. Printer locked."
             return
-        elseif iStored
-            MessageEx "Your signed license is in the duffel."
-            return
+        elseif iStored || player.AuxVarGetFlt "_FCLRecall"
+            ; After the first trip Recover can put a lost card in the distant
+            ; duffel. Reserve it there until the driver actually takes the tray.
+            if eval !(player.AuxVarGetFlt "_FCTripOrigin") || !(player.AuxVarGetFlt "_FCDPacked") || (player.GetParentCell) != (GetFormFromMod "OpenNV.esp" "000800")
+                MessageEx "Your signed license is in the duffel."
+                return
+            endif
+            if rMachine == (GetFormFromMod "OpenNV.esp" "000A6C") && iStored
+                if player.AuxVarGetFlt "*FCLNative" || player.AuxVarGetFlt "*FCLBusy" || player.AuxVarGetFlt "*FCLSigning"
+                    return
+                endif
+                player.AuxVarSetFlt "_FCLRecall" 1
+            elseif rMachine != (GetFormFromMod "OpenNV.esp" "000A52") || player.AuxVarGetFlt "_FCLRecall" == 0
+                MessageEx "Your signed license is in the duffel. Pull the red lever to retrieve it."
+                return
+            endif
         endif
     endif
     if rBase == (GetFormFromMod "OpenNV.esp" "000A51")
         if player.AuxVarGetFlt "_FCLIssued" && player.AuxVarGetFlt "_FCLTray" == 2
-            if iHeld == 0
+            if player.AuxVarGetFlt "_FCLRecall"
+                if iStored
+                    rBag.RemoveItemTarget rCard player 1 1
+                endif
+                player.AuxVarErase "_FCLRecall"
+                if player.GetItemCount rCard != 1 || rBag.GetItemCount rCard
+                    ; A refused move leaves the original in the bag. Cancel the
+                    ; request without replacing the item or accepting pickup.
+                    rMachine.Disable
+                    player.AuxVarSetFlt "_FCLTray" 0
+                    player.AuxVarSetFlt "*FCLRedraw" 1
+                    MessageEx "Transfer failed. Pull the red lever to retry."
+                    return
+                endif
+            elseif iHeld == 0
                 player.AddItem rCard 1 1
             endif
             if player.GetItemCount rCard == 1
