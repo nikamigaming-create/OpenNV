@@ -125,7 +125,7 @@ class Folk:
         return self.names[key],'ACRE'
     def settle(self,x,origin,middle,town=None,room=None):
         """Put everyone of one map in place, out of doors or, with a list as ``room``, inside. Each row of that list is the
-        form, the place, the way it faces, ACHR or ACRE, its editor name or nothing, and whether scripts call it by name."""
+        form, the place, the way it faces, ACHR or ACRE, its editor name or nothing, whether scripts call it by name, and its number on the old map."""
         if town and room is not None:raise ValueError('The people of a town with a story of its own have no rooms yet')
         stem=x.name.rsplit('-',1)[0];run=owned.scripts(self.campaign,stem);uses=Counter(run.get(o['script']) for o in x.objects if o['type']==1);kinds=owned.kinds(self.campaign,'pro_crit');hostile=stem in HOSTILE_TOWNS;known=[]
         for o in x.objects:
@@ -146,7 +146,7 @@ class Folk:
             if ranks:town.stand(made[0],script,at,yaw,made[1]);town.heard(script,self.voice if made[1]=='ACHR' else (0x2d,0,'beast'));self.count['people' if made[1]=='ACHR' else 'creatures']+=1;continue
             row=(made[0],at,yaw,made[1],ed+'Ref' if own else '')
             if room is None:self.loose.append(row)
-            else:room.append((*row,bool(own)))
+            else:room.append((*row,bool(own),o['serial']))
             self.count['people' if made[1]=='ACHR' else 'creatures']+=1
         return known
     def cupboards(self,x):
