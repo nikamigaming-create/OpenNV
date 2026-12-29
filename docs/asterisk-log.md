@@ -1,20 +1,42 @@
 # Local handoff
 
-## Work board · 29 December 14:36 UTC
+## Work board · 29 December 15:48 UTC
 
 | Row | Work | Who | Current result | Next check |
 | --- | --- | --- | --- | --- |
 | 5 | Standalone orders | Squad helper | 🟡 Helper observed 20 stair crossings, 10 crouched | Independent run and combat |
 | 6 | Inspector | Inspector helper | 🟡 Stop 61 → 23 warnings, arcade 8 → 7 | Review doors and table collision |
-| 7 | Room and stop | Coordinator | 🟡 Three exits locked until pickup. Signed photo intact in clinic. Simulator A opened Goodsprings | Flat Use shows zero polls. Verify reprint and wardrobe |
+| 7 | Room and stop | Coordinator | 🟡 New reached the station. RESET and wrap worked with simulator A. Signed revision retained one card and original photo on flat | Flat Use shows zero polls. Verify discard, reprint and wardrobe |
 | 8 | Crew quarters | Coordinator | 🟡 Six crossings, three floors walked, slept and resumed same order | Doors and unassisted travel |
 | 9 | Fighting ring | Coordinator | 🟡 Return confirmed after both scripted endings | Natural fight, then a person at the controls |
 | 10 | Funhouse | Coordinator + arcade helper | 🟡 Repaired all three, scored on two after reload | First score on main table, gallery |
-| 12–14 | Package, opening and story | Coordinator + helpers | 🟡 Courier Six RT edit verified through keys. Signed card, chart, receipt and envelope, both quests at 20 | Alternate interview, ordinary farewell, home drive and Capital |
+| 12–14 | Opening, story and review film | Coordinator + helpers | 🟡 West stalled at 115 on flat. Separate RT runs proved equip and saw difficulty prompt. Capital reached childhood 10 | Score clock, continuous walk, report, nursery and home |
 | 1–4, 11 | Classic rebuilds | Blocked | Not proven | Source material unavailable for this use |
 | 15–16 | Headset and runtime | Deferred | Not started here | Follow handoff order |
 
 ## Evidence and changes
+
+## 29 December — First Light and a signed correction
+
+- New on an empty TTWVR profile reached the moving cab, blast, then physical license machine with all three exits locked. Original Linehaul title motif and cab and station cues played. The simulator reticle and A button moved the rockers, wrapped Strength from 10 to 1 and reset all seven to 5 with five points to allocate. See `outputs/asterisk/robco-reset-rt.png` for the RT cabinet. The old title validator required world views even for the UI-only title. First road footage had a loading hitch and an end transition. Both takes rejected. Retaking after a separate title test and a score clock.
+- Fixed the arrival callback in `RevisePick.txt` to match the integer argument. In a fresh **flat** private TTW run from its signed fixture the machine opened at the bedside choice. Wrapped Luck at empty budget and Strength at 10. RESET worked. Signing committed 6,5,5,5,7,5,7 and returned to the bedside, with one card, same name, exact saved photo bytes and signed stats matching base values. Earlier comparison incorrectly used the other worker's different photograph. Direct activations and menu clicks. Native skills, traits, key and note, both quests at 20. Stage 115 stayed in voiced dialogue for 86 seconds without handing over the device. Full exit **not proven**. Flat Use reports no keystroke.
+- Current local source includes `166f4155` for the two-route review, encounter and prologue, `abbb08bd` for score timing and `067a4b1b` for nursery observations. 86 map tests and 58 wire tests passed here. These two helpers' new features are **not proven** in game. The flat monitor and simulated renderer are separate trials. No master or generated game data in Git.
+
+### 15:31 UTC · Door, bed and Capital
+
+- In the audible private RT handoff, count went 0 to 1 and the game equipped both wrist unit and glove. I saw Doc at the door and heard the native delivery. The player reply reached the difficulty question. The diagnostic originally sought an exact No button and missed the longer label. Fixed the selector. Completion, the actual report on the wrist and the walk outside **not proven**.
+- Local review film `outputs/asterisk/bedside-and-pipboy-rt.mp4` combines two separate private game tests. Cut at 26.5 seconds. Decoded 1,714 frames at 1920×1080/24 and 48 kHz stereo. Ten speech matches scored .976 to .996. Confirmed the live renderer and process sound on each source. The film is evidence of game behavior at the chair and the door only. No claim of uninterrupted traversal or measured mouth timing.
+- Beat from a signed save, private flat west draw one. The actual route loaded the patient at the bedside. Seated speaker, native blur, signed photograph, chart, receipt, key envelope, association, three tagged skills, traits and release at stage 110. Patient stayed by the bed. Card count 1, cases 20 / 10. A diagnostic move and direct activation of the bag advanced the truck case to 20. The door started stage 115, then the silent worker stalled for 86 seconds before the Pip-Boy. Newly added reset/revision gate goes in after the name and before the chart, **not proven**. Assumption is an optional memory of the real station with movement locked, then a return to the same patient. Keep bypasses it.
+- Reran Capital admission with the intermediate stage guard. Birth reached 100, running childhood reached 5 then 10. The driver waited without walking. The old observation script returned normally on timeout. It now rejects any incomplete handoff. Gate 31 meant the game was still running its family scene. Remaining steps **not proven**.
+- Integrated the first-party RESET, original horizon meshes, optional stereo score and skippable prelude. 49 secondary-lane tests and three radio checks plus x86 link passed. The first RT title attempt caught the standby screen and lost the simulator during New. Correcting timing. Retired 308 MB of unused test footage, images and temporary speech files. Revised local one-pager at `outputs/asterisk/open-nv-status.pdf`.
+
+### 15:09 UTC · Private actor, audio and route trials
+
+- An isolated RT game test started the actual wake sequence from the game's bedside marker. Saw Doc seated, the blurred view resolve, his head and mouth move and heard him speak. Stage listeners stopped the native timer for the name and mirror. This test moved the driver directly to the bed. Starting there from a haul, the optional revision and lip timing are **not proven**. The previous video still uses off-camera voices and ends at the bag.
+- In a separate diagnostic with the ordinary association question and an instrumented approach to the door I saw Doc speak in front of the door and heard him discuss the chip and introduce the Pip-Boy. Inventory, equip, final choices, report and walk outside **not proven**. The muted flat test stayed in conversation. Do the audible end-to-end run before claiming any of these.
+- A second west arrival and alternate answers reached the actual bag. East admission from the same signed card reached the medic, chart and birth record. The following transition failed closed at phase −8, step 2, birth 100, childhood 5. Childhood play **not proven**. The private input diagnostic still sees zero Use polls and calls the selected references directly.
+- Authored score Linehaul is local, 110 seconds, 48 kHz stereo. Listened through and verified the MP3. Its impact is at approximately 20 seconds. Runtime score, effect and timing **not proven**. The first-issue rockers already wrap to 1 at 10 or zero available. The separate physical reset and corrections are in progress.
+- Direction from the owner prioritizes the two first routes, a single signed portrait, correction only on request and all seven scores reset to 5 with five unspent. Current assumption is a discretionary rebuild at the bedside that changes the allocation only. Titles, audio, footage and diagnostic saves stay private.
 
 ## 29 December — Courier Six opening film
 

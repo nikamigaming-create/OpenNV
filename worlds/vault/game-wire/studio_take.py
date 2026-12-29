@@ -41,7 +41,12 @@ def reference(folder, name):
     return verify.reference(folder / (name + '.wav'))
 
 
-def validate(clip, pid, ready, names):
+def menu_state():
+    state = wire.state()
+    return (int(state['process']), state.get('main_menu'), state.get('cell'), wire.script('GetActiveMenuMode'))
+
+
+def validate(clip, pid, ready, names, title):
     meta = json.loads(clip.with_suffix('.json').read_bytes())
     # Even if a take fails, keep a diagnosis of its other channels.
     first = meta['frames'][0]
@@ -55,7 +60,10 @@ def validate(clip, pid, ready, names):
     with clip.with_suffix('.packets').open('rb') as raw:
         game = verify.read_packets(raw, start, length, scene=True)
     print('Game clock', clip.stem, verify.find_cues(game, cues), flush=True)
-    verify.check_frames(meta, ready, pid, scene=True)
+    if title:
+        verify.check_title(meta, ready, pid, *title)
+    else:
+        verify.check_frames(meta, ready, pid, scene=True)
     import private_renderer as renderer
     runtime = wire.WIRE.parent
     verify.check_lighting((runtime / 'renderer' / renderer.INI).read_text(encoding='cp1252'),
@@ -80,6 +88,7 @@ def record(name, seconds, *cues, keep=False):
     output.mkdir(parents=True)
     pid = int(wire.state()['process'])
     clip = output / (name + '.mp4')
+    title = [menu_state()] if name == 'Title' else []
     stop = output / 'cut'
     after = output / 'audio-stop'
     children = []
@@ -120,7 +129,9 @@ def record(name, seconds, *cues, keep=False):
     if any(child.returncode for child in children):
         raise RuntimeError('Recorder failure')
     try:
-        validate(clip, pid, ready, cues)
+        if title:
+            title.append(menu_state())
+        validate(clip, pid, ready, cues, title)
     except ValueError:
         # Keep one private frame of a rejected take for framing diagnosis.
         frame = BUILD / 'lighting' / ('rejected-' + name + '.png')
@@ -135,3 +146,12 @@ def record(name, seconds, *cues, keep=False):
         if TAKES.resolve() != TAKES:
             raise RuntimeError('Unexpected take folder')
         clip.replace(TAKES / clip.name)
+    # This directory was created exclusively for this single take. Release
+    # the raw audio and frame metadata before the next recorder starts.
+    if output.resolve() != output or output.parent != worker / 'take':
+        raise RuntimeError('Unexpected recording path')
+    for item in output.iterdir():
+        if not item.is_file() or item.resolve() != item or item.is_symlink():
+            raise RuntimeError('Unexpected recording output')
+        item.unlink()
+    output.rmdir()

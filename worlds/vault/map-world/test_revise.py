@@ -182,6 +182,11 @@ class Arrival:
 
 
 class Revision(unittest.TestCase):
+    def test_callback_accepts_the_integer_supplied_by_message_box(self):
+        lines = load(BEGIN / 'RevisePick.txt')
+        self.assertEqual(lines[0], 'int iButton')
+        self.assertIn('begin function {iButton}', lines)
+
     def unedited(self, a):
         self.assertEqual(list(a.actor.values()), SCORES)
         self.assertEqual(a.data['_FCLScores'], SCORES)

@@ -1,5 +1,6 @@
 ; Only an open request from the current arrival can sign a correction.
-float iButton
+; MessageBoxExAlt supplies an integer, like the license and clinic readers.
+int iButton
 int iPage
 int iResult
 int iDest

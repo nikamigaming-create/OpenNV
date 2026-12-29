@@ -11,7 +11,7 @@ import wave
 
 import numpy as np
 
-from check_take import PACKET, RATE, check_frames, check_lighting, decode_movie, find_cues, read_packets
+from check_take import PACKET, RATE, check_frames, check_lighting, check_title, decode_movie, find_cues, read_packets
 from spoken_take import select_submissions, speech_pcm, stage_cue
 
 
@@ -72,6 +72,27 @@ class CaptureChecks(unittest.TestCase):
             broken["frames"][8].update(change)
             with self.assertRaises(ValueError):
                 check_frames(broken, ready, 99)
+
+    def test_title_and_world_are_disjoint(self):
+        meta, ready = session()
+        title = (99, "1", "no form", "1013")
+        with self.assertRaisesRegex(ValueError, "Mixed title"):
+            check_title(meta, ready, 99, title, title)
+        for frame in meta["frames"]:
+            frame["projectionViews"] = 0
+        with self.assertRaisesRegex(ValueError, "Missing eye"):
+            check_frames(meta, ready, 99, scene=True)
+        self.assertEqual(check_title(meta, ready, 99, title, title), (1, 96000))
+        for mismatch in ((98, "1", "no form", "1013"), (99, "0", "no form", "1013"),
+                         (99, "1", "cell", "1013"), (99, "1", "no form", "1007")):
+            with self.assertRaises(ValueError):
+                check_title(meta, ready, 99, title, mismatch)
+        for wrong in (dict(projectionViews=2), dict(layers=2), dict(readRetryExhausted=True)):
+            changed = session()[0]
+            changed['frames'] = [frame.copy() for frame in meta['frames']]
+            changed['frames'][6].update(wrong)
+            with self.assertRaises(ValueError):
+                check_title(changed, ready, 99, title, title)
 
     def test_stale_mux_origin(self):
         meta, ready = session()

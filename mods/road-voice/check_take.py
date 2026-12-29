@@ -49,7 +49,18 @@ def check_lighting(settings, log):
 
 
 def check_frames(meta, ready, pid, *, scene=False):
-    limit = SCENE_SECONDS if scene else MAX_SECONDS
+    """The game world must provide both real projections on every frame."""
+    return _publication(meta, ready, pid, SCENE_SECONDS if scene else MAX_SECONDS, title=False)
+
+
+def check_title(meta, ready, pid, before, after):
+    """The empty-profile title menu is a single UI quad without a world."""
+    for snapshot in (before, after):
+        require(snapshot == (pid, '1', 'no form', '1013'), "Expected the same private title menu")
+    return _publication(meta, ready, pid, 15, title=True)
+
+
+def _publication(meta, ready, pid, limit, *, title):
     require(pid > 0 and meta["pid"] == ready["pid"] == pid, "Wrong session")
     require(meta["source"] == "private simulator final composited stereo"
             and meta["transportVersion"] == 2 and meta["eye"] == "right", "Wrong image source")
@@ -69,8 +80,11 @@ def check_frames(meta, ready, pid, *, scene=False):
     mux_errors = []
     first = frames[0]["sourceQpc"] / frequency
     for index, frame in enumerate(frames):
-        require(frame["frame"] == index and frame["projectionViews"] == 2 and frame["layers"] > 0
-                and not frame["readRetryExhausted"], "Missing eye publication")
+        if title:
+            require(frame["projectionViews"] == 0 and frame["layers"] == 1, "Mixed title and world")
+        else:
+            require(frame["projectionViews"] == 2 and frame["layers"] > 0, "Missing eye publication")
+        require(frame["frame"] == index and not frame["readRetryExhausted"], "Incomplete publication")
         require(frame["qpcFrequency"] == frequency and frame["sourceQpc"] > 0, "Frame clock changed")
         number = frame["sourceFrame"]
         stamp = frame["sourceQpc"] / frequency
