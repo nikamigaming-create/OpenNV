@@ -1,0 +1,94 @@
+; A button is an offer to work, not permission to bypass the physical
+; checks. Re-read inventory, goal, damage and distance after the menu closes.
+int iButton
+int iTicket
+int iCurrent
+int iFault
+int iPage
+int iSkill
+int iStage
+ref rPart
+ref rInspect
+ref rHome
+ref rEvent
+begin function {iButton}
+    let iTicket := player.AuxVarGetFlt "*FCTruckTicket"
+    let rPart := player.AuxVarGetRef "*FCTruckPart"
+    player.AuxVarErase "*FCTruckTicket"
+    player.AuxVarErase "*FCTruckPart"
+    if iTicket == 0 || iButton < 0 || iButton > 1
+        return
+    endif
+    if eval !(IsReference rPart)
+        return
+    endif
+    let rInspect := CompileScript "FCVault/TruckInspect.txt"
+    player.AuxVarSetFlt "*FCTruckCheck" 1
+    let iCurrent := Call rInspect rPart player
+    player.AuxVarErase "*FCTruckCheck"
+    if iCurrent != iTicket
+        return
+    endif
+    let iFault := player.AuxVarGetFlt "_FCTruckState"
+    let iPage := iTicket - (iFault + 1) * 10
+    if iButton == 1 && (iPage != 2 || iFault == 0)
+        return
+    endif
+
+    if iPage == 1
+        player.AuxVarSetFlt "_FCTruckWork" (iFault * 10 + 2)
+        if iFault == 1
+            MessageEx "Spare cell ready. Bring it to the front grille."
+        elseif iFault == 2
+            MessageEx "Jack and chain ready. Check the fan at the front grille."
+        elseif iFault == 3
+            MessageEx "The fuel runs clear. Check the ignition at the front grille."
+        else
+            MessageEx "The bed has a steady pulse. Check the starter at the front grille."
+        endif
+        return
+    elseif iPage == 3 || iPage == 4
+        ; The road controller owns departure, the drive and the final handoff.
+        player.AuxVarSetFlt "*FCTruckGo" 1
+        return
+    elseif iPage != 2
+        return
+    endif
+
+    let rHome := player.AuxVarGetRef "_FCTruckHome"
+    let rEvent := CompileScript "FCVault/DriverQuests.txt"
+    if iButton == 0
+        let iSkill := 0
+        if iFault == 1
+            let iSkill := 20
+        elseif iFault == 2
+            let iSkill := 45
+        elseif iFault == 3
+            let iSkill := 25
+        elseif iFault == 4
+            let iSkill := 30
+        endif
+        if player.GetAV Repair < iSkill
+            MessageEx "You need Repair %.0f. Use the grille again to call dispatch." iSkill
+            return
+        endif
+        let iStage := Call rEvent 7 rHome
+        if iStage != 40
+            return
+        endif
+        MessageEx "The engine catches on the second turn. Get in on the driver's side."
+    else
+        let iStage := Call rEvent 8 rHome
+        if iStage != 45
+            return
+        endif
+        if iFault == 2
+            MessageEx "The wrecker pulls the shroud clear. The fan turns. You owe the crew a ride."
+        else
+            MessageEx "The road crew gets 77 running. You owe them a ride."
+        endif
+    endif
+    player.AuxVarErase "_FCTruckWork"
+    player.AuxVarSetFlt "_FCTruckState" 0
+    player.AuxVarSetFlt "*FCTruckFixed" 1
+end

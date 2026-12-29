@@ -1,0 +1,190 @@
+; OnActivate for the three Fleet 77 controls. The button callback repeats
+; these checks in read-only mode before it changes anything on the truck.
+ref rPart
+ref rWho
+ref rDoor
+ref rEngine
+ref rRear
+ref rBase
+ref rLand
+ref rHome
+ref rGoal
+ref rKey
+ref rBag
+ref rQuest
+ref rEvent
+ref rPick
+int iCheck
+int iStage
+int iFault
+int iStep
+int iPage
+int iTicket
+begin function {rPart, rWho}
+    SetFunctionValue 0
+    if rWho != player || player.AuxVarGetFlt "*FCTruckGo"
+        return
+    endif
+    let iCheck := player.AuxVarGetFlt "*FCTruckCheck"
+    let rDoor := GetFormFromMod "OpenNV.esp" "001961"
+    let rEngine := GetFormFromMod "OpenNV.esp" "001962"
+    let rRear := GetFormFromMod "OpenNV.esp" "001963"
+    if eval !(IsReference rDoor) || !(IsReference rEngine) || !(IsReference rRear)
+        return
+    endif
+    if rPart == rDoor
+        let rBase := GetFormFromMod "OpenNV.esp" "001941"
+    elseif rPart == rEngine
+        let rBase := GetFormFromMod "OpenNV.esp" "001942"
+    elseif rPart == rRear
+        let rBase := GetFormFromMod "OpenNV.esp" "001943"
+    else
+        return
+    endif
+    if eval (rPart.GetBaseForm) != rBase
+        return
+    endif
+    if rDoor.GetDisabled || rEngine.GetDisabled || rRear.GetDisabled
+        return
+    endif
+    ; A parked truck can straddle two exterior cells.
+    if eval (player.GetParentCell) != (rPart.GetParentCell)
+        let rLand := player.GetWorldspace
+        if eval player.IsInInterior || !(IsFormValid rLand) || (rPart.GetWorldspace) != rLand
+            return
+        endif
+    endif
+    if player.GetDistance rPart > 225
+        return
+    endif
+    ; TruckBody places three controls 178, 302 and 452 units apart at any
+    ; heading. Reject the staging pile or a partially restored vehicle.
+    if rDoor.GetDistance rEngine < 166 || rDoor.GetDistance rEngine > 190
+        return
+    endif
+    if rDoor.GetDistance rRear < 290 || rDoor.GetDistance rRear > 315
+        return
+    endif
+    if rEngine.GetDistance rRear < 440 || rEngine.GetDistance rRear > 464
+        return
+    endif
+    let rQuest := GetFormFromMod "OpenNV.esp" "001901"
+    let rKey := GetFormFromMod "OpenNV.esp" "001902"
+    let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+    let rHome := player.AuxVarGetRef "_FCTruckHome"
+    let rGoal := player.AuxVarGetRef "_FCDGoal"
+    if eval !(IsFormValid rQuest) || !(IsFormValid rKey) || !(IsReference rBag) || !(IsReference rHome)
+        return
+    endif
+    if GetQuestCompleted rQuest || player.AuxVarSize "_FCTruckState" != 1
+        return
+    endif
+    let iFault := player.AuxVarGetFlt "_FCTruckState"
+    if eval iFault < 0 || iFault > 4 || iFault != (player.AuxVarGetFlt "_FCTruckState")
+        return
+    endif
+    if player.GetItemCount rKey != 1 || rBag.GetItemCount rKey != 0
+        if iCheck == 0
+            MessageEx "The lock takes the brass ignition key marked 77."
+        endif
+        return
+    endif
+    let iStage := GetStage rQuest
+    if iStage == 20 && iCheck == 0 && rGoal == rDoor
+        let rEvent := CompileScript "FCVault/DriverQuests.txt"
+        let iStage := Call rEvent 6 rDoor
+    endif
+
+    if iStage == 40 || iStage == 45
+        if rGoal != rHome || iFault != 0
+            return
+        endif
+        if rPart != rDoor
+            if iCheck == 0
+                MessageEx "The engine is running. Get in on the driver's side."
+            endif
+            return
+        endif
+        let iPage := 3 + (iStage == 45)
+    elseif iStage == 30 && rGoal == rDoor
+        ; Steps belong to a particular fault. One is the diagnosis and two
+        ; means the driver prepared the gear at the back of this truck.
+        let iStep := (player.AuxVarGetFlt "_FCTruckWork") - iFault * 10
+        if (iFault == 1 || iFault == 2) && iStep != 1 && iStep != 2
+            if iCheck
+                return
+            endif
+            if rPart != rEngine
+                MessageEx "Check under the hood. Something's missing up front."
+                return
+            endif
+            player.AuxVarSetFlt "_FCTruckWork" (iFault * 10 + 1)
+            if iFault == 1
+                MessageBoxEx "They took the battery and cut both leads. The spare cell sits behind the red service panel at the back.|Check the rear panel"
+            else
+                MessageBoxEx "The left wing folded into the fan. There's a jack and a chain in the red service panel at the back.|Check the rear panel"
+            endif
+            return
+        elseif iFault != 0 && iStep != 2
+            if rPart != rRear
+                if iCheck == 0
+                    if iFault == 3
+                        MessageEx "River mud in the fuel line. Drain the tank at the rear panel first."
+                    elseif iFault == 4
+                        MessageEx "The cold box has all the power. Check the rear transfer switch."
+                    else
+                        MessageEx "Unlock the red service panel at the back with the ignition key."
+                    endif
+                endif
+                return
+            endif
+            let iPage := 1
+        elseif rPart == rEngine
+            let iPage := 2
+        else
+            if iCheck == 0
+                MessageEx "Check the engine at the front grille."
+            endif
+            return
+        endif
+    else
+        return
+    endif
+
+    ; Tie the displayed choice to its role, damage and quest stage.
+    let iTicket := (iFault + 1) * 10 + iPage
+    SetFunctionValue iTicket
+    if iCheck
+        return
+    endif
+    let rPick := CompileScript "FCVault/TruckPick.txt"
+    player.AuxVarSetRef "*FCTruckPart" rPart
+    player.AuxVarSetFlt "*FCTruckTicket" iTicket
+    if iPage == 1
+        if iFault == 1
+            MessageBoxExAlt rPick "A spare cell and two jumper leads. Someone scratched LEAVE ONE FOR THE NEXT DRIVER into the lid.|Take the spare and leads|Leave"
+        elseif iFault == 2
+            MessageBoxExAlt rPick "The jack still holds pressure. A short chain hangs beside it.|Take the jack and chain|Leave"
+        elseif iFault == 3
+            MessageBoxExAlt rPick "The sight glass holds two layers. Half the tank is river water.|Drain until the fuel runs clear|Leave"
+        else
+            MessageBoxExAlt rPick "The cold bed still has a pulse. Its backup feed reads green.|Keep the bed on backup power|Leave"
+        endif
+    elseif iPage == 2
+        if iFault == 0
+            MessageBoxExAlt rPick "The battery cutoff is open. The paint on the switch has worn away in the shape of your thumb.|Close the cutoff and start 77|Leave"
+        elseif iFault == 1
+            MessageBoxExAlt rPick "Enough copper for one splice. Dispatch wants a ride in exchange for a jump.|[Repair 20] Fit the spare cell|Call for a jump|Leave"
+        elseif iFault == 2
+            MessageBoxExAlt rPick "The fan won't turn until the bent shroud comes free. A tow crew can pull it straight in exchange for a ride.|[Repair 45] Rig the jack and chain|Call the wrecker|Leave"
+        elseif iFault == 3
+            MessageBoxExAlt rPick "Clean fuel at the pump. The distributor is full of grit. Dispatch will trade a service call for a ride.|[Repair 25] Clean and dry the contacts|Call the service truck|Leave"
+        else
+            MessageBoxExAlt rPick "The starter has power but the relay is frozen. The cold bed is holding. Dispatch will trade a thaw for a ride.|[Repair 30] Warm the relay|Call the heater truck|Leave"
+        endif
+    elseif iPage == 3
+        MessageBoxExAlt rPick "Oil pressure steady. The road back to the Long Haul is open.|Drive 77 home|Stay here"
+    else
+        MessageBoxExAlt rPick "The crew left their call sign above the visor. You owe them a ride.|Drive 77 home|Stay here"
+    endif
+end
