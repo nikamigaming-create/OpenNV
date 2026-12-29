@@ -28,6 +28,7 @@ class Bone:
     to: tuple | None = None               # where it ends, for the bones that something can hit
     thick: float = 0.                     # radius of what can be hit
     loose: float = .5                     # radians it may swing when the animal is dead
+    twists: float = 0.                    # and turn about itself. 0: half as much
 
 
 @dataclass
@@ -95,6 +96,18 @@ def vector(v, numbers, scale=1.):
     v.x, v.y, v.z = (float(n) * scale for n in numbers)
 
 
+# What part of a body a bone is, in the game's own count. Parts that lie side by side do not push each other away when the animal goes limp.
+# The game knows no second neck and no third pair of legs: they count as something that dangles, as a ponytail does.
+PARTS = {'Pelvis': 2, 'Spine': 2, 'Spine1': 3, 'Spine2': 4, 'Head': 1, 'L UpperArm': 5, 'L Forearm': 6, 'L Hand': 7, 'L Thigh': 8, 'L Calf': 9, 'L Shank': 10, 'L Foot': 10,
+         'R UpperArm': 11, 'R Forearm': 12, 'R Hand': 13, 'R Thigh': 14, 'R Calf': 15, 'R Shank': 16, 'R Foot': 16}
+TAIL, DANGLES = 17, 21
+
+
+def part(name):
+    short = name.removeprefix('Bip01 ')
+    return TAIL if short.startswith('Tail') else PARTS.get(short, DANGLES)
+
+
 def body(n, bone, mass):
     """What bullets and the ground feel of a bone."""
     along = np.subtract(bone.to, bone.at)
@@ -106,12 +119,12 @@ def body(n, bone, mass):
     vector(capsule.second_point, along - inset, HAVOK)
     b = N.bhkRigidBody()
     b.shape = capsule
-    for layer in (b.havok_col_filter, b.havok_col_filter_copy): layer.layer = 8      # biped
+    for layer in (b.havok_col_filter, b.havok_col_filter_copy): layer.layer, layer.flags_and_part_number = 8, part(bone.name)      # biped
     b.collision_response, b.process_contact_callback_delay = 1, 0xffff
     vector(b.translation, bone.at, HAVOK)
     b.rotation.w = 1.
     length = np.linalg.norm(along) * HAVOK
-    for axis in ('m_11', 'm_22', 'm_33'): setattr(b.inertia, axis, float(max(.2, mass * length ** 2 / 6)))
+    for axis in ('m_11', 'm_22', 'm_33'): setattr(b.inertia, axis, float(mass * max(1., length ** 2 / 6)))
     vector(b.center, along / 2, HAVOK)
     b.mass, b.linear_damping, b.angular_damping, b.friction, b.restitution = mass, .1, .05, .6, .2
     b.max_linear_velocity, b.max_angular_velocity, b.penetration_depth = 1068., 31.57, .15
@@ -141,11 +154,41 @@ def joint(child, parent, bone, above):
         vector(getattr(r, f'twist_{end}'), along)
         vector(getattr(r, f'plane_{end}'), beside)
         vector(getattr(r, f'motor_{end}'), np.cross(along, beside))
-    r.cone_max_angle, r.plane_min_angle, r.plane_max_angle = bone.loose, -bone.loose, bone.loose
-    r.twist_min_angle, r.twist_max_angle, r.max_friction = -bone.loose / 2, bone.loose / 2, 20.
+    twists, aside = bone.twists or bone.loose / 2, min(bone.loose, 1.5)
+    r.cone_max_angle, r.plane_min_angle, r.plane_max_angle = bone.loose, -aside, aside
+    r.twist_min_angle, r.twist_max_angle, r.max_friction = -twists, twists, 20.
     child.num_constraints = 1
     child.constraints.update_size()
     child.constraints[0] = tie
+
+
+LOOKS, ROOM_LEFT = 25, .12                # moments of each movement that are looked at; radians a joint may go beyond them
+
+
+def limber(bones, motions):
+    """The same bones, with joints that allow every pose of the movements. A joint that is bent farther than it may be when the animal
+    dies is thrown back by force, and the skin tears."""
+    named, most = {b.name: b for b in bones}, {b.name: (0., 0.) for b in bones if b.to}
+    still = np.array((1., 0, 0, 0))
+    for motion in motions:
+        for t in np.linspace(0, motion.seconds, LOOKS):
+            pose = {name: np.array(turn, float) / np.linalg.norm(turn) for name, (turn, *_) in motion.pose(t).items()}
+            for name in most:
+                bone, turn = named[name], pose.get(name, still)
+                above = bone.parent
+                while above and not named[above].to: turn, above = after(pose.get(above, still), turn), named[above].parent
+                along = np.subtract(bone.to, bone.at)
+                along = along / np.linalg.norm(along)
+                w, v = turn[0], turn[1:]
+                swung = along + 2 * np.cross(v, np.cross(v, along) + w * along)
+                swing, twist = np.arccos(np.clip(swung @ along, -1, 1)), 2 * np.arctan2(abs(v @ along), abs(w))
+                most[name] = max(most[name][0], swing), max(most[name][1], twist)
+    return [replace(b, loose=min(3., max(b.loose, most[b.name][0] + ROOM_LEFT)), twists=min(3., max(b.loose / 2, most[b.name][1] + ROOM_LEFT))) if b.to else b for b in bones]
+
+
+def after(a, b):
+    """One turn (w x y z) after another."""
+    return np.array((a[0] * b[0] - a[1:] @ b[1:], *(a[0] * b[1:] + b[0] * a[1:] + np.cross(a[1:], b[1:]))))
 
 
 def bone_nodes(bones):
@@ -158,8 +201,8 @@ def bone_nodes(bones):
     return made
 
 
-def skeleton(bones, middle, size, mass=60.):
-    """``middle`` and ``size``: the box in which the animal moves about, from its middle to each side."""
+def skeleton(bones, middle, size, mass=5.):
+    """``middle`` and ``size``: the box in which the animal moves about, from its middle to each side. ``mass``: of each bone."""
     d, root = data(), node(N.BSFadeNode, 'Scene Root')
     d.roots = [root]
     bound = N.BSBound()
@@ -175,7 +218,7 @@ def skeleton(bones, middle, size, mass=60.):
     solid = [b for b in bones if b.to]
     named, bodies = {b.name: b for b in bones}, {}
     for b in bones: nodes[b.name].controller = controller(N.NiTransformController, nodes[b.name])
-    for b in solid: bodies[b.name] = body(nodes[b.name], b, mass / len(solid))
+    for b in solid: bodies[b.name] = body(nodes[b.name], b, mass)
     for b in solid:
         above = b.parent
         while above and above not in bodies: above = named[above].parent
