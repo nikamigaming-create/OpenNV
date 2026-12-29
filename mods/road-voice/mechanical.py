@@ -1,4 +1,4 @@
-"""Seven original, deterministic sound effects for the physical desk and the cab."""
+"""Original, deterministic sound effects for the physical desk and the cab."""
 import wave
 
 import numpy as np
@@ -88,11 +88,43 @@ def highway(rng):
     return dict(RoadEngine=diesel(rng), RoadHorn=horn[:round(1.32 * RATE)], RoadImpact=crash)
 
 
+def tow():
+    """Called as the tow is accepted. The hook seats 1.08 seconds later."""
+    # An independent seed leaves all earlier recordings reproducible.
+    rng = np.random.default_rng(7707)
+    t = clock(1.32)
+    steel = hiss(t, rng, 1700, 8100)
+    case = hiss(t, rng, 165, 1450)
+
+    # Each link kicks its neighbour a few milliseconds after striking the bed.
+    sound = np.zeros_like(t)
+    for at, ring, weight in ((.021, 1523, .75), (.067, 1912, .53), (.093, 1349, .71),
+                             (.152, 1735, .45), (.187, 1460, .32), (.272, 1779, .26)):
+        sound += weight * clack(t, steel, at, ring, .033)
+        sound += .38 * weight * clack(t, steel, at + .008, ring * 1.47, .017)
+
+    # The motor takes up slack, then labours against the axle. Keep the
+    # gear teeth and casing on the same shaft even as the speed changes.
+    free = np.clip((t - .18) / .17, 0, 1)
+    load = np.clip((t - .58) / .47, 0, 1)
+    shaft = TAU * np.cumsum(23 + 31 * free - 20 * load + .7 * case) / RATE
+    gear = np.sin(13 * shaft + .44 * np.sin(shaft))
+    motor = .23 * np.sin(3 * shaft) + .14 * gear
+    motor += (.13 + .08 * load) * case + .055 * steel
+    pawl = np.maximum(0., np.cos(.4 * shaft)) ** 9
+    sound += motor * (1 + .56 * pawl) * envelope(t, .175, 1.063, .072)
+
+    sound += .53 * clack(t, case, 1.08, 235, .042)
+    sound += .24 * clack(t, steel, 1.109, 671, .027)
+    return sound
+
+
 def render(folder):
     rng = np.random.default_rng(2077)
-    for name, sound in (counter(rng) | highway(rng)).items():
+    sounds = counter(rng) | highway(rng) | {'RoadTow': tow()}
+    for name, sound in sounds.items():
         sound -= sound.mean(axis=0)
-        level = .77 if name == 'RoadEngine' else .92
+        level = {'RoadEngine': .77, 'RoadTow': .55}.get(name, .92)
         normal = np.tanh(sound * 1.6 / np.max(abs(sound))) * level
         if name != 'RoadEngine':
             edge = np.linspace(0, 1, 240)

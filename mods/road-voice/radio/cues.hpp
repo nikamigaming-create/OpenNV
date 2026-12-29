@@ -14,7 +14,7 @@ constexpr const char* speech[] = {
     "WrenCold", "WrenMercy", "WrenReturn", "WrenGhoul", "WrenMutant", "WrenRobot"
 };
 constexpr const char* effects[] = {
-    "", "DeskSwitch", "DeskShutter", "DeskPrint", "DeskTake", "RoadHorn", "RoadImpact"
+    "", "DeskSwitch", "DeskShutter", "DeskPrint", "DeskTake", "RoadHorn", "RoadImpact", "RoadTow"
 };
 
 struct Wave {

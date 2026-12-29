@@ -31,7 +31,12 @@ Wave testWave(unsigned channels) {
 }
 
 int main() {
-    static_assert(std::size(speech) == 22 && std::size(effects) == 7);
+    static_assert(std::size(speech) == 22 && std::size(effects) == 8);
+    const std::array<const char*, 8> effectOrder{
+        "", "DeskSwitch", "DeskShutter", "DeskPrint", "DeskTake", "RoadHorn", "RoadImpact", "RoadTow"
+    };
+    for (std::size_t cue = 0; cue < effectOrder.size(); ++cue)
+        assert(std::string(effects[cue]) == effectOrder[cue]);
     assert(std::string(speech[1]) == "WrenDispatch" && std::string(speech[21]) == "WrenRobot");
     auto mono = testWave(1), stereo = testWave(2);
     assert(mono.parse(false) && mono.frames() == 256 && mono.offset == 44);

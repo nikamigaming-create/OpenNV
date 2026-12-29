@@ -2,6 +2,7 @@
 
 Run with Python -B and three project directories, for example
   check_western_timing.py local/map-world/begin mods/road-voice tmp/road-voice
+Use --effects-dir to check a freshly rendered, isolated mechanical fixture.
 
 This synthetic clock assumes a neutral pedal, immediate button selection, one
 audio poll per rendered frame and no stalls. No game, decoder or output files.
@@ -173,22 +174,28 @@ def simulate(programs, speech, effects, durations, stride, initial, strike, scen
     horn = scene == 2 and choice == 2
     if horn:
         expected.append('RoadHorn')
-    expected.extend(['RoadImpact', 'WrenGone'])
+    towing = scene == 1 and choice == 2
+    effect = 'RoadTow' if towing else 'RoadImpact'
+    expected.extend([effect, 'WrenGone'])
     require(list(start) == expected, f'Unexpected audio events {start}')
     require(start['WrenGoods'] >= -initial['_FCTripTime'], 'Radio began during the engine lead-in')
     require(start[warning] < stopped, 'Warning after vehicle stopped')
     require(picked >= start[warning] + durations[warning], 'Choice over radio')
     require(now >= voice_end, 'Consequence over radio')
-    require(abs(start['RoadImpact'] - picked - strike) <= 1 / fps + 1e-6, 'Strike out of sync')
-    overlap = start['RoadImpact'] + durations['RoadImpact'] - start['WrenGone']
+    offset = start[effect] - picked
+    expected_offset = 0 if towing else strike
+    require(abs(offset - expected_offset) <= 1 / fps + 1e-6, f'{effect} out of sync')
+    overlap = start[effect] + durations[effect] - start['WrenGone']
+    if towing:
+        require(overlap <= 0, 'Winch masks radio reply')
     cut = durations['RoadHorn'] - (start['RoadImpact'] - start['RoadHorn']) if horn else 0
     print(f"{warning:10} {choice} {fps:2} fps  goods {start['WrenGoods']:4.2f}  slip {start['WrenSlip']:4.2f}  "
           f'warning {start[warning]:5.2f}  stop {stopped:5.2f}  '
-          f'choice {picked:5.2f}  wait {picked-stopped:4.2f}  impact/voice {max(0, overlap):4.2f}  '
+          f'choice {picked:5.2f}  wait {picked-stopped:4.2f}  {effect}/voice {max(0, overlap):4.2f}  '
           f'horn cut {max(0, cut):4.2f}  result {now:5.2f}')
 
 
-def check(begin, voice, audio):
+def check(begin, voice, audio, effects_dir=None):
     programs = {name: list(script(begin / (name + '.txt')))
                 for name in ('TripDrive', 'Road', 'TripSound', 'TripPick', 'Dispatch')}
     header = (voice / 'radio/cues.hpp').read_text('utf8')
@@ -198,9 +205,12 @@ def check(begin, voice, audio):
         return re.findall(r'"(\w*)"', source)
 
     speech, effects = names('speech'), names('effects')
-    durations = {stem: seconds(audio / folder / (stem + '.wav'))
-                 for folder, cues in (('night', speech[9:14]), ('mechanical', effects[5:7])) for stem in cues}
-    seconds(audio / 'mechanical/RoadEngine.wav', stereo=True)
+    require(effects[5:8] == ['RoadHorn', 'RoadImpact', 'RoadTow'], 'Unexpected road effect identifiers')
+    effects_dir = effects_dir or audio / 'mechanical'
+    durations = {stem: seconds(folder / (stem + '.wav'))
+                 for folder, cues in ((audio / 'night', speech[9:14]), (effects_dir, effects[5:8]))
+                 for stem in cues}
+    seconds(effects_dir / 'RoadEngine.wav', stereo=True)
     tick = (begin / 'TripTick.txt').read_text('ascii')
     require('let iReady := Call rCall iPhase' in tick, 'Review trip radio gate')
     require('player.AuxVarSetFlt "*FCRoadLoop" 1' in tick, 'Missing engine start')
@@ -224,4 +234,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for folder in ('begin', 'voice', 'audio'):
         parser.add_argument(folder, type=Path)
+    parser.add_argument('--effects-dir', type=Path, help='Use this effects fixture instead of audio/mechanical')
     check(**vars(parser.parse_args()))
