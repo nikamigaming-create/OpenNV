@@ -1,20 +1,28 @@
 # Local handoff
 
-## Work board · 29 December 10:33 UTC
+## Work board · 29 December 11:02 UTC
 
 | Row | Work | Who | Current result | Next check |
 | --- | --- | --- | --- | --- |
-| 5 | Standalone orders | Squad helper | 🟡 Five saved orders restored, 11/12 movement checks | Brill walked on Wait, stair test |
+| 5 | Standalone orders | Squad helper | 🟡 Wait drift corrected in retest | Crouch transitions and combat |
 | 6 | Inspector | Inspector helper | 🟡 Stop 61 → 23 warnings, arcade 8 → 7 | Review doors and table collision |
-| 7 | Room and stop | Coordinator | 🟡 New, dressed, first license signed and restored from disk | Enter name, choose look, travel to both openings |
+| 7 | Room and stop | Coordinator + portrait helper | 🟡 Native tester assigned 40 points, named license inspected | Physical issue, photograph, take it to leave |
 | 8 | Crew quarters | Coordinator | 🟡 Six crossings, three floors walked, slept and resumed same order | Doors and unassisted travel |
 | 9 | Fighting ring | Coordinator | 🟡 Return confirmed after both scripted endings | Natural fight, then a person at the controls |
 | 10 | Funhouse | Coordinator + arcade helper | 🟡 Repaired all three, scored on two after reload | First score on main table, gallery |
-| 12–14 | Package, opening and story | Coordinator + helpers | 🟡 Three Wren lines heard, audio checks passed on fixtures | Live voice, branching road, ray-traced film |
+| 12–14 | Package, opening and story | Coordinator + helpers | 🟡 Three Wren lines heard in isolation, private renderer verified on disk | Live sound, ray tracing, opening film |
 | 1–4, 11 | Classic rebuilds | Blocked | Not proven | Source material unavailable for this use |
 | 15–16 | Headset and runtime | Deferred | Not started here | Follow handoff order |
 
 ## Evidence and changes
+
+## 29 December — RobCo machine and opening film
+
+The driver's first interaction is now intended to be a machine. Collect the printed license from its slot before leaving. The picture is the driver at issue, kept on the carried card even after a later change of face. Inspection alone never unlocks a rewrite. Explicitly requested a full ray-traced opening with sound. Synthetic art is original stock, never proof of an in-game portrait.
+
+In the private flat worker I entered Frankie West through the game's input field, inspected the reusable license from inventory, and read back the seven overlaid fields. These were diagnostic setups. In a separate room jump the plain tester returned 35. Repeated with the native 40-point setting, used the control buttons and observed the tester close with 6, 6, 6, 6, 6, 5, 5. The physical model passed all five offline checks covering eleven controls. Activation, a signed photo on a real card, a blocked exit and the continuous opening **not proven**.
+
+Verified a local project renderer package and simulator configuration, then reran seven staging checks. The approved copy is for disposable workers only. Film acceptance needs the composed right eye, observed hardware ray tracing, a matched lighting control, process-only game audio with music disabled, correctly timed voices and a played-back local clip. No headset claim. The two direct sound trials reported zero voice events. Live dialogue and RT **not proven**.
 
 ## 29 December — First issue in the game
 
