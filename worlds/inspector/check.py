@@ -4,6 +4,8 @@ Run through lane2.sh and alone.sh since this compiles a private copy of the ray 
 Use --data for the test copy's Data directory and --plugin for an alternate build.
 For the second room layout use --disable 001021 --enable 001022 own-room.
 For a new interior use --plugin <file> --cell <editor ID> --start <x> <y> <z>.
+Add --master <file> before the primary mod or --overlay <file> after it, in
+load order. Each file's folder also contributes loose meshes and textures.
 An exit code of 1 means findings remain. A clean scan does not prove gameplay.
 """
 import argparse
@@ -27,12 +29,13 @@ def _local_number(text):
     return number
 
 
-def _report(folder, data, lands, requested):
-    book = scene.Book(lands[0].plugin, data=data)
-    prefix = len(book.main.masters) << 24
+def _report(folder, data, lands, requested, masters=(), overlays=()):
+    book = scene.Book(lands[0].plugin, data=data, masters=masters, overlays=overlays)
+    prefix = book.slots[book.main.name.casefold()] << 24
     switches = {prefix | number: enabled for number, enabled in requested.items()}
-    build = hashlib.sha256(book.main.raw).hexdigest()[:16]
-    reports = []
+    builds = {plugin.name: hashlib.sha256(plugin.raw).hexdigest()[:16] for plugin in book.active}
+    build = builds[book.main.name]
+    reports = [f'{name} ({digest})' for name, digest in builds.items()]
     total = 0
     for index, land in enumerate(lands):
         result = folder / str(index)
@@ -42,8 +45,19 @@ def _report(folder, data, lands, requested):
         count = len(plan['faults'])
         total += count
         reports.append(f'{land.title} ({build}), {len(plan["squares"])} squares, {count} ray findings')
+        for name, drawn in plan['sources'].items():
+            reports.append(f'  {name} contributes {drawn} drawn references')
+        for source in plan['arrivals']:
+            reports.append(f'  Door arrival from {source}')
         if count:
-            reports.append(Notes(result).list())
+            reports.append(Notes(result).list(include_warnings=False))
+    for plugin in book.active:
+        path = plugin.path
+        if hashlib.sha256(path.read_bytes()).hexdigest()[:16] != builds[path.name]:
+            raise RuntimeError(f'{path.name} changed during the check. Run it again.')
+    for message in book.warnings:
+        reports.append(f'Warning: {message}')
+        total += 1
     return total, '\n'.join(reports)
 
 
@@ -73,6 +87,8 @@ def main(argv=None):
     parser.add_argument('lands', nargs='*', help=f'Registered places: {places}')
     parser.add_argument('--data', required=True, type=Path)
     parser.add_argument('--plugin', type=Path)
+    parser.add_argument('--master', type=Path, action='append', default=[], help='Load before --plugin, repeatable')
+    parser.add_argument('--overlay', type=Path, action='append', default=[], help='Load after --plugin, repeatable')
     parser.add_argument('--cell', help='Editor ID of one unregistered interior')
     parser.add_argument('--start', nargs=3, type=float, action='append', metavar=('X', 'Y', 'Z'),
                         help='A walkable point, repeat for disconnected entrances')
@@ -95,7 +111,7 @@ def main(argv=None):
     # A loaded DLL stays locked on Windows. Let the worker exit before cleanup.
     with TemporaryDirectory(prefix='opennv-rays-') as scratch:
         with ProcessPoolExecutor(max_workers=1) as worker:
-            job = worker.submit(_report, Path(scratch), args.data, lands, switches)
+            job = worker.submit(_report, Path(scratch), args.data, lands, switches, args.master, args.overlay)
             try:
                 total, report = job.result()
             except (Exception, SystemExit) as error:

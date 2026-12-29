@@ -1,6 +1,7 @@
 """Everything the rays have to say about a land, square by square, and where the camera has to stand for its pictures."""
 import hashlib
 import json
+from collections import Counter
 from dataclasses import asdict
 
 import numpy as np
@@ -31,7 +32,8 @@ def survey(land, folder, *, book=None, switches=None):
     low, high = _part(scene, land)
     grid = Grid(low, high, land.side)
     bounds = scene.bounds()
-    faults = _shared(book, scene) + judge.things(scene, low[:2], high[:2]) + judge.walls(scene, spots) + judge.edges(scene, spots) + judge.doors(scene, _ways_in(book, land, scene))
+    incoming = list(book.ways_in({thing.number for thing in scene.things}))
+    faults = _shared(book, scene) + judge.things(scene, low[:2], high[:2]) + judge.walls(scene, spots) + judge.edges(scene, spots) + judge.doors(scene, incoming)
     squares = {}
     for name in grid.names():
         first, last = grid.corners(name)
@@ -47,6 +49,9 @@ def survey(land, folder, *, book=None, switches=None):
         fault['square'] = grid.of(fault['where'])
         fault['camera'] = _camera(scene, spots, fault)
     plan = {'title': land.title, 'build': build(land), 'day': land.day, 'outdoors': scene.outdoors, 'top': float(high[2]), 'squares': squares, 'faults': worst, 'things': len(scene.drawn), 'triangles': len(scene.rays.corners)}
+    plan['sources'] = dict(Counter(book.winners[thing.number].plugin.name for thing in scene.drawn))
+    plan['arrivals'] = [source for source, _ in incoming]
+    plan['warnings'] = list(book.warnings)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / 'plan.json').write_text(json.dumps(plan, indent=1))
     return plan
@@ -79,21 +84,6 @@ def _ground(scene, at):
     """How high the ground is somewhere nobody can walk."""
     reach, number, _ = scene.rays.cast(np.array([[*at, 1e5]]), judge.DOWN, passed=judge.SOLID)
     return float(1e5 - reach[0]) if number[0] >= 0 else 0.
-
-
-def _ways_in(book, land, scene):
-    """Every door of the plugin whose other end stands here, and where it lets one out."""
-    here = {thing.number for thing in scene.things}
-    found = []
-    for tag, number, flags, at, size, _ in book.every():
-        if tag != b'REFR':
-            continue
-        said = dict(book.main.fields(flags, at, size))
-        if b'XTEL' in said:
-            other, *way = scenes.struct.unpack('<I6f', said[b'XTEL'][:28])
-            if other in here:
-                found.append((f'{number & 0xFFFFFF:06X}', way))
-    return found
 
 
 def _shared(book, scene):

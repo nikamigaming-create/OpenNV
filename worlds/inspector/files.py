@@ -69,6 +69,7 @@ class Plugin:
     PLACES = (b'WRLD', b'CELL', b'DIAL')
 
     def __init__(self, path):
+        self.path = path
         self.name = path.name
         self.raw = path.read_bytes()
         at = struct.unpack_from('<I', self.raw, 4)[0]
@@ -96,7 +97,7 @@ class Plugin:
         found = {}
         for start, end in self.tops(places=False):
             for tag, number, flags, at, size, _ in plugin_records.records(self.raw, start, end):
-                if self.owner(number)[1] not in wanted:
+                if number >> 24 != len(self.masters) or (number & 0xFFFFFF) not in wanted or flags & 0x20:
                     continue
                 said = dict(reversed(self.fields(flags, at, size)))
                 text = {key: said.get(key, b'').rstrip(b'\0').decode('latin1') for key in (b'EDID', b'MODL')}
