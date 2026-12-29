@@ -29,6 +29,14 @@ cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT "{HERE / 'test_radio.cpp'}" /Fe:test
 if errorlevel 1 exit /b 1
 test_radio.exe
 if errorlevel 1 exit /b 1
+cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT "{HERE / 'test_score.cpp'}" /Fe:test_score.exe
+if errorlevel 1 exit /b 1
+test_score.exe
+if errorlevel 1 exit /b 1
+cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT "{HERE / 'test_score_radio.cpp'}" /Fe:test_score_radio.exe /link xaudio2.lib
+if errorlevel 1 exit /b 1
+test_score_radio.exe
+if errorlevel 1 exit /b 1
 cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT /LD "{HERE / 'radio.cpp'}" /Fe:OpenNVRadio.dll /link /DEF:"{HERE / 'radio.def'}" /IMPLIB:radio.lib xaudio2.lib
 exit /b %errorlevel%
 ''', encoding='ascii')

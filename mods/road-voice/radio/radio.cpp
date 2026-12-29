@@ -13,6 +13,7 @@
 #include "../../../worlds/vault/map-world/stage/nvse_api.hpp"
 #include "cues.hpp"
 #include "archive.hpp"
+#include "score.hpp"
 
 static_assert(sizeof(void*) == 4, "Build for the 32-bit New Vegas runtime");
 
@@ -21,6 +22,7 @@ using namespace dispatch;
 Scripts* scripts = nullptr;
 Script *world, *say, *fx, *loop, *pitch, *voice, *clear;
 Script *masterVolume, *voiceVolume, *effectsVolume;
+Script *scoreCue, *scoreVoice, *scoreLevel, *dialogue;
 std::string directory, gameSpeech;
 bool ready = false, reset = false, loopRequested = false;
 bool privateRun = false, muted = false;
@@ -175,7 +177,74 @@ struct Channel {
 };
 Channel radio, desk, engine;
 
+// A single fixed, original recording. Scripts select an interval, never a path.
+constexpr unsigned cuts[] = {0, 24, 44, 70, 90, 110};
+constexpr const char* titles[] = {"", "Linehaul1", "Linehaul2", "Linehaul3", "Linehaul4", "Linehaul5"};
+static_assert(std::size(cuts) == std::size(titles) && cuts[5] == score_detail::seconds);
+
+template<class Track>
+struct ScoreChannel {
+    Track track;
+    int held = 0;
+    bool fading = false;
+    ULONGLONG previous = 0;
+    float duck = 1.f;
+
+    void halt() {
+        const bool playing = track.active();
+        track.stop(true);
+        if (playing) report("score-stop", titles[held], track.played());
+        held = 0;
+        fading = false;
+    }
+
+    // A consumed request never waits on playback. Publish only transitions.
+    // Duplicate requests stay latched even after a natural end or missing file.
+    template<class Start, class Publish>
+    void update(double request, float gain, bool speaking, ULONGLONG now, Start start, Publish publish) {
+        if (request == -2 || (request == -1 && !track.active())) {
+            halt();
+            publish(0);
+            return;
+        }
+        if (request == -1) {
+            track.stop();
+            fading = true;
+        } else if (!(request >= 0 && request < std::size(cuts) && std::floor(request) == request)) {
+            halt();
+            publish(-1);
+            return;
+        }
+        if (!track.active() && (request <= 0 || request == held)) return;
+        // Reach speech level in 60 ms, then bring the music back over 240 ms.
+        const float target = speaking ? .35f : 1.f;
+        const float step = float(now - previous) * .65f / (speaking ? 60.f : 240.f);
+        previous = now;
+        duck = track.active() ? std::clamp(target, duck - step, duck + step) : target;
+        gain *= duck;
+        if (request > 0 && request != held) {
+            if (track.active()) halt();
+            held = int(request);
+            const int state = start(track, cuts[held - 1], cuts[held], gain);
+            report(state > 0 ? "score-start" : "score-failed", titles[held], track.frames(),
+                   state > 0 ? long(gain * 1000) : state);
+            publish(state > 0 ? held : state);
+            return;
+        }
+        const int state = track.tick(gain);
+        if (state != 1) {
+            report(state < 0 ? "score-failed" : fading ? "score-stop" : "score-finish",
+                   titles[held], track.played(), state);
+            if (fading) held = 0;
+            fading = false;
+            publish(state);
+        }
+    }
+};
+ScoreChannel<Score> music;
+
 void halt() {
+    music.halt();
     radio.stop();
     desk.stop();
     engine.stop();
@@ -194,28 +263,60 @@ Script* consume(const char* key) {
     return scripts->compile(code.c_str());
 }
 
+void bindScore() {
+    // Write a cue (1..5), -1 for a short fade, or -2 for an immediate cut.
+    // Zero means no request. After consumption ScoreVoice holds the playing
+    // cue, zero for idle, or a negative playback error. Stop to replay a cue.
+    // Level is a live linear fader independent of the game's music setting.
+    scoreCue = consume("*FCScoreCue");
+    scoreVoice = scripts->compile("int state\nbegin function {state}\nplayer.AuxVarSetFlt \"*FCScoreVoice\" state\nend");
+    scoreLevel = scripts->compile("begin function {}\nif player.AuxVarSize \"*FCScoreLevel\" == 0\n"
+                                  "SetFunctionValue 0.35\nelse\n"
+                                  "SetFunctionValue (player.AuxVarGetFlt \"*FCScoreLevel\")\nendif\nend");
+    dialogue = scripts->expression("MenuMode 1009");
+}
+
 void init() {
     privateTrace();
     world = scripts->compile("begin function {}\nif MenuMode 1013 || MenuMode 1007\nreturn\nendif\n"
                              "if eval player.GetParentCell\nSetFunctionValue 1\nendif\nend");
     say = consume("*FCWrenSay");
     fx = consume("*FCDeskFX");
+    bindScore();
     loop = scripts->expression("player.AuxVarGetFlt \"*FCRoadLoop\"");
     pitch = scripts->expression("player.AuxVarGetFlt \"*FCRoadPitch\"");
     voice = scripts->compile("int state\nbegin function {state}\nplayer.AuxVarSetFlt \"*FCWrenVoice\" state\nend");
     clear = scripts->compile("begin function {}\nplayer.AuxVarSetFlt \"*FCWrenVoice\" 0\n"
                              "player.AuxVarSetFlt \"*FCWrenSay\" 0\nplayer.AuxVarSetFlt \"*FCDeskFX\" 0\n"
-                             "player.AuxVarSetFlt \"*FCRoadLoop\" 0\nend");
+                             "player.AuxVarSetFlt \"*FCRoadLoop\" 0\nplayer.AuxVarSetFlt \"*FCScoreCue\" 0\n"
+                             "player.AuxVarSetFlt \"*FCScoreVoice\" 0\nend");
     ready = world && say && fx && loop && pitch && voice && clear;
     masterVolume = scripts->expression("GetNumericINISetting \"fDefaultMasterVolume:Audio\"");
     voiceVolume = scripts->expression("GetNumericINISetting \"fDefaultVoiceVolume:Audio\"");
     effectsVolume = scripts->expression("GetNumericINISetting \"fDefaultEffectsVolume:Audio\"");
     report("ready", "dispatch", ready);
+    report("ready", "score", scoreCue && scoreVoice && scoreLevel && dialogue);
 }
 
 float level(Script* setting, double fallback) {
     const auto master = std::clamp(number(masterVolume, 1.), 0., 1.);
     return float(master * std::clamp(number(setting, fallback), 0., 1.));
+}
+
+void scoreTick(bool inWorld) {
+    if (!scoreCue || !scoreVoice || !scoreLevel || !dialogue) return;
+    const double request = inWorld ? number(scoreCue) : 0;
+    if (!request && !music.track.active()) return;
+    const float gain = level(scoreLevel, 0.);
+    const bool speaking = radio.source || number(dialogue) != 0;
+    music.update(request, gain, speaking, GetTickCount64(),
+        [](Score& track, unsigned first, unsigned last, float volume) {
+            return track.play(activate() ? device : nullptr, directory + "Linehaul.wav", first, last, volume);
+        },
+        [](int state) {
+            Element out{};
+            scripts->call(scoreVoice, nullptr, nullptr, &out, 1, state);
+        });
 }
 
 void tick() {
@@ -224,7 +325,10 @@ void tick() {
         if (state != 1) status(state);
     }
     desk.poll();
-    if (!number(world)) return;
+    if (!number(world)) {
+        scoreTick(false);
+        return;
+    }
     if (reset) {
         Element out{};
         scripts->call(clear, nullptr, nullptr, &out, 0);
@@ -244,6 +348,7 @@ void tick() {
             status(started > 0 ? int(line) : started);
         }
     }
+    scoreTick(true);
     const double sound = number(fx);
     if (sound >= 1 && sound < std::size(effects) && std::floor(sound) == sound)
         desk.begin(effects[int(sound)], false, level(effectsVolume, 1.));

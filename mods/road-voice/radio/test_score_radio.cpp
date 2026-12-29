@@ -1,0 +1,197 @@
+// Exercise the production cue controller and xNVSE call boundary without
+// initializing the plugin, opening an audio device, or reading a recording.
+#include "radio.cpp"
+#include <cassert>
+#include <cstdarg>
+#include <deque>
+#include <limits>
+
+struct Script {
+    std::string code;
+    double value = 0;
+};
+
+namespace {
+struct StubTrack {
+    bool running = false, stopping = false;
+    int result = 1;
+    float volume = 0;
+    unsigned starts = 0, first = 0, last = 0;
+    unsigned frames() const { return (last - first) * 48000; }
+    unsigned played() const { return frames(); }
+    bool active() const { return running; }
+    void stop(bool immediate = false) {
+        stopping = !immediate && running;
+        if (immediate) running = false;
+    }
+    int tick(float value) {
+        assert(running);
+        volume = value;
+        running = result == 1;
+        return result;
+    }
+};
+
+struct Fixture {
+    ScoreChannel<StubTrack> channel;
+    StubTrack& track = channel.track;
+    int current = 0, updates = 0, startResult = 1;
+    ULONGLONG clock = 1000;
+
+    void send(double request, bool speaking = false, unsigned elapsed = 16) {
+        clock += elapsed;
+        channel.update(request, .8f, speaking, clock,
+            [&](StubTrack& source, unsigned first, unsigned last, float gain) {
+                assert(!source.running);
+                ++source.starts;
+                source.first = first;
+                source.last = last;
+                source.volume = gain;
+                source.running = startResult == 1;
+                source.stopping = false;
+                source.result = 1;
+                return startResult;
+            },
+            [&](int state) {
+                current = state;
+                ++updates;
+            });
+    }
+};
+
+void cutsAndReplay() {
+    Fixture f;
+    f.send(0);
+    assert(!f.track.running && !f.updates && !f.track.starts);
+    constexpr unsigned marks[] = {0, 24, 44, 70, 90, 110};
+    for (int id = 1; id <= 5; ++id) {
+        f.send(id);
+        assert(f.current == id && f.track.running);
+        assert(f.track.first == marks[id - 1] && f.track.last == marks[id]);
+        const int changed = f.updates;
+        f.send(id);
+        assert(f.updates == changed && f.track.starts == unsigned(id));
+        f.track.result = 0;
+        f.send(0);
+        assert(f.current == 0 && !f.track.running);
+        f.send(id);
+        assert(!f.track.running && f.track.starts == unsigned(id));
+    }
+    f.send(-1);
+    f.send(5);
+    assert(f.track.running && f.track.starts == 6);
+    f.send(-1);
+    assert(f.current == 5 && f.track.stopping);
+    f.track.result = 0;
+    f.send(0);
+    assert(!f.track.running && !f.current);
+    f.send(5);
+    assert(f.track.running && f.current == 5);
+    f.send(2);
+    assert(f.track.running && f.current == 2);
+    f.send(-2);
+    assert(!f.current && !f.track.running && !f.channel.held);
+}
+
+void speechAndFailures() {
+    Fixture f;
+    f.send(1);
+    assert(f.track.volume == .8f);
+    f.send(0, true, 30);
+    assert(f.track.volume < .8f && f.track.volume > .28f);
+    f.send(0, true, 30);
+    assert(std::abs(f.track.volume - .28f) < .0001f);
+    f.send(0, false, 80);
+    assert(f.track.volume < .8f && f.track.volume > .28f);
+    f.send(0, false, 200);
+    assert(f.track.volume == .8f && f.track.starts == 1);
+    f.send(8);
+    assert(f.current == -1 && !f.track.running);
+    for (const auto bad : {-3., .5, 6., std::numeric_limits<double>::quiet_NaN()}) {
+        f.send(bad);
+        assert(f.current == -1 && f.track.starts == 1);
+    }
+    f.startResult = -2;
+    f.send(2);
+    f.send(2);
+    assert(f.current == -2 && f.track.starts == 2 && !f.track.running);
+    f.startResult = 1;
+    f.send(3, true);
+    assert(f.current == 3 && std::abs(f.track.volume - .28f) < .0001f);
+    f.track.result = -5;
+    f.send(0);
+    assert(f.current == -5 && !f.track.running);
+    f.channel.halt();
+    f.send(3);
+    assert(f.current == 3 && f.track.running);
+}
+
+std::deque<Script> compiled;
+int published = 0;
+
+Script* __cdecl fakeCompile(const char* code) {
+    compiled.push_back({code});
+    return &compiled.back();
+}
+
+bool __cdecl fakeCall(Script* fn, Form*, Form*, Element* out, uint8_t count, ...) {
+    if (fn == scoreVoice) {
+        assert(count == 1);
+        va_list args;
+        va_start(args, count);
+        published = va_arg(args, int);
+        va_end(args);
+    } else {
+        assert(count == 0);
+        out->type = 1;
+        out->value.number = fn->value;
+        if (fn == scoreCue) fn->value = 0;
+    }
+    return true;
+}
+
+void bridge() {
+    Scripts api{};
+    api.call = fakeCall;
+    api.compile = api.expression = fakeCompile;
+    scripts = &api;
+    bindScore();
+    assert(scoreCue->code.find("AuxVarSetFlt \"*FCScoreCue\" 0") != std::string::npos);
+    assert(scoreVoice->code.find("AuxVarSetFlt \"*FCScoreVoice\" state") != std::string::npos);
+    assert(scoreLevel->code.find("AuxVarSize \"*FCScoreLevel\"") != std::string::npos);
+    assert(scoreLevel->code.find("SetFunctionValue 0.35") != std::string::npos);
+    assert(dialogue->code == "MenuMode 1009");
+    masterVolume = fakeCompile("master");
+    masterVolume->value = .5;
+    scoreLevel->value = .35;
+    assert(std::abs(level(scoreLevel, 0.) - .175f) < .0001f);
+    scoreLevel->value = 0;
+    assert(level(scoreLevel, 0.) == 0);
+    scoreLevel->value = 3;
+    assert(level(scoreLevel, 0.) == .5f);
+    scoreCue->value = 6;
+    scoreTick(false);
+    assert(scoreCue->value == 6 && !published);
+    scoreTick(true);
+    assert(!scoreCue->value && published == -1 && !device);
+    scoreCue->value = -2;
+    scoreTick(true);
+    assert(!scoreCue->value && !published && !device);
+    // Loading and a fresh start both clear the latch before the next cue.
+    for (const auto event : {PreLoadGame, ExitMenu, NewGame}) {
+        music.held = 4;
+        Message notice{};
+        notice.type = event;
+        heard(&notice);
+        assert(!music.held && !music.track.active() && !device);
+        assert(reset == (event != NewGame));
+    }
+    scripts = nullptr;
+}
+}
+
+int main() {
+    cutsAndReplay();
+    speechAndFailures();
+    bridge();
+}
