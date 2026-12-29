@@ -41,9 +41,19 @@ def expect(words):
     time.sleep(.65)
 
 
+def notice():
+    if state().get('message') == '1':
+        from boxes import press
+        text = script('GetUIString "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_MessageText/string"', 4)
+        if text.startswith('Turn off 360 Controller') and buttons() == ['Ok']:
+            require(press('Ok'), True, 'closed controller notice')
+
+
 def first():
     require(wait('main_menu', '1', 70), True, 'start menu')
-    time.sleep(65)
+    time.sleep(8)
+    notice()
+    time.sleep(57)
     do('SetCursorPos 1210 320')
     time.sleep(.5)
     click('main', 'new', 14)

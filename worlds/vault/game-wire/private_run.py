@@ -73,6 +73,8 @@ def worker(args):
     sys.path.insert(0, str(args.trials))
     trial = importlib.import_module(args.test)
     profile = stage(root, args.target, args.hall, trial)
+    if hasattr(trial, 'before_launch'):
+        trial.before_launch(profile)
     env = dict(os.environ, OPENNV_WIRE=str(wire.WIRE), FC_PRIVATE_WIRE='1',
                PATH=flat.STEAM + ';' + os.environ['PATH'])
     env.pop('FC_PRIVATE_RENDERER', None)
@@ -112,7 +114,8 @@ def worker(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip',
-                                        'station', 'arcade_trip', 'license_wire', 'machine_wire', 'rt_trial'])
+                                        'station', 'arcade_trip', 'license_wire', 'machine_wire', 'rt_trial',
+                                        'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire'])
     parser.add_argument('--trials', type=Path, default=LOCAL.parent / 'mods/high-water/trials')
     parser.add_argument('--target', choices=['new-vegas', 'ttw'], default='new-vegas')
     parser.add_argument('--hall', type=Path, default=LOCAL / 'map-world/hall')
@@ -133,6 +136,12 @@ def main():
             result = booth.launch(cmd, True)
             if not result:
                 print((booth.qa / 'desktop-test.log').read_text(errors='replace')[-2200:])
+            elif args.test == 'rt_trial':
+                lines = (booth.qa / 'desktop-test.log').read_text(errors='replace').splitlines()
+                for line in lines:
+                    if line.startswith(('Preview cadence', 'Game clock', 'Decoded take', 'Recorded mix',
+                                        'Captured game peak', 'Moving view', 'View delta', 'Diagnostic ')):
+                        print(line)
             return result
         finally:
             if (root / 'organizer/mods').is_dir():

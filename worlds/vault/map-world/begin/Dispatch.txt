@@ -1,0 +1,28 @@
+; At most one line per beat. Never interrupt an in-progress transmission.
+; Consumers can ask again once the radio goes quiet. A missing radio must
+; never lock the machine, a trip or a character in place.
+int iCue
+int iWait
+begin function {iCue}
+    SetFunctionValue 0
+    if player.AuxVarGetFlt "*FCWrenVoice" > 0
+        return
+    endif
+    if player.AuxVarGetFlt "*FCWrenSay"
+        let iWait := 1 + player.AuxVarGetFlt "*FCWrenWait"
+        if iWait < 10
+            player.AuxVarSetFlt "*FCWrenWait" iWait
+            return
+        endif
+        player.AuxVarSetFlt "*FCWrenSay" 0
+        player.AuxVarSetFlt "*FCNoRadio" 1
+    endif
+    if iCue < 0 || iCue > 21
+        return
+    endif
+    player.AuxVarSetFlt "*FCWrenWait" 0
+    if iCue && player.AuxVarGetFlt "*FCNoRadio" == 0
+        player.AuxVarSetFlt "*FCWrenSay" iCue
+    endif
+    SetFunctionValue 1
+end

@@ -59,7 +59,7 @@ begin function {iMode}
     if iMode == 1
         player.AuxVarSetFlt "*FCLNext" 0
         player.AuxVarSetFlt "*FCLRedraw" 1
-        player.AuxVarSetFlt "*FCLTested" 0
+        player.AuxVarSetFlt "*FCLTested" (iTotal == 40)
     else
         player.AuxVarSetFlt "*FCLNext" 1
     endif

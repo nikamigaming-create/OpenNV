@@ -95,9 +95,15 @@ def portrait():
 
 def dials():
     before = current()
-    take_action('000A64')
-    until('MenuMode 1074', '1')
-    vigor(paths=True)
+    require(score('*FCLDraft'), [5] * 7, 'seven counters')
+    for key in range(5):
+        take_action(f'{0xA64 + key:06X}')
+        require(script('MenuMode 1074'), '0', 'board stays in view')
+        until('player.AuxVarGetFlt "*FCLPoints"', str(4 - key))
+        until('player.AuxVarGetFlt "*FCLHeld"', '0')
+        until('player.AuxVarGetFlt "*FCLRedraw"', '0')
+        require(query(f'{0xA98 + key:06X}', 'rThing.GetNifBlockFlag "FCLDial6" 0'), '0', 'lit score')
+        require(query('000AA0', f'rThing.GetNifBlockFlag "FCLDial{4 - key}" 0'), '0', 'remaining')
     until('player.AuxVarGetFlt "*FCLTested"', '1')
     require(current(), before, 'uncommitted actor')
     require(score('*FCLDraft'), [6, 6, 6, 6, 6, 5, 5], 'draft')

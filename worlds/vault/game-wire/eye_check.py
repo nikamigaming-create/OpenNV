@@ -69,7 +69,9 @@ def kiosk(root, tracing):
     output = Path(__file__).resolve().parents[1] / 'asterisk-build/lighting'
     output.mkdir(exist_ok=True)
     with composing():
-        sim('spectator pose 0 1.5 0 0 -10 0')
+        sim('hand l grip pose -0.33 0.85 -0.19 12 -53 6',
+            'hand r grip pose 0.33 0.85 -0.19 -12 -53 -6',
+            'spectator pose 0 1.5 0.32 0 -12 0')
         lens(17)
-        time.sleep(1.7)
+        time.sleep(3)
         photo(output / ('kiosk-rt.png' if tracing else 'kiosk-off.png'))

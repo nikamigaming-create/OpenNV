@@ -34,8 +34,12 @@ begin function {}
                 SetUIFloat "MessageMenu/FCVaultLicense/width" fValue
                 SetUIFloat "MessageMenu/FCVaultLicense/x" ((fMargin - fValue) / 2)
                 SetUIFloat "MessageMenu/FCVaultLicense/y" ((fHeight - fPanelHeight - fValue / 1.5) / 2 - 8)
-                SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/x" ((fMargin - fPanel) / 2)
-                SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/y" ((fHeight - fPanelHeight + fValue / 1.5) / 2 + 8)
+                ; Stereo crops to the parent panel. Include both the stock and the action.
+                SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/width" (fValue + 10)
+                SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/x" ((fMargin - fValue) / 2 - 5)
+                SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/y" ((fHeight - fPanelHeight - fValue / 1.5) / 2 - 8)
+                SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/height" (fValue / 1.5 + 110)
+                SetUIFloat "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_ButtonList/y" (fValue / 1.5 + 22)
             endif
         elseif fWide > 0 && fPanel > 0
             let fValue := (fWide / 0.525) - fPanel - fMargin

@@ -20,6 +20,7 @@ begin function {rMachine, rWho}
             endif
             if player.GetItemCount rCard == 1
                 rMachine.Disable
+                player.AuxVarSetFlt "*FCDeskFX" 4
                 player.AuxVarSetFlt "_FCLTray" 0
                 player.AuxVarSetFlt "*FCLInspect" 1
                 player.AuxVarSetFlt "*FCLRedraw" 1
@@ -78,6 +79,7 @@ begin function {rMachine, rWho}
         endif
     endif
     if iPage > 0
+        player.AuxVarSetFlt "*FCDeskFX" 1
         player.AuxVarSetFlt "*FCLError" 0
         player.AuxVarSetFlt "*FCLBusy" iPage
         player.AuxVarSetFlt "*FCLRedraw" 1

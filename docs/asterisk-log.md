@@ -1,20 +1,28 @@
 # Local handoff
 
-## Work board · 29 December 12:18 UTC
+## Work board · 29 December 12:42 UTC
 
 | Row | Work | Who | Current result | Next check |
 | --- | --- | --- | --- | --- |
 | 5 | Standalone orders | Squad helper | 🟡 Helper observed 20 stair crossings, 10 crouched | Independent run and combat |
 | 6 | Inspector | Inspector helper | 🟡 Stop 61 → 23 warnings, arcade 8 → 7 | Review doors and table collision |
-| 7 | Room and stop | Coordinator + counters | 🟡 Actual face and stats printed in flat and simulated RT | Custom camera, working switches and unclipped card |
+| 7 | Room and stop | Coordinator | 🟡 RobCo camera, seven physical counters, full reader and pickup in simulated RT | Confirm persistence through real transfer and ordinary controls |
 | 8 | Crew quarters | Coordinator | 🟡 Six crossings, three floors walked, slept and resumed same order | Doors and unassisted travel |
 | 9 | Fighting ring | Coordinator | 🟡 Return confirmed after both scripted endings | Natural fight, then a person at the controls |
 | 10 | Funhouse | Coordinator + arcade helper | 🟡 Repaired all three, scored on two after reload | First score on main table, gallery |
-| 12–14 | Package, opening and story | Coordinator + helpers | 🟡 18-second RT opening with recorded sound, matched lighting check | Trip, recovery, two quests and full film |
+| 12–14 | Package, opening and story | Coordinator + helpers | 🟡 56s of the RT opening with six verified lines | Incident, first arrival, both quests, return and extended film |
 | 1–4, 11 | Classic rebuilds | Blocked | Not proven | Source material unavailable for this use |
 | 15–16 | Headset and runtime | Deferred | Not started here | Follow handoff order |
 
 ## Evidence and changes
+
+## 29 December — Working switches and film through pickup
+
+I ran the first-issue desk on the private flat copy and simulator. The xNVSE compiler rejected iMod, fCos and fSin as variable names in four otherwise passing helper scripts. I isolated the first bad line of each in the live compiler. All four compiled after renaming. The live flat desk showed six on the first amber score and four points remaining. A real camera now frames the live head in an authored brass and teal housing with four page lights. The native face controls own changes. The hood follows the actual screen origin, 80 units in flat mode and 60 on the simulator. A dark physical panel closes over the keys during exposure. No stock casing in the recorded insert. The card reader now includes the entire print and its dismissal button in stereo.
+
+I watched the 56-second private cut `outputs/asterisk/across-america-license-rt.mp4` and checked its decoded sound. 1,344 frames at 1080p24, 48 kHz stereo. All six cues in order, correlations .989, .990, .995, .975, .994, .974. I rejected a slow camera take with 108 repeats. Setting internal resolution to 75% in the temporary worker gave 1/346, 3/364 and 3/323 repeated frames on the three later takes, complete game sound, and DXR 1.1. Face, score bank, points spent, handle pull, paper feed and pickup were visible. The carried scores matched the actor. All three exits were held before pickup and released after it. The raw portrait still shows a tiny rim at the upper right. FirstShift predates the counter rail. Its three cues were directed. The later three were caused by desk actions. The edit omits pauses, a native confirmation and a lens change together with their audio.
+
+This is a directed game run from an isolated New fixture. Unassisted play, complete route, two quest starts and film through arrival are **not proven**. Desk users can cycle a number back to one to reclaim points. This is my choice of control behavior. I reviewed and reran the helper geometry, report, rocker and script tests. A script simulation alone misses actual compiler collisions.
 
 ## 29 December — First Shift, 18 seconds of the opening
 

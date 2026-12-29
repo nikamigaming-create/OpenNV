@@ -1,6 +1,8 @@
 ; The text is phosphor on the actual glass. Keep the room and its controls visible.
 ref rMachine
 ref rCard
+ref rBank
+int iUse
 int iSlide
 int iPicture
 int iError
@@ -50,5 +52,11 @@ begin function {}
     rMachine.SetNifBlockFlag "FCCardCRT7" 0 (iSlide != 7)
     rMachine.SetNifBlockFlag "FCCardCRT8" 0 (iSlide != 8)
     player.AuxVarSetFlt "*FCLSlide" iSlide
-    player.AuxVarSetFlt "*FCLRedraw" 0
+    let iUse := player.AuxVarGetFlt "*FCLMode" == 1
+    let rBank := CompileScript "FCVault/DialPaint.txt"
+    if eval Call rBank iUse
+        player.AuxVarSetFlt "*FCLRedraw" 0
+    else
+        player.AuxVarSetFlt "*FCLRedraw" 1
+    endif
 end

@@ -181,7 +181,11 @@ def decode_movie(path, meta, length):
     for stream in streams:
         require(abs(float(stream["duration"]) - length / RATE) < 0.05
                 and abs(float(stream["start_time"])) < 0.05, "Movie tracks out of sync")
-    decode = ["ffmpeg", "-nostdin", "-xerror", *source, "-t", str(MAX_SECONDS + 1)]
+    # An edit joins several accepted takes. Decode the whole expected timeline,
+    # while capture itself still has the independent per-take limit.
+    require(length > 0 and length == round(meta["encodedFrames"] * RATE / meta["fps"]),
+            "Expected one audio timeline matching the picture")
+    decode = ["ffmpeg", "-nostdin", "-xerror", *source, "-t", str(length / RATE + 1)]
     gray = execute([*decode, "-map", "0:v:0", "-vf", "scale=96:54,format=gray", "-f", "rawvideo", "-"])
     frames = np.frombuffer(gray, np.uint8).reshape(-1, 96 * 54).astype(np.float32)
     require(len(frames) == meta["encodedFrames"] and np.median(frames.std(axis=1)) > 3,

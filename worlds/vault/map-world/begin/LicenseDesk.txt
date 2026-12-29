@@ -1,5 +1,5 @@
-; One tick at the real machine. Buttons move, the native screens own edits,
-; the shutter flashes and the printer must finish before the card can be taken.
+; The seven rockers edit the draft at the desk. The lever commits it.
+; Only a completed print may be taken from the tray.
 int iBusy
 int iNative
 int iFrame
@@ -19,6 +19,11 @@ begin function {}
     if player.AuxVarGetFlt "*FCLMode" != 1
         return
     endif
+    if player.AuxVarGetFlt "*FCLHeld"
+        let rPiece := BuildRef (GetModIndex "OpenNV.esp") (2659 + player.AuxVarGetFlt "*FCLHeld")
+        rPiece.SetAngle X 0
+        player.AuxVarSetFlt "*FCLHeld" 0
+    endif
     let iNative := player.AuxVarGetFlt "*FCLNative"
     let iPhoto := player.AuxVarGetFlt "*FCLPhotoState"
     let iFrame := player.AuxVarGetFlt "*FCLWait"
@@ -26,8 +31,6 @@ begin function {}
         if MenuMode
             if iNative == 2 && MenuMode 1036
                 player.AuxVarSetFlt "*FCLNative" 12
-            elseif iNative == 3 && MenuMode 1074
-                player.AuxVarSetFlt "*FCLNative" 13
             endif
             return
         endif
@@ -41,16 +44,12 @@ begin function {}
             if iPhoto == 1 || iPhoto == 5
                 let rFlash := GetFormFromMod "OpenNV.esp" "000A71"
                 rFlash.Enable
+                player.AuxVarSetFlt "*FCDeskFX" 2
                 player.AuxVarSetFlt "*FCLFlash" 1
                 player.AuxVarSetRef "*FCLFace" (player.GetRace)
             else
                 player.AuxVarSetFlt "*FCLError" 2
             endif
-        elseif iNative == 3 || iNative == 13
-            let rPiece := BuildRef (GetModIndex "OpenNV.esp") (2660 + player.AuxVarGetFlt "*FCLKey")
-            rPiece.SetAngle X 0
-            let rCall := CompileScript "FCVault/LicenseNative.txt"
-            Call rCall 2
         endif
         player.AuxVarSetFlt "*FCLNative" 0
         player.AuxVarSetFlt "*FCLWait" 0
@@ -75,6 +74,7 @@ begin function {}
         let rCall := CompileScript "FCVault/LicenseSign.txt"
         let iResult := Call rCall
         if iResult == 1 || iResult == 3
+            player.AuxVarSetFlt "*FCDeskFX" 3
             player.AuxVarSetFlt "_FCLResult" iResult
             player.AuxVarSetFlt "*FCLMode" 0
             player.AuxVarErase "*FCLBefore"
@@ -114,8 +114,13 @@ begin function {}
     elseif iBusy == 3
         let rPiece := BuildRef (GetModIndex "OpenNV.esp") (2660 + player.AuxVarGetFlt "*FCLKey")
         rPiece.SetAngle X (0 - 34)
-        let rCall := CompileScript "FCVault/LicenseNative.txt"
-        Call rCall 1
+        player.AuxVarSetFlt "*FCLHeld" (1 + player.AuxVarGetFlt "*FCLKey")
+        let rCall := CompileScript "FCVault/DialStep.txt"
+        let iResult := player.AuxVarGetFlt "*FCLKey"
+        if eval !(Call rCall iResult)
+            player.AuxVarSetFlt "*FCLError" 4
+        endif
+        player.AuxVarSetFlt "*FCLRedraw" 1
     elseif iBusy == 4
         if player.AuxVarSize "*FCLApplicant" == 0
             player.AuxVarSetFlt "*FCLError" 1
