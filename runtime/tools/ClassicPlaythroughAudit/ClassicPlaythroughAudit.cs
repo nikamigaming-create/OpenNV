@@ -8,7 +8,8 @@ namespace OpenNV.Runtime.Tools;
 /// <summary>
 /// Plays the opening of a classic campaign from its first map with the mouse and the keys only: Vault 13 to Shady Sands,
 /// or the Temple of Trials to Klamath. It saves and reloads on arrival, then wins a fight armed and armored and loses one.
-/// Arguments: install, campaign, New Vegas data or "-", and how far to go: "road" or "fights".
+/// Arguments: install, campaign, New Vegas data or "-", and how far to go: "road" or "fights". With "talks" and a list of
+/// people as map:serial it holds their conversations instead; :+55 after that puts an item in the player's pockets, :17=1 sets a fact.
 /// </summary>
 public sealed partial class ClassicPlaythroughAudit : Node
 {
@@ -21,8 +22,8 @@ public sealed partial class ClassicPlaythroughAudit : Node
         var code = 1;
         try
         {
-            if (OS.GetCmdlineUserArgs() is not [var install, "fallout-1" or "fallout-2", var assets, "road" or "fights"] args)
-                throw new ArgumentException("Provide install, campaign, New Vegas data or -, and road or fights.");
+            if (OS.GetCmdlineUserArgs() is not [var install, "fallout-1" or "fallout-2", var assets, "road" or "fights" or "talks", .. var people] args)
+                throw new ArgumentException("Provide install, campaign, New Vegas data or -, and road, fights or talks with people.");
             var campaign = args[1];
             // Without a display the window has no size of its own.
             GetWindow().Size = new(1280, 720);
@@ -30,15 +31,14 @@ public sealed partial class ClassicPlaythroughAudit : Node
             var browser = new ClassicWorldBrowser { ShowsFilms = false };
             AddChild(browser);
             IFalloutClassicOwnedSource source = campaign == "fallout-1" ? Fallout1OwnedContentSource.LoadInstall(install) : Fo2NativeOwnedSource.LoadInstall(install);
-            browser.Configure(source, Path.Combine(folder, "campaign.json"), assets == "-" ? null : assets, campaign);
+            var slot = Path.Combine(folder, "campaign.json");
+            browser.Configure(source, slot, assets == "-" ? null : assets, campaign);
             _hands = new(browser);
+            if (args[3] == "talks") _hands.Reply = _hands.Explore;
             ClassicHands.Say($"OPENNV_PLAYTHROUGH_OPEN campaign={campaign} screen={GetViewport().GetVisibleRect().Size}");
             await _hands.BeginCampaign();
-            if (campaign == "fallout-1") await VaultToShadySands();
-            else await TempleToKlamath();
-            await _hands.SaveAndReload();
-            ClassicHands.Say($"OPENNV_CLASSIC_PLAYTHROUGH_ROAD_PASS campaign={campaign} at={Player.MapPath} steps={Player.CompletedSteps} kills={_hands.Kills} hp={Player.HitPoints} input=pointer+keys saved=true");
-            if (args[3] == "fights") await Fights(campaign == "fallout-1" ? Rifleman : Loner);
+            if (args[3] == "talks") await Talks(folder, slot, people);
+            else await Openings(campaign, fights: args[3] == "fights");
             code = 0;
         }
         catch (Exception error)
@@ -50,6 +50,15 @@ public sealed partial class ClassicPlaythroughAudit : Node
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
             GetTree().Quit(code);
         }
+    }
+
+    private async Task Openings(string campaign, bool fights)
+    {
+        if (campaign == "fallout-1") await VaultToShadySands();
+        else await TempleToKlamath();
+        await _hands.SaveAndReload();
+        ClassicHands.Say($"OPENNV_CLASSIC_PLAYTHROUGH_ROAD_PASS campaign={campaign} at={Player.MapPath} steps={Player.CompletedSteps} kills={_hands.Kills} hp={Player.HitPoints} input=pointer+keys saved=true");
+        if (fights) await Fights(campaign == "fallout-1" ? Rifleman : Loner);
     }
 
     private async Task VaultToShadySands()
