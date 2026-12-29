@@ -10,6 +10,7 @@ from folk import DISH, MENU, OWN
 from wastes.crosscountry.records import rec, sub
 
 P, SLIP, OURS = struct.pack, 0xE3E, 'OpenNV.esp'
+SPEAKERS = object()
 Look = namedtuple('Look', 'place')                                         # how the player's own room looks: like that place
 low = lambda number: number & 0xFFFFFF
 clothes = lambda *keys: [(OURS, low(wear.NUMBER[key]), 1) for key in keys]
@@ -21,7 +22,7 @@ PAGES = {
     'start': ('LOST AND FOUND%rTake what you need. Nobody counts.', [('Driver clothes', 'driver'), ('What the others wear', 'others'), ('Food of the house', [(OURS, low(DISH + k), 2) for k in range(len(MENU))]), ('Things of our other mods', 'mods'), ('Take me somewhere', 'places'), ('My room', 'room'), ('Caps', [('FalloutNV.esm', 0xF, 500)])]),
     'driver': ('DRIVER CLOTHES', [('Work clothes, cap and shades', [(OURS, k, 1) for k in (gear.OUTFIT, gear.CAP, gear.SHADES)]), ('Road gear, cap and goggles', [(OURS, k + 3, 1) for k in (gear.OUTFIT, gear.CAP, gear.SHADES)]), ('The jacket', [(OURS, gear.JACKET, 1)]), ('Back', 'start')]),
     'others': ('WHAT THE OTHERS WEAR', [("Skillet's", clothes('cook', 'rag')), ("Mags's", clothes('shop')), ("Tully's", clothes('plaid', 'tullycap')), ("June's", clothes('dress')), ("Harlan's", clothes('suit')), ("Dot's", clothes('driver', 'dotcap')), ('Back', 'start')]),
-    'mods': ('THINGS OF OUR OTHER MODS', [("Buttercup's four parts", [(BUTTERCUP, k, 1) for k in range(0x803, 0x807)]), ('Bows and arrows', [(BOWS, k, 1) for k in range(0x800, 0x805)] + [(BOWS, k, 50) for k in range(0x810, 0x818)]), ("Kupo's book", [('Filthy Casual Controls Book.esp', 0x800, 1)]), ('Saddle and tack for a bighorner', [(TACK, k, 1) for k in range(0x800, 0x805)]), ('Back', 'start')]),
+    'mods': ('THINGS OF OUR OTHER MODS', [("Buttercup's four parts", [(BUTTERCUP, k, 1) for k in range(0x803, 0x807)]), ('Bows and arrows', [(BOWS, k, 1) for k in range(0x800, 0x805)] + [(BOWS, k, 50) for k in range(0x810, 0x818)]), ("Kupo's book", [('Filthy Casual Controls Book.esp', 0x800, 1)]), ('Saddle and tack for a bighorner', [(TACK, k, 1) for k in range(0x800, 0x805)]), ('All four ring speakers', SPEAKERS), ('Back', 'start')]),
     'places': ('TAKE ME SOMEWHERE', [('The stop on the Long Haul', 0xD01), ('The vault under it', 0x801), ('My room', low(own.STAND)), ('The pumps in Goodsprings', 0xB24), ('Back', 'start')]),
     'room': ('MY ROOM%rHow is it to look? What lies in the boxes stays.', [(f'Like {name}', Look(k)) for k, name in own.NAMES.items()] + [('Back', 'start')])}
 ANSWERS = '', '%rIt is in your bag.', '%rThat mod is not switched on.'          # what a page says about the line pressed before
@@ -46,6 +47,14 @@ def pick():
         for button, (_, does) in enumerate(lines):
             text += f'\tif fPage == {NUMBER[page]} && iButton == {button}\n'
             if isinstance(does, str): text += f'\t\tplayer.AuxVarSetFlt "*FCPageNext" {NUMBER[does]}\n'
+            elif does is SPEAKERS:
+                text += f'''        if GetModIndex "FCRing.esp" < 255
+            player.AuxVarSetFlt "_FCRingSpeakers" 15
+        else
+            player.AuxVarSetFlt "*FCPageTold" 2
+        endif
+        player.AuxVarSetFlt "*FCPageNext" {NUMBER[page]}
+'''
             elif isinstance(does, Look): text += f'\t\tlet rThing := CompileScript "FCVault/OwnRoom.txt"\n\t\tCall rThing {does.place}\n\t\tplayer.AuxVarSetFlt "*FCPageNext" {NUMBER[page]}\n'
             elif isinstance(does, int):
                 if does == 0xB24: text += '\t\tif player.AuxVarGetFlt "*FCPlaces" == 0\n\t\t\tplayer.AuxVarSetFlt "*FCPlaces" 1\n\t\t\tlet rThing := CompileScript "FCVault/Places.txt"\n\t\t\tCall rThing\n\t\tendif\n'
