@@ -202,6 +202,33 @@ void pauseTests() {
     assert(score.tick(.5f) == -4 && !score.active());
 }
 
+void uninterruptedMaster() {
+    Device device;
+    TestScore score;
+    auto& voice = device.voice;
+    const auto before = Fixture::opens;
+    assert(score.play(&device, "", 0, 110, .7f, true) == 1);
+    assert(score.frames() == 5280000 && Fixture::offset == 44 && Fixture::bytes == payload);
+    assert(voice.frames == 5280000 && !voice.starts && !score.played());
+    assert(!voice.pcm[0] && !voice.pcm[2 * voice.frames - 1]);
+    // The internal edit points must have no slice fades or new buffers.
+    for (unsigned mark : {24u, 44u, 70u, 90u}) {
+        const auto cut = 2 * mark * rate;
+        assert(voice.pcm[cut - 1] == -32768 && voice.pcm[cut] == 32767);
+    }
+    FakeClock::time += 150000;
+    assert(score.tick(.7f, true) == 1 && !voice.starts);
+    assert(score.tick(.7f) == 1 && voice.starts == 1);
+    FakeClock::time += 109999;
+    voice.state.SamplesPlayed = 5279999;
+    assert(score.tick(.7f) == 1 && score.played() == 5279999);
+    voice.state.SamplesPlayed = 5280000;
+    voice.state.BuffersQueued = 0;
+    assert(score.tick(.7f) == 0 && score.played() == 5280000);
+    assert(score.play(&device, "", 0, 110, .7f) == 0);
+    assert(Fixture::opens == before + 1 && voice.starts == 1 && voice.destroys == 1);
+}
+
 void failureTests() {
     Device device;
     TestScore score;
@@ -238,5 +265,6 @@ int main() {
     formatTests();
     playbackTests();
     pauseTests();
+    uninterruptedMaster();
     failureTests();
 }

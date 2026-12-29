@@ -142,7 +142,8 @@ public:
     // Pass the same fixed local WAV path on every call. Intervals are [start,end).
     // 1 playing, 0 finished, -1 invalid interval, -2 bad input, -3 no device
     // or voice, -4 setup failed, -5 incomplete or stalled playback.
-    int play(Device* audioDevice, const std::string& path, double start, double end, float requestedGain) {
+    int play(Device* audioDevice, const std::string& path, double start, double end, float requestedGain,
+             bool hold = false) {
         if (!(start >= 0 && start < end && end <= seconds)) return -1;
         const unsigned begin = unsigned(std::lround(start * rate));
         const unsigned limit = unsigned(std::lround(end * rate));
@@ -167,9 +168,13 @@ public:
         buffer.pAudioData = reinterpret_cast<const BYTE*>(pcm.get());
         // No loop or END_OF_STREAM. The radio checks the retained sample count.
         volume = gain(requestedGain);
+        // A menu may already be open when the script makes its request.
+        // Queue once, keeping the new voice stopped until the first free tick.
         if (FAILED(source->SetVolume(volume)) || FAILED(source->SubmitSourceBuffer(&buffer)) ||
-            FAILED(source->Start())) return close(-4);
-        deadline = Timer::now() + count * 1000ull / rate + 3000;
+            (!hold && FAILED(source->Start()))) return close(-4);
+        paused = hold;
+        pauseStart = Timer::now();
+        deadline = pauseStart + count * 1000ull / rate + 3000;
         result = 1;
         return result;
     }

@@ -180,9 +180,21 @@ struct Channel {
 Channel radio, desk, engine;
 
 // A single fixed, original recording. Scripts select an interval, never a path.
-constexpr unsigned cuts[] = {0, 24, 44, 70, 90, 110};
-constexpr const char* titles[] = {"", "Linehaul1", "Linehaul2", "Linehaul3", "Linehaul4", "Linehaul5"};
-static_assert(std::size(cuts) == std::size(titles) && cuts[5] == score_detail::seconds);
+struct ScoreCue {
+    const char* title;
+    unsigned first, last;
+    bool clocked;
+};
+constexpr ScoreCue cues[] = {
+    {"", 0, 0, false},
+    {"Linehaul1", 0, 24, true},
+    {"Linehaul2", 24, 44, false},
+    {"Linehaul3", 44, 70, false},
+    {"Linehaul4", 70, 90, false},
+    {"Linehaul5", 90, 110, false},
+    {"Linehaul6", 0, score_detail::seconds, true},
+};
+static_assert(score_detail::seconds * score_detail::rate < (1u << 24));
 
 template<class Track>
 struct ScoreChannel {
@@ -192,15 +204,15 @@ struct ScoreChannel {
     ULONGLONG previous = 0;
     float duck = 1.f;
 
-    bool opening() const { return held == 1 && track.active(); }
-    int openingFrames() const {
-        return opening() && track.played() <= track.frames() ? int(track.played()) : 0;
+    bool clocked() const { return cues[held].clocked && track.active(); }
+    int clockFrames() const {
+        return clocked() && track.played() <= track.frames() ? int(track.played()) : 0;
     }
 
     void halt() {
         const bool playing = track.active();
         track.stop(true);
-        if (playing) report("score-stop", titles[held], track.played());
+        if (playing) report("score-stop", cues[held].title, track.played());
         held = 0;
         fading = false;
     }
@@ -218,7 +230,7 @@ struct ScoreChannel {
         if (request == -1) {
             track.stop();
             fading = true;
-        } else if (!(request >= 0 && request < std::size(cuts) && std::floor(request) == request)) {
+        } else if (!(request >= 0 && request < std::size(cues) && std::floor(request) == request)) {
             halt();
             publish(-1);
             return;
@@ -233,16 +245,17 @@ struct ScoreChannel {
         if (request > 0 && request != held) {
             if (track.active()) halt();
             held = int(request);
-            const int state = start(track, cuts[held - 1], cuts[held], gain);
-            report(state > 0 ? "score-start" : "score-failed", titles[held], track.frames(),
+            const auto& cue = cues[held];
+            const int state = start(track, cue.first, cue.last, gain, menu && cue.clocked);
+            report(state > 0 ? "score-start" : "score-failed", cue.title, track.frames(),
                    state > 0 ? long(gain * 1000) : state);
             publish(state > 0 ? held : state);
             return;
         }
-        const int state = track.tick(gain, menu && held == 1);
+        const int state = track.tick(gain, menu && cues[held].clocked);
         if (state != 1) {
             report(state < 0 ? "score-failed" : fading ? "score-stop" : "score-finish",
-                   titles[held], track.played(), state);
+                   cues[held].title, track.played(), state);
             if (fading) held = 0;
             fading = false;
             publish(state);
@@ -272,13 +285,13 @@ Script* consume(const char* key) {
 }
 
 void bindScore() {
-    // Write a cue (1..5), -1 for a short fade, or -2 for an immediate cut.
+    // Write a cut (1..5), 6 for the whole score, -1 to fade or -2 to cut.
     // Zero means no request. After consumption ScoreVoice holds the playing
     // cue, zero for idle, or a negative playback error. Stop to replay a cue.
     // Level is a live linear fader independent of the game's music setting.
     scoreCue = consume("*FCScoreCue");
-    // Clear the previous cursor on every transition. One 24 s slice is only
-    // 1,152,000 frames, exact in both the integer call ABI and an NVSE float.
+    // Clear the previous cursor on every transition. Even 5,280,000 frames
+    // fit exactly in both the integer call ABI and an NVSE float.
     scoreVoice = scripts->compile("int state\nbegin function {state}\nplayer.AuxVarSetFlt \"*FCScoreVoice\" state\n"
                                   "player.AuxVarSetFlt \"*FCScoreFrames\" 0\nend");
     scoreFrames = scripts->compile("int frames\nbegin function {frames}\n"
@@ -323,7 +336,7 @@ float level(Script* setting, double fallback) {
 // original closing motif over New. Never consume a pending road request
 // in menus. The game's New/Load notifications stop the title immediately.
 double scoreRequest(bool inWorld) {
-    if (inWorld) return number(scoreCue);
+    if (inWorld) return number(scoreCue, -3.);  // Invalid reads must fail the request.
     if (!privateRun || muted || number(titleMenu) != 1.) return 0.;
     return number(titleCue) == 1. ? 5. : 0.;
 }
@@ -333,24 +346,28 @@ void publishFrames(int frames) {
     if (scoreFrames) scripts->call(scoreFrames, nullptr, nullptr, &out, 1, frames);
 }
 
-void scoreTick(bool inWorld) {
+template<class Track, class Start>
+void scoreTick(ScoreChannel<Track>& channel, bool inWorld, Start start) {
     if (!scoreCue || !scoreVoice || !scoreLevel || !dialogue) return;
     // 1013 is also the in-game pause menu. Keep the cab on its own voice
     // and never treat a pause as a private request for the title motif.
-    const bool hold = music.opening() && (!inWorld || number(scoreMenu) != 0);
-    const double request = hold && !inWorld ? 0. : scoreRequest(inWorld);
-    if (!request && !music.track.active()) return;
+    const double request = channel.clocked() && !inWorld ? 0. : scoreRequest(inWorld);
+    if (!request && !channel.track.active()) return;
+    const bool hold = (channel.clocked() || request == 6) && (!inWorld || number(scoreMenu) != 0);
     const float gain = level(scoreLevel, 0.);
     const bool speaking = radio.source || number(dialogue) != 0;
-    music.update(request, gain, speaking, GetTickCount64(),
-        [](Score& track, unsigned first, unsigned last, float volume) {
-            return track.play(activate() ? device : nullptr, directory + "Linehaul.wav", first, last, volume);
-        },
+    channel.update(request, gain, speaking, GetTickCount64(), start,
         [](int state) {
             Element out{};
             scripts->call(scoreVoice, nullptr, nullptr, &out, 1, state);
         }, hold);
-    if (music.opening()) publishFrames(music.openingFrames());
+    if (channel.clocked()) publishFrames(channel.clockFrames());
+}
+
+void scoreTick(bool inWorld) {
+    scoreTick(music, inWorld, [](Score& track, unsigned first, unsigned last, float volume, bool hold) {
+        return track.play(activate() ? device : nullptr, directory + "Linehaul.wav", first, last, volume, hold);
+    });
 }
 
 void tick() {

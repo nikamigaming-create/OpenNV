@@ -12,10 +12,10 @@ one channel leaves the others playing.
 | `*FCDeskFX` | Write an effect number from 1 to 7 once. The radio reads and clears it. |
 | `*FCRoadLoop` | Set to 1 for the engine. Set to 0 to stop it. A missing engine file requires a new 0 to 1 transition. |
 | `*FCRoadPitch` | Positive frequency ratio clamped to 0.75 through 1.4. Unset or zero gives 1. |
-| `*FCScoreCue` | Request cue 1 to 5 once, -1 for a short fade or -2 to cut. The radio reads and clears it. |
+| `*FCScoreCue` | Request a cut from 1 to 5 or the continuous score with 6. Use -1 for a short fade or -2 to cut. The radio reads and clears it. |
 | `*FCScoreVoice` | Read the active cue after the request clears. Zero means idle or complete. Negative values indicate failure. |
 | `*FCScoreLevel` | Linear gain from 0 to 1 before master volume and dialogue ducking. Defaults to 0.35. |
-| `*FCScoreFrames` | Read stereo frames played during cue 1. The counter clears on a cue change, completion or reset. |
+| `*FCScoreFrames` | Read stereo frames played during cue 1 or 6. The counter clears on a cue change, completion or reset. |
 
 Wait for `*FCWrenSay` to clear before interpreting `*FCWrenVoice`. A queued
 request can still have an idle status. Failures are -1 for invalid cue number,
@@ -28,8 +28,11 @@ Stage the original `Linehaul.wav` alongside the voices as 110 seconds of
 48,000 Hz stereo PCM16. The five intervals start at 0, 24, 44, 70 and 90 seconds.
 First Light requests cue 1 after about two seconds on the moving road. The
 impact starts at the first observed sample count at or above 964,800 (20.10 s).
-Menus hold only the opening voice. If the clock fails, the drive continues on
-game time. A stopped or missing score must never gate the move to the desk.
+Cue 6 plays all 5,280,000 stereo frames once in a single buffer. The clock
+continues across all five cuts. Menus pause cues 1 and 6. The private title
+request `*FCTitleCue` still accepts only 1 and plays the closing motif, cue 5.
+If the clock fails, the drive continues on game time. A stopped or missing
+score must never gate the move to the desk.
 
 Stage the following loose files in `Sound/fx/FCDispatch/` inside an isolated
 mod. The voice and effects reader accepts RIFF PCM16 at 44,100 Hz, mono only except for the engine
