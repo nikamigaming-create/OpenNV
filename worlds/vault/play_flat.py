@@ -77,6 +77,7 @@ def initialize():
         # Ordinary foreground play. Never run game input in the background.
         ini = PROFILE / 'Fallout.ini'
         ini.write_text(ini.read_text(encoding='cp1252').replace('bAlwaysActive=1', 'bAlwaysActive=0'), encoding='cp1252')
+        flat_package.opening_camera(PROFILE)
         for name in ('plugins.txt', 'loadorder.txt'):
             (PROFILE/name).write_text('\n'.join(FILES)+'\n')
         stamp.write_text('The Long Haul - player profile\n')

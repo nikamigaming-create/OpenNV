@@ -1,20 +1,28 @@
 # Local handoff
 
-## Work board · 29 December 16:52 UTC
+## Work board · 29 December 17:11 UTC
 
 | Row | Work | Who | Current result | Next check |
 | --- | --- | --- | --- | --- |
 | 5 | Standalone orders | Squad helper | 🟡 Helper observed 20 stair crossings, 10 crouched | Independent run and combat |
 | 6 | Inspector | Inspector helper | 🟡 Stop 61 → 23 warnings, arcade 8 → 7 | Review doors and table collision |
-| 7 | Room and stop | Coordinator | 🟡 New reached the station. RESET and wrap worked with simulator A. Signed revision retained one card and original photo on flat | Flat Use shows zero polls. Verify discard, reprint and wardrobe |
+| 7 | Room and stop | Paused | 🟡 First-person flat New → printed photo ID → three exits released. Revised build retained the photo | Owner mouse and keyboard playthrough, discard and wardrobe |
 | 8 | Crew quarters | Coordinator | 🟡 Six crossings, three floors walked, slept and resumed same order | Doors and unassisted travel |
 | 9 | Fighting ring | Coordinator | 🟡 Return confirmed after both scripted endings | Natural fight, then a person at the controls |
 | 10 | Funhouse | Coordinator + arcade helper | 🟡 Repaired all three, scored on two after reload | First score on main table, gallery |
-| 12–14 | Opening, story and review film | Coordinator | 🟡 New plays the miniature. Two route departures, bedside and Capital intake filmed. Flat playtest slot preflight passed | Inspect final cab cut, test flat New to pickup and pause |
+| 12–14 | Opening, story and review film | Paused | 🟡 1:50 RT trailer and 7:58 chaptered movie delivered. Flat 200 in separate west test, Capital intake recorded | Door walk and exterior, adult east arrival, full continuity |
 | 1–4, 11 | Classic rebuilds | Blocked | Not proven | Source material unavailable for this use |
 | 15–16 | Headset and runtime | Deferred | Not started here | Follow handoff order |
 
 ## Evidence and changes
+
+## 29 December — flat playtest handoff and pause
+
+- **Play** with Steam open. Double-click `worlds/vault/Play The Long Haul.cmd`, keep the command window open and choose New. The table runs first. Activate can skip it. When the machine appears, point at the nameplate and use Activate. Enter the name, confirm appearance, spend the five spare points and pull the handle. Take the signed card before leaving. Use the miniature to pick the job. Private saves stay under `local/asterisk-build/player-flat/profile/saves`. No separate installation.
+- **Observed flat** in two empty, private TTW sessions using the 406-file playtest mod. First run signed the card but the idle camera circled the driver. I set the automatic orbit options only in the new project profiles. On the second run I saw the miniature, blasts, surviving truck, the driver's view through the windshield, and the front of the RobCo machine. First person was 1 at both transitions. At the machine yaw was 0, pitch 15 and the crosshair resolved to the nameplate. The native face screen, seven dials and lever signed a 40-point card with the chosen portrait. The tray held all three exits closed. Pickup gave exactly one license and opened all three. The user launcher passed the separate virtual-file and empty-profile check after the change. These are scripted activations on real objects. Interactive foreground launch, physical controls, skip, reload and a whole uninterrupted manual trip are **not proven**.
+- **Watch** `outputs/asterisk/the-long-haul-trailer-rt.mp4` (1:50) and `outputs/asterisk/the-long-haul-across-america-rt.mp4` (7:58, 23 chapters). The latter starts at New, reaches RobCo at 1:39, the west board at 2:54, bedside at 3:34, door at 5:42 and east board at 6:57. Ray-traced TTWVR 1.3.1, DXR 1.1 and reconstructed right-eye output on a simulator, game-process audio and the original Linehaul score. No source labels in the picture. Rechecked 11,472 frames, chapter times and 20 dialogue cues in the movie. Decoded all 2,640 trailer frames. After lifting the quiet dispatch and wake lines I compared the complete video packet hashes, decoded the replacement audio, checked peak −1.5 dBFS and listened to the revised passages. A redundant second picture decode was cancelled while still queued. Updated the one-page field report. Local edit decisions and typography live in `local/asterisk-build/conform-full`. Retired 673,624,670 bytes of takes and diagnostic pictures.
+- **Edit boundaries**. The 115-second stage reached normal completion with the score, 82 figures and the truck handoff. The whole table recording passed frame and sound checks (2,849 frames, 12 repeats). The simulator dipped through the tabletop and went behind the cab. I cut those angles and used the prior ray-traced driver view. The film joins separate sessions with the same signed driver across the two plate choices. The earlier verified door conversation follows the bedside interview. No continuous walk to the door is claimed. Two drops in live bedside speech were corrected in the edit only. Exact lip sync, raw Use input, an uninterrupted walk to the duffel and through the exit, Capital free play and the adult cryo route are **not proven**. The Capital film ends at the birth record. Avoid treating either cut as campaign acceptance.
+- **Stopped on request**. No new test queued. No changes to personal saves, installed games or mods. The local branches are `asterisk/next`. Launcher and scene work follows `9bdcc2c5` here and the license camera is `31c5400` in the controls repository. No push. Leave the unrelated furniture imports and sibling changes alone.
 
 ## 29 December — flat playtest slot
 

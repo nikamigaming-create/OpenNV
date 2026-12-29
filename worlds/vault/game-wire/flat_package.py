@@ -20,6 +20,24 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def opening_camera(profile):
+    """Only when constructing a new project-local profile. Leave the installed INIs alone."""
+    ini = profile / 'Fallout.ini'
+    qa = (profile.is_relative_to(LOCAL) and profile.parent.name == 'profiles'
+          and profile.parents[1].name == 'organizer' and profile.parents[2].parent == LOCAL
+          and profile.parents[2].name.startswith('private-wire-'))
+    if (not qa and profile != BUILD / 'player-flat/profile') or ini.resolve() != ini or ini.stat().st_nlink != 1:
+        raise RuntimeError('Unexpected profile for the opening camera')
+    text = ini.read_text(encoding='cp1252')
+    if ('[Camera]' in text or 'bDisableAutoVanityMode=' in text
+            or text.count('[General]') != 1 or 'SLocalSavePath=__MO_Saves' not in text):
+        raise RuntimeError('Expected a fresh local TTW profile')
+    # New includes a two-minute hands-off introduction. The orbit must not
+    # take control of the road or the player's first view of the switches.
+    text = text.replace('[General]', '[General]\nbDisableAutoVanityMode=1')
+    ini.write_text(text.rstrip() + '\n\n[Camera]\nfAutoVanityModeDelay=600.0000\n', encoding='cp1252')
+
+
 def finish():
     if ROOM.resolve() != ROOM or SOURCE.resolve() != SOURCE:
         raise RuntimeError('Redirected build')

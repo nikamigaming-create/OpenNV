@@ -10,6 +10,18 @@ EXTRA_MODS = desk.EXTRA_MODS
 WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', .03))
 
 
+def before_launch(profile):
+    from flat_package import opening_camera
+    opening_camera(profile)
+
+
+def perspective(where):
+    data = [wire.script(key) for key in ('IsPC1stPerson', 'player.GetAngle Z', 'player.GetAngle X',
+            'GetNumericGameSetting "fVanityModeAutoDelay"', 'GetCrosshairRef')]
+    print('First road', where, data, wire.state(), flush=True)
+    return data[0]
+
+
 def run(profile):
     import flat_desktop
     from flat_package import verify
@@ -38,13 +50,17 @@ def run(profile):
                 desk.until('player.AuxVarGetFlt "*FCRoadLoop"', '1', 5)
                 require(desk.value('*FCTruckMatch'), '1', 'surviving rig')
                 time.sleep(2.1)
+                driving = perspective('cab')
                 desk.diagnostic_frame('opening-drive')
                 seen.add('drive')
             elif zone.endswith('000800 kind 57') and desk.value('*FCLMode') == '1':
+                time.sleep(1.1)
+                facing = perspective('stand')
                 desk.diagnostic_frame('opening-robco')
                 break
         time.sleep(.22)
     require(sorted(seen), sorted(('people','fall','rig','driver','drive')), 'normal sequence')
+    require((driving, facing), ('1', '1'), 'first person at both handoffs')
     require(desk.value('*FCLSlide'), '1', 'license first page')
     require(desk.exits(), ['1'] * 3, 'closed exits')
     require(desk.card_count(), '0', 'empty wallet')
