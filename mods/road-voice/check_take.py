@@ -32,7 +32,13 @@ def check_lighting(settings, log):
             "Renderer reported a fallback")
     ready = re.search(r"\bdxr(?: 1\.[01])?\b.{0,90}\bready\b", log)
     legacy = "the ray tracing helper is ready" in log and re.search(r"ray tracing: [1-9]\d* eyes lit", log)
-    require(ready or legacy, "No renderer readiness evidence")
+    # In the 1.3.1 worker the host and client report readiness separately.
+    # Require both halves, in order, with an explicit hardware tier.
+    host = re.search(r"\[rt host\]\s+ready \(direct3d 12,\s*dxr (1\.[01])\b", log)
+    paired = host and re.search(
+        r"\[rt\]\s+the ray tracing helper is ready:\s*ready:\s*dxr " + re.escape(host[1]) + r"\b",
+        log[host.end():])
+    require(ready or legacy or paired, "No renderer readiness evidence")
 
 
 def check_frames(meta, ready, pid):

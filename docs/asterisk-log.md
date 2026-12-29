@@ -1,20 +1,28 @@
 # Local handoff
 
-## Work board · 29 December 11:16 UTC
+## Work board · 29 December 11:38 UTC
 
 | Row | Work | Who | Current result | Next check |
 | --- | --- | --- | --- | --- |
 | 5 | Standalone orders | Squad helper | 🟡 Helper observed 20 stair crossings, 10 crouched | Independent run and combat |
 | 6 | Inspector | Inspector helper | 🟡 Stop 61 → 23 warnings, arcade 8 → 7 | Review doors and table collision |
-| 7 | Room and stop | Coordinator + portrait helper | 🟡 Physical issue and pickup released three exits in room test | Print image, New, tray reload |
+| 7 | Room and stop | Coordinator + portrait helper | 🟡 New, name, photo, native dials, tray reload, physical pickup and inventory | Cursor cleanup, controller interaction and dispatch |
 | 8 | Crew quarters | Coordinator | 🟡 Six crossings, three floors walked, slept and resumed same order | Doors and unassisted travel |
 | 9 | Fighting ring | Coordinator | 🟡 Return confirmed after both scripted endings | Natural fight, then a person at the controls |
 | 10 | Funhouse | Coordinator + arcade helper | 🟡 Repaired all three, scored on two after reload | First score on main table, gallery |
-| 12–14 | Package, opening and story | Coordinator + helpers | 🟡 DXR ready and right eye visible in the room | Matched off view, live speech, film |
+| 12–14 | Package, opening and story | Coordinator + helpers | 🟡 21 original lines heard, RT plugin active, simulated world stuck | Cold load, lamp shadows, live sound, film |
 | 1–4, 11 | Classic rebuilds | Blocked | Not proven | Source material unavailable for this use |
 | 15–16 | Headset and runtime | Deferred | Not started here | Follow handoff order |
 
 ## Evidence and changes
+
+## 29 December — The card in the slot
+
+OpenNV 37998e83, controls e705c41. Two complementary runs. First, selected New in the private flat game. Saw a dressed driver facing the lit machine and the name-plate prompt. Refused an early print. Tested the three locks, name, face and tester, then saved with the signed card in the tray. Picked it up, loaded the private save, verified empty inventory, an unchanged portrait digest and the card restored and usable. All three exits stayed held until pickup, then opened. One inventory card after inspecting. That build still used the wrong texture directory. The menu printed an error on the missing paper.
+
+Second, after correcting the texture path and allowing the actual power-of-two GPU surfaces, used a room jump to repeat the complete application. Looked down at the real tray in the running game. The print showed Frankie West, the driver's face, seven scores and a truck. The pickup view showed the same data, now centered over one dismissal action. The numbers were 6, 6, 6, 6, 6, 5, 5. Used a scripted correction to move a point in the native tester then cancel. Both saved scores and actor values held. Kept the two requested flat diagnostic pictures under outputs/asterisk, outside Git. Seven synthetic checks passed. A small amber cursor is visible inside the photo. The helper independently observed two characters, an empty save and the original face after an appearance change. My own replay of that last case and ordinary input **not proven**.
+
+The 1.3.1 studio build opts into portrait support only for the approved x86 simulator. In the private New sequence menus advanced, but the room remained fixed, face was absent and the card clipped. On and off after in-process reload yielded nearly identical light. The host and client log DXR 1.1 as ready. Shadow evidence and a moving shot **not proven**. Next try a new launch using only the isolated pre-issue save created for the test. No user's save is an input. Reviewed Wren's 21 original voice takes, including 18 generated on the local studio for the machine, both road choices, the Capital, and nonhuman characters. An adapter saw no DirectSound events even on control sounds. Testing an original in-game dispatch player and process-only sound capture.
 
 ## 29 December — Physical desk, diagnostics and renderer
 

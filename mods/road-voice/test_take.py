@@ -42,6 +42,13 @@ class CaptureChecks(unittest.TestCase):
     def test_settings_are_not_evidence_of_rendering(self):
         settings = "Ray Tracing=On\nFrame Gen=Off\n"
         check_lighting(settings, "DXR 1.1 ready")
+        host = "[rt host] ready (Direct3D 12, DXR 1.1, DLSS Ray Reconstruction)"
+        worker = "[rt] the ray tracing helper is ready: ready: DXR 1.1, DLSS Ray Reconstruction"
+        check_lighting(settings, host + "\n" + worker)
+        for partial in (host, worker, worker + "\n" + host, host + "\n" + worker.replace("1.1", "1.0"),
+                        host + "\n" + worker + "\n[rt] Ray Tracing OFF"):
+            with self.assertRaises(ValueError):
+                check_lighting(settings, partial)
         check_lighting(settings, "the ray tracing helper is ready\nray tracing: 240 eyes lit")
         for log in ("", "DXR not ready", "DXR 1.1 ready\nRay Tracing is off for this session",
                     "the ray tracing helper is ready\nray tracing: 0 eyes lit"):

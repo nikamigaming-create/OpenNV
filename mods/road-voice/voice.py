@@ -135,7 +135,9 @@ def use_scratch(scratch):
     sys.addaudithook(refuse_network)
 
 
-def speak(studio, output):
+def speak(studio, output, lines=None):
+    if lines is None:
+        lines = LINES
     import torch
     from qwen_tts import Qwen3TTSModel
 
@@ -176,7 +178,7 @@ def speak(studio, output):
     torch.cuda.empty_cache()
 
     base = load("Base")
-    takes = {name: [] for name in LINES}
+    takes = {name: [] for name in lines}
     with torch.inference_mode():
         prompt = base.create_voice_clone_prompt(
             ref_audio=(voice, rate), ref_text=CUE, x_vector_only_mode=False,
@@ -184,10 +186,10 @@ def speak(studio, output):
         for number in range(1, TAKES + 1):
             seed(SEED + number)
             waveforms, rate = base.generate_voice_clone(
-                text=list(LINES.values()), language=["English"] * len(LINES),
-                voice_clone_prompt=prompt * len(LINES), **options,
+                text=list(lines.values()), language=["English"] * len(lines),
+                voice_clone_prompt=prompt * len(lines), **options,
             )
-            for name, waveform in zip(LINES, waveforms, strict=True):
+            for name, waveform in zip(lines, waveforms, strict=True):
                 try:
                     pcm = prepare(waveform, rate)
                     print(name, "take", number, inspect_pcm(pcm), flush=True)
@@ -206,9 +208,11 @@ def speak(studio, output):
 
 
 def main():
+    from opening import SCENES
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("studio", type=Path)
     parser.add_argument("--slot", default="pilot")
+    parser.add_argument("--scene", choices=SCENES)
     args = parser.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", args.slot):
         parser.error("Use a new scratch directory name")
@@ -225,7 +229,7 @@ def main():
     output.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(dir=output) as temp:
         use_scratch(Path(temp))
-        speak(args.studio, output)
+        speak(args.studio, output, SCENES.get(args.scene))
 
 
 if __name__ == "__main__":
