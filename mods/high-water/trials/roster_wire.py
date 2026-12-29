@@ -1,15 +1,24 @@
 """Roster, simulated in-game hotkey and reload in a fresh disposable profile."""
+import math
 import time
 
 from squad_wire import PLUGINS, call, expect, held_key, query, report
 
 
 def run(profile, *, controls_only=False):
-    from wire import WIRE, order, state
+    from wire import WIRE, order, script, state
 
     def size():
         return query('''let rCall := CompileScript "Squad/Members.txt"
 let aMembers := Call rCall''', 'ar_Size aMembers')
+
+    def slots():
+        # Several of the soldiers have the same base in this trial. A base
+        # ID cannot tell us whether the same individual came back.
+        identities = [script(f'player.AuxVarGetRef "_FCSquad" {index}', 5) for index in range(5)]
+        if len(set(identities)) != 5 or not all(value.startswith('form ') for value in identities):
+            raise RuntimeError(f'Expected five different actor references, got {identities}')
+        return identities
 
     # These extra actors share base records. None may exchange faces.
     for index in (3, 4, 5):
@@ -50,6 +59,7 @@ player.AuxVarSetRef "*_HWCrewTrial" rWho {index}''', 'IsReference rWho'), 1)
     expect('guard', call('Order', 'rWho 4 player', 1), 1)
     time.sleep(1.5)
     before = report('before save')
+    enrolled = slots()
 
     saves = profile / 'saves'
     if not saves.is_dir() or saves.is_symlink() or saves.resolve().parent != profile.resolve():
@@ -81,6 +91,7 @@ player.AuxVarSetRef "*_HWCrewTrial" rWho {index}''', 'IsReference rWho'), 1)
     time.sleep(1.5)
     expect('restored position', abs(float(state()['y']) + 1100) < 80, True)
     expect('reloaded roster', size(), 5)
+    expect('same individuals and slots', slots(), enrolled)
     for index in range(5):
         expect('loaded slot', query(f'''let rWho := player.AuxVarGetRef "_FCSquad" {index}
 player.AuxVarSetRef "*_HWCrewTrial" rWho {index}''', 'IsReference rWho'), 1)
@@ -97,11 +108,11 @@ player.AuxVarSetRef "*_HWCrewTrial" rWho {index}''', 'IsReference rWho'), 1)
             distance = query('', 'rWho.GetDistance player', index)
             active = query('let rBase := GetFormFromMod "Squad.esp" "000800"',
                            '(rWho.GetCurrentStablePackage) == rBase', index)
-            print(name, 'after load', second, distance, 'active follow', active, flush=True)
+            print(name, 'after load', round(time.monotonic() - began, 2), distance, 'active follow', active, flush=True)
             followers.append((name, distance, active))
     after = report('after load and move')
-    expect('wait still bound', abs(after[0][1] - before[0][1]) < 160, True)
-    expect('guard still bound', abs(after[1][1] - before[1][1]) < 500, True)
+    expect('wait still bound', math.dist(after[0], before[0]) < 160, True)
+    expect('guard still bound', math.dist(after[1], before[1]) < 500, True)
     for name, distance, active in followers:
         expect(name + ' followed', distance < 400, True)
         expect(name + ' follow package', active, 1)

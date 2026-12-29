@@ -104,6 +104,10 @@ Set `HW_SQUAD_BATCH` to the first batch, zero through nineteen. With
 `HW_SQUAD_BATCHES` set to two or three, the same game covers that many
 consecutive batches. Allow seven, twelve or seventeen minutes in the game
 lane for one, two or three batches. All twenty are needed for a full sweep.
+Set `HW_SQUAD_AIM=1` to run the attack through the radio. This variation
+places the trial bird closer, turns the camera until the game identifies
+the target, and checks which reference the menu captured. It never sets
+the target directly. Without this option the attack calls the campaign API.
 Batch zero also tests twenty cycles of crouching and holding
 fire followed by standing and releasing fire. It reads back the resulting
 state on all three actors each time. A partial batch fails.

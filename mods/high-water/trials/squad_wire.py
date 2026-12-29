@@ -279,7 +279,8 @@ def run(profile):
     if SCENE == 'deck':
         import squad_orders
         squad_orders.private_trial(PLUGINS[1], int(os.environ.get('HW_SQUAD_BATCH', 0)),
-                                   int(os.environ.get('HW_SQUAD_BATCHES', 1)))
+                                   int(os.environ.get('HW_SQUAD_BATCHES', 1)),
+                                   radio=os.environ.get('HW_SQUAD_AIM') == '1')
         return
     query('player.SetPosEx 1580 -1100 10')
     time.sleep(1)

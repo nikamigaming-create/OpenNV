@@ -147,6 +147,66 @@ class SquadTests(unittest.TestCase):
             self.assertTrue(deck.obeyed({'order': order, key: limit - 1}))
             self.assertFalse(deck.obeyed({'order': order, key: limit}))
 
+    def test_radio_uses_the_actual_crosshair(self):
+        import squad_orders as deck
+
+        commands = []
+        script = iter(('0', '1'))
+
+        def answer(source, declared):
+            self.assertIn('let rSeen := GetCrosshairRefEx', source)
+            self.assertNotIn('AuxVarSet', source)
+            return next(script)
+
+        team = deck.Squad.__new__(deck.Squad)
+        team.game = SimpleNamespace(run=commands.append, answer=answer)
+        team.offset = lambda prey: (165, 0, 0)
+        team.sight = lambda prey: 'first person'
+        with patch.object(deck.time, 'sleep'), patch('builtins.print'):
+            self.assertTrue(team.aim('bird'))
+        self.assertEqual(len(commands), 3)
+        for command in commands[1:]:
+            self.assertTrue(command.startswith('player.SetAngle Z 90.00\nplayer.SetAngle X '))
+            self.assertGreater(float(command.split()[-1]), 0)
+
+    def test_attack_requires_a_dead_target(self):
+        import squad_orders as deck
+
+        def sample(text):
+            def until(test, seconds):
+                self.assertEqual(seconds, deck.ATTACK_LASTS)
+                return test()
+
+            fake = SimpleNamespace(until=until, answer=lambda source, declared: text)
+            with patch('builtins.print'):
+                return deck.shot(SimpleNamespace(game=fake, men=['one']), 0, 'bird')
+
+        self.assertFalse(sample('0 1 1 1 1 100'))
+        self.assertTrue(sample('1 0 0 0 1 120'))
+        with self.assertRaisesRegex(RuntimeError, 'Missing attack sample'):
+            sample('does not compile')
+
+    def test_unseen_target_stays_a_failed_attempt(self):
+        import squad_orders as deck
+
+        events = []
+        ghost = iter((1, 0))
+
+        def order(name, who='player', order=None, target='player'):
+            events.append(order)
+            if order == 5:
+                return 0
+            return 3 if who == 'player' else 1
+
+        team = SimpleNamespace(men=['one', 'two', 'three'], call=order,
+                               spawn=lambda *args: 'bird', of=lambda *args: next(ghost),
+                               aim=lambda bird: False, game=SimpleNamespace(run=lambda *args: None))
+        with patch('builtins.print'):
+            self.assertEqual(deck.attacks(team, 1, math.inf, 0, radio=True), (0, 1))
+        # Both attack calls were refusal tests, during hold and protection.
+        # No direct shot is allowed to substitute for the failed radio.
+        self.assertEqual(events, [6, 5, 7, 5, 7])
+
     def test_package_layout(self):
         entries = list(miami_wire.records(squad.orders()))
         self.assertEqual(Counter(tag for tag, *_ in entries), {b'TES4': 1, b'PACK': 16, b'FLST': 3})

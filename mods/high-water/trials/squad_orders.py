@@ -102,6 +102,45 @@ SetFunctionValue sTrace''', 'ref rWho\nref rPost\nref rPack\nint iActive\nstring
         if not self.game.until(lambda: self.game.state().get('any_menu') == '0', 3):
             raise RuntimeError('Radio did not close')
 
+    def offset(self, prey):
+        """The bird can move. Take all three coordinates in the same frame."""
+        value = self.game.answer(f'''let rPrey := {the(prey)}
+let sText := "" + $((rPrey.GetPos X) - (player.GetPos X)) + " " + $((rPrey.GetPos Y) - (player.GetPos Y))
+SetFunctionValue (sText + " " + $((rPrey.GetPos Z) - (player.GetPos Z)))''', 'ref rPrey\nstring_var sText')
+        return tuple(map(float, value.split()))
+
+    def sight(self, prey):
+        return self.game.answer(f'''let rPrey := {the(prey)}
+let rEx := GetCrosshairRefEx
+let rPick := GetCrosshairRef
+let iMatch := rPick == rPrey
+let sText := "first " + $(IsPC1stPerson) + " angles " + $(player.GetAngle Z) + " " + $(player.GetAngle X)
+let sText := sText + " range " + $(GetNumericGameSetting "iActivatePickLength") + " distance " + $(player.GetDistance rPrey)
+let sText := sText + " los " + $(player.GetLOS rPrey) + " extended " + $(IsReference rEx)
+SetFunctionValue (sText + " current " + $(IsReference rPick) + " match " + $iMatch)''',
+                                'ref rPrey\nref rEx\nref rPick\nint iMatch\nstring_var sText')
+
+    def aim(self, prey):
+        """Try the real sight line. Never write the radio's captured target."""
+        self.game.run('if IsPC1stPerson == 0\nToggleFirstPerson 1\nendif')
+        for height in (54, 65, 42, 75, 32, 20, 85):
+            dx, dy, dz = self.offset(prey)
+            yaw = math.degrees(math.atan2(dx, dy)) % 360
+            pitch = math.degrees(math.atan2(118 - dz - height, math.hypot(dx, dy)))
+            self.game.run(f'player.SetAngle Z {yaw:.2f}\nplayer.SetAngle X {pitch:.2f}')
+            time.sleep(.13)
+            if self.matches(prey, 'GetCrosshairRefEx'):
+                print('on target', round(yaw, 1), round(pitch, 1), flush=True)
+                return True
+            print('sight', (dx, dy, dz), 'wanted', round(yaw, 1), round(pitch, 1), self.sight(prey), flush=True)
+        return False
+
+    def matches(self, prey, expression):
+        result = self.game.answer(f'''let rPrey := {the(prey)}
+let rSeen := {expression}
+SetFunctionValue ((IsReference rPrey) && rSeen == rPrey)''', 'ref rPrey\nref rSeen')
+        return float(result) == 1
+
 
 def spots(count, chance):
     """Places on the deck that lie far from each other."""
@@ -214,7 +253,32 @@ def regroup(squad):
     return arrived
 
 
-def attacks(squad, times, end, first):
+def shot(squad, shooter, prey):
+    """Keep target acquisition and damage distinct from the kill deadline."""
+    observed = []
+    source = f'''let rWho := {the(squad.men[shooter])}
+let rBird := {the(prey)}
+let rAim := rWho.GetCombatTarget
+let iAiming := rAim == rBird
+let sText := "" + $(rBird.GetDead) + " " + $(rBird.GetAV Health) + " " + $(rWho.IsInCombat)
+let sText := sText + " " + $iAiming + " " + $(rWho.GetLOS rBird) + " " + $(rWho.GetDistance rBird)
+SetFunctionValue sText'''
+
+    def down():
+        value = squad.game.answer(source, 'ref rWho\nref rBird\nref rAim\nint iAiming\nstring_var sText')
+        if len(value.split()) != 6:
+            raise RuntimeError(f'Missing attack sample from {CREW[shooter]}: {value}')
+        observed.append(tuple(map(float, value.split())))
+        return observed[-1][0] == 1
+
+    killed = squad.game.until(down, ATTACK_LASTS)
+    print('attack', CREW[shooter], 'first and last dead/hp/combat/aim/los/distance',
+          observed[0], observed[-1], 'on target', sum(row[3] == 1 for row in observed),
+          'of', len(observed), flush=True)
+    return killed
+
+
+def attacks(squad, times, end, first, radio):
     """Send one soldier at a time from the initial muster. Check the others hold fire."""
     good = tried = 0
     for n in range(times):
@@ -224,7 +288,7 @@ def attacks(squad, times, end, first):
             raise RuntimeError('Group hold fire failed')
         shooter = (first + n) % len(CREW)
         who = the(squad.men[shooter])
-        prey = squad.spawn(FLAMINGO, WORLD_MOD, 500)
+        prey = squad.spawn(FLAMINGO, WORLD_MOD, 105 if radio else 500)
         try:
             if squad.call('Order', who, 5, the(prey)):
                 raise RuntimeError('Hold fire did not block an attack')
@@ -237,10 +301,23 @@ Call rCall rTarget'''
             if not squad.of(prey, 'GetIsGhost') or squad.call('Order', who, 5, the(prey)):
                 raise RuntimeError('Protection did not block an attack')
             squad.game.run(shield + ' 0', 'ref rCall\nref rTarget')
-            if squad.of(prey, 'GetIsGhost') or squad.call('Order', who, 5, the(prey)) != 1:
+            if squad.of(prey, 'GetIsGhost'):
+                raise RuntimeError('Protection did not end')
+            if radio:
+                if not squad.aim(prey):
+                    # Keep the failed attempt in the total. The movement
+                    # rounds are independent and can still report results.
+                    tried += 1
+                    print('radio target not proven, the bird never came under the crosshair', flush=True)
+                    continue
+                squad.radio(CREW[shooter], 'Attack that')
+                if not squad.matches(prey, 'player.AuxVarGetRef "*_FCSqAim"'):
+                    raise RuntimeError('The radio did not capture the bird under the crosshair')
+                print('radio target verified for', CREW[shooter], flush=True)
+            elif squad.call('Order', who, 5, the(prey)) != 1:
                 raise RuntimeError('Attack order refused')
             tried += 1
-            good += squad.game.until(lambda: squad.of(prey, 'GetDead') > 0, ATTACK_LASTS)
+            good += shot(squad, shooter, prey)
             for index, member in enumerate(squad.men):
                 if index != shooter and squad.of(member, 'GetCombatDisabled') != 1:
                     raise RuntimeError('An uncommanded soldier was released')
@@ -261,14 +338,14 @@ def told(rows):
     return '\n'.join(lines)
 
 
-def trial(game, each, end, batch=0, mod='HighWater.esp', cycles=0):
+def trial(game, each, end, batch=0, mod='HighWater.esp', cycles=0, radio=False):
     if batch < 0 or each < 1:
         raise ValueError('Choose a nonnegative first batch and at least one of each order')
     rows = []
     chance = random.Random(1307)
     squad = Squad(game, mod)
     drills(squad, cycles)
-    good, tried = attacks(squad, each, end, batch)
+    good, tried = attacks(squad, each, end, batch, radio)
     print(f'sent at an animal: {good} of {tried}', flush=True)
     # Advance to this batch's own seeded destinations. No previous logs needed.
     first = batch * len(ORDERS)
@@ -289,7 +366,7 @@ def trial(game, each, end, batch=0, mod='HighWater.esp', cycles=0):
         raise RuntimeError('Squad trial incomplete or diverged')
 
 
-def private_trial(mod, batch, each):
+def private_trial(mod, batch, each, radio=False):
     """Use only the active host's private wire. Never start, stop or record a game."""
     import wire
 
@@ -334,7 +411,7 @@ SetFunctionValue (IsReference rNew)''', 'ref rNew')
                       and game.state().get('loading') == '0', 30):
         raise RuntimeError('Trial deck did not load')
     time.sleep(1)
-    trial(game, each, time.time() + 300 * each, batch, mod, cycles=20 if batch == 0 else 1)
+    trial(game, each, time.time() + 300 * each, batch, mod, cycles=20 if batch == 0 else 1, radio=radio)
 
 
 def main(each=20, minutes=18, batch=0):
