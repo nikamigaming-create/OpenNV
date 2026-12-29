@@ -1,20 +1,36 @@
 # Local handoff
 
-## Work board · 29 December 11:38 UTC
+## Work board · 29 December 12:18 UTC
 
 | Row | Work | Who | Current result | Next check |
 | --- | --- | --- | --- | --- |
 | 5 | Standalone orders | Squad helper | 🟡 Helper observed 20 stair crossings, 10 crouched | Independent run and combat |
 | 6 | Inspector | Inspector helper | 🟡 Stop 61 → 23 warnings, arcade 8 → 7 | Review doors and table collision |
-| 7 | Room and stop | Coordinator + portrait helper | 🟡 New, name, photo, native dials, tray reload, physical pickup and inventory | Cursor cleanup, controller interaction and dispatch |
+| 7 | Room and stop | Coordinator + counters | 🟡 Actual face and stats printed in flat and simulated RT | Custom camera, working switches and unclipped card |
 | 8 | Crew quarters | Coordinator | 🟡 Six crossings, three floors walked, slept and resumed same order | Doors and unassisted travel |
 | 9 | Fighting ring | Coordinator | 🟡 Return confirmed after both scripted endings | Natural fight, then a person at the controls |
 | 10 | Funhouse | Coordinator + arcade helper | 🟡 Repaired all three, scored on two after reload | First score on main table, gallery |
-| 12–14 | Package, opening and story | Coordinator + helpers | 🟡 21 original lines heard, RT plugin active, simulated world stuck | Cold load, lamp shadows, live sound, film |
+| 12–14 | Package, opening and story | Coordinator + helpers | 🟡 18-second RT opening with recorded sound, matched lighting check | Trip, recovery, two quests and full film |
 | 1–4, 11 | Classic rebuilds | Blocked | Not proven | Source material unavailable for this use |
 | 15–16 | Headset and runtime | Deferred | Not started here | Follow handoff order |
 
 ## Evidence and changes
+
+## 29 December — First Shift, 18 seconds of the opening
+
+The local preview `outputs/asterisk/across-america-first-shift.mp4` shows the private TTWVR right eye moving from the dispatch floor to the physical cabinet, the driver entering Frankie West and the lens prompt. I viewed the frames, listened to the game recording and checked three successive cue matches at .989, .990 and .995. 428 frames at 24 fps, 1920 x 1080, 48 kHz stereo. I removed an overshoot during the keyboard transition with its matching audio. The voice calls and controls in this take were directed through the test wire. Automatic timing, an ordinary player, the trip and the full film are **not proven**.
+
+The studio core on the verified local 1.3.1 stack restored room motion. At the same camera position I compared cold starts with RT on and off. The composite ran with DXR 1.1, the lamp cast soft shadows and the mean absolute channel difference was 22.53. The teal panel went from 61 to 117 and the floor from 192 to 118. The camera turned toward the crew door, moved closer and entered the cab. A separate run printed Frankie's image on the physical card with 6/6/6/6/6/5/5. A narrow reader clipping fault disappeared after a live change to the parent bounds. The production reader needs that change checked.
+
+Direction now calls for one bespoke camera and seven working counters on the same cabinet. Receiving the card and keys should open two independent investigations in every arrival. The photo and scores identify the driver, while the keys and roadside evidence lead to Fleet 77. I chose working titles Who Am I? and Where's My Truck?
+
+## 29 December — Moving picture and game-only radio test
+
+Controls 27786bb incorporates the cursor correction tested in a private flat room. The helper reported a clean portrait with the cursor back on screen and distinct photos after an appearance change and reload. The studio build now includes the guarded head and face refresh from 7a86ec4. I built and ran its synthetic feed checks. Before the refresh the simulated JPEG showed the rim of the mirror and a shoulder. The flat card works. The simulator's MessageMenu also cuts the card down to a strip. Both studio corrections **not proven**.
+
+The radio from 593d742e played the 21-line library's dispatch, plate and lens cues with the machine switch, printer and shutter in a private TTW process. Used the new test save created through New, 30 Hz simulation, 24 fps final right eye and the game process tree's float loopback only. I decoded the 301-frame test. Sound coverage 100 percent, four repeated frames, picture clock p95 18 ms. Wren matched at 0.183, 4.713 and 8.183 seconds with normalized similarities 0.976, 0.900 and 0.970. The test was retired. A previous take had a long gap. The recorder now allows a short audio lead and tail. Added a regression for accepting a stale first timestamp in the sound alignment.
+
+Both ends of the 1.3.1 renderer reported DXR 1.1. The moving sample followed a DLSS fallback. With unmodified output the room often stays frozen even after the cell changes. Headset motion and real game sound verified separately, **not proven** as a ray-traced showcase. Checking the local project's alternate DLSS copy and comparing native lighting on and off. No installed headsets, settings or saves used. Original road hazards 7a4bc483 integrated for testing, still **not proven** in game.
 
 ## 29 December — The card in the slot
 

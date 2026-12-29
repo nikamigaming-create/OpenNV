@@ -58,6 +58,8 @@ def check_frames(meta, ready, pid):
     previous = None
     repeats = 0
     errors = []
+    mux_errors = []
+    first = frames[0]["sourceQpc"] / frequency
     for index, frame in enumerate(frames):
         require(frame["frame"] == index and frame["projectionViews"] == 2 and frame["layers"] > 0
                 and not frame["readRetryExhausted"], "Missing eye publication")
@@ -69,14 +71,16 @@ def check_frames(meta, ready, pid):
             old_number, old_stamp = previous
             repeated = number == old_number
             require(number >= old_number and 0 <= stamp - old_stamp <= 0.25
-                    and repeated == (stamp == old_stamp), "Invalid publication cadence")
+                    and repeated == (stamp == old_stamp), f"Invalid publication cadence at {index}, source {old_number} to {number} after {stamp - old_stamp:.4f}s")
         require(frame["repeated"] is repeated, "Incorrect repeat accounting")
         repeats += int(repeated)
         previous = number, stamp
         errors.append(abs(stamp - ready["startQpcSeconds"] - index / fps))
+        mux_errors.append(abs(stamp - first - index / fps))
     require(meta["repeatedFrames"] == repeats and repeats <= len(frames) * 0.05, "Too many repeats")
     require(max(errors) <= 0.25 and np.percentile(errors, 95) <= 0.10, "Delayed frame feed")
-    return frames[0]["sourceQpc"] / frequency, round(len(frames) * RATE / fps)
+    require(np.percentile(mux_errors, 95) <= 0.10, "Stale picture at audio start")
+    return first, round(len(frames) * RATE / fps)
 
 
 def read_packets(stream, start, length):
@@ -110,7 +114,11 @@ def read_packets(stream, start, length):
             covered[a:b] = True
     require(covered.mean() >= 0.97, "Missing game audio")
     filled = np.flatnonzero(covered)
-    require(np.diff(np.r_[-1, filled, length]).max() <= RATE // 20, "Long hole in game audio")
+    breaks = np.r_[-1, filled, length]
+    gaps = np.diff(breaks)
+    worst = int(gaps.argmax())
+    require(gaps[worst] <= RATE // 20, f"Long hole in game audio at {breaks[worst] / RATE:.3f}s"
+            f" for {(gaps[worst] - 1) / RATE:.3f}s")
     return result
 
 

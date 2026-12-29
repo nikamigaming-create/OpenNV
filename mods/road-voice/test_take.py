@@ -71,6 +71,13 @@ class CaptureChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_frames(broken, ready, 99)
 
+    def test_stale_mux_origin(self):
+        meta, ready = session()
+        # The reader was briefly behind before its first complete frame.
+        meta["frames"][0]["sourceQpc"] -= 432
+        with self.assertRaisesRegex(ValueError, "Stale picture"):
+            check_frames(meta, ready, 99)
+
     def test_process_packets(self):
         cue, game = fixture()
         # The game recorder starts before the video, and marks silence without a payload.
