@@ -12,7 +12,8 @@ C,S=.8660254,.5
 TURN=np.array([[C,0,S],[S,0,-C],[0,1,0]])
 # The open-air quarters of a town that the old game reached by a map change. Each stands beside its town, a short walk away.
 QUARTERS={'fallout-1':{'Shady Sands':('shadye',),'Junktown':('junkkill','junkcsno'),'Necropolis':('hallded','watrshd'),'Hub':('hubdwntn','huboldtn','hubheigt','hubwater'),
-                       'Boneyard':('lablades','lafollwr','laripper','lagunrun')},'fallout-2':{}}
+                       'Boneyard':('lablades','lafollwr','laripper','lagunrun')},
+          'fallout-2':{'Arroyo':('arvillag','artemple','argarden'),'Klamath':('klamall','klatrap','klagraz','klacanyn')}}
 FRAME=np.array([[1.,0,0],[0,0,-1],[0,1,0]])  # a model's own axes, without the turn of the map
 
 class Land:
@@ -44,7 +45,7 @@ class Land:
                         if any(abs(u-q['at'][0])<hx+q['clear']/3+4 and abs(v-q['at'][1])<hy+q['clear']/3+4 for q in self.said['sites']):continue
                         h=self.heights[box];found.append((float(np.ptp(h))*.6+float((self.road[box]>.3).mean())*160+11*math.hypot(a,b)**1.5,u,v,float(np.median(h))))
                 if not found:raise ValueError(('No room beside the town for',stem))
-                _,u,v,level=min(found);places.append(dict(town,name=f"{town['name']} {way['name']}",at=[u,v],level=level,ways=[way],of=town['name']))
+                _,u,v,level=min(found);places.append(dict(town,name=way['name'] if way['name'].startswith(town['name']) else f"{town['name']} {way['name']}",at=[u,v],level=level,ways=[way],of=town['name']))
                 self.said['roads'].append([tuple(town['at']),(u,v)])
     def world(self,at):
         """Game units for a spot of the world map."""
@@ -83,3 +84,11 @@ class Export:
     def piece(self,index):
         p=self.said['pieces'][index]
         return tuple(self.array(p[k],n,t) for k,n,t in (('points',3,'<f4'),('normals',3,'<f4'),('uvs',2,'<f4'),('tones',4,'<f4'),('order',1,'<i4')))
+    def bounds(self,shape):
+        """The lowest and highest corner of a shape, about its own middle."""
+        lo,hi=np.full(3,np.inf),np.full(3,-np.inf)
+        for part in self.shapes[shape]:
+            points=self.piece(part['piece'])[0]
+            if part['at']:at=np.array(part['at'],'f8').reshape(4,3);points=points@at[:3]+at[3]
+            lo,hi=np.minimum(lo,points.min(0)),np.maximum(hi,points.max(0))
+        return lo,hi

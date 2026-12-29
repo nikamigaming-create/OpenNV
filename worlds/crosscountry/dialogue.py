@@ -57,7 +57,7 @@ def journals(r,j):
     return running+rec('QUST',r.world+7,journal)+rec('QUST',page(r),notes)
 
 def assign(name,variable,v,event=False):
-    if v not in range(11):raise ValueError(v)
+    if v not in range(100):raise ValueError(v)
     value=f' {v}'.encode()
     code=P('<HHcHH',0x15,5+len(value),b'G',1,len(value))+value
     source=f'set {name} to {v}'

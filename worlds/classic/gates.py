@@ -159,6 +159,9 @@ begin function {{}}
         return
     endif
 {textwrap.indent(rolled(road),'    ')}
+    if {k}Lift
+        Call (CompileScript "FCWorlds/{k}Lift.txt")
+    endif
     let fcPush := {k}Action
     if fcPush
         set {k}Action to 0

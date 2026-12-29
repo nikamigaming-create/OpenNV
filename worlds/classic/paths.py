@@ -50,15 +50,32 @@ def trim(pieces,least=6):
         gone.add(n)
     return [q for n,q in enumerate(pieces) if n not in gone]
 
+def touching(sheets):
+    """Which cell and triangle lies on each edge."""
+    near={}
+    for c,ts in sheets.items():
+        for i,t in enumerate(ts):
+            for e in range(3):near.setdefault((t[e][:2],t[(e+1)%3][:2]),(c,i))
+    return near
+
+class Level:
+    """The flat floor of a room, as the paths ask a land for it."""
+    def __init__(self,squares):self.squares=range(-squares,squares)
+    def cells(self):return [(x,y) for y in self.squares for x in self.squares]
+    def z(self,x,y):return np.zeros(np.shape(x))
+
 class Paths:
     def __init__(self,first,world,g,cells):
         """``first`` is the number of the first path record, ``cells`` that of the first cell."""
         self.first,self.world,self.g=first,world,g;self.order={c:n for n,c in enumerate(g.cells())};self.cells=cells;self.sheets=defaultdict(list);self.free={};self.yards=[]
-    def town(self,x,origin,middle,reach=6,name=''):
+    def town(self,x,origin,middle,reach=6,name='',only=None):
+        """The ground of one old map. ``only``: the tiles that count, when not all do."""
         busy=set()
         for o in x.objects:
             if o['tile']>=0 and o['type'] in (0,1,2,3):busy.update(near(o['tile'],reach))
-        tiles=(set(x.walkable)|{o['tile'] for o in x.objects if o['tile']>=0 and (o['type']==1 or o['door'])})&busy;board=np.zeros(40000,bool);board[list(tiles)]=True
+        tiles=(set(x.walkable)|{o['tile'] for o in x.objects if o['tile']>=0 and (o['type']==1 or o['door'])})&busy
+        if only is not None:tiles&=only
+        board=np.zeros(40000,bool);board[list(tiles)]=True
         spots=np.array([TURN@(np.array([a,0,b])-middle)*M+origin for a,b in map(centre,tiles)])[:,:2];lo,hi=np.floor(spots.min(0)/STEP).astype(int)-2,np.ceil(spots.max(0)/STEP).astype(int)+2
         gx,gy=np.meshgrid(np.arange(lo[0],hi[0]),np.arange(lo[1],hi[1]));p=np.stack([gx*STEP+STEP/2-origin[0],gy*STEP+STEP/2-origin[1],np.zeros(gx.shape)],-1)/M@TURN+middle
         # Which six-sided tile is each square in? The nearest centre, of the columns either side.
@@ -98,25 +115,30 @@ class Paths:
                 self.sheets[c]+=[[m,at(p),at(q)] for p,q in zip(rim,rim[1:]+rim[:1])]
     def bake(self):
         """A record for each cell, and what the index needs to know."""
-        self.lay();near={};out={};list_=[];ident=lambda c:self.first+self.order[c]
-        for c,ts in self.sheets.items():
-            for i,t in enumerate(ts):
-                for e in range(3):near.setdefault((t[e][:2],t[(e+1)%3][:2]),(c,i))
+        self.lay();near=touching(self.sheets);out={};list_=[];ident=lambda c:self.first+self.order[c]
         for c,ts in sorted(self.sheets.items()):
-            points={};tr=bytearray();extern=[];beside=set()
-            for i,t in enumerate(ts):
-                ids=[points.setdefault(v,len(points)) for v in t];edges=[];flags=0x800
-                for e in range(3):
-                    cell,j=near.get((t[(e+1)%3][:2],t[e][:2]),(c,-1))
-                    if cell==c:edges.append(j)
-                    else:beside.add(ident(cell));flags|=1<<e;edges.append(len(extern));extern.append(P('<IIH',0,ident(cell),j))
-                tr+=P('<6hI',*ids,*edges,flags)
-            assert len(points)<32767 and len(ts)<32767,(c,len(ts))
-            v=np.array(list(points),'f4');lo,hi=v.min(0),v.max(0);data=sub('NVER',11)+sub('DATA',P('<6I',self.cells+2*self.order[c],len(v),len(ts),len(extern),0,0))
-            for tag,raw in (('NVVX',v.tobytes()),('NVTR',bytes(tr)),('NVGD',self.grid(v,ts,lo,hi)),('NVEX',b''.join(extern))):
-                if raw:data+=sub(tag,raw) if len(raw)<65536 else sub('XXXX',len(raw))+P('<4sH',tag.encode(),0)+raw
-            out[c]=rec('NAVM',ident(c),data,compress=True);list_.append((ident(c),self.world,c,[float(a) for a in v.mean(0)],sorted(beside)))
+            out[c],middle,beside=self.sheet(c,ts,near,ident(c),self.cells+2*self.order[c],ident);list_.append((ident(c),self.world,c,middle,beside))
         return out,list_
+    def room(self,form,cell,doors):
+        """One record for a whole room. ``doors``: the number and place of each door that leads out. Answers the triangle at each door too."""
+        self.lay();ts=[t for c in sorted(self.sheets) for t in self.sheets[c]];middles=np.array(ts,'f8').mean(1)
+        gates={door:int(np.linalg.norm(middles-spot,axis=1).argmin()) for door,spot in doors.items()}
+        raw,middle,_=self.sheet(None,ts,touching({None:ts}),form,cell,None,gates);return raw,(form,cell,(0,0),middle,[]),gates
+    def sheet(self,c,ts,near,form,cell,ident,gates={}):
+        """The record of one cell. ``near``: whose triangle lies on each edge."""
+        points={};tr=bytearray();extern=[];beside=set();marked=set(gates.values())
+        for i,t in enumerate(ts):
+            ids=[points.setdefault(v,len(points)) for v in t];edges=[];flags=0xc00 if i in marked else 0x800
+            for e in range(3):
+                other,j=near.get((t[(e+1)%3][:2],t[e][:2]),(c,-1))
+                if other==c:edges.append(j)
+                else:beside.add(ident(other));flags|=1<<e;edges.append(len(extern));extern.append(P('<IIH',0,ident(other),j))
+            tr+=P('<6hI',*ids,*edges,flags)
+        assert len(points)<32767 and len(ts)<32767,(c,len(ts))
+        v=np.array(list(points),'f4');lo,hi=v.min(0),v.max(0);data=sub('NVER',11)+sub('DATA',P('<6I',cell,len(v),len(ts),len(extern),0,len(gates)))
+        for tag,raw in (('NVVX',v.tobytes()),('NVTR',bytes(tr)),('NVDP',b''.join(P('<IHH',door,i,0) for door,i in gates.items())),('NVGD',self.grid(v,ts,lo,hi)),('NVEX',b''.join(extern))):
+            if raw:data+=sub(tag,raw) if len(raw)<65536 else sub('XXXX',len(raw))+P('<4sH',tag.encode(),0)+raw
+        return rec('NAVM',form,data,compress=True),[float(a) for a in v.mean(0)],sorted(beside)
     def grid(self,v,ts,lo,hi):
         """The game looks up a triangle by place: which ones touch each square of a coarse board."""
         n=max(1,min(12,math.ceil(math.sqrt(len(ts)/40))));w=np.maximum((hi-lo)[:2]/n,1);boxes=[[] for _ in range(n*n)];a=np.array(ts,'f8')[:,:,:2];low=np.clip(((a.min(1)-lo[:2])/w).astype(int),0,n-1);high=np.clip(((a.max(1)-lo[:2])/w).astype(int),0,n-1)
