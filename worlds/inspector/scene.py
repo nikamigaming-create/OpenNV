@@ -88,12 +88,14 @@ def matrix(turn, size):
 
 class Book:
     """All plugins a land needs, and their files."""
-    def __init__(self, plugin, folders=()):
-        self.files = Files([plugin.parent, *folders])
+    def __init__(self, plugin, folders=(), data=DATA):
+        self.files = Files([plugin.parent, *folders], data)
         self.main = Plugin(plugin)
         self.known = {self.main.name: self.main}
         for name in self.main.masters:
-            path = next(folder / name for folder in (*self.files.folders, DATA) if (folder / name).exists())
+            path = next((folder / name for folder in (*self.files.folders, data) if (folder / name).is_file()), None)
+            if path is None:
+                raise FileNotFoundError(f'Missing master {name} for {plugin.name}')
             self.known[name] = Plugin(path)
 
     def every(self):
@@ -127,12 +129,15 @@ class Book:
         return found, inside
 
 
-def load(book, place, folder, title=None):
+def load(book, place, folder, title=None, *, switches=None):
     """Reads a place. ``folder``: where the ray library is kept."""
     (kind, said), rows = book.rows(place)
     data = said.get(b'DATA', b'\0')
     room = kind == 'CELL'
-    things = [_thing(book, *row[:4]) for row in rows if row[0] in ('REFR', *PEOPLE)]
+    references = [row for row in rows if row[0] in ('REFR', *PEOPLE)]
+    things = [_thing(book, *row[:4]) for row in references]
+    if switches:
+        _switch(things, references, switches)
     _named(book, things)
     things = [thing for thing in things if thing.model or thing.kind in PEOPLE]
     corners, owners, kinds, missing, marks = _built(book, things, folder)
@@ -147,6 +152,35 @@ def load(book, place, folder, title=None):
     rays = Rays(folder, np.concatenate(corners), np.concatenate(owners), np.concatenate(kinds))
     name = title or said.get(b'FULL', place.encode()).rstrip(b'\0').decode('cp1252')
     return Scene(name, outdoors, room, things, rays, missing, marks, water)
+
+
+def _switch(things, references, switches):
+    """Apply requested enable states and follow XESP links within the surveyed cell.
+
+    These states are hypotheses for geometry tests. No game script is run here.
+    """
+    links = {}
+    for _, number, _, fields, _ in references:
+        parent = dict(fields).get(b'XESP')
+        if parent:
+            target, flags = struct.unpack_from('<IB', parent)
+            links[number] = target, bool(flags & 1)
+    unknown = set(switches) - {thing.number for thing in things}
+    if unknown:
+        names = ', '.join(f'{number:08X}' for number in sorted(unknown))
+        raise ValueError(f'No such reference in the inspected place: {names}')
+    for thing in things:
+        current = thing.number
+        inverted = False
+        visited = set()
+        while current in links and current not in switches:
+            if current in visited:
+                raise ValueError(f'Cyclic enable parent at {current:08X}')
+            visited.add(current)
+            current, opposite = links[current]
+            inverted ^= opposite
+        if current in switches:
+            thing.off = not (switches[current] ^ inverted)
 
 
 def _thing(book, kind, number, flags, fields):

@@ -1,5 +1,7 @@
 """The standing inspector. python -B worlds/inspector/go.py <what> <land> ...
 
+Use check.py --help for a standalone ray check with temporary output and an explicit test copy.
+
 rays <land>                       reads the plugin, sends out all rays, and writes down what they found
 pictures <land+land> <minutes> [squares]   takes the pictures in New Vegas, of what has changed if no squares are named; go.sh starts it when it is our turn
 good <land> <squares>             somebody looked at them and found nothing
@@ -25,10 +27,8 @@ def _plan(folder):
 
 def changed(folder):
     """Squares that have no pictures yet, or are no longer what the pictures show."""
-    plan = _plan(folder)['squares']
-    file = folder / 'pictured.json'
-    known = json.loads(file.read_text()) if file.exists() else {}
-    return [name for name, square in plan.items() if known.get(name, {}).get('digest') != square['digest']]
+    notes = Notes(folder)
+    return [name for name in notes.plan['squares'] if not notes.current(name)]
 
 
 def main(what, name, *rest):

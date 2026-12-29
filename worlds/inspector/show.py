@@ -12,8 +12,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-sys.path.append(str(Path(__file__).resolve().parents[2] / 'mods/high-water/trials'))
-import game as games
+from notes import picture_set
 
 EYES, WINDOW, SIGHT = 118, 1080, 90             # units over the feet, pixels, and degrees asked of the camera
 SMALL, DOME = 512, (2048, 1024)                 # one view on a sheet, and the picture of everything round somebody
@@ -26,8 +25,9 @@ BESIDE = (-70000, -2000, 9000)                  # in the Mojave: a way in for ga
 
 
 class Camera:
-    def __init__(self, game):
+    def __init__(self, game, wire):
         self.game, self.flies, self.focus = game, False, 0
+        self.wire = wire
         for switch in ('tgm', 'tm'):
             game.console(switch)
         game.run('SetNumericGameSetting fVanityModeAutoDelay 1000000\nplayer.SetWeaponOut 0\nToggleFirstPerson 1\nSetNumericINISetting "bDisableAutoVanityMode:General" 1')
@@ -49,7 +49,7 @@ class Camera:
 
     def picture(self, wait=SETTLE):
         time.sleep(wait)
-        said = self.game.picture(games.WIRE / 'one.png')
+        said = self.game.picture(self.wire / 'one.png')
         if not isinstance(said, Path):
             raise SystemExit(f'No picture: {said}')
         return np.asarray(Image.open(said).convert('RGB'))
@@ -228,27 +228,31 @@ def tour(camera, plan, folder, names, end):
         square = plan['squares'][name]
         views = outside(camera, square, plan['top'])
         day, fell = standing(camera, square['eyes'][0]['at']) if square['eyes'] else (None, 0)
-        seen[name] = views, day
         square['fell'] = round(fell, 1)
         for k, fault in enumerate(plan['faults']):
-            if fault['square'] == name and not late():
-                camera.fly(True)
-                eyes = np.array(fault['camera'], float) + (0, 0, EYES)
-                camera.at(eyes, fault['where'])
-                marked(camera.picture()).save(folder / f'fault-{k:03d}.jpg', quality=88)
+            if fault['square'] != name:
+                continue
+            if late():
+                return done
+            camera.fly(True)
+            eyes = np.array(fault['camera'], float) + (0, 0, EYES)
+            camera.at(eyes, fault['where'])
+            marked(camera.picture()).save(folder / f'fault-{k:03d}.jpg', quality=88)
         if not plan['day'] or not square['eyes']:
-            sheet(folder, name, *seen.pop(name), None)
-        done.append(name)
-        print(name, 'seen', round(end - time.time()), 's left', flush=True)
-    if plan['day'] and seen:
+            sheet(folder, name, views, day, None)
+            done.append(name)
+        else:
+            seen[name] = views, day
+    if seen and not late():
         hour(game, MIDNIGHT)
         for name, (views, day) in seen.items():
-            night = None
-            if not late():
-                camera.fly(True)
-                camera.put(np.array(plan['squares'][name]['eyes'][0]['at']) + (0, 0, EYES), 0, 0)
-                night = camera.dome()
+            if late():
+                break
+            camera.fly(True)
+            camera.put(np.array(plan['squares'][name]['eyes'][0]['at']) + (0, 0, EYES), 0, 0)
+            night = camera.dome()
             sheet(folder, name, views, day, night)
+            done.append(name)
     return done
 
 
@@ -256,12 +260,22 @@ def record(folder, plan, done):
     """Notes which squares have pictures, and of which state of them."""
     file = folder / 'pictured.json'
     pictured = json.loads(file.read_text()) if file.exists() else {}
-    pictured |= {name: plan['squares'][name] | {'day': time.strftime('%Y-%m-%d %H:%M')} for name in done}
+    for name in done:
+        pictured[name] = plan['squares'][name] | {
+            'day': time.strftime('%Y-%m-%d %H:%M'),
+            'views': picture_set(plan, name),
+        }
     file.write_text(json.dumps(pictured, indent=1))
 
 
 def main(wanted, minutes):
     """``wanted``: rows of a land, its folder and the names of its squares. All of them lie in the same plugin."""
+    if not wanted:
+        print('No changed squares to picture')
+        return
+    sys.path.append(str(Path(__file__).resolve().parents[2] / 'mods/high-water/trials'))
+    import game as games
+
     end = time.time() + minutes * 60
     first = wanted[0][0]
     games.WIRE = wanted[0][1].parent / 'wire'
@@ -270,7 +284,7 @@ def main(wanted, minutes):
     games.flat.HOME = games.flat.ROOT / 'work/inspector-game'
     with game:
         begin(game, first)
-        camera = Camera(game)
+        camera = Camera(game, games.WIRE)
         for land, folder, names in wanted:
             if land is not first:
                 enter(game, land)

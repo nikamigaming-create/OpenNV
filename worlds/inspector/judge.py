@@ -62,6 +62,8 @@ def stand(scene, low, high, start):
     floors[:, 2] = _afloat(rays, floors)
     fits, room = _fits(rays, floors)
     floors, columns, room = floors[fits], columns[fits], room[fits]
+    if not len(floors):
+        return Spots(floors, room)
     reached = _walked(rays, floors, columns, (len(across), len(along)), np.atleast_2d(start))
     return Spots(floors[reached], room[reached])
 

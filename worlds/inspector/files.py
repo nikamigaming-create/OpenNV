@@ -16,11 +16,11 @@ def clean(path):
 
 
 class Files:
-    def __init__(self, folders):
+    def __init__(self, folders, data=DATA):
         """``folders``: the mods of ours, the one that wins first."""
         self.folders = [Path(folder) for folder in folders]
         self.archived = {}
-        for archive in sorted(DATA.glob('*.bsa')):
+        for archive in sorted(data.glob('*.bsa')):
             self._list(archive)
 
     def _list(self, archive):
