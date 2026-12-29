@@ -4,6 +4,7 @@ from collections import defaultdict
 import numpy as np
 from PIL import Image
 from . import nif
+from .doors import CLIMB,kind_of
 from .paint import Look,linear,gamma
 from .nif import Skin
 from .thin import thin,walls,soften
@@ -13,6 +14,8 @@ CELL=4096
 # Helpers of the other engine: painted shadows, loose pebbles by the thousand, sky and the far copy of the land.
 LEFT={'TownShadows','ClassicSurfaceRelief','ClassicFlames','ExitGrids'}
 SOFT=('plant','grass','flag','banner','curtain','cloth','rope','wire','cable','pebble','litter','paper')
+
+JOINED=('_floor_','_cell_')                          # models of what stands together: they change with the place
 
 def matrix(row):return np.array(row,'f8').reshape(4,3)
 def yaw_of(m):
@@ -26,11 +29,11 @@ class Stand:
     """Models and where they go, ready for the plugin writer."""
     def __init__(self,key,painter,data,kept=None):
         self.kept=kept # A folder whose finished meshes are still good. Then only the places are worked out again.
-        self.key,self.painter,self.data=key,painter,data;self.jobs={};self.refs=[];self.doors=[];self.skipped=defaultdict(int)
+        self.key,self.painter,self.data=key,painter,data;self.jobs={};self.refs=[];self.hung={};self.skipped=defaultdict(int)
     def model(self,name,pile,hard=True,origin=(0,0,0)):
         meshes=pile.meshes()
         if not meshes:return None
-        kept=self.kept and '_floor_' not in name and (self.kept/(name+'.nif')).is_file();solid=pile.solid() if hard and not kept else None
+        kept=self.kept and not any(part in name for part in JOINED) and (self.kept/(name+'.nif')).is_file();solid=pile.solid() if hard and not kept else None
         lo=np.min([m.v.min(0) for m in meshes],0);hi=np.max([m.v.max(0) for m in meshes],0)
         self.jobs[name]=(None if kept else meshes,solid,tuple(np.clip(np.concatenate((np.floor(lo),np.ceil(hi))),-32000,32000).astype(int)));return name
 
@@ -56,27 +59,28 @@ class Stand:
                 if fused is None:pile.add(look.skin,made,look.both,not soft)
                 else:
                     v,n,uv,c,t=made;mid=v[t].mean(1)+fused.origin
-                    cells=np.floor(mid[:,:2]/CELL).astype(int);keys,back=np.unique(cells,axis=0,return_inverse=True);back=back.reshape(-1)
+                    cells=np.floor(mid[:,:2]/fused.side).astype(int);keys,back=np.unique(cells,axis=0,return_inverse=True);back=back.reshape(-1)
                     for i,k in enumerate(keys):
                         q=t[back==i];keep,again=np.unique(q,return_inverse=True);k=tuple(int(a) for a in k);shift=fused.origin-fused.corner(k)
                         fused.piles[k].add(look.skin,((v[keep]+shift).astype('f4'),n[keep],uv[keep],c[keep],again.reshape(-1,3)),look.both,not soft)
 
-    def put(self,x,origins,doors=(),special={},swing=()):
-        """``origins`` gives the game position and height of the export's middle for each thing."""
+    def put(self,x,origins,special={},swing=(),climbs=(),side=CELL):
+        """``origins`` gives the game position and height of the export's middle for each thing. ``side``: how large a square of joined things may be."""
         use=defaultdict(int)
         for t in x.things:use[t['shape']]+=1
         fused={};models={}
         for t in x.things:
-            if t.get('name') in LEFT or t.get('source_serial') in doors:continue
+            if t.get('name') in LEFT:continue
             if t.get('source_serial') in swing:self.door(x,t,origins(t),models);continue
+            climb=t.get('source_serial') in climbs
             origin,middle=origins(t);at=matrix(t['at']);still=np.allclose(at[:3],np.eye(3),atol=1e-5) and np.allclose(at[3],0,atol=1e-5)
             single=still or 'model' not in t and 'source_serial' not in t
             if single:
-                key=tuple(np.round(origin,1));f=fused.setdefault(key,Fused(np.asarray(origin,'f8')));whole=at.copy();whole[3]-=middle
+                key=tuple(np.round(origin,1));f=fused.setdefault(key,Fused(np.asarray(origin,'f8'),side));whole=at.copy();whole[3]-=middle
                 self.surfaces(x,t['shape'],whole,TURN,False,None,t,f);continue
             # The place of a model: its own axes first, then the turn of the map.
             m=(FRAME@at[:3].T@FRAME.T).T;turn=TURN@FRAME.T;world=(turn@m.T).T;flat=yaw_of(world)
-            if flat:key,base,(yaw,scale)=(t['shape'],None),np.eye(3),flat
+            if flat:key,base,(yaw,scale)=(t['shape'],'climb' if climb else None),np.eye(3),flat
             else:key,base,(yaw,scale)=(t['shape'],tuple(np.round(world,3).ravel())),None,(0.,1.)
             if key not in models:
                 pile=Pile();own=np.zeros((4,3));own[:3]=np.eye(3) if base is not None else at[:3]
@@ -84,37 +88,32 @@ class Stand:
                 name=f"{self.key}_{x.name}_{sum(k[1]!='door' for k in models):04}".replace('-','_');models[key]=self.model(name,pile,self.hard(x,t))
             # Another engine's still figure of somebody who now really stands there.
             if not models[key] or (t.get('name') or '').startswith('SourceCreature'):continue
-            spot=TURN@(at[3]-middle)*M+origin;self.refs.append((models[key],tuple(spot),yaw,scale,special.get(t.get('source_serial'))))
+            if climb:self.hung[models[key]]=CLIMB
+            spot=TURN@(at[3]-middle)*M+origin;self.refs.append((models[key],tuple(spot),yaw,scale,('door',t['source_serial']) if climb else special.get(t.get('source_serial'))))
         for number,f in enumerate(fused.values()):
             for k,pile in sorted(f.piles.items()):
                 name=f'{self.key}_{x.name}_cell_{number}_{k[0]}_{k[1]}'.replace('-','m')
                 if self.model(name,pile):self.refs.append((name,tuple(f.corner(k)),0.,1.,None))
     def door(self,x,t,where,models):
-        """A door gets its own model with the hinge in the middle, and stands open."""
-        origin,middle=where;at=matrix(t['at']);lo,hi=np.full(3,1e9),np.full(3,-1e9)
-        for part in x.shapes[t['shape']]:
-            p=x.piece(part['piece'])[0]
-            if part['at']:a=matrix(part['at']);p=p@a[:3]+a[3]
-            lo=np.minimum(lo,p.min(0));hi=np.maximum(hi,p.max(0))
+        """A door gets its own model with the hinge in the middle, and the movement that suits it."""
+        origin,middle=where;at=matrix(t['at']);lo,hi=x.bounds(t['shape'])
         wide=0 if hi[0]-lo[0]>=hi[2]-lo[2] else 2;hinge=(lo+hi)/2;hinge[1]=0;hinge[wide]=lo[wide]
         m=(FRAME@at[:3].T@FRAME.T).T;world=((TURN@FRAME.T)@m.T).T;flat=yaw_of(world);key=(t['shape'],'door')
         if not flat:self.skipped['odd doors']+=1;return
         if key not in models:
             pile=Pile();own=np.zeros((4,3));own[:3]=np.eye(3);own[3]=-hinge;self.surfaces(x,t['shape'],own,FRAME,True,pile,t)
-            name=f'{self.key}_{x.name}_door_{sum(1 for k in models if k[1]=="door"):02}'.replace('-','_');models[key]=self.model(name,pile)
-        if models[key]:self.refs.append((models[key],tuple(TURN@(at[3]+hinge@at[:3]-middle)*M+origin),(flat[0]+88)%360,flat[1],None));self.skipped['doors hung']+=1
+            name=f'{self.key}_{x.name}_door_{sum(1 for k in models if k[1]=="door"):02}'.replace('-','_');models[key]=self.model(name,pile,hard=False)
+            if models[key]:
+                meshes,_,box=self.jobs[name];kind=self.hung[name]=kind_of(t.get('source_art') or '')
+                self.jobs[name]=meshes,kind.swing(FRAME@np.eye(3)[wide]*(hi-lo)[wide]*M,(hi-lo)[1]*M),box
+        if models[key]:self.refs.append((models[key],tuple(TURN@(at[3]+hinge@at[:3]-middle)*M+origin),*flat,('door',t['source_serial'])))
     def hard(self,x,t):
         label=(t.get('model') or t.get('owned_model') or t.get('authored_model') or '').lower()
         if any(k in label for k in ('plants/','grass','flags/','yucca','sagebrush','cactus')):return False
-        lo,hi=np.full(3,1e9),np.full(3,-1e9)
-        for part in x.shapes[t['shape']]:
-            p=x.piece(part['piece'])[0]
-            if part['at']:a=matrix(part['at']);p=p@a[:3]+a[3]
-            lo=np.minimum(lo,p.min(0));hi=np.maximum(hi,p.max(0))
-        return bool((hi-lo).max()>.45)
+        lo,hi=x.bounds(t['shape']);return bool((hi-lo).max()>.45)
 
-    def floors(self,x,g,origin,middle):
-        """Made floors get their own picture, bare ground tints the land. Works in squares of the old map."""
+    def floors(self,x,g,origin,middle,only=None):
+        """Made floors get their own picture, bare ground tints the land. Works in squares of the old map. Without a land (``g``) all ground is made. ``only``: the squares that are wanted."""
         squares={};shape=None
         for t in x.things:
             for part in x.shapes[t['shape']]:
@@ -125,13 +124,13 @@ class Stand:
         if not squares:return
         tiles=self.painter.pixels(x,next(iter(squares.values()))[1]['source_tiles'])[...,:3];side=tiles.shape[0]//100;wild=self._wild(x)
         if not side:raise ValueError('the picture of the floors is empty: the exporter ran without a window')
-        squares={k:r for k,r in squares.items() if 0<=k<10000 and (r[0][:3]**2).sum()>.5}
+        squares={k:r for k,r in squares.items() if 0<=k<10000 and (only is None or k in only) and (r[0][:3]**2).sum()>.5}
         low={k:float((shape[0]@r[0][:3]+r[0][3])[:,1].min()) for k,r in squares.items()};sunk={k for k,h in low.items() if h<-.15}
         near={k+a+100*b for k in sunk for a in (-1,0,1) for b in (-1,0,1)}
         chunks=defaultdict(list)
         for k,(row,v,name) in squares.items():
             px,py=k%100,k//100;patch=tiles[py*side:(py+1)*side,px*side:(px+1)*side].reshape(-1,3).mean(0);spot=TURN@(np.array(row[3],'f8')-middle)*M+origin
-            if wild[k] and k not in near:g.tread(spot[0],spot[1],np.clip(gamma(linear(patch)*2.1)*255,70,250),.55);continue
+            if g and wild[k] and k not in near:g.tread(spot[0],spot[1],np.clip(gamma(linear(patch)*2.1)*255,70,250),.55);continue
             chunks[(px//10,py//10)].append((k,row,v))
         made={k for r in chunks.values() for k,_,_ in r}
         for (cx,cy),rows in sorted(chunks.items()):
@@ -151,6 +150,7 @@ class Stand:
                     pile.add(soft,(v2.astype('f4'),np.broadcast_to([0,0,1.],v2.shape).astype('f4'),u2.astype('f4'),c2,f.astype('i4')),hard=False)
             name=f'{self.key}_{x.name}_floor_{cx}_{cy}'.replace('-','_')
             if self.model(name,pile):self.refs.append((name,tuple(corner),0.,1.,None))
+        if not g:return
         # The land drops away under cellars and pits.
         for k in sunk:
             row=squares[k][0];spot=TURN@(np.array(row[3],'f8')-middle)*M+origin;i=int(round((spot[0]-g.x0)/128))+1;j=int(round((spot[1]-g.y0)/128))+1;deep=int(math.floor((origin[2]+low[k]*M-20)/8));g.heights[j,i]=min(g.heights[j,i],deep)
@@ -172,15 +172,15 @@ class Stand:
 
 class Fused:
     """What cannot be told apart is joined cell by cell."""
-    def __init__(self,origin):self.origin=origin;self.piles=defaultdict(Pile)
-    def corner(self,k):return np.array([(k[0]+.5)*CELL,(k[1]+.5)*CELL,self.origin[2]])
+    def __init__(self,origin,side):self.origin,self.side=origin,side;self.piles=defaultdict(Pile)
+    def corner(self,k):return np.array([(k[0]+.5)*self.side,(k[1]+.5)*self.side,self.origin[2]])
 
 def write(job):
     """Runs in a worker: one mesh file."""
     name,path,meshes,solid=job
     if '_floor_' not in name:
         rows=thin([(m.v,m.n,m.uv,m.c,m.t) for m in meshes]);meshes=[nif.Mesh(m.skin,*tidy(*soften(*r))) for m,r in zip(meshes,rows) if r]
-        if solid is not None and len(solid[1])>200:solid=walls(solid)
-    try:raw=nif.static(name,meshes,solid);fault=''
+        if isinstance(solid,tuple) and len(solid[1])>200:solid=walls(solid)
+    try:raw=nif.door(name,meshes,solid) if isinstance(solid,nif.Swing) else nif.static(name,meshes,solid);fault=''
     except RuntimeError as e:raw=nif.static(name,meshes);fault=str(e)
     path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw);return name,len(raw),fault,sum(len(m.t) for m in meshes),len(meshes)
