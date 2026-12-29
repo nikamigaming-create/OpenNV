@@ -333,12 +333,14 @@ internal static class NativeExecutionContracts
         domain.Callback = _ =>
         {
             callbacks++;
-            Thread.Sleep(1200);
-            observedWatchdogExit = domain.Fault is not null && domain.ChildExited;
+            // The callback outstays the deadline until the watchdog has ended the child, however busy the machine is.
+            observedWatchdogExit = SpinWait.SpinUntil(() => domain.Fault is not null && domain.ChildExited, TimeSpan.FromSeconds(10));
             return 1;
         };
         var failure = Reject<NativePluginDomainFaultException>(() => domain.Call(function, 1, 2));
-        Require(callbacks == 1 && observedWatchdogExit && failure.Fault.Reason.Contains("deadline", StringComparison.Ordinal),
+        Require(callbacks == 1, $"The deadline passed around {callbacks} managed callbacks instead of one.");
+        Require(observedWatchdogExit, "The watchdog left the child alive behind an expired managed callback.");
+        Require(failure.Fault.Reason.Contains("deadline", StringComparison.Ordinal),
             "An expired managed callback returned a successful native continuation.");
         RequireFaultRetirement(domain, function);
     }
