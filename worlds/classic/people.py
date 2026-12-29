@@ -123,8 +123,10 @@ class Folk:
                 if k==b'OBND':out+=sub('FULL',name);done=True
             i=self.id('beast');self.beasts+=rec('CREA',i,out);self.names[key]=i
         return self.names[key],'ACRE'
-    def settle(self,x,origin,middle,town=None):
-        """Put everyone of one map in place."""
+    def settle(self,x,origin,middle,town=None,room=None):
+        """Put everyone of one map in place, out of doors or, with a list as ``room``, inside. Each row of that list is the
+        form, the place, the way it faces, ACHR or ACRE, its editor name or nothing, and whether scripts call it by name."""
+        if town and room is not None:raise ValueError('The people of a town with a story of its own have no rooms yet')
         stem=x.name.rsplit('-',1)[0];run=owned.scripts(self.campaign,stem);uses=Counter(run.get(o['script']) for o in x.objects if o['type']==1);kinds=owned.kinds(self.campaign,'pro_crit');hostile=stem in HOSTILE_TOWNS;known=[]
         for o in x.objects:
             if o['type']!=1:continue
@@ -142,7 +144,10 @@ class Folk:
             at,yaw=(float(spot[0]),float(spot[1]),float(spot[2])+6),math.degrees(math.atan2(way[0],way[1]))%360
             if ranks and star and script in desk.DESKS:at,yaw=desk.furnish(self,script,town,at,output(self.campaign))
             if ranks:town.stand(made[0],script,at,yaw,made[1]);town.heard(script,self.voice if made[1]=='ACHR' else (0x2d,0,'beast'));self.count['people' if made[1]=='ACHR' else 'creatures']+=1;continue
-            self.loose.append((made[0],(float(spot[0]),float(spot[1]),float(spot[2])+6),math.degrees(math.atan2(way[0],way[1]))%360,made[1],ed+'Ref' if own else ''));self.count['people' if made[1]=='ACHR' else 'creatures']+=1
+            row=(made[0],at,yaw,made[1],ed+'Ref' if own else '')
+            if room is None:self.loose.append(row)
+            else:room.append((*row,bool(own)))
+            self.count['people' if made[1]=='ACHR' else 'creatures']+=1
         return known
     def cupboards(self,x):
         """Serial numbers of what can be opened or picked up."""

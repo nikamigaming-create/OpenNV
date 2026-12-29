@@ -88,7 +88,7 @@ class Speech:
         """What the script gives its own memory when the player first walks in, like the price a man starts at."""
         if 'map_enter_p_proc' not in self.program.index:return {}
         out={}
-        for path in I.paths(self.program,'map_enter_p_proc'):
+        for path in I.paths(self.program,'map_enter_p_proc',settled=self.settled):
             unset={c[0][1][1] for c in path.when if c[1] and c[0][0]=='==' and c[0][2]==0 and isinstance(c[0][1],tuple) and c[0][1][0]=='local_var'}
             for t in path.then:
                 if t[0]=='set_local_var' and t[1] in unset and isinstance(t[2],int) and t[2]:out[t[1]]=t[2]
@@ -219,6 +219,10 @@ class Speech:
             if high<100:out.append([lambda more,v=high:self.test(GLOBAL,self.dice,'<=',float(v),0,False,more)])
             return out
         return got if isinstance(got,bool) else [[got]]
+    def settled(self,e):
+        """Yes or no when nothing in New Vegas can change the answer, otherwise nothing."""
+        if e not in self.sure:got=self.clauses(e,True);self.sure[e]=got if isinstance(got,bool) else None
+        return self.sure[e]
     def when(self,rows):
         """Conditions for one way through, or nothing when it can never be taken."""
         out=[]
@@ -240,19 +244,29 @@ class Speech:
         if e[0]=='proto_data' or e[0]=='obj_name':return [([],'Stranger',None)]
         if e[0]=='+':return [(ca+cb,(a+' '+b).strip() if a and b and a[-1] not in '$( ' and (b[0].isalnum() or b[0] in '[("') else a+b,None) for ca,a,_ in self.words(e[1],True) for cb,b,_ in self.words(e[2],True)]
         if e[0]=='msg':
-            if isinstance(e[2],tuple) and e[2][0]=='random' and all(isinstance(v,int) for v in e[2][1:3]):
+            varies,first=I.apart(e[2])
+            if varies and isinstance(e[1],int):
                 out=[]
-                for n in range(e[2][1],e[2][2]+1):
-                    c=self.clauses(('==',e[2],n),True);t=self.said(e[1],n)
-                    if inside and t:return [([],t,None)]
-                    if t:out.append(([x[0](False) for x in c] if c is not True else [],t,(e[1],n)))
-                return out or [([],'',None)]
+                for n in self.outcomes(varies,e[1],first):
+                    c=self.clauses(('==',varies,n),True);t=self.said(e[1],first+n)
+                    if c is False or not t:continue
+                    if inside:return [([],t,None)]
+                    out.append(([x[0](False) for x in c] if c is not True else [],t,(e[1],first+n)))
+                if out:return out
             if isinstance(e[1],int) and isinstance(e[2],int):return [([],self.said(e[1],e[2]),(e[1],e[2]))]
         if e[0]=='random':return [([],str(e[1]),None)]
 
         if e[0]=='caps_total':return [([],'some',None)]
         if inside and self.worth(e) is not None:return [([],'$the usual rate',None)]
         self.lost['say '+I.show(e)[:60]]+=1;return [([],'',None)]
+    def outcomes(self,varies,file,first):
+        """The numbers that an unsettled part of a line's number can stand for."""
+        if varies[0]=='random':return range(varies[1],varies[2]+1) if all(isinstance(v,int) for v in varies[1:3]) else ()
+        if varies[0] not in ('local_var','map_var','global_var','script_var'):return ()
+        # A count kept by the script: as far as the lines go on without a gap.
+        last=0
+        while self.said(file,first+last+1):last+=1
+        return range(last+1)
     def file(self,n):return self.files[n-1] if 0<n<=len(self.files) else ''
     def said(self,file,n):
         if file not in self.notes:self.notes[file]=owned.messages(self.campaign,f'dialog\\{self.file(file)}.msg') or {}
@@ -325,16 +339,18 @@ class Speech:
         """Whether what the script now remembers makes its owner attack."""
         P_=self.program
         if 'critter_p_proc' not in P_.index:return False
-        given={k:v for k,v in path.globals.items() if isinstance(v,int) and (k not in self.start or self.start[k]!=v or k in self.kept)}
+        given={k:v for k,v in path.globals.items() if isinstance(v,int) and (self.heeds is None or k in self.heeds) and (k not in self.start or self.start[k]!=v or k in self.kept)}
         if not given:return False
         def fights(g):
             key=tuple(sorted(g.items(),key=str))
             if key not in self.tempers:
                 try:ways=I.paths(P_,'critter_p_proc',inline=self.inline,given=g,most=6000)
-                except (I.TooMany,ValueError,IndexError):ways=[]
-                self.tempers[key]={tuple(p.when) for p in ways if any(t[0]=='attack' and t[1]==('dude',) for t in p.then)}
+                except (I.TooMany,ValueError,IndexError):ways=None
+                self.tempers[key]=None if ways is None else {tuple(p.when) for p in ways if any(t[0]=='attack' and t[1]==('dude',) for t in p.then)}
             return self.tempers[key]
-        return bool(fights(given)-fights({}))
+        before=fights({});after=fights(given) if before is not None else None
+        if after is None:self.lost['temper']+=1;return False
+        return bool(after-before)
     # ---- records
     def dial(self,said,target,iq):
         """The topic for one thing the player can say here."""
@@ -360,7 +376,7 @@ class Speech:
         self.count['responses']+=1;return rec('INFO',i,data+now.data()+sub('NEXT',b'')+after.data(),0x2000 if now.code or after.code else 0)  # Without the mark the game never looks for a script.
     def ways(self,topic,proc,first=(),stop=()):
         """Every response a step of a conversation can give."""
-        try:found=I.paths(self.program,proc,inline=self.inline,stop=stop,given=self.kept)
+        try:found=I.paths(self.program,proc,inline=self.inline,stop=stop,given=self.kept,settled=self.settled)
         except (I.TooMany,ValueError,IndexError,AssertionError) as why:self.lost[f'skipped {self.script}.{proc} {type(why).__name__}']+=1;return b''
         out=b'';seen=set()
         for p in found:
@@ -407,7 +423,7 @@ class Speech:
         self.script,self.map=script,where;self.program=I.program(self.campaign,script)
         if not self.program or 'talk_p_proc' not in self.program.index:return False
         self.start=dict(enumerate(self.program.globals));self.kept={k:('script_var',k) for k in I.shared(self.program) if isinstance(self.program.globals[k],int)};self.tempers={};self.recorded=set(recorded);number=self.files.index(script)+1
-        self.first=self.beginning();self.said(number,0);told={};self.subjects={}
+        self.first={};self.sure={};self.heeds=I.reads(self.program,'critter_p_proc') if 'critter_p_proc' in self.program.index else set();self.first=self.beginning();self.said(number,0);told={};self.subjects={}
         for n,t in sorted(self.notes[number].items()):
             answer=self.said(number,n+100)
             if 1000<=n<1100 and answer and answer not in told:told[answer]=n;self.subjects[n]=self.said(number,n)
