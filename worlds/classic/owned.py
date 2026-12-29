@@ -113,6 +113,10 @@ def maps(campaign):
     else:rows=[(n,name[:-4]) for n,name in messages(campaign,'game\\map.msg').items() if name.lower().endswith('.map')]
     return {name.lower():int(n) for n,name in rows}
 @lru_cache(None)
+def beginnings(campaign,name='data\\vault13'):
+    """What the whole game, or one map, remembers before anything has happened: a number for each of its variables."""
+    return [int(n) for n in re.findall(r'^\s*\w+\s*:=\s*(-?\d+)',(read(campaign,name+'.gam') or b'').decode('cp1252'),re.M)]
+@lru_cache(None)
 def programs(campaign):return [l.split('.')[0].strip().lower() for l in read(campaign,'scripts\\scripts.lst').decode('cp1252').splitlines()]
 @lru_cache(None)
 def scripts(campaign,name):

@@ -150,7 +150,7 @@ def simpler(path,e):
     return e
 
 # What the game tells a script is happening to it, for the procedures that are followed here.
-HAPPENS={'talk_p_proc':11,'critter_p_proc':12,'map_enter_p_proc':15}
+HAPPENS={'talk_p_proc':11,'critter_p_proc':12,'map_enter_p_proc':15,'destroy_p_proc':18}
 ACTION=next(op for op,(name,*_) in OPS.items() if name=='script_action')
 def way_in(program,proc):
     """Where the game enters a script for ``proc``, and what is known there, or nothing. The oldest scripts have no such
