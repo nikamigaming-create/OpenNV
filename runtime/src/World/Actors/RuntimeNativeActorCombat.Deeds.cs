@@ -82,7 +82,7 @@ internal sealed partial class RuntimeNativeActorCombat
         var areas = package.ReadSubrecords().Where(row => row.Signature == "PLD2").ToArray();
         if (areas.Length != 0 && areas.All(row => row.Data.Span.SequenceEqual(areas[0].Data.Span)) && FalloutPackageLocation.ReadAny(package, "PLD2") is { Radius: > 0 } area)
         {
-            var center = _world.PackagePlace(_state.Reference, area.Type, area.Form) is { } reference ? DeedWorld(_world.Placement(reference).Position) :
+            var center = _world.PackagePlace(_state.Reference, area.Type, area.Form) is { } reference ? DeedWorld(_world.PlacementNow(reference).Position) :
                 area.Type == 3 ? DeedWorld(_world.EditorPlacement(_state.Reference).Position) : _actor.GlobalPosition;
             return center.DistanceTo(prey) <= area.Radius * units;
         }

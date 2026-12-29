@@ -97,6 +97,9 @@ internal static partial class FurnitureContracts
             Require(Candidates(source).SequenceEqual(new uint[] { 0x901, 0x903, 0x909 }), "Find selected disabled furniture.");
             world.SetPlacement(chair, new(Key(0x800), [20, 0, 0], [0, 0, 0]));
             Require(!Candidates(source).Contains(0x901u), "Find ignored an authoritative moved chair.");
+            world.Get(Key(0x905)).QuerySpatialPlacement = () => new(Key(0x800), [20, 0, 0], [0, 0, 0]);
+            Require(Candidates(source).SequenceEqual(new uint[] { 0x901 }), "A seat near somebody was looked for where they once stood, not where they are.");
+            world.Get(Key(0x905)).QuerySpatialPlacement = null;
             var direct = FalloutFindFurniturePackage.Read(records.GetEffective(new("Find.esp", 0x431)));
             Require(direct.Location == chair && direct.Radius == 0 && Candidates(direct).SequenceEqual(new uint[] { 0x901 }),
                 "Direct Find lost the moved chair or widened to nearby candidates.");
