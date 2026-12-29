@@ -9,6 +9,7 @@ from functools import lru_cache
 import numpy as np
 P=struct.pack
 HAVOK=1/6.9991
+PLACE=52                                             # where a body's own place is written
 VERSION=0x14020007
 
 @dataclass
@@ -62,19 +63,22 @@ def shape_data(m):
     raw+=P('<B',m.c is not None)+(m.c.astype('<f4').tobytes() if m.c is not None else b'')+m.uv.astype('<f4').tobytes()
     return raw+P('<HiHIB',0,-1,len(m.t),len(m.t)*3,1)+m.t.astype('<u2').tobytes()+P('<H',0)
 
+STILL=dict(layer=1,motion=7,deactivator=1,solver=1,quality=1)
+MOVED=dict(layer=2,motion=6,deactivator=2,solver=2,quality=2)   # what an animation moves about, such as a door
+
 @lru_cache(None)
-def body():
-    """Fixed fields of a static body and its collision object, from PyFFI."""
+def body(kind='STILL'):
+    """Fixed fields of a body and its collision object, from PyFFI."""
     time.clock=time.perf_counter
     from pyffi.formats.nif import NifFormat as N
     d=N.Data(version=VERSION,user_version=11,user_version_2=34);d.header.endian_type=1
     root=N.BSFadeNode();root.scale=1;root.rotation.set_identity();d.roots=[root]
     o=N.bhkCollisionObject();root.collision_object=o;o.target=root;o.flags=1
     b=N.bhkRigidBody();o.body=b
-    b.havok_col_filter.layer=1;b.havok_col_filter_copy.layer=1;b.collision_response=1;b.collision_response_2=1
+    as_=globals()[kind];b.havok_col_filter.layer=as_['layer'];b.havok_col_filter_copy.layer=as_['layer'];b.collision_response=1;b.collision_response_2=1
     b.process_contact_callback_delay=0xffff;b.process_contact_callback_delay_2=0xffff
     b.linear_damping=.1;b.angular_damping=.05;b.friction=.5;b.restitution=.4;b.max_linear_velocity=104.4;b.max_angular_velocity=31.57
-    b.penetration_depth=.15;b.motion_system=7;b.deactivator_type=1;b.solver_deactivation=1;b.quality_type=1
+    b.penetration_depth=.15;b.motion_system=as_['motion'];b.deactivator_type=as_['deactivator'];b.solver_deactivation=as_['solver'];b.quality_type=as_['quality']
     stream=io.BytesIO();d.write(stream);raw=stream.getvalue()
     types=[bytes(x).decode() for x in d.header.block_types];index=list(d.header.block_type_index);sizes=list(d.header.block_size)
     end=len(raw)-8;blocks={}
@@ -128,10 +132,9 @@ class File:
         out+=P('<II',len(self.strings),max([len(s) for s in self.strings]+[0]))+b''.join(P('<I',len(s))+s.encode('cp1252') for s in self.strings)+P('<I',0)
         return bytes(out+b''.join(r for _,r in self.blocks)+P('<Ii',1,0))
 
-def static(name,meshes,solid=None,material=0,seats=()):
-    """One still model. ``solid`` is (vertices, triangles) of what stops people and cars."""
-    f=File();f.blocks.append(None);children=[];shine={}
-    pieces=[p for m in meshes if len(m.t) for p in split(m)]
+def shapes(f,name,meshes):
+    """The blocks of everything that is drawn. Answers the shapes among them."""
+    children=[];shine={};pieces=[p for m in meshes if len(m.t) for p in split(m)]
     if not pieces:raise ValueError(name+' has nothing to draw')
     for i,m in enumerate(pieces):
         s=m.skin;key=repr(s)
@@ -147,8 +150,15 @@ def static(name,meshes,solid=None,material=0,seats=()):
         if s.blend:props.append(f.add('NiAlphaProperty',P('<iIiHB',-1,0,-1,4845,max(0,s.alpha))))
         elif s.alpha>=0:props.append(f.add('NiAlphaProperty',P('<iIiHB',-1,0,-1,4844,s.alpha)))
         data=f.add('NiTriShapeData',shape_data(m))
-        head=P('<iIiHH',f.text(f'{name}:{i}'),0,-1,14,8)+P('<12ff',0,0,0,1,0,0,0,1,0,0,0,1,1)+P('<I',len(props))+b''.join(P('<i',p) for p in props)+P('<i',-1)
+        head=P('<iIiHH',f.text(f'{name}:{i}'),0,-1,14,8)+STAND+P('<I',len(props))+b''.join(P('<i',p) for p in props)+P('<i',-1)
         children.append(f.add('NiTriShape',head+P('<iiIiB',data,-1,0,-1,0)))
+    return children
+
+STAND=P('<12ff',0,0,0,1,0,0,0,1,0,0,0,1,1)          # at the middle, not turned, in full size
+
+def static(name,meshes,solid=None,material=0,seats=()):
+    """One still model. ``solid`` is (vertices, triangles) of what stops people and cars."""
+    f=File();f.blocks.append(None);children=shapes(f,name,meshes)
     hit=-1
     if solid is not None and len(solid[1]):
         made=collision(*solid,material)
@@ -162,8 +172,56 @@ def static(name,meshes,solid=None,material=0,seats=()):
     if hit>=0:extra=[f.add('BSXFlags',P('<iI',f.text('BSX'),2))]
     # Where to stand to sit down on it: place, way (thousandths of a turn's angle) and which side that is.
     if seats:extra.append(f.add('BSFurnitureMarker',P('<iI',f.text('FRN'),len(seats))+b''.join(P('<3fHBB',*at,way,side,side) for at,way,side in seats)))
-    root+=P('<I',len(extra))+b''.join(P('<i',x) for x in extra)+P('<iHH',-1,14,8)+P('<12ff',0,0,0,1,0,0,0,1,0,0,0,1,1)+P('<Ii',0,hit)
+    root+=P('<I',len(extra))+b''.join(P('<i',x) for x in extra)+P('<iHH',-1,14,8)+STAND+P('<Ii',0,hit)
     f.blocks[0]=('BSFadeNode',root+P('<I',len(children))+b''.join(P('<i',x) for x in children)+P('<I',0))
+    return f.bytes()
+
+@dataclass(frozen=True)
+class Swing:
+    """How a door opens: turned about its hinge in degrees, or pushed aside in units, and how long that takes."""
+    turn:float=0.
+    slide:tuple=(0.,0.,0.)
+    seconds:float=1.
+
+LINEAR,QUADRATIC,BY_AXES=1,2,4                       # kinds of keys
+ONCE=2                                               # a movement that stops at its end
+NEVER=P('<2f',3.4028235e38,-3.4028235e38)            # the times of a controller that its sequences set
+UNSET=P('<8f',*[-3.4028235e38]*8)                    # a place and turn that only the keys give
+ANIMATED=0x29                                        # collision that follows a node
+LOOSE=0xb                                            # BSX: animated, with collision that can move
+YIELDS='KFAccumRoot = \r\n'
+
+def moved(swing,opening):
+    """The keys of one way through a door's movement, slow at both ends."""
+    a,b=(0,1) if opening else (1,0);end=swing.seconds;keys=lambda v:P('<II',2,QUADRATIC)+P('<4f',0,v*a,0,0)+P('<4f',end,v*b,0,0)
+    turns=keys(0.)+keys(0.)+keys(float(np.radians(swing.turn)))
+    steps=[(t,3*t*t-2*t*t*t) for t in np.linspace(0,1,9)]
+    ways=P('<II',len(steps),LINEAR)+b''.join(P('<4f',t*end,*(c*(a+(b-a)*k) for c in swing.slide)) for t,k in steps) if any(swing.slide) else P('<I',0)
+    return P('<II',1,BY_AXES)+turns+ways+P('<I',0)
+
+def door(name,meshes,swing):
+    """One door that opens and closes. It hangs at the middle of the model. A box round it stops people."""
+    f=File();f.blocks.append(None);leaf='Door';title=f.text(name)
+    manager,targets=1,2;f.blocks+=[None,None]
+    children=shapes(f,name,meshes);names=[f'{name}:{i}' for i in range(len(children))]
+    lo,hi=np.min([m.v.min(0) for m in meshes],0)*HAVOK,np.max([m.v.max(0) for m in meshes],0)*HAVOK;half=np.maximum((hi-lo)/2,.03);middle=(lo+hi)/2
+    shape=f.add('bhkBoxShape',P('<If8x3ff',0,min(.1,float(half.min())/2),*half,float(half.min())))
+    fixed=bytearray(body('MOVED')['bhkRigidBody']);fixed[:4]=P('<i',shape);fixed[PLACE:PLACE+12]=P('<3f',*middle);solid=f.add('bhkRigidBodyT',fixed)
+    node=len(f.blocks)+2
+    hit=f.add('bhkCollisionObject',P('<iHi',node,ANIMATED,solid))
+    kept=f.add('NiStringExtraData',P('<ii',f.text('UPB'),f.text('Unyielding = 1\r\n'+YIELDS)))
+    assert f.add('NiNode',P('<iIi',f.text(leaf),1,kept)+P('<iHH',-1,14,8)+STAND+P('<Ii',0,hit)+P('<I',len(children))+b''.join(P('<i',c) for c in children)+P('<I',0))==node
+    ways=[]
+    for said,opening in (('Open',True),('Close',False)):
+        keys=f.add('NiTransformData',moved(swing,opening));move=f.add('NiTransformInterpolator',UNSET+P('<i',keys))
+        marks=f.add('NiTextKeyExtraData',P('<iI',-1,2)+P('<fi',0,f.text('start'))+P('<fi',swing.seconds,f.text('end')))
+        link=P('<iiB5i',move,targets,0,f.text(leaf),-1,f.text('NiTransformController'),-1,-1)
+        ways.append(f.add('NiControllerSequence',P('<iII',f.text(said),1,1)+link+P('<fiIfffii',1.,marks,ONCE,1.,0.,swing.seconds,manager,title)+P('<H',0)))
+    held=[(leaf,node),*zip(names,children)];known=f.add('NiDefaultAVObjectPalette',P('<iI',0,len(held))+b''.join(P('<I',len(n))+n.encode()+P('<i',i) for n,i in held))
+    f.blocks[manager]=('NiControllerManager',P('<iHff',targets,0x4c,1.,0.)+NEVER+P('<iBI',0,0,2)+b''.join(P('<i',w) for w in ways)+P('<i',known))
+    f.blocks[targets]=('NiMultiTargetTransformController',P('<iHff',-1,0x6c,1.,0.)+NEVER+P('<iHi',0,1,node))
+    extra=[f.add('BSXFlags',P('<iI',f.text('BSX'),LOOSE)),f.add('NiStringExtraData',P('<ii',f.text('UPB'),f.text(YIELDS)))]
+    f.blocks[0]=('BSFadeNode',P('<iI',title,len(extra))+b''.join(P('<i',x) for x in extra)+P('<iHH',manager,14,8)+STAND+P('<Ii',0,-1)+P('<IiI',1,node,0))
     return f.bytes()
 
 def check(raw):

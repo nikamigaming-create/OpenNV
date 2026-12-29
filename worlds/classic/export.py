@@ -1,4 +1,4 @@
-"""Ask OpenNV for the land, the roadside places and the towns: python -m worlds.classic.export fallout-1
+"""Ask OpenNV for the land, the roadside places, the towns and the floors under the ground: python -m worlds.classic.export fallout-1
 
 OpenNV reads the old maps straight from the player's game and writes them down in a neutral form. That takes a while,
 so whatever is already there is kept, and a run that was stopped goes on where it was.
@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 from . import core,owned,target
 from .source import QUARTERS,page,stem
+from .ways import FILE as WAYS,Ways,belonging
 
 IMPORTED='runtime/.godot/imported'
 COMPILED='runtime/.godot/mono/temp/bin/Debug/OpenNV.dll'
@@ -24,13 +25,19 @@ def task(way):
     """How the exporter is asked for the level that a way leads to."""
     return way['map']+(f"@{way['elevation']}" if way['elevation']>=0 else '')
 
+def places(campaign):return json.loads((target.EXPORT/campaign/'land.json').read_text(encoding='utf8'))['places']
+
 def towns(campaign):
     """The ways into the old maps that a world shows."""
-    said=json.loads((target.EXPORT/campaign/'land.json').read_text(encoding='utf8'))
-    for place in said['places']:
+    for place in places(campaign):
         if place['under'] or not place['ways']:continue
         yield place['ways'][0]
         yield from (w for w in place['ways'] if stem(w['map']) in QUARTERS[campaign].get(place['name'],()))
+
+def floors(campaign):
+    """The floors under the ground that a world shows, as the exporter and the disk call them."""
+    ways=Ways(campaign)
+    for name,level in dict.fromkeys(f for home in belonging(campaign,places(campaign),ways).values() for f in home):yield f'{ways.paths[name]}@{level}',f'{name}-{level}.json'
 
 def written(campaign,pattern):
     """Whether one map is there, whole. The shapes are written before the page that tells of them."""
@@ -40,8 +47,10 @@ def written(campaign,pattern):
 def left(campaign):
     """What still has to be exported."""
     if not all((target.EXPORT/campaign/n).is_file() for n in LAND):return ['land']
+    if not (target.EXPORT/campaign/WAYS).is_file():return ['ways']
     tasks=[] if written(campaign,'sites.json') else ['sites']
-    return tasks+list(dict.fromkeys(task(w) for w in towns(campaign) if not written(campaign,page(w))))
+    tasks+=[task(w) for w in towns(campaign) if not written(campaign,page(w))]+[asked for asked,file in floors(campaign) if not written(campaign,file)]
+    return list(dict.fromkeys(tasks))
 
 def finished(campaign):
     return not left(campaign)

@@ -16,12 +16,13 @@ namespace OpenNV.Runtime.Tools;
 /// Writes the connected land of a campaign and the maps of its towns in a neutral form another engine can read: metres, Y up,
 /// one list of shapes with the places they stand in, and what each surface is made of. The result is made from the player's
 /// own installation. It belongs on that computer only and never in a repository or a package.
-/// Arguments: install, campaign, New Vegas data, Fallout 3 data or "-", output folder, then "land", "sites" or map paths with "@elevation".
+/// Arguments: install, campaign, New Vegas data, Fallout 3 data or "-", output folder, then "land", "ways", "sites" or map paths with "@elevation".
 /// </summary>
 public sealed partial class ClassicLandExport : Node3D
 {
     private const uint Shown = ClassicWorldPreview.SharedLayer | ClassicWorldPreview.ModelLayer | ClassicWorldPreview.CaveCeilingLayer | ClassicWorldPreview.PresentationLayer;
     private static readonly JsonSerializerOptions Plain = new() { WriteIndented = false };
+    private static readonly JsonSerializerOptions Named = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private string _out = "";
 
     public override void _Ready()
@@ -35,7 +36,7 @@ public sealed partial class ClassicLandExport : Node3D
             foreach (var task in args.Skip(5))
             {
                 var clock = System.Diagnostics.Stopwatch.StartNew();
-                if (task == "land") Land(catalog, assets, args[1]); else if (task == "sites") Sites(catalog, assets, args[1]); else Town(catalog, assets, task);
+                if (task == "land") Land(catalog, assets, args[1]); else if (task == "ways") Ways(catalog, args[1]); else if (task == "sites") Sites(catalog, assets, args[1]); else Town(catalog, assets, task);
                 GD.Print($"OPENNV_CLASSIC_EXPORT {args[1]} {task} ms={clock.ElapsedMilliseconds}");
             }
             GetTree().Quit();
@@ -97,6 +98,29 @@ public sealed partial class ClassicLandExport : Node3D
             lost = map.Lost,
         }, Plain));
         Lower(country);
+    }
+
+    // Where every edge, stair, ladder and lift of the campaign leads. An edge without a destination opens the world map.
+    private void Ways(ClassicMapCatalog catalog, string campaign)
+    {
+        static object? Place(ClassicMapExit? exit) => exit is null ? null : new { map = exit.MapPath, elevation = exit.Elevation, tile = exit.Tile, rotation = exit.Rotation };
+        ClassicMapExit? Over(IReadOnlyList<int> values) =>
+            values[0] is ClassicMapCatalog.WorldExitIndex or ClassicMapCatalog.TownExitIndex ? null : new(catalog.ResolveMap(values[0]), values[2], values[1], values[3]);
+        var maps = catalog.Maps.Select(path =>
+        {
+            var level = catalog.Load(path);
+            var objects = level.Objects.TopLevelObjects;
+            return new
+            {
+                map = path,
+                floors = level.Map.Elevations.Keys.Order().Select(elevation => new { elevation, name = catalog.ElevationName(path, elevation) }),
+                entering = new { elevation = level.Map.EnteringElevation, tile = level.Map.EnteringTile, rotation = level.Map.EnteringRotation },
+                edges = objects.Where(row => Fallout1NativeObjectGraphReader.IsExitGrid(row.Prototype) && row.InstanceValues.Count == 4).Select(row => new { row.Serial, row.Tile, row.Elevation, to = Place(Over(row.InstanceValues)) }),
+                climbs = objects.Where(ClassicPassages.Is).Select(row => new { row.Serial, row.Tile, row.Elevation, to = Place(ClassicPassages.Through(catalog, level, row)) }),
+            };
+        }).ToArray();
+        var lifts = new ClassicElevators(catalog).Stops.Select(stop => new { line = stop.Type, stop.Floor, stop.Map, stop.Elevation, stop.Tile, stop.Arrival });
+        File.WriteAllText(Path.Combine(_out, "ways.json"), JsonSerializer.Serialize(new { schema = "opennv-classic-ways-export/v1", campaign, maps, lifts }, Named));
     }
 
     // Every hand-made site as one export, each about its own middle. The things stand where the game itself put them.

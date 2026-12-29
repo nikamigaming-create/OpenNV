@@ -174,9 +174,8 @@ def opening(player):
 def main():
     game = Game([], [], 0)
     game.console('tgm')
-    # Dressed, and with their own eyes: two minutes without a key and the game would show the player from outside. Nobody rises a level,
-    # because the page for that stops the game.
-    game.run(f'SetNumericGameSetting iXPBase 1000000\nSetNumericGameSetting fVanityModeAutoDelay {10 ** 6}\nToggleFirstPerson 1\nlet rArmour := GetFormFromMod "FalloutNV.esm" "{ARMOUR}"\nplayer.AddItem rArmour 1 1\nplayer.EquipItem rArmour 0 1', 'ref rArmour')
+    # Dressed, and with their own eyes: two minutes without a key and the game would show the player from outside.
+    game.run(f'SetNumericGameSetting fVanityModeAutoDelay {10 ** 6}\nToggleFirstPerson 1\nlet rArmour := GetFormFromMod "FalloutNV.esm" "{ARMOUR}"\nplayer.AddItem rArmour 1 1\nplayer.EquipItem rArmour 0 1', 'ref rArmour')
     # Another trial may have used the boat and told the story to keep still.
     game.run(f'let rBoat := GetFormFromMod "{Player.LAND}" "{BOAT:06X}"\nrBoat.SetPosEx 210 -7000 4\nrBoat.SetAngleEx 0 0 0\nrBoat.AuxVarSetFlt "*HWSpeed" 0\nplayer.AuxVarSetFlt "*HWClock" 0\nplayer.AuxVarSetFlt "*HWCrew" 0\nplayer.AuxVarSetFlt "*HWAboard" 0\nplayer.AuxVarSetFlt "*HWBeat" 0', 'ref rBoat')
     said('arrived', game.move('HWMiami', 210, -7000, 60))

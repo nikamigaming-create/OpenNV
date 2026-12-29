@@ -285,11 +285,12 @@ def linked(names):
 
 def light(morning):
     """Tone, weathers, climate and water: the records that make the night of the story, or an early morning."""
-    dark = dict(high=(6, 11, 22), fog=(20, 31, 44), cloud=(44, 58, 78), shade=(58, 76, 106), light=(112, 140, 190), sun=(150, 170, 200), low=(38, 56, 74), horizon=(42, 61, 80), stars=(200, 210, 230), far=(19, 29, 41))
+    # The fog has the colour of the sky above the water. A darker one would cut the far towers out of the sky, and the game cuts through them.
+    dark = dict(high=(6, 11, 22), fog=(36, 52, 69), cloud=(44, 58, 78), shade=(58, 76, 106), light=(112, 140, 190), sun=(150, 170, 200), low=(38, 56, 74), horizon=(42, 61, 80), stars=(200, 210, 230), far=(19, 29, 41))
     clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds')
-    sky = nights.weather(WEATHER, KEY + 'Night', dark, 900., nights.HIDDEN, (*clouds[:3], 'sky\\wastelandcloudcloudyupper01.dds'), [(30, 39, 54)] * 4)
+    sky = nights.weather(WEATHER, KEY + 'Night', dark, 900., nights.HIDDEN, (*clouds[:3], 'sky\\wastelandcloudcloudyupper01.dds'), [(30, 39, 54)] * 4, rise=2.6)
     dawn = dict(high=(56, 84, 132), fog=(186, 150, 142), cloud=(214, 160, 150), shade=(112, 112, 138), light=(255, 190, 140), sun=(255, 206, 160), low=(186, 150, 142), horizon=(186, 150, 142), far=(160, 146, 150))
-    sky += nights.weather(MORNING, KEY + 'Morning', dawn, 1500., nights.HIDDEN, (*clouds[:3], 'sky\\NVCloudlight.dds'), [(255, 210, 190)] * 4)
+    sky += nights.weather(MORNING, KEY + 'Morning', dawn, 1500., nights.HIDDEN, (*clouds[:3], 'sky\\NVCloudlight.dds'), [(255, 210, 190)] * 4, rise=2.2)
     # The fog that the flamingos come out of. It takes the city away and keeps some of their pink.
     fog = dict(dark, high=(26, 24, 36), fog=(64, 46, 62), cloud=(52, 44, 60), low=(64, 46, 62), horizon=(64, 46, 62), far=(64, 46, 62))
     sky += nights.weather(FOGGY, KEY + 'Fog', fog, 120., 4300., (*clouds[:3], 'sky\\wastelandcloudcloudyupper01.dds'), [(52, 44, 60)] * 4, wind=4, rise=.8)

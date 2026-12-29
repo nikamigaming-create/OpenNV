@@ -130,11 +130,10 @@ def build(out, still, animals, frogs):
         forms[name] = THINGS + n
         still['STAT'] += said(KEY, name, 'STAT', forms[name], bounds)
 
-    lying = {}                                                             # records by the cell they lie in
+    # The trees belong to the cell in the middle, as the towers of the city do: the game drops the cells that are more than two away.
+    rows = []
     def lay(row, base, at, way=0., size=1.):
-        spot = tuple(float(v) * UNIT for v in at)
-        cell = tuple(int(v // CELL) for v in spot[:2])
-        lying[cell] = lying.get(cell, b'') + placed(SCATTERED + row, base, spot, way, size=size)
+        rows.append(placed(SCATTERED + row, base, tuple(float(v) * UNIT for v in at), way, size=size))
     trees = swamp.trees()
     for n, (kind, tx, ty, way, size) in enumerate(trees): lay(n, forms[f'Cypress{kind}'], (tx, ty, swamp.settled(kind, tx, ty, size)), way, size)
     for n, (kind, tx, ty, way, size) in enumerate(swamp.trees_beyond()): lay(BEYOND - SCATTERED + n, forms[f'Cypress{kind}'], (tx, ty, swamp.settled(kind, tx, ty, size)), way, size)
@@ -147,7 +146,7 @@ def build(out, still, animals, frogs):
         lay(LOW + n, TILES + n, (*middle, 0))
     for n, (tx, ty, way, size) in enumerate(swamp.fallen()): lay(LOGS + n, forms['Log'], on(tx, ty, -.05), way, size)
 
-    for cell, rows in theirs.laid(belongings(), LYING, UNIT, REACH).items(): lying[cell] = lying.get(cell, b'') + rows
+    lying = theirs.laid(belongings(), LYING, UNIT, REACH)                  # records by the cell they lie in
 
     x, y, steps, normals, light, covers = grounds()
     for n, (tx, ty, way) in enumerate(swamp.GIANTS): lay(LANDMARKS + n, forms[f'Giant{n}'], (tx, ty, max(float(swamp.ground(tx, ty)), -.35)), -way)
@@ -163,6 +162,7 @@ def build(out, still, animals, frogs):
     whole = [(x, y) for y in range(-REACH, REACH) for x in range(-REACH, REACH)]
     cells = {cell: (CELLS + number(cell), record('LAND', GROUNDS + number(cell), ground(cell), packed=True) + paths.get(cell, b'')) for cell in whole}
     cells.update(rim(REACH, FARTHER, ground))
+    lying[0, 0] = lying.get((0, 0), b'') + b''.join(rows)
     cells = {cell: (form, inside + lying.pop(cell, b'')) for cell, (form, inside) in cells.items()}
     if lying: raise ValueError(f'Things lie outside of every cell: {sorted(lying)}')
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, size=size) for n, (name, base, at, way, kind, size) in enumerate(places(forms, animals['gator'], frogs)))
