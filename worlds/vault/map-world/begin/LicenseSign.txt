@@ -1,0 +1,67 @@
+; Confirm an edit only against the same body with the same number of points.
+int iIndex
+float fBefore
+float fAfter
+float fTotal
+int iChanged
+int iWhole
+float fOriginal
+ref rRead
+string_var sDriver
+begin function {}
+    SetFunctionValue 0
+    if player.AuxVarGetFlt "*FCLMode" != 1 && player.AuxVarGetFlt "*FCLMode" != 3
+        return
+    endif
+    let rRead := CompileScript "FCVault/LicenseStats.txt"
+    if eval !(Call rRead 0)
+        return
+    endif
+    let iIndex := 0
+    while iIndex < 7
+        let fBefore := player.AuxVarGetFlt "*FCLBefore" iIndex
+        let fAfter := player.AuxVarGetFlt "*FCLDraft" iIndex
+        let iWhole := fAfter
+        if fAfter < 1 || fAfter > 10 || fAfter != iWhole
+            return
+        endif
+        if fBefore != player.AuxVarGetFlt "*FCLLive" iIndex
+            return
+        endif
+        if fBefore != fAfter
+            let iChanged := 1
+        endif
+        let fTotal += fBefore - fAfter
+        let fOriginal += fBefore
+        let iIndex += 1
+    loop
+    if player.AuxVarGetFlt "*FCLMode" == 1 && fOriginal == 35 && player.AuxVarGetFlt "*FCVaultEntered" == 2 && player.AuxVarGetFlt "_FCLIssued" == 0
+        let fTotal += 5
+    endif
+    if fTotal != 0 || player.AuxVarGetFlt "*FCLPoints"
+        return
+    endif
+    if iChanged
+        if eval !(Call rRead 1)
+            if eval !(Call rRead 2)
+                MessageEx "The license could not restore your scores. Check your record."
+            endif
+            return
+        endif
+    endif
+    let iIndex := 0
+    while iIndex < 7
+        let fAfter := player.AuxVarGetFlt "*FCLLive" iIndex
+        player.AuxVarSetFlt "_FCLScores" fAfter iIndex
+        let iIndex += 1
+    loop
+    let sDriver := player.GetName
+    player.AuxVarSetStr "_FCLName" (sDriver)
+    sv_Destruct sDriver
+    player.AuxVarSetFlt "_FCLIssued" 1
+    if iChanged
+        SetFunctionValue 3
+    else
+        SetFunctionValue 1
+    endif
+end

@@ -1,0 +1,94 @@
+; Read the base values without temporary bonuses. Only sign after validating the draft.
+; 0 reads, 1 writes the draft and 2 restores the pre-edit values.
+int iAction
+int iIndex
+float fValue
+begin function {iAction}
+    SetFunctionValue 0
+    if iAction
+        if player.AuxVarGetFlt "*FCLMode" != 1 && player.AuxVarGetFlt "*FCLMode" != 3
+            return
+        endif
+    endif
+    if iAction == 1
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 0
+        if player.GetBaseAV Strength != fValue
+            player.SetAV Strength fValue
+        endif
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 1
+        if player.GetBaseAV Perception != fValue
+            player.SetAV Perception fValue
+        endif
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 2
+        if player.GetBaseAV Endurance != fValue
+            player.SetAV Endurance fValue
+        endif
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 3
+        if player.GetBaseAV Charisma != fValue
+            player.SetAV Charisma fValue
+        endif
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 4
+        if player.GetBaseAV Intelligence != fValue
+            player.SetAV Intelligence fValue
+        endif
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 5
+        if player.GetBaseAV Agility != fValue
+            player.SetAV Agility fValue
+        endif
+        let fValue := player.AuxVarGetFlt "*FCLDraft" 6
+        if player.GetBaseAV Luck != fValue
+            player.SetAV Luck fValue
+        endif
+    elseif iAction == 2
+        let fValue := player.AuxVarGetFlt "*FCLBefore" 0
+        if player.GetBaseAV Strength != fValue
+            player.SetAV Strength fValue
+        endif
+        let fValue := player.AuxVarGetFlt "*FCLBefore" 1
+        if player.GetBaseAV Perception != fValue
+            player.SetAV Perception fValue
+        endif
+        let fValue := player.AuxVarGetFlt "*FCLBefore" 2
+        if player.GetBaseAV Endurance != fValue
+            player.SetAV Endurance fValue
+        endif
+        let fValue := player.AuxVarGetFlt "*FCLBefore" 3
+        if player.GetBaseAV Charisma != fValue
+            player.SetAV Charisma fValue
+        endif
+        let fValue := player.AuxVarGetFlt "*FCLBefore" 4
+        if player.GetBaseAV Intelligence != fValue
+            player.SetAV Intelligence fValue
+        endif
+        let fValue := player.AuxVarGetFlt "*FCLBefore" 5
+        if player.GetBaseAV Agility != fValue
+            player.SetAV Agility fValue
+        endif
+        let fValue := player.AuxVarGetFlt "*FCLBefore" 6
+        if player.GetBaseAV Luck != fValue
+            player.SetAV Luck fValue
+        endif
+    endif
+    player.AuxVarSetFlt "*FCLLive" (player.GetBaseAV Strength) 0
+    player.AuxVarSetFlt "*FCLLive" (player.GetBaseAV Perception) 1
+    player.AuxVarSetFlt "*FCLLive" (player.GetBaseAV Endurance) 2
+    player.AuxVarSetFlt "*FCLLive" (player.GetBaseAV Charisma) 3
+    player.AuxVarSetFlt "*FCLLive" (player.GetBaseAV Intelligence) 4
+    player.AuxVarSetFlt "*FCLLive" (player.GetBaseAV Agility) 5
+    player.AuxVarSetFlt "*FCLLive" (player.GetBaseAV Luck) 6
+    let iIndex := 0
+    while iIndex < 7
+        let fValue := player.AuxVarGetFlt "*FCLLive" iIndex
+        if fValue < 1 || fValue > 10
+            return
+        endif
+        if iAction == 1 && fValue != player.AuxVarGetFlt "*FCLDraft" iIndex
+            return
+        endif
+        if iAction == 2 && fValue != player.AuxVarGetFlt "*FCLBefore" iIndex
+            return
+        endif
+        let iIndex += 1
+    loop
+    SetFunctionValue 1
+end

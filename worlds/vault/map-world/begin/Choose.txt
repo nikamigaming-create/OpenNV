@@ -9,6 +9,9 @@ begin function {rName, rWho}
 	if rWho != player
 		return
 	endif
+	if player.AuxVarGetFlt "*FCLNew" || player.AuxVarGetFlt "*FCLMode"
+		return
+	endif
 	let rBase := rName.GetBaseForm
 	let rBoth := GetFormFromMod "TaleOfTwoWastelands.esm" "001E0F"
 	if IsFormValid rBoth

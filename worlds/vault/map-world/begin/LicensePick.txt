@@ -1,0 +1,129 @@
+; No actor values change while browsing. Read-only identification never calls Sign.
+int iButton
+int iPage
+int iMode
+int iIndex
+int iFrom
+int iResult
+int iNext
+int iLeft
+float fSource
+float fTarget
+float fTotal
+ref rSign
+begin function {iButton}
+    let iMode := player.AuxVarGetFlt "*FCLMode"
+    let iPage := player.AuxVarGetFlt "*FCLPage"
+    if iMode == 0 || iPage == 0
+        return
+    endif
+    player.AuxVarSetFlt "*FCLPage" 0
+    let iNext := 1
+    let iLeft := player.AuxVarGetFlt "*FCLPoints"
+    if iMode == 2
+        if iButton == 0
+            let iResult := 1
+        else
+            let iResult := 2
+        endif
+    elseif iPage == 1 && iMode == 1 && iLeft
+        if iButton == 0
+            let iNext := 6
+        elseif iButton == 1
+            let iIndex := 0
+            while iLeft > 0 && iIndex < 7
+                let fTarget := player.AuxVarGetFlt "*FCLDraft" iIndex
+                if fTarget < 10
+                    player.AuxVarSetFlt "*FCLDraft" (fTarget + 1) iIndex
+                    let iLeft -= 1
+                endif
+                let iIndex += 1
+            loop
+            player.AuxVarSetFlt "*FCLPoints" iLeft
+        endif
+    elseif iPage == 6 && iMode == 1 && iLeft && iButton >= 0 && iButton < 7
+        let fTarget := player.AuxVarGetFlt "*FCLDraft" iButton
+        if fTarget < 10
+            player.AuxVarSetFlt "*FCLDraft" (fTarget + 1) iButton
+            player.AuxVarSetFlt "*FCLPoints" (iLeft - 1)
+        else
+            let iNext := 4
+        endif
+    elseif iPage == 1
+        if iButton == 0
+            let rSign := CompileScript "FCVault/LicenseSign.txt"
+            let iResult := Call rSign
+            if iResult == 0
+                let iNext := 5
+            endif
+        elseif iButton == 1
+            let iNext := 2
+        elseif iButton == 2
+            let iIndex := 0
+            while iIndex < 7
+                let fSource := player.AuxVarGetFlt "*FCLBefore" iIndex
+                if iMode == 3
+                    let fTarget := player.AuxVarGetFlt "_FCLScores" iIndex
+                else
+                    let fTarget := fSource
+                endif
+                let fTotal += fSource - fTarget
+                let iIndex += 1
+            loop
+            if fTotal != 0
+                let iNext := 5
+            else
+                let iIndex := 0
+                while iIndex < 7
+                    let fSource := player.AuxVarGetFlt "*FCLBefore" iIndex
+                    if iMode == 3
+                        let fSource := player.AuxVarGetFlt "_FCLScores" iIndex
+                    endif
+                    player.AuxVarSetFlt "*FCLDraft" fSource iIndex
+                    let iIndex += 1
+                loop
+                if iMode == 1 && player.AuxVarGetFlt "*FCVaultEntered" == 2
+                    let iIndex := 0
+                    let fTotal := 0
+                    while iIndex < 7
+                        let fTotal += player.AuxVarGetFlt "*FCLBefore" iIndex
+                        let iIndex += 1
+                    loop
+                    if fTotal == 35
+                        player.AuxVarSetFlt "*FCLPoints" 5
+                    endif
+                endif
+            endif
+        elseif iMode == 3
+            let iResult := 2
+        endif
+    elseif iPage == 2 && iButton >= 0 && iButton < 7
+        if player.AuxVarGetFlt "*FCLDraft" iButton > 1
+            player.AuxVarSetFlt "*FCLFrom" iButton
+            let iNext := 3
+        else
+            let iNext := 4
+        endif
+    elseif iPage == 3 && iButton >= 0 && iButton < 7
+        let iFrom := player.AuxVarGetFlt "*FCLFrom"
+        let fSource := player.AuxVarGetFlt "*FCLDraft" iFrom
+        let fTarget := player.AuxVarGetFlt "*FCLDraft" iButton
+        if iFrom == iButton || fSource <= 1 || fTarget >= 10
+            let iNext := 4
+        else
+            player.AuxVarSetFlt "*FCLDraft" (fSource - 1) iFrom
+            player.AuxVarSetFlt "*FCLDraft" (fTarget + 1) iButton
+        endif
+    endif
+    if iResult
+        player.AuxVarSetFlt "_FCLResult" iResult
+        player.AuxVarSetFlt "*FCLMode" 0
+        player.AuxVarErase "*FCLBefore"
+        player.AuxVarErase "*FCLDraft"
+        player.AuxVarErase "*FCLFrom"
+        player.AuxVarErase "*FCLLive"
+        player.AuxVarErase "*FCLPoints"
+    else
+        player.AuxVarSetFlt "*FCLNext" iNext
+    endif
+end

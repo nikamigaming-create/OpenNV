@@ -38,7 +38,10 @@ def stage(root, target, hall, trial):
     flat.HOME = root / 'organizer'
     flat.REAL = LOCAL / 'route-2077/player'
     flat.QA = flat.REAL / 'profiles/Flat TTW'
-    mods = {'Wire': HERE / 'mod', 'OpenNV': hall}
+    mods = {'Wire': getattr(trial, 'WIRE_MOD', HERE / 'mod'), 'OpenNV': hall}
+    if target == 'new-vegas':
+        for name in getattr(trial, 'EXTRA_MODS', ()):
+            mods[name] = flat.REAL / 'mods' / name
     plugins = ['OpenNV.esp']
     if hasattr(trial, 'prepare'):
         prepared = trial.prepare(root)
@@ -93,7 +96,8 @@ def worker(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip'])
+    parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip',
+                                        'station', 'arcade_trip', 'license_wire'])
     parser.add_argument('--trials', type=Path, default=LOCAL.parent / 'mods/high-water/trials')
     parser.add_argument('--target', choices=['new-vegas', 'ttw'], default='new-vegas')
     parser.add_argument('--hall', type=Path, default=LOCAL / 'map-world/hall')

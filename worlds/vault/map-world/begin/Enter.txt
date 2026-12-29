@@ -30,6 +30,17 @@ begin function {}
 				CloseActiveMenu
 			endif
 		endif
+		; Only a fresh game requests a license. Wait for the six greeting clears below.
+		if player.AuxVarGetFlt "*FCLNew" && rHere == rVault && player.AuxVarGetFlt "*FCVaultSeen" >= 6 && MenuMode == 0
+			let rThing := CompileScript "FCVault/License.txt"
+			if eval Call rThing 1
+				player.AuxVarErase "*FCLNew"
+			endif
+		endif
+		if player.AuxVarGetFlt "*FCLNext" && MenuMode == 0
+			let rThing := CompileScript "FCVault/LicenseShow.txt"
+			Call rThing
+		endif
 		; The names on the map are further off than an arm. In the vault the use key reaches that far, and nowhere else.
 		let fReach := GetNumericGameSetting "iActivatePickLength"
 		if rHere == rVault && fReach != 700
@@ -134,6 +145,7 @@ begin function {}
 		let rStand := GetFormFromMod "OpenNV.esp" "000801"
 		player.AuxiliaryVariableSetFloat "*FCVaultEntered" 1
 		player.AuxiliaryVariableSetFloat "*FCVaultSeen" 0
+		player.AuxVarSetFlt "*FCLNew" 1
 		Call rHold
 		Call rGifts 0
 		; Dressed before anything of this game can be saved.

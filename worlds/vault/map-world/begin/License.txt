@@ -1,0 +1,43 @@
+; The scene calls this once. 1 first issue, 2 identify only, 3 allow corrections.
+; Read _FCLResult after the card closes. 1 accepted, 2 declined, 3 record changed.
+int iMode
+int iIndex
+int iTotal
+float fValue
+ref rRead
+begin function {iMode}
+    SetFunctionValue 0
+    if iMode < 1 || iMode > 3 || player.AuxVarGetFlt "*FCLMode"
+        return
+    endif
+    if iMode == 1 && player.AuxVarGetFlt "_FCLIssued"
+        return
+    endif
+    if iMode > 1 && player.AuxVarGetFlt "_FCLIssued" == 0
+        return
+    endif
+    let rRead := CompileScript "FCVault/LicenseStats.txt"
+    if eval !(Call rRead 0)
+        return
+    endif
+    let iIndex := 0
+    while iIndex < 7
+        let fValue := player.AuxVarGetFlt "*FCLLive" iIndex
+        let iTotal += fValue
+        player.AuxVarSetFlt "*FCLBefore" fValue iIndex
+        if iMode == 2
+            let fValue := player.AuxVarGetFlt "_FCLScores" iIndex
+        endif
+        player.AuxVarSetFlt "*FCLDraft" fValue iIndex
+        let iIndex += 1
+    loop
+    player.AuxVarSetFlt "*FCLPoints" 0
+    ; New Vegas starts with five in each column and five points still unassigned.
+    if iMode == 1 && iTotal == 35 && player.AuxVarGetFlt "*FCVaultEntered" == 2
+        player.AuxVarSetFlt "*FCLPoints" 5
+    endif
+    player.AuxVarSetFlt "_FCLResult" 0
+    player.AuxVarSetFlt "*FCLMode" iMode
+    player.AuxVarSetFlt "*FCLNext" 1
+    SetFunctionValue 1
+end
