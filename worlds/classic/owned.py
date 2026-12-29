@@ -106,6 +106,13 @@ def messages(campaign,name):
     raw=read(campaign,'text\\english\\'+name)
     return {int(a):' '.join(b.split()) for a,b in re.findall(r'\{(\d+)\}\s*\{[^}]*\}\s*\{([^}]*)\}',(raw or b'').decode('cp1252','replace'))}
 @lru_cache(None)
+def maps(campaign):
+    """The number each map has in the scripts, by its name. Fallout 1 keeps the table among its messages."""
+    table=read(campaign,'data\\maps.txt')
+    if table:rows=re.findall(r'\[Map (\d+)\][^\[]*?map_name=(\w+)',table.decode('cp1252'))
+    else:rows=[(n,name[:-4]) for n,name in messages(campaign,'game\\map.msg').items() if name.lower().endswith('.map')]
+    return {name.lower():int(n) for n,name in rows}
+@lru_cache(None)
 def programs(campaign):return [l.split('.')[0].strip().lower() for l in read(campaign,'scripts\\scripts.lst').decode('cp1252').splitlines()]
 @lru_cache(None)
 def scripts(campaign,name):
@@ -122,6 +129,16 @@ def scripts(campaign,name):
             if n%16<rest and 0<=index<len(known):out[sid]=known[index]
             p+=64+shift
             if n%16==15:p+=8
+    return out
+@lru_cache(None)
+def natures(campaign,name):
+    """Strength, perception, endurance, charisma, intelligence, agility and luck of the people on a map, by their script."""
+    from .target import EXPORT
+    kinds=read(campaign,'proto\\critters\\critters.lst').decode('cp1252').split();run=scripts(campaign,name);out={}
+    for floor in sorted((EXPORT/campaign/'maps').glob(name+'-*.json')):
+        for thing in json.loads(floor.read_text(encoding='utf8'))['objects']:
+            script=run.get(thing['script'])
+            if thing['type']==1 and script:out.setdefault(script,struct.unpack_from('>7i',read(campaign,'proto\\critters\\'+kinds[(thing['pid']&0xffffff)-1]),48))
     return out
 @lru_cache(None)
 def called(campaign,script):
@@ -145,7 +162,7 @@ def described(campaign,script):
     return ''
 def kinds(campaign,file):return {k//100:v for k,v in messages(campaign,f'game\\{file}.msg').items() if k%100==0}
 if __name__=='__main__':
-    from .source import EXPORT
+    from .target import EXPORT
     for c in ('fallout-1','fallout-2'):
         for f in sorted((EXPORT/c/'maps').glob('*.json')):
             j=json.loads(f.read_text('utf8'));rows=[o for o in j.get('objects',[]) if o['type']==1]

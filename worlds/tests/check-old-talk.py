@@ -35,7 +35,7 @@ def talkers(campaign):
             script = names.get(thing['script'])
             if thing['type'] == 1 and script and script not in found:
                 program = intcode.program(campaign, script)
-                if program and 'talk_p_proc' in program.index:
+                if program and intcode.way_in(program, 'talk_p_proc'):
                     found[script] = stem
     return found
 

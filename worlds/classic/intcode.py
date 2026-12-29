@@ -149,6 +149,16 @@ def simpler(path,e):
         return out
     return e
 
+# What the game tells a script is happening to it, for the procedures that are followed here.
+HAPPENS={'talk_p_proc':11,'critter_p_proc':12,'map_enter_p_proc':15}
+ACTION=next(op for op,(name,*_) in OPS.items() if name=='script_action')
+def way_in(program,proc):
+    """Where the game enters a script for ``proc``, and what is known there, or nothing. The oldest scripts have no such
+    procedure: they always start at the top and ask what is happening."""
+    if proc in program.index:return proc,{}
+    if struct.pack('>HHiH',ACTION,0xc001,HAPPENS[proc],0x8033) not in program.raw:return None
+    return 'start',{('==',('script_action',),n):n==HAPPENS[proc] for n in range(1,30)}
+
 class TooMany(Exception):pass
 
 def paths(program,proc,start=None,most=4000,inline=lambda name:True,begin=(),stop=(),given=None,settled=lambda e:None):
@@ -212,7 +222,7 @@ def paths(program,proc,start=None,most=4000,inline=lambda name:True,begin=(),sto
                 else:path.globals[k]=S.pop()
                 continue
             if op in (0x8014,0x8015):
-                k=S.pop();k=program.text(program.ids+k[1]) if isinstance(k,tuple) else k
+                k=S.pop();k=program.text(program.ids+(k[1] if isinstance(k,tuple) else k))
                 if op==0x8014:S.append(('extern',k))
                 else:path.then.append(('set_extern',k,S.pop()))
                 continue

@@ -9,6 +9,7 @@ from .archive import mark
 from ..crosscountry import records as R
 from ..crosscountry.records import sub,rec,group,P,u,ui,glob
 from . import owned,intcode as I
+from .sums import even_out
 
 GREETING,PLAYER,CAPS,HOUR,DAYS=0xc8,0x14,0xf,0x38,0x39
 OPS={'==':0,'!=':1,'>':2,'>=':3,'<':4,'<=':5};FLIP={'==':'==','!=':'!=','>':'<','<':'>','>=':'<=','<=':'>='}
@@ -25,7 +26,6 @@ STEPS={*FEELING,'get_reaction','reacttolevel','leveltoreact','upreactlevel','dow
 ASIDE={'get_stuff_from_safe','put_stuff_in_safe','sleeping'}
 # Things only the old games have, made as our own records.
 OWN={56:('DogTags','Killian\'s dog tags'),57:('Bug','Listening bug'),104:('Recorder','Tape recorder')}
-MAPS={'junkent':10,'junkcsno':11,'junkkill':12}
 
 # The old games note how each answer is taken: 49 pleased, 50 even, 51 annoyed. New Vegas has faces and body language for
 # the same: a kind of feeling and how strongly it shows.
@@ -58,10 +58,17 @@ class Code:
     def call(self,op,*args,by=None,tail=b''):
         body=P('<H',len(args))+b''.join(P('<cH',b'r',self.ref(a[1])) if isinstance(a,tuple) else P('<ci',b'n',a) for a in args)+tail
         self.code+=(P('<HH',0x1c,self.ref(by)) if by else b'')+P('<HH',op,len(body))+body;self.said.append(('call',op,args))
+    def key(self):
+        """What makes two of these the same."""
+        return bytes(self.code),tuple(self.refs)
     def data(self):
         out=sub('SCHR',P('<4IHH',0,len(self.refs),len(self.code),0,0,1))
         return out+(sub('SCDA',self.code)+sub('SCTX',b'; '+' '.join(k for k,*_ in self.said).encode())+b''.join(sub('SCRO',r) for r in self.refs) if self.code else b'')
     def give(self,form,n):self.call(0x1002 if n>0 else 0x1052,('form',form),abs(n),by=PLAYER)
+
+# Fallout 2 works out at every greeting which title the player's karma has earned: the variable, and from where on it holds.
+# The memory loop does that here.
+TITLES={37:1000,38:750,39:500,40:250,41:-249,42:-499,43:-749,44:-999,45:None}
 
 class Speech:
     def __init__(self,campaign,key,own,items,things):
@@ -86,9 +93,9 @@ class Speech:
         if k=='extern':return self.var('X_'+v,1 if v.lower().endswith('ptr') else 0)
     def beginning(self):
         """What the script gives its own memory when the player first walks in, like the price a man starts at."""
-        if 'map_enter_p_proc' not in self.program.index:return {}
-        out={}
-        for path in I.paths(self.program,'map_enter_p_proc',settled=self.settled):
+        enter=I.way_in(self.program,'map_enter_p_proc');out={}
+        if not enter:return out
+        for path in I.paths(self.program,*enter,settled=self.settled):
             unset={c[0][1][1] for c in path.when if c[1] and c[0][0]=='==' and c[0][2]==0 and isinstance(c[0][1],tuple) and c[0][1][0]=='local_var'}
             for t in path.then:
                 if t[0]=='set_local_var' and t[1] in unset and isinstance(t[2],int) and t[2]:out[t[1]]=t[2]
@@ -128,6 +135,7 @@ class Speech:
             if e[2]==37:return (VALUE,54,1,0)
             if e[2]==36:return 0
             if isinstance(e[2],int) and e[2]<7:return (VALUE,5+e[2],1,0)
+        if k=='get_critter_stat' and e[1]==('self',) and e[2] in range(7):return self.nature[e[2]]
         if k=='has_skill' and e[1]==('dude',) and e[2] in SKILL:return (VALUE,SKILL[e[2]],1,0)
         if k=='caps_total' and e[1]==('dude',):return (CARRIES,CAPS,1,0)
         if k=='carries' and e[1]==('dude',):
@@ -139,7 +147,7 @@ class Speech:
         if k in ('has_trait','metarule','metarule3','is_critical','in_combat','party_member','elevation','get_poison','burning_guy','days_since_visited','critter_state','fixed_param'):return 0
         if k=='using_skill':return (GLOBAL,self.sneaking,0,0) if e[-1]==8 else 0
         if k in ('difficulty','combat_difficulty','can_see','can_hear'):return 1
-        if k=='map_index':return MAPS.get(self.map,0)
+        if k=='map_index':return owned.maps(self.campaign).get(self.map,0)
         if k=='obj_distance':return 3
         return None
     def test(self,fn,arg,op,value,who,shared=False,either=False):
@@ -287,6 +295,11 @@ class Speech:
             a,b=self.worth(e[1]),self.worth(e[2]);return None if a is None or b is None else (e[0],a,b)
         if e[0] in ('self','create_object'):return 1
         if e[0]=='caps_total':return ('form',self.var('Purse'))
+        if e[0]=='get_critter_stat' and e[2] in range(7):
+            # The memory loop keeps what the player is like.
+            if e[1]==('dude',):return ('form',self.var(f'Stat{e[2]}',5))
+            if e[1]==('self',):return self.nature[e[2]]
+        if e[0]=='has_trait':return 0
         if e in HURT:return ('form',self.var('Hurt'))
     def feel(self,name,code):
         s,l,met=(self.var(f'L_{self.script}_{n}') for n in range(3));S,L=('form',s),('form',l);name=name.lower()
@@ -341,14 +354,14 @@ class Speech:
         return now,after
     def turns(self,path):
         """Whether what the script now remembers makes its owner attack."""
-        P_=self.program
-        if 'critter_p_proc' not in P_.index:return False
+        behave=I.way_in(self.program,'critter_p_proc')
+        if not behave:return False
         given={k:v for k,v in path.globals.items() if isinstance(v,int) and (self.heeds is None or k in self.heeds) and (k not in self.start or self.start[k]!=v or k in self.kept)}
         if not given:return False
         def fights(g):
             key=tuple(sorted(g.items(),key=str))
             if key not in self.tempers:
-                try:ways=I.paths(P_,'critter_p_proc',inline=self.inline,given=g,most=6000)
+                try:ways=I.paths(self.program,*behave,inline=self.inline,given=g,most=6000)
                 except (I.TooMany,ValueError,IndexError):ways=None
                 self.tempers[key]=None if ways is None else {tuple(p.when) for p in ways if any(t[0]=='attack' and t[1]==('dude',) for t in p.then)}
             return self.tempers[key]
@@ -378,14 +391,15 @@ class Speech:
             data+=sub('TRDT',P('<IIIB3xIB3x',feeling,much,0,n,0,1))+sub('NAM1',piece or ' ')+sub('NAM2','')+sub('NAM3','')+(sub('SNAM',g) if g else b'');self.count['gestures']+=bool(g);self.lines.append((stem,self.script,piece,key))
         data+=self.test(MEMBER,self.faction(self.script),'==',1.,0)+b''.join(conditions)+b''.join(sub('TCLT',o) for o in dict.fromkeys(options))
         self.count['responses']+=1;return rec('INFO',i,data+now.data()+sub('NEXT',b'')+after.data(),0x2000 if now.code or after.code else 0)  # Without the mark the game never looks for a script.
-    def ways(self,topic,proc,first=(),stop=()):
+    def ways(self,topic,proc,first=(),stop=(),known=None):
         """Every response a step of a conversation can give."""
-        try:found=I.paths(self.program,proc,inline=self.inline,stop=stop,given=self.kept,settled=self.settled)
+        try:found=I.paths(self.program,proc,known,inline=self.inline,stop=stop,given=self.kept,settled=self.settled)
         except (I.TooMany,ValueError,IndexError,AssertionError) as why:self.lost[f'skipped {self.script}.{proc} {type(why).__name__}']+=1;return b''
-        out=b'';seen=set()
+        found=[p for p in found if self.when(p.when) is not None];rows={}
+        if self.campaign=='fallout-2':
+            for p in found:p.then=[t for t in p.then if not (t[0]=='set_global_var' and t[1] in TITLES)]
+            even_out(found,self.worth)
         for p in found:
-            conditions=self.when(p.when)
-            if conditions is None:continue
             spoken=[[([],'',None)]];options=[];mood=self.moods.get(topic,50);rage=any(t[0]=='attack' and ('dude',) in t[1:3] for t in p.then)
             for t in p.then:
                 if t[0] in ('gsay_reply','gsay_message'):spoken.append(self.words(t[2] if isinstance(t[2],tuple) else ('msg',t[1],t[2])))
@@ -396,9 +410,11 @@ class Speech:
             if topic=='GREETING' and not options and not any(w[1] for s in spoken for w in s):continue
             now,after=self.follow(p.then,p)
             for extra,parts in several(spoken):
-                key=(tuple(conditions+extra),tuple(parts),tuple(options),now.code,after.code)
-                if key in seen:continue
-                seen.add(key);made=self.response(topic,list(first)+conditions+extra,parts,options+(self.asks(options) if parts else []),now,after,not options,mood,rage);out+=made
+                same=(tuple(extra),tuple(parts),tuple(options),*now.key(),*after.key(),mood,rage);rows.setdefault(same,(extra,parts,options,now,after,mood,rage,[]))[-1].append(dict(p.when))
+        out=b''
+        for extra,parts,options,now,after,mood,rage,ways in rows.values():
+            for conditions in dict.fromkeys(tuple(self.when(w)) for w in joined(ways)):
+                out+=self.response(topic,list(first)+list(conditions)+extra,parts,options+(self.asks(options) if parts else []),now,after,not options,mood,rage)
         return out
     def bark(self,script,file,n):
         """One line somebody says without being spoken to. Answers the topic's name."""
@@ -425,13 +441,15 @@ class Speech:
     def talk(self,script,where,recorded=()):
         """Everything one script has to say."""
         self.script,self.map=script,where;self.program=I.program(self.campaign,script)
-        if not self.program or 'talk_p_proc' not in self.program.index:return False
+        begin=self.program and I.way_in(self.program,'talk_p_proc')
+        if not begin:return False
+        self.nature=owned.natures(self.campaign,where).get(script,(5,)*7)
         self.start=dict(enumerate(self.program.globals));self.kept={k:('script_var',k) for k in I.shared(self.program) if isinstance(self.program.globals[k],int)};self.tempers={};self.recorded=set(recorded);number=self.files.index(script)+1
-        self.first={};self.sure={};self.heeds=I.reads(self.program,'critter_p_proc') if 'critter_p_proc' in self.program.index else set();self.first=self.beginning();self.said(number,0);told={};self.subjects={}
+        self.first={};self.sure={};behave=I.way_in(self.program,'critter_p_proc');self.heeds=I.reads(self.program,behave[0]) if behave else set();self.first=self.beginning();self.said(number,0);told={};self.subjects={}
         for n,t in sorted(self.notes[number].items()):
             answer=self.said(number,n+100)
             if 1000<=n<1100 and answer and answer not in told:told[answer]=n;self.subjects[n]=self.said(number,n)
-        before=len(self.lines);self.queue=[];self.hello+=self.ways('GREETING','talk_p_proc',stop=('end_dialogue',))
+        before=len(self.lines);self.queue=[];self.hello+=self.ways('GREETING',begin[0],stop=('end_dialogue',),known=begin[1])
         while self.queue:
             k=self.queue.pop(0);_,said,target,iq=k;i,name,_=self.dials[k]
             smart=[] if iq==0 else [self.test(VALUE,9,'>=' if iq>0 else '<=',float(abs(iq)),1)]
@@ -454,6 +472,19 @@ class Speech:
         out['FACT']=b''.join(rec('FACT',i,sub('EDID',f'{self.key}Is_{s}')+sub('DATA',bytes(4))) for s,i in self.factions.items())
         return out
 
+def joined(ways):
+    """The same outcome's ways with every question left out that does not matter: asked, and answered both ways."""
+    order={e:n for n,e in enumerate(dict.fromkeys(e for w in ways for e in w))};known=lambda w:sorted(w,key=lambda row:order[row[0]])
+    ways=dict.fromkeys(frozenset(w.items()) for w in ways);todo=list(ways)
+    while todo:
+        w=todo.pop()
+        if w not in ways:continue
+        for e,yes in known(w):
+            rest=w-{(e,yes)};other=rest|{(e,not yes)}
+            if other in ways:
+                # It takes the place of the earlier one, because the game takes the first response that fits.
+                ways=dict.fromkeys(rest if x in (w,other) else x for x in ways);todo.append(rest);break
+    return [known(w) for w in ways]
 def several(spoken):
     """Lines with a random choice in them, as one row for each outcome."""
     rows=[([],[])]
