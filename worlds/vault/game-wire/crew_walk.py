@@ -42,10 +42,15 @@ def cross(door, destination):
 
 def walk_to(axis, target):
     start = float(actor('GetPos ' + axis))
+    if abs(start - target) < 200:
+        target = -target
+    x = 144 if target < 0 and axis == 'Y' and '001000 kind' in state()['cell'] else 0
+    if x:
+        target = -180
     coordinate = str(target) if target > 0 else f'(0 - {-target})'
     require(do('let rCrew := GetFormFromMod "OpenNV.esp" "000E12"',
                'let rPack := GetFormFromMod "Squad.esp" "000811"',
-               'player.SetPos X 0', 'player.SetPos Y 0', f'player.SetPos {axis} {coordinate}',
+               f'player.SetPos X {x}', 'player.SetPos Y 0', f'player.SetPos {axis} {coordinate}',
                'SetPackageLocationReference rPack player',
                'rCrew.RemoveScriptPackage', 'rCrew.AddScriptPackage rPack',
                'rCrew.EvaluatePackage', refs='ref rCrew\nref rPack\n'), '1', 'travel order')
@@ -63,6 +68,7 @@ def sleep_test():
     def radio():
         require(do('let rRadio := GetFormFromMod "OpenNV.esp" "00140E"',
                    'rRadio.Activate player 1', refs='ref rRadio\n'), '1', 'crew radio')
+    previous = actor('GetCurrentStablePackage')
     radio()
     time.sleep(1)
     print('resting', script('player.AuxVarGetRef "_FCCrewRest"'),
@@ -77,8 +83,9 @@ def sleep_test():
     radio()
     time.sleep(5)
     awake = actor('GetSleeping')
-    print('after wake', awake, actor('GetCurrentStablePackage'), flush=True)
-    return '3' in states and awake == '0'
+    restored = actor('GetCurrentStablePackage')
+    print('after wake', awake, previous, restored, flush=True)
+    return '3' in states and awake == '0' and previous == restored
 
 
 def follow():

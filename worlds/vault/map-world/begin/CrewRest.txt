@@ -5,6 +5,7 @@ ref rCaller
 ref rPack
 ref rCrew
 ref rOther
+ref rPrevious
 float fRange
 begin function {rRadio, rCaller}
     if rCaller != player
@@ -16,7 +17,13 @@ begin function {rRadio, rCaller}
         if rCrew.GetCurrentStablePackage == rPack
             rCrew.RemoveScriptPackage
             rCrew.EvaluatePackage
+            let rPrevious := player.AuxVarGetRef "_FCCrewBeforeRest"
+            if eval (IsFormValid rPrevious) && (rCrew.GetPlayerTeammate) && (rCrew.GetCurrentStablePackage != rPrevious)
+                rCrew.AddScriptPackage rPrevious
+                rCrew.EvaluatePackage
+            endif
         endif
+        player.AuxVarErase "_FCCrewBeforeRest"
         player.AuxVarErase "_FCCrewRest"
         MessageEx "Back on duty."
         return
@@ -34,6 +41,8 @@ begin function {rRadio, rCaller}
     loop
     if eval IsReference rCrew
         player.AuxVarSetRef "_FCCrewRest" rCrew
+        let rPrevious := rCrew.GetCurrentStablePackage
+        player.AuxVarSetRef "_FCCrewBeforeRest" rPrevious
         rCrew.AddScriptPackage rPack
         rCrew.EvaluatePackage
         MessageEx "%n is off duty." rCrew
