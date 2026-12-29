@@ -16,12 +16,19 @@ from .wild import Wild,outskirts,pockets,country,lines
 from .paint import Painter
 from .town import Stand,write
 from .growth import plant,forms
+from .doors import record as door_record
+from .lamps import Lamps
+from .lifts import Lifts
+from .mouths import Mouths
+from .rooms import Rooms
+from .ways import ROOM,Ways,belonging
 from .people import Folk
 from .speech import Speech
 from . import by_number,junktown,owned
 from .paths import Paths
 from .chart import header,draw
 from ..crosscountry.navigation import index
+from ..crosscountry.interiors import group_rooms
 BOOKS={'fallout-1':('FCFallout1.esp','FCF1',SOUTH,'The Hub'),'fallout-2':('FCFallout2.esp','FCF2',NEW,'NCR')}
 # Where the road from the Mojave comes in: on the old interstate east of the Hub, and past Vault 15 on the way to NCR.
 GATES={'fallout-1':(1385,700),'fallout-2':(1390,1430)}
@@ -71,9 +78,10 @@ def bundle(campaign):
 
 def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     esp,key,title,gateway=BOOKS[campaign];DATA=output(campaign);clock=time.time();land=Land(campaign);entry=join(land,GATES[campaign])[[0,6]];g=ground(land,key);print(f'{title}: land {time.time()-clock:.0f}s',flush=True)
-    painter=Painter(DATA);stand=Stand(key,painter,DATA,DATA/'meshes/FCWorlds'/key if keep else None);maps=EXPORT/campaign/'maps';middle=land.said['middle'];built=[]
+    painter=Painter(DATA);stand=Stand(key,painter,DATA,DATA/'meshes/FCWorlds'/key if keep else None);maps=EXPORT/campaign/'maps';middle=land.said['middle'];built=[];ways=Ways(campaign);lamps=Lamps(SELF|0x330000);hung=[]
     x=Export(campaign,'sites');folk=Folk(campaign,key,SELF);paths=Paths(SELF|0x340000,WORLD,g,CELLS)
     talk=Speech(campaign,key,SELF,folk.items,folk.things) if campaign==junktown.TOWN else None;junk=junktown.Junktown(talk,folk,SELF) if talk else None;kept=[]
+    rooms=Rooms(campaign,key,ways,stand,folk,lamps)
     def site(t):
         s=land.said['sites'][t['site']];return (*land.world(s['at']),s['level']*M),(0,0,0)
     stand.put(x,site)
@@ -81,12 +89,18 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
         if place['under'] or not place['ways']:continue
         stem=place['ways'][0]['map'].split('/')[-1].split('.')[0];files=sorted(maps.glob(page(place['ways'][0])))
         if not files or only and place['name'] not in only:continue
-        x=Export(campaign,files[0].stem);origin=(*land.world(place['at']),g.level[place['name']]*8.);doors={o['serial'] for o in x.objects if o['door']};first=len(stand.refs)
-        stand.floors(x,g,origin,middle);stand.put(x,lambda t:(origin,middle),(),folk.cupboards(x),doors);town=junk if stem in junktown.MAPS else None
+        x=Export(campaign,files[0].stem);origin=(*land.world(place['at']),g.level[place['name']]*8.);first=len(stand.refs);floor=rooms.outdoors(x,origin,middle)
+        stand.floors(x,g,origin,middle);rooms.put(floor,CELL);hung+=lamps.hang(x,origin,middle);town=junk if stem in junktown.MAPS else None
         if town:junk.map=stem
         known=folk.settle(x,origin,middle,town);kept+=[(first,len(stand.refs))] if town else []
         if town:run=owned.scripts(campaign,stem);junk.stock+=[g_ for o in x.objects if run.get(o['script'])=='killstor' for g_ in folk.goods(o['inventory'])]
         paths.town(x,origin,middle,name=place['name']);built.append(place['name']);print(f"  {place['name']}: {len(stand.jobs)} meshes, {len(stand.refs)} placed, {len(known)} by name, {time.time()-clock:.0f}s",flush=True)
+    homes=belonging(campaign,land.said['places'],ways);mouths=Mouths(land,g,homes,SELF|0x1300)
+    for floor in dict.fromkeys(f for floors in homes.values() for f in floors if f not in rooms.floors):
+        file=maps/f'{floor[0]}-{floor[1]}.json';x=Export(campaign,file.stem) if file.is_file() else None
+        if x is None or x.outdoors:print('  still to come:',*floor,'' if x is None else 'on the land',flush=True);continue
+        rooms.add(x);print(f'  {ways.names[floor]}: {len(rooms.floors[floor].refs)} placed, {time.time()-clock:.0f}s',flush=True)
+    rooms.join(mouths.door);lifts=Lifts(key,SELF|0x1400,ways,rooms);print('  no way yet:',rooms.shut_off,flush=True)
     if look:
         from .glance import picture
         for place in land.said['places']:
@@ -98,14 +112,16 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
             tris+=t
             if fault:faults.append((name,fault))
     print(f'  {len(jobs)} mesh files, {tris} triangles, {len(faults)} without collision, {time.time()-clock:.0f}s',flush=True)
-    ids={};stats=bytearray()
+    ids={};stats=bytearray();doors=bytearray()
     for n,(name,(_,_,box)) in enumerate(stand.jobs.items()):
-        ids[name]=MODELS+n;stats+=rec('STAT',ids[name],sub('EDID',name)+sub('OBND',P('<6h',*box))+sub('MODL',f'FCWorlds\\{key}\\{name}.nif'))
+        ids[name]=MODELS+n;mesh=f'FCWorlds\\{key}\\{name}.nif'
+        if name in stand.hung:doors+=door_record(ids[name],name,stand.hung[name],mesh,box);continue
+        stats+=rec('STAT',ids[name],sub('EDID',name)+sub('OBND',P('<6h',*box))+sub('MODL',mesh))
     assert MODELS+len(ids)<REFS
     loose=defaultdict(bytearray);taken=defaultdict(list);serial=REFS
     # The country between the towns, set round everything the old maps already put down.
-    road=california.Road(campaign);strip=california.Strip(road);ways=gates.spots(road,land,g,strip,entry);known=forms();wild=Wild(g,known,4400+len(campaign)+int(campaign[-1]),[(x,y) for name,(x,y,z),*_ in stand.refs if '_cell_' not in name])
-    for x,y in [p[:2] for w in ways if w[0]==key for p in w[1:4]]:j,i=wild.at(x,y);wild.full[max(0,j-14):j+15,max(0,i-14):i+15]=True
+    road=california.Road(campaign);strip=california.Strip(road);crossings=gates.spots(road,land,g,strip,entry);known=forms();wild=Wild(g,known,4400+len(campaign)+int(campaign[-1]),[(x,y) for name,(x,y,z),*_ in stand.refs if '_cell_' not in name])
+    for x,y in [p[:2] for w in crossings if w[0]==key for p in w[1:4]]:j,i=wild.at(x,y);wild.full[max(0,j-14):j+15,max(0,i-14):i+15]=True
     cities=outskirts(wild,campaign);stops=pockets(wild);open_=country(wild);poles=lines(wild);wild.settle()
     for x,y in wild.fields:paths.field(x,y,24*M,wild.full)
     print(f'  outdoors: {len(wild.refs)} things, {len(wild.live)} living, {len(wild.crates)} boxes, {poles} poles, stops {stops}, open country {open_}, streets {cities}, missing {sorted(wild.missing)}, {time.time()-clock:.0f}s',flush=True)
@@ -115,16 +131,26 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     def put(form,x,y,z,yaw,scale,kind='REFR',tilt=(0,0),extra=b''):
         nonlocal serial
         loose[(math.floor(x/CELL),math.floor(y/CELL))].extend(ref(serial,form,(x,y,z),yaw,scale=round(scale,4),kind=kind,pitch=tilt[0],roll=tilt[1],extra=extra));serial+=1
+    fixed=bytearray();spots=SELF|0x1100
+    def base_of(name,use,serial):
+        """The form of something that stands somewhere: a cupboard with what is in it, a thing of this game, or a model of ours."""
+        if use and use[0]=='box':return folk.box(f'{name}_{serial&0xffffff:x}',use[1],f'FCWorlds\\{key}\\{name}.nif',stand.jobs[name][2],use[2])
+        return use[1] if use else ids[name]
     for n,(name,(x,y,z),yaw,scale,use) in enumerate(stand.refs):
-        form=ids[name];owner=sub('XOWN',junk.sides['Town']) if use and any(a<=n<b for a,b in kept) else b''
-        if use and use[0]=='box':form=folk.box(f'{name}_{serial&0xffffff:x}',use[1],f'FCWorlds\\{key}\\{name}.nif',stand.jobs[name][2],use[2])
-        elif use:form,z=use[1],z+6
-        put(form,x,y,z,yaw,1. if use and use[0]=='thing' else scale,extra=owner)
+        if use and use[0]=='door':fixed+=ref(use[1],ids[name],(x,y,z),yaw,scale=round(scale,4),persist=True,extra=rooms.lead(use[1]));continue
+        form=base_of(name,use,use[-1] if use else serial);owner=sub('XOWN',junk.sides['Town']) if use and any(a<=n<b for a,b in kept) else b''
+        if use and use[0]=='thing':z+=6
+        if use:
+            one=ref(use[-1],form,(x,y,z),yaw,scale=1. if use[0]=='thing' else round(scale,4),persist=use[0]=='box',extra=owner)
+            if use[0]=='box':fixed+=one
+            else:loose[(math.floor(x/CELL),math.floor(y/CELL))]+=one
+        else:put(form,x,y,z,yaw,scale)
         if '_cell_' not in name:taken[(int(x//1400),int(y//1400))].append((x,y))
     def used(x,y,far):
         if wild.full[wild.at(x,y)]:return True
         i,j=int(x//1400),int(y//1400);return any((x-a)**2+(y-b)**2<(far*M)**2 for p in (-1,0,1) for q in (-1,0,1) for a,b in taken.get((i+p,j+q),()))
     for form,(x,y,z),yaw,kind,_ in folk.loose:put(form,x,y,z,yaw,1.,kind)
+    for form,at in hung:put(form,*at,0,1.)
     print('  living in the towns:',dict(folk.count),'not carried over:',dict(folk.lost.most_common(12)),'no such item here:',folk.missing,flush=True)
     for form,x,y,z,yaw,scale,_,tilt in wild.refs:put(form,x,y,z,yaw,scale,tilt=tilt)
     for form,x,y,yaw in wild.crates:put(form,x,y,float(g.z(x,y))+2,yaw,1.)
@@ -133,24 +159,24 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     before=serial
     for row in plant(g,used):put(*row)
     print(f'  {serial-before} plants, rocks and wrecks, {time.time()-clock:.0f}s',flush=True)
-    fixed=bytearray();spots=SELF|0x1100
     for n,place in enumerate(land.said['places']):
         x,y=arrival(paths,streets,place['name'],land.world(place['at']));z=float(g.z(x,y))+40;fixed+=marker(spots+n,place['name'],(x,y,z),icon=1 if not place['under'] else 5,name=f'{key}Mark{n:02}')
+    lift,calls,buttons,held_in=lifts.records();lifts.functions(DATA,ways.names);made,sheets,ways_out=rooms.cells(ids,base_of,held_in);fixed+=mouths.records(rooms)
     valley=california.build(road,strip,SELF|0x210000)
-    variables,scripts,acts,yard,held=gates.records(road,ways,SELF,strip);gates.functions(road,valley,DATA,esp)
-    said=junktown.speak(talk,junk,DATA,esp) if junk and junk.where else {};needs=alive.records(key,title,SELF|0xc00);page=options.records(key,title,SELF|gates.OPTIONS)
-    if said:fixed+=b''.join(junk.people);junktown.keep(junk,notes(campaign),dict(GLOB=variables+needs['GLOB']+page['GLOB'],CONT=bytes(folk.boxes),QUST=needs['QUST']),SELF)
+    variables,scripts,acts,yard,held=gates.records(road,crossings,SELF,strip);gates.functions(road,valley,DATA,esp)
+    said=junktown.speak(talk,junk,DATA,esp) if junk and junk.where else {};needs=alive.records(key,title,SELF|0xc00);menu=options.records(key,title,SELF|gates.OPTIONS)
+    if said:fixed+=b''.join(junk.people);junktown.keep(junk,notes(campaign),dict(GLOB=variables+needs['GLOB']+menu['GLOB'],CONT=bytes(folk.boxes),QUST=needs['QUST']),SELF)
     side=defaultdict(bytearray)
     for x,y,raw in valley.loose:side[(math.floor(x/CELL),math.floor(y/CELL))]+=raw
     worlds=yard+worldspace(road.world,road.title,strip,SELF|0x200000,SELF|0x201000,valley.fixed+held[road.world],side)+worldspace(key,title,g,WORLD,CELLS,fixed+held[key],loose)
     if valley.missing:print('  not in this load order:',sorted(valley.missing))
-    data=b''.join(group(t,0,d) for t,d in (('GLOB',variables+needs['GLOB']+page['GLOB']+said.get('GLOB',b'')),('FACT',said.get('FACT',b'')),('RACE',folk.own_records['RACE']),('SCPT',scripts+needs['SCPT']),('ACTI',acts),('ARMO',folk.own_records['ARMO']),('CONT',bytes(folk.boxes)+said.get('CONT',b'')),('MISC',page['MISC']+said.get('MISC',b'')),('STAT',bytes(stats)),('FURN',folk.own_records['FURN']),('LIGH',folk.own_records['LIGH']),('NPC_',bytes(folk.npcs)),('CREA',bytes(folk.beasts)),('WRLD',worlds),('NAVI',index(listed)),('DIAL',said.get('DIAL',b'')),('QUST',needs['QUST']+said.get('QUST',b'')),('PACK',folk.own_records['PACK']),('MESG',needs['MESG'])) if d)
-    serial=max(serial,valley.next,SELF|0x342000,*folk.next.values(),talk.info if talk else 0)
+    data=b''.join(d if t=='CELL' else group(t,0,d) for t,d in (('GLOB',variables+lift+needs['GLOB']+menu['GLOB']+said.get('GLOB',b'')),('FACT',said.get('FACT',b'')),('RACE',folk.own_records['RACE']),('SCPT',scripts+calls+needs['SCPT']),('ACTI',acts+buttons),('ARMO',folk.own_records['ARMO']),('CONT',bytes(folk.boxes)+said.get('CONT',b'')),('MISC',menu['MISC']+said.get('MISC',b'')),('STAT',bytes(stats)),('DOOR',bytes(doors)),('FURN',folk.own_records['FURN']),('LIGH',folk.own_records['LIGH']+bytes(lamps.records)),('NPC_',bytes(folk.npcs)),('CREA',bytes(folk.beasts)),('CELL',group_rooms(made) if made else b''),('WRLD',worlds),('NAVI',index(listed+sheets,ways_out)),('DIAL',said.get('DIAL',b'')),('QUST',needs['QUST']+said.get('QUST',b'')),('PACK',folk.own_records['PACK']),('MESG',needs['MESG'])) if d)
+    serial=max(serial,valley.next,SELF|max(ways.numbers.values())+ROOM,*folk.next.values(),talk.info if talk else 0)
     (DATA/esp).write_bytes(plugin(data,(serial&0xffffff)+1,described(title)))
     by_number.rewrite(DATA,((esp,(DATA/esp).read_bytes()),),(BASE,(GAME/'Data'/BASE).read_bytes()))
     pipboy.write(land,key,title,DATA);draw(g,key,title,DATA);draw(strip,road.world,road.title,DATA)
     # Distant shapes: everything big enough to be seen past the loaded squares.
-    big={n:folder/(n+'.nif') for n,(_,_,b) in stand.jobs.items() if '_floor_' not in n and '_cell_' not in n and b[5]-b[2]>1.6*M and max(b[3]-b[0],b[4]-b[1],b[5]-b[2])>3.2*M};own=sky.ours(big,DATA);theirs=sky.stock([q[6] for q in wild.refs if q[6] and not re.search('trees/|effects/|fence/|playground/|streetdressing/',q[6])]+['architecture/suburban/houseruined01'])
+    outside={r[0] for r in stand.refs};big={n:folder/(n+'.nif') for n,(_,_,b) in stand.jobs.items() if n in outside and '_floor_' not in n and '_cell_' not in n and b[5]-b[2]>1.6*M and max(b[3]-b[0],b[4]-b[1],b[5]-b[2])>3.2*M};own=sky.ours(big,DATA);theirs=sky.stock([q[6] for q in wild.refs if q[6] and not re.search('trees/|effects/|fence/|playground/|streetdressing/',q[6])]+['architecture/suburban/houseruined01'])
     seen=[(own[n],x,y,z,yaw,scale) for n,(x,y,z),yaw,scale,use in stand.refs if own.get(n) and not use]+[(theirs[n],x,y,z,yaw,scale) for _,x,y,z,yaw,scale,n,_ in wild.refs if n and theirs.get(n)]
     print('  distant tiles, triangles, most in one, left out:',sky.write(key,DATA,seen),len(seen),f'things, {time.time()-clock:.0f}s',flush=True)
     if far:distant(strip,DATA,((4,24,12),(8,32,16),(16,32,32)));print(f'  {distant(g,DATA)} distant tiles, {time.time()-clock:.0f}s',flush=True)

@@ -139,7 +139,7 @@ class Painter:
         if 'surface' in v and 'part' in v:
             f=v['base_factor'];tint=tuple(float(np.clip(c,0,1))**(1.6/2.2) for c in f[:3]);span=v['metres']
             normal=self.folded(x,v,True) if self.usable(v.get('bumps')) and v.get('relief',0)>0 else self.flat()
-            return Look(Skin(self.folded(x,v),normal,shine=.25*v.get('metallic_value',0)+.04,gloss=20),'uv' if v['grain'] else 'box',(1/(2*span[0]),1/(2*span[1])),tint,'worn',both,turned=v.get('turned',False))
+            return Look(Skin(self.folded(x,v),normal,shine=.25*v.get('metallic_value',0)+.04,gloss=20),'uv' if v.get('grain') else 'box',(1/(2*span[0]),1/(2*span[1])),tint,'worn',both,turned=v.get('turned',False))
         if 'texture_scale' in v:
             if v.get('source_uv') and self.usable(v.get('albedo_map')):
                 path,cut=self.drawn(x,v,metres);return Look(Skin(path,self.flat(),alpha=110 if cut else -1),'uv',1.,both=both)
