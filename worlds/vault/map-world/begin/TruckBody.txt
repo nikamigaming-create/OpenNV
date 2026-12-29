@@ -1,0 +1,101 @@
+; Call at placement, repair or retrieval, never every frame.
+; The anchor's origin is the ground under the cab. Yaw 0 looks north.
+; Return 6 or 7 visible pieces, 0 for removal, or -1 for an invalid call.
+ref rAnchor
+int iVariant
+float fYaw
+int iMod
+int iPart
+int iShow
+int iCount
+ref rThing
+float fSin
+float fCos
+float fX
+float fY
+float fZ
+float fSide
+float fAhead
+float fHeight
+float fDX
+float fDY
+begin function { rAnchor, iVariant, fYaw }
+    SetFunctionValue (0 - 1)
+    if iVariant < (0 - 1) || iVariant > 4
+        return
+    endif
+    let iMod := GetModIndex "OpenNV.esp"
+    if iMod == 255
+        return
+    endif
+    if iVariant >= 0
+        if eval !(IsReference rAnchor)
+            return
+        endif
+        let fX := rAnchor.GetPos X
+        let fY := rAnchor.GetPos Y
+        let fZ := rAnchor.GetPos Z
+        let fSin := sin fYaw
+        let fCos := cos fYaw
+    endif
+
+    ; Resolve the whole set before disturbing a parked vehicle.
+    let iPart := 0
+    while iPart < 11
+        let rThing := BuildRef iMod (6496 + iPart)
+        if eval !(IsReference rThing)
+            return
+        endif
+        let iPart += 1
+    loop
+
+    let iPart := 0
+    let iCount := 0
+    while iPart < 11
+        let rThing := BuildRef iMod (6496 + iPart)
+        let iShow := 0
+        if iVariant >= 0
+            if iPart < 4
+                let iShow := 1
+            elseif iPart == 4
+                let iShow := (iVariant == 0) || (iVariant >= 3)
+            elseif iPart < 9
+                let iShow := iPart == (4 + iVariant)
+            elseif iPart == 9
+                let iShow := iVariant != 1
+            else
+                let iShow := iVariant == 1
+            endif
+        endif
+
+        if eval !(rThing.GetDisabled)
+            rThing.Disable 0
+        endif
+        if iShow
+            ; Keep each activation pivot close to the surface the player uses.
+            let fSide := 0
+            let fAhead := 0
+            let fHeight := 0
+            if iPart == 1
+                let fSide := 0 - 77
+                let fAhead := 14
+                let fHeight := 108
+            elseif iPart == 2
+                let fAhead := 174
+                let fHeight := 90
+            elseif iPart == 3
+                let fAhead := 0 - 278
+                let fHeight := 92
+            endif
+            let fDX := fSide * fCos + fAhead * fSin
+            let fDY := fAhead * fCos - fSide * fSin
+            rThing.MoveTo rAnchor fDX fDY fHeight
+            rThing.SetAngleEx 0 0 fYaw
+            rThing.SetPosEx (fX + fDX) (fY + fDY) (fZ + fHeight)
+            rThing.Enable 0
+            let iCount += 1
+        endif
+        let iPart += 1
+    loop
+    SetFunctionValue iCount
+end
