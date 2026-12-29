@@ -1,20 +1,36 @@
 # Local handoff
 
-## Work board · 29 December 09:27 UTC
+## Work board · 29 December 09:43 UTC
 
 | Row | Work | Who | Current result | Next check |
 | --- | --- | --- | --- | --- |
-| 5 | Standalone orders | Squad helper | 🟢 Orders and body swap worked in diagnostic | Combat and Miami |
-| 6 | Inspector | Coordinator | 🟡 Stop 61 → 23, room 3 → 1 open rays | Check doors and collisions |
-| 7 | Room and stop | Coordinator | 🟡 Menu and locker worked, TTW stalled | Companion and station quest |
-| 8 | Crew quarters | Coordinator | 🟡 Six crossings, three floors walked | Radio sleep and wake |
-| 9 | Fighting ring | Coordinator | 🟡 Scripted win and loss, speakers unlocked | Recheck return and wait for human controls |
-| 10 | Funhouse | Coordinator + arcade helper | 🔵 Room and repair controls in progress | Three machines in one session |
+| 5 | Standalone orders | Squad helper | 🟡 Orders and equipment swap worked. Boat fall killed driver | Check seated fall fix and combat |
+| 6 | Inspector | Inspector helper | 🟡 Stop 61 → 23, room 3 → 1 open rays | Inspect optional patches together |
+| 7 | Room and stop | Coordinator | 🟡 Menu and locker worked, TTW stalled | Station door missed destination |
+| 8 | Crew quarters | Coordinator | 🟡 Six crossings, three floors walked, slept and resumed same order | Doors and unassisted travel |
+| 9 | Fighting ring | Coordinator | 🟡 Return confirmed after both scripted endings | Natural fight, then a person at the controls |
+| 10 | Funhouse | Coordinator + arcade helper | 🟡 3 of 3 repaired, lamps and guests enabled, reload survived | Play all three after reload and reduce first-entry stall |
 | 12–14 | Package, opening and story | Queue | Waiting | Flat package, opening and scene |
 | 1–4, 11 | Classic rebuilds | Blocked | Not proven | Source material unavailable for this use |
 | 15–16 | Headset and runtime | Deferred | Not started here | Follow handoff order |
 
 ## Evidence and changes
+
+## 29 December — Funhouse in one session
+
+be8c294c. Fresh hall plus FCPinball.esp, the helper's local DLL and FCArcade.esp. In plain New Vegas, `arcade_trip` entered through the stop hatch and found all three machines broken. Each refused activation without parts. Supplied two of each part by script, activated again, checked one left of each, zero caps charged, and marks 100 → 110 → 111. After each repair tried the breaker. Its marker, both visitors and both lamps remained disabled until all three machines worked and the switch was used. Saved in the private profile, returned through the exit and reloaded from disk. All three marks survived. First test operated the switch again after reload. A repeat will check without doing that.
+
+The DLL reported zero missing models, build times 93, 612 and 3830 ms and a 58.75 fps sample once in the room. Cold entry still stalls. Four inspector warnings before the optional overlays. Eleven automated room, ring and stop checks passed. Ordinary scavenging, light appearance, guest behavior, complete rounds and the no-patch case **not proven**. No media retained. Assumptions are the suggested nine junk items, a manual breaker and two guests.
+
+## 29 December — Wake-up fix
+
+1206b02d. The radio now stores the prior package and restores it if the crew member still has the rest order. With the squad helper's test build, `crew_walk` measured all six follower crossings, all three floor walks and sleep 2 → 3 → 0. The package before and after was the same travel order. Moved the player to give the actor a clear target on the opposite side when already near one goal. These were in-game diagnostic instructions to a temporary teammate. Automatic wake on leaving, physical controls and ordinary play **not proven**.
+
+## 29 December — Second ring run and first station check
+
+Repeated the vault trip with the load-order fix. Observed the ring, +25 and −25 caps on forced endings and return to the vault. The crew radio test reached sleep states 2 and 3, then 0 on wake, but the previous order was lost. Testing a fix. Standalone orders at ff859670 await review. The Miami driver died on the boat. The squad helper measured a fall while seated and is retesting.
+
+The station diagnostic placed the player near the original entrance. The stop appeared and Dot was nearby. The original quest stayed at 0, the station door was enabled and activation returned. The test did not observe the expected interior within 20 seconds. Conversation and quest **not proven**. The Quest and Capital checks both use diagnostic shortcuts.
 
 ## 29 December — The crew floor and the optional ring
 
