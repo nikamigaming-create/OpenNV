@@ -138,12 +138,12 @@ def compare(deaths, script, where):
 
 
 def depth(text):
-    return max((len(line) - len(line.lstrip())) // 4 for line in text.split('\n'))
+    return max(len(line) - len(line.lstrip()) for line in text.split('\n'))
 
 
 def main():
     random.seed(SEED)
-    for campaign in ('fallout-1', 'fallout-2'):
+    for campaign in sys.argv[1:] or ('fallout-1', 'fallout-2'):   # name one to run both side by side
         speech = Speech(campaign, 'TEST', 0x5000000, {thing: 0x1000 for thing in THINGS.values()}, THINGS)
         deaths, compared, people = Deaths(speech), 0, 0
         for script, where in standing(campaign).items():

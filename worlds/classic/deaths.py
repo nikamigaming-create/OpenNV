@@ -59,6 +59,10 @@ class Deaths:
         """The answer that nothing in New Vegas can change, or nothing."""
         got=self.asked(e,True);return got if isinstance(got,bool) else None
     # ---- what follows
+    def gift(self,pid):
+        """Something the dead turn out to carry."""
+        if pid in self.s.own_items:return [f'rDead.AddItem {self.s.own_items[pid][1]} 1']
+        return [f'let rThing := GetFormFromMod "FalloutNV.esm" "{self.s.item(pid):06X}"','rDead.AddItem rThing 1']
     def steps(self,then):
         """What one way through does, as lines of a script."""
         sets,lines={},[]
@@ -67,7 +71,7 @@ class Deaths:
             if k in SETS:sets[k[4:],t[1]]=t[2]
             elif k=='give_exp' and isinstance(t[1],int):lines.append(f'player.RewardXP {self.s.experience(t[1])}')
             elif k=='caps_adjust' and t[1]==('dude',) and isinstance(t[2],int):lines.append(f'player.{"AddItem" if t[2]>0 else "RemoveItem"} Caps001 {abs(t[2])}')
-            elif k=='add_to_inven' and t[1]==('self',) and t[2][0]=='create_object' and self.s.item(t[2][1]):lines+=[f'let rThing := GetFormFromMod "FalloutNV.esm" "{self.s.item(t[2][1]):06X}"','rDead.AddItem rThing 1']
+            elif k=='add_to_inven' and t[1]==('self',) and t[2][0]=='create_object' and self.s.item(t[2][1]):lines+=self.gift(t[2][1])
             elif k=='display_msg':
                 said=self.s.words(t[1])[0][1].replace('"',"'").replace('%','%%')
                 if said and 'experience' not in said:lines.append(f'MessageEx "{said}"')
@@ -82,7 +86,7 @@ class Deaths:
                 news+=[(self.name(self.s.var(f'G{n}_{flag}')),text) for flag,text in flags.items()];continue
             text=self.value(v)
             if text is None:self.lost['set '+I.show(v)[:60]]+=1
-            else:news.append((self.name(self.s.memory((kind,n))),text))
+            elif text!=(name:=self.name(self.s.memory((kind,n)))):news.append((name,text))
         early=[text for _,text in news if not text.isdigit()]
         lines+=[f'let fNew{n} := {text}' for n,text in enumerate(early)]
         for name,text in news:lines.append(f'set {name} to '+(text if text.isdigit() else f'fNew{early.index(text)}'))
@@ -92,7 +96,7 @@ class Deaths:
         does,first=ways[0]
         if not first:return self.steps(does)
         e=next(iter(first));sides=[self.choose([(then,{k:v for k,v in when.items() if k!=e}) for then,when in ways if when.get(e,yes)==yes] or [((),{})]) for yes in (True,False)]
-        good,bad=sides;deep=lambda lines:['    '+l for l in lines]
+        good,bad=sides;deep=lambda lines:['\t'+l for l in lines]
         if good==bad:return good
         if not good:return [f'if eval {self.asked(e,False)}',*deep(bad),'endif']
         lines=[f'if eval {self.asked(e,True)}',*deep(good)]
@@ -104,7 +108,7 @@ class Deaths:
         lines=self.choose(ways)
         if not lines:return None
         news=sorted({l.split()[1] for l in lines if l.lstrip().startswith('let fNew')},key=lambda name:int(name[4:]))
-        text='\n'.join([*(f'float {name}' for name in news),'ref rDead','ref rKiller','ref rThing','begin function {rDead, rKiller}',*('    '+l for l in lines),'end'])
+        text='\n'.join([*(f'float {name}' for name in news),'ref rDead','ref rKiller','ref rThing','begin function {rDead, rKiller}',*('\t'+l for l in lines),'end'])
         return self.texts.setdefault(text,f'Death{len(self.texts):03}')
     def parts(self,script,where):
         """The ways through one death: what they do to the player's name, and all the rest."""
