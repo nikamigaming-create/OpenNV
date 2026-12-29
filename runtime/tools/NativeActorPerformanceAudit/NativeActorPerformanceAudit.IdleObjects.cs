@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
@@ -9,6 +10,27 @@ using OpenNV.Runtime.World.Cells;
 
 public partial class NativeActorPerformanceAudit
 {
+    // The pose on show is worked out anew in single precision after a load, so its last digit may differ: 0.00000014 was the most seen on
+    // Freddie's exam pencil. This allows a thousandth of a millimetre. Clocks, phases, the held pose and every name must be the same.
+    private const double ShownPoseTolerance = 1e-6;
+
+    private static bool IsShownPose(string path) =>
+        path.StartsWith(".Pose.Bones[", StringComparison.Ordinal) ||
+        path.StartsWith(".Current.Animation.ResidualPose.Bones[", StringComparison.Ordinal);
+
+    /// <summary>Names every value that two saved states do not share.</summary>
+    private static IEnumerable<string> Changes(string path, JsonNode? first, JsonNode? second)
+    {
+        if (first is JsonObject left && second is JsonObject right)
+            return left.Select(value => value.Key).Union(right.Select(value => value.Key))
+                .SelectMany(name => Changes($"{path}.{name}", left[name], right[name]));
+        if (first is JsonArray before && second is JsonArray after && before.Count == after.Count)
+            return Enumerable.Range(0, before.Count).SelectMany(index => Changes($"{path}[{index}]", before[index], after[index]));
+        if (IsShownPose(path) && first?.GetValueKind() == JsonValueKind.Number && second?.GetValueKind() == JsonValueKind.Number &&
+            Math.Abs(first.GetValue<double>() - second.GetValue<double>()) <= ShownPoseTolerance) return [];
+        return JsonNode.DeepEquals(first, second) ? [] : [$"{path}: {first?.ToJsonString() ?? "nothing"} became {second?.ToJsonString() ?? "nothing"}"];
+    }
+
     private async Task OwnedIdleObjects(string dataRoot, string game, string actorId, string idleId)
     {
         RuntimeLiveContentSource.Configure(dataRoot, game,
@@ -128,8 +150,9 @@ public partial class NativeActorPerformanceAudit
             await Settle(cold.Get(caller));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             SamePose();
-            if (Movement(world) != Movement(cold))
-                throw new InvalidDataException("Cold source object idle changed its phase or pose.");
+            var changes = Changes("", JsonNode.Parse(Movement(world)), JsonNode.Parse(Movement(cold))).ToArray();
+            if (changes.Length != 0)
+                throw new InvalidDataException($"Cold source object idle changed {changes.Length} saved values. {string.Join("; ", changes.Take(12))}");
             Console.WriteLine("OPENNV_NATIVE_OWNED_IDLE_OBJECTS_PASS sourceObjects=true changedNifRefused=true nativeAttachment=true coldBones=true coldObjects=true suffix=true sourceClock=true recording=false ordinarySandbox=unimplemented parity=unverified");
         }
         finally
