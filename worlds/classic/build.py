@@ -24,7 +24,7 @@ from .rooms import Rooms
 from .ways import ROOM,Ways,belonging
 from .people import Folk
 from .speech import Speech
-from . import by_number,junktown,owned
+from . import by_number,junktown,owned,towns
 from .paths import Paths
 from .chart import header,draw
 from ..crosscountry.navigation import index
@@ -80,7 +80,11 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     esp,key,title,gateway=BOOKS[campaign];DATA=output(campaign);clock=time.time();land=Land(campaign);entry=join(land,GATES[campaign])[[0,6]];g=ground(land,key);print(f'{title}: land {time.time()-clock:.0f}s',flush=True)
     painter=Painter(DATA);stand=Stand(key,painter,DATA,DATA/'meshes/FCWorlds'/key if keep else None);maps=EXPORT/campaign/'maps';middle=land.said['middle'];built=[];ways=Ways(campaign);lamps=Lamps(SELF|0x330000);hung=[]
     x=Export(campaign,'sites');folk=Folk(campaign,key,SELF);paths=Paths(SELF|0x340000,WORLD,g,CELLS)
-    talk=Speech(campaign,key,SELF,folk.items,folk.things) if campaign==junktown.TOWN else None;junk=junktown.Junktown(talk,folk,SELF) if talk else None;kept=[]
+    talk=Speech(campaign,key,SELF,folk.items,folk.things)
+    # Junktown's scripts are written anew for New Vegas. In every other town people talk and remember.
+    junk=junktown.Junktown(talk,folk,SELF) if campaign==junktown.TOWN else None
+    rest=towns.Towns(talk)
+    kept=[]
     rooms=Rooms(campaign,key,ways,stand,folk,lamps)
     def site(t):
         s=land.said['sites'][t['site']];return (*land.world(s['at']),s['level']*M),(0,0,0)
@@ -90,10 +94,12 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
         stem=place['ways'][0]['map'].split('/')[-1].split('.')[0];files=sorted(maps.glob(page(place['ways'][0])))
         if not files or only and place['name'] not in only:continue
         x=Export(campaign,files[0].stem);origin=(*land.world(place['at']),g.level[place['name']]*8.);first=len(stand.refs);floor=rooms.outdoors(x,origin,middle)
-        stand.floors(x,g,origin,middle);rooms.put(floor,CELL);hung+=lamps.hang(x,origin,middle);town=junk if stem in junktown.MAPS else None
-        if town:junk.map=stem
-        known=folk.settle(x,origin,middle,town);kept+=[(first,len(stand.refs))] if town else []
-        if town:run=owned.scripts(campaign,stem);junk.stock+=[g_ for o in x.objects if run.get(o['script'])=='killstor' for g_ in folk.goods(o['inventory'])]
+        stand.floors(x,g,origin,middle);rooms.put(floor,CELL);hung+=lamps.hang(x,origin,middle)
+        town=junk if junk and stem in junktown.MAPS else rest
+        town.map=stem
+        known=folk.settle(x,origin,middle,town)
+        if town is junk:kept.append((first,len(stand.refs)))
+        if town is junk:run=owned.scripts(campaign,stem);junk.stock+=[g_ for o in x.objects if run.get(o['script'])=='killstor' for g_ in folk.goods(o['inventory'])]
         paths.town(x,origin,middle,name=place['name']);built.append(place['name']);print(f"  {place['name']}: {len(stand.jobs)} meshes, {len(stand.refs)} placed, {len(known)} by name, {time.time()-clock:.0f}s",flush=True)
     homes=belonging(campaign,land.said['places'],ways);mouths=Mouths(land,g,homes,SELF|0x1300)
     for floor in dict.fromkeys(f for floors in homes.values() for f in floors if f not in rooms.floors):
@@ -164,14 +170,18 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     lift,calls,buttons,held_in=lifts.records();lifts.functions(DATA,ways.names);made,sheets,ways_out=rooms.cells(ids,base_of,held_in);fixed+=mouths.records(rooms)
     valley=california.build(road,strip,SELF|0x210000)
     variables,scripts,acts,yard,held=gates.records(road,crossings,SELF,strip);gates.functions(road,valley,DATA,esp)
-    said=junktown.speak(talk,junk,DATA,esp) if junk and junk.where else {};needs=alive.records(key,title,SELF|0xc00);menu=options.records(key,title,SELF|gates.OPTIONS)
-    if said:fixed+=b''.join(junk.people);junktown.keep(junk,notes(campaign),dict(GLOB=variables+needs['GLOB']+menu['GLOB'],CONT=bytes(folk.boxes),QUST=needs['QUST']),SELF)
+    # A town without anybody in it has nothing to say: a build of a few towns may leave Junktown out.
+    inhabited=[place for place in (junk,rest) if place and place.maps]
+    said=towns.speak(talk,inhabited,DATA,esp) if inhabited else {}
+    needs=alive.records(key,title,SELF|0xc00);menu=options.records(key,title,SELF|gates.OPTIONS)
+    if junk in inhabited:fixed+=b''.join(junk.people)
+    if said:towns.keep(talk,inhabited,notes(campaign),folk.items,dict(GLOB=variables+lift+needs['GLOB']+menu['GLOB'],CONT=bytes(folk.boxes),MISC=menu['MISC'],QUST=needs['QUST']))
     side=defaultdict(bytearray)
     for x,y,raw in valley.loose:side[(math.floor(x/CELL),math.floor(y/CELL))]+=raw
     worlds=yard+worldspace(road.world,road.title,strip,SELF|0x200000,SELF|0x201000,valley.fixed+held[road.world],side)+worldspace(key,title,g,WORLD,CELLS,fixed+held[key],loose)
     if valley.missing:print('  not in this load order:',sorted(valley.missing))
     data=b''.join(d if t=='CELL' else group(t,0,d) for t,d in (('GLOB',variables+lift+needs['GLOB']+menu['GLOB']+said.get('GLOB',b'')),('FACT',said.get('FACT',b'')),('RACE',folk.own_records['RACE']),('SCPT',scripts+calls+needs['SCPT']),('ACTI',acts+buttons),('ARMO',folk.own_records['ARMO']),('CONT',bytes(folk.boxes)+said.get('CONT',b'')),('MISC',menu['MISC']+said.get('MISC',b'')),('STAT',bytes(stats)),('DOOR',bytes(doors)),('FURN',folk.own_records['FURN']),('LIGH',folk.own_records['LIGH']+bytes(lamps.records)),('NPC_',bytes(folk.npcs)),('CREA',bytes(folk.beasts)),('CELL',group_rooms(made) if made else b''),('WRLD',worlds),('NAVI',index(listed+sheets,ways_out)),('DIAL',said.get('DIAL',b'')),('QUST',needs['QUST']+said.get('QUST',b'')),('PACK',folk.own_records['PACK']),('MESG',needs['MESG'])) if d)
-    serial=max(serial,valley.next,SELF|max(ways.numbers.values())+ROOM,*folk.next.values(),talk.info if talk else 0)
+    serial=max(serial,valley.next,SELF|max(ways.numbers.values())+ROOM,*folk.next.values(),talk.info)
     (DATA/esp).write_bytes(plugin(data,(serial&0xffffff)+1,described(title)))
     by_number.rewrite(DATA,((esp,(DATA/esp).read_bytes()),),(BASE,(GAME/'Data'/BASE).read_bytes()))
     pipboy.write(land,key,title,DATA);draw(g,key,title,DATA);draw(strip,road.world,road.title,DATA)
