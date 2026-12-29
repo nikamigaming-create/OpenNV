@@ -13,9 +13,9 @@ from . import core,owned
 from .archive import write
 from .build import output
 from .source import EXPORT
+from .target import sources
 from ..home import TOOLS
 
-FOLDER={0x2d:'MaleAdult01Default',0x2e:'FemaleAdult01Default'}
 # Quick stand-ins for the voices of the shared cast, until a line has been recorded in the studio: two blended, how much of the second, the pace.
 QUICK={'journey':('af_nicole','af_kore',.75,.97),'button':('af_heart','af_sky',.4,1.),'wrench':('am_puck','am_liam',.55,1.06),'silt':('am_liam','am_puck',.3,1.03),'relay':('bm_daniel','am_echo',.5,.92),
  'circuit':('af_alloy','af_river',.5,1.),'ash':('am_santa','am_onyx',.4,.9),'willow':('af_nova','af_alloy',.5,1.04)}
@@ -71,13 +71,19 @@ def script_for_studio(campaign):
         for sex in {s for _,s,_ in want['voices'].get(script,[[0x2d,0,'']])}:
             role=core.voice(campaign,script,sex);w=take(store,role,text);rows[str(w)]=dict(path=str(w),voice=role,text=spoken(text),script=script,seed=int(w.stem[:7],16))
     return store,list(rows.values())
+def folders():
+    """The folder the game looks in for each kind of voice, a ghoul's or a child's as well."""
+    return {i:dict(row)[b'EDID'].strip(b'\0').decode('cp1252') for i,row in next(sources()).named(b'VTYP')}
 def make(campaign,people=(),workers=5):
-    data=output(campaign);want=json.loads((data.parent/'voices.json').read_text(encoding='utf8'));real={(a,b):c for a,b,c in want['spoken']};store=EXPORT/campaign/'voices';store.mkdir(exist_ok=True,parents=True);jobs={};links=[]
+    data=output(campaign);want=json.loads((data.parent/'voices.json').read_text(encoding='utf8'));real={(a,b):c for a,b,c in want['spoken']};store=EXPORT/campaign/'voices';store.mkdir(exist_ok=True,parents=True);jobs={};links=[];folder=folders()
     for stem,script,text,key in want['lines']:
         kinds=sorted({(v,s) for v,s,_ in want['voices'].get(script,[[0x2d,0,'']])});use=real.get(tuple(key)) if key else None
         for voice,sex in kinds:
             role=core.voice(campaign,script,sex);wav=take(store,role,text);wav=wav if wav.is_file() and not use else None
-            tag=hashlib.sha1(repr((None if use else role,text,(use,'mono') if use else None,bool(wav),*(() if able() else ('no model',)))).encode()).hexdigest()[:20];links.append((store/tag,FOLDER.get(voice,'MaleAdult01Default'),stem))
+            silent=not use and not wav and not able()
+            # All that nobody can speak yet and that takes as long to read is one silence.
+            sound=('silence',len(spoken(text).split())) if silent else (None if use else role,text,(use,'mono') if use else None,bool(wav),*(() if able() else ('no model',)))
+            tag=hashlib.sha1(repr(sound).encode()).hexdigest()[:20];links.append((store/tag,folder[voice],stem))
             if not (store/(tag+'.lip')).is_file() and (not people or script in people):jobs[tag]=(str(store/tag),campaign,role,str(wav) if wav else None,text,use)
     print(len({l[0] for l in links}),'different lines,',len(jobs),'to make,',sum(1 for j in jobs.values() if j[5]),'recorded for the old game,',sum(1 for j in jobs.values() if j[3]),'in the studio',flush=True);done=0;length=0
     if jobs:

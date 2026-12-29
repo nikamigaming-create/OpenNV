@@ -11,6 +11,8 @@ namespace OpenNV.Runtime.Tools;
 internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
 {
     private const int LongestStride = 8, FramesPerDeed = 3600;
+    // A deck full of creatures takes minutes until each of them has had its turn.
+    private const int FramesPerRound = FramesPerDeed * 5;
     private static readonly float[] Turns = [-.45f, .97f, 2.25f, -1.45f, -2.8f];
     private static readonly float[] Shares = [0, -.2f, .2f, -.4f, .4f];
     // Where on a hex to click: its middle, or towards a side when somebody stands in front of the middle.
@@ -20,6 +22,10 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
     internal ClassicPlayerSession Player => browser.PlayerController?.Player ?? throw new InvalidOperationException("Nobody is playing.");
     private ClassicWorldPreview World => browser.PlayerController!.GetParent<ClassicWorldPreview>();
     internal int Kills => Player.Combat.Kills;
+    /// <summary>Whether the story is over.</summary>
+    internal bool Finished => browser.PlayerController is not null && Player.Finished;
+    /// <summary>Whether a fight goes on, or has just cost the player their life.</summary>
+    internal bool Fighting => browser.PlayerController is not null && (Player.Dead || Player.Combat.Active == true);
 
     // ------------------------------------------------ keys, clicks and waiting
 
@@ -293,7 +299,7 @@ internal sealed partial class ClassicHands(ClassicWorldBrowser browser)
 
     // What can keep a click on the floor from being a walk, for the report of a walk that never began.
     private string Obstacles() =>
-        $"over={Screen.GuiGetHoveredControl()?.GetPath()} choosing={browser.PlayerController?.StackPicker.Visible} scene={Player.Progress.InterfaceDisabled} fight={Player.Combat.Active} phase={Player.Combat.Phase} dead={Player.Dead}";
+        $"over={Screen.GuiGetHoveredControl()?.GetPath()} choosing={browser.PlayerController?.StackPicker.Visible} scene={Player.Progress.InterfaceDisabled} fight={Player.Combat.Active} phase={Player.Combat.Phase} round={Player.Combat.Round} turn={Player.Combat.TurnHandle - 1} dead={Player.Dead}";
 
     private Fallout1NativeMapObject Thing(int serial) => Player.Level.Objects.TopLevelObjects.Single(row => row.Serial == serial);
     private int Standing(int serial) => Player.ActorMotion.CurrentTile(Thing(serial));

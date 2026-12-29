@@ -7,7 +7,8 @@ using OpenNV.Runtime.Content;
 
 /// <summary>
 /// Walks a whole installation from the start of a campaign: every hex a player can get to on foot, through doors, exits,
-/// stairs, ladders, lifts, trap hexes and the world map. Names the people and containers no such walk comes near.
+/// stairs, ladders, lifts, trap hexes and the world map. Names the people and containers no such walk comes near,
+/// and from how far those can be seen.
 /// </summary>
 internal static class ClassicReach
 {
@@ -15,6 +16,7 @@ internal static class ClassicReach
     private static readonly ConcurrentDictionary<(string Map, int Floor), HashSet<int>> Reached = [];
     private static readonly ConcurrentDictionary<string, string> Way = [];
     private static readonly ConcurrentDictionary<string, bool> Stops = [];
+    private const int Earshot = 8;
 
     internal static int Run(string install, string campaign, string contractPath, string[] told)
     {
@@ -243,8 +245,13 @@ internal static class ClassicReach
         if (!Ready()) return found;
         foreach (var row in player!.Level.Objects.TopLevelObjects.Where(row => row.Tile >= 0 && (row.Flags & 1) == 0 && (row.Prototype.ObjectType == 1 && row.ScriptId != uint.MaxValue || row.Prototype is { ObjectType: 0, Subtype: 1 })))
         {
-            var near = Reached.TryGetValue((map, row.Elevation), out var reached) && ClassicHexGrid.Neighbors(row.Tile).Append(row.Tile).Any(reached.Contains);
-            people[(map, row.Serial)] = near ? "" : $"{(player.Actors.Program(row.Serial)?.Identity is { } mind ? Path.GetFileNameWithoutExtension(mind) : row.Prototype.ObjectType == 1 ? "actor" : "box")}:{row.Serial}@{row.Elevation}/{row.Tile}";
+            var near = Reached.TryGetValue((map, row.Elevation), out var reached) && player.ActorMotion.Beside(row).Append(player.ActorMotion.CurrentTile(row)).Any(reached.Contains);
+            var at = player.ActorMotion.CurrentTile(row);
+            // Somebody behind bars or a counter can still be seen and spoken to from where the player gets to.
+            var across = near || reached is null ? 0 : reached.Select(tile => (Tile: tile, Away: ClassicHexGrid.Distance(tile, at))).Where(spot => spot.Away <= Earshot && !player.Combat.Sheltered(spot.Tile, at, row.Elevation))
+                .Select(spot => spot.Away).DefaultIfEmpty(0).Min();
+            var name = player.Actors.Program(row.Serial)?.Identity is { } mind ? Path.GetFileNameWithoutExtension(mind) : row.Prototype.ObjectType == 1 ? "actor" : "box";
+            people[(map, row.Serial)] = near ? "" : $"{name}:{row.Serial}@{row.Elevation}/{row.Tile}" + (across > 0 ? $"(seen from {across})" : "");
         }
         // Each piece of ground nobody gets to, with what stands between it and the ground they do get to.
         foreach (var floor in player.Level.Map.Elevations.Keys)
