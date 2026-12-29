@@ -5,6 +5,29 @@ It is for the original dispatch sequence. Limit one take to 30 seconds. The loca
 simulator publishes the final right eye, but it does not provide the ray tracer.
 The flat recorder alone cannot provide a showcase take.
 
+## Private speech pickup without a film
+
+In the checkout holding the ignored pilot WAVs, run
+`python -B mods/road-voice/test_bridge.py -v`. This uses synthetic samples.
+For a coordinated game check, first perform the private status and doctor
+checks in the capture checkout. From the main project in Git Bash, set
+`VOICE` to the absolute path of that pilot checkout's `mods/road-voice`
+and `HALL` to the current independent hall build. Then run
+
+```bash
+bash local/bench/lane.sh 7 5 python -B -u local/game-wire/private_run.py license_wire --trials "$VOICE/trials" --hall "$HALL"
+```
+
+The trial directory selects an optional speech check without replacing the
+usual license test. The private worker stages three dry, non-spatial sounds
+in its own temporary mod. After diagnostic travel to the vault, it requests
+each sound once. The observer checks the specific worker, window and audio
+buffers. `WREN_PRIVATE_SPEECH_PASS` requires all three submitted waveforms
+in order. The printed values give offsets and lengths in 22,050 Hz samples.
+No recording or save is requested. Verify the worker closed and the private
+preflight is idle again. This checks the audio path only. The normal New
+sequence, camera and actual output mix still require separate observations.
+
 ## Before recording
 
 Use the private preflight, the assigned game lane, a disposable profile and the
@@ -48,16 +71,22 @@ private capture adapter and this module together.
 
 ```python
 from check_take import CUES, check_frames
-from spoken_take import select_submissions, speech_pcm
+from spoken_take import select_submissions, speech_pcm, submission_start, wall_offset
 
-begin, samples = check_frames(meta, ready, pid)
+before = wall_offset()
+# Record the bounded take and collect the private events and eye sidecars here.
+after = wall_offset()
+eye_start, samples = check_frames(meta, ready, pid)
+begin = submission_start(eye_start, before, after)
 seconds = samples / 48000
 rows = speech.playbacks(events, seconds, begin)
 expected = {name: speech_pcm(pilot / f"{name}.wav") for name in CUES}
 pcm, matches = select_submissions(rows, seconds, expected)
 ```
 
-The returned signed mono PCM is the actual game submission, including its
+The observer timestamps speech in Unix ticks. The two offsets convert the
+camera's performance counter to that clock and check for drift. The returned
+signed mono PCM is the actual game submission, including its
 placement on the eye clock. This is before output mixing. Use that PCM as the
 sole audio input at 22,050 Hz and encode stereo AAC at 48 kHz with the original
 H.264 stream copied. Missing, changed, duplicate or interrupted lines fail
