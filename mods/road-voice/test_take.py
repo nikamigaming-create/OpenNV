@@ -142,7 +142,12 @@ class SpeechOnlyChecks(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     select_submissions(bad, 2, expected)
             signal[4000] ^= 1
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "mismatch=1 first=1000"):
+                select_submissions([good], 2, expected)
+            with self.assertRaisesRegex(ValueError, "no playback events"):
+                select_submissions([], 2, expected)
+            event.hz = 44100
+            with self.assertRaisesRegex(ValueError, "rate=22050/44100 .* format"):
                 select_submissions([good], 2, expected)
 
 
