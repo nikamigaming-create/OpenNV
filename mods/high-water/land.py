@@ -263,13 +263,14 @@ def belongings():
     return guests + lookout
 
 
-def town(out, still, lamp):
+def town(out, still, lamp, measured=None):
     """The hotels, the causeway and what drifts. The game holds two cells round the player and drops the rest, and a tower that goes away
     is seen from everywhere. So all of them belong to the cell in the middle, which is near enough wherever the player can go."""
     forms, rows = {}, []
     for n, (name, make) in enumerate(deco.models().items()):
         forms[name] = TOWN + n
-        still['STAT'] += said(KEY, name, 'STAT', forms[name], write(out, KEY, name, make(), solid=not name.startswith('Wrack'), skins=TOWN_GLOWS))
+        bounds = measured[name] if measured is not None else write(out, KEY, name, make(), solid=not name.startswith('Wrack'), skins=TOWN_GLOWS)
+        still['STAT'] += said(KEY, name, 'STAT', forms[name], bounds)
     def lay(form, base, at, way=0.):
         rows.append(placed(form, base, tuple(float(v) * UNIT for v in at), way))
     for n, (name, at, way) in enumerate(deco.standing()): lay(STANDING + n, forms[name], at, -way)
@@ -299,13 +300,16 @@ def light(morning):
     return {'IMGS': tone, 'WTHR': sky, 'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(MORNING if morning else WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', *sea, murk=320., chop=3.2)}
 
 
-def build(out, morning=False, *, records_only=False):
+def build(out, morning=False, *, records_only=False, measured=None):
     """Build records from source. A diagnostic can use already-built models and pictures."""
+    if measured is not None and not records_only:
+        raise ValueError('Model measurements are only for temporary record builds')
     model_out = None if records_only else out
     if not records_only:
         pictures(out)
     forms, still = {}, {'STAT': b'', 'ACTI': b''}
-    for n, (name, (kind, bounds)) in enumerate(things(model_out).items()):
+    city = things(model_out) if measured is None else measured.city
+    for n, (name, (kind, bounds)) in enumerate(city.items()):
         forms[name] = THINGS + n
         still[kind] += said(KEY, name, kind, forms[name], bounds, NAMES.get(name, ''))
     lamps = {'Sign': LAMPS, 'Terrace': LAMPS + 1, 'Eyes': LAMPS + 2}
@@ -330,12 +334,12 @@ def build(out, morning=False, *, records_only=False):
             cells[x, y] = cell_form((x, y)), record('LAND', GROUNDS + cell_number((x, y)), flat_ground(SEABED, SOIL), packed=True) + paths.get((x, y), b'')
     for cell, rows in theirs.laid(belongings(), LYING, UNIT, REACH).items(): cells[cell] = cells[cell][0], cells[cell][1] + rows
     cells.update(rim(REACH, OPEN_SEA, lambda cell: flat_ground(SEABED, SOIL)))
-    for cell, rows in town(model_out, still, LAMPS + 3).items(): cells[cell] = cells[cell][0], cells[cell][1] + rows
+    for cell, rows in town(model_out, still, LAMPS + 3, measured.town if measured else None).items(): cells[cell] = cells[cell][0], cells[cell][1] + rows
     spots = places(forms, lamps)
     following = linked([name for name, *_ in spots])
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0, more=field('XLKR', REFS + following[n]) if n in following else b'') for n, (name, base, at, way, kind, away) in enumerate(spots))
     miami = world(WORLD, PERSISTENT, KEY + 'Miami', 'High Water', (CLIMATE, WATER, TONE), (SEABED, SEA_LEVEL), REACH, cells, stays)
-    glades = swampland.build(model_out, still, ANIMALS, SOUND['swamp'])
+    glades = swampland.build(model_out, still, ANIMALS, SOUND['swamp'], measured=measured)
     looks = light(morning)
 
     kin = b''.join(family(form, f'{KEY}{name.capitalize()}s') for name, form in FAMILIES.items())

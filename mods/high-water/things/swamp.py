@@ -93,6 +93,9 @@ def settled(kind, x, y, size):
     return float(ground(x + reach * np.cos(ring), y + reach * np.sin(ring)).min()) + .12
 
 
+# Placement, ground colour and undergrowth use the same seeded forest.
+# The immutable tuples make sharing safe throughout a build.
+@lru_cache
 def trees():
     """Where they stand: (which, x, y, turn, size). Thick towards the edge, with a clearing round the nest and the stand."""
     chance, found = np.random.default_rng(77), [(0, -9.8, 21.5, 40, 1.15), (1, 11.2, 23.4, 200, 1.05), (6, -13.6, 9.2, 90, .95), (SNAG, 13.9, 11.6, 10, 1.), (8, 2.4, 28.2, 300, 1.1), (2, 33.4, -4.6, 120, 1.)]
@@ -107,9 +110,10 @@ def trees():
         if lumps(x, y, 26, 7) < -.35 and edge < 85: continue
         if any(t[0] == kind and np.hypot(x - t[1], y - t[2]) < (26 if kind != YOUNG else 9) for t in found): continue      # never two alike in one view
         found.append((kind, x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
-    return found
+    return tuple(found)
 
 
+@lru_cache
 def trees_beyond():
     """The same swamp goes on past the edge of what is walked, as a wall of outlines in the haze."""
     chance, found, end = np.random.default_rng(78), [], HALF + 52
@@ -120,7 +124,7 @@ def trees_beyond():
         if max(abs(x), abs(y)) < HALF - 1 or not -2.1 < ground(x, y) < .8 or beside(x, y, CHANNEL) < 6: continue
         if min(np.hypot(x - t[1], y - t[2]) for t in near + found) < 4.2: continue
         found.append((int(chance.choice(4, p=(.34, .28, .28, .10))) + NEAR, x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
-    return found
+    return tuple(found)
 
 
 def fallen():

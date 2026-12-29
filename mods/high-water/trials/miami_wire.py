@@ -4,6 +4,7 @@ The test host owns the temporary folder. No mesh, sound, film or prior plugin
 is exported. The existing mod is never opened for writing.
 """
 import math
+import os
 from pathlib import Path
 import shutil
 import struct
@@ -55,6 +56,8 @@ def models(path, fresh=False):
                 raise ValueError('Compressed model record')
             fields = dict(people.fields(body))
             key = form & 0xffffff
+            if key in result:
+                raise ValueError(f'Duplicate model number {key:06X}')
             result[key] = tag, fields['EDID'], fields['MODL'], fields['OBND']
     if not result:
         raise ValueError('Missing local models')
@@ -73,12 +76,30 @@ def scripts(out, *, trial_helm, autostart):
         shutil.copytree(HERE / 'trials/helm', out, dirs_exist_ok=True)
 
 
+def assets(art):
+    """Only immutable art. Never link the old plugin, scripts or NPC skins."""
+    for folder in ('meshes', 'textures/highwater', 'menus', 'sound'):
+        source = art / folder
+        if not source.is_dir():
+            raise FileNotFoundError(source.name)
+        for asset in source.rglob('*'):
+            if asset.is_file() and asset.suffix.lower() in ('.nif', '.kf', '.dds', '.xml', '.wav'):
+                yield asset
+
+
 def prepare(out, *, art=ART, trial_helm=True, autostart=True):
     import land
 
     started = time.monotonic()
+    receipt = measured = None
+    if os.environ.get('HW_SQUAD_RECEIPT') == '1':
+        from model_receipt import Receipt, measurements
+        receipt = Receipt(HERE, art, lambda: [art / PLUGIN, *assets(art)])
     previous = models(art / PLUGIN)
-    land.build(out, records_only=True)
+    if receipt:
+        measured = measurements(previous, records((art / PLUGIN).read_bytes()))
+    reuse = receipt is not None and receipt.reuse
+    land.build(out, records_only=True, measured=measured if reuse else None)
     fresh = models(out / PLUGIN, fresh=True)
     if previous != fresh:
         changed = [key for key in previous.keys() | fresh.keys() if previous.get(key) != fresh.get(key)]
@@ -87,18 +108,17 @@ def prepare(out, *, art=ART, trial_helm=True, autostart=True):
         relative = model.rstrip(b'\0').decode('cp1252')
         if not (art / 'meshes' / relative).is_file():
             raise FileNotFoundError(relative)
-    print(f'Miami trial verified {len(fresh)} models in {time.monotonic() - started:.1f}s', flush=True)
+    if receipt and measured != measurements(fresh, records((out / PLUGIN).read_bytes())):
+        raise RuntimeError('Models or vegetation grid diverged')
     scripts(out, trial_helm=trial_helm, autostart=autostart)
-    # Only immutable art. Do not bring the previous plugin, scripts or NPC skins.
-    for folder in ('meshes', 'textures/highwater', 'menus', 'sound'):
-        source = art / folder
-        if not source.is_dir():
-            raise FileNotFoundError(source.name)
-        for asset in source.rglob('*'):
-            if asset.is_file() and asset.suffix.lower() in ('.nif', '.kf', '.dds', '.xml', '.wav'):
-                destination = out / asset.relative_to(art)
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                destination.hardlink_to(asset)
+    for asset in assets(art):
+        destination = out / asset.relative_to(art)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.hardlink_to(asset)
+    if receipt:
+        receipt.finish()
+    method = 'receipt' if reuse else 'remeasured'
+    print(f'Miami trial verified {len(fresh)} models in {time.monotonic() - started:.1f}s ({method})', flush=True)
 
 
 def inspect_overlay(out, source, art):

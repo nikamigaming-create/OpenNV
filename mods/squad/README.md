@@ -68,6 +68,16 @@ filenames and bounds against the current build before linking anything.
 The overlay uses the staged test master and runs under the build gate.
 Leaving the inspection removes the overlay and retains the original build.
 
+For repeated Miami, stairs or inspector checks, set the process variable
+`HW_SQUAD_RECEIPT=1`. The first run remeasures every model and checks the
+vegetation grid against the local art before writing one 65-byte digest
+in `local/high-water/.squad-model-receipt` beside that worktree's mod.
+Later checks verify the builder sources, runtime versions, local plugin
+and linked art before reusing those dimensions and tile indices. Each run
+still builds both plugins, navigation, NPCs, skins and scripts anew.
+Changed files or an invalid receipt stop the check. Leave the variable
+unset for a full remeasurement without reading or replacing the receipt.
+
 The local private test host accepts `squad_wire` with the High Water trials
 directory. Run it through the game lane. Set the process variable
 `HW_SQUAD_ALONE` to the absolute path of `local/bench/alone.sh` so only

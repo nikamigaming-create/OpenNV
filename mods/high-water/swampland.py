@@ -123,10 +123,16 @@ def blocked(x, y, stands):
     return closed
 
 
-def build(out, still, animals, frogs):
+def tile_center(column, row):
+    wide = 2 * swamp.HALF / swamp.TILES
+    return (column + .5) * wide - swamp.HALF, (row + .5) * wide - swamp.HALF
+
+
+def build(out, still, animals, frogs, *, measured=None):
     """Writes the models, adds the things to ``still``, and gives the rest."""
     forms = {}
-    for n, (name, bounds) in enumerate(things(out).items()):
+    grove = things(out) if measured is None else measured.grove
+    for n, (name, bounds) in enumerate(grove.items()):
         forms[name] = THINGS + n
         still['STAT'] += said(KEY, name, 'STAT', forms[name], bounds)
 
@@ -137,12 +143,16 @@ def build(out, still, animals, frogs):
     trees = swamp.trees()
     for n, (kind, tx, ty, way, size) in enumerate(trees): lay(n, forms[f'Cypress{kind}'], (tx, ty, swamp.settled(kind, tx, ty, size)), way, size)
     for n, (kind, tx, ty, way, size) in enumerate(swamp.trees_beyond()): lay(BEYOND - SCATTERED + n, forms[f'Cypress{kind}'], (tx, ty, swamp.settled(kind, tx, ty, size)), way, size)
-    wide = 2 * swamp.HALF / swamp.TILES
-    for n, ((column, row), low) in enumerate(sorted(swamp.undergrowth().items())):
-        middle = (column + .5) * wide - swamp.HALF, (row + .5) * wide - swamp.HALF
-        part = swamp.Build(1)
-        part.add(low, (-middle[0], -middle[1], 0))
-        still['STAT'] += said(KEY, f'Low{n}', 'STAT', TILES + n, write(out, KEY, f'Low{n}', part, solid=False, skins=GLOWS))
+    tiles = swamp.undergrowth() if measured is None else measured.tiles
+    for n, tile in enumerate(sorted(tiles)):
+        middle = tile_center(*tile)
+        if measured is None:
+            part = swamp.Build(1)
+            part.add(tiles[tile], (-middle[0], -middle[1], 0))
+            bounds = write(out, KEY, f'Low{n}', part, solid=False, skins=GLOWS)
+        else:
+            bounds = tiles[tile]
+        still['STAT'] += said(KEY, f'Low{n}', 'STAT', TILES + n, bounds)
         lay(LOW + n, TILES + n, (*middle, 0))
     for n, (tx, ty, way, size) in enumerate(swamp.fallen()): lay(LOGS + n, forms['Log'], on(tx, ty, -.05), way, size)
 
