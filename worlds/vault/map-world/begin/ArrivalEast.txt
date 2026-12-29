@@ -41,7 +41,7 @@ begin function {iAction}
     if MenuMode 1060
         return
     endif
-    if MenuMode || player.AuxVarGetFlt "*FCWrenVoice" || player.AuxVarGetFlt "*FCWrenSay" || player.AuxVarGetFlt "*FCLMode" || player.AuxVarGetFlt "*FCLInspect"
+    if MenuMode || player.AuxVarGetFlt "*FCWrenVoice" > 0 || player.AuxVarGetFlt "*FCWrenSay" || player.AuxVarGetFlt "*FCLMode" || player.AuxVarGetFlt "*FCLInspect"
         SetFunctionValue 0
         return
     endif

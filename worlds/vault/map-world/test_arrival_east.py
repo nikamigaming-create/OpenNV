@@ -199,6 +199,15 @@ class Capital(unittest.TestCase):
         driver.game['MenuMode'] = 1060
         self.unchanged(driver, -1)
 
+    def test_failed_voice_is_idle_but_queued_request_still_blocks(self):
+        driver = Driver()
+        driver.aux['*FCWrenVoice'] = -1
+        driver.aux['*FCWrenSay'] = 17
+        self.unchanged(driver, 0)
+        driver.aux['*FCWrenSay'] = 0
+        self.assertEqual(driver.tick(0), 1)
+        self.assertEqual(driver.events, [])
+
     def test_reload_rechecks_driver_before_starting_native_quest(self):
         driver = Driver()
         self.assertEqual(driver.tick(), 0)

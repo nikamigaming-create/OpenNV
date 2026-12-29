@@ -63,5 +63,14 @@ begin function {iPage}
         else
             MessageBoxExAlt rPick "Both beds freeze. Only one alarm sounds when the power returns. Through the frost you can see your license taped to the glass.|Follow the voice"
         endif
+    elseif iPage == 7 && iEast == 2 && player.AuxVarGetFlt "_FCReaderDone"
+        player.AuxVarErase "*FCChartPaint"
+        if iFamily == 0 && player.AuxVarGetFlt "_FCTripScene" == 3
+            player.AuxVarSetFlt "*FCChart" 1
+            MessageBoxExAlt rPick "The registrar copies your seven scores from the license onto the surrogate's chart.|Watch him sign the birth record"
+        else
+            player.AuxVarSetFlt "*FCChart" 2
+            MessageBoxExAlt rPick "The medic checks the seven scores against the old photograph.|Let him sign the recovery record"
+        endif
     endif
 end

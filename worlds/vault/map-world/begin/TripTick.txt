@@ -25,6 +25,14 @@ begin function {}
     let rHere := player.GetParentCell
     let rRoad := GetFormFromMod "OpenNV.esp" "000A00"
     if iPhase < 8 && MenuMode
+        if iPhase == 7 && iDest == 2 && MenuMode 1001 && player.AuxVarGetFlt "*FCChart" && player.AuxVarGetFlt "*FCChartPaint" == 0
+            let rCall := CompileScript "FCVault/CapitalChart.txt"
+            if eval rCall
+                if eval Call rCall
+                    player.AuxVarSetFlt "*FCChartPaint" 1
+                endif
+            endif
+        endif
         return
     endif
     if iPhase < 8 && player.AuxVarGetFlt "*FCLMode"
@@ -106,6 +114,12 @@ begin function {}
         if eval Call rCall 4
             player.AuxVarSetFlt "*FCReader" iDest
         endif
+        return
+    endif
+    ; The medic needs a visible, signed record before leaving the cab.
+    if iPhase == 7 && iDest == 2 && player.AuxVarGetFlt "_FCEastRecord" == 0
+        let rCall := CompileScript "FCVault/TripPages.txt"
+        Call rCall 7
         return
     endif
     if iDest == 1

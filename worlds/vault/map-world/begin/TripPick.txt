@@ -25,5 +25,11 @@ begin function {iButton}
         endif
     elseif iStep == 6 && iButton == 0
         player.AuxVarSetFlt "_FCTripPhase" 7
+    elseif iStep == 7 && player.AuxVarGetFlt "_FCTripTo" == 2 && player.AuxVarGetFlt "*FCChart"
+        if iButton == 0 && player.AuxVarGetFlt "*FCChartPaint" && player.AuxVarGetFlt "_FCReaderDone"
+            player.AuxVarSetFlt "_FCEastRecord" (player.AuxVarGetFlt "*FCChart")
+        endif
+        player.AuxVarErase "*FCChart"
+        player.AuxVarErase "*FCChartPaint"
     endif
 end
