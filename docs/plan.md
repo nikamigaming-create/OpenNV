@@ -35,7 +35,7 @@ One line of work each, so that no two build the same thing.
 | Pinball and the arcade | Two tables play flat in New Vegas; six machines are designed | The two boxing robots, *Tin Tempers* below |
 | Filthy Casuals' own features, flat | Races hold in both games; friends and dogs ride along in Tale of Two Wastelands; bottles, recipes, Easy Pete's hire and the saloon pass there | The saloon and passengers in plain New Vegas, then the headset |
 | High Water | Fourteen hotels, a broken causeway and the swamp stand in the game, and a first film exists | Light, roofs, and a run past the place where the game once crashed |
-| The builder for Fallout, Fallout 2 and Tactics | Builds all three from the player's own games | Collapsed buildings, crashed planes, pylon, oil pump, presses and tanks for Tactics |
+| The builder for Fallout, Fallout 2 and Tactics | Builds all three from the player's own games | Tactics' own furniture, fences and rugs instead of those made for Fallout 1 |
 | Fallout 3 from Vault 101 to Megaton, in OpenNV | Played on by ordinary input, not through yet | People who stop beside a seat or a post |
 | New Vegas from Goodsprings to Primm, in OpenNV | The fight for Goodsprings is not won by ordinary input | The same fight again |
 | Fallout and Fallout 2, fights and scripts; Tactics as one land | Done and on the one branch | Rests until New Vegas is through |
@@ -335,8 +335,8 @@ edges, from the original picture. They count as picture here.
 Tactics builds its houses from solid blocks, so its doors and windows are really
 open. The things between the houses are now our own models, made by the scripts
 in `art/tactics` and bound in `runtime/config/tactics-scenery-v1.json`. Counted
-over all 116 missions, 199,573 pieces show a model of our own, none borrows one
-from New Vegas any more, and 426 pieces of 182 kinds have none. Those are carved
+over all 116 missions, 199,785 pieces show a model of our own, none borrows one
+from New Vegas any more, and 414 pieces of 179 kinds have none. Those are carved
 roughly from their picture, or not shown. "Seen" means compared with the original
 picture in the running game.
 
@@ -368,22 +368,29 @@ picture in the running game.
 | Log and plank piles, burnt trees, roots of the great old tree | Carved from pictures, or nothing | Models of our own | Missions 03, 06, 08, 21, Z15 |
 | The fallen steel pylon, the sparking pole | Short wooden poles from New Vegas | Models of our own | Missions 06, 16, 21, Z07 |
 | Storage tanks, fuel tanks, water barrels | One small tank stretched to every size | Five models of our own | Missions 01, 06, Z01, bunker 04 |
+| White goods, bathtubs, freezers, sinks | Fallout 1's fridge, tub and counter | Models of our own, open, broken and stacked | Missions 04, 05, 17, 23, Junkyard |
+| Control desks, terminals, great computers, tape banks | Fallout 1's consoles | Models of our own, with lit screens | Missions 21, 25, bunkers 01, 02, 04 |
+| Bars, shop counters, shelves, cupboards, bookcases, desks | Fallout 1's counter, shelf and dresser | Models of our own, tidy, spilt and fallen | Missions 04, 06, 08, 17, 19 |
+| Chairs, benches, beds, bedrolls, boxes, crates, baskets | Fallout 1's furniture | Models of our own | Missions 05, 06, 07, 19, 23 |
+| Wooden fences, stumps, totems, wells, graves, street signs | Fallout 1's fence, stump and headstone | Models of our own | Missions 05, 06, 07, 08, 17, 22 |
+| Rugs | Solid blocks 25 cm high | Woven rugs that lie flat | Missions 08, 19 |
+| Panels with something on their corners | Black all over | Lit like the rest | Missions 23, 25 |
+| Ground of the robots' halls | Green hills straight through the building | Halls with nothing round them | Mission 25 |
 | Columns before the library | Floating lumps of steel | Fluted columns with scrolls | Mission 04 |
 | Land beside a ragged mission edge | A hole one could look through | Closed | Mission 04 |
 | Snow and earth on roofs | Fell through the building to the ground | Ends at the roof | Mission 22 |
 
-Left: the 182 kinds without a model are bottling machines, billboards, a statue,
+Left: the 179 kinds without a model are bottling machines, billboards, a statue,
 a great door, and about 160 small things such as signs, chests, sofas and
-musical instruments. About 25 models made for Fallout 1 also stand in for
-Tactics furniture that looks different, such as white goods, terminals, shelves,
-bars and beds; each needs its own. Wires between corner power poles are not
-drawn. The walls of the robots' bunkers are flat where the original has reliefs
-and machinery. In mission 22 a strip of snow from the mountain hangs down
-through a gap into the robots' hall. Two notes here were wrong: the tree
-planters of mission 04 are low mesh fences in the original too, and the tanks of
-mission 16 do have round tops. Nobody has compared the lockers, medical beds,
-saloon cars and drinks machines close up, and about 100 missions have not been
-photographed since these changes.
+musical instruments. Only cacti, boulders, grass and crops are still shared
+with Fallout 1. Wires between corner power poles are not drawn. The walls of
+the robots' bunkers are flat where the original has reliefs and machinery. In
+mission 22 a strip of snow from the mountain hangs down through a gap into the
+robots' hall. Two notes here were wrong: the tree planters of mission 04 are
+low mesh fences in the original too, and the tanks of mission 16 do have round
+tops. Nobody has compared the lockers, medical beds, saloon cars and drinks
+machines close up, and about 100 missions have not been photographed since
+these changes.
 
 The Tactics actor audit covers 2,593 mission placements. It found body
 bindings for 2,546. The 47 unresolved placements request the same missing

@@ -1126,6 +1126,1649 @@
   },
   {
    "Tiles": [
+    "whitegoods_o1_5_"
+   ],
+   "Models": [
+    "own:tac_washer"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "whitegoods_o1_"
+   ],
+   "Models": [
+    "own:tac_washer_open"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "whitegoods_o2_6_"
+   ],
+   "Models": [
+    "own:tac_dryer_clothes"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "whitegoods_o2_7_"
+   ],
+   "Models": [
+    "own:tac_dryer_askew"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "whitegoods_o2_"
+   ],
+   "Models": [
+    "own:tac_dryer"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "whitegoods_o3_"
+   ],
+   "Models": [
+    "own:tac_oven"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "whitegoods_o4_"
+   ],
+   "Models": [
+    "own:tac_fridge_open"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "whitegoodsstack"
+   ],
+   "Models": [
+    "own:tac_goods_stack"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "freezeropen"
+   ],
+   "Models": [
+    "own:tac_freezer_open"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "freezernolid"
+   ],
+   "Models": [
+    "own:tac_freezer_bare"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bar_a_1_"
+   ],
+   "Models": [
+    "own:tac_bar_6_bottles"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bar_a_3_"
+   ],
+   "Models": [
+    "own:tac_bar_6_spilt"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bar_a_4_"
+   ],
+   "Models": [
+    "own:tac_bar_6_till"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bar_a_6_"
+   ],
+   "Models": [
+    "own:tac_bar_6_glasses"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bar_a_7_"
+   ],
+   "Models": [
+    "own:tac_bar_6_drinks"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bar_a_"
+   ],
+   "Models": [
+    "own:tac_bar_6"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bar_b_"
+   ],
+   "Models": [
+    "own:tac_bar_4"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bar_c_"
+   ],
+   "Models": [
+    "own:tac_bar_corner"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bar_d_"
+   ],
+   "Models": [
+    "own:tac_bar_1"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "registerdesk_o1_"
+   ],
+   "Models": [
+    "own:tac_till_desk_long"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "registerdesk_o2_"
+   ],
+   "Models": [
+    "own:tac_till_desk_end"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "registerdesk_o_"
+   ],
+   "Models": [
+    "own:tac_till_desk_corner"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_bathtub_"
+   ],
+   "Models": [
+    "own:tac_tub"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_bathtubwater_o1_0_"
+   ],
+   "Models": [
+    "own:tac_tub_shower"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_bathtubwater_"
+   ],
+   "Models": [
+    "own:tac_tub_full"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_sparbath_o1_1_"
+   ],
+   "Models": [
+    "own:tac_corner_bath"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_sparbath_"
+   ],
+   "Models": [
+    "own:tac_corner_bath_full"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "control bank mid_o1_1_"
+   ],
+   "Models": [
+    "own:tac_control_dials"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "control bank mid_o1_2_"
+   ],
+   "Models": [
+    "own:tac_control_plates"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "control bank mid_"
+   ],
+   "Models": [
+    "own:tac_control_keys"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "control bank term_o1_1_"
+   ],
+   "Models": [
+    "own:tac_control_screen"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "control bank term_"
+   ],
+   "Models": [
+    "own:tac_control_box"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "control pedestal rusty"
+   ],
+   "Models": [
+    "own:tac_control_seat_rusty"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "control pedestal"
+   ],
+   "Models": [
+    "own:tac_control_seat_black"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "compterminalmkii"
+   ],
+   "Models": [
+    "own:tac_terminal_tripod"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "compterminal_o1_1_"
+   ],
+   "Models": [
+    "own:tac_terminal_lit"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "compterminal_"
+   ],
+   "Models": [
+    "own:tac_terminal"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_monitor_o3_1_"
+   ],
+   "Models": [
+    "own:tac_hall_monitor_copper"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_monitor_"
+   ],
+   "Models": [
+    "own:tac_hall_monitor_steel"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_monitorwall"
+   ],
+   "Models": [
+    "own:tac_arm_monitor"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_monitor_"
+   ],
+   "Models": [
+    "own:tac_bench_monitor"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "ledboard_o1_1_"
+   ],
+   "Models": [
+    "own:tac_light_board_worn"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "ledboard_o1_3_"
+   ],
+   "Models": [
+    "own:tac_light_board_pale"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "ledboard"
+   ],
+   "Models": [
+    "own:tac_light_board"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "tapebank_o1_1_"
+   ],
+   "Models": [
+    "own:tac_tape_tower_dark"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "tapebank"
+   ],
+   "Models": [
+    "own:tac_tape_tower"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "compbank_o1_"
+   ],
+   "Models": [
+    "own:tac_great_computer_pump"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "compbank_o2_"
+   ],
+   "Models": [
+    "own:tac_great_computer_pipes"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "compbank_"
+   ],
+   "Models": [
+    "own:tac_great_computer_dish"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_computer_o1_"
+   ],
+   "Models": [
+    "own:tac_hall_projector"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_computer_o2_2_"
+   ],
+   "Models": [
+    "own:tac_hall_computer_steel"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_computer_o2_"
+   ],
+   "Models": [
+    "own:tac_hall_computer"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "robot_object_metal_desk_"
+   ],
+   "Models": [
+    "own:tac_drafting_desk"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "vault_object_metal_desk_"
+   ],
+   "Models": [
+    "own:tac_vault_counter"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "portageneratoroff"
+   ],
+   "Models": [
+    "own:tac_small_generator"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "metal_elecbox"
+   ],
+   "Models": [
+    "own:tac_fuse_cabinet"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_shelf_o1_"
+   ],
+   "Models": [
+    "own:tac_shelf_blue_low"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_shelf_o2_"
+   ],
+   "Models": [
+    "own:tac_shelf_low"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_shelf_o3_"
+   ],
+   "Models": [
+    "own:tac_shelf_blue_tall"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_shelf_o4_"
+   ],
+   "Models": [
+    "own:tac_shelf_arched"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_shelf_o5_"
+   ],
+   "Models": [
+    "own:tac_shelf_sloping"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_shelf_o8_"
+   ],
+   "Models": [
+    "own:tac_shelf_olive"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_shelf_o9_"
+   ],
+   "Models": [
+    "own:tac_shelf_stand"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "shelfwithstuff_o8_"
+   ],
+   "Models": [
+    "own:tac_shelf_olive_stuff"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "shelfwithstuff_o9_"
+   ],
+   "Models": [
+    "own:tac_shelf_stand_stuff"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "shelfwoodbrick"
+   ],
+   "Models": [
+    "own:tac_shelf_on_blocks"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cupboard_o1_"
+   ],
+   "Models": [
+    "own:tac_whatnot"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cupboarddam_o1_"
+   ],
+   "Models": [
+    "own:tac_whatnot_broken"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cupboard_o2_"
+   ],
+   "Models": [
+    "own:tac_wardrobe"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cupboarddam_o2_"
+   ],
+   "Models": [
+    "own:tac_wardrobe_broken"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cupboard_o3_"
+   ],
+   "Models": [
+    "own:tac_glass_cupboard"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cupboarddam_o3_"
+   ],
+   "Models": [
+    "own:tac_glass_cupboard_broken"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cupboard_o4_"
+   ],
+   "Models": [
+    "own:tac_dresser_pale"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cupboarddam_o4_"
+   ],
+   "Models": [
+    "own:tac_dresser_pale_shut"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cupboard_o5_"
+   ],
+   "Models": [
+    "own:tac_dresser_bowed"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cupboarddam_o5_"
+   ],
+   "Models": [
+    "own:tac_dresser_bowed_bare"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cupboard_o6_"
+   ],
+   "Models": [
+    "own:tac_press_cupboard"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cupboarddam_o6_"
+   ],
+   "Models": [
+    "own:tac_press_cupboard_back"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_armoire"
+   ],
+   "Models": [
+    "own:tac_armoire"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_smalloldcabinet"
+   ],
+   "Models": [
+    "own:tac_small_cabinet"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_smashedcupboard"
+   ],
+   "Models": [
+    "own:tac_cupboard_smashed"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bookcase_o1_1_"
+   ],
+   "Models": [
+    "own:tac_bookcase_wide"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bookcase_o1_3_"
+   ],
+   "Models": [
+    "own:tac_bookcase_wide_vee"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bookcase_o1_5_"
+   ],
+   "Models": [
+    "own:tac_bookcase_wide_books"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bookcase_o1_4_"
+   ],
+   "Models": [
+    "own:tac_glass_bookcase"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bookcase_o1_6_"
+   ],
+   "Models": [
+    "own:tac_glass_bookcase_dropped"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bookcase_o1_"
+   ],
+   "Models": [
+    "own:tac_glass_bookcase_fallen"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bookcase_o3_1_"
+   ],
+   "Models": [
+    "own:tac_bookcase_square_dropped"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bookcase_o3_2_"
+   ],
+   "Models": [
+    "own:tac_bookcase_square_fallen"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bookcase_o3_"
+   ],
+   "Models": [
+    "own:tac_bookcase_square"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bookcase_o2_1_"
+   ],
+   "Models": [
+    "own:tac_bookstand_dropped"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bookcase_o2_2_"
+   ],
+   "Models": [
+    "own:tac_bookstand_bare"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bookcase_o2_"
+   ],
+   "Models": [
+    "own:tac_bookstand"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_bedsidetable"
+   ],
+   "Models": [
+    "own:tac_night_stand"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "metal_swivelchair_o3_1_"
+   ],
+   "Models": [
+    "own:tac_office_armchair"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "metal_swivelchair_o3_"
+   ],
+   "Models": [
+    "own:tac_typist_chair"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_seat_"
+   ],
+   "Models": [
+    "own:tac_bunker_seat"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "metal_chairlarge_o4_"
+   ],
+   "Models": [
+    "own:tac_hall_recliner"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "metal_chairlarge_o5_1_"
+   ],
+   "Models": [
+    "own:tac_hall_chair"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "metal_chairlarge_o5_"
+   ],
+   "Models": [
+    "own:tac_hall_chair_brown"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_armchairdam"
+   ],
+   "Models": [
+    "own:tac_captains_chair"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_sportsbenchbroken"
+   ],
+   "Models": [
+    "own:tac_bench_broken"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_campbed"
+   ],
+   "Models": [
+    "own:tac_camp_bed"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "rough bed_o1_"
+   ],
+   "Models": [
+    "own:tac_hide_bed_yellow"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "rough bed_o2_"
+   ],
+   "Models": [
+    "own:tac_hide_bed_white"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "rough bed_o3_"
+   ],
+   "Models": [
+    "own:tac_hide_bed_green"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "rough bed_o4_"
+   ],
+   "Models": [
+    "own:tac_hide_bed_cream"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "sleeping bag_o1_"
+   ],
+   "Models": [
+    "own:tac_bedroll"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "sleeping bag_o2_"
+   ],
+   "Models": [
+    "own:tac_bedroll_turned"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "sleeping bag_o3_"
+   ],
+   "Models": [
+    "own:tac_bedroll_rucked"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cardbox_o1_1_"
+   ],
+   "Models": [
+    "own:tac_carton_crushed"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cardbox_o1_2_"
+   ],
+   "Models": [
+    "own:tac_carton_shut"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cardbox_o1_3_"
+   ],
+   "Models": [
+    "own:tac_carton_dented"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_cardbox_"
+   ],
+   "Models": [
+    "own:tac_carton_open"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_stackedboxes_o4_"
+   ],
+   "Models": [
+    "own:tac_boxes_short"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_stackedboxes_o5_"
+   ],
+   "Models": [
+    "own:tac_boxes_long"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_crate_o1_1_"
+   ],
+   "Models": [
+    "own:tac_steel_crate_marked"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_crate_o1_2_"
+   ],
+   "Models": [
+    "own:tac_steel_crate_ribbed"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_crate_o1_3_"
+   ],
+   "Models": [
+    "own:tac_steel_crate_slatted"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "barrelside_o4_"
+   ],
+   "Models": [
+    "own:tac_cask_lying"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_basket_o1_"
+   ],
+   "Models": [
+    "own:tac_basket_small"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_basket_o2_"
+   ],
+   "Models": [
+    "own:tac_basket_boat"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_basket_o3_"
+   ],
+   "Models": [
+    "own:tac_basket_deep"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_bonepile_b2_01_"
+   ],
+   "Models": [
+    "own:tac_bones_heap_skull"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_bonepile_b2_"
+   ],
+   "Models": [
+    "own:tac_bones_heap"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "city_wall_wood_fence_a_2_"
+   ],
+   "Models": [
+    "own:tac_board_fence_split"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "city_wall_wood_fence_a_3_"
+   ],
+   "Models": [
+    "own:tac_board_fence_gap"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "city_wall_wood_fence_a_4_"
+   ],
+   "Models": [
+    "own:tac_board_fence_low"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "city_wall_wood_fence_a_"
+   ],
+   "Models": [
+    "own:tac_board_fence"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "city_wall_wood_fence_b_4_"
+   ],
+   "Models": [
+    "own:tac_board_fence_short_gap"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "city_wall_wood_fence_b_"
+   ],
+   "Models": [
+    "own:tac_board_fence_short"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "city_wall_wood_fence_ct_"
+   ],
+   "Models": [
+    "own:tac_board_fence_post"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "village_wall_wood_fence_o1_2_"
+   ],
+   "Models": [
+    "own:tac_split_fence_8_sagging"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "village_wall_wood_fence_o1_3_"
+   ],
+   "Models": [
+    "own:tac_split_fence_8_crossed"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "village_wall_wood_fence_o1_"
+   ],
+   "Models": [
+    "own:tac_split_fence_8"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "village_wall_wood_fence_a_"
+   ],
+   "Models": [
+    "own:tac_split_fence_6"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "village_wall_wood_fence_b_"
+   ],
+   "Models": [
+    "own:tac_split_fence_4"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "village_wall_wood_fence_c_"
+   ],
+   "Models": [
+    "own:tac_split_fence_2"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "village_wall_wood_fencepost_d_"
+   ],
+   "Models": [
+    "own:tac_tarred_fence_post"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "waste_object_gravel_barbedwire_o3_"
+   ],
+   "Models": [
+    "own:tac_wire_bale"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_treestump_o1_2_"
+   ],
+   "Models": [
+    "own:tac_stump_sawn"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_treestump_o1_"
+   ],
+   "Models": [
+    "own:tac_stump_torn"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_deadstump_o1_2_"
+   ],
+   "Models": [
+    "own:tac_waste_stump"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_deadstump_o1_"
+   ],
+   "Models": [
+    "own:tac_waste_stump_black"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "robot_object_wood_treestump_f_"
+   ],
+   "Models": [
+    "own:tac_burnt_stump_torn"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_skullstick_o2_1_"
+   ],
+   "Models": [
+    "own:tac_skull_stake_tall"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_skullstick_o2_2_"
+   ],
+   "Models": [
+    "own:tac_skull_stake"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_skullstick_o2_"
+   ],
+   "Models": [
+    "own:tac_skull_stake_turned"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_totem_o4_"
+   ],
+   "Models": [
+    "own:tac_totem_lamp"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_totem_o5_"
+   ],
+   "Models": [
+    "own:tac_totem_hides"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_totem_o6_"
+   ],
+   "Models": [
+    "own:tac_totem_skull"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_totem_o7_"
+   ],
+   "Models": [
+    "own:tac_totem_bones_crossed"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "wood_totem_o8_"
+   ],
+   "Models": [
+    "own:tac_totem_moss"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_well_"
+   ],
+   "Models": [
+    "own:tac_village_well"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_well_o4_"
+   ],
+   "Models": [
+    "own:tac_boarded_well"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_headstone_o1_1_"
+   ],
+   "Models": [
+    "own:tac_grave_ring_cross"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_headstone_o1_2_"
+   ],
+   "Models": [
+    "own:tac_grave_slab_lamp"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_headstone_o1_3_"
+   ],
+   "Models": [
+    "own:tac_grave_slab_low"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_headstone_o1_5_"
+   ],
+   "Models": [
+    "own:tac_grave_cross_based"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_headstone_o1_6_"
+   ],
+   "Models": [
+    "own:tac_grave_cross_stepped"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_headstone_o1_7_"
+   ],
+   "Models": [
+    "own:tac_grave_slab"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_headstone_o1_"
+   ],
+   "Models": [
+    "own:tac_grave_cross"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_headstone_o5_9_"
+   ],
+   "Models": [
+    "own:tac_grave_obelisk"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_headstone_o5_10_"
+   ],
+   "Models": [
+    "own:tac_grave_urn"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "metal_largesign_o2_"
+   ],
+   "Models": [
+    "own:tac_street_board"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "metal_largesign_o6_"
+   ],
+   "Models": [
+    "own:tac_street_arrow"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "metal_airwaterpump"
+   ],
+   "Models": [
+    "own:tac_air_pump"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "metal_firehydrant"
+   ],
+   "Models": [
+    "own:tac_fire_plug"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "metal_desklamp"
+   ],
+   "Models": [
+    "own:tac_jointed_lamp"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_conftable"
+   ],
+   "Models": [
+    "own:tac_war_table"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "mortar and"
+   ],
+   "Models": [
+    "own:tac_grinding_bowl"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "portagenerator"
+   ],
+   "Models": [
+    "own:tac_small_generator_lit"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_seatbench"
+   ],
+   "Models": [
+    "own:tac_bunker_bench"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "bos_object_metal_sink"
+   ],
+   "Models": [
+    "own:tac_kitchen_sink"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_largeolddesk"
+   ],
+   "Models": [
+    "own:tac_old_desk"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "stone_smallrubble"
+   ],
+   "Models": [
+    "own:tac_rubble_bits_a",
+    "own:tac_rubble_bits_b",
+    "own:tac_rubble_bits_c",
+    "own:tac_rubble_bits_d",
+    "own:tac_rubble_bits_e",
+    "own:tac_rubble_bits_f"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_rug_o1_"
+   ],
+   "Models": [
+    "own:tac_rug_blossom"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_rug_o2_"
+   ],
+   "Models": [
+    "own:tac_rug_beasts"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_rug_o3_"
+   ],
+   "Models": [
+    "own:tac_rug_bands"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_rug_o4_"
+   ],
+   "Models": [
+    "own:tac_rug_curl"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_rug_o6_"
+   ],
+   "Models": [
+    "own:tac_rug_striped"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
+    "object_wood_rug_o7_"
+   ],
+   "Models": [
+    "own:tac_rug_striped_torn"
+   ],
+   "ByFoot": true
+  },
+  {
+   "Tiles": [
     "traincargo_o2_1_"
    ],
    "Models": [
@@ -3877,17 +5520,6 @@
   },
   {
    "Tiles": [
-    "snowtree"
-   ],
-   "Models": [
-    "own:tac_snow_tree_1",
-    "own:tac_snow_tree_4"
-   ],
-   "Loose": true,
-   "Plant": true
-  },
-   {
-   "Tiles": [
     "object_metal_trafficlight_"
    ],
    "Models": [
@@ -4205,25 +5837,6 @@
     "own:tac_violin"
    ],
    "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "44gallondrumdam"
-   ],
-   "Models": [
-    "own:tac_oil_drum_pale"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
-    "44gallondrum_"
-   ],
-   "Models": [
-    "own:tac_oil_drum_rusty",
-    "own:tac_oil_drum_ochre"
-   ],
-   "Fit": "Height"
   },
   {
    "Tiles": [
@@ -4774,24 +6387,6 @@
   },
   {
    "Tiles": [
-    "city_object_metal_firehydrant_"
-   ],
-   "Models": [
-    "own:hydrant"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
-    "raider_object_stone_well_o4_"
-   ],
-   "Models": [
-    "own:covered_well"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
     "wall_gravel_sandbags_a_[12]_"
    ],
    "Models": [
@@ -5190,16 +6785,6 @@
   },
   {
    "Tiles": [
-    "city_object_wood_willowtree"
-   ],
-   "Models": [
-    "own:tac_weeping_tree"
-   ],
-   "Loose": true,
-   "Plant": true
-  },
-  {
-   "Tiles": [
     "object_wood_largeshrub"
    ],
    "Models": [
@@ -5563,19 +7148,6 @@
   },
   {
    "Tiles": [
-    "snowtree|wood_willowtree|wood_fattree"
-   ],
-   "Models": [
-    "meshes/landscape/trees/treedead01.nif",
-    "meshes/landscape/trees/treedead02.nif",
-    "meshes/landscape/trees/treedead03.nif"
-   ],
-   "Fit": "Height",
-   "Loose": true,
-   "Plant": true
-  },
-  {
-   "Tiles": [
     "wood_thinshrub|object_wood_plant"
    ],
    "Models": [
@@ -5584,25 +7156,6 @@
    ],
    "Loose": true,
    "Plant": true
-  },
-  {
-   "Tiles": [
-    "sandbagwire|gravel_sandbagwall"
-   ],
-   "Models": [
-    "meshes/clutter/sandbag/sandbag_straight01.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "wood_stackedboxes"
-   ],
-   "Models": [
-    "own:crates_stacked",
-    "own:crates_tumbled"
-   ],
-   "Fit": "Box"
   },
   {
    "Tiles": [
@@ -5624,48 +7177,12 @@
   },
   {
    "Tiles": [
-    "object_wood_(?:bar|counter)_|registerdesk"
-   ],
-   "Models": [
-    "own:counter_wood"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "whitegoods"
-   ],
-   "Models": [
-    "own:fridge_husk"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
     "freezerclosed"
    ],
    "Models": [
-    "own:cooler_box"
+    "own:tac_freezer"
    ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "gravel_barbedwire|object_wood_barbedwire"
-   ],
-   "Models": [
-    "own:wire_loops"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "object_metal_desk_"
-   ],
-   "Models": [
-    "own:desk_console"
-   ],
-   "Fit": "Box"
+   "ByFoot": true
   },
   {
    "Tiles": [
@@ -5804,218 +7321,10 @@
   },
   {
    "Tiles": [
-    "object_wood_shelf|shelfwoodbrick|object_wood_cupboard"
-   ],
-   "Models": [
-    "own:bookshelf",
-    "own:dish_shelf"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "bedsidetable"
-   ],
-   "Models": [
-    "own:dresser"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "sportsbench"
-   ],
-   "Models": [
-    "own:low_bench"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
     "smalloldtable|object_wood_table"
    ],
    "Models": [
     "own:tac_table_work"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "bos_object_metal_conftable"
-   ],
-   "Models": [
-    "own:table_war"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "bathtub"
-   ],
-   "Models": [
-    "own:clawfoot_tub"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "headstone"
-   ],
-   "Models": [
-    "own:gravestone_round"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "object_stone_tomb"
-   ],
-   "Models": [
-    "own:gravestone_step"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "shallowgrave"
-   ],
-   "Models": [
-    "own:gravemound"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "bonepile"
-   ],
-   "Models": [
-    "own:bones_scattered"
-   ],
-   "Loose": true
-  },
-  {
-   "Tiles": [
-    "wood_basket"
-   ],
-   "Models": [
-    "own:wicker_box"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "mortar and"
-   ],
-   "Models": [
-    "own:clay_mortar"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
-    "wood_totem"
-   ],
-   "Models": [
-    "own:totem_bones"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "elecbox"
-   ],
-   "Models": [
-    "own:switch_box"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "portagenerator"
-   ],
-   "Models": [
-    "own:generator_block"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "metal_largesign"
-   ],
-   "Models": [
-    "own:waysign"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
-    "bos_object_metal_seatbench"
-   ],
-   "Models": [
-    "own:bench_seat"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "bos_object_metal_seat_|metal_chairlarge"
-   ],
-   "Models": [
-    "own:swivel_chair"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
-    "bos_object_metal_sink"
-   ],
-   "Models": [
-    "own:counter_sink"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "bos_object_metal_monitor|robot_object_metal_monitor"
-   ],
-   "Models": [
-    "own:wall_screen"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "bos_object_metal_ledboard"
-   ],
-   "Models": [
-    "own:screen_stack"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "airwaterpump"
-   ],
-   "Models": [
-    "own:gas_pump"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "desklamp"
-   ],
-   "Models": [
-    "own:lamp_tilt"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
-    "metal_computer_|control bank|control pedestal"
-   ],
-   "Models": [
-    "own:console_speakers"
    ],
    "Fit": "Box"
   },
@@ -6144,87 +7453,6 @@
   },
   {
    "Tiles": [
-    "flame normal|stone_fire_"
-   ],
-   "Models": [
-    "meshes/clutter/camps/campfire01.nif"
-   ],
-   "Loose": true
-  },
-  {
-   "Tiles": [
-    "wirefence"
-   ],
-   "Models": [
-    "meshes/clutter/clfence/clfence01.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "village_object_wood_tree_o.*",
-    "deadtree/"
-   ],
-   "Models": [
-    "meshes/landscape/trees/nvhoneymesquitewithered.nif",
-    "meshes/landscape/trees/treedead01.nif",
-    "meshes/landscape/trees/treedead02.nif",
-    "meshes/landscape/trees/treedead03.nif",
-    "meshes/landscape/trees/nvsassafrasdead01.nif"
-   ],
-   "Fit": "Height",
-   "Loose": true,
-   "Plant": true
-  },
-  {
-   "Tiles": [
-    "city_object_wood_tree"
-   ],
-   "Models": [
-    "meshes/landscape/trees/treedead01.nif",
-    "meshes/landscape/trees/treedead02.nif",
-    "meshes/landscape/trees/treedead04.nif"
-   ],
-   "Fit": "Height",
-   "Loose": true,
-   "Plant": true
-  },
-  {
-   "Tiles": [
-    "wood_treestump|wood_deadstump"
-   ],
-   "Models": [
-    "own:drift_stump"
-   ],
-   "Fit": "Height",
-   "Loose": true
-  },
-  {
-   "Tiles": [
-    "wood_smallbush|wood_desertflowers|object_wood_flowers"
-   ],
-   "Models": [
-    "meshes/landscape/plants/nvsagebrush.nif",
-    "own:twig_a",
-    "own:twig_b"
-   ],
-   "Loose": true,
-   "Plant": true,
-   "Scale": 0.8
-  },
-  {
-   "Tiles": [
-    "wood_largeshrub|wood_shrub|wood_deadshrub"
-   ],
-   "Models": [
-    "trees/wastelandshrub01#WastelandShrub01Foliage.dds#171677.spt",
-    "trees/wastelandshrub01#WastelandShrub01Foliage.dds#4711.spt"
-   ],
-   "Loose": true,
-   "Plant": true
-  },
-  {
-   "Tiles": [
     "object_gravel_grass|object_wood_grass"
    ],
    "Models": [
@@ -6248,206 +7476,11 @@
   },
   {
    "Tiles": [
-    "object_stone_boulders"
-   ],
-   "Models": [
-    "own:boulders_1",
-    "own:boulders_2",
-    "own:boulders_3",
-    "own:boulders_4"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
     "object_stone_rocks"
    ],
    "Models": [
     "own:boulders_5",
     "own:boulders_6"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "stone_smallrubble"
-   ],
-   "Models": [
-    "own:blocks_crumbling"
-   ],
-   "Fit": "Box",
-   "Loose": false
-  },
-  {
-   "Tiles": [
-    "barrelside"
-   ],
-   "Models": [
-    "own:drum_open"
-   ],
-   "Fit": "None"
-  },
-  {
-   "Tiles": [
-    "object_wood_crate|bos_object_metal_crate"
-   ],
-   "Models": [
-    "own:crate_small"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "cardbox"
-   ],
-   "Models": [
-    "own:cardboard_box",
-    "own:cardboard_open"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "object_stone_pot"
-   ],
-   "Models": [
-    "own:clay_pot",
-    "own:clay_vase"
-   ],
-   "Fit": "Height",
-   "Loose": true
-  },
-  {
-   "Tiles": [
-    "skullstick"
-   ],
-   "Models": [
-    "own:stake_skull"
-   ],
-   "Fit": "Height",
-   "Loose": true
-  },
-  {
-   "Tiles": [
-    "gravel_sandbags|wall_gravel_sandbag"
-   ],
-   "Models": [
-    "meshes/clutter/sandbag/sandbag_straight01.nif"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "wall_metal_barbedwire|object_metal_barbedwire"
-   ],
-   "Models": [
-    "own:wire_loops"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "wall_wood_fence_|wood_fence_o"
-   ],
-   "Models": [
-    "own:rail_fence"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "wood_fencepost"
-   ],
-   "Models": [
-    "own:post_snapped"
-   ],
-   "Fit": "Height"
-  },
-  {
-   "Tiles": [
-    "swivelchair"
-   ],
-   "Models": [
-    "own:swivel_chair"
-   ]
-  },
-  {
-   "Tiles": [
-    "armchair"
-   ],
-   "Models": [
-    "own:armchair_torn"
-   ]
-  },
-  {
-   "Tiles": [
-    "sleeping bag|sleepingmat"
-   ],
-   "Models": [
-    "own:old_mattress"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "campbed|rough bed"
-   ],
-   "Models": [
-    "own:cot"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "bos_object_metal_tapebank"
-   ],
-   "Models": [
-    "own:tube_bank"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "bos_object_metal_compbank"
-   ],
-   "Models": [
-    "own:main_computer"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "bos_object_metal_compterminal"
-   ],
-   "Models": [
-    "own:console_speakers"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "object_wood_largeolddesk"
-   ],
-   "Models": [
-    "own:desk_oak"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "object_wood_bookcase"
-   ],
-   "Models": [
-    "own:bookshelf"
-   ],
-   "Fit": "Box"
-  },
-  {
-   "Tiles": [
-    "object_wood_well"
-   ],
-   "Models": [
-    "own:covered_well"
    ],
    "Fit": "Box"
   }
@@ -6883,13 +7916,6 @@
     "robot_object_metal_halfwall|city_object_stone_pillar|object_metal_bigsilo"
    ],
    "Face": "steel",
-   "Breaks": true
-  },
-  {
-   "Tiles": [
-    "object_wood_rug"
-   ],
-   "Face": "carpet",
    "Breaks": true
   },
   {
