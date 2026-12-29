@@ -1,4 +1,5 @@
 """Synthetic ray and private-wire checks. No game, desktop input or simulator."""
+import json
 import math
 from pathlib import Path
 import sys
@@ -63,9 +64,10 @@ class Input(unittest.TestCase):
                             any_menu='0', x='0', y='-1752', z='16')
         self.crosshair = 'form 0A000C5A kind 58'
         self.binding, self.result = '42', '1'
-        self.orders, self.commands = [], []
+        self.orders, self.commands, self.buttons = [], [], []
         self.misses = 0
         self.failed = None
+        self.sample = '3'
 
     def alive(self):
         return True
@@ -80,22 +82,42 @@ class Input(unittest.TestCase):
                 self.misses -= 1
                 return 'no form'
             return self.crosshair
-        if 'GetControl 5' in command:
+        if 'GetCrosshairRef != rPlate' in command:
             for check in ('GetCrosshairRef != rPlate', 'rPlate.GetBaseForm', '_FCLIssued',
                           'player.GetItemCount rCard != 1', '_FCLTray', '_FCTripPhase'):
                 self.assertIn(check, command)
-            return self.binding
+            return self.binding if 'GetControl 5' in command else '1'
+        if 'IsKeyPressed' in command:
+            self.assertEqual(self.orders[-1], ('keys', self.binding))
+            self.assertIn('IsControlPressed 5', command)
+            return self.sample
         if '_FCTripTo' in command:
+            self.assertIn('"_FCTripPhase" == 1', command)
+            self.assertIn('"*FCTripPage" == 1 && MenuMode 1001', command)
             return self.result
+        if command == 'GetNumericGameSetting "iActivatePickLength"':
+            return '700'
         if 'player.SetAngle' in command or command == 'IsPC1stPerson':
             return '1'
         self.fail(command)
 
     def order(self, name, key, timeout):
         self.orders.append((name, key))
-        if key == self.failed:
+        if len(self.orders) == self.failed:
             raise RuntimeError('Lost acknowledgement')
-        return 'keys audio'
+        return 'keys sound'
+
+    def headset(self, command):
+        self.buttons.append(command)
+        return True
+
+    def simulator(self, **changes):
+        state = dict(pid=21, sessionRunning=True, actionsAttached=True, controls={'a': False})
+        state.update(changes)
+        path = self.WIRE / 'xr/state.json'
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(state))
+        return path.parent
 
     def test_flat_framing_with_correction_does_not_select_by_default(self):
         self.misses = 2
@@ -104,14 +126,16 @@ class Input(unittest.TestCase):
         self.assertAlmostEqual(pitch, 10.84048 - .6, places=4)
         self.assertEqual(self.orders, [])
         self.assertTrue(m.press(self.profile, m.MOJAVE))
-        self.assertEqual(self.orders, [('keys', '42'), ('keys', '')])
+        self.assertEqual(self.orders, [('keys', '')])
         self.assertIn('"000C5A"', self.commands[-2])
         self.assertIn('"0009A0"', self.commands[-2])
+        self.assertIn('if (GetControl 5) != 42', self.commands[-2])
+        self.assertEqual(sum(cmd.count('TapControl 5') for cmd in self.commands), 1)
 
     def test_capital_uses_binding_and_verifies_real_job(self):
         self.crosshair, self.result = 'form 0A000C5B kind 58', '2'
         m.focus(self.profile, m.CAPITAL, press=True)
-        self.assertEqual(self.orders, [('keys', '42'), ('keys', '')])
+        self.assertEqual(self.orders, [('keys', '')])
         self.assertIn('"000C5B"', self.commands[-2])
         self.assertIn('"0009A1"', self.commands[-2])
         self.assertIn('TaleOfTwoWastelands.esm', self.commands[-2])
@@ -151,12 +175,79 @@ class Input(unittest.TestCase):
         self.assertEqual(self.orders, [])
 
     def test_release_even_on_timeout_and_never_retry_wrong_job(self):
-        for failed, result in [('42', '1'), ('', '1'), (None, '0'), (None, '2')]:
+        for failed, result in [(2, '1'), (3, '1'), (None, '0'), (None, '2'), (None, '-1')]:
             self.orders.clear()
             self.failed, self.result = failed, result
             with self.assertRaises(RuntimeError):
-                m.press(self.profile, m.MOJAVE)
-            self.assertEqual(self.orders, [('keys', '42'), ('keys', '')])
+                m.press(self.profile, m.MOJAVE, method='keys')
+            self.assertEqual(self.orders, [('keys', ''), ('keys', '42'), ('keys', '')])
+
+    def test_keyboard_observation_alone_never_claims_selection(self):
+        self.result = '0'
+        self.sample = '1'
+        with self.assertRaisesRegex(RuntimeError, 'key 42 down=1 Use=0 menu=0'):
+            m.press(self.profile, m.MOJAVE, method='keys')
+        self.assertEqual(self.orders, [('keys', ''), ('keys', '42'), ('keys', '')])
+        self.assertEqual(sum('IsKeyPressed 42' in cmd for cmd in self.commands), 1)
+        self.assertEqual(self.buttons, [])
+        self.assertFalse(any('TapControl' in cmd for cmd in self.commands))
+
+    def test_neutral_tick_then_lost_target_or_adapter_aborts(self):
+        self.failed = 1
+        with self.assertRaises(RuntimeError):
+            m.press(self.profile, m.MOJAVE)
+        self.assertEqual(self.orders, [('keys', '')])
+
+        def lost(*args):
+            self.crosshair = 'no form'
+            return 'keys sound'
+
+        with patch.object(self, 'order', lost), self.assertRaises(RuntimeError):
+            m.press(self.profile, m.MOJAVE)
+        self.assertFalse(any('TapControl' in cmd for cmd in self.commands))
+
+    def test_unsupported_transport_cannot_count_as_keyboard_acknowledgement(self):
+        with patch.object(self, 'order', return_value='unknown kind: keys'), self.assertRaises(RuntimeError):
+            m.press(self.profile, m.MOJAVE)
+        self.assertFalse(any('TapControl' in cmd for cmd in self.commands))
+
+    def test_failed_tap_never_falls_back_to_another_input(self):
+        self.result = '0'
+        with self.assertRaisesRegex(RuntimeError, 'TapControl 5'):
+            m.press(self.profile, m.MOJAVE)
+        self.assertEqual(self.orders, [('keys', '')])
+        self.assertEqual(sum(cmd.count('TapControl 5') for cmd in self.commands), 1)
+        self.assertEqual(self.buttons, [])
+
+    def test_simulator_must_be_live_local_idle_and_have_actions(self):
+        for bad in ({'pid': 22}, {'sessionRunning': False}, {'actionsAttached': False},
+                    {'controls': {'a': True}}, {'controls': {}}, {'controls': None}):
+            self.simulator(**bad)
+            with self.assertRaises(RuntimeError):
+                m.press(self.profile, m.MOJAVE, method='xr')
+        folder = self.simulator()
+        (folder / 'state.json').write_text('{')
+        with self.assertRaises(RuntimeError):
+            m.press(self.profile, m.MOJAVE, method='xr')
+        self.simulator()
+        (folder / 'command.txt').write_text('busy')
+        with self.assertRaises(RuntimeError):
+            m.press(self.profile, m.MOJAVE, method='xr')
+        self.assertEqual((folder / 'command.txt').read_text(), 'busy')
+        self.assertEqual(self.orders, [])
+        self.assertEqual(self.buttons, [])
+
+    def test_simulator_no_keyboard_required_and_no_double_press(self):
+        self.simulator()
+        self.binding = '255'
+        self.assertTrue(m.confirm(self.profile, m.MOJAVE, xr=True))
+        self.assertEqual(self.buttons, [])
+        self.assertTrue(m.press(self.profile, m.MOJAVE, method='xr'))
+        self.assertEqual(self.buttons, ['btn a press 150'])
+        self.assertEqual(self.orders, [])
+        self.assertFalse(any('TapControl' in cmd for cmd in self.commands))
+        with self.assertRaises(ValueError):
+            m.focus(self.profile, m.MOJAVE, press=True, method='xr')
 
 
 if __name__ == '__main__':
