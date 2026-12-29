@@ -30,6 +30,11 @@ def check_lighting(settings, log):
     log = log.lower()
     require(not re.search(r"(?:ray tracing|dxr).{0,60}\b(?:off|failed|disabled|unavailable|not ready)\b", log),
             "Renderer reported a fallback")
+    # A startup handshake can precede a later loss of the renderer. The
+    # normal eye path alone is insufficient evidence for a showcase.
+    require(not re.search(r"the eyes go the old way|dlss is off for this session|"
+                          r"the helper did not finish its frames|\[rt(?: host)?\].{0,70}(?:fallback|timed out)", log),
+            "Renderer changed or failed after startup")
     ready = re.search(r"\bdxr(?: 1\.[01])?\b.{0,90}\bready\b", log)
     legacy = "the ray tracing helper is ready" in log and re.search(r"ray tracing: [1-9]\d* eyes lit", log)
     # In the 1.3.1 worker the host and client report readiness separately.

@@ -19,7 +19,7 @@ constexpr const char* effects[] = {
 
 struct Wave {
     std::vector<unsigned char> file;
-    unsigned channels = 0, offset = 0, size = 0;
+    unsigned channels = 0, offset = 0, size = 0, sampleRate = rate;
 
     unsigned frames() const { return channels ? size / (2 * channels) : 0; }
     unsigned word(unsigned pos) const { return file[pos] | (unsigned(file[pos + 1]) << 8); }

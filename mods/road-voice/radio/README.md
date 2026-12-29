@@ -7,9 +7,9 @@ one channel leaves the other two playing.
 
 | Player AuxVar | Meaning |
 | --- | --- |
-| `*FCWrenSay` | Write an integer cue from 1 to 21 once. The radio reads and clears it. |
+| `*FCWrenSay` | Write an integer cue from 1 to 21 or 101 to 119 once. The radio reads and clears it. |
 | `*FCWrenVoice` | Read the active cue. Zero means idle or complete. Negative values indicate failure. |
-| `*FCDeskFX` | Write an effect number from 1 to 6 once. The radio reads and clears it. |
+| `*FCDeskFX` | Write an effect number from 1 to 7 once. The radio reads and clears it. |
 | `*FCRoadLoop` | Set to 1 for the engine. Set to 0 to stop it. A missing engine file requires a new 0 to 1 transition. |
 | `*FCRoadPitch` | Positive frequency ratio clamped to 0.75 through 1.4. Unset or zero gives 1. |
 
@@ -17,14 +17,15 @@ Wait for `*FCWrenSay` to clear before interpreting `*FCWrenVoice`. A queued
 request can still have an idle status. Failures are -1 for invalid cue number,
 -2 for missing or malformed data, -3 for an unavailable playback device or
 source, -4 for failed configuration or submission, and -5 for incomplete or
-overdue playback. Keep story progress possible if this optional plugin is absent.
+overdue playback. Values -10 through -16 mean a missing or unsupported
+source recording or decoder. Keep story progress possible when this plugin is absent.
 
 Stage the following loose files in `Sound/fx/FCDispatch/` inside an isolated
 mod. The reader accepts RIFF PCM16 at 44,100 Hz, mono only except for the engine
 loop, which may also be stereo. The maximum file size is 32 MiB. Script values
 select fixed names and cannot supply a path.
 
-| Number | Wren WAV stems in order |
+| Number | Voice WAV stems in order |
 | --- | --- |
 | 1–3 | WrenDispatch, WrenPocket, WrenLate |
 | 4–8 | WrenDesk, WrenLens, WrenDials, WrenLever, WrenMap |
@@ -32,10 +33,32 @@ select fixed names and cannot supply a path.
 | 14–18 | WrenCapital, WrenBridge, WrenCold, WrenMercy, WrenReturn |
 | 19–21 | WrenGhoul, WrenMutant, WrenRobot |
 
-Effects 1–6 use DeskSwitch, DeskShutter, DeskPrint, DeskTake, RoadHorn and
-RoadImpact in that order. The loop uses RoadEngine at quarter gain. The radio
+The second range selects a fixed set of whole responses in `lines.hpp`.
+The plugin reads the active game's own uncompressed v104 Voices1 archive
+on demand, decodes in memory with the game's loaded Vorbis reader and
+releases the samples when playback stops. It cannot accept user paths or
+extract files. The marker is a local INFO number and response number.
+The game handles ordinary dialogue itself. The radio only plays audio.
+It cannot execute an INFO script, select a different response or trigger
+lip movement. Keep the speaker off camera during these lines and use the
+native actor for in-person dialogue. Missing archives or an unsupported
+audio layout leave the paper and normal buttons available.
+
+Effects 1–7 use DeskSwitch, DeskShutter, DeskPrint, DeskTake, RoadHorn,
+RoadImpact and RoadTow in that order. The loop uses RoadEngine at quarter gain. The radio
 queries the game's master and voice or effect INI volumes when a source starts.
 It never changes mixer settings. Loading a game or leaving play stops all voices.
+
+## Auditions
+
+Use the project's existing offline voice environment. Run `booth.py <studio>`
+for original speakers, then `booth.py <studio> --take N --model Vox` for
+takes 2, 3 and 4. The director can select specific lines with `--names`.
+The first take is a retired warm-up. Use `selects.py` for the 21 auditioned
+reads. It verifies the dry take, script, level, silence and edit locations
+before staging the current selection under `tmp/road-voice/dispatch`.
+A changed read needs another listen before moving any timing marks.
+Keep the original Wren design separate from all game recordings.
 
 ## Build
 

@@ -46,7 +46,9 @@ class CaptureChecks(unittest.TestCase):
         worker = "[rt] the ray tracing helper is ready: ready: DXR 1.1, DLSS Ray Reconstruction"
         check_lighting(settings, host + "\n" + worker)
         for partial in (host, worker, worker + "\n" + host, host + "\n" + worker.replace("1.1", "1.0"),
-                        host + "\n" + worker + "\n[rt] Ray Tracing OFF"):
+                        host + "\n" + worker + "\n[rt] Ray Tracing OFF",
+                        host + "\n" + worker + "\n[dlss] DLSS is off for this session",
+                        host + "\n" + worker + "\n[rt] helper timed out"):
             with self.assertRaises(ValueError):
                 check_lighting(settings, partial)
         check_lighting(settings, "the ray tracing helper is ready\nray tracing: 240 eyes lit")

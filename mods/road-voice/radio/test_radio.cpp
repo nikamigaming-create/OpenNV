@@ -1,5 +1,6 @@
 // Synthetic tests of the radio's input contract. No audio device is opened.
 #include "cues.hpp"
+#include "lines.hpp"
 #include <array>
 #include <cassert>
 #include <cstddef>
@@ -38,6 +39,44 @@ int main() {
     for (std::size_t cue = 0; cue < effectOrder.size(); ++cue)
         assert(std::string(effects[cue]) == effectOrder[cue]);
     assert(std::string(speech[1]) == "WrenDispatch" && std::string(speech[21]) == "WrenRobot");
+    static_assert(std::size(lines::clinic) == 19);
+    assert(!std::strcmp(lines::clinic[2].name, "Name") && !std::strcmp(lines::clinic[16].name, "History"));
+    Wave folder;
+    constexpr char leaf[] = "test_00104bee_1.ogg";
+    constexpr unsigned nameSize = sizeof(lines::speaker);
+    constexpr unsigned row = 53 + nameSize;
+    constexpr unsigned sample = row + 16 + sizeof(leaf);
+    folder.file.resize(sample + 64);
+    store(folder, 0, 0x00415342, 4);
+    store(folder, 4, 104, 4);
+    store(folder, 8, 36, 4);
+    store(folder, 12, 3, 4);
+    store(folder, 16, 1, 4);
+    store(folder, 20, 1, 4);
+    store(folder, 24, nameSize, 4);
+    store(folder, 28, sizeof(leaf), 4);
+    store(folder, 44, 1, 4);
+    store(folder, 52, nameSize, 1);
+    std::memcpy(folder.file.data()+53, lines::speaker, nameSize);
+    store(folder, row+8, 64, 4);
+    store(folder, row+12, sample, 4);
+    std::memcpy(folder.file.data()+row+16, leaf, sizeof(leaf));
+    lines::Index clips{};
+    auto open = [&](Wave& archive) {
+        lines::Memory data{archive.file.data(), unsigned(archive.file.size()), 0};
+        return lines::lookup(data, clips);
+    };
+    assert(open(folder) && clips[0].offset == sample && clips[0].bytes == 64 && !clips[1].bytes);
+    for (unsigned j : {0u, 4u, 8u, 12u, 16u, 20u, 28u, 44u, 52u, row+8, row+12, sample-1}) {
+        auto bad = folder;
+        bad.file[j] ^= 255;
+        assert(!open(bad));
+    }
+    for (unsigned j = 0; j < unsigned(folder.file.size()); j++) {
+        auto bad = folder;
+        bad.file.resize(j);
+        assert(!open(bad));
+    }
     auto mono = testWave(1), stereo = testWave(2);
     assert(mono.parse(false) && mono.frames() == 256 && mono.offset == 44);
     assert(!stereo.parse(false) && stereo.parse(true) && stereo.frames() == 256);
