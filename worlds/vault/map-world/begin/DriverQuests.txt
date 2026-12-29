@@ -1,0 +1,219 @@
+; Call rDriverQuests iAction rTarget
+; 10 bag packs the first trip. 1 bag on arrival. 2 bag while putting away
+; a carried license in inspection mode. 3 0 checks only that trip's report.
+; 4 bag at access. 5 truck after transfer, including Take All. 6 truck at
+; discovery. 7 home after repair or 8 home at handoff. 9 home on driven return.
+; 0 0 restores the current map targets on load. Successful events return the
+; resulting stage. Assembly and restore return 1. Ignored events return 0.
+int iAction
+ref rTarget
+ref rBag
+ref rCard
+ref rKey
+ref rReport
+ref rIdentity
+ref rTruck
+ref rGoal
+int iTo
+int iDraw
+int iFamily
+int iChoice
+int iReport
+int iStage
+int iNext
+begin function {iAction rTarget}
+    SetFunctionValue 0
+    let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+    let rKey := GetFormFromMod "OpenNV.esp" "001902"
+    let rReport := player.AuxVarGetRef "_FCDReport"
+    if IsFormValid rBag == 0 || IsFormValid rKey == 0
+        return
+    endif
+
+    if iAction == 10
+        if eval rTarget != rBag || (player.AuxVarGetFlt "_FCLIssued") == 0
+            return
+        endif
+        ; Once packed, neither an empty bag nor a later trip can restock it.
+        if player.AuxVarGetFlt "_FCDPacked"
+            SetFunctionValue 1
+            return
+        endif
+        if IsFormValid rReport == 0
+            let iTo := player.AuxVarGetFlt "_FCTripTo"
+            let iDraw := player.AuxVarGetFlt "_FCTripDraw"
+            let iFamily := player.AuxVarGetFlt "_FCTripFamily"
+            let iChoice := player.AuxVarGetFlt "_FCTripChoice"
+            if iTo < 1 || iTo > 2 || iDraw < 1 || iDraw > 2
+                return
+            endif
+            if iFamily < 0 || iFamily > 3 || iChoice < 1 || iChoice > 2
+                return
+            endif
+            ; Reports 001904 to 001917. Each route has four human accounts,
+            ; then two each for the toll clerk, the prisoners and the beacon.
+            let iReport := 6404 + (iTo - 1) * 10 + iChoice - 1
+            if iFamily == 0
+                let iReport += (iDraw - 1) * 2
+            else
+                let iReport += 2 + iFamily * 2
+            endif
+            let rReport := BuildRef (GetModIndex "OpenNV.esp") iReport
+            if IsFormValid rReport == 0
+                return
+            endif
+            player.AuxVarSetRef "_FCDReport" rReport
+        endif
+        if rBag.GetItemCount rKey == 0 && player.GetItemCount rKey == 0
+            rBag.AddItem rKey 1 1
+        endif
+        if rBag.GetItemCount rReport == 0 && player.GetHasNote rReport == 0
+            rBag.AddItem rReport 1 1
+        endif
+        if eval (rBag.GetItemCount rKey) + (player.GetItemCount rKey) != 1
+            return
+        endif
+        if eval (rBag.GetItemCount rReport) + (player.GetHasNote rReport) != 1
+            return
+        endif
+        player.AuxVarSetFlt "_FCDPacked" 1
+        SetFunctionValue 1
+        return
+    endif
+
+    if player.AuxVarGetFlt "_FCDPacked" == 0 || IsFormValid rReport == 0
+        return
+    endif
+    let rIdentity := GetFormFromMod "OpenNV.esp" "001900"
+    let rTruck := GetFormFromMod "OpenNV.esp" "001901"
+    if IsFormValid rIdentity == 0 || IsFormValid rTruck == 0
+        return
+    endif
+    if iAction == 0
+        ; JIP changes a target on the live quest record. Reapply it for the
+        ; current save without replaying stages or changing the active quest.
+        let iStage := GetStage rIdentity
+        if iStage == 10 || iStage == 20
+            let rGoal := player.AuxVarGetRef "_FCDClue"
+            if eval IsReference rGoal
+                SetObjectiveNthTarget rIdentity iStage 0 rGoal
+            endif
+        endif
+        let iStage := GetStage rTruck
+        if iStage == 10 || iStage == 20 || iStage == 30 || iStage == 40 || iStage == 45
+            if iStage == 45
+                let iStage := 40
+            endif
+            let rGoal := player.AuxVarGetRef "_FCDGoal"
+            if eval IsReference rGoal
+                SetObjectiveNthTarget rTruck iStage 0 rGoal
+            endif
+        endif
+        SetFunctionValue 1
+        return
+    endif
+
+    if iAction >= 1 && iAction <= 3
+        if GetQuestCompleted rIdentity
+            return
+        endif
+        let iStage := GetStage rIdentity
+        if iAction == 3
+            if iStage != 20 || player.GetHasNote rReport == 0
+                return
+            endif
+            if GetObjectiveCompleted rIdentity 20 == 0
+                SetObjectiveCompleted rIdentity 20 1
+                SetObjectiveDisplayed rIdentity 21 1
+            endif
+            if GetNoteRead rReport
+                SetObjectiveCompleted rIdentity 21 1
+                SetStage rIdentity 30
+                SetFunctionValue 30
+            endif
+            return
+        endif
+        if eval !(IsReference rTarget) || (player.AuxVarGetFlt "_FCLIssued") == 0
+            return
+        endif
+        if iAction == 1 && iStage == 0 && player.AuxVarGetFlt "_FCLTray" == 0
+            StartQuest rIdentity
+            let iNext := 10
+        elseif iAction == 2 && iStage == 10
+            let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+            if player.AuxVarGetFlt "*FCLMode" != 4 || player.GetItemCount rCard != 1
+                return
+            endif
+            SetObjectiveCompleted rIdentity 10 1
+            let iNext := 20
+        else
+            return
+        endif
+        player.AuxVarSetRef "_FCDClue" rTarget
+        SetObjectiveNthTarget rIdentity iNext 0 rTarget
+        SetStage rIdentity iNext
+        SetObjectiveDisplayed rIdentity iNext 1
+        SetFunctionValue iNext
+        return
+    endif
+
+    if iAction < 4 || iAction > 9 || GetQuestCompleted rTruck
+        return
+    endif
+    if eval !(IsReference rTarget)
+        return
+    endif
+    let iStage := GetStage rTruck
+    if iAction == 4
+        if eval iStage != 0 || rTarget != rBag || (rBag.GetItemCount rKey) != 1
+            return
+        endif
+    elseif eval rTarget == rBag || (player.GetItemCount rKey) != 1 || (rBag.GetItemCount rKey) != 0
+        return
+    endif
+    ; A transfer can be the first event observed after an entire menu.
+    if iStage == 0 && (iAction == 4 || iAction == 5)
+        StartQuest rTruck
+        player.AuxVarSetRef "_FCDGoal" rBag
+        SetObjectiveNthTarget rTruck 10 0 rBag
+        SetStage rTruck 10
+        SetObjectiveDisplayed rTruck 10 1
+        let iStage := 10
+        if iAction == 4
+            SetFunctionValue 10
+            return
+        endif
+    endif
+    let rGoal := player.AuxVarGetRef "_FCDGoal"
+    if iAction == 5 && iStage == 10
+        let iNext := 20
+    elseif iAction == 6 && iStage == 20
+        if eval rTarget != rGoal
+            return
+        endif
+        let iNext := 30
+    elseif iAction == 7 && iStage == 30
+        let iNext := 40
+    elseif iAction == 8 && iStage == 30
+        let iNext := 45
+    elseif iAction == 9 && (iStage == 40 || iStage == 45)
+        if eval rTarget != rGoal
+            return
+        endif
+        SetObjectiveCompleted rTruck 40 1
+        SetStage rTruck 50
+        SetFunctionValue 50
+        return
+    else
+        return
+    endif
+    SetObjectiveCompleted rTruck iStage 1
+    player.AuxVarSetRef "_FCDGoal" rTarget
+    SetStage rTruck iNext
+    SetFunctionValue iNext
+    if iNext == 45
+        let iNext := 40
+    endif
+    SetObjectiveNthTarget rTruck iNext 0 rTarget
+    SetObjectiveDisplayed rTruck iNext 1
+end
