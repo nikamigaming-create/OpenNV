@@ -18,6 +18,8 @@ internal sealed class TacticsGround
     private const int Inside = 1;
     // Land goes on beneath its roofs and hills and fills its whole space. The rooms of a bunker leave most of it empty.
     private const float ShareOfLand = .75f;
+    // The halls of the robots fill theirs too, but no land lies under metal from end to end.
+    private const float ShareOfMetal = .9f;
 
     private readonly TacticsMap _map;
     private readonly Dictionary<(int X, int Z), List<TacticsPlacement>> _floors = [];
@@ -38,7 +40,8 @@ internal sealed class TacticsGround
             }
         }
         var space = (map.To.X - map.From.X) / Cell * ((map.To.Z - map.From.Z) / Cell);
-        UnderSky = _floors.Count > space * ShareOfLand;
+        var metal = _floors.Values.Count(floors => floors.TrueForAll(floor => map.Shapes[floor.Tile].Matter == TacticsMatter.Metal));
+        UnderSky = _floors.Count > space * ShareOfLand && metal < _floors.Count * ShareOfMetal;
     }
 
     // Estimate the outdoor datum from the most common exposed base level.

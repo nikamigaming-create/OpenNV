@@ -346,7 +346,6 @@ internal sealed partial class ReactiveReferenceBot
             if (_phase == "awaiting-interaction")
             {
                 _input(default, false);
-                Log?.Invoke($"OPENNV_DEBUG_AWAITING ref={_reference} waiting={_waiting:F2} statePR={state.ProgressRevision} beforePR={_progressRevisionBefore} stateIS={state.InteractionState} beforeIS={_interactionBefore} speechActive={state.SpeechActive} pending={state.InteractionPending}");
                 if (state.InteractionState != _interactionBefore || state.ProgressRevision != _progressRevisionBefore)
                 {
                     Complete("interaction-observed");

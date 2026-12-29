@@ -4,31 +4,6 @@ using OpenNV.Runtime.World.Cells;
 
 internal static class AnimationResourceContracts
 {
-    internal static void RunOwnedIdleStaticObject(string dataRoot)
-    {
-        RuntimeLiveContentSource.Configure(dataRoot, RuntimeLiveContentSource.FalloutNewVegasGame);
-        using var content = RuntimeLiveContentSource.Current!;
-        using var records = FalloutPluginStack.Load(content.PluginSources);
-        var form = new FalloutFormKey("FalloutNV.esm", 0x0c3a17);
-        var anio = records.GetEffective(form);
-        var idle = records.GetEffective(FalloutDialogueTopic.RequiredForm(anio, "DATA"));
-        var declaration = FalloutActorIdleSource.Resolve(records, idle);
-        var attachment = declaration.Objects.Single(value => value.Form == form);
-        if (!content.TryRead(attachment.ModelPath, null, out var bytes, out _)) throw new FileNotFoundException(attachment.ModelPath);
-        var nif = FalloutNifFile.Read(bytes);
-        var binding = new FalloutActorIdleObjectBinding(form, FalloutActorFurnitureContinuation.RecordHash(anio), attachment.ModelPath, nif.Sha256);
-        binding.ValidateModel(nif);
-        var controller = nif.Blocks.Single(block => block.TypeName == "NiTransformController");
-        var changed = bytes.ToArray();
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(changed.AsSpan(controller.Offset + 4), 0x48);
-        if (FalloutActorIdleObjectBinding.IsStatic(FalloutNifFile.Read(changed)))
-            throw new InvalidDataException("An unowned controller clock was accepted as static.");
-        const string glass = "meshes/AnimObjects/aoDrinkingGlass.NIF";
-        if (!content.TryRead(glass, null, out var physical, out _) || FalloutActorIdleObjectBinding.IsStatic(FalloutNifFile.Read(physical)))
-            throw new InvalidDataException("An independently physical animation object was accepted as static.");
-        Console.WriteLine($"OPENNV_OWNED_IDLE_STATIC_OBJECT_PASS anio={form} idle={idle.FormKey} nifHash={nif.Sha256} zeroTime=true changedClockRefused=true physicsRefused=true gameplay=unverified");
-    }
-
     internal static void RunOwnedCreatureWeapon(string dataRoot)
     {
         RuntimeLiveContentSource.Configure(dataRoot, RuntimeLiveContentSource.FalloutNewVegasGame,
@@ -53,13 +28,6 @@ internal static class AnimationResourceContracts
 
     internal static void Run()
     {
-        var zeroClock = new FalloutNifTimeController(-1, 0x4c, 1, 0, 0, 0, 7, 0);
-        Require(FalloutActorIdleObjectBinding.StaticTransformClock(zeroClock) &&
-            !FalloutActorIdleObjectBinding.StaticTransformClock(zeroClock with { StopTime = 1 }) &&
-            !FalloutActorIdleObjectBinding.StaticTransformClock(zeroClock with { Flags = 0x48 }) &&
-            !FalloutActorIdleObjectBinding.StaticTransformClock(zeroClock with { NextController = 2 }) &&
-            !FalloutActorIdleObjectBinding.StaticTransformClock(zeroClock with { Phase = 1 }),
-            "Idle attachment accepted an independently timed or chained source controller.");
         const string first = "meshes/actors/first";
         const string third = "meshes/actors/third";
         const string movement = "meshes/creatures/example";

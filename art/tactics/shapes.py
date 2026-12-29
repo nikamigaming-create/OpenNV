@@ -14,6 +14,9 @@ from mathutils.bvhtree import BVHTree
 METRES = .25
 SKY_RAYS = 20
 SKY_REACH = 6
+# How far from the corner of a flat face to its middle its light is looked for, and how close something has to be to lie on it.
+WAY_IN = (.1, .2, .3, .4, .5, .6, .7, .8, .9)
+COVER = .7
 
 
 def turned(degrees, axis='Z'):
@@ -27,7 +30,7 @@ class Shape:
         # The spot it stands on, for what reaches far beyond its foot or is one section of something. Otherwise it stands on the middle of its reach.
         self.foot = None
         # The shade of every corner, when it was cut from something larger.
-        self.sky = None
+        self.sky = self.tree = None
 
     # ---- the pieces ----------------------------------------------------------------------------------------------
 
@@ -52,6 +55,38 @@ class Shape:
             across = next((axis for axis in flat if axis != along), flat[-1])
             first = self.add(centre + turn @ corners[c] for c in side)
             self.face(range(first, first + 4), stuff, [(corners[c][along] * METRES + shift, corners[c][across] * METRES + shift) for c in side])
+
+    def block(self, centre, size, stuff, edge=.1, turn=None, worn=None):
+        """A box whose edges are taken off, so that they catch the light. They can be of another stuff, as where paint wears away."""
+        centre, half, turn = Vector(centre), Vector(size) / 2, turn or Matrix.Identity(3)
+        edge = min(edge, *(h * .8 for h in half))
+        signs = [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+        corner = {(sign, axis): Vector(sign[a] * (half[a] - (0 if a == axis else edge)) for a in range(3)) for sign in signs for axis in range(3)}
+        shift = self.chance.random() * 9
+        long = max(range(3), key=lambda axis: half[axis])
+
+        def plate(keys, stuff):
+            corners = [corner[key] for key in keys]
+            out = (corners[1] - corners[0]).cross(corners[2] - corners[0])
+            if out.dot(sum(corners, Vector())) < 0:
+                corners.reverse()
+            flat = max(range(3), key=lambda axis: abs(out[axis]))
+            along = long if long != flat else (flat + 1) % 3
+            across = 3 - flat - along
+            first = self.add(centre + turn @ c for c in corners)
+            self.face(range(first, first + len(corners)), stuff, [(c[along] * METRES + shift, c[across] * METRES + shift) for c in corners])
+
+        for axis in range(3):
+            one, two = (axis + 1) % 3, (axis + 2) % 3
+            for side in (-1, 1):
+                around = [next(sign for sign in signs if (sign[axis], sign[one], sign[two]) == (side, a, b)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                plate([(sign, axis) for sign in around], stuff)
+            for a in (-1, 1):
+                for b in (-1, 1):
+                    low, high = (next(sign for sign in signs if (sign[axis], sign[one], sign[two]) == (side, a, b)) for side in (-1, 1))
+                    plate([(low, one), (high, one), (high, two), (low, two)], worn or stuff)
+        for sign in signs:
+            plate([(sign, axis) for axis in range(3)], worn or stuff)
 
     def rod(self, path, radius, stuff, sides=6, closed=True, squash=1):
         """A pipe, wire, trunk or branch along a line. The radius is one number or one for every point."""
@@ -219,17 +254,34 @@ class Shape:
 
     def open_sky(self):
         """How much of the sky each corner sees. Its shade is painted into the model."""
-        tree = BVHTree.FromPolygons(self.points, [f[0] for f in self.faces])
-        rays = [Vector((math.sqrt(1 - z * z) * math.cos(i * 2.39996), math.sqrt(1 - z * z) * math.sin(i * 2.39996), z)) for i in range(SKY_RAYS) for z in [1 - (i + .5) / SKY_RAYS]]
-        normals = [Vector() for _ in self.points]
+        sees, normals = self.sky_seen(), [Vector() for _ in self.points]
         for corners, *_ in self.faces:
             a, b, c = (self.points[i] for i in corners[:3])
             way = (b - a).cross(c - a)
             for i in corners:
                 normals[i] += way
-        seen = []
-        for point, way in zip(self.points, normals):
-            way = way.normalized() if way.length > 0 else Vector((0, 0, 1))
+        return [sees(point, way.normalized() if way.length > 0 else Vector((0, 0, 1))) for point, way in zip(self.points, normals)]
+
+    def face_sky(self, sees, corners):
+        """The same for the corners of a flat face. Something may stand on a corner, so its light is measured at the first free spot on the way to the middle."""
+        spots = [self.points[i] for i in corners]
+        middle = sum(spots, Vector()) / len(spots)
+        way = sum(((spots[i] - middle).cross(spots[i - len(spots) + 1] - middle) for i in range(len(spots))), Vector())
+        way = way.normalized() if way.length > 0 else Vector((0, 0, 1))
+
+        def light(spot):
+            inward = [spot.lerp(middle, share) for share in WAY_IN]
+            free = next((at for at in inward if self.tree.ray_cast(at + way * .04, way, COVER)[0] is None), inward[-1])
+            return sees(free, way)
+
+        return [light(spot) for spot in spots]
+
+    def sky_seen(self):
+        """Tells how much of the sky a point sees that lies on a surface facing some way."""
+        tree = self.tree = BVHTree.FromPolygons(self.points, [f[0] for f in self.faces])
+        rays = [Vector((math.sqrt(1 - z * z) * math.cos(i * 2.39996), math.sqrt(1 - z * z) * math.sin(i * 2.39996), z)) for i in range(SKY_RAYS) for z in [1 - (i + .5) / SKY_RAYS]]
+
+        def sees(point, way):
             start, free, all_ = point + way * .04, 0, 0
             for ray in rays:
                 weight = ray.dot(way) + .35
@@ -239,8 +291,9 @@ class Shape:
                 hit = tree.ray_cast(start, ray, SKY_REACH)
                 free += weight if hit[0] is None else weight * min(1, hit[3] / SKY_REACH) * .6
             low = .75 + .25 * min(1, max(0, point.z) / .8)
-            seen.append((free / all_ if all_ else .35) * low)
-        return seen
+            return (free / all_ if all_ else .35) * low
+
+        return sees
 
     def save(self, name, folder):
         mesh = bpy.data.meshes.new(name)
@@ -257,13 +310,14 @@ class Shape:
                 surface.inputs['Emission Color'].default_value = (*glow, 1)
                 surface.inputs['Emission Strength'].default_value = 3
             mesh.materials.append(material)
-        uv, sky = mesh.uv_layers.new(name='UVMap').data, self.sky or self.open_sky()
+        uv, sky, sees = mesh.uv_layers.new(name='UVMap').data, self.sky or self.open_sky(), None if self.sky else self.sky_seen()
         shade = mesh.color_attributes.new('Color', 'FLOAT_COLOR', 'CORNER').data
         for polygon, (corners, stuff, at, smooth) in zip(mesh.polygons, self.faces):
             polygon.material_index, polygon.use_smooth = stuffs.index(stuff), smooth
-            for loop, corner, place in zip(polygon.loop_indices, corners, at):
+            light = self.face_sky(sees, corners) if sees and not smooth else [sky[corner] for corner in corners]
+            for loop, place, bright in zip(polygon.loop_indices, at, light):
                 uv[loop].uv = place
-                shade[loop].color = (sky[corner], .25, 0, 1)
+                shade[loop].color = (bright, .25, 0, 1)
         thing = bpy.data.objects.new(name, mesh)
         bpy.context.collection.objects.link(thing)
         for other in bpy.context.selected_objects:
@@ -276,7 +330,7 @@ class Shape:
         return thing
 
 
-GLOWS = {'flame_core': (1, .62, .16), 'flame_edge': (1, .23, .03), 'lamp_lit': (1, .78, .45), 'screen_blue': (.08, .4, .55), 'screen_green': (.06, .3, .12), 'spark': (.55, .6, 1), 'lamp_red': (.8, .03, .02)}
+GLOWS = {'flame_core': (1, .62, .16), 'flame_edge': (1, .23, .03), 'lamp_lit': (1, .78, .45), 'screen_blue': (.08, .4, .55), 'screen_green': (.06, .3, .12), 'screen_grey': (.16, .2, .19), 'screen_teal': (.03, .5, .28), 'spark': (.55, .6, 1), 'lamp_red': (.8, .03, .02)}
 PLAIN = {'black': (.012, .011, .01)}
 _globes = {}
 

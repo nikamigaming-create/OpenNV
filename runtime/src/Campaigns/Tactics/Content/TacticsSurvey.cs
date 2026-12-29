@@ -66,7 +66,7 @@ internal static class TacticsSurvey
         new("mission22", new(770, 1684), 852, 633, 128, true, (0, 100, 181, 150), (149, 151), [new(TacticsSide.North, 226, 128, false), new(TacticsSide.South, 653, 128, false), new(TacticsSide.West, 119, 128, false)]),
         new("mission23", new(1751, 1901), 1573, 683, 128, true, (0, 308, 392, 171), (2328, 17339), [new(TacticsSide.North, 287, 127, true), new(TacticsSide.South, 821, 127, true), new(TacticsSide.West, 360, 127, true)]),
         new("mission24", new(927, 1381), 759, 885, 128, true, (34, 107, 166, 196), (0, 0), [new(TacticsSide.South, 53, 127, false), new(TacticsSide.West, 173, 128, false)]),
-        new("mission25", new(797, 1389), 1048, 907, 128, true, (0, 0, 0, 0), (30, 30), []),
+        new("mission25", new(797, 1389), 1048, 907, 128, false, (0, 0, 0, 0), (30, 30), []),
         new("mission26", new(707, 1385), 883, 1065, 128, true, (0, 0, 0, 0), (0, 0), []),
     ];
 

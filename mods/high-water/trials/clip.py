@@ -169,7 +169,7 @@ SHOTS = {f.__name__: f for f in (driver, outside, gator, mutant, pelican, flamin
 
 def hold(minutes, *names):
     from hold import MODS, PLUGINS
-    with Game({'Morning': SCRATCH / 'morning', **MODS}, PLUGINS, minutes, settings=WATER) as game:
+    with Game(MODS, PLUGINS, minutes, settings=WATER) as game:
         game.enter('HWMiami', 210, -7000, 60, f'player.AuxVarSetFlt "*HWBeat" {TOLD}')
         said('entered', game.state())
         ready(Camera())

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import numpy as np
 
 import swamp
+from company import SKINNERS
 from kit import nights, theirs
 from kit.building import FOLDER, UNIT, Skin
 from kit.models import said, write
@@ -21,7 +22,7 @@ THINGS, REFS, TILES = OWN | 0x2400, OWN | 0x1420, OWN | 0x1500
 CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1600, 0x1620, 0x1640))
 SCATTERED, NEXT = OWN | 0x2000, 0x2600
 LOW, LOGS, LANDMARKS = 400, 700, 740       # rows of SCATTERED: trees come first, then undergrowth, logs, and what stands once
-LYING, SKINNERS = OWN | 0x1900, OWN | 0x1b00
+LYING = OWN | 0x1900
 BEYOND, FARTHER = OWN | 0x1700, OWN | 0x1d20     # trees and cells past the edge of what is walked
 
 GLOWS = {name: Skin(f'{FOLDER}{name}.dds', f'{FOLDER}{name}_n.dds', shine=.6, gloss=40., glow=glow) for name, glow in (('egg', (.66, .85, .14)), ('flame', (1., .62, .25)), ('foxfire', (.17, .30, .11)))}
@@ -33,7 +34,6 @@ class Land:
     world: bytes
     looks: dict
     lights: bytes
-    people: bytes
     listed: tuple
     paths: int
 
@@ -90,7 +90,7 @@ def places(forms, gator, frogs):
         ('Log', forms['Log'], on(-6.5, 6.6), -25, 'REFR', 1.), ('SunkBoat', forms['SunkBoat'], (*swamp.SUNK, -.42), 160, 'REFR', 1.),
         ('Mother', gator, on(3.9, 9.6, .1), 200, 'ACRE', 1.3), ('Gator1', gator, on(-7.6, 12.6, .1), 130, 'ACRE', 1.), ('Gator2', gator, on(-3.4, 3.4, .1), 260, 'ACRE', .85), ('Gator3', gator, on(-15.5, -4.5, .1), 60, 'ACRE', 1.05), ('Gator4', gator, on(13.5, -8.5, .1), 300, 'ACRE', .9),
         ('Frogs', frogs, (0, 0, 2.), 0, 'REFR', 1.), ('CampLight', LANTERN, on(*swamp.CAMP, .6), 0, 'REFR', 1.),
-        *((f'Skinner{n + 1}', SKINNERS + n % 3, at, way, 'ACHR', 1.) for n, (at, way) in enumerate(((on(25.6, -35.6, .1), 40), (on(28.6, -31.6, .1), 220), (on(30., -35., .1), 290), (of_hut(-3.4, -2.6, swamp.DECK + .05), 200)))),
+        *((f'Skinner{n + 1}', SKINNERS + n, at, way, 'ACHR', 1.) for n, (at, way) in enumerate(((on(25.6, -35.6, .1), 40), (on(28.6, -31.6, .1), 220), (on(30., -35., .1), 290), (of_hut(-3.4, -2.6, swamp.DECK + .05), 200)))),
         ('Lost', theirs.DEAD, on(-2.6, 8.2, .3), 120, 'ACHR', 1.)]
 
 
@@ -136,8 +136,8 @@ def build(out, still, animals, frogs):
         cell = tuple(int(v // CELL) for v in spot[:2])
         lying[cell] = lying.get(cell, b'') + placed(SCATTERED + row, base, spot, way, size=size)
     trees = swamp.trees()
-    for n, (kind, tx, ty, way, size) in enumerate(trees): lay(n, forms[f'Cypress{kind}'], (tx, ty, float(swamp.ground(tx, ty)) + .15), way, size)
-    for n, (kind, tx, ty, way, size) in enumerate(swamp.trees_beyond()): lay(BEYOND - SCATTERED + n, forms[f'Cypress{kind}'], (tx, ty, float(swamp.ground(tx, ty)) + .15), way, size)
+    for n, (kind, tx, ty, way, size) in enumerate(trees): lay(n, forms[f'Cypress{kind}'], (tx, ty, swamp.settled(kind, tx, ty, size)), way, size)
+    for n, (kind, tx, ty, way, size) in enumerate(swamp.trees_beyond()): lay(BEYOND - SCATTERED + n, forms[f'Cypress{kind}'], (tx, ty, swamp.settled(kind, tx, ty, size)), way, size)
     wide = 2 * swamp.HALF / swamp.TILES
     for n, ((column, row), low) in enumerate(sorted(swamp.undergrowth().items())):
         middle = (column + .5) * wide - swamp.HALF, (row + .5) * wide - swamp.HALF
@@ -168,4 +168,4 @@ def build(out, still, animals, frogs):
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, size=size) for n, (name, base, at, way, kind, size) in enumerate(places(forms, animals['gator'], frogs)))
     return Land(world(WORLD, PERSISTENT, 'HWGlades', 'The Glades', (CLIMATE, WATER, TONE), (float(steps.min() * 8), SEA_LEVEL), REACH, cells, stays), looks(),
                 nights.lamp(LANTERN, KEY + 'LanternLight', (255, 168, 78), 620, flickers=True, strength=1.4) + nights.lamp(SHINE, KEY + 'EggLight', (170, 215, 40), 380, strength=1.3),
-                b''.join(theirs.person(SKINNERS + n, f'{KEY}Skinner{pick.capitalize()}', 'Gator Skinner', pick) for n, pick in enumerate(theirs.RAIDERS)), listed, len(paths))
+                listed, len(paths))

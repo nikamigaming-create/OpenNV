@@ -285,6 +285,25 @@ internal static class CombatSkillContracts
         }
         Require(skill.Feedback is { Success: false, FailureKind: "bot-policy", AimRecoveries: 3 },
             "Repeated actual misses received unbounded input or victory.");
+
+        // The shot goes wide and kills another of the pack. The one aimed at is still to be fought.
+        state = Observation();
+        skill = Start(state);
+        skill.Tick(state, .016f);
+        var strayed = Discharge(state) with { Targets = state.Targets };
+        var shot = strayed.Firing.Last!;
+        strayed = strayed with
+        {
+            Firing = strayed.Firing with
+            { Last = shot with { Reference = "another", ImmediateImpact = shot.ImmediateImpact! with { Reference = "another", HealthBefore = 2, HealthAfter = -33 } } }
+        };
+        skill.Tick(strayed, .016f);
+        Require(skill.Active && skill.Feedback is null, "The death of another ended the fight with the one aimed at.");
+        strayed = strayed with { Sample = strayed.Sample + 1 };
+        Require(skill.Tick(strayed, .016f).Input.Combat?.Fire == true, "Nobody aimed again after a shot that killed another.");
+        skill.Tick(Discharge(strayed), .016f);
+        Require(skill.Feedback is { Success: true } done && done.Receipts[0] is { HealthBefore: 30, HealthAfter: 30, Contact: false },
+            "The proof of a shot gone wide tells the health of whom it hit instead.");
     }
 
     private static void WeaponReloadsItselfAfterItsLastRound()

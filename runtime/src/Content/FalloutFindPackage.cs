@@ -48,7 +48,7 @@ internal sealed record FalloutFindPackage(FalloutScriptPackage Source, FalloutPa
             else placement = world.Placement(actor);
         }
         else if (Source.LocationType == 3) placement = world.EditorPlacement(actor);
-        else placement = world.PackagePlace(actor, Source.LocationType, Source.LocationDeclaration?.Form) is { } reference ? world.Placement(reference) : world.Placement(actor);
+        else placement = world.PackagePlace(actor, Source.LocationType, Source.LocationDeclaration?.Form) is { } reference ? world.PlacementNow(reference) : world.Placement(actor);
         placement.Validate();
         if (records.GetEffective(placement.Cell).Signature != "CELL")
             throw new InvalidDataException("Find location has no source CELL.");

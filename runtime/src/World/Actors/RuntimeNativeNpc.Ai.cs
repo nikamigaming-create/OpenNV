@@ -385,7 +385,8 @@ internal partial class RuntimeNativeNpc
         foreach (var input in _deferredIdleInputs.ToArray())
             PlayIdle(input.Stack, input.Form, input.Owner, input.Saved, input.CompletePose);
         _deferredIdleInputs.Clear();
-        if (_outgoingIdles.Count != 0 || _idleEaseIn is not null) PublishIdleRequestLayers();
+        if (IdleSnapshotActive) PublishIdleSnapshot();
+        else if (_outgoingIdles.Count != 0 || _idleEaseIn is not null || _currentIdleEaseOut is not null) PublishIdleRequestLayers();
         else if (_animation is { } overlay && _baseAnimation is { } baseAnimation)
             RuntimeNativeNifAnimation.ApplyLayers((baseAnimation, _baseAnimationSeconds), (overlay, _animationSeconds));
         if (bindingFailure is not null) PublishFace();

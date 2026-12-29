@@ -297,12 +297,14 @@ internal sealed partial class RuntimeNativeActorCombat
     /// <summary>
     /// Walks to a spot where one then turns a certain way, and says whether one stands there. Within the slack nobody walks on: walking
     /// turns the body to the last centimetres while the caller turns it the spot's way, and against each other neither ever gets there.
+    /// The last of the stride may carry one closer, but never past the spot and out on its other side.
     /// </summary>
     internal bool WalkToSpot(FalloutPluginRecord package, Vector3 spot, float reach, float slack, bool running, double delta,
         bool weaponDrawn, bool sneaking = false)
     {
         var there = StandsWithin(spot, reach + slack);
-        AdvancePackageMotion(package, spot, there ? reach + slack : reach, running, delta, weaponDrawn, requireArrivalHeight: true, sneaking);
+        AdvancePackageMotion(package, spot, there ? reach + slack : reach, running, delta, weaponDrawn, requireArrivalHeight: true,
+            sneaking, strideEndsAtTarget: true);
         return StandsWithin(spot, reach + slack);
     }
 
@@ -311,7 +313,7 @@ internal sealed partial class RuntimeNativeActorCombat
 
     internal bool AdvancePackageMotion(FalloutPluginRecord package, Vector3 target, float distance,
         bool running, double delta, bool weaponDrawn = false, bool requireArrivalHeight = false, bool sneaking = false,
-        string? navigationSha256 = null)
+        string? navigationSha256 = null, bool strideEndsAtTarget = false)
     {
         var deferred = _state.DeferredPackageContinuation?.RetainedAssignment is not null
             ? _state.DeferredPackageContinuation : null;
@@ -319,7 +321,7 @@ internal sealed partial class RuntimeNativeActorCombat
         try
         {
             return AdvancePackageMotionCore(package, target, distance, running, delta, weaponDrawn, requireArrivalHeight,
-                sneaking, deferred, navigationSha256);
+                sneaking, deferred, navigationSha256, strideEndsAtTarget);
         }
         catch (Exception error) when (deferred is not null)
         {
@@ -335,7 +337,7 @@ internal sealed partial class RuntimeNativeActorCombat
 
     private bool AdvancePackageMotionCore(FalloutPluginRecord package, Vector3 target, float distance,
         bool running, double delta, bool weaponDrawn, bool requireArrivalHeight, bool sneaking,
-        FalloutActorDeferredPackageContinuation? deferred, string? navigationSha256)
+        FalloutActorDeferredPackageContinuation? deferred, string? navigationSha256, bool strideEndsAtTarget)
     {
         if (deferred is not null)
         {
@@ -406,7 +408,8 @@ internal sealed partial class RuntimeNativeActorCombat
         var rootMotion = _lastRootMotion = ConsumePackageAccumulation();
         // The latched source turn handler explicitly clears translation even
         // while old manager sequences continue their actual accumulation.
-        MoveActor(turning || retainedArrival is not null ? Vector3.Zero : rootMotion, delta, destination);
+        var leavesTarget = strideEndsAtTarget && !movementRequested && (_actor.GlobalBasis * rootMotion).Dot(offset with { Y = 0 }) <= 0;
+        MoveActor(turning || retainedArrival is not null || leavesTarget ? Vector3.Zero : rootMotion, delta, destination);
         var nativeArrival = navigationSha256 is not null && !movementRequested &&
             NativePackageRouteReceipt.AlreadyWithinRegion(_actor.GlobalPosition, target, distance, _mover!.IsOnFloor(), requireArrivalHeight);
         if (!nativeArrival && navigationSha256 is { } sourceHash && _routeSearch is null && _routeDoor is null && _routeError is null)

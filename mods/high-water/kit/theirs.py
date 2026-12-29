@@ -17,20 +17,6 @@ DEAD = 0xa11f6                            # some traveller, dead
 RAIDERS = {'gun': 0x2961f, 'rifle': 0x7f4de, 'blade': 0x2961c}         # lists of people from which the game picks one
 WANDERS = 0x1fd89                         # a package: walk about near the place where it began
 
-# What a person takes over from the one that the game picks: all but the name, what they do all day, and scripts.
-FROM_THE_PICK = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x40 | 0x100
-NOBODY = 50                               # units of face data in each of the lists that a face is made of
-
-
-def person(form, name, title, pick, day=(WANDERS,)):
-    """Somebody with a name of ours and the face, clothes, weapons and enemies of the people in one of ``RAIDERS``."""
-    said = field('EDID', name) + field('OBND', P('<6h', -23, -17, 0, 23, 17, 132)) + field('FULL', title) + field('MODL', 'marker_creature.nif')
-    said += field('ACBS', P('<IHHhHHHfhH', 0, 50, 0, 1, 0, 0, 100, 0., 35, FROM_THE_PICK)) + field('VTCK', 0x2d) + field('TPLT', RAIDERS[pick]) + field('RNAM', 0x38e5) + field('EAMT', P('<H', 0xff))
-    said += field('AIDT', P('<4B', 1, 3, 50, 50) + bytes(16)) + b''.join(field('PKID', p) for p in day) + field('CNAM', 0x10801)
-    said += field('DATA', P('<i7B', 50, *(5,) * 7)) + field('DNAM', bytes((5,)) * 14 + bytes(14)) + field('HCLR', 0x19324b) + field('NAM4', 6)
-    said += field('FGGS', bytes(NOBODY * 4)) + field('FGGA', bytes(30 * 4)) + field('FGTS', bytes(NOBODY * 4)) + field('NAM5', P('<H', 0xff)) + field('NAM6', P('<f', 1.)) + field('NAM7', P('<f', 1.))
-    return record('NPC_', form, said)
-
 
 def laid(rows, first, unit, reach):
     """Records for things that lie about, by the cell they lie in. ``rows``: (name in THINGS, place of its foot in metres, way it looks)."""

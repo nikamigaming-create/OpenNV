@@ -65,7 +65,9 @@ begin function { fClock }
             if eval (IsReference rItem)
                 let rGear := rItem.GetBaseObject
                 player.AuxVarSetRef "*HWGear" rGear
-                rItem.MoveToContainer rBird
+                ; Never rItem.MoveToContainer: that closes the game.
+                player.UnequipItem rGear 0 1
+                player.RemoveItemTarget rGear rBird 1 1
                 ; Everybody can see what it carries: the weapon itself, across its bill.
                 let sModel := "Load|" + (GetModelPath rGear)
                 AttachModel rBird 1 sModel

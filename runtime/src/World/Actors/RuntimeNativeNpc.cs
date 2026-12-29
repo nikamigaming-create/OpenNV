@@ -26,7 +26,7 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<RuntimeNativeNifAnimation, FalloutIdleGroupTextKeys> _idleGroupKeys = new();
     private readonly List<object> _idleTextKeyEvents = [];
     private readonly List<Node3D> _animationObjects = [];
-    private IReadOnlyList<FalloutActorIdleObjectBinding>? _idleObjectBindings = [];
+    private IReadOnlyList<FalloutActorIdleObjectBinding> _idleObjectBindings = [];
     private NativeOwnedAnimationSoundPlayer? _animationSounds;
     internal event Action? PosePublished;
     internal float BaseSourceSeconds => _baseAnimationSeconds;
@@ -123,7 +123,6 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
             throw new InvalidDataException($"IDLE {idle.Form} has an invalid source clock.");
         var created = new List<Node3D>();
         var objectBindings = new List<FalloutActorIdleObjectBinding>();
-        var staticObjects = true;
         var controlledNodes = sequence.ControlledBlocks
             .Where(link => link.ControllerType is "NiTransformController" or "NiVisController" && link.PropertyType.Length == 0 &&
                 link.Variable1.Length == 0 && link.Variable2.Length == 0)
@@ -138,7 +137,6 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
                 var objectSource = FalloutNifFile.Read(model);
                 var binding = new FalloutActorIdleObjectBinding(item.Form,
                     FalloutActorFurnitureContinuation.RecordHash(stack.GetEffective(item.Form)), item.ModelPath, objectSource.Sha256);
-                staticObjects &= FalloutActorIdleObjectBinding.IsStatic(objectSource);
                 if (saved is not null) saved.Objects![objectBindings.Count].ValidateModel(objectSource);
                 objectBindings.Add(binding);
                 var part = NativeNifMeshBuilder.AddActorPart(objectSource, Skeleton, externalTransformTargets: controlledNodes);
@@ -220,7 +218,7 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
             foreach (var old in _animationObjects) old.Free();
             _animationObjects.Clear();
             _animationObjects.AddRange(created);
-            _idleObjectBindings = staticObjects ? objectBindings.ToArray() : null;
+            _idleObjectBindings = objectBindings.ToArray();
             foreach (var item in created) item.Visible = true;
             _animation = selected;
             _idleData = timing;
