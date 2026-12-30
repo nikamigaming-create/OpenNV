@@ -1,0 +1,82 @@
+; What the driver has after waking in another land: the bag with the road gear, a wrist computer, and the list of what 77 needs.
+; The list is a quest and a note. Three parts lie at three places of that land, and the truck stands at its marker. LandTruck.txt has the rest.
+; Florida and the Midwest give no list yet.
+int iDest
+int iPart
+int iPkg
+ref rThing
+ref rBag
+ref rQuest
+ref rNote
+ref rMark
+ref rBegin
+begin function {iDest}
+    let iPkg := GetModIndex "OpenNV.esp"
+    ; The map is behind the driver, as after the first trip to the Mojave.
+    let rBegin := GetFormFromMod "OpenNV.esp" "000B00"
+    StopQuest rBegin
+    player.AuxVarSetFlt "*FCVaultEntered" 3
+    let rThing := GetFormFromMod "FalloutNV.esm" "015038"
+    if player.GetItemCount rThing == 0
+        player.AddItem rThing 1 1
+        player.EquipItem rThing 0 1
+        let rThing := GetFormFromMod "FalloutNV.esm" "025B83"
+        player.AddItem rThing 1 1
+        player.EquipItem rThing 0 1
+    endif
+    ; The bag of the first trip may still wait beside a doctor's door or a vault's. It is given once.
+    let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+    if player.AuxVarGetFlt "_FCTripOrigin" == 0 && player.AuxVarGetFlt "_FCLandGear" == 0
+        player.AuxVarSetFlt "_FCLandGear" 1
+        if iDest == 7
+            ; A bag would sink. The driver has it on.
+            rBag.RemoveAllItems player 1 1
+        else
+            rBag.MoveTo player 40 60 4
+        endif
+    endif
+    if iDest == 7
+        MessageEx "77 is under the causeway. Everything else can wait until you have ground under your feet."
+        return
+    elseif iDest == 5
+        return
+    endif
+    let rQuest := BuildRef iPkg (7757 + iDest)
+    let rNote := BuildRef iPkg (7759 + iDest)
+    let iPart := 0
+    while iPart < 3
+        let rThing := BuildRef iPkg (7744 + (iDest - 3) * 3 + iPart)
+        if iDest == 3
+            ; Vault 15, Shady Sands, and the crash house at Junktown.
+            if iPart == 0
+                let rMark := GetFormFromMod "FCFallout1.esp" "001101"
+            elseif iPart == 1
+                let rMark := GetFormFromMod "FCFallout1.esp" "001102"
+            else
+                let rMark := GetFormFromMod "FCFallout1.esp" "00110D"
+            endif
+        elseif iPart == 0
+            ; Arroyo itself, Klamath and the Den.
+            let rMark := GetFormFromMod "FCFallout2.esp" "001116"
+        elseif iPart == 1
+            let rMark := GetFormFromMod "FCFallout2.esp" "001102"
+        else
+            let rMark := GetFormFromMod "FCFallout2.esp" "001101"
+        endif
+        if eval IsReference rMark
+            rThing.MoveTo rMark 60 40 30
+        endif
+        let iPart += 1
+    loop
+    player.AddNote rNote
+    StartQuest rQuest
+    SetStage rQuest 10
+    let iPart := 1
+    while iPart < 4
+        SetObjectiveDisplayed rQuest (10 * iPart) 1
+        let iPart += 1
+    loop
+    ForceActiveQuest rQuest
+    player.AuxVarSetFlt "_FCLandTruck" 1
+    player.AuxVarSetFlt "_FCLandWhere" iDest
+end

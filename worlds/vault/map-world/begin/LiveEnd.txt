@@ -1,0 +1,38 @@
+; The end of a drive. 1 arrived. 2 the truck is gone, and what was in the driver's pockets. 3 left for dead beside the road, the same.
+; _FCLiveResult keeps it for whoever asks: the job, the map, and the list of what has to be found again.
+int iHow
+int iCaps
+ref rCall
+ref rCoin
+ref rThere
+begin function {iHow}
+    let rCall := CompileScript "FCVault/LiveClear.txt"
+    Call rCall
+    player.AuxVarSetFlt "_FCLiveOn" 3
+    player.AuxVarSetFlt "_FCLiveResult" iHow
+    player.AuxVarSetFlt "*FCRoadLoop" 0
+    player.AuxVarSetFlt "*FCRoadSpeed" 0
+    let rThere := player.AuxVarGetRef "_FCLiveTo"
+    set GameHour to (player.AuxVarGetFlt "_FCLiveHour") + 3
+    if iHow > 1
+        let rCoin := GetFormFromMod "FalloutNV.esm" "00000F"
+        let iCaps := player.GetItemCount rCoin
+        if iCaps > 0
+            player.RemoveItem rCoin iCaps 1
+        endif
+        player.AuxVarSetFlt "_FCLiveCaps" iCaps
+        player.AuxVarSetFlt "_FCLiveTruckLost" 1
+        if player.GetHealthPercentage < 0.35
+            player.RestoreAV Health 45
+        endif
+        set GameHour to (player.AuxVarGetFlt "_FCLiveHour") + 9
+    endif
+    EnablePlayerControls 1 1 1 1 1 1 1
+    player.MoveTo rThere
+    player.AuxVarSetFlt "_FCLiveOn" 0
+    if iHow == 2
+        MessageEx "They took the truck and %g caps. They left the boots." iCaps
+    elseif iHow == 3
+        MessageEx "Somebody dragged you out of the road. Somebody else had already been through your pockets."
+    endif
+end

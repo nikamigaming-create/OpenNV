@@ -60,6 +60,16 @@ let rPlace := GetFormFromMod "OpenNV.esp" "0009A4"
 SetEventHandler "OnActivate" rChoose "first"::rPlace
 let rPlace := GetFormFromMod "OpenNV.esp" "0009A5"
 SetEventHandler "OnActivate" rChoose "first"::rPlace
+let rPlace := GetFormFromMod "OpenNV.esp" "0009A6"
+SetEventHandler "OnActivate" rChoose "first"::rPlace
+; The last hill: the handle of the cab door, the lamp, and the boy who holds it.
+let rChoose := CompileScript "FCVault/HillUsed.txt"
+let rPlace := GetFormFromMod "OpenNV.esp" "001C29"
+SetEventHandler "OnActivate" rChoose "first"::rPlace
+let rPlace := GetFormFromMod "OpenNV.esp" "001C2A"
+SetEventHandler "OnActivate" rChoose "first"::rPlace
+let rPlace := GetFormFromMod "OpenNV.esp" "0018A0"
+SetEventHandler "OnActivate" rChoose "first"::rPlace
 let rChoose := CompileScript "FCVault/CrewRest.txt"
 let rPlace := GetFormFromMod "OpenNV.esp" "00140D"
 SetEventHandler "OnActivate" rChoose "first"::rPlace
@@ -72,4 +82,42 @@ SetEventHandler "OnActivate" rChoose "first"::rPlace
 let rPlace := GetFormFromMod "OpenNV.esp" "001942"
 SetEventHandler "OnActivate" rChoose "first"::rPlace
 let rPlace := GetFormFromMod "OpenNV.esp" "001943"
+SetEventHandler "OnActivate" rChoose "first"::rPlace
+; The toll pail of a roadblock.
+let rChoose := CompileScript "FCVault/LiveUsed.txt"
+let rPlace := GetFormFromMod "OpenNV.esp" "001DA3"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
+; What a driver takes hold of on the way to the other lands, and on the truck that stands there.
+let rChoose := CompileScript "FCVault/LandUsed.txt"
+let rPlace := GetFormFromMod "OpenNV.esp" "001E00"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
+let rPlace := GetFormFromMod "OpenNV.esp" "001E01"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
+let rPlace := GetFormFromMod "OpenNV.esp" "001C29"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
+let rPlace := GetFormFromMod "OpenNV.esp" "001941"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
+let rPlace := GetFormFromMod "OpenNV.esp" "001942"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
+let rPlace := GetFormFromMod "OpenNV.esp" "001943"
+if IsFormValid rPlace
+    SetEventHandler "OnActivate" rChoose "first"::rPlace
+endif
+; Her door, on the bridge to the Capital, and she who sits at it.
+let rChoose := CompileScript "FCVault/BirthUsed.txt"
+let rPlace := GetFormFromMod "OpenNV.esp" "001F43"
+SetEventHandler "OnActivate" rChoose "first"::rPlace
+let rPlace := GetFormFromMod "OpenNV.esp" "0018A2"
 SetEventHandler "OnActivate" rChoose "first"::rPlace

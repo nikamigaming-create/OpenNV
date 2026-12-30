@@ -38,6 +38,10 @@ begin function {}
         return
     endif
     let iPhoto := player.AuxVarGetFlt "*FCLPhotoState"
+    if player.AuxVarGetFlt "*FCLNoCamera"
+        ; Good enough to sign: the same as a picture that is already on the card.
+        let iPhoto := 2
+    endif
     let iFrame := player.AuxVarGetFlt "*FCLWait"
     if iNative
         if MenuMode
@@ -59,7 +63,15 @@ begin function {}
                 player.AuxVarSetFlt "*FCDeskFX" 2
                 player.AuxVarSetFlt "*FCLFlash" 1
                 player.AuxVarSetRef "*FCLFace" (player.GetRace)
+            elseif player.AuxVarGetFlt "*FCLPhoto" || player.AuxVarGetFlt "*FCLRetake"
+                ; Nobody took the picture, or it failed twice. RobCo prints the card without one rather than lose a customer.
+                player.AuxVarErase "*FCLPhoto"
+                player.AuxVarErase "*FCLRetake"
+                player.AuxVarSetFlt "*FCLNoCamera" 1
+                player.AuxVarSetFlt "*FCDeskFX" 2
+                player.AuxVarSetRef "*FCLFace" (player.GetRace)
             else
+                player.AuxVarSetFlt "*FCLRetake" 1
                 player.AuxVarSetFlt "*FCLError" 2
             endif
         endif
@@ -123,6 +135,7 @@ begin function {}
     elseif iBusy == 2
         let rPiece := GetFormFromMod "OpenNV.esp" "000A73"
         rPiece.SetPos Y (0 - 1649.55)
+        player.AuxVarErase "*FCLNoCamera"
         player.AuxVarSetFlt "*FCLNative" 2
         player.AuxVarSetFlt "*FCLPhoto" 1
         ShowRaceMenu

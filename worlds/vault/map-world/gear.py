@@ -48,9 +48,17 @@ You will not know this hand. You have never met me, and you have known me for ye
 
 The cap is yours. So is the rest. It has been waiting beside this door since before you could walk, and nobody down there could say who put it here.
 
-Out there you will not be able to see at first. Give it a minute. Then go down the hill to the houses. They used to call it Springvale. The road runs through it, what is left of it.
+You drive for the Long Haul. You went out with two copying machines and one of them got there. She who sat beside you got there too, she says a door opened. The other machine they pulled out of the river still warm. The window on it says COPIES 1, and nobody at the clinic will tell me of what.
 
-You drive for the Long Haul. You went out with a load and you did not come back with it. You would not remember. It was before you were born.
+I did not ask twice. You sound the same to me.
+
+Seventy-seven is out of the river as well. The sheet in this bag says where she stands. What she needs:
+
+- The tank drained until it runs clear. Half of it is river.
+- The contacts cleaned and dried. The distributor is full of grit.
+- Somebody who knows which way her door sticks. That is you.
+
+Out there you will not be able to see at first. Give it a minute. Then go down the hill to the houses. They used to call it Springvale. The road runs through it, what is left of it.
 
 The dog still sleeps at the door.
 

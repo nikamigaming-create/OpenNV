@@ -10,7 +10,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 TMP = ROOT / 'tmp/road-voice'
-PLUGIN = TMP / 'radio/NVSE/Plugins/OpenNVRadio.dll'
+PLUGIN = TMP / 'radio-33/NVSE/Plugins/OpenNVRadio.dll'                    # 33 lines; one slot for each list of lines
 
 
 def build(test_only=False):

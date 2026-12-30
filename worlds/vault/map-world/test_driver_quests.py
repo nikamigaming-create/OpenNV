@@ -191,7 +191,7 @@ class Routes(unittest.TestCase):
             note = run.saved['_FCDReport']
             reached.add(note)
             self.assertEqual(run.bag, {KEY: 1, note: 1})
-            expected = (('cable', 'tow', 'slate came loose', 'bride'), ('bank', 'wallet', 'seal', 'power'))
+            expected = (('got out', 'cable', 'slate came loose', 'bride'), ('from the inside', 'River opened', 'seal', 'power'))
             personal = (('carbon', 'tire'), ('rifle', 'traded'), ('serial', 'battery'))
             clue = personal[family - 1][choice - 1] if family else expected[to - 1][2 * draw + choice - 3]
             if to == 1:
@@ -201,6 +201,9 @@ class Routes(unittest.TestCase):
                 self.assertNotIn('Benny', notes[note])
             else:
                 self.assertNotIn('Courier Six', notes[note])
+            # The secret is felt, not told: rule 4 of worlds/docs/first-hour.md.
+            for told in ('hundred', 'centur', '2077'):
+                self.assertNotIn(told, notes[note].lower())
             for word in ('PLATE 77', ('Goodsprings', 'Capital')[to - 1], clue):
                 self.assertIn(word, notes[note])
         self.assertEqual(reached, set(notes))

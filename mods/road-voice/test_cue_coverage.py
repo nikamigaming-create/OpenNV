@@ -1,8 +1,8 @@
 """Exercise the staged radio contract with synthetic clocks and inventory.
 
-No recordings, archive reads, game or renderer. All 21 directed takes must be
-addressable. Eighteen are used on the current desk and roads. The older pocket,
-recognition and return reads are optional. Bedside speech belongs to the actor.
+No recordings, archive reads, game or renderer. All 32 directed takes must be
+addressable. Twenty-eight are used on the current desk, roads, last hill and river. The
+older pocket, recognition, lamp and return reads are optional. Bedside speech belongs to the actor.
 """
 import ast
 from collections import Counter
@@ -16,7 +16,15 @@ from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 BEGIN = HERE.parents[1] / 'worlds/vault/map-world/begin'
-OPTIONAL = {2: 'WrenPocket', 3: 'WrenLate', 18: 'WrenReturn'}
+OPTIONAL = {2: 'WrenPocket', 3: 'WrenLate', 11: 'WrenLamp', 18: 'WrenReturn'}
+HILL = dict(HillKid=2.513, HillAlone=1.423, HillNo=.733, HillStay=1.573, HillLamp=1.543, HillWhat=1.333,
+            HillPie=2.843, HillHeard=1.818, HillSulk=1.103, HillTruck=1.513, HillTalk=1.691,
+            HillBed=21.7, HillDoor=1.2, RoadImpact=2.4)
+RIVER = dict(WrenCapital=3.52, WrenBridge=2.47, WrenGone=3.71, WrenMercy=3.24)
+
+
+def length(path, stereo=False):
+    return {**HILL, **RIVER}.get(path.stem, .5)
 
 
 def load(name):
@@ -49,7 +57,7 @@ class Radio(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.scripts = {name: list(timing.script(BEGIN / (name + '.txt')))
-                       for name in ('TripSound', 'TripPick', 'TripDrive', 'Road', 'Dispatch', 'DeskVoice')}
+                       for name in ('TripSound', 'TripPick', 'TripDrive', 'Road', 'Dispatch', 'DeskVoice', 'LastHill', 'HillCross', 'HillSay', 'BirthRoad')}
 
     def test_every_directed_read_has_one_selection_and_its_own_native_slot(self):
         beats = table('direction.py', 'BEATS')
@@ -59,18 +67,19 @@ class Radio(unittest.TestCase):
         order = list(table('voice.py', 'LINES'))
         for group in ('COUNTER', 'NIGHT', 'WITNESS', 'UNUSUAL'):
             order.extend(table('opening.py', group))
+        order.extend(name for name in beats if name.startswith('Hill'))
         header = (HERE / 'radio/cues.hpp').read_text('utf-8')
         native = re.search(r'speech\[\]\s*=\s*\{([^}]+)\}', header)[1]
         self.assertEqual(re.findall(r'"(\w*)"', native), ['', *order])
-        self.assertEqual(len(beats), 21)
-        self.assertEqual(len(order), 21)
+        self.assertEqual(len(beats), 32)
+        self.assertEqual(len(order), 32)
         self.assertEqual({i: order[i - 1] for i in OPTIONAL}, OPTIONAL)
         self.assertEqual(set(order), set(beats))
         self.assertEqual(set(selected), set(beats))
         for stem, (words, direction) in beats.items():
             self.assertTrue(words.strip() and direction.strip(), stem)
             take, signature, speed, cuts = selected[stem]
-            self.assertIn(take, (2, 3, 4))
+            self.assertIn(take, range(2, 10))
             self.assertRegex(signature, r'^[a-f0-9]{16}$')
             self.assertGreater(speed, 0)
             self.assertTrue(all(0 <= start < end for start, end in cuts))
@@ -89,7 +98,7 @@ class Radio(unittest.TestCase):
         for cue in range(-1, 121):
             state = Counter()
             accepted = timing.execute(self.scripts, 'Dispatch', state, iCue=cue)
-            valid = 0 <= cue <= 21 or 101 <= cue < 101 + len(entries)
+            valid = 0 <= cue <= 32 or 101 <= cue < 101 + len(entries)
             self.assertEqual(accepted, valid, cue)
             self.assertEqual(state['temp_FCWrenSay'], cue if valid else 0)
 
@@ -121,9 +130,12 @@ class Radio(unittest.TestCase):
         self.assertIn('if player.AuxVarGetFlt "*FCWrenVoice" > 0 || player.AuxVarGetFlt "*FCWrenSay"',
                       scripts['ArrivalWest'])
         self.assertEqual({n for n, t in scripts.items() if 'dispatch.txt' in t.lower()},
-                         {'TripSound', 'DeskVoice'})
+                         {'TripSound', 'DeskVoice', 'HillSay'})
         write = re.compile(r'(?i)(?:AuxVarSetFlt|AuxiliaryVariableSetFloat)\s+"\*FCWrenSay"')
-        self.assertEqual({n for n, t in scripts.items() if write.search(t)}, {'Dispatch'})
+        self.assertEqual({n for n, t in scripts.items() if write.search(t)}, {'Dispatch', 'HillSay'})
+        # The hill may only give up on a radio that does not answer, never ask past Dispatch.
+        self.assertEqual([line for line in commands(BEGIN / 'HillSay.txt') if write.search(line)],
+                         ['player.AuxVarSetFlt "*FCWrenSay" 0'])
 
     def test_missing_radio_cannot_block_the_trip_forever(self):
         state = Counter(temp_FCWrenSay=9)
@@ -134,6 +146,61 @@ class Radio(unittest.TestCase):
         self.assertTrue(state['temp_FCNoRadio'])
         self.assertTrue(timing.execute(self.scripts, 'Dispatch', state, iCue=10))
         self.assertFalse(state['temp_FCWrenSay'])
+
+    def test_the_hill_speaks_in_turn_and_goes_on_without_a_radio(self):
+        def say(state, line, cue):
+            return timing.execute(self.scripts, 'HillSay', state, iLine=line, iCue=cue, GetSecondsPassed=.1)
+
+        self.assertEqual(timing.spoken(BEGIN / 'LastHill.txt') + timing.spoken(BEGIN / 'HillCross.txt'),
+                         [(1, 9), (2, 10), (3, 22), (4, 23), (5, 24), (6, 25), (7, 26), (8, 27),
+                          (11, 28), (12, 29), (12, 30), (13, 31), (14, 32)])
+        state = Counter(temp_FCWrenVoice=22, _FCTripRadio=3)
+        self.assertFalse(say(state, 4, 23))
+        self.assertFalse(state['temp_FCWrenSay'])
+        state['temp_FCWrenVoice'] = 0
+        self.assertTrue(say(state, 4, 23))
+        self.assertEqual((state['temp_FCWrenSay'], state['_FCTripRadio']), (23, 4))
+        self.assertTrue(say(state, 4, 23))  # Said once. Asking again is no second request.
+        for _ in range(19):
+            self.assertFalse(say(state, 5, 24))
+            self.assertEqual(state['temp_FCWrenSay'], 23)
+        for _ in range(2):
+            say(state, 5, 24)
+        self.assertEqual((state['temp_FCWrenSay'], state['temp_FCNoRadio'], state['_FCTripRadio']), (0, 1, 5))
+
+    def test_every_line_among_the_crosses_fits_and_the_shot_cuts_the_talk(self):
+        beats = table('direction.py', 'BEATS')
+        speech = [''] * 22 + [name for name in beats if name.startswith('Hill')]
+        rows = timing.windows(BEGIN / 'HillCross.txt')
+        self.assertEqual([cue for cue, _, _ in rows], [28, 29, 30, 31, 32])
+        timing.fit(rows, speech, HILL, 12)
+        for change in ({'HillPie': 4.3}, {'HillHeard': 2.5}, {'HillTruck': 1.7}, {'HillTalk': 1.9}, {'HillTalk': 1.5}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                timing.fit(rows, speech, {**HILL, **change}, 12)
+
+    def test_every_kind_of_driver_reaches_the_end_of_the_hill(self):
+        with patch.object(timing, 'seconds', side_effect=length), patch.object(timing, 'simulate'), \
+                patch.object(timing, 'river'):
+            with patch('builtins.print') as output:
+                timing.check(BEGIN, HERE, Path('synthetic'))
+        self.assertEqual(len(output.call_args_list), 2 * len(timing.DRIVERS))
+
+    def test_every_kind_of_driver_goes_through_the_river_in_turn(self):
+        self.assertEqual(timing.spoken(BEGIN / 'BirthRoad.txt'), [(1, 14), (2, 15), (3, 13)])
+        with patch.object(timing, 'seconds', side_effect=length), patch.object(timing, 'simulate'), \
+                patch.object(timing, 'last_hill'), patch.object(timing, 'river') as run:
+            timing.check(BEGIN, HERE, Path('synthetic'))
+        self.assertEqual({c.args[-1] for c in run.call_args_list}, set(timing.RIDERS))
+        with patch('builtins.print') as output:
+            for call in run.call_args_list:
+                with self.subTest(fps=call.args[-2], who=call.args[-1]):
+                    timing.river(*call.args)
+        self.assertEqual(len(output.call_args_list), 2 * len(timing.RIDERS))
+        # A shout that lasts until the river, or a call that reaches the machine, is too long.
+        args = next(c.args for c in run.call_args_list if c.args[-1] == 'talks')
+        for change in ({'WrenBridge': 14.}, {'WrenGone': 8.}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                timing.river(*args[:3], {**args[3], **change}, *args[4:])
 
     def desk(self, state, menu=0):
         return timing.execute(self.scripts, 'DeskVoice', state, MenuMode=menu)
@@ -153,7 +220,7 @@ class Radio(unittest.TestCase):
                 for _ in range(19):
                     road.tick(.1)
                 self.assertFalse(road.cues)
-                road.tick(.1, use=skip)
+                road.tick(.1, use='key' if skip else '')
                 if not skip:
                     self.assertEqual(road.cues, [1])
                     road.aux.update({'*FCScoreCue': 0, '*FCScoreVoice': 1})
@@ -193,12 +260,13 @@ class Radio(unittest.TestCase):
 
     def test_synthetic_effects_need_only_the_directed_voice_headers(self):
         root = Path('synthetic')
-        with patch.object(timing, 'seconds', return_value=.5) as duration:
-            with patch.object(timing, 'simulate') as run, patch('builtins.print'):
+        with patch.object(timing, 'seconds', side_effect=length) as duration:
+            with patch.object(timing, 'simulate') as run, patch.object(timing, 'last_hill') as hill, \
+                    patch.object(timing, 'river') as river:
                 timing.check(BEGIN, HERE, root, synthetic_effects=True)
         self.assertCountEqual([call.args[0] for call in duration.call_args_list],
                               [root / 'dispatch' / (stem + '.wav') for stem in table('direction.py', 'BEATS')])
-        self.assertEqual(run.call_count, 8)
+        self.assertEqual((run.call_count, hill.call_count, river.call_count), (4, 12, 14))
         with self.assertRaisesRegex(ValueError, 'Select either'):
             timing.check(BEGIN, HERE, root, effects_dir=root, synthetic_effects=True)
 
@@ -206,14 +274,16 @@ class Radio(unittest.TestCase):
         # No fixture files. Exercise both ends of the road using invented
         # durations, including a horn just longer than the impact delay.
         root = Path('synthetic')
-        with patch.object(timing, 'seconds', return_value=.5) as duration:
-            with patch.object(timing, 'simulate') as run:
+        with patch.object(timing, 'seconds', side_effect=length) as duration:
+            with patch.object(timing, 'simulate') as run, patch.object(timing, 'last_hill') as hill, \
+                    patch.object(timing, 'river') as river:
                 timing.check(BEGIN, HERE, root, all_routes=True)
         requests = [call.args[0] for call in duration.call_args_list]
-        self.assertEqual(len(requests), 29)
+        self.assertEqual(len(requests), 42)
         self.assertEqual({p.stem for p in requests if p.parent == root / 'dispatch'},
                          set(table('direction.py', 'BEATS')))
-        self.assertEqual(run.call_count, 64)
+        self.assertEqual((run.call_count, hill.call_count, river.call_count), (32, 12, 14))
+        self.assertEqual({c.args[-4] for c in run.call_args_list}, {2, 4})
         horn, = (c.args for c in run.call_args_list if c.args[-4:] == (2, 2, 60, 0))
         cold, = (c.args for c in run.call_args_list if c.args[-4:] == (4, 1, 24, 3))
         sounds = horn[2]
@@ -227,10 +297,6 @@ class Radio(unittest.TestCase):
         self.assertIn('horn cut 0.24', first)
         self.assertIn('/voice 1.98', first)
         self.assertIn('handoff', second)
-        lengths[sounds[7]] = 3
-        tow, = (c.args for c in run.call_args_list if c.args[-4:] == (1, 2, 24, 0))
-        with self.assertRaisesRegex(ValueError, 'Winch masks'):
-            timing.simulate(*tow)
 
     def sound(self, state):
         return timing.execute(self.scripts, 'TripSound', state, iPhase=state['_FCTripPhase'])
@@ -249,9 +315,9 @@ class Radio(unittest.TestCase):
         self.assertEqual(state['_FCTripRadio'], step)
         state['temp_FCWrenVoice'] = 0
 
-    def test_both_roads_each_optional_warning_and_both_answers(self):
+    def test_the_white_car_and_the_cold_road_each_warning_and_both_answers(self):
         self.road_cues = set()
-        for scene, family, button in product(range(1, 5), range(4), range(2)):
+        for scene, family, button in product((2, 4), range(4), range(2)):
             with self.subTest(scene=scene, family=family, button=button):
                 state = Counter(_FCTripScene=scene, _FCTripFamily=family, _FCTripPhase=3,
                                 _FCTripLeft=3101, temp_FCRoadLoop=1)
@@ -282,7 +348,7 @@ class Radio(unittest.TestCase):
                 self.assertEqual(state['_FCTripPhase'], 6)
                 self.assertFalse(state['temp_FCRoadLoop'])
                 expected = [5] if scene == 2 and button else []
-                expected.append(7 if scene == 1 and button else 2 if scene == 4 else 6)
+                expected.append(2 if scene == 4 else 6)
                 self.assertEqual(effects, expected)
                 self.assertTrue(self.sound(state))
                 timing.execute(self.scripts, 'TripPick', state, iButton=0)
@@ -291,7 +357,8 @@ class Radio(unittest.TestCase):
                     self.transmit(state, 17)
                 self.assertTrue(self.sound(state))
                 self.assertFalse(state['temp_FCWrenSay'])
-        self.assertEqual(self.road_cues, set(range(9, 22)) - OPTIONAL.keys())
+        # The bridge is shouted on the river road alone.
+        self.assertEqual(self.road_cues, set(range(9, 22)) - OPTIONAL.keys() - {15})
 
 
 if __name__ == '__main__':

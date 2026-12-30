@@ -49,7 +49,7 @@ begin function {}
     elseif iDraw == 1 && iChoice == 1
         let sItem := "Red glass in coat"
     elseif iDraw == 1
-        let sItem := "Torn tow stub"
+        let sItem := "Bent fan blade"
     elseif iChoice == 1
         let sItem := "Slate dust on cuff"
     else

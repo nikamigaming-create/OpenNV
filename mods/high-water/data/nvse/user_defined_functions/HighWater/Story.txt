@@ -10,6 +10,7 @@ ref rSign
 ref rGlory
 ref rScene
 ref rSound
+ref rTalk
 int iBeat
 int iNext
 int iDone
@@ -34,6 +35,8 @@ begin function {}
     Call rHelm
     Call rRide
     Call rFly
+    let rTalk := CompileScript "HighWater/Banter.txt"
+    Call rTalk iBeat
     let fNorth := player.GetPos Y
 
     if iBeat == 0

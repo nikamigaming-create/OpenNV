@@ -92,11 +92,11 @@ class Paths:
         for a,b in {(int(a),int(b)) for a,b in zip(gx[wide]//SIDE,gy[wide]//SIDE)}:
             if (a,b) not in self.order:continue
             sheet=self.free.setdefault((a,b),np.zeros((SIDE,SIDE),bool));here=wide&(gx//SIDE==a)&(gy//SIDE==b);sheet[gy[here]%SIDE,gx[here]%SIDE]=True
-    def field(self,x,y,reach,full):
-        """Open country round a camp or a nest, as far as nothing stands on it."""
+    def field(self,x,y,reach,full,town=3):
+        """Open country round a camp or a nest, as far as nothing stands on it. ``town``: how many metres from a town it ends."""
         r=math.ceil(reach/STEP);u,v=np.meshgrid(np.arange(-r,r+1),np.arange(-r,r+1));ok=np.hypot(u,v)<=r;gx,gy=math.floor(x/STEP)+u[ok],math.floor(y/STEP)+v[ok];g=self.g
         i=np.clip(np.rint((gx*STEP+16-g.x0)/128).astype(int)+1,1,len(g.x)-2);j=np.clip(np.rint((gy*STEP+16-g.y0)/128).astype(int)+1,1,len(g.y)-2);h=g.heights;steep=np.maximum(abs(h[j,i+1]-h[j,i-1]),abs(h[j+1,i]-h[j-1,i]))*8/256.
-        ok=~full[j,i]&(steep<.6)&(g.town[j,i]>3)&(h[j,i]*8>-150);gx,gy=gx[ok],gy[ok]
+        ok=~full[j,i]&(steep<.6)&(g.town[j,i]>town)&(h[j,i]*8>-150);gx,gy=gx[ok],gy[ok]
         for a,b in {(int(a),int(b)) for a,b in zip(gx//SIDE,gy//SIDE)}:
             if (a,b) not in self.order:continue
             sheet=self.free.setdefault((a,b),np.zeros((SIDE,SIDE),bool));here=(gx//SIDE==a)&(gy//SIDE==b);sheet[gy[here]%SIDE,gx[here]%SIDE]=True

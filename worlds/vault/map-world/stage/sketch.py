@@ -11,7 +11,7 @@ frames, now = [], None
 for line in Path(sys.argv[1]).read_text().splitlines():
     q = line.split()
     if q[0] == 't': now = (list(map(float, q[1:])), [], []); frames.append(now)
-    else: now[1 if q[0] == 'p' else 2].append(list(map(float, q[1:])))
+    elif q[0] != 'o': now[1 if q[0] == 'p' else 2].append(list(map(float, q[1:])))
 def drawn(frame):
     t, *view = frame[0]; at, to, fov = np.array(view[:3]), np.array(view[3:6]), view[6]; ahead = to - at; ahead /= np.linalg.norm(ahead); right = np.cross(ahead, (0, 0, 1)); right /= np.linalg.norm(right); up = np.cross(right, ahead); f = W / 2 / np.tan(np.radians(fov) / 2) / (W / H / (4 / 3))
     def seen(p): q = np.atleast_2d(p)[:, :3] - at; d = q @ ahead; ok = d > 1; d = np.maximum(d, 1); return np.c_[W / 2 + f * (q @ right) / d, H / 2 - f * (q @ up) / d, d], ok

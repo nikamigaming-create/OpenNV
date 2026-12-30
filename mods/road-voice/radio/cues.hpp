@@ -11,10 +11,14 @@ constexpr const char* speech[] = {
     "", "WrenDispatch", "WrenPocket", "WrenLate", "WrenDesk", "WrenLens",
     "WrenDials", "WrenLever", "WrenMap", "WrenGoods", "WrenSlip",
     "WrenLamp", "WrenWhite", "WrenGone", "WrenCapital", "WrenBridge",
-    "WrenCold", "WrenMercy", "WrenReturn", "WrenGhoul", "WrenMutant", "WrenRobot"
+    "WrenCold", "WrenMercy", "WrenReturn", "WrenGhoul", "WrenMutant", "WrenRobot",
+    // The last hill: the boy, the man behind him, and Wren to the end.
+    "HillKid", "HillAlone", "HillNo", "HillStay", "HillLamp", "HillWhat",
+    "HillPie", "HillHeard", "HillSulk", "HillTruck", "HillTalk"
 };
 constexpr const char* effects[] = {
-    "", "DeskSwitch", "DeskShutter", "DeskPrint", "DeskTake", "RoadHorn", "RoadImpact", "RoadTow"
+    "", "DeskSwitch", "DeskShutter", "DeskPrint", "DeskTake", "RoadHorn", "RoadImpact", "RoadTow",
+    "HillBed", "HillDoor"
 };
 
 struct Wave {

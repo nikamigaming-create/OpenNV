@@ -73,7 +73,7 @@ class ClinicChart(unittest.TestCase):
         driver, = root.findall('text')
         self.assertEqual(driver.get('name'), 'Driver')
         self.assertEqual(driver.findtext('string'), '')
-        self.assertEqual(driver.findtext('font'), '1')
+        self.assertEqual(driver.findtext('font'), '2')  # the plain face, without the menu glow
         self.assertGreater(int(driver.findtext('depth')), int(paper.findtext('depth')))
 
         def pixels(tile, trait):

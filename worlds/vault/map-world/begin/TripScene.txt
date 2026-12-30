@@ -22,6 +22,10 @@ begin function {iScene fDist fLane fBeat}
         endif
     endif
     if iScene == 0
+        let rParts := CompileScript "FCVault/HillClear.txt"
+        Call rParts
+        let rParts := CompileScript "FCVault/BirthClear.txt"
+        Call rParts
         let rParts := CompileScript "FCVault/Hazard.txt"
         Call rParts 0 0 0 0
         let rParts := CompileScript "FCVault/Crossing.txt"

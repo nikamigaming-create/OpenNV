@@ -41,7 +41,7 @@ begin function {}
             let iSlide := iError
         elseif player.AuxVarSize "*FCLApplicant" == 0
             let iSlide := 1
-        elseif iPicture != 1 && iPicture != 5 && iPicture != 2
+        elseif iPicture != 1 && iPicture != 5 && iPicture != 2 && player.AuxVarGetFlt "*FCLNoCamera" == 0
             let iSlide := 2
         elseif player.AuxVarGetFlt "*FCLTested" == 0 || player.AuxVarGetFlt "*FCLPoints"
             let iSlide := 3

@@ -1,0 +1,275 @@
+; The drive to the Capital, on every frame from the moment the lamps light the road. Nothing is asked in a box, and nothing is explained.
+; The driver's own brake or pedal decides how they reach the bridge. It goes down either way. Then her door, then the machine.
+; _FCBirthStep: 0 on the road. 1 stopped, the span folds. 2 black, she climbs in and the bank gives way. 3 afloat. 4 her door is open.
+; 5 the dark, and somebody makes a copy. _FCTripTime counts within a step.
+float fPush
+float fSteer
+float fStep
+float fTime
+float fDistance
+float fLane
+float fSpeed
+float fLeft
+float fAhead
+float fBeat
+float fRise
+float fPart
+float fTurn
+float fX
+float fY
+int iStep
+int iNext
+int iPkg
+ref rCall
+ref rSay
+ref rStand
+ref rHer
+ref rMotion
+ref rThing
+ref rNobody
+begin function {fPush, fSteer}
+    let fStep := GetSecondsPassed
+    if fStep > 0.1
+        let fStep := 0.1
+    endif
+    let iPkg := GetModIndex "OpenNV.esp"
+    let iStep := player.AuxVarGetFlt "_FCBirthStep"
+    let iNext := iStep
+    let fTime := (player.AuxVarGetFlt "_FCTripTime") + fStep
+    let fDistance := player.AuxVarGetFlt "_FCTripLeft"
+    let fLane := player.AuxVarGetFlt "*FCRoadSide"
+    let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
+    let rSay := CompileScript "FCVault/HillSay.txt"
+    let rStand := CompileScript "FCVault/HillStand.txt"
+    let rHer := BuildRef iPkg 6322
+    ; The game looks at an idle driver from outside after a while. Not here.
+    if IsPC1stPerson == 0
+        ToggleFirstPerson 1
+    endif
+
+    if iStep == 0
+        let fLeft := fDistance - 640
+        if eval Call rSay 1 14
+            if fDistance < 5200
+                Call rSay 2 15
+            endif
+        endif
+        if fPush < 0.35 && fPush >= (0 - 0.1)
+            ; Hands off the pedal, the truck still rolls.
+            let fPush := 0.35
+        endif
+        if fLeft < 2400 && (abs fSteer) < 0.1
+            let fSteer := 0 - fLane / 60
+            if fSteer < (0 - 1)
+                let fSteer := 0 - 1
+            elseif fSteer > 1
+                let fSteer := 1
+            endif
+        endif
+        ; Whoever stops short creeps up to it. Whoever does not brake at all is stopped by their own fright.
+        if fSpeed < 90 && fLeft > 12
+            let fPush := 0.1
+        elseif fLeft < fSpeed * fSpeed / 3600 + 30
+            let fPush := 0 - 3.4
+        endif
+        let fAhead := player.AuxVarGetFlt "*FCRoadGone"
+        let rCall := CompileScript "FCVault/Road.txt"
+        Call rCall fPush fSteer
+        let fDistance -= (player.AuxVarGetFlt "*FCRoadGone") - fAhead
+        if fDistance < 600
+            let fDistance := 600
+        endif
+        let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
+        let fLane := player.AuxVarGetFlt "*FCRoadSide"
+        player.AuxVarSetFlt "*FCRoadPitch" (0.84 + fSpeed / 2600)
+        player.AuxVarSetFlt "_FCTripLeft" fDistance
+        if fDistance <= 654 && fSpeed < 130
+            let iNext := 1
+            player.AuxVarSetFlt "*FCRoadSpeed" 0
+            player.AuxVarSetFlt "_FCTripChoice" 1
+        endif
+    endif
+
+    ; The bridge in the lamps, and what is left of it while they float.
+    if iStep < 2 || iStep == 3 || iStep == 4
+        if iStep == 1
+            let fBeat := fTime
+        elseif iStep > 2
+            let fBeat := 4
+        endif
+        let rCall := CompileScript "FCVault/Crossing.txt"
+        Call rCall 1 fDistance fLane fBeat
+        if iStep < 2
+            let rCall := CompileScript "FCVault/Cast.txt"
+            Call rCall 3 fDistance fLane fBeat
+        endif
+    endif
+
+    if iStep == 1
+        if fTime >= 1.08 && fTime - fStep < 1.08
+            player.AuxVarSetFlt "*FCDeskFX" 6
+        endif
+        if fTime > 2.7
+            let iNext := 2
+            player.AuxVarSetFlt "*FCDeskFX" 9
+        endif
+    elseif iStep == 2
+        ; A door, then the ground is gone.
+        let rCall := CompileScript "FCVault/HillPin.txt"
+        Call rCall 0 0 161.4 1
+        if fTime >= 0.8 && fTime - fStep < 0.8
+            player.AuxVarSetFlt "*FCRoadLoop" 0
+            let rThing := GetFormFromMod "FalloutNV.esm" "099B6F"
+            player.PlaySound3D rThing
+        endif
+        let rMotion := BuildRef iPkg 8032
+        Call rStand rHer rMotion 74 (0 - 10) 75 0
+        if fTime > 2
+            let iNext := 3
+            let rThing := BuildRef iPkg 2595
+            rThing.Disable 0
+            let rThing := GetFormFromMod "FalloutNV.esm" "173683"
+            player.PlaySound3D rThing
+        endif
+    endif
+
+    if iStep == 3 || iStep == 4
+        ; Nothing holds the truck any more. The bank slides by, and the river is as high as the seat.
+        player.AuxVarSetFlt "*FCRoadSpeed" 40
+        let rCall := CompileScript "FCVault/Road.txt"
+        Call rCall 0 (1.6 * (sin (24 * fTime)))
+        let rThing := BuildRef iPkg 7232
+        rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+        let rCall := BuildRef iPkg 7243
+        rCall.SetPosEx 0 0 44
+    endif
+    if iStep == 3
+        let fRise := 90 + 1.9 * fTime + 1.2 * (sin (80 * fTime))
+        let rMotion := BuildRef iPkg 8032
+        Call rStand rHer rMotion 74 (0 - 10) 75 0
+        let rThing := BuildRef iPkg 8019
+        rThing.SetPosEx 101 33 126
+        if fTime > 1.2
+            Call rSay 3 13
+        endif
+        if player.AuxVarGetFlt "*FCBirthHint" == 0
+            player.AuxVarSetFlt "*FCBirthHint" 1
+            EnablePlayerControls 0 0 0 0 0 1 0
+        elseif fTime > 7 && player.AuxVarGetFlt "*FCBirthHint" == 1
+            player.AuxVarSetFlt "*FCBirthHint" 2
+            MessageEx "Her door is on your right. It opens from your side."
+        endif
+        ; If nobody opens it, the river does.
+        if (player.AuxVarGetFlt "*FCBirthUsed" && fTime > 0.6) || fTime > 16
+            let iNext := 4
+            player.AuxVarErase "*FCBirthUsed"
+            rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+            DisablePlayerControls 1 1 1 0 0 1 1
+            player.AuxVarSetFlt "*FCDeskFX" 9
+            let rThing := BuildRef iPkg 8041
+            PlaySound rThing
+            if fTime > 16
+                player.AuxVarSetFlt "_FCTripChoice" 2
+            endif
+            player.AuxVarSetFlt "*FCBirthHeard" fRise
+        endif
+    elseif iStep == 4
+        ; She goes. The water comes in where she was.
+        let fRise := (player.AuxVarGetFlt "*FCBirthHeard") + 6 * fTime + 6 * fTime * fTime
+        let fPart := fTime / 1.1
+        if fPart < 1
+            let rMotion := BuildRef iPkg 8033
+            Call rStand rHer rMotion (74 + 95 * fPart * fPart) (0 - 10 + 16 * fPart) (75 + 20 * fPart) (24 * fPart)
+        else
+            Call rStand rHer rNobody 0 0 0 0
+        endif
+        if fRise > 155
+            let iNext := 5
+        endif
+    endif
+    if iStep == 3 || iStep == 4
+        let rThing := BuildRef iPkg 8018
+        rThing.SetPosEx 0 0 fRise
+    endif
+
+    if iStep == 5
+        let fTurn := player.AuxVarGetFlt "*FCBirthHeard"
+        if fTime - fStep <= 0
+            ; The cab, the river and the bridge are gone. What the machine shows is wherever the eyes are.
+            player.AuxVarSetFlt "*FCRoadSpeed" 0
+            let rCall := CompileScript "FCVault/HillCab.txt"
+            Call rCall 0
+            let rCall := CompileScript "FCVault/Crossing.txt"
+            Call rCall 0 0 0 0
+            let rThing := BuildRef iPkg 8018
+            rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+            let rThing := BuildRef iPkg 8016
+            rThing.SetPosEx 0 0 161.4
+            Call rStand rHer rNobody 0 0 0 0
+            let rThing := BuildRef iPkg 8040
+            PlaySound rThing
+        endif
+        if fTime < 3
+            let fTurn := player.GetAngle Z
+            player.AuxVarSetFlt "*FCBirthHeard" fTurn
+        endif
+        ; Its lamp goes across twice, from left to right.
+        let fPart := (fTime - 3) / 1.7
+        if fPart > 1
+            let fPart := (fTime - 5.8) / 1.7
+        endif
+        let rThing := BuildRef iPkg 8020
+        if fPart > 0 && fPart < 1
+            let fX := 92 * fPart - 46
+            rThing.SetPosEx (52 * (sin fTurn) + fX * (cos fTurn)) (52 * (cos fTurn) - fX * (sin fTurn)) 161.4
+            rThing.SetAngleEx 0 0 fTurn
+        else
+            rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+        endif
+        let fX := 56 * (sin fTurn)
+        let fY := 56 * (cos fTurn)
+        let rThing := BuildRef iPkg 8021
+        if fTime > 3.5 && fTime < 5.6
+            rThing.SetPosEx fX fY 158
+            rThing.SetAngleEx 0 0 fTurn
+        else
+            rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+        endif
+        let rThing := BuildRef iPkg 8022
+        if fTime > 6.9 && fTime < 8.7
+            rThing.SetPosEx fX fY 158
+            rThing.SetAngleEx 0 0 fTurn
+        else
+            rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+        endif
+        if fTime > 8.8
+            let rThing := BuildRef iPkg 8017
+            rThing.SetPosEx 0 0 161.4
+        endif
+        if fTime > 9.2
+            ; What the medic used to copy by hand is copied. The next heartbeat is the game's own.
+            player.AuxVarSetFlt "_FCReaderDone" 1
+            player.AuxVarSetFlt "_FCEastRecord" 1
+            ; Nothing more is said about a license. It was copied with the rest.
+            player.AuxVarSetFlt "_FCTripRadio" 5
+            player.AuxVarSetFlt "_FCTripPhase" 7
+            player.AuxVarErase "*FCTripPage"
+            player.AuxVarErase "_FCBirthStep"
+            return
+        endif
+    endif
+
+    if iNext == iStep
+        player.AuxVarSetFlt "_FCTripTime" fTime
+        return
+    endif
+    player.AuxVarSetFlt "_FCBirthStep" iNext
+    player.AuxVarSetFlt "_FCTripTime" 0
+    if iStep == 0
+        player.AuxVarSetFlt "_FCTripPhase" 5
+        ; What she shouts on the bridge is late now. The next line is for the river.
+        if player.AuxVarGetFlt "_FCTripRadio" < 2
+            player.AuxVarSetFlt "_FCTripRadio" 2
+        endif
+    endif
+end

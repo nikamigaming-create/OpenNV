@@ -34,7 +34,7 @@ def position(trait, value):
 
 
 def panel():
-    def text(name, x, y, font=1, value=''):
+    def text(name, x, y, font=2, value=''):
         return (f'    <text name="{name}"><depth>5</depth><font>{font}</font>'
                 f'{position("x", x)}{position("y", y)}{INK}<string>{value}</string></text>\n')
 
@@ -52,12 +52,12 @@ def panel():
     <y><copy src="screen()" trait="height"/><sub src="me()" trait="height"/><div>2</div></y>
 """
     xml += image('Paper', r'FCVault\license.dds', 0, 0, 1536, 1024, 1)
-    xml += text('Pending', 100, 536, 1, 'READING...')
+    xml += text('Pending', 100, 536, value='READING...')
     xml += image('Portrait', r'FCVault\license_photo.dds', 52, 327, 400, 500, 8, 0)
-    xml += text('Driver', 515, 295)
+    xml += text('Driver', 515, 316)
     xml += text('Issue', 314, 882)
     for col, x in enumerate(COLUMNS):
-        xml += text(f'Score{col}', x - 19, 751, 2, '5')
+        xml += text(f'Score{col}', x - 10, 781, value='5')
     return xml + '</rect>\n'
 
 

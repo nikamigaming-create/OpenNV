@@ -114,7 +114,7 @@ def _person(k, person, plain, *, ids=None):
         said += sub(tag, data)
         if tag == 'OBND': said += sub('FULL', person.name)
         if tag == 'ACBS': said += sub('VTCK', voice)
-        if tag == 'EAMT': said += b''.join(sub('CNTO', P('<Ii', wear.NUMBER[thing], 1)) for thing in person.wears)
+        if tag == 'EAMT': said += b''.join(sub('CNTO', P('<Ii', wear.NUMBER.get(thing, thing), 1)) for thing in person.wears)
     return rec('NPC_', base, said)
 
 def _dog(face):

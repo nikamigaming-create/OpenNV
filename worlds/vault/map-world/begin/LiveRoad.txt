@@ -1,0 +1,94 @@
+; On every frame of a drive to a land one knows. The driver drives, and what comes, comes.
+; _FCLiveOn: 0 none, 1 getting in, 2 on the road, 3 it is over. _FCLiveLeft is the way still to go, _FCLiveNext the way to the next trouble.
+; An encounter gets the seconds and the way of this frame. It answers 1 when it is over, 2 when the truck is lost.
+float fPush
+float fSteer
+float fStep
+float fSpeed
+float fBefore
+float fAhead
+float fLeft
+float fNext
+float fHurt
+int iOn
+int iRow
+int iAnswer
+ref rCall
+begin function {fPush, fSteer}
+    let iOn := player.AuxVarGetFlt "_FCLiveOn"
+    if iOn == 0 || iOn == 3
+        return
+    endif
+    let fStep := GetSecondsPassed
+    if fStep <= 0
+        return
+    elseif fStep > 0.1
+        let fStep := 0.1
+    endif
+    if iOn == 1
+        set GameHour to 21.5
+        player.SetAngle Z 0
+        player.SetAngle X 0
+        player.AuxVarSetFlt "*FCRoadGone" 0
+        player.AuxVarSetFlt "*FCRoadWheel" 0
+        player.AuxVarSetFlt "*FCRoadSide" 0
+        player.AuxVarErase "*FCRoadCount"
+        player.AuxVarSetFlt "*FCRoadSpeed" 500
+        player.AuxVarSetFlt "_FCLiveOn" 2
+        ; Eyes, a gun and the use key are the driver's. The legs stay in the cab.
+        EnablePlayerControls 1 1 1 1 1 1 1
+        DisablePlayerControls 1 1 0 1 0 0 1
+        return
+    endif
+    player.AuxVarSetFlt "*FCRoadLoop" 1
+    let fHurt := player.AuxVarGetFlt "_FCLiveHurt"
+    let fBefore := player.AuxVarGetFlt "*FCRoadSpeed"
+    if fPush >= 0
+        ; Hands off the pedal it still rolls. A truck with a hole in the radiator does not get what it is asked for.
+        if fPush < 0.3 && player.AuxVarGetFlt "*FCLiveHold" == 0
+            let fPush := 0.3
+        endif
+        let fPush := fPush * (1 - 0.22 * fHurt)
+    endif
+    let fAhead := player.AuxVarGetFlt "*FCRoadGone"
+    let rCall := CompileScript "FCVault/Road.txt"
+    Call rCall fPush fSteer
+    let fAhead := (player.AuxVarGetFlt "*FCRoadGone") - fAhead
+    let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
+    player.AuxVarSetFlt "*FCRoadPitch" (0.84 + fSpeed / 2600)
+    ; How hard everybody is thrown forward, in units a second each second. Hanging on to the outside is a question of this.
+    player.AuxVarSetFlt "*FCLiveJolt" ((fBefore - fSpeed) / fStep)
+
+    let iRow := player.AuxVarGetFlt "_FCLiveRow"
+    if player.AuxVarGetFlt "_FCLiveStep" == 0
+        let fNext := (player.AuxVarGetFlt "_FCLiveNext") - fAhead
+        player.AuxVarSetFlt "_FCLiveNext" fNext
+        if fNext <= 0 && iRow < player.AuxVarGetFlt "_FCLiveCount"
+            player.AuxVarSetFlt "_FCLiveStep" 1
+            player.AuxVarSetFlt "_FCLiveTime" 0
+        endif
+    else
+        let rCall := CompileScript "FCVault/LiveRows.txt"
+        let rCall := Call rCall (player.AuxVarGetFlt "_FCLiveKind" iRow)
+        let iAnswer := Call rCall fStep fAhead fSteer
+        if iAnswer == 1
+            let rCall := CompileScript "FCVault/LiveClear.txt"
+            Call rCall
+            player.AuxVarSetFlt "_FCLiveRow" (iRow + 1)
+            player.AuxVarSetFlt "_FCLiveStep" 0
+            player.AuxVarSetFlt "_FCLiveNext" (9000 + 90 * GetRandomPercent)
+        endif
+    endif
+    let fLeft := (player.AuxVarGetFlt "_FCLiveLeft") - fAhead
+    player.AuxVarSetFlt "_FCLiveLeft" fLeft
+
+    let rCall := CompileScript "FCVault/LiveEnd.txt"
+    if iAnswer == 2 || fHurt >= 3
+        Call rCall 2
+    elseif player.GetHealthPercentage < 0.18
+        ; Somebody goes through the pockets of whoever hangs over the wheel.
+        Call rCall 3
+    elseif fLeft <= 0 && player.AuxVarGetFlt "_FCLiveStep" == 0 && player.AuxVarGetFlt "_FCLiveRow" >= player.AuxVarGetFlt "_FCLiveCount"
+        Call rCall 1
+    endif
+end

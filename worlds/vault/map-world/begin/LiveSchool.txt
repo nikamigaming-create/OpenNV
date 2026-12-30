@@ -1,0 +1,120 @@
+; The crossing guard. A Protectron has held the traffic for Room 2B since the twenty-third of October 2077. Room 2B is made of plywood.
+; Steps: 1 it comes. 2 one waits. 3 one did not. 4 thank you for driving safely. It wants nine seconds of patience, and it has a laser.
+float fStep
+float fAhead
+float fSteer
+float fSpeed
+float fTime
+float fDist
+float fLane
+float fWait
+float fAside
+int iStep
+int iNext
+int iMad
+int iDead
+ref rPut
+ref rPin
+ref rHide
+ref rCall
+ref rHit
+ref rWho
+ref rThing
+begin function {fStep, fAhead, fSteer}
+    SetFunctionValue 0
+    let iStep := player.AuxVarGetFlt "_FCLiveStep"
+    let iNext := iStep
+    let fTime := (player.AuxVarGetFlt "_FCLiveTime") + fStep
+    let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
+    let fLane := player.AuxVarGetFlt "*FCRoadSide"
+    let iMad := player.AuxVarGetFlt "_FCLiveMad"
+    let fDist := (player.AuxVarGetFlt "_FCLiveDist") - fAhead
+    let rPut := CompileScript "FCVault/LivePut.txt"
+    let rPin := CompileScript "FCVault/LivePin.txt"
+    let rHide := CompileScript "FCVault/LiveHide.txt"
+    let rCall := CompileScript "FCVault/LiveWho.txt"
+    let rHit := CompileScript "FCVault/LiveStrike.txt"
+    if iStep == 1 && fTime <= fStep
+        let fDist := 8600
+    endif
+    let rWho := Call rCall 0 1219977
+    let iDead := rWho.GetDead
+    if iDead == 0 && rWho.GetHealthPercentage < 1
+        let iMad := 1
+    endif
+
+    if fDist < 220 && iStep < 3 && fSpeed > 20
+        ; Plywood is no obstacle. That is not how the crossing guard sees it.
+        player.AuxVarSetFlt "_FCLiveHurt" ((player.AuxVarGetFlt "_FCLiveHurt") + 0.3)
+        player.AuxVarSetFlt "*FCDeskFX" 6
+        let iMad := 1
+        let iNext := 3
+    elseif iStep == 1 && fSpeed < 25 && fDist < 1500
+        let iNext := 2
+    elseif iStep == 2
+        if iMad == 0 && fTime > 9
+            let iNext := 4
+            let rThing := GetFormFromMod "FalloutNV.esm" "022110"
+            player.AddItem rThing 1 1
+            MessageEx "ROOM 2B THANKS YOU FOR WAITING. Please take a toy car. Drive safely, citizen."
+        elseif iDead
+            let iNext := 4
+        endif
+    endif
+
+    ; The class steps off the road when the light changes. It has done so many thousand times.
+    if iStep == 4
+        let fAside := 130 * fTime
+        if fAside > 330
+            let fAside := 330
+        endif
+    endif
+    Call rPut 9 (0 - fLane) (fDist - 700) 0 0 0
+    Call rPut 5 (0 - fLane) fDist 0 0 0
+    if iStep == 3 || iNext == 3
+        Call rHide 6
+        Call rPut 4 (20 - fLane) (fDist + 40) (10 - 30 * fTime) (160 * fTime) (70 * fTime)
+    elseif iStep == 4 && iDead && iMad
+        Call rPut 6 (0 - fLane) fDist 0 0 0
+    else
+        Call rPut 6 (100 - fLane - fAside * 1.4) fDist (1.5 * (abs (sin (300 * fTime))) * (iStep == 4)) 0 0
+    endif
+
+    if iMad == 0
+        rWho.SetRestrained 1
+        Call rPin rWho (30 - fLane + 0.35 * fAside) (fDist - 46) 1 180
+        if iStep == 4
+            Call rHide 7
+            Call rPut 8 (62 - fLane + 0.35 * fAside) (fDist - 60) 96 0 0
+        else
+            Call rPut 7 (62 - fLane) (fDist - 60) 96 (3 * (sin (120 * fTime))) 0
+        endif
+    else
+        ; HIT AND RUN. The paddle falls, and what was under it fires.
+        Call rHide 7
+        Call rHide 8
+        if fAhead > 0.4
+            Call rPin rWho (rWho.GetPos X) ((rWho.GetPos Y) - fAhead) (rWho.GetPos Z) (rWho.GetAngle Z)
+        endif
+        if iDead == 0
+            rWho.SetRestrained 0
+            if rWho.IsInCombat == 0
+                rWho.StartCombat player
+            endif
+            Call rHit rWho fStep 1.8 0
+        endif
+    endif
+    if iStep >= 3 && fDist < (0 - 2600)
+        SetFunctionValue 1
+        return
+    endif
+
+    player.AuxVarSetFlt "_FCLiveMad" iMad
+    player.AuxVarSetFlt "*FCLiveHold" (iNext == 2)
+    player.AuxVarSetFlt "_FCLiveDist" fDist
+    if iNext != iStep
+        let fTime := 0
+        player.AuxVarSetFlt "_FCLiveStep" iNext
+    endif
+    player.AuxVarSetFlt "_FCLiveTime" fTime
+end

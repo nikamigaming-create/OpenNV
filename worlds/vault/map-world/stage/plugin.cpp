@@ -34,13 +34,14 @@ void compileCalls() {
     calls.intro = compile("opening", R"(begin function {}
 if player.AuxVarGetFlt "*FCMapState" == 2 && player.AuxVarGetFlt "_FCMapOpening"
     player.AuxVarSetFlt "*FCMapState" 3
-    player.AuxVarSetFlt "*FCScoreCue" 6
     SetFunctionValue 1
 endif
 end)");
     calls.introTick = compile("opening clock", R"(float fClock
 int iOffer
-begin function {fClock, iOffer}
+int iScore
+int iEngine
+begin function {fClock, iOffer, iScore, iEngine}
 if player.AuxVarGetFlt "*FCMapState" != 3
     SetFunctionValue -1
     return
@@ -48,13 +49,16 @@ endif
 player.AuxVarSetFlt "*FCMapWait" 0
 player.AuxVarSetFlt "*FCMapTime" fClock
 if iOffer
-    MessageExAlt 3 "Activate to skip"
+    MessageExAlt 3 "Any key skips"
 endif
-if fClock >= 81.5 && fClock < 114.9
+if iScore
+    player.AuxVarSetFlt "*FCScoreCue" iScore
+endif
+if iEngine
     player.AuxVarSetFlt "*FCRoadPitch" 1.08
     player.AuxVarSetFlt "*FCRoadLoop" 1
 endif
-SetFunctionValue ((IsControlPressed 5) || (IsButtonPressed 4096))
+SetFunctionValue (GetNumKeysPressed || GetNumMouseButtonsPressed || (IsButtonPressed 4096) || (IsButtonPressed 8192) || (IsButtonPressed 16384) || (IsButtonPressed 32768) || (IsButtonPressed 16))
 end)");
     calls.introEnd = compile("opening end", R"(int iState
 begin function {iState}
@@ -637,9 +641,10 @@ void frame() {
         const float at = float(play->time());
         const bool offer = !offered && at >= 2;
         offered = offered || offer;
-        const double down = script::number(calls.introTick, script::bits(at), int(offer));
-        if (down < 0 || (down > 0 && offered && armed)) { finish(); return; }
-        armed = down == 0;
+        const double down = script::number(calls.introTick, script::bits(at), int(offer), std::exchange(play->scenery.score, 0), int(play->scenery.engine));
+        // Whatever is still held from the menu is not a wish. The next press is, from the first second on.
+        if (down < 0 || (down > 0 && armed)) { finish(); return; }
+        armed = armed || down == 0;
         if (play->hasView()) projector.show(play->view(), at, war->clouds.quake);
     }
     hear();

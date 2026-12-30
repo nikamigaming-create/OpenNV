@@ -1,0 +1,18 @@
+; One of the five lights of these places burns: 0 the moon, 1 noon, 2 dusk, 3 the fire, 4 the crack of the door. Below zero: none.
+int iWhich
+int iLight
+ref rLight
+begin function {iWhich}
+    let iLight := 0
+    while iLight < 5
+        let rLight := BuildRef (GetModIndex "OpenNV.esp") (7720 + iLight)
+        if iLight == iWhich
+            if rLight.GetDisabled
+                rLight.Enable 0
+            endif
+        elseif rLight.GetDisabled == 0
+            rLight.Disable 0
+        endif
+        let iLight += 1
+    loop
+end

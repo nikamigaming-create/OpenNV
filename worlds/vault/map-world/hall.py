@@ -20,7 +20,7 @@ import clinic_chart
 import birth_record
 import license_machine
 import first_light
-import hazards, crossing, road_cast, license_dials, dispatch_hood, driver_quests, fleet_truck, ambush
+import hazards, crossing, road_cast, license_dials, dispatch_hood, driver_quests, fleet_truck, ambush, last_hill, live_road, other_lands, birth_road
 import walk
 from wastes.crosscountry.records import group, rec, sub
 
@@ -173,15 +173,31 @@ def plugin(out, table, letters, land):
     bridge, warning, freight = crossing.made(out)
     cast, witnesses = road_cast.made(out)
     traps, burst, cable = ambush.made(out)
+    hill_folk, hill_things, hill_held, hill_still = last_hill.made(out, begins.SCRIPT)
+    land_uses, land_things, land_lamps, land_held, land_still = other_lands.made(out, begins.SCRIPT)
+    hill_folk += land_uses
+    hill_things += land_things
+    hill_held += land_held
+    hill_still += land_still
     cloud, horizon = first_light.made(out, at=(0, 4450, 0))
     lamp_bases, lamp_refs = first_light.illumination()
-    roadside += freight + witnesses + cable + horizon + lamp_refs
-    stats += traps + cloud
-    lights += burst + lamp_bases
+    roadside += freight + witnesses + cable + horizon + lamp_refs + hill_held
+    stats += traps + cloud + hill_things
+    cast += hill_folk
+    birth_groups, birth_stats, birth_refs = birth_road.made(out, begins.SCRIPT)
+    cast += birth_groups
+    stats += birth_stats
+    roadside += birth_refs
+    lights += burst + lamp_bases + last_hill.lamps() + land_lamps
+    live_stats, live_acts, live_lights, live_refs = live_road.made(out, begins.SCRIPT)
+    roadside += live_refs
+    stats += live_stats
+    acts += live_acts
+    lights += live_lights
     stats += bridge
     lights += warning
     ground, beam, outside = road.made(out / 'meshes' / b.FOLDER,
-                                      out / 'nvse/user_defined_functions/FCVault', roadside)
+                                      out / 'nvse/user_defined_functions/FCVault', roadside, hill_still)
     stats += ground + cars
     lights += beam + lamps
     stats += more; lights += bulbs
@@ -219,6 +235,11 @@ if __name__ == '__main__':
                  'LicenseGate', 'LicenseHold', 'LicenseUsed', 'LicensePaint', 'LicenseMachine',
                  'LicenseDesk', 'LicenseNative', 'LicenseFeed', 'LicenseScreen', 'Family', 'Hazard', 'Crossing', 'Cast', 'DialPaint', 'DialStep', 'TripPages', 'TripPick', 'TripMap', 'TruckBody',
                  'Dispatch', 'DeskVoice', 'TripTick', 'TripRescue', 'Fresh', 'ln_FCVault', 'TripSound', 'TripDrive', 'TripScene',
+                 'LastHill', 'HillCross', 'HillStand', 'HillSay', 'HillPin', 'HillUsed', 'HillLamp', 'HillCab', 'HillTruck', 'HillClear',
+                 *sorted(p.stem for p in Path(__file__).with_name('begin').glob('Land*.txt')),
+                 'BirthRoad', 'BirthClear', 'BirthUsed',
+                 'LiveStart', 'LiveRoad', 'LiveEnd', 'LivePut', 'LiveHide', 'LiveWho', 'LiveGone', 'LivePin', 'LiveClear', 'LiveStrike', 'LiveUsed',
+                 'LiveHijack', 'LiveBlock', 'LiveSchool',
                  'Recover', 'TruckInspect', 'TruckPick', 'ArrivalWest', 'ArrivalEast', 'Ambush', 'TruckReturn', 'DriverQuests',
                  'Clinic', 'ClinicStage', 'Opening', 'FirstLight', 'Revise', 'RevisePick', 'ClinicPick', 'ClinicPaper', 'ClinicEnvelope', 'ClinicChart', 'CapitalChart', 'CourierCopy'):
         place = 'nvse/plugins/scripts' if name[:3] in ('gr_', 'ln_') else 'nvse/user_defined_functions/FCVault'

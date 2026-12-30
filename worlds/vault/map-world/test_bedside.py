@@ -479,7 +479,7 @@ class Marks(unittest.TestCase):
                 '*FCDeskFX *FCRoadLoop *FCScoreCue *FCScoreVoice *FCScoreFrames *FCWrenSay *FCWrenVoice').split())
 
     def test_every_mark_is_dropped_or_kept_on_purpose(self):
-        dropped = re.findall(r'^\s+player\.AuxVarErase "([^"]+)"', (ROOT / 'Fresh.txt').read_text('ascii'), re.M)
+        dropped = re.findall(r'^\s+(?:player|rPerson)\.AuxVarErase "([^"]+)"', (ROOT / 'Fresh.txt').read_text('ascii'), re.M)
         self.assertEqual(len(dropped), len(set(dropped)))
         self.assertFalse(self.KEPT & set(dropped))
         used = set()

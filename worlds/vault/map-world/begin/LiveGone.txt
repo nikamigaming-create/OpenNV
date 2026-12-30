@@ -1,0 +1,14 @@
+; Whoever is in this place of the road's people goes, and is forgotten.
+int iSlot
+ref rWho
+begin function {iSlot}
+    if iSlot >= player.AuxVarSize "_FCLiveWho"
+        return
+    endif
+    let rWho := player.AuxVarGetRef "_FCLiveWho" iSlot
+    if eval IsReference rWho
+        rWho.SetRestrained 0
+        rWho.Disable 0
+        rWho.MarkForDelete
+    endif
+end

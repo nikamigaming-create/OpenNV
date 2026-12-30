@@ -26,6 +26,7 @@ from .people import Folk
 from .speech import Speech
 from . import by_number,junktown,owned,towns
 from .paths import Paths
+from .waysides import paths_along,walks as hand_made
 from .chart import header,draw
 from ..crosscountry.navigation import index
 from ..crosscountry.interiors import group_rooms
@@ -105,7 +106,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     for floor in dict.fromkeys(f for floors in homes.values() for f in floors if f not in rooms.floors):
         file=maps/f'{floor[0]}-{floor[1]}.json';x=Export(campaign,file.stem) if file.is_file() else None
         if x is None or x.outdoors:print('  still to come:',*floor,'' if x is None else 'on the land',flush=True);continue
-        rooms.add(x);print(f'  {ways.names[floor]}: {len(rooms.floors[floor].refs)} placed, {time.time()-clock:.0f}s',flush=True)
+        rest.map=floor[0];rooms.add(x,rest);print(f'  {ways.names[floor]}: {len(rooms.floors[floor].refs)} placed, {time.time()-clock:.0f}s',flush=True)
     rooms.join(mouths.door);lifts=Lifts(key,SELF|0x1400,ways,rooms);print('  no way yet:',rooms.shut_off,flush=True)
     if look:
         from .glance import picture
@@ -128,8 +129,10 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     # The country between the towns, set round everything the old maps already put down.
     road=california.Road(campaign);strip=california.Strip(road);crossings=gates.spots(road,land,g,strip,entry);known=forms();wild=Wild(g,known,4400+len(campaign)+int(campaign[-1]),[(x,y) for name,(x,y,z),*_ in stand.refs if '_cell_' not in name])
     for x,y in [p[:2] for w in crossings if w[0]==key for p in w[1:4]]:j,i=wild.at(x,y);wild.full[max(0,j-14):j+15,max(0,i-14):i+15]=True
+    openings=mouths.openings();print('  on the first walks:',*hand_made(wild,campaign,openings),flush=True)
     cities=outskirts(wild,campaign);stops=pockets(wild);open_=country(wild);poles=lines(wild);wild.settle()
     for x,y in wild.fields:paths.field(x,y,24*M,wild.full)
+    paths_along(paths,wild,openings)
     print(f'  outdoors: {len(wild.refs)} things, {len(wild.live)} living, {len(wild.crates)} boxes, {poles} poles, stops {stops}, open country {open_}, streets {cities}, missing {sorted(wild.missing)}, {time.time()-clock:.0f}s',flush=True)
     streets=scatter(paths,stand.refs)
     walks,listed=paths.bake();print(f'  {sum(map(len,paths.sheets.values()))} path triangles in {len(walks)} squares, most in one {max(map(len,paths.sheets.values()))}, {time.time()-clock:.0f}s',flush=True)
@@ -167,7 +170,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     print(f'  {serial-before} plants, rocks and wrecks, {time.time()-clock:.0f}s',flush=True)
     for n,place in enumerate(land.said['places']):
         x,y=arrival(paths,streets,place['name'],land.world(place['at']));z=float(g.z(x,y))+40;fixed+=marker(spots+n,place['name'],(x,y,z),icon=1 if not place['under'] else 5,name=f'{key}Mark{n:02}')
-    lift,calls,buttons,held_in=lifts.records();lifts.functions(DATA,ways.names);made,sheets,ways_out=rooms.cells(ids,base_of,held_in);fixed+=mouths.records(rooms)
+    lift,calls,buttons,held_in=lifts.records();lifts.functions(DATA,ways.names);made,sheets,ways_out=rooms.cells(ids,base_of,held_in);fixed+=mouths.records(rooms)+rooms.outside(ids)
     valley=california.build(road,strip,SELF|0x210000)
     variables,scripts,acts,yard,held=gates.records(road,crossings,SELF,strip);gates.functions(road,valley,DATA,esp)
     # A town without anybody in it has nothing to say: a build of a few towns may leave Junktown out.

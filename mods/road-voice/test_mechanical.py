@@ -20,7 +20,7 @@ class Effects(unittest.TestCase):
     def test_contract(self):
         root = self.folder
         expected = {'DeskSwitch', 'DeskShutter', 'DeskPrint', 'DeskTake',
-                    'RoadHorn', 'RoadImpact', 'RoadEngine', 'RoadTow'}
+                    'RoadHorn', 'RoadImpact', 'RoadEngine', 'RoadTow', 'HillBed', 'HillDoor'}
         self.assertEqual({item.stem for item in root.iterdir()}, expected)
         for name in sorted(expected):
             with self.subTest(name=name), wave.open(str(root / (name + '.wav'))) as audio:
@@ -38,6 +38,31 @@ class Effects(unittest.TestCase):
                     self.assertLess(np.corrcoef(pcm.T)[0, 1], .998)
                 else:
                     self.assertFalse(pcm[[0, -1]].any())
+
+    def test_last_hill_keeps_the_seconds_of_the_scene(self):
+        import hill_sound as hill
+        with wave.open(str(self.folder / 'HillBed.wav'), 'rb') as source:
+            bed = np.frombuffer(source.readframes(source.getnframes()), '<i2').astype(float) / 32768
+
+        def level(start, end):
+            return np.sqrt(np.mean(bed[round(start * RATE):round(end * RATE)] ** 2))
+
+        def bright(start, end):
+            part = bed[round(start * RATE):round(end * RATE)]
+            power = abs(np.fft.rfft(part))
+            return (power * np.fft.rfftfreq(part.size, 1 / RATE)).sum() / power.sum()
+
+        self.assertEqual(len(bed), round(21.7 * RATE))
+        self.assertFalse(bed[round(17.71 * RATE):round(18.69 * RATE)].any())
+        # One shot out of a quiet night, and then the night is gone.
+        self.assertGreater(level(hill.SHOT, hill.SHOT + .1), 6 * level(11.9, 12.6))
+        self.assertLess(level(13.25, 13.55), .005)
+        # Every throw takes some of the treble away, and the shovel brings it back.
+        below = [bright(at, at + .3) for at in hill.THROWS]
+        self.assertGreater(below[0], 1.2 * below[1])
+        self.assertGreater(below[1], 1.2 * below[2])
+        self.assertGreater(bright(hill.DIGS[1], hill.DIGS[1] + .3), 3 * below[0])
+        self.assertGreater(level(21.2, 21.5), 2 * level(20.72, 20.9))
 
     def test_tow_timing_and_levels(self):
         def level(signal):

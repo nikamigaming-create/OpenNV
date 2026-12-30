@@ -12,6 +12,8 @@ begin function {rBase}
     elseif rBase == (GetFormFromMod "OpenNV.esp" "0009A1") && GetModIndex "TaleOfTwoWastelands.esm" < 255
         let iPlace := 2
     else
+        let rTask := CompileScript "FCVault/LandMap.txt"
+        SetFunctionValue (Call rTask rBase)
         return
     endif
     SetFunctionValue 1
@@ -33,6 +35,16 @@ begin function {rBase}
     endif
     let rTask := CompileScript "FCVault/Family.txt"
     let iFamily := Call rTask
+    if iPlace == 1
+        ; The same hill waits for everybody, whoever they are.
+        let iFamily := 0
+        player.AuxVarSetFlt "_FCWestDraw" 1
+    endif
+    if iPlace == 2
+        ; And the same bridge, and the same machine at the other end of it.
+        let iFamily := 0
+        player.AuxVarSetFlt "_FCEastDraw" 1
+    endif
     player.AuxVarSetFlt "_FCTripFamily" iFamily
     if iPlace == 1
         let iRoll := player.AuxVarGetFlt "_FCWestDraw"

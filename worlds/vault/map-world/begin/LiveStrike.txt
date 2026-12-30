@@ -1,0 +1,45 @@
+; Whoever is held at a moving place cannot follow their own head for where to stand, so their hands are led, too: one shot or one blow at a
+; time, with their own weapon, turned to the driver. fEvery: seconds between two. fReach: a blow lands within it. 0: it is a gun.
+; A swerving truck is hard to hit, and hard to hit out of.
+ref rWho
+float fStep
+float fEvery
+float fReach
+float fNext
+float fOff
+ref rArm
+begin function {rWho, fStep, fEvery, fReach}
+    SetFunctionValue 0
+    if rWho.GetDead
+        return
+    endif
+    let fNext := (rWho.AuxVarGetFlt "*FCLiveNext") - fStep
+    if fReach > 0 && rWho.AuxVarGetFlt "*FCLiveBlow" && fNext < fEvery - 0.4
+        ; The arm is down.
+        rWho.AuxVarSetFlt "*FCLiveBlow" 0
+        if (rWho.GetDistance player) < fReach && (abs (player.AuxVarGetFlt "*FCRoadWheel")) < 0.7
+            player.DamageAV Health 11
+            SetFunctionValue 1
+        endif
+    endif
+    if fNext <= 0
+        let fNext := fEvery * (0.75 + GetRandomPercent / 200)
+        if rWho.IsWeaponOut == 0
+            ; Nothing comes out of a gun on somebody's back.
+            rWho.SetWeaponOut 1
+            let fNext := 1.2
+        elseif fReach > 0
+            rWho.PlayGroup AttackRight 1
+            rWho.AuxVarSetFlt "*FCLiveBlow" 1
+        else
+            let rArm := rWho.GetEquippedObject 5
+            if IsFormValid rArm
+                let fOff := (abs (player.AuxVarGetFlt "*FCRoadWheel")) * 14 + 3
+                rWho.SetAngle Z ((rWho.GetHeadingAngle player) + (rWho.GetAngle Z) + fOff * (GetRandomPercent - 50) / 50)
+                rWho.FireWeapon rArm
+                SetFunctionValue 1
+            endif
+        endif
+    endif
+    rWho.AuxVarSetFlt "*FCLiveNext" fNext
+end

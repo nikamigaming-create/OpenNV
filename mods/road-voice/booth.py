@@ -33,6 +33,16 @@ SIDES = (
      "A private joke with the one person who knows her well. Natural American Southwest. "
      "One breath with an understated smile in her voice, relaxed close conversation."),
 )
+# The other people of the road. Each voice is designed once, and every line is read by that one recording.
+OTHERS = {
+    "Boy": ("My dad says the truck comes by every night. I just hold the lamp. That's all I do.",
+            "A ten year old American boy from the Nevada desert, a small high unbroken child's voice. "
+            "Frightened and tired, plain speech, no acting, a little out of breath, close microphone."),
+    "Man": ("Put it down over there. Slowly. I am not going to say it a second time.",
+            "A man of about fifty with a very low, rough, quiet voice. He never needs to raise it. "
+            "Slow, dry, cold and tired. American, close microphone, no shouting."),
+}
+REFERENCE = {"Boy": "DesignBoy3", "Man": "DesignMan1"}                # which design was chosen: a child's pitch without shouting, and the lowest man
 ROOT = Path(__file__).resolve().parents[2]
 BANK = ROOT / "tmp/road-voice/reads"
 VOX = "7936080b41163874f38610f46f438e2c0757f9fd"
@@ -102,20 +112,46 @@ def cast(studio, torch, model):
         record(key, line, rate, script=text, direction=note, seed=seed, model=model)
 
 
-def direct(studio, torch, model, number, names):
-    from direction import BEATS
-    reference = BANK / 'DesignWren3.wav'
+def meet(studio, torch):
+    """Design the other voices, three tries each."""
+    from qwen_tts import Qwen3TTSModel
+    actor = Qwen3TTSModel.from_pretrained(str(read_slot(studio, "Design")), device_map="cuda:0", dtype=torch.bfloat16,
+                                          attn_implementation="sdpa", local_files_only=True)
+    for who, (text, note) in OTHERS.items():
+        for k in range(1, 4):
+            key = f"Design{who}{k}"
+            if (BANK / (key + ".json")).is_file():
+                continue
+            seed = 201103 + 197 * k + 31 * len(who + text)
+            choose_seed(torch, seed)
+            with torch.inference_mode():
+                lines, rate = actor.generate_voice_design(text=text, instruct=note, language="English",
+                                                          temperature=.88, top_p=.976, top_k=40, max_new_tokens=215)
+            record(key, lines[0], rate, script=text, direction=note, seed=seed, model="Design")
+
+
+def reference_of(name):
+    """The one recording that a line's voice is taken from."""
+    from direction import VOICES
+    who = VOICES.get(name)
+    reference = BANK / ((REFERENCE[who] if who else 'DesignWren3') + '.wav')
     info = json.loads(reference.with_suffix('.json').read_text())
-    if not info.get('original') or info['script'] != SIDES[2][0] or info['seed'] != 148042:
-        raise ValueError('Use the original Wren casting session')
+    if not info.get('original') or info['script'] != (OTHERS[who][0] if who else SIDES[2][0]) or not who and info['seed'] != 148042:
+        raise ValueError('Use the original casting session')
     if hashlib.sha256(reference.read_bytes()).hexdigest() != info['sha256']:
         raise ValueError('Reference changed')
+    return reference, info
+
+
+def direct(studio, torch, model, number, names):
+    from direction import BEATS
     path = read_slot(studio, model)
     reads = {}
     for name in names or BEATS:
         idx = tuple(BEATS).index(name)
         text, note = BEATS[name]
         key = f"{name}{model}{number}"
+        reference, info = reference_of(name)
         if model == 'Vox' and number == 1:
             raise ValueError('First warm-ups are retired. Start Vox auditions at take 2.')
         if (BANK / (key + '.json')).is_file():
@@ -123,7 +159,7 @@ def direct(studio, torch, model, number, names):
             if prior['script'] != text or prior['direction'] != note or prior['reference'] != info['sha256']:
                 raise FileExistsError('Retake needs a new index')
             continue
-        reads[key] = text, note, 770100 + number * 173 + idx * 11
+        reads[key] = text, note, 770100 + number * 173 + idx * 11, reference, info
     if not reads:
         return
     if model == "Vox":
@@ -135,9 +171,7 @@ def direct(studio, torch, model, number, names):
         import soundfile as sf
         actor = Qwen3TTSModel.from_pretrained(str(path), device_map="cuda:0", dtype=torch.bfloat16,
                                               attn_implementation="sdpa", local_files_only=True)
-        prompt = actor.create_voice_clone_prompt(ref_audio=sf.read(reference, dtype='float32'),
-                                                 ref_text=info['script'], x_vector_only_mode=False)
-    for key, (text, note, seed) in reads.items():
+    for key, (text, note, seed, reference, info) in reads.items():
         choose_seed(torch, seed)
         with torch.inference_mode():
             if model == "Vox":
@@ -149,6 +183,8 @@ def direct(studio, torch, model, number, names):
                                       reference_wav_path=str(reference), max_len=225, retry_badcase=False, **extra)
                 rate = actor.tts_model.sample_rate
             else:
+                prompt = actor.create_voice_clone_prompt(ref_audio=sf.read(reference, dtype='float32'),
+                                                         ref_text=info['script'], x_vector_only_mode=False)
                 lines, rate = actor.generate_voice_clone(text=text, language="English", voice_clone_prompt=prompt,
                                                           temperature=.90, top_p=.976, top_k=40, max_new_tokens=160)
                 line = lines[0]
@@ -161,6 +197,7 @@ def main():
     parser.add_argument('--take', type=int, choices=range(1, 10))
     parser.add_argument('--model', choices=('Vox', 'Base'))
     parser.add_argument('--names', nargs='+')
+    parser.add_argument('--meet', action='store_true', help='Design the voices of the other people')
     args = parser.parse_args()
     if BANK.resolve() != BANK:
         raise ValueError("Unexpected output folder")
@@ -170,6 +207,9 @@ def main():
         use_scratch(Path(temp))
         import torch
         torch.set_num_threads(4)
+        if args.meet:
+            meet(args.studio, torch)
+            return
         models = ("Vox", "Design") if not args.take else ((args.model,) if args.model else ('Vox', 'Base'))
         for model in models:
             limit = time.monotonic() + 90

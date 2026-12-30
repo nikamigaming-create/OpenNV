@@ -141,20 +141,20 @@ begin function {iAction}
             let fWarm += fGuard
             player.AuxVarSetFlt "*FCFirstWarm" fWarm
         endif
-        ; A key still held from New is not a request to skip the drive.
-        let iDown := (IsControlPressed 5) || (IsButtonPressed 4096)
-        if fWarm >= 2 && iDown && player.AuxVarGetFlt "*FCFirstDown" == 0
+        ; Any key skips, from the first frame on. One still held from before is not a request.
+        let iDown := GetNumKeysPressed || GetNumMouseButtonsPressed || (IsButtonPressed 4096) || (IsButtonPressed 8192) || (IsButtonPressed 16384) || (IsButtonPressed 32768) || (IsButtonPressed 16)
+        if iDown && player.AuxVarGetFlt "*FCFirstDown" == 0
             let iSkip := 1
         endif
         player.AuxVarSetFlt "*FCFirstDown" iDown
         if iSkip == 0 && iSync == 0 && fWarm >= 2
             ; The road is already moving. Request the score once, after
             ; the windshield has actually had two seconds to settle.
-            MessageExAlt 2.5 "Activate to skip"
             if player.AuxVarGetFlt "*FCTruckMatch"
                 ; The bombs fell on the table. This is the surviving rig.
                 let iSync := 3
             else
+                MessageExAlt 2.5 "Any key skips"
                 player.AuxVarSetFlt "*FCScoreCue" 1
                 let iSync := 1
             endif
@@ -283,8 +283,11 @@ begin function {iAction}
                 rFlash.Disable
             endif
         endif
-        player.SetAngle Z 0
-        player.SetAngle X fLook
+        ; Behind the wheel the driver looks where the driver likes.
+        if player.AuxVarGetFlt "*FCTruckMatch" == 0
+            player.SetAngle Z 0
+            player.SetAngle X fLook
+        endif
         SetFunctionValue 1
         return
     endif

@@ -10,18 +10,18 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from license_card import dds
-from waybill import SIZE, TYPE, clear, field, mark, place, sheet
+from waybill import SIGN, SIZE, TYPE, clear, field, mark, place, sheet
 
 
-BLUE = (27, 51, 123)
-RUST = (147, 52, 28)
+BLUE = (32, 46, 98)
+RUST = (134, 52, 34)
 BROWN = (71, 45, 30)
-BRASS = (201, 153, 75)
-TEAL = (27, 117, 116)
-CREAM = (255, 235, 185)
+BRASS = (174, 137, 78)
+TEAL = (31, 95, 91)
+CREAM = (240, 225, 185)
 STEEL = (157, 169, 168)
 ROUTE = (199, 782, 1650)
-HAND = 'segoeprb.ttf'
+HAND = 'MISTRAL.TTF'
 
 
 def wrist(draw, points, colour=BLUE, weight=6):
@@ -32,39 +32,15 @@ def wrist(draw, points, colour=BLUE, weight=6):
     draw.line([tuple(p) for p in path], colour, weight, joint='curve')
 
 
-def duffel(note):
-    """The doctor's sketch on the back of the receipt."""
-    draw = ImageDraw.Draw(note)
-    for pts, weight in (
-        ([(608, 249), (658, 275), (686, 266), (723, 213)], 6),
-        ([(690, 221), (722, 206), (728, 195), (721, 241)], 5),
-        ([(737, 220), (732, 141), (753, 131), (839, 141)], 6),
-        ([(839, 141), (867, 144), (883, 165), (879, 219)], 5),
-        ([(734, 216), (768, 229), (826, 226), (884, 217)], 6),
-        ([(777, 144), (776, 102), (820, 89), (819, 142)], 6),
-        ([(787, 139), (781, 113), (818, 95), (829, 144)], 4),
-        ([(754, 153), (792, 149), (829, 149), (858, 160)], 3),
-        ([(844, 143), (825, 159), (839, 197), (841, 224)], 4),
-        ([(837, 155), (872, 149), (878, 175), (875, 213)], 3),
-        ([(735, 237), (751, 233), (817, 235), (876, 229)], 3),
-    ):
-        wrist(draw, pts, weight=weight)
-    for x in (767, 810):
-        draw.line([(x, 146), (x - 3, 218), (x + 6, 216), (x + 7, 142)], BLUE, 3)
-    draw.rectangle((784, 172, 798, 184), outline=BLUE, width=3)
-
-
 def reminder():
     ink = clear((923, 328))
     draw = ImageDraw.Draw(ink)
     for y in (125, 245):
         draw.line((27, y, 895, y), (56, 99, 112, 93), 2)
-    mark(ink, (50, 40, 735, 91), 'Keys in the duffel', HAND, BLUE, slant=.10)
-    mark(ink, (52, 159, 611, 89), 'by the front door.', HAND, BLUE, slant=.12)
-    wrist(draw, [(284, 263), (346, 251), (567, 250), (588, 260)], weight=5)
-    wrist(draw, [(345, 273), (400, 262), (482, 274), (556, 264)], weight=3)
-    duffel(ink)
-    return sheet(ink, (244, 232, 195), 982)
+    mark(ink, (56, 26, 800, 108), 'Keys in the duffel', HAND, BLUE, slant=.10)
+    mark(ink, (62, 148, 760, 104), 'by the front door.', HAND, BLUE, slant=.12)
+    wrist(draw, [(238, 268), (300, 257), (521, 255), (570, 266)], weight=5)
+    return sheet(ink, (224, 219, 200), 982)
 
 
 def docket():
@@ -73,7 +49,7 @@ def docket():
     draw.rounded_rectangle((13, 12, 1774, 195), 9, outline=RUST, width=3)
     mark(ink, (47, 27, 377, 24), 'FOUND WITH YOU', colour=RUST, spacing=25)
     draw.line((455, 40, 1738, 40), RUST, 2)
-    return sheet(ink, (254, 234, 187), 124)
+    return sheet(ink, (233, 222, 191), 124)
 
 
 def property_file():
@@ -89,10 +65,10 @@ def property_file():
     mark(ink, (91, 48, 489, 28), 'GOODSPRINGS   /   CLINIC', colour=BROWN, spacing=23)
     mark(ink, (640, 44, 286, 32), 'No.  048317', TYPE, RUST)
     draw.line((87, 93, 929, 93), BROWN, 4)
-    mark(ink, (88, 109, 840, 102), 'PATIENT PROPERTY', 'impact.ttf', BROWN, spacing=8)
+    mark(ink, (88, 109, 840, 102), 'PATIENT PROPERTY', SIGN, BROWN, spacing=8)
     draw.line((87, 225, 929, 225), BROWN, 4)
     draw.line((87, 235, 929, 235), BROWN, 2)
-    return sheet(ink, (207, 157, 94), 83)
+    return sheet(ink, (180, 146, 100), 83)
 
 
 def string_tie():
@@ -118,7 +94,7 @@ def string_tie():
 
 def cover(scene):
     place(scene, property_file(), (1024, 509), 0, 7)
-    place(scene, string_tie(), (1710, 546), -4, 5)
+    place(scene, carried(string_tie(), 5), (1710, 546), -4, 5)
     place(scene, reminder(), (626, 510), 3.4, 4)
     # A translucent piece of yellowed paper tape across the note.
     tape = clear((304, 65))
@@ -279,12 +255,25 @@ def hang(scene, piece, pivot, target, degrees):
     place(scene, piece, centre, degrees, 9)
 
 
+def carried(piece, seed):
+    """Years of pocket dirt: dull metal, chipped colour, grime in the low spots."""
+    rng = np.random.default_rng(seed)
+    pocket = field(rng, piece.size, 5) + .6 * field(rng, piece.size, 17)
+    fine = field(rng, piece.size, 2)
+    rgba = np.asarray(piece, np.float32).copy()
+    shade = np.clip(.87 + .11 * pocket + .05 * fine, .5, 1)
+    rgba[:, :, :3] *= shade[:, :, None]
+    chips = (pocket + .5 * fine > 1.3)[:, :, None]
+    rgba[:, :, :3] = np.where(chips, rgba[:, :, :3] * .35 + (45, 38, 28), rgba[:, :, :3])
+    return Image.fromarray(np.clip(rgba, 0, 255).astype('u1'))
+
+
 def paper():
     scene = clear(SIZE)
     cover(scene)
     place(scene, ring(False), (1230, 236), 0, 5)
-    hang(scene, ignition(), (84, 156), (1321, 236), -17)
-    hang(scene, tag(), (167, 44), (1155, 282), 20)
+    hang(scene, carried(ignition(), 21), (84, 156), (1321, 236), -17)
+    hang(scene, carried(tag(), 34), (167, 44), (1155, 282), 20)
     place(scene, ring(True), (1230, 236), 0, 3)
     return scene
 
@@ -306,9 +295,9 @@ def panel():
         <red>255</red><green>255</green><blue>255</blue>
         {offset('width', 2048)}{offset('height', 1024)}
     </image>
-    <text name="Route"><depth>5</depth><font>1</font>
+    <text name="Route"><depth>5</depth><font>2</font>
         {offset('x', x)}{offset('y', y)}{offset('wrapwidth', width)}
-        <red>27</red><green>51</green><blue>123</blue><systemcolor>0</systemcolor>
+        <red>32</red><green>46</green><blue>98</blue><systemcolor>0</systemcolor>
         <string></string>
     </text>
 </rect>

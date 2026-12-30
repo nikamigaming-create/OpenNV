@@ -59,7 +59,7 @@ begin function {iPage}
         elseif iDraw == 1
             MessageBoxExAlt rPick "She gets back with your wallet. The bridge takes the cab. A medic puts the card beside a surrogate's chart and starts copying the seven numbers.|Follow the voice"
         elseif iChoice == 1
-            MessageBoxExAlt rPick "She steps out. The emergency seal throws you into the cold bed. The next hand on the latch belongs to someone who found the truck two centuries later.|Follow the voice"
+            MessageBoxExAlt rPick "She steps out. The emergency seal throws you into the cold bed. The next hand on the latch belongs to somebody with a salvage crew. The release was on the outside.|Follow the voice"
         else
             MessageBoxExAlt rPick "Both beds freeze. Only one alarm sounds when the power returns. Through the frost you can see your license taped to the glass.|Follow the voice"
         endif

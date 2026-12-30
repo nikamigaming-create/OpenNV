@@ -1,0 +1,8 @@
+; The driver reaches across for her door. BirthRoad.txt sees it on its next frame.
+ref rThing
+ref rWho
+begin function {rThing, rWho}
+    if rWho == player && player.AuxVarGetFlt "_FCBirthStep" == 3
+        player.AuxVarSetFlt "*FCBirthUsed" 1
+    endif
+end

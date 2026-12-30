@@ -13,10 +13,10 @@ from license_card import dds
 from waybill import SIGN, SIZE, clear, field, mark, place, sheet
 
 
-INK = (28, 73, 72)
+INK = (36, 66, 60)
 RULE = (52, 103, 97, 162)
 PENCIL = (57, 52, 49, 210)
-RED = (169, 55, 31)
+RED = (150, 48, 32)
 DRIVER = (195, 365, 1015)
 
 
@@ -108,12 +108,12 @@ def record():
     for y in (565, 678, 746):
         d.line((66, y, 647, y), RULE, 2)
     writing = clear((613, 240))
-    mark(writing, (9, 4, 574, 84), 'Brought in from', HAND, BLUE, slant=.09)
-    mark(writing, (12, 112, 511, 93), 'the cemetery.', HAND, BLUE, slant=.1)
-    wrist(ImageDraw.Draw(writing), [(181, 204), (237, 195), (432, 200), (510, 214)], BLUE, 4)
+    mark(writing, (9, 0, 574, 98), 'Brought in from', HAND, BLUE, slant=.09)
+    mark(writing, (16, 104, 540, 98), 'the cemetery.', HAND, BLUE, slant=.1)
+    wrist(ImageDraw.Draw(writing), [(121, 210), (187, 201), (382, 206), (440, 218)], BLUE, 4)
     ink.alpha_composite(writing.rotate(1.9, Image.Resampling.BICUBIC, expand=True), (73, 457))
     ink.alpha_composite(diagram(), (661, 384))
-    return sheet(ink, (250, 232, 191), 901)
+    return sheet(ink, (230, 221, 196), 901)
 
 
 def gauze():
@@ -176,7 +176,7 @@ def fragment(outline, creases, seed):
     height = 9 * level(edge, 2.2) + 21 * level(edge, 8) + 10 * level(edge, 21)
     height -= 3 * level(ridge, 1.1) + 6 * level(ridge, 5)
     height += 3.6 * stain + .45 * pit + .068 * grit
-    colour = np.array([105, 109, 117]) + (31 * stain + 13 * grit + 19 * pit)[:, :, None]
+    colour = np.array([104, 101, 96]) + (31 * stain + 13 * grit + 19 * pit)[:, :, None]
     colour -= 24 * level(ridge, 1.6)[:, :, None]
     return polished(height, colour, edge, 1)
 
@@ -232,7 +232,7 @@ def packet():
     d = ImageDraw.Draw(package)
     d.rectangle((17, 16, 562, 691), outline=(224, 229, 192), width=2)
     d.line((17, 538, 563, 538), (228, 230, 194), 3)
-    package = sheet(package, (83, 125, 113), 612)
+    package = sheet(package, (88, 111, 98), 612)
     place(package, findings(), (290, 277), 2.8, 5)
     for centre in ((86, 90), (497, 454)):
         piece = tape().rotate(43, Image.Resampling.BICUBIC, expand=True)
@@ -240,11 +240,11 @@ def packet():
     slip = clear((538, 127))
     d = ImageDraw.Draw(slip)
     d.line((18, 104, 512, 104), RULE, 2)
-    mark(slip, (101, 23, 408, 72), 'Lead removed', HAND, BLUE, slant=.11)
+    mark(slip, (104, 14, 408, 84), 'Lead removed', HAND, BLUE, slant=.11)
     d.rectangle((25, 34, 78, 87), outline=RUST, width=4)
     wrist(d, [(31, 54), (39, 72), (45, 78), (49, 79)], BLUE, 7)
     wrist(d, [(49, 79), (61, 58), (80, 32), (94, 18)], BLUE, 7)
-    place(package, sheet(slip, (252, 236, 196), 780), (287, 610), 1.2, 3)
+    place(package, sheet(slip, (228, 220, 197), 780), (287, 610), 1.2, 3)
     return package
 
 
@@ -253,7 +253,7 @@ def paper():
     folder = clear((1878, 880))
     d = ImageDraw.Draw(folder)
     d.rectangle((17, 14, 1858, 865), outline=(155, 102, 47), width=3)
-    place(scene, sheet(folder, (204, 147, 80), 913), (1024, 507), -1.1, 6)
+    place(scene, sheet(folder, (176, 143, 94), 913), (1024, 507), -1.1, 6)
     place(scene, record(), (1024, 505), 0, 3)
     place(scene, packet(), (1576, 507), -4.2, 7)
     return scene
@@ -276,9 +276,9 @@ def panel():
         <red>255</red><green>255</green><blue>255</blue>
         {fraction('width', 2048)}{fraction('height', 1024)}
     </image>
-    <text name="Driver"><depth>5</depth><font>1</font>
+    <text name="Driver"><depth>5</depth><font>2</font>
         {fraction('x', x)}{fraction('y', y)}{fraction('wrapwidth', width)}
-        <red>27</red><green>51</green><blue>123</blue><systemcolor>0</systemcolor>
+        <red>32</red><green>46</green><blue>98</blue><systemcolor>0</systemcolor>
         <string></string>
     </text>
 </rect>

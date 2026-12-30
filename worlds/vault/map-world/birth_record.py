@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
 from license_card import dds
-from waybill import SIZE, TYPE, clear, field, mark, place, sheet
+from waybill import SIGN, SIZE, TYPE, clear, field, mark, place, sheet
 
 
 BIRTH = 'birth_record'
@@ -20,11 +20,11 @@ COLD = 'rewarming'
 INK_SIZE = (1024, 512)
 STOCK = (114, 68, 1924, 956)
 STRIP = (430, 568)
-PEN = (34, 54, 123)
-RUBBER = (172, 45, 28)
-CREAM = (250, 239, 206)
-SERIF = 'georgiab.ttf'
-HAND = 'segoeprb.ttf'
+PEN = (34, 48, 98)
+RUBBER = (150, 46, 34)
+CREAM = (234, 224, 194)
+SERIF = 'ROCKB.TTF'
+HAND = 'BRUSHSCI.TTF'
 DRIVER = (265, 356)
 SCORES = tuple((296 + 166 * index, 572) for index in range(7))
 
@@ -113,8 +113,8 @@ def backing(scene, cold, dye):
 
     tab = clear((138, 241))
     pen = ImageDraw.Draw(tab)
-    pen.rounded_rectangle((0, 0, 137, 240), 21, fill=(206, 146, 61), outline=(129, 71, 25), width=4)
-    pen.rounded_rectangle((7, 7, 129, 232), 16, outline=(251, 207, 129), width=2)
+    pen.rounded_rectangle((0, 0, 137, 240), 21, fill=(178, 138, 78), outline=(104, 70, 38), width=4)
+    pen.rounded_rectangle((7, 7, 129, 232), 16, outline=(214, 182, 124), width=2)
     number = clear((150, 37))
     mark(number, (0, 0, 150, 37), 'C - 08' if cold else 'B - 14', TYPE, (76, 47, 30))
     tab.alpha_composite(number.transpose(Image.Transpose.ROTATE_270), (81, 45))
@@ -160,11 +160,11 @@ def chart(cold, dye):
 
 def paper(kind):
     cold = kind == COLD
-    dye = (27, 71, 99) if cold else (24, 82, 74)
+    dye = (38, 64, 82) if cold else (32, 68, 60)
     scene = clear(SIZE)
     backing(scene, cold, dye)
     print_layer = letterhead(cold, dye)
-    page = sheet(print_layer, (242, 231, 200), 107)
+    page = sheet(print_layer, (236, 227, 202), 107)
     place(scene, page, (1019, 512), 0, 4)
     hardware(scene)
     place(scene, chart(cold, dye), (1653, 583), -3.5, 5)
@@ -212,8 +212,8 @@ def readings(cold):
                 offset = np.interp(beat, t, voltage) * (.42 + row * .69)
                 points.append((28 + dx, start + offset + 3 * sin(dx * .05) + sin(dx * .8)))
             draw.line(points, (115, 40, 36), 4, joint='curve')
-        mark(slip, (59, 108, 159, 22), 'On arrival', HAND, PEN)
-        mark(slip, (57, 231, 191, 25), 'After thaw', HAND, PEN)
+        mark(slip, (56, 98, 190, 36), 'On arrival', HAND, PEN)
+        mark(slip, (56, 222, 200, 36), 'After thaw', HAND, PEN)
     else:
         for right in (0, 1):
             foot = sole(87 + right)
@@ -259,7 +259,7 @@ def seal(cold):
     draw = ImageDraw.Draw(seal)
     draw.rounded_rectangle((4, 4, 427, 109), 12, outline=RUBBER, width=8)
     draw.rounded_rectangle((16, 15, 415, 98), 5, outline=RUBBER, width=3)
-    mark(seal, (40, 30, 352, 54), 'REWARMED' if cold else 'REGISTERED', 'impact.ttf', RUBBER, spacing=10)
+    mark(seal, (40, 30, 352, 54), 'REWARMED' if cold else 'REGISTERED', SIGN, RUBBER, spacing=10)
     return seal.rotate(7, Image.Resampling.BICUBIC, expand=True)
 
 
@@ -312,7 +312,7 @@ def panel(kind):
 """
     xml += image('Paper', 1, 255, '')
     xml += image('Ink', 2, 0, '_ink')
-    xml += text('Driver', DRIVER, 1)
+    xml += text('Driver', DRIVER, 2)
     for i, at in enumerate(SCORES):
         xml += text(f'Score{i}', at, 2)
     return xml + '</rect>\n'

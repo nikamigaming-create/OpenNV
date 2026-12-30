@@ -1,7 +1,22 @@
 ; A load brings back the saved marks (_FC...) but leaves the marks of the running game (*FC...) as they were. They belong to the life
 ; that was just left, so they go, exactly as if the program had been started anew. Not in this list: lists of things in the place,
 ; the reach of the use key, listeners that are still attached, and what the radio clears by itself.
+int iPerson
+ref rPerson
 begin function {}
+    ; The people of the last hill have to take up their movements again.
+    let iPerson := 0
+    while iPerson < 4
+        let rPerson := BuildRef (GetModIndex "OpenNV.esp") (7184 + iPerson)
+        if iPerson == 3
+            let rPerson := BuildRef (GetModIndex "OpenNV.esp") 6320
+        endif
+        if eval IsReference rPerson
+            rPerson.AuxVarErase "*FCHillMotion"
+            rPerson.AuxVarErase "*FCHillWait"
+        endif
+        let iPerson += 1
+    loop
     player.AuxVarErase "*FCChart"
     player.AuxVarErase "*FCChartPaint"
     player.AuxVarErase "*FCClinicPage"
@@ -25,6 +40,26 @@ begin function {}
     player.AuxVarErase "*FCFirstSync"
     player.AuxVarErase "*FCFirstTime"
     player.AuxVarErase "*FCFirstWarm"
+    player.AuxVarErase "*FCHillHint"
+    player.AuxVarErase "*FCLNoCamera"
+    player.AuxVarErase "*FCLRetake"
+    player.AuxVarErase "*FCBirthUsed"
+    player.AuxVarErase "*FCBirthHint"
+    player.AuxVarErase "*FCBirthHeard"
+    player.AuxVarErase "*FCHillUsed"
+    player.AuxVarErase "*FCLandHeld"
+    player.AuxVarErase "*FCLandKnock"
+    player.AuxVarErase "*FCLandParked"
+    player.AuxVarErase "*FCLandUse"
+    player.AuxVarErase "*FCLiveHold"
+    player.AuxVarErase "*FCLiveJolt"
+    player.AuxVarErase "*FCLiveTouch"
+    player.AuxVarErase "*FCLivePaid"
+    player.AuxVarErase "*FCLiveNext"
+    player.AuxVarErase "*FCLiveBlow"
+    player.AuxVarErase "*FCHillHush"
+    player.AuxVarErase "*FCHillPedal"
+    player.AuxVarErase "*FCHillTruck"
     player.AuxVarErase "*FCKit"
     player.AuxVarErase "*FCKitPlace"
     player.AuxVarErase "*FCL"

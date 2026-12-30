@@ -1,117 +1,103 @@
-# New game. OpenNVRadio plays the original Linehaul over the table.
-# Four parts: the clean world, the war, what is left, and one truck. The first and the last meet on the same piece of road.
+# New game. OpenNVRadio plays the original Linehaul over the table, and the story is cut to it: the tune breaks off at 21 seconds, and the
+# bomb is what breaks it off. Three parts: the clean world, twenty seconds of war, and one truck on the same piece of road.
 seed 3
 0     room light
+0     score 6
 
 # BEFORE. Everything is new. Down from the sky to a road where people wave at a truck.
 0     army folks 1 23 -84 180 citizen 2 stroller 2 suit 2 attendant 1
 0     army more 1 12 -83 180 suit 1 citizen 1 stroller 2 attendant 1
 0     thing truck OpenNV\StageTruck.nif 1.0 45 -78 0 190
 0     cut 40 -210 110   10 -10 0   54
-0     move 32 -106 50   16 -84 3   46 8
-4     drive truck 36 -89 22 -90 8 -89 -5 -90 -19 -94 -33 -94 -45 -88 17
-8.5   cheer folks
-8     cut 30 -107 42   25 -87 2.2   42
-8     move 10 -107 42.4   9 -88 2.2   44 7.5
-10    cheer more
-13.5  cut -40 -105 3   -17 -92 2.6   42
-13.5  move -50 -101 5   -40 -90 2   48 7.5
-21    lose truck
+0     move 32 -106 50   16 -84 3   46 7
+3     drive truck 36 -89 22 -90 8 -89 -5 -90 -19 -94 -33 -94 -45 -88 15
+7     cheer folks
+6.5   cut 30 -107 42   25 -87 2.2   42
+6.5   move 10 -107 42.4   9 -88 2.2   44 6
+8.5   cheer more
 
-# THE WAR. Both coasts.
-21    army guard 1 -146 -42 270 soldier 12 paladin 4
-21    army invader 2 -170 -39 90 trooper 14
-21    army east 1 118 14 60 soldier 8 paladin 4
-21    cut -153 -52 3.4   -146 -41 3.2   40
-21    move -150 -54 4.4   -148 -40 3   44 4
-25    cut 104 -2 9   118 15 3   40
-25    move 110 -6 8   119 15 3   36 3.5
-28.5  defend guard
-28.5  attack invader
-28.5  cut -146 -55 8   -160 -38 2.4   50
-28.5  move -152 -57 6   -161 -39 2.4   46 7
-30    shell -164 -41 3
-32.5  shell -158 -36 4
-33.5  attack guard
+# The same truck, one mile on. A line for bread, and the army it was baked for.
+0     army line1 1 -21 -84 270 citizen 2 stroller 1
+0     army line2 1 -31 -83 270 suit 1 stroller 2
+0     army line3 1 -41 -82 270 citizen 1 suit 1 stroller 1
+0     army guard 1 -31 -75 180 soldier 6 paladin 2
+12.5  traffic stops
+12.5  cut -46 -98 3.2   -30 -82 2.6   46
+12.5  move -53 -96 5   -34 -81 2.2   44 7.5
+19.5  lose truck
 
-# Planes on wires, and then the first bomb.
-35.5  thing plane1 vehicles\nv_mccomplane01.nif 0.012 60 -170 46 0
-35.5  thing plane2 vehicles\nv_mccomplane01.nif 0.012 82 -186 52 0
-35.5  fly plane1 52 190 46 16
-35.5  fly plane2 74 174 52 16
-35.5  cut 44 -215 78   66 -110 34   50
-35.5  move 40 -110 66   58 0 28   54 6.7
-40.5  nuke 49 57 40
-42.2  cut 20 0 26   49 57 22   54
-42.2  move 6 -14 30   50 57 26   54 4.3
-42    traffic stops
-44    nuke 149 45 38
-45    nuke 127 25 30
-46.5  cut 60 -60 40   126 30 16   56
-46.5  move 40 -90 54   116 18 14   60 5
-48    nuke 73 -31 34
-49.5  nuke -174 -28 40
-50.5  nuke -206 13 36
-51.5  cut -90 -110 46   -176 -14 14   56
-51.5  move -80 -140 66   -168 -6 12   62 5
-52.5  nuke -20 -39 36
-53.5  nuke 31 -71 30
-54.5  nuke -78 34 38
-55.5  nuke 31 22 36
-56    nuke -203 119 34
+# THE WAR. It takes as long as it takes.
+14    thing plane1 vehicles\nv_mccomplane01.nif 0.012 60 -170 46 0
+14    thing plane2 vehicles\nv_mccomplane01.nif 0.012 82 -186 52 0
+14    fly plane1 52 190 46 16
+14    fly plane2 74 174 52 16
+18    nuke 49 57 40
+20    cut 20 0 26   49 57 22   54
+20    move 6 -14 30   50 57 26   54 4.6
+22    nuke 149 45 38
+23    nuke 127 25 30
+24.6  cut 60 -60 40   126 30 16   56
+24.6  move 40 -90 54   116 18 14   60 5
+26    nuke 73 -31 34
+27.5  nuke -174 -28 40
+28.5  nuke -206 13 36
+29.6  cut -90 -110 46   -176 -14 14   56
+29.6  move -80 -140 66   -168 -6 12   62 4.6
+30.5  nuke -20 -39 36
+31    nuke 31 -71 30
+31.5  nuke -78 34 38
+32    nuke 31 22 36
+32.5  nuke -203 119 34
 # From above: the whole country goes dark.
-56.5  lose plane1
-56.5  lose plane2
-56.5  cut 0 -250 120   0 0 10   60
-56.5  move 10 -320 180   0 0 0   60 10
-58    out 0 0 400
-58    room dark
-61    sun ruined
-60    gone guard
-60    gone invader
-60    gone east
-60    gone folks
-60    gone more
+34.2  lose plane1
+34.2  lose plane2
+34.2  cut 0 -250 120   0 0 10   60
+34.2  move 10 -320 180   0 0 0   60 7
+35.5  out 0 0 400
+35.5  room dark
+37.5  gone guard
+37.5  gone line1
+37.5  gone line2
+37.5  gone line3
+37.5  gone folks
+37.5  gone more
+38.5  sun ruined
 
-# WHAT IS LEFT. The same piece of road, a long time later.
-62    thing wreck1 vehicles\carhulk01.nif 0.03 27 -85 0 300
-62    thing wreck2 vehicles\carhulk03.nif 0.03 10 -84 0 60
-62    thing wreck3 clutter\questitems\nukatruck01.nif 0.03 18 -78 0 75
-62    thing board clutter\billboards\billboardempty01a.nif 0.02 1 -78 0 200
-62    army band 2 17 -83 180 raider 5 fiend 3
-65.5  room light
-66    burn 28 -82 5 40
-66    burn 8 -80 4 40
-66    burn 20 -75 6 40
-66.5  cut 30 -107 42   25 -87 2.2   42
-66.5  move 2 -107 42.4   0 -88 2.2   44 8
-# Who holds what.
-74.5  army legion 2 -70 -66 90 legionary 8 centurion 1
-74.5  cut -60 -74 2.6   -70 -66 3.4   36
-74.5  move -57 -72 2.6   -69 -66 3.2   36 3.5
-78    army ncr 1 -150 -38 200 trooper 7 ranger 2
-78    cut -156 -50 2.4   -150 -39 3.6   38
-78    move -153 -51 2.4   -150 -39 3.4   38 3.5
+# WHAT IS LEFT. The same piece of road, a long time later. Nobody waves.
+39    thing wreck1 vehicles\carhulk01.nif 0.03 27 -85 0 300
+39    thing wreck2 vehicles\carhulk03.nif 0.03 10 -84 0 60
+39    thing wreck3 clutter\questitems\nukatruck01.nif 0.03 18 -78 0 75
+39    thing board clutter\billboards\billboardempty01a.nif 0.02 1 -78 0 200
+39    army band 2 17 -83 180 raider 5 fiend 3
+40.5  score 4
+41    room light
+41.5  burn 28 -82 5 34
+41.5  burn 8 -80 4 34
+41.5  burn 20 -75 6 34
+41.5  cut 30 -107 42   25 -87 2.2   42
+41.5  move 2 -107 42.4   0 -88 2.2   44 7
 
-# THE LONG HAUL. Nothing for a long time. Then one light that did not turn round.
-81.5  thing hauler OpenNV\StageRig.nif 1.0 45 -78 0 190
-81.5  drive hauler 36 -89 22 -90 8 -89 -5 -90 -19 -94 -33 -94 -45 -88 17
-81.5  cut 24 -99 40.4   40 -86 2.4   42
-81.5  move 12 -105 42   20 -89 2.2   44 7
-88.5  run band 17 -66 0
-88.5  cut 4 -110 42.4   6 -89 2.2   40
-88.5  move -26 -122 34   -34 -92 2.2   40 8.5
-97.5  army crew 1 -55 -89 200 driver 2
-97.5  lit -36 -56 12
-97.5  cut -52 -102 3.6   -50 -89 2.2   42
-97.5  move -44 -110 12   -47 -86 2   48 7
-100   cheer crew
+# THE LONG HAUL. One light that did not turn round. The tune comes back with it.
+47.5  thing hauler OpenNV\StageRig.nif 1.0 45 -78 0 190
+47.5  engine on
+47.5  drive hauler 36 -89 22 -90 8 -89 -5 -90 -19 -94 -33 -94 -45 -88 17
+48.5  cut 24 -99 40.4   40 -86 2.4   42
+48.5  move 12 -105 42   20 -89 2.2   44 6
+53    run band 17 -66 0
+54.5  cut 4 -110 42.4   6 -89 2.2   40
+54.5  move -26 -122 34   -34 -92 2.2   40 6
+60.5  army crew 1 -55 -89 200 driver 2
+60.5  score 5
+60.5  lit -36 -56 12
+60.5  cut -52 -102 3.6   -50 -89 2.2   42
+60.5  move -44 -110 12   -47 -86 2   48 6
+62.5  cheer crew
 # Follow the light to the driver's side. The model has solid glazing.
 # Match to the view over the hood just before taking the full-size wheel.
-104.5 cut -57.8803 -84.2427 16.5   -45.3239 -87.7115 1.2294   32
-104.5 move -56.6146 -84.0827 10.5   -46.5901 -87.2164 1.5096   12 10.1
-107   lit 0 0 90
-110   lit 0 0 200
-113   room light
-114.6 cut -46.5971 -87.2124 1.5092   -51.7827 -84.1943 0.4017   75
-115   end
+66.5  cut -57.8803 -84.2427 16.5   -45.3239 -87.7115 1.2294   32
+66.5  move -56.6146 -84.0827 10.5   -46.5901 -87.2164 1.5096   12 9.1
+68    lit 0 0 90
+71    lit 0 0 200
+74    room light
+75.6  cut -46.5971 -87.2124 1.5092   -51.7827 -84.1943 0.4017   75
+76    end

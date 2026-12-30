@@ -114,6 +114,7 @@ begin function {}
             player.AuxVarSetFlt "*FCRoadSpeed" 0
             player.AuxVarSetFlt "*FCRoadGone" 0
             player.AuxVarSetFlt "*FCRoadSide" 0
+            player.AuxVarErase "*FCRoadCount"
             player.AuxVarSetFlt "*FCRoadPitch" 0.84
             player.SetAngle X 0
             player.SetAngle Z 0

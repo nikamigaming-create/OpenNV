@@ -84,7 +84,7 @@ def verify():
     if digest(ROOM / 'nvse/plugins/OpenNVStage/plays/opening.txt') != digest(LOCAL / 'map-world/stage/plays/opening.txt'):
         raise RuntimeError('Stale map play')
     waves = list((ROOM / audio.SOUND).glob('*.wav'))
-    if len(waves) != 30 or digest(ROOM / audio.SOUND / 'Linehaul.wav') != digest(LOCAL.parent / 'outputs/asterisk/Linehaul.wav'):
+    if len(waves) != 43 or digest(ROOM / audio.SOUND / 'Linehaul.wav') != digest(LOCAL.parent / 'outputs/asterisk/Linehaul.wav'):
         raise RuntimeError('Missing dispatch mix')
     print('Local mod', len(files), 'files', sum(f.stat().st_size for f in files), 'bytes')
 

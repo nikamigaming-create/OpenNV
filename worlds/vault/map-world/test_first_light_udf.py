@@ -33,7 +33,7 @@ class Highway:
         self.angle = {}
         self.cell = self.menu = self.fps = self.wheel = 0
 
-    def tick(self, seconds=0, action=0, use=False, pad=False):
+    def tick(self, seconds=0, action=0, use='', pad=0):
         local = {s.split()[1]: 0 for s in LINES[:START]}
         local.update(iAction=action, GetSecondsPassed=seconds, GameHour=self.hour, MenuMode=self.menu)
         result = None
@@ -59,10 +59,12 @@ class Highway:
                 return not read(expr[1:])
             if expr == 'player.GetParentCell':
                 return self.cell
-            if expr == 'IsControlPressed 5':
-                return use
-            if expr == 'IsButtonPressed 4096':
-                return pad
+            if expr == 'GetNumKeysPressed':
+                return int(use == 'key')
+            if expr == 'GetNumMouseButtonsPressed':
+                return int(use == 'mouse')
+            if words[0] == 'IsButtonPressed':
+                return int(words[1]) == pad
             if m := re.fullmatch(r'GetFormFromMod "OpenNV\.esp" "([0-9A-F]{6})"', expr):
                 form = int(m[1], 16)
                 return 0 if form in self.missing else form
@@ -223,11 +225,31 @@ class FirstLight(unittest.TestCase):
         road = self.enter()
         road.aux['*FCTruckMatch'] = 1
         for _ in range(25):
-            road.tick(.1, use=True)
+            road.tick(.1, use='key')
         self.assertEqual(road.moves, [CAB])
         road.tick(.1)
-        road.tick(.1, pad=True)
+        road.tick(.1, pad=4096)
         self.returned(road)
+
+    def test_any_fresh_key_skips_from_the_first_frame_to_the_last(self):
+        presses = [{'use': 'key'}, {'use': 'mouse'}, *({'pad': b} for b in (16, 4096, 8192, 16384, 32768))]
+        for i, press in enumerate(presses):
+            road = self.enter()
+            road.aux['*FCTruckMatch'] = 1
+            for _ in range(1 + 15 * i):
+                self.assertEqual(road.tick(.1), 1)
+            self.assertEqual(road.tick(.1, **press), 0)
+            self.assertFalse(road.cues)
+            self.returned(road)
+
+    def test_behind_the_wheel_nobody_turns_the_drivers_head(self):
+        road = self.enter()
+        road.aux['*FCTruckMatch'] = 1
+        road.angle = {'Z': 63, 'X': -20}
+        for _ in range(60):
+            road.tick(.1)
+        self.assertEqual(road.angle, {'Z': 63, 'X': -20})
+        self.assertFalse(road.messages)
 
     def test_start_only_for_the_new_unsigned_application(self):
         for invalid in [{'_FCLApplication': 0}, {'_FCLIssued': 1}, {'_FCTripPhase': 2}]:
@@ -266,23 +288,23 @@ class FirstLight(unittest.TestCase):
         road.tick(.1)
         road.tick(3)
         road.menu = 1013
-        road.tick(30, use=True)
+        road.tick(30, use='key')
         self.assertEqual(road.moves, [CAB])
         self.assertEqual(road.cues, [1])
         self.assertEqual(road.aux['*FCFirstTime'], 3)
         self.assertEqual(road.angle, {'Z': 0, 'X': 0})
 
     def test_fresh_press_after_two_seconds_fades_just_the_opening(self):
-        for key in ('use', 'pad'):
+        for press in ({'use': 'key'}, {'pad': 4096}):
             road = self.enter()
             for _ in range(20):
-                road.tick(.1, **{key: True})
+                road.tick(.1, **press)
             road.aux.update({'*FCScoreCue': 0, '*FCScoreVoice': 1})
             road.aux['*FCScoreFrames'] = 2400
-            road.tick(0.05, **{key: True})
+            road.tick(0.05, **press)
             self.assertEqual(road.moves, [CAB])
             road.tick(0.03)
-            self.assertEqual(road.tick(0.03, **{key: True}), 0)
+            self.assertEqual(road.tick(0.03, **press), 0)
             self.assertEqual(road.cues, [1, -1])
             self.assertEqual(len(road.messages), 1)
             self.returned(road)
@@ -291,7 +313,7 @@ class FirstLight(unittest.TestCase):
         road = self.enter()
         for _ in range(19):
             road.tick(.1)
-        self.assertEqual(road.tick(.1, use=True), 0)
+        self.assertEqual(road.tick(.1, use='key'), 0)
         self.assertFalse(road.cues)
         self.assertFalse(road.messages)
         self.assertNotIn('*FCWrenBeat', road.aux)

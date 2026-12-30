@@ -19,6 +19,7 @@ ARCHIVES = 'Fallout - Textures.bsa', 'Fallout - Textures2.bsa'
 PICTURES = 'opennv/tactics'               # our folder below the game's textures
 SIDE = 512                                # of a picture, or of the part that is folded back on itself
 GAMMA = 2.2
+BRIGHTEST = .6                            # the strongest light that any point asks of a material. All missions share the pictures
 
 
 @lru_cache(None)
@@ -75,7 +76,7 @@ def write_dds(path, pixels, solid=True):
 class Stuff:
     """One material: its pictures in the mod, and how colours of points have to be given so that they come out right."""
 
-    def __init__(self, name, brightest):
+    def __init__(self, name, brightest=BRIGHTEST):
         """``brightest``: the strongest light any point asks of it, from 0 to 1."""
         self.name, self.said = name, document('world/stuffs')['Stuffs'][name]
         self.full = float(np.clip(brightest, .15, 1))

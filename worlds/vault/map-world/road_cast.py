@@ -1,4 +1,4 @@
-"""The four road encounters use new adult actors in the truck's cell.
+"""The four road encounters use new actors in the truck's cell.
 
 The caller sets shapes.DATA to the private project's Data folder before
 importing folk. Build this with the stop so its clothes are available.
@@ -22,7 +22,8 @@ PACKAGE = build.OWN | 0x18A4
 VOICE = build.OWN | 0x18A8
 HERE = build.OWN | 0x18B0
 IDLE = build.OWN | 0x18C0
-NAMES = ('Mechanic', 'Bride', 'Flagger', 'Survivor')
+CHILD = .8
+NAMES = ('Boy', 'Bride', 'Flagger', 'Survivor')
 ACTIONS = ('Signal', 'Apology', 'Steer', 'Brace', 'Hail', 'Shelter', 'Shiver', 'Shield')
 HAND = np.array([5.6, 1.7, 0.])
 P = struct.pack
@@ -58,14 +59,14 @@ def sources(data):
 
 
 def actors(faces, folk):
-    """Use adult races and unused face seeds. Human scale keeps the props in reach."""
+    """A boy in the game's own clothes for children, and three grown people with unused faces. Human scale keeps the props in reach."""
     looks = (
-        faces.Face(faces.HISPANIC, 0, 0, 4, 1.16, 0x987D8, (40, 31, 27), 0, 0x4252),
+        faces.Face(0x42C4, 0, 0, 4, 1., 0x60232, (34, 24, 18), 0, 0x4252),
         faces.Face(faces.ASIAN, 0, 1, 2, 1.22, 0x5DC6B, (33, 22, 16), 0, 0x4256),
         faces.Face(faces.AFRICAN, 0, 1, 7, 1.18, 0x5DC78, (26, 19, 20), 0, 0x4256),
         faces.Face(faces.CAUCASIAN, 0, 1, 10, 1.24, 0x32D37, (119, 81, 54), 0, 0x4256),
     )
-    clothes = ('shop', 'dress', 'driver', 'plaid')
+    clothes = (0x340F8, 'dress', 'driver', 'plaid')
     for index, (name, face, outfit) in enumerate(zip(NAMES, looks, clothes)):
         at = (80 * index, 3600, -220, 180)
         yield folk.Person(name, face.woman, face, at, 0, (outfit,), 0, None, True)
@@ -114,9 +115,9 @@ class Poses:
         return self.body.turned(whole, head, (1, 0, 0), nod)
 
     def lamp(self, close, wave):
-        # The mechanic faces the cab at (76, -2). The fixed world handle
-        # (94, -24, 115) is on the left. Let the lantern swing underneath.
-        pose = self.grasp(self.rest, 'L', (-18, 22, 115), (-1, 0, -1),
+        # The boy faces the cab at (76, -2) and is four fifths of this body, so
+        # the fixed world handle is (90, -20, 88). The lantern swings underneath.
+        pose = self.grasp(self.rest, 'L', (-18, 22, 110), (-1, 0, -1),
                           (0, .86, .5), (0, .5, -.86))
         if close:
             pose = self.look(pose, 19 + 3 * wave, -22 + 3 * wave)
@@ -205,9 +206,12 @@ def veil():
     return lace.meshes()
 
 
-def placement(kind, number, title, base, position):
+def placement(kind, number, title, base, position, scale=1):
     x, y, z, angle = position
     fields = sub('EDID', 'FCRoad' + title + 'Ref') + sub('NAME', base)
+    # A child is four fifths of a grown body. The game's own children leave that to the place they stand in.
+    if scale != 1:
+        fields += sub('XSCL', P('<f', scale))
     fields += sub('DATA', P('<6f', x, y, z, 0, 0, radians(angle)))
     return rec(kind, number, fields, 0xC00)
 
@@ -230,7 +234,9 @@ def material(data=None):
         packages.append(folk._routine(PACKAGE + index, label + 'Wait', 0, True, 0))
         voice = sub('EDID', label + 'Voice') + sub('DNAM', bytes([1 + 2 * person.woman]))
         voices.append(rec('VTYP', VOICE + index, voice))
-        references.append(placement('ACHR', HERE + index, person.name, PERSON + index, person.at))
+        references.append(placement('ACHR', HERE + index, person.name, PERSON + index, person.at, CHILD if person.face.race in faces.CHILDREN else 1))
+        if person.face.race in faces.CHILDREN:
+            continue
         for path, pixels in faces.skins(person.face, build.PLUGIN, PERSON + index):
             files[Path(path.replace('\\', '/'))] = pixels
 

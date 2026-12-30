@@ -44,7 +44,7 @@ class Junktown(Towns):
             f=folk.items.get(name)
             if f:goods[f]=goods.get(f,0)+n
         goods[0xf]=2000
-        box=rec('CONT',self.box,sub('EDID',k+'KillianStock')+sub('OBND',bytes(12))+sub('FULL','Killian\'s stock')+sub('MODL','Clutter\\Junk\\MilkCrate.NIF')+b''.join(sub('CNTO',P('<Ii',f,n)) for f,n in goods.items())+sub('DATA',P('<Bf',2,0)))
+        box=rec('CONT',self.box,sub('EDID',k+'KillianStock')+sub('OBND',bytes(12))+sub('FULL','Killian\'s stock')+sub('MODL','Clutter\\Junk\\SuitCase01.NIF')+b''.join(sub('CNTO',P('<Ii',f,n)) for f,n in goods.items())+sub('DATA',P('<Bf',2,0)))
         self.people.append(ref(self.chest,self.box,(x,y,z-900),name=k+'KillianChest',persist=True))
         gx,gy,gz=self.where[k+'Who_gizguard'][1]
         for n,(a,b) in enumerate(((-150,-260),(0,-300),(150,-260),(300,-300))):

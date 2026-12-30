@@ -3,7 +3,8 @@ from kit.people import ASIAN, BLACK, DAY, FACTIONS, HISPANIC, MIND, SCRIPT, SPEL
 from kit.records import OWN, SQUAD_MOD
 from kit.theirs import RAIDERS, WANDERS
 
-SQUAD, SKINNERS = OWN | 0x1b10, OWN | 0x1b00
+SQUAD, SKINNERS, SISTERS, CLERK = OWN | 0x1b10, OWN | 0x1b00, OWN | 0x1b08, OWN | 0x1b0a
+SETTLER = 0xb8977                          # somebody of Novac, whose strength the sisters have
 SOLDIER = SQUAD_MOD | 0x034eb6             # the knight of Enclave Commander. Whoever takes over his script and his day obeys the squad's orders.
 
 DARK_BROWN, HAZEL, BLUE, GREEN = 0x4256, 0x4255, 0x4253, 0x4252            # not 0x4254: its picture is missing from the game, and the eyes turn purple
@@ -35,10 +36,28 @@ THE_FAMILY = (
     ('rifle', Person('Nettie Crow', Face(HISPANIC, False, True, 0, 1.4, (-14, -18, -24), ('mud', 'goggles'), RIDGE, (74, 34, 28), (), HAZEL, .98),
                      RAIDER_WOMAN, (0xa3045,), ((VARMINT_RIFLE, 1), (ROUNDS_556, 60)))))
 
-EVERYBODY = {SQUAD + n: person for n, person in enumerate(THE_SQUAD)} | {SKINNERS + n: person for n, (_, person) in enumerate(THE_FAMILY)}
+THE_SISTERS = (
+    # The older one has the pump for trucks. She was right about the flood and has not been asked.
+    Person('Ardith Hobbs', Face(HISPANIC, True, True, 2, 1.5, (-8, -14, -20), ('spots_of_age', 'lines_of_age'), OLD_BUN, (196, 192, 186), (), DARK_BROWN, 1.),
+           OLD_WOMAN, (0x340d1, 0x340cd), ((SINGLE_SHOTGUN, 1), (SHELLS_20, 40))),
+    # The younger one has the pump for boats. She was right about the flood too.
+    Person('Nell Hobbs', Face(HISPANIC, True, True, 5, 1.3, (-20, -28, -34), ('sunburn', 'lines_of_age'), SHAGGY, (176, 170, 160), (), HAZEL, .95),
+           OLD_WOMAN, (0x1ba00, 0x9b189), ((SINGLE_SHOTGUN, 1), (SHELLS_20, 40))))
+
+# He has the night desk of the hotel, and it is always night there.
+THE_CLERK = Person('Mr. Ormond Pell', Face(WHITE, True, False, 3, 1.3, (10, 2, -6), ('spots_of_age', 'lines_of_age'), THINNING, (196, 192, 184), (), BLUE, 1.03), SOLDIERLY_MAN, (0xb1056,), ())
+
+EVERYBODY = {SQUAD + n: person for n, person in enumerate(THE_SQUAD)} | {SKINNERS + n: person for n, (_, person) in enumerate(THE_FAMILY)} | {SISTERS + n: person for n, person in enumerate(THE_SISTERS)} | {CLERK: THE_CLERK}
+
+
+def spoken_by(form):
+    """Somebody who has a voice of their own."""
+    from talk import SPEAKERS, voice                     # not above, because the talk asks here who is who
+    return EVERYBODY[form]._replace(voice=next(voice(s) for s in SPEAKERS if s.form == form))
 
 
 def records(key):
     """The records of all of them. ``key`` begins the names under which the game's own editor lists them."""
     said = b''.join(human(SQUAD + n, f'{key}Squad{n + 1}', person, SOLDIER, STATS | FACTIONS | SPELLS | MIND | DAY | SCRIPT) for n, person in enumerate(THE_SQUAD))
+    said += b''.join(human(SISTERS + n, f'{key}Sister{n + 1}', spoken_by(SISTERS + n), SETTLER, STATS, (WANDERS,)) for n in range(len(THE_SISTERS))) + human(CLERK, f'{key}Clerk', spoken_by(CLERK), SETTLER, STATS)
     return said + b''.join(human(SKINNERS + n, f'{key}Skinner{n + 1}', person, RAIDERS[like], STATS | FACTIONS | SPELLS | MIND, (WANDERS,)) for n, (like, person) in enumerate(THE_FAMILY))

@@ -76,12 +76,31 @@ begin function {}
         SetUIStringEx "MessageMenu/FCVaultLicense/Score5/string" "%.0f" fValue
         let fValue := player.AuxVarGetFlt "*FCLDraft" 6
         SetUIStringEx "MessageMenu/FCVaultLicense/Score6/string" "%.0f" fValue
-        player.AuxVarSetFlt "*FCLPhoto" 3
+        if player.AuxVarSize "_FCLPhotoData"
+            player.AuxVarSetFlt "*FCLPhoto" 3
+            player.AuxVarSetFlt "*FCLWait" 0
+        else
+            SetUIStringEx "MessageMenu/FCVaultLicense/Pending/string" "NOT PICTURED"
+            player.AuxVarSetFlt "*FCLPaint" 3
+        endif
+    elseif player.AuxVarGetFlt "*FCLPaint" == 2 && player.AuxVarGetFlt "*FCLPhoto"
+        ; A card with a picture, on a computer that cannot show it. The card still counts.
+        let fValue := (player.AuxVarGetFlt "*FCLWait") + 1
+        player.AuxVarSetFlt "*FCLWait" fValue
+        if fValue > 18
+            player.AuxVarErase "*FCLPhoto"
+            player.AuxVarSetFlt "*FCLWait" 0
+            SetUIStringEx "MessageMenu/FCVaultLicense/Pending/string" "NOT PICTURED"
+            player.AuxVarSetFlt "*FCLPaint" 3
+        endif
     elseif player.AuxVarGetFlt "*FCLPaint" == 2 && player.AuxVarGetFlt "*FCLPhoto" == 0
         let iState := player.AuxVarGetFlt "*FCLPhotoState"
         if iState == 3
             SetUIFloat "MessageMenu/FCVaultLicense/Pending/alpha" 0
             SetUIFloat "MessageMenu/FCVaultLicense/Portrait/alpha" 255
+            player.AuxVarSetFlt "*FCLPaint" 3
+        elseif iState < 0
+            SetUIStringEx "MessageMenu/FCVaultLicense/Pending/string" "NOT PICTURED"
             player.AuxVarSetFlt "*FCLPaint" 3
         endif
     endif

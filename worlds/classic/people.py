@@ -13,7 +13,12 @@ from .source import TURN,M,output
 from .standins import clothes
 from .target import sources
 WASTELANDER,RAIDER,BRAHMIN,SANDBOX,GUARD=0x41e7d,0x21476,0x21472,0x18e6a,0x200d5
-BEASTS={'mabrom':'CrBrahmin','maddog':'CrDog','mamtnt':'CrSuperMutant1GunA','mamtn2':'CrSuperMutant2GunA','mamurt':'CrMoleRat','magcko':'CrGecko'}
+BEASTS={'mabrom':'CrBrahmin','maddog':'CrDog','mamtnt':'CrSuperMutant1GunA','mamtn2':'CrSuperMutant2GunA','mamurt':'CrMoleRat','mamrat':'CrMoleRat','masrat':'VCrGiantRatTier1TypeSmallC','mabran':'NVRatCaveROUS',
+ 'magcko':'NVCrGoldenGecko','magko2':'NVCrGecko','mascp2':'VCrRadscorpionTier1TypeSmallA','maantt':'CrAnt1Worker','maplnt':'CrSporePlant','mahand':'SSHQMrHandyJanitor','marobt':'CrSentryBotGL'}
+# Those that go for anybody they see, and dogs that the old game calls wild. New Vegas's own packs come with the right enemies.
+FIERCE={'mamurt','mamrat','masrat','mabran','magcko','magko2','mascp2','maantt','maplnt','marobt'}
+SIZE={'masrat':.65,'mamrat':1.25}                    # where the old animal is smaller or larger than New Vegas's
+FALLEN=0x80                                          # the old mark on a body that lies there dead
 HOSTILE_TOWNS={'raiders','mbent','mbclose'}
 # Old item numbers and what this game calls the same thing.
 THINGS={41:'Caps001',40:'Stimpak',144:'SuperStimpak',4:'WeapKnife',259:'Jet',95:'Ammo12Ga',9:'Weap10mmSubmachineGun',1:'ArmorLeather',29:'Ammo10mmHollowPoint',30:'Ammo10mm',18:'WeapNV44Revolver',313:'WeapNV44Revolver',8:'Weap10mmPistol',7:'WeapNVThrowingSpear',280:'WeapNVThrowingSpear',
@@ -69,7 +74,7 @@ class Folk:
             if not form:self.lost[o['pid']]+=1;continue
             n=max(1,min(o.get('quantity') or 1,400));out[form]+=n*12 if o['pid'] in ROUNDS else n
         return [(f,min(n,400)) for f,n in out.items()]
-    def person(self,o,name,ed,hostile,star=None,ranks=(),sells=0):
+    def person(self,o,name,ed,hostile,star=None,ranks=(),sells=0,dead=False):
         art=o['art'].replace('\\','/').split('/')[-1][:6];sex=art[1] if art[1] in 'mf' else 'm';look=art[2:6];seed=(self.campaign,ed);who=self.dress.get(art) or self.dress['nfpeas' if sex=='f' else 'nmpeas'];star=star or {};kind=who.get('Cast') or 'any'
         if star:row=self.donors[star['FaceDonor']];kind='ghoul' if star['Race']=='Ghoul' else 'any'+sex
         else:
@@ -95,7 +100,8 @@ class Folk:
             if k==b'ACBS':v=u(female|0x10)+v[4:8]+P('<H',6)+v[10:16]+bytes(4)+v[20:22]+bytes(2)
             if k==b'VTCK':v=u(0x2d+female) if kind not in ('ghoul','child') else v;self.voice=(ui(v),female,kind)
             # Some whose faces are borrowed have no health of their own, which would leave ours next to dead.
-            if k==b'DATA':v=P('<i',max(40,int.from_bytes(v[:4],'little',signed=True)))+v[4:]
+            # Somebody without any lies there as a body.
+            if k==b'DATA':v=P('<i',0 if dead else max(40,int.from_bytes(v[:4],'little',signed=True)))+v[4:]
             if k==b'AIDT':
                 for i,n in items:out+=sub('CNTO',P('<Ii',i,n))
                 v=bytes([2 if hostile else 0,3 if hostile or ranks or look in ('cmbt','powr','metl','bmet') else 2,50,50,0,0,0,0])+u(sells)+v[12:14]+bytes([1 if ranks else 0])+bytes(5)
@@ -106,21 +112,23 @@ class Folk:
             if k==b'DNAM':out+=b''.join(sub('PNAM',u(self.beards[b])) for b in star.get('Beard',()))
             if k==b'ACBS' and not done:out+=b''.join(sub('SNAM',P('<IB3x',f,0)) for f in (faction,*ranks));done=True
         i=self.id('npc');self.npcs+=rec('NPC_',i,out);return i,'ACHR'
-    def beast(self,art,name,ed,hostile,star=None,ranks=()):
+    def beast(self,art,name,ed,hostile,star=None,ranks=(),dead=False):
         base=self.base.get((star or {}).get('beast') or BEASTS[art])
         if not base:return None
-        if hostile:return base[0],'ACRE'
-        key=(art,name)
+        if hostile and art.startswith('mamt'):return base[0],'ACRE'
+        key=(art,name,hostile,dead,tuple(ranks))
         if key not in self.names:
-            out=sub('EDID',ed);skip={b'EDID',b'SNAM',b'SCRI',b'PKID',b'FULL',b'DATA'} if False else {b'EDID',b'SNAM',b'SCRI',b'PKID',b'FULL'};done=False
+            out=sub('EDID',ed);skip={b'EDID',b'SCRI',b'FULL'} if hostile else {b'EDID',b'SNAM',b'SCRI',b'PKID',b'FULL'};sides=ranks if hostile else (BRAHMIN if art=='mabrom' else WASTELANDER,*ranks)
             for k,v in base[1]:
                 if k in skip:continue
                 if k==b'ACBS':v=v[:22]+P('<H',int.from_bytes(v[22:24],'little')&~(4|0x10|0x20|0x80|0x200))
-                if k==b'AIDT':v=bytes([0])+v[1:]
-                if k==b'DATA':out+=sub('PKID',SANDBOX)
+                if k==b'AIDT':v=bytes([max(1,v[0]) if hostile else 0])+v[1:]
+                if k==b'DATA' and not hostile:out+=sub('PKID',SANDBOX)
+                if k==b'DATA' and dead:v=v[:4]+P('<h',0)+v[6:]
+                if k==b'BNAM' and art in SIZE:v=P('<f',SIZE[art])
                 out+=sub(k.decode(),v)
-                if k==b'ACBS':out+=b''.join(sub('SNAM',P('<IB3x',f,0)) for f in (BRAHMIN if art=='mabrom' else WASTELANDER,*ranks))
-                if k==b'OBND':out+=sub('FULL',name);done=True
+                if k==b'ACBS':out+=b''.join(sub('SNAM',P('<IB3x',f,0)) for f in sides)
+                if k==b'OBND':out+=sub('FULL',name)
             i=self.id('beast');self.beasts+=rec('CREA',i,out);self.names[key]=i
         return self.names[key],'ACRE'
     def settle(self,x,origin,middle,town=None,room=None):
@@ -135,9 +143,10 @@ class Folk:
             if not star and kind in {p['Name'] for p in self.cast.values()}:kind=(owned.described(self.campaign,script) if script else '') or 'Townsperson'
             name=(own or kind or 'Townsperson').encode('cp1252','ignore').decode('cp1252')
             ranks=town.ranks(script) if town and script and script not in town.STILL else ()
-            if art in BEASTS:made=self.beast(art,name,ed,not star and (hostile and art.startswith('mamt') or art=='magcko'),star,ranks)
+            dead=len(o['values'] or ())>4 and bool(o['values'][4]&FALLEN)
+            if art in BEASTS:made=self.beast(art,name,ed,not star and (hostile and art.startswith('mamt') or art in FIERCE or name.startswith('Wild')),star,ranks,dead)
             elif art=='magunn':made=None
-            else:made=self.person(o,name,ed,hostile and stem=='raiders',star,ranks,town.SHOP if ranks and script=='killian' else 0)
+            else:made=self.person(o,name,ed,hostile and stem=='raiders',star,ranks,town.SHOP if ranks and script=='killian' else 0,dead)
             if not made:self.lost[art]+=1;continue
             if own:known.append(own)
             spot=TURN@(np.array(o['at'],'f8')-middle)*M+origin;dx,dz=STEP[o['rotation']%6];way=TURN@np.array([dx,0,dz])

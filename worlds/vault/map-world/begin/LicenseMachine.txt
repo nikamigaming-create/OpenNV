@@ -145,7 +145,7 @@ begin function {rMachine, rWho}
     elseif rBase == (GetFormFromMod "OpenNV.esp" "000A60")
         if player.AuxVarSize "*FCLApplicant" == 0
             let iPage := 1
-        elseif player.AuxVarGetFlt "*FCLPhotoState" != 1 && player.AuxVarGetFlt "*FCLPhotoState" != 5
+        elseif player.AuxVarGetFlt "*FCLNoCamera" == 0 && player.AuxVarGetFlt "*FCLPhotoState" != 1 && player.AuxVarGetFlt "*FCLPhotoState" != 5
             let iPage := 2
         elseif player.AuxVarGetFlt "*FCLPoints" || player.AuxVarGetFlt "*FCLTested" == 0
             ; Touching the cabinet gives directions. Do not repeat the last key.

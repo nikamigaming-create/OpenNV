@@ -365,12 +365,12 @@ class Speech:
         """Whether what the script now remembers makes its owner attack."""
         behave=I.way_in(self.program,'critter_p_proc')
         if not behave:return False
-        given={k:v for k,v in path.globals.items() if isinstance(v,int) and (self.heeds is None or k in self.heeds) and (k not in self.start or self.start[k]!=v or k in self.kept)}
+        given={k:v for k,v in path.globals.items() if isinstance(v,int) and (self.heeds is None or k in self.heeds) and (k not in self.start or self.start[k]!=v or k in self.kept) and self.ready.get(k)!=v}
         if not given:return False
         def fights(g):
             key=tuple(sorted(g.items(),key=str))
             if key not in self.tempers:
-                try:ways=I.paths(self.program,*behave,inline=self.inline,given=g,most=6000)
+                try:ways=I.paths(self.program,*behave,inline=self.inline,given={**self.ready,**g},most=6000)
                 except (I.TooMany,ValueError,IndexError):ways=None
                 self.tempers[key]=None if ways is None else {tuple(p.when) for p in ways if any(t[0]=='attack' and t[1]==('dude',) for t in p.then)}
             return self.tempers[key]
@@ -402,7 +402,7 @@ class Speech:
         self.count['responses']+=1;return rec('INFO',i,data+now.data()+sub('NEXT',b'')+after.data(),0x2000 if now.code or after.code else 0)  # Without the mark the game never looks for a script.
     def ways(self,topic,proc,first=(),stop=(),known=None):
         """Every response a step of a conversation can give."""
-        try:found=I.paths(self.program,proc,known,inline=self.inline,stop=stop,given=self.kept,settled=self.settled)
+        try:found=I.paths(self.program,proc,known,inline=self.inline,stop=stop,given={**self.kept,**self.ready},settled=self.settled)
         except (I.TooMany,ValueError,IndexError,AssertionError) as why:self.lost[f'skipped {self.script}.{proc} {type(why).__name__}']+=1;return b''
         found=[p for p in found if self.when(p.when) is not None];rows={}
         if self.campaign=='fallout-2':
@@ -450,12 +450,17 @@ class Speech:
     def enter(self,script,where):
         """Take up one script, as it stands on one map, with all it remembers."""
         self.script,self.map=script,where;self.program=I.program(self.campaign,script);self.nature=owned.natures(self.campaign,where).get(script,(5,)*7)
-        self.start=dict(enumerate(self.program.globals));self.kept={k:('script_var',k) for k in I.shared(self.program) if isinstance(self.program.globals[k],int)};self.tempers={}
+        self.start=dict(enumerate(self.program.globals));self.kept={k:('script_var',k) for k in I.shared(self.program) if isinstance(self.program.globals[k],int)};self.tempers={};self.ready={}
         self.first={};self.sure={};behave=I.way_in(self.program,'critter_p_proc');self.heeds=I.reads(self.program,behave[0]) if behave else set();self.first=self.beginning();return self.program
+    def settled_in(self,proc,known):
+        """What the script's own variables hold once it has run for the first time."""
+        try:return I.set_up(self.program,proc,known,inline=self.inline,given=self.kept,settled=self.settled)
+        except (I.TooMany,ValueError,IndexError):return {}
     def talk(self,script,where,recorded=()):
         """Everything one script has to say."""
         begin=I.way_in(self.program,'talk_p_proc') if I.program(self.campaign,script) and self.enter(script,where) else None
         if not begin:return False
+        self.ready=self.settled_in(*begin)
         self.recorded=set(recorded);number=self.files.index(script)+1;self.said(number,0);told={};self.subjects={}
         for n,t in sorted(self.notes[number].items()):
             answer=self.said(number,n+100)

@@ -32,13 +32,15 @@ Wave testWave(unsigned channels) {
 }
 
 int main() {
-    static_assert(std::size(speech) == 22 && std::size(effects) == 8);
-    const std::array<const char*, 8> effectOrder{
-        "", "DeskSwitch", "DeskShutter", "DeskPrint", "DeskTake", "RoadHorn", "RoadImpact", "RoadTow"
+    static_assert(std::size(speech) == 33 && std::size(effects) == 10);
+    const std::array<const char*, 10> effectOrder{
+        "", "DeskSwitch", "DeskShutter", "DeskPrint", "DeskTake", "RoadHorn", "RoadImpact", "RoadTow",
+        "HillBed", "HillDoor"
     };
     for (std::size_t cue = 0; cue < effectOrder.size(); ++cue)
         assert(std::string(effects[cue]) == effectOrder[cue]);
     assert(std::string(speech[1]) == "WrenDispatch" && std::string(speech[21]) == "WrenRobot");
+    assert(std::string(speech[22]) == "HillKid" && std::string(speech[32]) == "HillTalk");
     static_assert(std::size(lines::clinic) == 19);
     assert(!std::strcmp(lines::clinic[2].name, "Name") && !std::strcmp(lines::clinic[16].name, "History"));
     Wave folder;

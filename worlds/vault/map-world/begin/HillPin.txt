@@ -1,0 +1,20 @@
+; Holds the driver's eyes at one place, whatever the ground does, with something under the feet. A blind goes round them if asked for.
+; The eyes are 117.4 over the feet, as in road.py.
+float fX
+float fY
+float fZ
+int iBlind
+int iPkg
+ref rThing
+begin function {fX, fY, fZ, iBlind}
+    let iPkg := GetModIndex "OpenNV.esp"
+    let rThing := BuildRef iPkg 7243
+    rThing.SetPosEx fX fY (fZ - 117.4)
+    player.SetPosEx fX fY (fZ - 117.3)
+    let rThing := BuildRef iPkg 7232
+    if iBlind
+        rThing.SetPosEx fX fY fZ
+    else
+        rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+    endif
+end

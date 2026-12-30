@@ -41,9 +41,11 @@ begin function {iPlace}
             return
         endif
         ; A stolen battery, a crushed nose, a flooded cab or a frozen reefer.
-        ; Calling a tow or waking the other driver gives the rig a chance.
+        ; Whoever drove on over the cable at the last hill has the nose crushed. Waking the other driver gives the rig a chance.
         let iState := player.AuxVarGetFlt "_FCTripScene"
-        if iState <= 2 && player.AuxVarGetFlt "_FCTripChoice" == 2
+        if iState == 1 && player.AuxVarGetFlt "_FCTripChoice" == 2
+            let iState := 2
+        elseif iState == 2 && player.AuxVarGetFlt "_FCTripChoice" == 2
             let iState := 0
         endif
         player.AuxVarSetFlt "_FCTruckState" iState

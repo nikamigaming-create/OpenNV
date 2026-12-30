@@ -19,6 +19,11 @@ int iCue
 ref rRoad
 ref rScene
 begin function {fPush fSteer}
+    if player.AuxVarGetFlt "_FCTripTo" > 2
+        let rScene := CompileScript "FCVault/LandDrive.txt"
+        Call rScene fPush fSteer
+        return
+    endif
     let iPhase := player.AuxVarGetFlt "_FCTripPhase"
     if iPhase != 3 && iPhase != 5
         return
@@ -39,12 +44,22 @@ begin function {fPush fSteer}
         endif
         return
     endif
+    if iScene == 1
+        ; The driver's own brake, pedal and hands from here on.
+        let rScene := CompileScript "FCVault/LastHill.txt"
+        Call rScene fPush fSteer
+        return
+    endif
+    if iScene == 3
+        ; The bridge, her door and the dark after it.
+        let rScene := CompileScript "FCVault/BirthRoad.txt"
+        Call rScene fPush fSteer
+        return
+    endif
     let fDistance := player.AuxVarGetFlt "_FCTripLeft"
     let fLane := player.AuxVarGetFlt "*FCRoadSide"
     let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
-    if iScene == 1
-        let fStop := 340
-    elseif iScene == 2
+    if iScene == 2
         let fStop := 420
     elseif iScene == 3
         let fStop := 640
@@ -77,10 +92,6 @@ begin function {fPush fSteer}
         let fPush := 0
         let fSteer := 0
         let fBeat := fTime
-        if iScene == 1 && iChoice == 2 && player.AuxVarGetFlt "_FCTripImpact" == 0
-            player.AuxVarSetFlt "_FCTripImpact" 1
-            player.AuxVarSetFlt "*FCDeskFX" 7
-        endif
         if iScene == 2
             if iChoice == 2 && fTime < 0.2
                 let fSteer := 0.2

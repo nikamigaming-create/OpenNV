@@ -167,7 +167,36 @@ def spots_of_age(chance):
     return dots(chance, where, 60, 2.2)[..., None] * (-26, -30, -30)
 
 
-MARKS = {f.__name__: f for f in (sunburn, freckles, goggles, stubble, bitten, mud, warpaint, spots_of_age)}
+def crease(points, wide, deep):
+    """A fold of the skin along a soft curve through three places: dark in the middle, thin at both ends, with a lit edge under it."""
+    start, middle, end = np.array(points, float)
+    along = np.linspace(0, 1, 60)[:, None]
+    way = (1 - along) ** 2 * start + 2 * along * (1 - along) * middle + along ** 2 * end
+    dark = light = 0
+    for (x, y), full in zip(way, np.sin(np.pi * np.clip(along[:, 0] * .9 + .05, 0, 1)) ** .6):
+        dark = np.maximum(dark, full * spot(x, y, wide, wide))
+        light = np.maximum(light, full * spot(x, y + 1.9 * wide, wide * 1.3, wide * 1.3))
+    return deep * (dark - .45 * light)
+
+
+def lines_of_age(chance):
+    """Folds across the forehead, from the nose past the mouth, beside and under the eyes, and sunken cheeks. No two sides are the same."""
+    near = lambda x, y: (x + chance.normal(0, .004), y + chance.normal(0, .003))
+    folds = 0
+    for y, half, deep in ((.215, .115, .55), (.240, .135, .75), (.266, .105, .6)):
+        gap = chance.uniform(-.03, .03)                    # a line over the forehead is two that nearly meet
+        for side in (-1, 1): folds = folds + crease([near(.5 + gap + side * .006, y + .006), near(.5 + side * half * .55, y - .012), near(.5 + side * half, y + .006)], .0045, deep)
+    for side in (-1, 1):
+        folds = folds + crease([near(.5 + side * .052, .500), near(.5 + side * .100, .545), near(.5 + side * .092, .625)], .0070, .8)
+        folds = folds + crease([near(.5 + side * .050, .605), near(.5 + side * .066, .635), near(.5 + side * .058, .675)], .0055, .6)
+        folds = folds + crease([near(.5 + side * .050, .420), near(.5 + side * .095, .452), near(.5 + side * .145, .425)], .0055, .65)
+        for drop in (-.022, 0, .024): folds = folds + crease([near(.5 + side * .172, .392 + .3 * drop), near(.5 + side * .192, .392 + .7 * drop), near(.5 + side * .220, .392 + 1.5 * drop)], .0036, .6)
+    for x in np.linspace(-.036, .036, 5): folds = folds + crease([near(.5 + x, .548), near(.5 + x * 1.05, .556), near(.5 + x * 1.1, .564)], .0026, .4)
+    sunken = sum(spot(.5 + side * .155, .565, .045, .075) for side in (-1, 1))
+    return np.clip(folds, -.5, 1)[..., None] * (-74, -72, -66) + sunken[..., None] * (-24, -27, -25)
+
+
+MARKS = {f.__name__: f for f in (sunburn, freckles, goggles, stubble, bitten, mud, warpaint, spots_of_age, lines_of_age)}
 
 
 def complexion(face):

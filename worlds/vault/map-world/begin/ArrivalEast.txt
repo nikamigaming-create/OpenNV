@@ -246,6 +246,11 @@ begin function {iAction}
         player.MoveTo rCradle
         return
     elseif fStep == 1
+        ; The black that BirthRoad.txt left over the eyes. Another drive needs them.
+        let rCradle := BuildRef (GetModIndex "OpenNV.esp") 8017
+        if eval IsReference rCradle
+            rCradle.SetPosEx 0 (0 - 27000) (0 - 900)
+        endif
         ; Check the same identity after the cell change, before the first
         ; native choice. The name and appearance already belong to the driver.
         player.SetAngle Z 180

@@ -2,7 +2,10 @@
 
 Reads the plugin's own bytes. How a face looks in the game is for the simulator and the headset.
 """
+import json
+import re
 import sys
+from functools import lru_cache
 from collections import Counter
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
@@ -10,7 +13,15 @@ import numpy as np
 from worlds.crosscountry import records as R
 from worlds.classic import bulk,core,desk,standins
 from worlds.classic.build import payload
-from worlds.classic.target import sources
+from worlds.classic.target import EXPORT,sources
+def fallen(campaign,name):
+    """Whether the old map marks this one as a body. ``name`` is what the plugin calls them: the map and the number there."""
+    from worlds.classic.people import FALLEN
+    stem,serial=re.fullmatch(r'[^_]+_(.+)_(\d+)',name).groups()
+    return any(o['serial']==int(serial) and o['values'][4]&FALLEN for path in (EXPORT/campaign/'maps').glob(stem.replace('_','?')+'-*.json') for o in objects(path))
+@lru_cache(None)
+def objects(path):return json.loads(path.read_text(encoding='utf8'))['objects']
+
 def main(campaign):
     esp,files=payload(campaign);raw=next(p for r,p in files.items() if r.name==esp).read_bytes();worn={};hair={};faults=[]
     for src in sources():
@@ -25,7 +36,8 @@ def main(campaign):
     for t,i,fl,p,n,path in R.records(raw,tops=(b'NPC_',)):
         if t!=b'NPC_':continue
         row=list(R.fields(R.body(raw,fl,p,n)));d=dict(row);who=R.text(d[b'FULL']);people+=1;on=[worn[R.ui(v[:4])] for k,v in row if k==b'CNTO' and R.ui(v[:4]) in worn]
-        if int.from_bytes(d[b'DATA'][:4],'little',signed=True)<40:faults.append((who,'next to dead'))
+        health=int.from_bytes(d[b'DATA'][:4],'little',signed=True)
+        if health<40 and not (health==0 and fallen(campaign,R.text(d[b'EDID']))):faults.append((who,'next to dead'))
         if not on:faults.append((who,'has no clothes'));continue
         clothes[on[0]]+=1
         if on[0] not in allowed:faults.append((who,'wears something the core does not know',on[0]))

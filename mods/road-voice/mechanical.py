@@ -119,6 +119,12 @@ def tow():
     return sound
 
 
+def write(folder, name, sound):
+    with wave.open(str(folder / (name + '.wav')), 'wb') as output:
+        output.setparams((sound.shape[1] if sound.ndim == 2 else 1, 2, RATE, 0, 'NONE', 'PCM'))
+        output.writeframes(np.rint(sound * 32767).astype('<i2').tobytes())
+
+
 def render(folder):
     rng = np.random.default_rng(2077)
     sounds = counter(rng) | highway(rng) | {'RoadTow': tow()}
@@ -130,6 +136,7 @@ def render(folder):
             edge = np.linspace(0, 1, 240)
             normal[:240] *= edge
             normal[-240:] *= edge[::-1]
-        with wave.open(str(folder / (name + '.wav')), 'wb') as output:
-            output.setparams((sound.shape[1] if sound.ndim == 2 else 1, 2, RATE, 0, 'NONE', 'PCM'))
-            output.writeframes(np.rint(normal * 32767).astype('<i2').tobytes())
+        write(folder, name, normal)
+    import hill_sound                                                 # it is made of the parts above
+    for name, sound in hill_sound.hill().items():
+        write(folder, name, sound)

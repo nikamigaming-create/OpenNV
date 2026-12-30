@@ -26,49 +26,49 @@ FUNCTION = 'nvse/user_defined_functions/FCVault/DriverQuests.txt'
 # drivers have their own crossroads instead, regardless of the random draw.
 ROUTES = (
     ('Mojave', 'Goodsprings / One pool table', (
-        'You stopped for a boy with a lamp. A cable brought the post down on your hood. '
-        'The boy saw two men take 77. When we found it they had pulled the battery.',
-        'The tow ticket has no name on it. The boy remembered where they dropped 77. '
-        'Check the battery cutoff before you try to start it.',
-        'You swerved to miss a white car. Three slabs of slate came loose. '
-        'The front of 77 folded in on the fan. There should be a jack in the rear locker.',
-        'The bride heard your horn. She says 77 rolled to a stop with the cutoff tripped. '
-        'She tore a strip off her veil for your arm.',
+        'Driver stopped for a boy with a lamp and got out. No word after that. '
+        '77 was run down to the pumps. Battery pulled and sold. Lamp left in the cab, glass missing.',
+        'Driver did not stop for the boy with the lamp. There was a cable across the road with a post on the end of it. '
+        'Front of 77 folded in on the fan. Should be a jack in the rear locker.',
+        'Driver swerved to miss a white car. Three slabs of slate came loose. '
+        'Front of 77 folded in on the fan. Should be a jack in the rear locker.',
+        'The bride heard the horn. Says 77 rolled to a stop with the cutoff tripped. '
+        "She tied up the driver's arm with her veil.",
     )),
     ('Capital', 'Capital Wasteland / Two copiers', (
-        'You got the woman in labor to the far bank. Then the span gave way under 77. '
-        'The clinic dried your card under a lamp and put your name on a surrogate birth record.',
-        'You sent the woman back to the clinic with your wallet. The bridge went down with you in the cab. '
-        'A medic copied all seven scores off your card onto a surrogate chart.',
-        'You opened the failing cold bed. The woman got out and the emergency seal shut you in. '
-        'Two centuries went by before a salvage crew found the release on the outside of 77.',
-        'You split the power between both cold beds. When the crew hooked up a generator, '
-        'only one alarm came back on. They found your license taped to the frost on the glass.',
+        'Bridge gave way under 77. Driver opened the passenger door from the inside and the passenger walked home. '
+        'One copier delivered, dry. The other came up with the truck, still warm. Its window says COPIES 1.',
+        'Bridge gave way under 77. River opened the passenger door. The passenger got to the bank. '
+        'One copier delivered, dry. The other came up with the truck, still warm. Its window says COPIES 1.',
+        'Driver opened the failing cold bed. The woman got out. The emergency seal shut with the driver inside. '
+        'Salvage crew found the release. It was on the outside.',
+        'Driver split the power between both cold beds. Crew hooked up a generator. '
+        'Only one alarm came back on. License was taped to the glass, under the frost.',
     )),
 )
 CROSSROADS = (
-    'You showed the toll clerk your old license. She had the carbon in her booth. '
-    'When the roof fell, she hauled you out by the belt. She says the two of you used to have noses.',
-    'You let the toll clerk take the wheel through the fallout. A tire blew and she carried you the last mile. '
-    'Those teeth marks on the card are hers. She says you owe her a new hat.',
-    'You pulled the door off the prison truck for six people. That set off a rifle wired to the empty seat. '
-    'The one who took you for a guard pinned your license to your coat before the stretcher came.',
-    'You traded 77 for six prisoners. The guard drove off with the truck. '
-    'The six dug you out of the wreck. One of them remembers your face from before you grew so big.',
-    'You gave the salvage beacon your name instead of your serial number. The register came back marked LIVING. '
-    'The crew crossed out the price of your parts and called an ambulance.',
-    'You cut the wire to the salvage beacon. The last battery ran flat in traffic. '
-    'The tow mechanic found your license in the fuse box and signed for a driver as well as a truck.',
+    'Driver showed the toll clerk an old license. She had the carbon in her booth. '
+    'Roof fell. She pulled the driver out by the belt. Says they both used to have noses.',
+    'Driver let the toll clerk take the wheel through the fallout. A tire blew. She carried the driver the last mile. '
+    'Teeth marks on the license are hers. She wants a new hat.',
+    'Driver pulled the door off the prison truck for six people. There was a rifle wired to the empty seat. '
+    'One of the six took the driver for a guard. He pinned the license to the coat before the stretcher came.',
+    'Driver traded 77 for six prisoners. Guard left with the truck. '
+    'The six dug the driver out of the wreck. One of them knew the face. Says it used to be smaller.',
+    'Driver gave the salvage beacon a name instead of a serial number. Register came back LIVING. '
+    'Crew crossed out the price of the parts and sent for an ambulance.',
+    'Driver cut the wire to the salvage beacon. Last battery ran flat in traffic. '
+    'Tow mechanic found the license in the fuse box. Signed for one truck, one driver.',
 )
 MOJAVE_COPY = (
-    "The clip held two jobs. The slate stayed with 77. You took the sealed parcel up the hill on foot. "
-    "The second slip is signed Courier Six, in the same hand as your license. "
-    "Somebody in a checkered coat asked after that parcel in Goodsprings. "
-    "Whoever dug you out left the license in your coat. The parcel was gone."
+    'Two jobs on the clip. Slate stayed with 77. Sealed parcel went up the hill on foot, signed for by Courier Six. '
+    'Same hand as the license.\n\n'
+    'A man in a checkered coat was asking after that parcel in Goodsprings. '
+    'License was still on the driver. Parcel was not.'
 )
-SIGNATURE = ("I pulled the first bill of lading we ever wrote for 77. Your driver file was stapled to the back. "
-             "Same name as the card in your hand. Same seven scores. The signature is two hundred years old.\n\n"
-             "You drove for the Long Haul then. You still do.\n\nWren")
+SIGNATURE = ('I pulled the first bill of lading written for 77. Your driver file is stapled to it. '
+             'Same name as your license. Same seven scores. The staple has rusted through.\n\n'
+             'Far as I know you still work here. Bring back my truck.\n\n-Wren')
 
 
 def reports():
@@ -77,7 +77,7 @@ def reports():
             number = FIRST_REPORT + destination * 10 + n
             if destination == 0:
                 account += '\n\n' + MOJAVE_COPY
-            text = f'ACROSS AMERICA   /   PLATE 77\n{route}\n\n{account}\n\n{SIGNATURE}'
+            text = f'ACROSS AMERICA DISPATCH\nPLATE 77\nLoad: {route}\nStatus: Overdue\n\n{account}\n\n{SIGNATURE}'
             data = sub('EDID', f'FCDispatch77{slug}{n}') + sub('OBND', bytes(12))
             data += sub('FULL', 'Dispatch Report - Plate 77') + sub('DATA', b'\1')
             yield rec('NOTE', b.OWN | number, data + sub('TNAM', text.replace('\n', '\r\n')))
@@ -140,7 +140,7 @@ def questions():
     identity = quest(WHO, 'FCWhoAmI', 'Who Am I?', {
         10: "I've got an Across America driver's license. I need a good look at it.",
         20: "That's my face on the license. My bag might tell me what happened.",
-        30: "Wren matched my license to a bill of lading from two hundred years ago. I drove truck 77 for the Long Haul.",
+        30: "Wren has my driver file, stapled to the first bill of lading for truck 77. I drove for the Long Haul.",
     }, {
         10: "Examine your Across America driver's license in the Aid tab.",
         20: "Find the dispatch report for plate 77 in your bag.",

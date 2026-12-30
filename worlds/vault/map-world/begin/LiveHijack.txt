@@ -1,0 +1,210 @@
+; Raiders want the truck. Their car comes up from behind in the other lane, one of them jumps on the step at the driver's window.
+; Steps: 1 they come. 2 they hold level. 3 the jump. 4 he hangs on the door. 5 he is inside. 6 they fall behind.
+; Shaking him off is a matter of the wheel and the brake, or of a gun. The car can be pushed off the road. It all goes on until it is decided.
+float fStep
+float fAhead
+float fSteer
+float fSpeed
+float fTime
+float fCar
+float fNose
+float fLane
+float fSide
+float fGrip
+float fJolt
+float fWheel
+float fArc
+float fX
+float fY
+float fZ
+int iStep
+int iNext
+int iDead
+int iShot
+int iHits
+ref rPut
+ref rPin
+ref rWho
+ref rGun
+ref rCall
+ref rThing
+ref rHit
+begin function {fStep, fAhead, fSteer}
+    SetFunctionValue 0
+    let iStep := player.AuxVarGetFlt "_FCLiveStep"
+    let iNext := iStep
+    let fTime := (player.AuxVarGetFlt "_FCLiveTime") + fStep
+    let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
+    let fWheel := player.AuxVarGetFlt "*FCRoadWheel"
+    let fLane := player.AuxVarGetFlt "*FCRoadSide"
+    let fJolt := player.AuxVarGetFlt "*FCLiveJolt"
+    let fNose := player.AuxVarGetFlt "_FCLiveDist"
+    let rPut := CompileScript "FCVault/LivePut.txt"
+    let rPin := CompileScript "FCVault/LivePin.txt"
+    let rCall := CompileScript "FCVault/LiveWho.txt"
+    let rHit := CompileScript "FCVault/LiveStrike.txt"
+    if iStep == 1 && fTime <= fStep
+        let fNose := 0 - 1700
+        player.AuxVarSetFlt "_FCLiveCar" 0
+        player.AuxVarSetFlt "_FCLiveGrip" 100
+        player.AuxVarSetFlt "*FCLiveTouch" 0
+    endif
+    ; _FCLiveCar counts the knocks. Three of them, or one hard one at speed, and the car is in the ditch.
+    let iHits := player.AuxVarGetFlt "_FCLiveCar"
+    let rGun := Call rCall 0 1440051
+    let rWho := Call rCall 1 1477024
+    let iShot := rGun.GetDead
+    let iDead := rWho.GetDead
+
+    ; Where the car is. The left lane's middle is 300 west of the truck's own lane.
+    let fSide := 0 - 300 - fLane
+    if iStep == 1
+        let fNose += (300 + 0.15 * (1400 - fSpeed)) * fStep
+        if fNose >= 300
+            let fNose := 300
+            let iNext := 2
+        endif
+    elseif iStep == 2 || iStep == 3
+        ; Close enough to jump. That is close enough to be hit, too.
+        let fSide += 74 * (iStep == 3) + 74 * fTime * (iStep == 2) / 1.6
+        let fNose := 300 + 16 * (sin (70 * fTime))
+        if iStep == 2 && fTime > 1.6
+            let iNext := 3
+        elseif iStep == 3 && fTime > 0.75
+            let iNext := 4
+        endif
+    elseif iStep == 4 || iStep == 5
+        let fNose := 300 + 16 * (sin (70 * fTime)) - 120 * (iShot)
+    elseif iStep == 6
+        let fNose -= (260 + 240 * iHits) * fStep
+        if iHits >= 3
+            let fSide -= 420 * fTime
+        endif
+        if fNose < (0 - 2600)
+            SetFunctionValue 1
+            return
+        endif
+    endif
+
+    ; Metal on metal: the truck is 70 wide to the left, the car 78 to the right.
+    if fSide > (0 - 156) && fNose > (0 - 160) && fNose < 560 && iStep < 6
+        if player.AuxVarGetFlt "*FCLiveTouch" == 0
+            player.AuxVarSetFlt "*FCLiveTouch" 1
+            player.AuxVarSetFlt "*FCDeskFX" 6
+            let iHits += 1
+            if (abs fWheel) * fSpeed > 700
+                let iHits += 1
+            endif
+            player.AuxVarSetFlt "_FCLiveCar" iHits
+            player.AuxVarSetFlt "_FCLiveHurt" ((player.AuxVarGetFlt "_FCLiveHurt") + 0.2)
+            player.AuxVarSetFlt "_FCLiveGrip" ((player.AuxVarGetFlt "_FCLiveGrip") - 35)
+        endif
+        let fSide := 0 - 156
+    elseif fSide < (0 - 200)
+        player.AuxVarSetFlt "*FCLiveTouch" 0
+    endif
+    if iHits >= 3 && iStep < 4
+        let iNext := 6
+    endif
+
+    Call rPut 0 fSide fNose 0 0 (4 * (sin (50 * fTime)) - (iStep == 6 && iHits >= 3) * 160 * fTime)
+    Call rPut 10 (fSide) (fNose + 60) 60 0 0
+    ; One stands in the hatch and shoots, as long as the car is there.
+    if iStep < 6 || iHits < 3
+        let fX := fSide - 6
+        Call rPin rGun fX (fNose - 215) 34 (90 - 60 * (fNose < 0))
+    endif
+    if fNose > (0 - 900) && iShot == 0 && (iStep < 6 || iHits < 3)
+        if rGun.IsInCombat == 0
+            rGun.StartCombat player
+        endif
+        ; Not while a friend is in the way.
+        if iStep < 3 || iDead
+            Call rHit rGun fStep 1.6 0
+        endif
+    endif
+
+    if iStep < 3
+        ; The other one is down in the car, out of the light, until he comes.
+        rWho.SetRestrained 1
+        Call rPin rWho fSide (fNose - 180) (0 - 260) 90
+    elseif iStep == 3
+        ; From the roof to the step, in three quarters of a second.
+        let fArc := fTime / 0.75
+        if fArc > 1
+            let fArc := 1
+        endif
+        let fX := fSide + 60 + (0 - 90 - fSide - 60) * fArc
+        let fY := fNose - 190 + (12 - fNose + 190) * fArc
+        let fZ := 84 + (26 - 84) * fArc + 150 * fArc * (1 - fArc)
+        rWho.SetRestrained 0
+        Call rPin rWho fX fY fZ 90
+        if rWho.GetItemCount (GetFormFromMod "FalloutNV.esm" "0CE569") == 0
+            let rThing := GetFormFromMod "FalloutNV.esm" "0CE569"
+            rWho.AddItem rThing 1 1
+            rWho.EquipItem rThing 1 1
+        endif
+        if iDead
+            let iNext := 6
+        endif
+    elseif iStep == 4
+        let fGrip := player.AuxVarGetFlt "_FCLiveGrip"
+        ; What tears at him: a hard turn at speed, and hard braking. He gets his hands back when the truck runs straight.
+        if (abs fWheel) > 0.45 && fSpeed > 450
+            let fGrip -= 60 * (abs fWheel) * fStep * fSpeed / 1000
+        endif
+        if fJolt > 450
+            let fGrip -= 70 * fStep
+        endif
+        if (abs fWheel) <= 0.45 && fJolt <= 450 && fGrip < 100
+            let fGrip += 7 * fStep
+        endif
+        player.AuxVarSetFlt "_FCLiveGrip" fGrip
+        let fX := 0 - 90 - 0.16 * (100 - fGrip) + 3 * (sin (260 * fTime))
+        Call rPin rWho fX (12 + 0.2 * (100 - fGrip)) (26 - 0.1 * (100 - fGrip)) 90
+        if iDead == 0 && rWho.IsInCombat == 0
+            rWho.StartCombat player
+        endif
+        Call rHit rWho fStep 2.1 130
+        if iDead || fGrip <= 0
+            player.AuxVarSetFlt "_FCLiveMad" 1
+            let iNext := 6
+        elseif fTime > 13
+            let iNext := 5
+        endif
+    elseif iStep == 5
+        ; Inside, on the other seat. Ten seconds, and the wheel is his. The dashboard is hard.
+        Call rPin rWho 56 16 44 262
+        if iDead == 0 && rWho.IsInCombat == 0
+            rWho.StartCombat player
+        endif
+        Call rHit rWho fStep 1.5 130
+        if fJolt > 450 && fSpeed > 250
+            rWho.DamageAV Health (90 * fStep)
+        endif
+        if iDead
+            let iNext := 6
+        elseif fTime > 10
+            SetFunctionValue 2
+            return
+        endif
+    else
+        ; Off the step: the road takes him, and the lamps do not reach that far back.
+        let fY := 12 - fTime * (fSpeed + 200)
+        if player.AuxVarGetFlt "_FCLiveMad" || iDead
+            Call rPin rWho (0 - 120 - 160 * fTime) fY (0 - 10 * fTime) 200
+        else
+            Call rPin rWho fSide (fNose - 180) (0 - 260) 90
+        endif
+    endif
+    if iStep >= 4 && iStep < 6 && iDead && iShot
+        let iNext := 6
+    endif
+
+    player.AuxVarSetFlt "_FCLiveDist" fNose
+    if iNext != iStep
+        let fTime := 0
+        player.AuxVarSetFlt "_FCLiveStep" iNext
+    endif
+    player.AuxVarSetFlt "_FCLiveTime" fTime
+end

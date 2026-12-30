@@ -79,13 +79,13 @@ def prepare(raw, rate):
     return np.rint(sound * 32767).astype("<i2")
 
 
-def inspect_pcm(pcm):
+def inspect_pcm(pcm, shortest=1.5):
     sound = pcm.astype(np.float64) / 32768
     levels, active = speech_bounds(sound, RATE)
     duration = len(pcm) / RATE
     peak = np.max(np.abs(sound))
     rms = np.sqrt(np.mean(levels[active] ** 2))
-    if not 1.5 <= duration <= 6.0:
+    if not shortest <= duration <= 6.0:
         raise ValueError("Duration outside the pilot's speech window")
     if peak >= 0.99 or rms < 0.035 or rms > 0.18:
         raise ValueError("Invalid speech level")
@@ -104,7 +104,7 @@ def inspect_pcm(pcm):
     )
 
 
-def write_checked(path, pcm):
+def write_checked(path, pcm, shortest=1.5):
     with path.open("xb") as output:
         with wave.open(output, "wb") as wav:
             wav.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
@@ -115,7 +115,7 @@ def write_checked(path, pcm):
         readback = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2")
     if not np.array_equal(readback, pcm):
         raise ValueError("WAV samples changed")
-    print(path.name, inspect_pcm(readback), flush=True)
+    print(path.name, inspect_pcm(readback, shortest), flush=True)
 
 
 def refuse_network(event, args):

@@ -47,6 +47,7 @@ def right_level(room):
     maps=room/'fallout-2/maps';maps.mkdir(parents=True)
     way=lambda name,level:dict(map=f'maps/{name}.map',elevation=level)
     places=[dict(name=n,under=False,ways=[way(n.lower(),level)]) for n,level in (('Raiders1',1),('Arbridge',-1))]
+    (maps.parent/export.WAYS).write_text(json.dumps(dict(schema='opennv-classic-ways-export/v1',maps=[],lifts=[])))
     for name in export.LAND:(maps.parent/name).write_text(json.dumps(dict(places=places)))
     for name in ('sites','raiders1-0','arbridge-0'):
         for kind in ('.json','.bin'):(maps/(name+kind)).touch()

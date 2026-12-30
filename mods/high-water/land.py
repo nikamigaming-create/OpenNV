@@ -16,7 +16,10 @@ import deco
 import plastic
 import records as animals
 import street
+import doors
+import row
 import swampland
+import talk
 from kit import nif, nights, theirs
 from kit.building import FOLDER, Build, turn
 from kit.creature import family
@@ -330,17 +333,17 @@ def build(out, morning=False):
     for cell, rows in town(out, still, LAMPS + 3).items(): cells[cell] = cells[cell][0], cells[cell][1] + rows
     spots = places(forms, lamps)
     following = linked([name for name, *_ in spots])
-    stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0, more=field('XLKR', REFS + following[n]) if n in following else b'') for n, (name, base, at, way, kind, away) in enumerate(spots))
+    stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0, more=field('XLKR', REFS + following[n]) if n in following else b'') for n, (name, base, at, way, kind, away) in enumerate(spots)) + doors.at_the_hotel()
     miami = world(WORLD, PERSISTENT, KEY + 'Miami', 'High Water', (CLIMATE, WATER, TONE), (SEABED, SEA_LEVEL), REACH, cells, stays)
     glades = swampland.build(out, still, ANIMALS, SOUND['swamp'])
-    looks = light(morning)
+    looks, room, words = light(morning), doors.room(out, still, WATER), talk.records()
 
     kin = b''.join(family(form, f'{KEY}{name.capitalize()}s') for name, form in FAMILIES.items())
-    data = group('FACT', 0, kin) + group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('NPC_', 0, company.records(KEY)) + group('LIGH', 0, lights + glades.lights)
-    data += b''.join(group(kind, 0, rows) for kind, rows in {k: looks.get(k, b'') + glades.looks.get(k, b'') for k in (*looks, *glades.looks)}.items()) + group('NAVI', 0, listing(listed, glades.listed)) + group('WRLD', 0, miami + glades.world)
-    data += group('IDLE', 0, acts) + group('BPTD', 0, bodies)
+    data = group('FACT', 0, kin) + group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('NPC_', 0, company.records(KEY)) + group('LIGH', 0, lights + glades.lights + doors.lights()) + group('DOOR', 0, doors.records(out))
+    data += b''.join(group(kind, 0, rows) for kind, rows in {k: looks.get(k, b'') + glades.looks.get(k, b'') for k in (*looks, *glades.looks)}.items()) + group('CELL', 0, room) + group('NAVI', 0, listing(listed, glades.listed)) + group('WRLD', 0, miami + glades.world)
+    data += group('IDLE', 0, acts) + group('BPTD', 0, bodies) + b''.join(group(kind, 0, rows + (row.quest() if kind == 'QUST' else b'')) for kind, rows in words.items()) + group('MISC', 0, row.page(out))
     write_skins(out, PLUGIN, company.EVERYBODY)
-    (out / PLUGIN).write_bytes(plugin(data, swampland.NEXT, 'High Water by Filthy Casuals'))
+    (out / PLUGIN).write_bytes(plugin(data, doors.NEXT, 'High Water by Filthy Casuals'))
     print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths) + glades.paths} walkable meshes')
 
 

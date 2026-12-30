@@ -194,10 +194,10 @@ def read_packets(stream, start, length, *, scene=False):
     return result
 
 
-def reference(path):
+def reference(path, shortest=1):
     with wave.open(str(path), "rb") as wav:
         require(wav.getparams()[:3] == (1, 2, 44100) and wav.getcomptype() == "NONE"
-                and 44100 <= wav.getnframes() <= 6 * 44100, "Invalid pilot WAV")
+                and shortest * 44100 <= wav.getnframes() <= 6 * 44100, "Invalid pilot WAV")
         raw = wav.readframes(wav.getnframes())
         require(len(raw) == wav.getnframes() * 2, "Truncated pilot WAV")
     return np.frombuffer(raw, dtype="<i2").astype(np.float64) / 32768

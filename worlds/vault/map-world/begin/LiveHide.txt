@@ -1,0 +1,12 @@
+; Takes one of the road's things away.
+int iPart
+ref rThing
+begin function {iPart}
+    let rThing := BuildRef (GetModIndex "OpenNV.esp") (7584 + iPart)
+    if eval IsReference rThing
+        if rThing.GetDisabled == 0
+            rThing.Disable 0
+        endif
+        rThing.SetPosEx 0 (0 - 9000 - 400 * iPart) (0 - 900)
+    endif
+end

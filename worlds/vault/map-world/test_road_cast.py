@@ -17,6 +17,8 @@ import road_cast as cast
 import test_hazards as road
 from wastes.plugin_records import records
 
+# The game draws its children at four fifths of a grown body.
+CHILD = .8
 SCRIPT = Path(__file__).parent / 'begin/Cast.txt'
 LINES = [line.partition(';')[0].strip() for line in SCRIPT.read_text(encoding='ascii').splitlines()]
 SHOTS = LINES[LINES.index('let iCue := 6336 + (iVariant - 1) * 2'):LINES.index('if rLead.GetDisabled')]
@@ -93,7 +95,7 @@ class Cues(unittest.TestCase):
         for d, lane, t in zip(np.linspace(3400, -130, 42), np.linspace(-390, 90, 42),
                               np.linspace(0, 6, 42)):
             lamp = point(1, d, lane, t)
-            hand = xyz(lamp) + road.turn((0, 0, lamp['fTurn'])) @ [-18, 22, 115]
+            hand = xyz(lamp) + road.turn((0, 0, lamp['fTurn'])) @ (np.array(CHILD) * [-18, 22, 110])
             np.testing.assert_allclose(hand, road.poses(1, d, lane, t)[1][0], atol=1.e-6)
             bride = point(2, d, lane, t)
             front, angles = road.poses(2, d, lane, t)[3]
@@ -157,7 +159,7 @@ class Cast(unittest.TestCase):
             else:
                 self.assertEqual(parents, ((0, tag),))
 
-    def test_four_new_clothed_adults(self):
+    def test_a_boy_and_three_clothed_adults(self):
         import wear
         faces = self.faces
         skins = set()
@@ -165,12 +167,12 @@ class Cast(unittest.TestCase):
             tags = self.rows[cast.PERSON + n][2]
             self.assertEqual(tags[b'ACBS'][0] & 1, int(n > 0))
             self.assertIn(int.from_bytes(tags[b'RNAM'], 'little'),
-                          (faces.CAUCASIAN, faces.HISPANIC, faces.AFRICAN, faces.ASIAN))
+                          (0x42C4,) if n == 0 else (faces.CAUCASIAN, faces.HISPANIC, faces.AFRICAN, faces.ASIAN))
             self.assertEqual(struct.unpack('<f', tags[b'NAM6']), (1.,))
             self.assertNotIn(b'TPLT', tags)
             self.assertNotIn(b'SCRI', tags)
             self.assertNotIn(b'SNAM', tags)
-            self.assertEqual(struct.unpack('<Ii', tags[b'CNTO']), (wear.NUMBER[person.wears[0]], 1))
+            self.assertEqual(struct.unpack('<Ii', tags[b'CNTO']), (wear.NUMBER.get(person.wears[0], person.wears[0]), 1))
             self.assertEqual(int.from_bytes(tags[b'PKID'], 'little'), cast.PACKAGE + n)
             self.assertEqual(int.from_bytes(tags[b'VTCK'], 'little'), cast.VOICE + n)
             for tag, kind in ((b'HNAM', 'HAIR'), (b'ENAM', 'EYES')):
@@ -179,7 +181,8 @@ class Cast(unittest.TestCase):
             skins.add(tags[b'FGGS'])
         self.assertEqual(len(skins), 4)
         textures = [blob for file, blob in self.files.items() if file.suffix == '.dds']
-        self.assertEqual(len(textures), 8)
+        # A child wears the game's own skin, so only the three grown people bring their own.
+        self.assertEqual(len(textures), 6)
         self.assertTrue(all(blob.startswith(b'DDS ') for blob in textures))
 
     def test_reopened_keyframes(self):
@@ -202,7 +205,7 @@ class Cast(unittest.TestCase):
                 if n in (0, 1):
                     rotation, wrist = bones[b'Bip01 L Hand']
                     palm = wrist + rotation @ cast.HAND
-                    np.testing.assert_allclose(palm, (-18, 22, 115), atol=.01)
+                    np.testing.assert_allclose(palm, (-18, 22, 110), atol=.01)
                 if n in (2, 3):
                     self.assertTrue(85 < head[2] < 90)
                     self.assertTrue(175 < 185 - head[1] < 186)

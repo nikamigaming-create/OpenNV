@@ -3,8 +3,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
+import doors
+import station
 import swamp
-from company import SKINNERS
+from company import SISTERS, SKINNERS
 from kit import nights, theirs
 from kit.building import FOLDER, UNIT, Skin
 from kit.models import said, write
@@ -19,13 +21,17 @@ WORLD, PERSISTENT, WEATHER, CLIMATE, WATER, TONE = (OWN | n for n in range(0x140
 MUD, MUD_PICTURES, MOSS, MOSS_PICTURES, LANTERN, SHINE = (OWN | n for n in range(0x1408, 0x140e))
 DUFF, DUFF_PICTURES = OWN | 0x140e, OWN | 0x140f
 THINGS, REFS, TILES = OWN | 0x2400, OWN | 0x1420, OWN | 0x1500
+ARDITH_AT, NELL_AT = REFS + 22, REFS + 23           # where the sisters stand in places()
 CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1600, 0x1620, 0x1640))
-SCATTERED, NEXT = OWN | 0x2000, 0x2600
+SCATTERED = OWN | 0x2000
+ROAD_LIGHT, PUMP_LIGHT = OWN | 0x2600, OWN | 0x2601
 LOW, LOGS, LANDMARKS = 400, 700, 740       # rows of SCATTERED: trees come first, then undergrowth, logs, and what stands once
 LYING = OWN | 0x1900
+HAZE = 2 * CELL - 100.                    # where it hides everything: two cells are what the game always keeps, so nothing is seen to come or go
+HEADING = 0x34                            # the game's own mark for a place and a direction
 BEYOND, FARTHER = OWN | 0x1700, OWN | 0x1d20     # trees and cells past the edge of what is walked
 
-GLOWS = {name: Skin(f'{FOLDER}{name}.dds', f'{FOLDER}{name}_n.dds', shine=.6, gloss=40., glow=glow) for name, glow in (('egg', (.66, .85, .14)), ('flame', (1., .62, .25)), ('foxfire', (.17, .30, .11)))}
+GLOWS = {name: Skin(f'{FOLDER}{name}.dds', f'{FOLDER}{name}_n.dds', shine=.6, gloss=40., glow=glow) for name, glow in (('egg', (.66, .85, .14)), ('flame', (1., .62, .25)), ('foxfire', (.17, .30, .11)), ('lamplight', (1., .80, .50)))}
 
 
 @dataclass
@@ -45,7 +51,7 @@ def looks():
     """A low sun in green fog, the hour in which everything that eats comes out."""
     colours = dict(high=(94, 98, 76), fog=(163, 145, 92), cloud=(126, 122, 92), shade=(104, 112, 94), light=(255, 204, 128), sun=(255, 206, 130), low=(150, 134, 88), horizon=(150, 134, 88), far=(92, 100, 78))
     clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\NVCloudlight.dds')
-    return {'IMGS': nights.tone(TONE, KEY + 'Tone', (.86, 1., .72), .10, 1.08), 'WTHR': nights.weather(WEATHER, KEY + 'Haze', colours, 500., nights.HIDDEN, clouds, [(150, 140, 100)] * 4, wind=8, rise=.8),
+    return {'IMGS': nights.tone(TONE, KEY + 'Tone', (.86, 1., .72), .10, 1.08), 'WTHR': nights.weather(WEATHER, KEY + 'Haze', colours, 500., HAZE, clouds, [(150, 140, 100)] * 4, wind=8, rise=.8),
             'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', (34, 34, 18), (9, 10, 5), (92, 98, 74), murk=110.),
             **{kind: b''.join(parts) for kind, *parts in zip(('LTEX', 'TXST'), soil(MUD, KEY + 'Mud', MUD_PICTURES, 'mud'), soil(MOSS, KEY + 'Moss', MOSS_PICTURES, 'moss'), soil(DUFF, KEY + 'Duff', DUFF_PICTURES, 'duff'))}}
 
@@ -54,7 +60,8 @@ def things(out):
     """Every thing with its bounds, in the order of their forms."""
     mound, eggs = swamp.nest()
     made = {**{f'Cypress{n}': tree for n, tree in enumerate(swamp.kinds())}, 'Nest': mound, 'Eggs': eggs, 'Stand': swamp.stand(), 'Log': swamp.log(), 'SunkBoat': swamp.boat(), 'Lots': swamp.lots(), 'Walk': swamp.boardwalk(),
-            **{f'Giant{n}': swamp.growth.fallen_giant(320 + n) for n in range(len(swamp.GIANTS))}}
+            **{f'Giant{n}': swamp.growth.fallen_giant(320 + n) for n in range(len(swamp.GIANTS))},
+            'LowRoad': station.low_road()[0], 'Pumps': station.pumps(), 'Dock': station.dock()}
     return {name: write(out, KEY, name, build, skins=GLOWS) for name, build in made.items()}
 
 
@@ -65,6 +72,11 @@ def of_hut(x, y, z=swamp.DECK):
     """A place on the boat stand, seen from the stand."""
     angle = np.radians(swamp.HUT_TURN)
     return swamp.HUT[0] + x * np.cos(angle) - y * np.sin(angle), swamp.HUT[1] + x * np.sin(angle) + y * np.cos(angle), z
+
+
+def of_station(x, y, z):
+    """A place in the station of the sisters, seen from its middle."""
+    return station.MIDDLE[0] + x, station.MIDDLE[1] + y, z
 
 
 def belongings():
@@ -78,12 +90,13 @@ def belongings():
             ('shells', (2.3, 2.0, .50), 20), ('whiskey', (-1.0, -1.7, .52), 0), ('squirrel', (-1.2, -2.0, .52), 45), ('machete', (.95, -1.5), 100), ('grill', (3.1, -2.6), 200), ('beer', (-.5, 1.6), 0), ('beer', (-.3, 1.75), 0)]
     lost = [('duffle bag', on(-3.6, 9.4), 200), ('shotgun', on(-2.9, 9.0), 70), ('stimpak', on(-3.2, 8.8), 10), ('suitcase', on(6.4, 6.2), 40), ('radaway', on(-8.2, 8.3), 0), ('barrel', on(9.6, -2.2), 0)]
     here = lambda at: of_hut(*at)
-    return [(name, here(at), way - swamp.HUT_TURN) for name, at, way in shop] + [(name, camp(*at), way) for name, at, way in fire] + lost
+    return [(name, here(at), way - swamp.HUT_TURN) for name, at, way in shop] + [(name, camp(*at), way) for name, at, way in fire] + lost + [(name, of_station(*at), way) for name, at, way in station.belongings()]
 
 
 def places(forms, gator, frogs):
     """What scripts and other records can ask for: (name, base, place in metres, way it looks, kind, size)."""
     lantern = of_hut(-3.6, -2.3, swamp.DECK + 2.6)
+    _, street_lights = station.low_road()
     return [
         ('Nest', forms['Nest'], on(*swamp.NEST, .02), 0, 'REFR', 1.), ('Eggs', forms['Eggs'], on(*swamp.NEST, .02), 0, 'REFR', 1.), ('EggLight', SHINE, on(*swamp.NEST, 1.3), 0, 'REFR', 1.),
         ('Stand', forms['Stand'], (*swamp.HUT, 0), -swamp.HUT_TURN, 'REFR', 1.), ('Lantern', LANTERN, lantern, 0, 'REFR', 1.),
@@ -91,7 +104,11 @@ def places(forms, gator, frogs):
         ('Mother', gator, on(3.9, 9.6, .1), 200, 'ACRE', 1.3), ('Gator1', gator, on(-7.6, 12.6, .1), 130, 'ACRE', 1.), ('Gator2', gator, on(-3.4, 3.4, .1), 260, 'ACRE', .85), ('Gator3', gator, on(-15.5, -4.5, .1), 60, 'ACRE', 1.05), ('Gator4', gator, on(13.5, -8.5, .1), 300, 'ACRE', .9),
         ('Frogs', frogs, (0, 0, 2.), 0, 'REFR', 1.), ('CampLight', LANTERN, on(*swamp.CAMP, .6), 0, 'REFR', 1.),
         *((f'Skinner{n + 1}', SKINNERS + n, at, way, 'ACHR', 1.) for n, (at, way) in enumerate(((on(25.6, -35.6, .1), 40), (on(28.6, -31.6, .1), 220), (on(30., -35., .1), 290), (of_hut(-3.4, -2.6, swamp.DECK + .05), 200)))),
-        ('Lost', theirs.DEAD, on(-2.6, 8.2, .3), 120, 'ACHR', 1.)]
+        ('Lost', theirs.DEAD, on(-2.6, 8.2, .3), 120, 'ACHR', 1.),
+        ('LowRoad', HEADING, tuple(station.spot(112, over=.1)), 180, 'REFR', 1.), ('Truck', HEADING, of_station(-.6, 3.4, station.DECK), 180, 'REFR', 1.), ('Dock', HEADING, of_station(.2, -8.4, station.DOCK), 180, 'REFR', 1.),
+        ('Ardith', SISTERS, of_station(-1.6, .4, station.DECK + .05), 40, 'ACHR', 1.), ('Nell', SISTERS + 1, of_station(-.2, -8.6, station.DOCK + .05), 200, 'ACHR', 1.),
+        *((f'StreetLight{n + 1}', ROAD_LIGHT, tuple(at - (0, 0, .5) if at[2] > 2 else at + (0, 0, .7)), 0, 'REFR', 1.) for n, at in enumerate(street_lights)),
+        ('PumpLight', PUMP_LIGHT, of_station(-1.7, .8, station.DECK + 3.7), 0, 'REFR', 1.), ('DockLight', LANTERN, of_station(.7, -7.9, station.DOCK + 1.5), 0, 'REFR', 1.), ('HouseLight', LANTERN, of_station(4.8, -.8, station.DECK + 2.), 0, 'REFR', 1.)]
 
 
 def grounds():
@@ -130,10 +147,11 @@ def build(out, still, animals, frogs):
         forms[name] = THINGS + n
         still['STAT'] += said(KEY, name, 'STAT', forms[name], bounds)
 
-    # The trees belong to the cell in the middle, as the towers of the city do: the game drops the cells that are more than two away.
-    rows = []
+    # Everything lies in the cell it stands in. The game drops the cells that are more than two away, but the haze has closed long before that.
+    rows = {}
     def lay(row, base, at, way=0., size=1.):
-        rows.append(placed(SCATTERED + row, base, tuple(float(v) * UNIT for v in at), way, size=size))
+        cell = tuple(int(float(v) * UNIT // CELL) for v in at[:2])
+        rows[cell] = rows.get(cell, b'') + placed(SCATTERED + row, base, tuple(float(v) * UNIT for v in at), way, size=size)
     trees = swamp.trees()
     for n, (kind, tx, ty, way, size) in enumerate(trees): lay(n, forms[f'Cypress{kind}'], (tx, ty, swamp.settled(kind, tx, ty, size)), way, size)
     for n, (kind, tx, ty, way, size) in enumerate(swamp.trees_beyond()): lay(BEYOND - SCATTERED + n, forms[f'Cypress{kind}'], (tx, ty, swamp.settled(kind, tx, ty, size)), way, size)
@@ -151,9 +169,11 @@ def build(out, still, animals, frogs):
     x, y, steps, normals, light, covers = grounds()
     for n, (tx, ty, way) in enumerate(swamp.GIANTS): lay(LANDMARKS + n, forms[f'Giant{n}'], (tx, ty, max(float(swamp.ground(tx, ty)), -.35)), -way)
     lay(LANDMARKS + 10, forms['Walk'], (*swamp.WALK[:2], 0), -swamp.WALK[2]), lay(LANDMARKS + 11, forms['Lots'], (*swamp.LOTS[:2], 0), -swamp.LOTS[2])
+    lay(LANDMARKS + 12, forms['LowRoad'], (0, 0, 0)), lay(LANDMARKS + 13, forms['Pumps'], of_station(0, 0, 0)), lay(LANDMARKS + 14, forms['Dock'], of_station(0, 0, 0))
     stands = [(tx, ty, 1.05 * size * swamp.FOOT[kind]) for kind, tx, ty, _, size in trees] + [(*swamp.NEST, 2.6), (*swamp.CAMP, 1.)]
     inner = slice(RIM * (POINTS - 1), (RIM + WIDE) * (POINTS - 1) + 1), slice(RIM * (POINTS - 1), (RIM + WIDE) * (POINTS - 1) + 1)
-    paths, listed = walkable(hills(steps[inner] * 8, (-REACH * CELL,) * 2, blocked(x[inner], y[inner], stands)), WORLD, lambda c: CELLS + number(c), lambda c: MESHES + number(c))
+    heights, closed = station.lead(x[inner], y[inner], steps[inner] * 8 / UNIT, blocked(x[inner], y[inner], stands))
+    paths, listed = walkable(hills(heights * UNIT, (-REACH * CELL,) * 2, closed), WORLD, lambda c: CELLS + number(c), lambda c: MESHES + number(c))
     def ground(cell):
         """The LAND of a cell, of the rim too."""
         column, row = ((v + REACH + RIM) * (POINTS - 1) for v in cell)
@@ -162,10 +182,11 @@ def build(out, still, animals, frogs):
     whole = [(x, y) for y in range(-REACH, REACH) for x in range(-REACH, REACH)]
     cells = {cell: (CELLS + number(cell), record('LAND', GROUNDS + number(cell), ground(cell), packed=True) + paths.get(cell, b'')) for cell in whole}
     cells.update(rim(REACH, FARTHER, ground))
-    lying[0, 0] = lying.get((0, 0), b'') + b''.join(rows)
+    for cell, here in rows.items(): lying[cell] = lying.get(cell, b'') + here
     cells = {cell: (form, inside + lying.pop(cell, b'')) for cell, (form, inside) in cells.items()}
     if lying: raise ValueError(f'Things lie outside of every cell: {sorted(lying)}')
-    stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, size=size) for n, (name, base, at, way, kind, size) in enumerate(places(forms, animals['gator'], frogs)))
+    stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, size=size) for n, (name, base, at, way, kind, size) in enumerate(places(forms, animals['gator'], frogs))) + doors.at_the_dock()
     return Land(world(WORLD, PERSISTENT, 'HWGlades', 'The Glades', (CLIMATE, WATER, TONE), (float(steps.min() * 8), SEA_LEVEL), REACH, cells, stays), looks(),
-                nights.lamp(LANTERN, KEY + 'LanternLight', (255, 168, 78), 620, flickers=True, strength=1.4) + nights.lamp(SHINE, KEY + 'EggLight', (170, 215, 40), 380, strength=1.3),
+                nights.lamp(LANTERN, KEY + 'LanternLight', (255, 168, 78), 620, flickers=True, strength=1.4) + nights.lamp(SHINE, KEY + 'EggLight', (170, 215, 40), 380, strength=1.3)
+                + nights.lamp(ROAD_LIGHT, KEY + 'RoadLight', (255, 196, 120), 720, strength=1.4) + nights.lamp(PUMP_LIGHT, KEY + 'PumpLight', (255, 206, 140), 780, strength=.5),
                 listed, len(paths))

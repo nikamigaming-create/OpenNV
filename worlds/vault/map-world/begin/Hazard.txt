@@ -105,12 +105,12 @@ begin function { iVariant, fDistance, fLane, fBeat }
                 if iPart == 0
                     rPiece.SetPosEx (178 - fLane) fDistance 0
                 elseif iPart == 1
-                    rPiece.SetPosEx (94 - fLane) (fDistance - 24) 115
+                    rPiece.SetPosEx (90.4 - fLane) (fDistance - 19.6) 88
                     rPiece.SetAngleEx fRoll fSwing 0
                 elseif iPart == 2
-                    let fX := 94 - fLane + 18 * (sin fSwing) * (cos fRoll)
-                    let fY := fDistance - 24 - 18 * (sin fRoll)
-                    let fZ := 115 - 18 * (cos fSwing) * (cos fRoll)
+                    let fX := 90.4 - fLane + 18 * (sin fSwing) * (cos fRoll)
+                    let fY := fDistance - 19.6 - 18 * (sin fRoll)
+                    let fZ := 88 - 18 * (cos fSwing) * (cos fRoll)
                     rPiece.SetPosEx fX fY fZ
                 else
                     let fPitch := 0

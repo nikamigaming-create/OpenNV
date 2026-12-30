@@ -159,12 +159,15 @@ class Rooms:
     def climbs(self,name):
         """The stairs and ladders of a floor that lead somewhere."""
         return {w.serial for w in self.ways.leaving[name] if w.kind=='climb' and w.to}
-    def add(self,x):
-        """A floor under the ground, with everything on it."""
+    def add(self,x,town=None):
+        """A floor under the ground, with everything on it. ``town``: whose words its people speak."""
         name=x.name.rsplit('-',1);name=name[0],int(name[1]);inside=self.inside(x,name);tiles=np.array([place(t) for t in inside]);floor=self.outdoors(x,(0,0,0),(tiles.min(0)+tiles.max(0))/2);floor.inside=inside;self.rooms.append(floor);stand,folk=self.stand,self.folk;where=floor.origin,floor.middle
         first=len(stand.refs);seen=self.seen(x,name,inside);stand.floors(x,None,*where,seen);self.put(floor,CHUNK);floor.refs=self.near(floor,stand.refs[first:],seen);del stand.refs[first:]
-        first=len(folk.loose);folk.settle(x,*where);floor.people=folk.loose[first:];del folk.loose[first:]
-        floor.lamps=list(self.lamps.hang(x,*where))
+        first=len(folk.loose);folk.settle(x,*where,town);floor.people=folk.loose[first:];del folk.loose[first:]
+        floor.lamps=list(self.lamps.hang(x,*where)) or list(self.lamps.grow([place(t) for t in self.rims(x,inside)],floor.spot))
+    def rims(self,x,inside):
+        """The tiles of a room that lie along its walls."""
+        open_=set(x.walkable);return sorted(t for t in inside if t in open_ and any(n not in open_ for n in beside(t)))
     def inside(self,x,name):
         """The tiles of a room, from its people and from where one comes in."""
         edge=set()
@@ -241,6 +244,14 @@ class Rooms:
         """What a door's reference says about the other side, and the triangle of the paths before it."""
         if door not in self.leads:return b''
         there,at,yaw=self.leads[door];return portal(there,at,yaw)+(sub('XNDP',P('<IHH',*gate,0)) if gate else b'')
+    def outside(self,ids):
+        """The passages of floors that lie on the land: the door in each, and the unseen ones that others lead to."""
+        out=b''
+        for floor in self.floors.values():
+            if self.under(floor.name):continue
+            for form,name,at,yaw in floor.panes:out+=ref(form,ids[name],at,yaw,persist=True,extra=self.lead(form))
+            for form,at in floor.hidden:out+=ref(form,ids[self.pane(BLANK)],at,persist=True,flags=AWAY)
+        return out
     def cells(self,ids,base_of,held):
         """Every room as a cell, and what the index of paths needs. ``base_of``: the form of a thing that stands somewhere. ``held``: what else is on a floor."""
         made={};sheets=[];doors={}

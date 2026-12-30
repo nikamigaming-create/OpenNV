@@ -60,8 +60,11 @@ def drawn(number, woman, bold, count=12):
         best = int(near.argmax()); picked.append(best); near = np.minimum(near, np.linalg.norm(shapes - shapes[best], axis=1))
     return mean + shapes[picked] * spread * np.repeat((1., 1., CALM), COUNTS)
 
+CHILDREN = 0x42BE, 0x42C0, 0x42C2, 0x42C4
+
 def sliders(face):
-    """The person's own part of the sliders."""
+    """The person's own part of the sliders. The game has too few children to measure a spread: theirs stay near the head they all share, in its own skin."""
+    if face.race in CHILDREN: return np.r_[np.random.default_rng(face.seed).normal(size=COUNTS[0]) * .3 * face.bold, np.zeros(sum(COUNTS[1:]))].astype('<f4')
     return drawn(face.race, face.woman, face.bold)[face.seed].astype('<f4')
 
 def whole(face): return sliders(face) + race(OLD[face.race] if face.old else face.race, face.woman)

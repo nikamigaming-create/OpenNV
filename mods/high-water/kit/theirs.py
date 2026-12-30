@@ -1,6 +1,9 @@
 """What the game already has and our lands use: people, loot and furniture of New Vegas. The plugin only says their numbers, so nothing of
 theirs is copied, and every copy of the game brings them along.
 """
+import struct
+import zlib
+
 import numpy as np
 
 from .records import CELL, P, field, placed, record
@@ -16,6 +19,22 @@ THINGS = {
 DEAD = 0xa11f6                            # some traveller, dead
 RAIDERS = {'gun': 0x2961f, 'rifle': 0x7f4de, 'blade': 0x2961c}         # lists of people from which the game picks one
 WANDERS = 0x1fd89                         # a package: walk about near the place where it began
+
+
+def borrowed(kind, number):
+    """The fields of one record out of the player's own game: what we add to has to be said again in full."""
+    from .people import GAME, fields
+    raw = GAME.read_bytes()
+    at = 24 + struct.unpack_from('<I', raw, 4)[0]
+    while at < len(raw):
+        size, k = struct.unpack_from('<I', raw, at + 4)[0], at + 24
+        while raw[at + 8:at + 12] == kind.encode() and k < at + size:
+            long, flags, form = struct.unpack_from('<3I', raw, k + 4)
+            if raw[k:k + 4] == b'GRUP': k += long; continue
+            if form == number: return list(fields(zlib.decompress(raw[k + 28:k + 24 + long]) if flags & 0x40000 else raw[k + 24:k + 24 + long]))
+            k += 24 + long
+        at += size
+    raise ValueError(f'{kind} {number:x} is not in the game')
 
 
 def laid(rows, first, unit, reach):

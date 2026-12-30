@@ -57,7 +57,7 @@ def beam():
     sheet = lambda up: nif.Mesh(nif.Skin(b.art('white'), ''), np.c_[x, y, up + .011 * y], np.tile((0, 0, 1.), (len(x), 1)), np.zeros((len(x), 2)), np.c_[colour, np.ones(len(x))], np.r_[np.c_[i, i + 1, i + 58], np.c_[i, i + 58, i + 57]])
     return [parts.Piece([sheet(up)], soft=parts.BRIGHTER) for up in (9, 10, 11)]
 
-def made(folder, scripts, encounters=b''):
+def made(folder, scripts, encounters=b'', further=b''):
     """Writes the models and the list of the pieces. Gives the records by kind, and the inside of the place."""
     stats = lights = refs = b''
     for kind in range(3):
@@ -72,10 +72,10 @@ def made(folder, scripts, encounters=b''):
     lights += rec('LIGH', OWN | 0xA34, sub('EDID', 'FCCabDials') + sub('OBND', bytes(12)) + sub('DATA', P('<iI4BIffIf', -1, 110, 255, 168, 88, 0, 0, 1., 90., 0, 0.)) + sub('FNAM', P('<f', 1.1))); refs += put(OWN | 0xA3C, OWN | 0xA34, 6, 26, FLOOR + EYE - 22, 0)
     rows = pieces(); refs += b''.join(put(FIRST + k, *row) for k, row in enumerate(rows)); refs += put(OWN | 0xA20, OWN | 0xA13, 0, 0, FLOOR, 0)
     (folder / 'Beam.nif').write_bytes(parts.model('FCBeam', beam())); stats += rec('STAT', OWN | 0xA16, sub('EDID', 'FCBeam') + sub('OBND', P('<6h', -1100, 140, 0, 1100, 4600, 70)) + sub('MODL', f'{b.FOLDER}\\Beam.nif')); refs += put(OWN | 0xA23, OWN | 0xA16, 0, 0, 0, 0)
-    listed = [f'\tlet rPiece := GetFormFromMod "OpenNV.esp" "{FIRST + k & 0xffffff:06X}"\n\tplayer.AuxVarSetRef "*FCRoadPieces" rPiece {k}' for k in range(len(rows))]
-    (scripts / 'RoadList.txt').write_text('; Written by road.py: every piece of the road by its number. Gives how many there are.\nref rPiece\nbegin function {}\n\tplayer.AuxVarErase "*FCRoadPieces"\n' + '\n'.join(listed) + f'\n\tSetFunctionValue {len(rows)}\nend\n', newline='\r\n')
+    listed = [f'\tlet rPiece := GetFormFromMod "OpenNV.esp" "{FIRST + k & 0xffffff:06X}"\n\tplayer.AuxVarSetRef "*FCRoadPieces" rPiece {k}\n\trPiece.SetPosEx {row[1]:.2f} {row[2]:.2f} {row[3]:.2f}' for k, row in enumerate(rows)]
+    (scripts / 'RoadList.txt').write_text('; Written by road.py: every piece of the road by its number, put back where it belongs. A save can hold it anywhere. Gives how many there are.\nref rPiece\nbegin function {}\n\tplayer.AuxVarErase "*FCRoadPieces"\n' + '\n'.join(listed) + f'\n\tSetFunctionValue {len(rows)}\nend\n', newline='\r\n')
     # A clear night with stars. The bit 80 gives an inside place the sky of the land.
     night = bytes((14, 18, 30, 0)) + bytes((20, 26, 42, 0)) + bytes((6, 8, 14, 0)) + P('<2f2i3f', 1500, 12000, 220, 40, 1., 12000, 1.)
     said = sub('EDID', 'FCRoad') + sub('FULL', 'The road') + sub('DATA', b'\x81') + sub('XCLL', night) + sub('XCCM', P('<I', CLIMATE))
-    inside = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (0, 0, FLOOR + 1), name='FCRoadStand', persist=True) + encounters) + group(CELL, 9, refs))
+    inside = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (0, 0, FLOOR + 1), name='FCRoadStand', persist=True) + encounters) + group(CELL, 9, refs + further))
     return stats, lights, inside

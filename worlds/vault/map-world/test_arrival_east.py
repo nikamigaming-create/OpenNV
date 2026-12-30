@@ -29,6 +29,7 @@ FORMS = {'GetFormFromMod "TaleOfTwoWastelands.esm" "001E0F"': 1,
          'GetFormFromMod "Fallout3.esm" "039562"': 3,
          'GetFormFromMod "OpenNV.esp" "000A50"': 4,
          'CompileScript "FCVault/Kit.txt"': 5}
+BLACK = {'BuildRef (GetModIndex "OpenNV.esp") 8017': 6}      # what the river leaves over the eyes. A hall without it still arrives
 OPS = {'==': operator.eq, '!=': operator.ne, '<': operator.lt, '>': operator.gt, '>=': operator.ge}
 
 
@@ -37,7 +38,7 @@ class Driver:
         scores = [1, 10, 6, 5, 8, 4, 6]
         self.aux = {'_FCLIssued': 1, '_FCLName': 'Southpaw', '_FCLRace': 7,
                     '_FCLPhotoData': ['picture'], '_FCLScores': scores, '*FCKit': 1}
-        self.game = {**FORMS, BIRTH: 0, NURSERY: 0, CG00: 0, CG01: 0, BOOK: 0,
+        self.game = {**FORMS, **BLACK, BIRTH: 0, NURSERY: 0, CG00: 0, CG01: 0, BOOK: 0,
                      'GetSecondsPassed': 1 / 60, 'MenuMode': 0, 'player.GetParentCell': 8, 'rCradle.GetParentCell': 9,
                      'player.GetItemCount rCard': 1, 'player.GetRace': 7,
                      'player.GetName': 'Southpaw', MOVE: 0, LOOK: 0}
@@ -79,7 +80,7 @@ class Driver:
                 return self.game['MenuMode'] == 1060
             if expr == 'GetActiveMenuMode':
                 return self.game['MenuMode']
-            if expr.startswith('IsFormValid '):
+            if expr.startswith(('IsFormValid ', 'IsReference ')):
                 return bool(variables[expr.split()[1]])
             if expr.startswith('sv_Length '):
                 return len(variables[expr.split()[1]])
@@ -150,6 +151,10 @@ class Driver:
                         self.aux.update({'*FCKit': 2, '*FCKitPlace': 2})
                 elif line == 'player.MoveTo rCradle':
                     self.events.append('move')
+                elif line == 'rCradle.SetPosEx 0 (0 - 27000) (0 - 900)':
+                    # Only the black of the river may be put away here, and only after the move.
+                    if variables['rCradle'] != 6 or 'move' not in self.events:
+                        raise ValueError(line)
                 elif line == 'player.SetAngle Z 180':
                     self.events.append('face')
                 elif line == 'StartQuest rBirth':

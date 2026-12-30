@@ -7,8 +7,8 @@ from wastes.classic import nif
 from wastes.crosscountry.records import rec, sub
 
 M, EYE = 70., (-3.05, 1.80)                         # units to a metre; where the stand's eyes are: south of the middle, and how high
-PLACES = ['THE MOJAVE', 'CAPITAL WASTELAND', 'VAULT 13', 'ARROYO', 'BROTHERHOOD OF THE MIDWEST', 'THE LONG HAUL']      # Choose.txt counts them in this order
-SHOWN = ['The Mojave', 'Capital Wasteland', 'Vault 13', 'Arroyo', 'Brotherhood of the Midwest', 'The Long Haul']
+PLACES = ['THE MOJAVE', 'CAPITAL WASTELAND', 'VAULT 13', 'ARROYO', 'BROTHERHOOD OF THE MIDWEST', 'THE LONG HAUL', 'FLORIDA']      # Choose.txt counts them in this order
+SHOWN = ['The Mojave', 'Capital Wasteland', 'Vault 13', 'Arroyo', 'Brotherhood of the Midwest', 'The Long Haul', 'Florida']
 FIRST, SCRIPT = 1 << 24 | 0x9a0, 1 << 24 | 0x9b0
 AMBER = (1., .62, .16)
 

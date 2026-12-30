@@ -28,6 +28,8 @@ A script starts a story, and can see when it is over:
 | `slow <share>` | slow motion for everybody, but not for the camera |
 | `room dark` or `light` | the lamps of the room; the stage's own lamp stays on |
 | `music before` (or `war`, `silence`, `after`, `haul`, `room`) | which of the game's own pieces plays; `room` gives the room its own back |
+| `score 1` to `6` | a cut of our own tune, as OpenNVRadio numbers them; only heard at the beginning of a new game |
+| `engine on` or `off` | the big truck is heard; only at the beginning of a new game |
 | `sun clean` or `ruined` | the light over the land: white before the war, rust-coloured after it |
 | `out` or `lit <x> <y> <reach>` | the small lamps of the towns; a nuke puts out those around it |
 | `traffic stops` or `runs` | the trucks, cars and the train of the map |

@@ -1,0 +1,95 @@
+; Vault 13 the hard way. The driver knocks. Night, noon and evening go by before the steel, and the door does not open.
+; Then the driver sits down against it, and somebody knocks from the other side. Gives 1 when the light has taken everything.
+; _FCLandBeat: 0 black. 1 night. 2 it was knocked. 3 black. 4 noon. 5 it was knocked. 6 black. 7 evening, sitting. 8 black, the end.
+float fTime
+float fX
+float fY
+float fHigh
+int iBeat
+int iNext
+int iPkg
+ref rPin
+ref rLight
+ref rUse
+ref rDoor
+ref rSound
+ref rCall
+begin function {fTime}
+    SetFunctionValue 0
+    let iPkg := GetModIndex "OpenNV.esp"
+    let iBeat := player.AuxVarGetFlt "_FCLandBeat"
+    let iNext := iBeat
+    let rPin := CompileScript "FCVault/HillPin.txt"
+    let rLight := CompileScript "FCVault/LandLight.txt"
+    let rUse := CompileScript "FCVault/LandUse.txt"
+    let rDoor := BuildRef iPkg 7712
+    let fX := 15000
+    let fY := 0 - 19500
+    let fHigh := 117.4
+    if iBeat >= 7 || (iBeat == 6 && fTime > 0.3)
+        let fHigh := 52
+    endif
+    if iBeat == 0
+        if fTime < 0.1
+            let rCall := CompileScript "FCVault/HillCab.txt"
+            Call rCall 0
+            player.SetAngle Z 0
+            player.SetAngle X 0
+            Call rLight 0
+        endif
+        if fTime > 0.6
+            let iNext := 1
+            EnablePlayerControls 0 0 0 0 0 1 0
+        endif
+    elseif iBeat == 1 || iBeat == 4
+        if eval Call rUse rDoor
+            let rSound := GetFormFromMod "FalloutNV.esm" "152627"
+            player.PlaySound3D rSound
+            let iNext := iBeat + 1
+        elseif fTime > 20
+            let iNext := iBeat + 2
+        endif
+    elseif iBeat == 2 || iBeat == 5
+        ; One listens.
+        if fTime > 2.2
+            let iNext := iBeat + 1
+        endif
+    elseif iBeat == 3
+        Call rLight 1
+        set GameHour to 12.5
+        player.AuxVarErase "*FCLandUse"
+        if fTime > 0.5
+            let iNext := 4
+        endif
+    elseif iBeat == 6
+        Call rLight 2
+        set GameHour to 19.2
+        if fTime > 0.6
+            let iNext := 7
+            DisablePlayerControls 1 1 1 0 0 1 1
+        endif
+    elseif iBeat == 7
+        if fTime > 3.5 && player.AuxVarGetFlt "*FCLandKnock" == 0
+            player.AuxVarSetFlt "*FCLandKnock" 1
+            let rSound := GetFormFromMod "FalloutNV.esm" "144AA5"
+            player.PlaySound3D rSound
+        endif
+        if fTime > 6.2
+            Call rLight 4
+        endif
+        if fTime > 8
+            let iNext := 8
+        endif
+    elseif fTime > 0.5
+        SetFunctionValue 1
+    endif
+    if iBeat < 7
+        let rCall := CompileScript "FCVault/HillTruck.txt"
+        Call rCall (fX + 250) (fY - 420) 0 330
+    endif
+    Call rPin fX fY fHigh (iNext == 0 || iNext == 3 || iNext == 6 || iNext == 8)
+    if iNext != iBeat
+        player.AuxVarSetFlt "_FCLandBeat" iNext
+        player.AuxVarSetFlt "_FCTripTime" 0
+    endif
+end

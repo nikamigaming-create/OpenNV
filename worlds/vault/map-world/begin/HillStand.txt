@@ -1,0 +1,61 @@
+; Somebody of the last hill stands where he is told and does one movement. Call it on every frame. A movement starts once.
+; Gives 1 as soon as he can be seen there. rMotion zero: he is gone.
+ref rWho
+ref rMotion
+float fX
+float fY
+float fZ
+float fTurn
+float fWait
+begin function {rWho, rMotion, fX, fY, fZ, fTurn}
+    SetFunctionValue 0
+    if eval !(IsReference rWho)
+        return
+    endif
+    if IsFormValid rMotion == 0
+        if rWho.GetDisabled == 0
+            rWho.SetRestrained 0
+            rWho.SetGhost 0
+            rWho.Disable 0
+        endif
+        rWho.AuxVarErase "*FCHillMotion"
+        return
+    endif
+    if rWho.GetDisabled
+        rWho.Enable 0
+        rWho.SetGhost 1
+        rWho.SetRestrained 1
+        rWho.AuxVarErase "*FCHillMotion"
+        ; The game drops a movement that begins with the restraint or right after somebody appears. The first one waits
+        ; 0.6 seconds and is asked for twice. Nobody sees the way from standing into it.
+        rWho.AuxVarSetFlt "*FCHillWait" 1.05
+    endif
+    let fWait := rWho.AuxVarGetFlt "*FCHillWait"
+    if fWait > 0
+        rWho.AuxVarSetFlt "*FCHillWait" (fWait - GetSecondsPassed)
+    endif
+    if fWait > 0.45
+        rWho.SetPosEx fX fY (fZ - 400)
+        return
+    endif
+    if eval (rWho.AuxVarGetRef "*FCHillMotion") != rMotion
+        ; An enabled person can spend a few frames waiting for a skeleton.
+        if (rWho.GetNifScale "Bip01" 1) <= 0
+            rWho.SetPosEx fX fY (fZ - 400)
+            return
+        endif
+        rWho.PlayIdleEx rMotion
+        rWho.AuxVarSetRef "*FCHillMotion" rMotion
+    endif
+    if fWait > 0
+        if fWait <= 0.25
+            rWho.PlayIdleEx rMotion
+            rWho.AuxVarSetFlt "*FCHillWait" 0
+        endif
+        rWho.SetPosEx fX fY (fZ - 400)
+        return
+    endif
+    rWho.SetAngle Z fTurn
+    rWho.SetPosEx fX fY fZ
+    SetFunctionValue 1
+end

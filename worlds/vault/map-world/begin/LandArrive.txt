@@ -1,0 +1,117 @@
+; Waking up. A new land: 3 inside the door of Vault 13 with the people who opened it, 4 in the temple of trials, 7 beside the airboat of
+; High Water, whose own story starts by itself. The Midwest, 5, starts at the marker of Brahmin Wood. A land one knows: the marker beside its road. Runs while _FCTripPhase is 8.
+int iDest
+int iKnown
+int iMark
+int iSeen
+int iOne
+float fX
+float fY
+ref rHere
+ref rRoad
+ref rGoal
+ref rCall
+ref rWho
+begin function {}
+    let iDest := player.AuxVarGetFlt "_FCTripTo"
+    ; One bit for each land one has been to.
+    let iSeen := player.AuxVarGetFlt "_FCLandSeen"
+    let iKnown := iSeen & (1 << iDest)
+    let iMark := iKnown || iDest == 5
+    let rHere := player.GetParentCell
+    let rRoad := GetFormFromMod "OpenNV.esp" "000A00"
+    if rHere == rRoad
+        if player.AuxVarGetFlt "*FCTripMoving"
+            return
+        endif
+        player.AuxVarSetFlt "*FCTripMoving" 1
+        if iDest == 3
+            let rGoal := GetFormFromMod "FCFallout1.esp" "57A104"
+            if iKnown
+                let rGoal := GetFormFromMod "FCFallout1.esp" "001100"
+            endif
+        elseif iDest == 4
+            let rGoal := GetFormFromMod "FCFallout2.esp" "406011"
+            if iKnown
+                let rGoal := GetFormFromMod "FCFallout2.esp" "001100"
+            endif
+        elseif iDest == 5
+            let rGoal := GetFormFromMod "FCTactics.esp" "040011"
+        else
+            let rGoal := GetFormFromMod "HighWater.esp" "000A0B"
+        endif
+        if eval !(IsReference rGoal)
+            ; The plugin has lost its beginning. Back to the map, with the truck.
+            let rGoal := GetFormFromMod "OpenNV.esp" "000A62"
+            let iDest := 0
+        endif
+        if player.AuxVarSize "_FCTripHour"
+            set GameHour to player.AuxVarGetFlt "_FCTripHour"
+            player.AuxVarErase "_FCTripHour"
+        endif
+        if iDest == 0
+            let rCall := CompileScript "FCVault/LandClear.txt"
+            Call rCall
+            player.AuxVarErase "*FCTripMoving"
+            player.AuxVarErase "_FCTripTo"
+            player.AuxVarSetFlt "_FCTripPhase" 0
+            EnablePlayerControls 1 0 0 1 1 1 1
+            player.MoveTo rGoal
+            MessageEx "The road is closed. Dispatch has you back at the map."
+            return
+        endif
+        if iDest == 7
+            player.MoveTo rGoal 0 0 60
+        elseif iMark
+            player.MoveTo rGoal
+        elseif iDest == 3
+            player.MoveTo rGoal (0 - 302) 1709 8
+        else
+            player.MoveTo rGoal (0 - 56) (0 - 489) (0 - 115)
+        endif
+        return
+    endif
+
+    player.AuxVarErase "*FCTripMoving"
+    let rCall := CompileScript "FCVault/LandClear.txt"
+    Call rCall
+    EnablePlayerControls 1 1 1 1 1 1 1
+    if iKnown == 0
+        if iDest == 3
+            player.SetAngle Z 0
+            player.SetAngle X 0
+            ; A room full of people, and all of them look at the door.
+            let iOne := 0
+            while iOne < 4
+                let rWho := BuildRef (GetModIndex "FCFallout1.esp") (5745447 + iOne)
+                if eval IsReference rWho
+                    let fX := 75 * iOne - 90
+                    let fY := 300 + 20 * iOne
+                    rWho.MoveTo player fX fY 0
+                    rWho.SetAngle Z (165 + 12 * iOne)
+                endif
+                let iOne += 1
+            loop
+        elseif iDest == 4
+            player.SetAngle Z 330
+            player.SetAngle X 14
+            ; It is the same fire. Somebody has built a temple round it.
+            let iOne := 0
+            while iOne < 2
+                let rWho := BuildRef (GetModIndex "OpenNV.esp") (7716 + 7 * iOne)
+                rWho.MoveTo player (0 - 85) 150 (34 + 40 * iOne)
+                if rWho.GetDisabled
+                    rWho.Enable 0
+                endif
+                let iOne += 1
+            loop
+        endif
+        let rCall := CompileScript "FCVault/LandGear.txt"
+        Call rCall iDest
+    endif
+    if iKnown == 0
+        player.AuxVarSetFlt "_FCLandSeen" (iSeen + (1 << iDest))
+    endif
+    player.AuxVarSetFlt "_FCTripPhase" 0
+    player.AuxVarErase "_FCTripTo"
+end

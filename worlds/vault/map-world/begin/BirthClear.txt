@@ -1,0 +1,28 @@
+; Puts everything of the river away. Harmless at any time. On the way into the Capital the black stays over the eyes: ArrivalEast.txt lifts it.
+int iPkg
+int iPart
+ref rThing
+ref rNobody
+ref rCall
+begin function {}
+    let iPkg := GetModIndex "OpenNV.esp"
+    let iPart := 0
+    while iPart < 7
+        let rThing := BuildRef iPkg (8016 + iPart)
+        if iPart != 1 || player.AuxVarGetFlt "_FCTripPhase" != 7
+            if eval IsReference rThing
+                if (rThing.GetPos Z) > (0 - 890)
+                    rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+                endif
+            endif
+        endif
+        let iPart += 1
+    loop
+    let rCall := CompileScript "FCVault/HillStand.txt"
+    let rThing := BuildRef iPkg 6322
+    Call rCall rThing rNobody 0 0 0 0
+    player.AuxVarErase "_FCBirthStep"
+    player.AuxVarErase "*FCBirthUsed"
+    player.AuxVarErase "*FCBirthHint"
+    player.AuxVarErase "*FCBirthHeard"
+end

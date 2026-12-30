@@ -39,6 +39,7 @@ class Desk:
         self.cell = VAULT
         self.transfers = 0
         self.added = 0
+        self.flashes = 0
 
     def tick(self):
         self.run(RECOVER)
@@ -102,7 +103,7 @@ class Desk:
             elif op == "let":
                 key, rhs = rest.split(" := ")
                 names[key] = value(rhs)
-            elif op == "player.AuxVarSetFlt":
+            elif op in ("player.AuxVarSetFlt", "player.AuxVarSetRef"):
                 key, rhs = rest.split(" ", 1)
                 self.state[key.strip('"')] = value(rhs)
             elif op == "player.AuxVarErase":
@@ -122,6 +123,12 @@ class Desk:
                 if self.allow_pickup:
                     self.inventory["rBag"] -= 1
                     self.inventory["player"] += 1
+            elif op == "rFlash.Enable":
+                self.flashes += 1
+            elif op == "rFlash.Disable":
+                continue
+            elif op == "rPiece.SetPos":
+                continue
             elif op == "rMachine.Disable":
                 self.collected = True
             elif op == "rPiece.SetAngle":
@@ -252,6 +259,25 @@ class CardCustody(unittest.TestCase):
             else:
                 self.assertEqual(desk.state["*FCLSigning"], 1)
                 self.assertEqual(desk.state["*FCLPhoto"], 2)
+
+    def test_no_camera_or_two_bad_pictures_still_print_a_license(self):
+        """photo: whether the request is still waiting when the face menu closes. state: what the camera said."""
+        for name, tries, signed in (("no camera", [(1, 0)], True), ("bad twice", [(0, -1), (0, -1)], True),
+                                    ("bad once", [(0, -1)], False), ("bad, then good", [(0, -1), (0, 1)], True)):
+            with self.subTest(name):
+                desk = Desk()
+                desk.state.update({"_FCTripPhase": 0, "_FCLIssued": 0, "*FCLMode": 1, "*FCLPoints": 0,
+                                   "*FCLDraft": [5] * 6 + [10], "*FCLTested": 1, "*FCLApplicant": 1})
+                for photo, state in tries:
+                    desk.state.update({"*FCLNative": 12, "*FCLPhoto": photo, "*FCLPhotoState": state, "*FCLError": 0})
+                    desk.run(KEYS)
+                    self.assertEqual(desk.state["*FCLNative"], 0)
+                self.assertEqual(desk.state["*FCLError"], 0 if signed else 2)
+                self.assertEqual(desk.flashes, int(tries[-1][1] == 1))
+                self.assertEqual(bool(desk.state.get("*FCLNoCamera")), signed and tries[-1][1] != 1)
+                desk.state["*FCLBusy"] = 4
+                desk.run(KEYS)
+                self.assertEqual(desk.state.get("*FCLSigning", 0), int(signed))
 
     def test_unsigned_driver_cannot_collect_a_stale_print(self):
         desk = Desk(tray=2)

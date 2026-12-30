@@ -19,6 +19,25 @@ game, headset, sound, scope. This page is what came out of it. The whole story s
 3. **Nobody turns the player's head.** A change of place is half a second of black, and the sound goes on through it.
 4. **The secret is felt, not told.** Nobody says "two hundred years" in the first hour.
 
+## The order of it, as the owner wants it
+
+Said by the owner on 29 December 2026. Where an older line on this page says otherwise, this counts.
+
+1. **New** puts a new driver straight into the map intro. It can be skipped at any moment.
+2. The intro hands the driver to the license machine. Nobody drives without a license.
+3. With the license in hand the map is open. Picking an open scenario starts a run, and from there on it is a roguelite.
+4. A run ends with the driver going down, and going down is how one gets there. There are several ways: knocked out, robbed, cloned and more. Each one suits the
+   game one is headed to, and one wakes up in that game's own beginning. The last hill below is one of those for New Vegas, not the only one.
+5. One wakes up, gets one's gear back and a list of what the truck needs to run again. With the truck running one drives back to the Long Haul and picks again.
+6. A place one has never been to has its own way of going down and its own beginning. A place one knows is a drive there, and the road is still dangerous: it stays
+   a roguelite, only without a new beginning.
+7. Only the births and the new beginnings are scripted from end to end. Everything else is a real trip: hijackings, robberies and ambushes that happen while one
+   drives and fights, drawn at random, and many different towns with their own stories. How one drives and fights decides how it ends.
+8. The places are Fallout 1, 2, Tactics, 3, New Vegas and Florida, all of them flat and in VR. OpenNV waits until that is done.
+9. Florida, Fallout 1, Fallout 2 and Tactics are laid out in squares, the big ones of the country map and the small ones inside them. Each square is finished on its
+   own, and nine critics judge every one, big and small.
+10. The map intro, Doc and the beginning of Fallout 3 all get the full treatment, and nine critics judge each, written and again when built.
+
 ## What the driver wants
 
 Two cups hang on the dash. One is chipped. One is spotless.

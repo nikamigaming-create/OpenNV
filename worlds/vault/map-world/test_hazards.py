@@ -284,7 +284,7 @@ class Motion(unittest.TestCase):
             poses_now = poses(1, 601, 17, t)
             car, lamp, flame = (poses_now[n] for n in (0, 1, 2))
             np.testing.assert_allclose(car[0], (161, 601, 0))
-            np.testing.assert_allclose(lamp[0], (77, 577, 115))
+            np.testing.assert_allclose(lamp[0], (73.4, 581.4, 88))
             centre = lamp[0] + turn(lamp[1]) @ [0, 0, -18]
             self.assertLess(np.linalg.norm(centre - flame[0]), 1.e-6)
             flames.append(flame[0])

@@ -159,6 +159,16 @@ def way_in(program,proc):
     if struct.pack('>HHiH',ACTION,0xc001,HAPPENS[proc],0x8033) not in program.raw:return None
     return 'start',{('==',('script_action',),n):n==HAPPENS[proc] for n in range(1,30)}
 
+def set_up(program,proc,known,**how):
+    """What the oldest scripts leave in their own variables the first time they run. That run does nothing else, so whoever
+    is spoken to has long had it behind them. Nothing for a script that listens at once."""
+    if proc!='start':return {}
+    runs=paths(program,proc,known,**how)
+    if any(step[0] in SPEAKS for run in runs for step in run.then):return {}
+    return {n:runs[0].globals[n] for n,before in enumerate(program.globals)
+            if isinstance(runs[0].globals[n],int) and runs[0].globals[n]!=before and all(run.globals[n]==runs[0].globals[n] for run in runs)}
+SPEAKS=('gsay_reply','gsay_message','gsay_option','giq_option','float_msg')
+
 class TooMany(Exception):pass
 
 def paths(program,proc,start=None,most=4000,inline=lambda name:True,begin=(),stop=(),given=None,settled=lambda e:None):

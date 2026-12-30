@@ -1,0 +1,31 @@
+; The next line of the last hill, once and in its turn. iLine is its place in the scene, iCue its number on the radio.
+; Nobody talks over anybody. A radio that does not take a line within two seconds is missing, and the scene goes on without it.
+int iLine
+int iCue
+float fWait
+ref rSay
+begin function {iLine, iCue}
+    SetFunctionValue 0
+    if player.AuxVarGetFlt "_FCTripRadio" >= iLine
+        SetFunctionValue 1
+        return
+    endif
+    if player.AuxVarGetFlt "*FCWrenVoice" > 0
+        return
+    endif
+    if player.AuxVarGetFlt "*FCWrenSay"
+        let fWait := (player.AuxVarGetFlt "*FCHillHush") + GetSecondsPassed
+        player.AuxVarSetFlt "*FCHillHush" fWait
+        if fWait < 2
+            return
+        endif
+        player.AuxVarSetFlt "*FCWrenSay" 0
+        player.AuxVarSetFlt "*FCNoRadio" 1
+    endif
+    player.AuxVarErase "*FCHillHush"
+    let rSay := CompileScript "FCVault/Dispatch.txt"
+    if eval Call rSay iCue
+        player.AuxVarSetFlt "_FCTripRadio" iLine
+        SetFunctionValue 1
+    endif
+end

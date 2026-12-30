@@ -1,0 +1,346 @@
+; The last hill before Goodsprings, on every frame of the drive from the moment the lamps light the road. Nothing is asked in a box.
+; The driver's own brake or pedal decides, then the door, then the lamp. HillCross.txt has the other hill.
+; _FCHillStep: 0 on the road. 1 he walks round the nose. 2 at the window. 3 black, getting out. 4 before the lamp. 5 the lamp in hand.
+; 6 the lamp has burst. 10 driven on, the cable comes up. 11 the truck is dead. 20 the other hill. _FCTripTime counts within a step.
+float fPush
+float fSteer
+float fStep
+float fTime
+float fDistance
+float fLane
+float fSpeed
+float fLeft
+float fBrake
+float fAhead
+float fBeat
+float fWalk
+float fX
+float fY
+float fTurn
+float fSwing
+int iStep
+int iNext
+int iPkg
+int iUsed
+ref rRoad
+ref rCall
+ref rBoy
+ref rMotion
+ref rThing
+ref rSay
+ref rLamp
+ref rPin
+begin function {fPush, fSteer}
+    let fStep := GetSecondsPassed
+    if fStep > 0.1
+        let fStep := 0.1
+    endif
+    let iPkg := GetModIndex "OpenNV.esp"
+    let iStep := player.AuxVarGetFlt "_FCHillStep"
+    let iNext := iStep
+    let fTime := (player.AuxVarGetFlt "_FCTripTime") + fStep
+    ; The game looks at an idle driver from outside after a while. Not here.
+    if IsPC1stPerson == 0
+        ToggleFirstPerson 1
+    endif
+    if iStep == 20
+        player.AuxVarSetFlt "_FCTripTime" fTime
+        let rCall := CompileScript "FCVault/HillCross.txt"
+        Call rCall fTime
+        return
+    endif
+    let fDistance := player.AuxVarGetFlt "_FCTripLeft"
+    let fLane := player.AuxVarGetFlt "*FCRoadSide"
+    let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
+    let rSay := CompileScript "FCVault/HillSay.txt"
+    let rCall := CompileScript "FCVault/HillStand.txt"
+    let rLamp := CompileScript "FCVault/HillLamp.txt"
+    let rPin := CompileScript "FCVault/HillPin.txt"
+    let rBoy := BuildRef iPkg 6320
+    ; The lamp swings in the wind, and more in a hand that is not steady.
+    let fSwing := 9 * (sin (145 * fTime)) + 2 * (cos (391 * fTime))
+
+    if iStep == 0 || iStep == 10
+        let fLeft := fDistance - 340
+        if iStep == 0
+            if eval Call rSay 1 9
+                if eval Call rSay 2 10
+                    if fDistance < 6200
+                        Call rSay 3 22
+                    endif
+                endif
+            endif
+            let iUsed := fPush < (0 - 0.1)
+            if iUsed
+                ; Whoever brakes on the last stretch comes to a stop at the lamp, not short of it and not beyond it.
+                if fLeft < 2600 && fLeft > 1
+                    let fBrake := fSpeed * fSpeed / (2 * fLeft)
+                    if fBrake < 900
+                        let fPush := 0 - fBrake / 700
+                        if fSpeed < 90 && fLeft > 12
+                            let fPush := 0.07
+                        endif
+                    endif
+                endif
+            elseif fPush < 0.35
+                ; Hands off the pedal, the truck still rolls: doing nothing is driving on.
+                let fPush := 0.35
+            endif
+            ; Close to the lamp the road leads one to it. The driver's own hand is stronger.
+            if fDistance < 2400 && (abs fSteer) < 0.1
+                let fSteer := 0 - fLane / 60
+                if fSteer < (0 - 1)
+                    let fSteer := 0 - 1
+                elseif fSteer > 1
+                    let fSteer := 1
+                endif
+            endif
+            if fLeft <= 14 && fSpeed < 130
+                let iNext := 1
+                let fPush := 0 - 4
+                player.AuxVarSetFlt "_FCTripChoice" 1
+            elseif fLeft <= fSpeed * 1.08 && (iUsed == 0 || fSpeed * fSpeed > 1800 * fLeft)
+                ; No foot on the brake, or too late to stop. The cable needs 1.08 seconds from here to the glass.
+                let iNext := 10
+                player.AuxVarSetFlt "_FCTripChoice" 2
+                player.AuxVarSetFlt "_FCTripImpact" 0
+            endif
+        else
+            let fBeat := fTime
+            let fSteer := 0
+            if fTime < 1.08
+                ; Hold the speed, so that the post and the truck meet.
+                let fPush := fSpeed / 1700
+            else
+                let fPush := 0 - 3
+                if player.AuxVarGetFlt "_FCTripImpact" == 0
+                    player.AuxVarSetFlt "_FCTripImpact" 1
+                    player.AuxVarSetFlt "*FCDeskFX" 6
+                endif
+                if fTime > 1.9
+                    player.AuxVarSetFlt "*FCRoadLoop" 0
+                    let iNext := 11
+                endif
+            endif
+        endif
+        let fAhead := player.AuxVarGetFlt "*FCRoadGone"
+        let rRoad := CompileScript "FCVault/Road.txt"
+        Call rRoad fPush fSteer
+        let fDistance -= (player.AuxVarGetFlt "*FCRoadGone") - fAhead
+        if fDistance < 340
+            let fDistance := 340
+        endif
+        let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
+        let fLane := player.AuxVarGetFlt "*FCRoadSide"
+        player.AuxVarSetFlt "*FCRoadPitch" (0.84 + fSpeed / 2600)
+        player.AuxVarSetFlt "_FCTripLeft" fDistance
+        if iNext == 1
+            player.AuxVarSetFlt "*FCRoadSpeed" 0
+        endif
+    elseif iStep == 11
+        let fBeat := fTime + 1.9
+        player.AuxVarSetFlt "*FCRoadSpeed" 0
+    endif
+
+    ; His car, his lamp and the cable that lies across the road.
+    if iStep < 3 || iStep > 9
+        let rRoad := CompileScript "FCVault/Hazard.txt"
+        Call rRoad 1 fDistance fLane fTime
+        let rRoad := CompileScript "FCVault/Ambush.txt"
+        Call rRoad 1 fDistance fLane fBeat
+    endif
+
+    if iStep == 0
+        let rRoad := CompileScript "FCVault/Cast.txt"
+        Call rRoad 1 fDistance fLane fTime
+    elseif iStep == 1
+        ; Round the nose and along the door: 462 units, a hundred a second.
+        let rMotion := BuildRef iPkg 7267
+        let fWalk := fTime * 100
+        if fWalk < 136
+            let fX := 76 - fLane - fWalk
+            let fY := 338
+            let fTurn := 270
+        elseif fWalk < 232
+            let fX := 0 - 60 - fLane - 40 * (fWalk - 136) / 96
+            let fY := 338 - 88 * (fWalk - 136) / 96
+            let fTurn := 204
+        else
+            let fX := 0 - 100 - fLane
+            let fY := 250 - (fWalk - 232)
+            let fTurn := 180
+        endif
+        ; The lane was the truck's when it stopped. He ends up at the door itself.
+        let fX := fX + fLane * fTime / 4.62
+        if fTime >= 4.62
+            let fX := 0 - 100
+            let fY := 20
+            let iNext := 2
+        endif
+        Call rCall rBoy rMotion fX fY 0 fTurn
+        let fY := fY + 17.6 * (cos fTurn) + 14.4 * (sin fTurn)
+        let fX := fX + 17.6 * (sin fTurn) - 14.4 * (cos fTurn)
+        Call rLamp 1 fX fY 88 fSwing
+    elseif iStep == 2
+        let rMotion := BuildRef iPkg 7268
+        Call rCall rBoy rMotion (0 - 96) 20 24 90
+        Call rLamp 1 (0 - 77) 29 136 fSwing
+        let rThing := BuildRef iPkg 7241
+        rThing.SetPosEx (0 - 33) 22 122
+        if eval Call rSay 4 23
+            if eval Call rSay 5 24
+                Call rSay 6 25
+            endif
+        endif
+        if player.AuxVarGetFlt "*FCHillHint" == 0
+            EnablePlayerControls 0 0 0 0 0 1 0
+            player.AuxVarSetFlt "*FCHillHint" 1
+        elseif fTime > 16 && player.AuxVarGetFlt "*FCHillHint" == 1
+            player.AuxVarSetFlt "*FCHillHint" 2
+            MessageEx "The door handle is on your left. The pedal still works, too."
+        endif
+        ; The use key on it counts as well. In the cab the game may not pass that on.
+        let rThing := BuildRef iPkg 7241
+        if eval (IsControlPressed 5) && (GetCrosshairRef) == rThing
+            player.AuxVarSetFlt "*FCHillUsed" 1
+        endif
+        if player.AuxVarGetFlt "*FCHillUsed" == 1
+            player.AuxVarErase "*FCHillUsed"
+            let iNext := 3
+            player.AuxVarSetFlt "*FCDeskFX" 9
+        elseif fPush > 0.5
+            ; A foot on the pedal for a moment, and the boy is left standing.
+            let fWalk := (player.AuxVarGetFlt "*FCHillPedal") + fStep
+            player.AuxVarSetFlt "*FCHillPedal" fWalk
+            if fWalk > 0.6
+                player.AuxVarErase "*FCHillPedal"
+                let iNext := 10
+                player.AuxVarSetFlt "_FCTripChoice" 2
+                player.AuxVarSetFlt "_FCTripImpact" 0
+            endif
+        else
+            player.AuxVarSetFlt "*FCHillPedal" 0
+        endif
+        if iNext != 2
+            rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+            DisablePlayerControls 1 1 1 0 0 1 1
+        endif
+    elseif iStep == 3
+        ; Out of the cab and round to the nose, half a second of black.
+        Call rPin (0 - 25) 262 117.4 1
+        let rMotion := BuildRef iPkg 7269
+        Call rCall rBoy rMotion 10 342 0 203.6
+        let rRoad := CompileScript "FCVault/HillCab.txt"
+        Call rRoad 0
+        let rRoad := CompileScript "FCVault/HillTruck.txt"
+        Call rRoad 0 0 0 0
+        let rRoad := CompileScript "FCVault/Ambush.txt"
+        Call rRoad 0 0 0 0
+        if fTime < 0.1
+            player.SetAngle Z 23.6
+            player.SetAngle X 8
+        endif
+        if fTime > 0.6
+            let iNext := 4
+        endif
+    elseif iStep >= 4 && iStep <= 6
+        Call rPin (0 - 25) 262 117.4 (iStep == 6 && fTime > 0.16)
+        let rMotion := BuildRef iPkg 7269
+        Call rCall rBoy rMotion 10 342 0 203.6
+        let rRoad := CompileScript "FCVault/HillTruck.txt"
+        Call rRoad 0 0 0 0
+        if iStep == 4
+            Call rSay 7 26
+            Call rLamp 1 5 312 83 fSwing
+            let rThing := BuildRef iPkg 7242
+            rThing.SetPosEx 5 312 83
+            if player.AuxVarGetFlt "*FCHillHint" < 3
+                EnablePlayerControls 0 0 0 0 0 1 0
+                player.AuxVarSetFlt "*FCHillHint" 3
+            endif
+            if eval (IsControlPressed 5) && ((GetCrosshairRef) == rThing || (GetCrosshairRef) == rBoy)
+                player.AuxVarSetFlt "*FCHillUsed" 2
+            endif
+            let iUsed := (player.AuxVarGetFlt "*FCHillUsed") == 2
+            ; They were never going to wait all night.
+            if (iUsed && fTime > 0.8) || fTime > 24
+                player.AuxVarErase "*FCHillUsed"
+                let iNext := 5
+                rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+                DisablePlayerControls 1 1 1 0 0 1 1
+            endif
+        elseif iStep == 5
+            ; It comes half the way. He does not let go of it.
+            let fWalk := fTime / 0.7
+            if fWalk > 1
+                let fWalk := 1
+            endif
+            let fWalk := fWalk * fWalk * (3 - 2 * fWalk)
+            Call rLamp 1 (5 - 9 * fWalk) (312 - 17 * fWalk) (83 + 7 * fWalk) (fSwing * 0.4)
+            if fTime > 1.7
+                let iNext := 6
+                player.AuxVarSetFlt "*FCDeskFX" 8
+                player.AuxVarSetFlt "*FCRoadLoop" 0
+            endif
+        else
+            Call rLamp 0 0 0 0 0
+            let rThing := BuildRef iPkg 7237
+            if fTime < 0.16
+                ; Red glass, and it is coming this way.
+                rThing.SetPosEx (0 - 4 - 80 * fTime) (295 - 140 * fTime) (90 + 90 * fTime)
+                rThing.SetAngleEx (900 * fTime) (700 * fTime) 0
+            else
+                rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+            endif
+            if fTime > 0.7
+                let iNext := 20
+            endif
+        endif
+    elseif iStep == 10
+        ; He jumps clear of it. He knew when.
+        let rMotion := BuildRef iPkg 7270
+        let fWalk := fTime / 0.6
+        if fWalk > 1
+            let fWalk := 1
+        endif
+        Call rCall rBoy rMotion (76 - fLane + 120 * fWalk) (fDistance - 2 + 30 * fWalk) 0 236
+        Call rLamp 1 (90 - fLane + 105 * fWalk) (fDistance - 20 + 30 * fWalk) (88 - 40 * fWalk) (fSwing * 3)
+    elseif iStep == 11
+        ; The fan has stopped. Behind the truck somebody takes it out on him.
+        let rMotion := BuildRef iPkg 7270
+        Call rCall rBoy rMotion (196 - fLane) (fDistance + 28) 0 236
+        if fTime < 1.2
+            Call rLamp 1 (195 - fLane) (fDistance + 10) 48 (fSwing * 2)
+        else
+            Call rLamp 0 0 0 0 0
+        endif
+        if fTime > 1.6
+            Call rSay 8 27
+        endif
+        ; Then the door behind the driver, the same blow, and black.
+        if fTime > 4 && fTime - fStep <= 4
+            player.AuxVarSetFlt "*FCDeskFX" 8
+        endif
+        if fTime > 4.7
+            let iNext := 20
+        endif
+        if fTime > 4.16
+            Call rPin 0 0 161.4 1
+        endif
+    endif
+
+    if iNext == iStep
+        player.AuxVarSetFlt "_FCTripTime" fTime
+        return
+    endif
+    player.AuxVarSetFlt "_FCHillStep" iNext
+    player.AuxVarSetFlt "_FCTripTime" 0
+    if iStep == 0
+        player.AuxVarSetFlt "_FCTripPhase" 5
+        player.AuxVarErase "*FCHillHint"
+        ; What he says at the window waits for the window.
+        if player.AuxVarGetFlt "_FCTripRadio" < 3
+            player.AuxVarSetFlt "_FCTripRadio" 3
+        endif
+    endif
+end

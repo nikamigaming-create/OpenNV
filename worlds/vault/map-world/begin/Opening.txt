@@ -46,11 +46,12 @@ begin function {}
     player.AuxVarErase "*FCMapWait"
     player.AuxVarErase "_FCMapOpening"
     player.AuxVarSetFlt "*FCRoadLoop" 0
-    if player.AuxVarGetFlt "*FCScoreCue" == 6
+    ; The film asks for cuts 6, 4 and 5 of the tune. Seen to the end, the last one rings out over the road.
+    if iState != 4
         player.AuxVarErase "*FCScoreCue"
-    endif
-    if player.AuxVarGetFlt "*FCScoreVoice" == 6
-        player.AuxVarSetFlt "*FCScoreCue" (0 - 1)
+        if player.AuxVarGetFlt "*FCScoreVoice" > 3
+            player.AuxVarSetFlt "*FCScoreCue" (0 - 1)
+        endif
     endif
     DisablePlayerControls 1 1 1 0 0 0 1
     if iState == 4

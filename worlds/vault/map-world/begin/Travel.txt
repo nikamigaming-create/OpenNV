@@ -1,5 +1,6 @@
-; The ride itself, for now without what can happen on the way: some hours later one gets out at the other end.
+; The ride itself. The road has its own say on the way, see LiveStart.txt. If it cannot, one gets out at the other end some hours later.
 ref rThere
+ref rRoad
 begin function {}
 	if player.AuxVarGetFlt "*FCRide" == 1
 		let rThere := GetFormFromMod "OpenNV.esp" "000D01"
@@ -7,6 +8,9 @@ begin function {}
 		let rThere := GetFormFromMod "OpenNV.esp" "000B24"
 	endif
 	player.AuxVarSetFlt "*FCRide" 0
-	set GameHour to GameHour + 3
-	player.MoveTo rThere
+	let rRoad := CompileScript "FCVault/LiveStart.txt"
+	if eval (Call rRoad rThere) == 0
+		set GameHour to GameHour + 3
+		player.MoveTo rThere
+	endif
 end

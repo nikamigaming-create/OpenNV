@@ -64,6 +64,8 @@ class Play {
             for (int k = 0; k < Scenery::MusicCount; ++k) if (name == names[k]) { scenery.music = Scenery::Music(k); return {}; }
             return "music room|before|war|silence|after|haul";
         }
+        if (what == "score") { if (!(in >> scenery.score) || scenery.score < 1 || scenery.score > 6) return "score 1..6"; return {}; }
+        if (what == "engine") { if (!(in >> name) || (name != "on" && name != "off")) return "engine on|off"; scenery.engine = name == "on"; return {}; }
         if (what == "room") { if (!(in >> name) || (name != "dark" && name != "light")) return "room dark|light"; scenery.roomDark = name == "dark"; return {}; }
         if (what == "traffic") { if (!(in >> name) || (name != "stops" && name != "runs")) return "traffic stops|runs"; scenery.still = name == "stops"; return {}; }
         if (what == "out" || what == "lit") { if (!(in >> x >> y >> w)) return what + " <x> <y> <reach>"; scenery.towns.set(x, y, w, what == "out"); return {}; }

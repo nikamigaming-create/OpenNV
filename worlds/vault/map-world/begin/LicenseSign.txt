@@ -49,7 +49,7 @@ begin function {}
         if IsFormValid rCard == 0 || player.AuxVarGetFlt "*FCLTested" == 0 || player.AuxVarSize "*FCLApplicant" == 0
             return
         endif
-        if player.AuxVarGetFlt "*FCLPhotoState" != 2 || player.AuxVarSize "_FCLPhotoData" == 0
+        if player.AuxVarGetFlt "*FCLNoCamera" == 0 && (player.AuxVarGetFlt "*FCLPhotoState" != 2 || player.AuxVarSize "_FCLPhotoData" == 0)
             return
         endif
         if player.AuxVarSize "*FCLApplicant" > 0

@@ -61,6 +61,7 @@ class Doll {
     std::vector<void*> models;                 // plain nodes, one for each piece of clothing
     std::vector<void*> roots;                  // where the pieces came from: the game still measures skin from there
     std::vector<Joint> joints;
+    std::vector<void*> skins;                  // faces and hands
     void *hat = nullptr, *gun = nullptr;
 
     static Transform transform(const figure::Rigid& r, float scale = 1) {
@@ -91,7 +92,7 @@ class Doll {
         scene::local(plain) = transform({});
         native::moveChildren(model, plain);
         roots.push_back(model);
-        native::everything(plain, native::plainSkin);
+        native::everything(plain, [this](void* shape) { if (native::plainSkin(shape)) skins.push_back(shape); });
         native::meetTheLamps(plain);
         native::everything(plain, [this](void* shape) { native::glow(shape, shine); });
         models.push_back(plain);
@@ -124,7 +125,7 @@ public:
     // The room is gone, and everything that hung in it.
     void forget() {
         for (void* const root : roots) scene::release(root);
-        roots.clear(), models.clear(), joints.clear(), hat = gun = place = nullptr, kind = Kind::Count;
+        roots.clear(), models.clear(), joints.clear(), skins.clear(), hat = gun = place = nullptr, kind = Kind::Count;
     }
 
     void show(const Person& p) {
@@ -138,6 +139,8 @@ public:
         for (const auto& joint : joints) scene::local(joint.node) = transform(body.bones[std::size_t(joint.bone)] * rigid(joint.home), joint.home.scale);
         if (hat) scene::local(hat) = transform(body.bones[figure::HeadBone] * figure::shift({0, .4f, 112.8f}));
         if (gun) native::hide(gun, !p.alive()), scene::local(gun) = transform(body.gun);
+        // The game brings a face's own pictures late, and marks it as somebody's face again when they come.
+        for (void* const skin : skins) native::plainSkin(skin), native::glowLikeItself(skin);
         scene::update(place);
         for (void* const root : roots) scene::field<Transform>(root, 0x68) = scene::world(place);
     }

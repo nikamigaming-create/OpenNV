@@ -44,4 +44,26 @@ BEATS = {
                    "Matter of fact. A knowing smile, a gentle challenge."),
     'WrenRobot': ("That beacon thinks you're spare parts. Don't give it your number.",
                   "A wry warning that turns into a joke."),
+    # The last hill. The boy and the man behind him have voices of their own, see VOICES.
+    'HillKid': ("That's a kid. Who sends a kid out at this hour?",
+                "Quiet surprise, then a protective anger she keeps low. A real question."),
+    'HillAlone': ("You alone in there?",
+                  "Looking up at a stranger's window. Quiet, careful, short of breath."),
+    'HillNo': ("No.", "Flat and quick. She answers for the driver, and means it."),
+    'HillStay': ("You don't have to get out.",
+                 "Almost a whisper. He is not allowed to say it, and says it anyway."),
+    'HillLamp': ("Could you hold this a second?",
+                 "He was told to ask. Polite, frightened, trying to sound ordinary."),
+    'HillWhat': ("What did I tell you?",
+                 "Not loud. Tired and cold, to a boy who has let him down."),
+    'HillPie': ("Seventy-seven, you're idling. You stop for pie?",
+                "Teasing an old friend over the radio, no idea that anything is wrong."),
+    'HillHeard': ("I heard that. Use your words.", "Amused, mock stern, one quick breath of a laugh."),
+    'HillSulk': ("Fine. Sulk.", "Dry, fond, giving up for the moment."),
+    'HillTruck': ("You said just the truck.",
+                  "A child to a grown man. His voice nearly breaks. He was promised."),
+    'HillTalk': ("Okay. You don't have to talk. I'll",
+                 "Suddenly gentle. She has understood something and goes on talking so it stays warm."),
 }
+# Whoever is not named here is Wren.
+VOICES = {'HillAlone': 'Boy', 'HillStay': 'Boy', 'HillLamp': 'Boy', 'HillTruck': 'Boy', 'HillWhat': 'Man'}

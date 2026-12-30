@@ -1,0 +1,19 @@
+; Puts one of the road's things somewhere and shows it. Its numbers are in live_road.py.
+int iPart
+float fX
+float fY
+float fZ
+float fRoll
+float fTurn
+ref rThing
+begin function {iPart, fX, fY, fZ, fRoll, fTurn}
+    let rThing := BuildRef (GetModIndex "OpenNV.esp") (7584 + iPart)
+    if eval !(IsReference rThing)
+        return
+    endif
+    if rThing.GetDisabled
+        rThing.Enable 0
+    endif
+    rThing.SetAngleEx 0 fRoll fTurn
+    rThing.SetPosEx fX fY fZ
+end

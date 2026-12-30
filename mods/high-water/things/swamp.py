@@ -8,6 +8,8 @@ import numpy as np
 
 import airboat
 import growth
+import station
+from carpentry import boards, lantern
 from growth import drape, floats, stem
 from kit.building import Build, lattice, turn
 
@@ -48,8 +50,8 @@ def ease(v, a, b):
     return t * t * (3 - 2 * t)
 
 
-def ground(x, y):
-    """Height of the ground. Most of it lies a little under water; hummocks stand out, and the channel is deep."""
+def wild(x, y):
+    """Height of the ground before anybody built a road. Most of it lies a little under water; hummocks stand out, and the channel is deep."""
     x, y = np.asarray(x, float), np.asarray(y, float)
     high = -.62 + .85 * lumps(x, y, 21) + .30 * lumps(x, y, 8, 1) + .08 * lumps(x, y, 3, 2)
     bank = np.hypot((x - NEST[0]) / 1.35, y - NEST[1] - 1) + 1.6 * lumps(x, y, 7, 3)
@@ -61,6 +63,13 @@ def ground(x, y):
     deep = beside(x, y, CHANNEL) + .8 * lumps(x, y, 6, 5)
     high = high + (.30 + .42 * lumps(x, y, 9, 21) + .16 * lumps(x, y, 4, 23) - high) * .9 * ease(np.maximum(abs(x), abs(y)) + 8 * lumps(x, y, 17, 22) + 3 * lumps(x, y, 6, 24), HALF + 4, HALF + 15)     # a bank closes the swamp off
     return high + (-2.35 - high) * (1 - ease(deep, 3.2, 9.5))
+
+
+def ground(x, y):
+    """Height of the ground. The Low Road lies on a dam that has sunk."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    high = wild(x, y)
+    return high + (station.crown(y) - .16 - high) * (1 - ease(beside(x, y, station.ROAD), 3.9, 7.2))
 
 
 # ---- where things grow ----
@@ -87,6 +96,11 @@ ROOM = {GRANDMOTHER: 2.6, YOUNG: -2.2}                   # metres more than othe
 def lies_free(x, y, hut=6.2, camp=5.6): return np.hypot((x - NEST[0]) / 1.2, y - NEST[1] + 2) > 6.5 and np.hypot(x - HUT[0], y - HUT[1]) > hut and np.hypot(x - CAMP[0], y - CAMP[1]) > camp and all(np.hypot(x - a, y - b) > 5 for a, b, *_ in GIANTS) and np.hypot(x - LOTS[0], y - LOTS[1]) > 5 and np.hypot(x + 98, y + 24.6) > 4
 
 
+def off_the_road(x, y, room=4.6):
+    """Whether a place keeps so many metres from the Low Road and from the station at its end."""
+    return beside(x, y, station.ROAD) > room and not station.covers(x, y, room - 3.4)
+
+
 def settled(kind, x, y, size):
     """How high a tree stands: its foot reaches the ground on the low side of a slope too."""
     reach, ring = .8 * size * FOOT[kind], np.linspace(0, 2 * np.pi, 9)[:-1]
@@ -98,7 +112,7 @@ def trees():
     chance, found = np.random.default_rng(77), [(0, -9.8, 21.5, 40, 1.15), (1, 11.2, 23.4, 200, 1.05), (6, -13.6, 9.2, 90, .95), (SNAG, 13.9, 11.6, 10, 1.), (8, 2.4, 28.2, 300, 1.1), (2, 33.4, -4.6, 120, 1.)]
     for _ in range(16000):
         x, y = chance.uniform(-HALF + 3, HALF - 3, 2)
-        z, far, edge = ground(x, y), np.hypot(x, y - 5), max(abs(x), abs(y))
+        z, far, edge = wild(x, y), np.hypot(x, y - 5), max(abs(x), abs(y))
         if len(found) >= 330: break
         if not -1.7 < z < .8 or far < 17 or not lies_free(x, y, 11, 7) or beside(x, y, WAY_IN) < 6: continue
         kind = int(chance.choice(NEAR, p=OFTEN))
@@ -107,7 +121,7 @@ def trees():
         if lumps(x, y, 26, 7) < -.35 and edge < 85: continue
         if any(t[0] == kind and np.hypot(x - t[1], y - t[2]) < (26 if kind != YOUNG else 9) for t in found): continue      # never two alike in one view
         found.append((kind, x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
-    return found
+    return [t for t in found if off_the_road(t[1], t[2], 6.2)]                # whoever built the road felled the rest
 
 
 def trees_beyond():
@@ -117,7 +131,7 @@ def trees_beyond():
     for _ in range(9000):
         x, y = chance.uniform(-end, end, 2)
         if len(found) == 500: break
-        if max(abs(x), abs(y)) < HALF - 1 or not -2.1 < ground(x, y) < .8 or beside(x, y, CHANNEL) < 6: continue
+        if max(abs(x), abs(y)) < HALF - 1 or not -2.1 < ground(x, y) < .8 or beside(x, y, CHANNEL) < 6 or not off_the_road(x, y, 6.2): continue
         if min(np.hypot(x - t[1], y - t[2]) for t in near + found) < 4.2: continue
         found.append((int(chance.choice(4, p=(.34, .28, .28, .10))) + NEAR, x, y, chance.uniform(0, 360), chance.uniform(.8, 1.25)))
     return found
@@ -128,7 +142,7 @@ def fallen():
     chance, found = np.random.default_rng(79), []
     for _, x, y, _, _ in trees()[6:]:
         p, q = x + chance.normal(0, 3), y + chance.normal(0, 3)
-        if len(found) < 26 and chance.random() < .16 and -.7 < ground(p, q) < .5 and beside(p, q, WAY_IN) > 7 and lies_free(p, q, 8, 8): found.append((p, q, chance.uniform(0, 360), chance.uniform(.65, 1.5)))
+        if len(found) < 26 and chance.random() < .16 and -.7 < ground(p, q) < .5 and beside(p, q, WAY_IN) > 7 and lies_free(p, q, 8, 8) and off_the_road(p, q, 8): found.append((p, q, chance.uniform(0, 360), chance.uniform(.65, 1.5)))
     return found
 
 
@@ -161,7 +175,7 @@ def undergrowth():
             for _ in range(chance.integers(2, 7)):
                 off = chance.exponential(.7)
                 p, q = x + (foot * .95 + off) * np.cos(way + chance.normal(0, .3)), y + (foot * .95 + off) * np.sin(way + chance.normal(0, .3))
-                if inside(p, q) and ground(p, q) > -1.1 and lies_free(p, q): growth.knee(piece(p, q), spot(p, q), max(.10, -ground(p, q)) + chance.beta(1.2, 3) * 1.1 * np.exp(-off / 1.4) + .05, chance)
+                if inside(p, q) and ground(p, q) > -1.1 and lies_free(p, q) and off_the_road(p, q): growth.knee(piece(p, q), spot(p, q), max(.10, -ground(p, q)) + chance.beta(1.2, 3) * 1.1 * np.exp(-off / 1.4) + .05, chance)
     def on_trunk(tree, high):
         """The middle of a trunk so many metres above its foot, leaning as it does."""
         kind, x, y, way, size = tree
@@ -178,7 +192,7 @@ def undergrowth():
         for _ in range(many * rows):
             x, y = chance.uniform(-HALF + 1, HALF - 1, 2)
             z = float(ground(x, y))
-            if not fits(x, y, z) or not lies_free(x, y): continue
+            if not fits(x, y, z) or not lies_free(x, y) or not off_the_road(x, y): continue
             put(piece(x, y), (x, y, z))
             many -= 1
             if not many: return
@@ -197,7 +211,7 @@ def undergrowth():
         """Lilies drift together; a flower stands beside its own leaf."""
         for n in range(chance.integers(5, 20)):
             p, q = np.array(at[:2]) + chance.normal(0, 1.1, 2)
-            if ground(p, q) > -.30 or not inside(p, q): continue
+            if ground(p, q) > -.30 or not inside(p, q) or not off_the_road(p, q): continue
             u, v = ((0, .5), (.5, .5), (0, 0))[chance.choice(3, p=(.5, .3, .2))]
             half = chance.uniform(.15, .36)
             growth.floats(piece(p, q), 'pads', (p, q), half, chance, .022 + .002 * n, (u, v, u + .5, v + .5))
@@ -208,7 +222,7 @@ def undergrowth():
     for _ in range(13000):                                                  # a thicket past the edge, so that nobody sees the end of the water
         x, y = chance.uniform(-line - 26, line + 26, 2)
         far, z = max(abs(x), abs(y)) - line, float(ground(x, y))
-        if far < 0 or z < -.6 or beside(x, y, CHANNEL) < 5 or chance.random() < far / 40: continue
+        if far < 0 or z < -.6 or beside(x, y, CHANNEL) < 5 or not off_the_road(x, y) or chance.random() < far / 40: continue
         pick = chance.random()
         if pick < .22: growth.bush(piece(x, y), (x, y, z), chance.uniform(2.2, 4.6), chance)
         elif pick < .60: growth.tuft(piece(x, y), 'blades', (x, y, z), chance.uniform(1.2, 2.6), chance)
@@ -340,20 +354,9 @@ def stand():
         b.box('planks', (x, -3.75 + chance.normal(0, .04), DECK - .05), (x + .222, 3.6, DECK + chance.uniform(-.004, .010)), .008, chance.uniform(.75, 1.), turned=turn('y', chance.normal(0, .35)))
     b.solid_box((-4.6, -3.75, DECK - .2), (4.6, 3.6, DECK))
     x0, y0, x1, y1, high = -3.2, -.6, 4.2, 3.3, 2.35                       # the room
-    def boards(a, c, low, top, gaps=()):
-        a, c = np.array(a, float), np.array(c, float)
-        long = np.linalg.norm(c - a)
-        m = turn('z', np.degrees(np.arctan2(*(c - a)[::-1])))
-        for s in np.arange(0, long - .05, .19):
-            for low_, top_ in ([(low, top)] if not any(g[0] - .12 < s < g[1] - .05 for g in gaps) else [(low, g[2]) for g in gaps if g[0] - .12 < s < g[1] - .05 and g[2] > low] + [(g[3], top) for g in gaps if g[0] - .12 < s < g[1] - .05]):
-                if chance.random() < .045: continue
-                b.box('planks', (s, -.012, low_ + chance.uniform(0, .02)), (min(s + .182, long), .012, top_ - chance.uniform(0, .05)), .004, chance.uniform(.7, 1.), turned=m @ turn('x', chance.normal(0, .3)), at=(*a, 0))
-        for z in (low + .3, top - .3): b.box('planks', (0, .012, z), (long, .07, z + .09), .006, .6, turned=m, at=(*a, 0))
-        cut = [0, *(v for g in gaps if g[2] <= low for v in g[:2]), long]
-        for s0, s1 in zip(cut[::2], cut[1::2]): b.solid_box((s0, -.05, low), (s1, .05, top), m, (*a, 0))
     top = DECK + high
-    boards((x0, y0), (x1, y0), DECK, top, [(1.0, 2.0, DECK, DECK + 2.0), (3.6, 6.2, DECK + .95, DECK + 1.95)])
-    boards((x1, y0), (x1, y1), DECK, top, [(1.4, 2.4, DECK + 1., DECK + 1.7)]), boards((x1, y1), (x0, y1), DECK, top), boards((x0, y1), (x0, y0), DECK, top, [(1.3, 2.3, DECK + 1., DECK + 1.7)])
+    boards(b, chance, (x0, y0), (x1, y0), DECK, top, [(1.0, 2.0, DECK, DECK + 2.0), (3.6, 6.2, DECK + .95, DECK + 1.95)])
+    boards(b, chance, (x1, y0), (x1, y1), DECK, top, [(1.4, 2.4, DECK + 1., DECK + 1.7)]), boards(b, chance, (x1, y1), (x0, y1), DECK, top), boards(b, chance, (x0, y1), (x0, y0), DECK, top, [(1.3, 2.3, DECK + 1., DECK + 1.7)])
     for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)): b.box('planks', (x - .07, y - .07, DECK), (x + .07, y + .07, top + .1), .01, .8)
     b.box('planks', (x0 + 3.4, y0 - .42, DECK + .90), (x0 + 6.4, y0 + .1, DECK + .95), .01, .95)      # the counter
     for x in (x0 + 3.6, x0 + 6.2): b.rod('planks', [(x, y0 - .36, DECK + .9), (x, y0 - .02, DECK + .5)], .025, 6)
@@ -380,14 +383,6 @@ def stand():
     lantern(b, (-3.6, -2.0, top + .20))
     sign(b, (-3.45, -2.12, top + .62), chance)
     return b
-
-
-def lantern(b, at):
-    x, y, z = at
-    b.rod('steel', [(x, y + .2, z + .32), (x, y, z + .32), (x, y, z + .22)], .010, 6)
-    b.turned('rust', [(.07, -.02), (.09, 0), (.09, .03), (.05, .04)], at, sides=14), b.turned('rust', [(.10, .18), (.03, .24), (0, .24)], at, sides=14)
-    for a in np.linspace(0, 2 * np.pi, 5)[:-1]: b.rod('steel', [(x + .07 * np.cos(a), y + .07 * np.sin(a), z + .03), (x + .07 * np.cos(a), y + .07 * np.sin(a), z + .18)], .004, 5)
-    b.turned('flame', [(0, .035), (.045, .045), (.055, .10), (.03, .165), (0, .18)], at, sides=14)
 
 
 WORDS = (('AIRBOATS', .62, .46), ('SEE THE GATORS', .16, .27))

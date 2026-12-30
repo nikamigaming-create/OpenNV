@@ -67,6 +67,10 @@ begin function {}
             let rThing := CompileScript "FCVault/TripTick.txt"
             Call rThing
         endif
+        if player.AuxVarGetFlt "_FCLandTruck"
+            let rThing := CompileScript "FCVault/LandTruck.txt"
+            Call rThing
+        endif
         if player.AuxVarGetFlt "_FCTripOrigin" && MenuMode == 0
             let rThing := CompileScript "FCVault/Recover.txt"
             Call rThing

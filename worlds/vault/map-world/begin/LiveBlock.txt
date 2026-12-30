@@ -1,0 +1,167 @@
+; A pole over the road, a fire in a drum, three people and a pail on a stick. Steps: 1 it comes. 2 one stands before it. 3 rammed. 4 it is open.
+; Paying is a hand in the pail. A shot is an answer too. So is the pedal.
+float fStep
+float fAhead
+float fSteer
+float fSpeed
+float fTime
+float fDist
+float fLane
+float fTilt
+float fRise
+int iStep
+int iNext
+int iMad
+int iWho
+int iDead
+int iAlive
+ref rPut
+ref rPin
+ref rHide
+ref rCall
+ref rHit
+ref rWho
+ref rThing
+begin function {fStep, fAhead, fSteer}
+    SetFunctionValue 0
+    let iStep := player.AuxVarGetFlt "_FCLiveStep"
+    let iNext := iStep
+    let fTime := (player.AuxVarGetFlt "_FCLiveTime") + fStep
+    let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
+    let fLane := player.AuxVarGetFlt "*FCRoadSide"
+    let iMad := player.AuxVarGetFlt "_FCLiveMad"
+    let fDist := (player.AuxVarGetFlt "_FCLiveDist") - fAhead
+    let rPut := CompileScript "FCVault/LivePut.txt"
+    let rPin := CompileScript "FCVault/LivePin.txt"
+    let rHide := CompileScript "FCVault/LiveHide.txt"
+    let rCall := CompileScript "FCVault/LiveWho.txt"
+    let rHit := CompileScript "FCVault/LiveStrike.txt"
+    if iStep == 1 && fTime <= fStep
+        let fDist := 8600
+        player.AuxVarSetFlt "*FCLivePaid" 0
+    endif
+
+    ; The bumper is 190 before the driver's eyes.
+    if fDist < 235 && iStep < 3
+        if fSpeed > 620
+            ; Through it. The pole costs the lamps and some of the radiator, less at full speed than at half.
+            player.AuxVarSetFlt "_FCLiveHurt" ((player.AuxVarGetFlt "_FCLiveHurt") + 0.6 + 0.8 * (fSpeed < 1000))
+            player.AuxVarSetFlt "*FCRoadSpeed" (fSpeed * 0.72)
+            player.AuxVarSetFlt "*FCDeskFX" 6
+            let iMad := 1
+            let iNext := 3
+        else
+            ; Not fast enough to break it. The truck stands, and they are not pleased.
+            ; Leaning on it costs nothing.
+            if fSpeed > 120
+                player.AuxVarSetFlt "_FCLiveHurt" ((player.AuxVarGetFlt "_FCLiveHurt") + 0.5)
+                player.AuxVarSetFlt "*FCDeskFX" 6
+                let iMad := 1
+            endif
+            player.AuxVarSetFlt "*FCRoadSpeed" 0
+            let fDist := 236
+            let iNext := 2
+        endif
+    elseif iStep == 1 && fSpeed < 25 && fDist < 1400
+        let iNext := 2
+    endif
+
+    Call rPut 1 (0 - 80 - fLane) fDist 0 0 0
+    Call rPut 11 (0 - 140 - fLane) (fDist - 60) 90 0 0
+    Call rPut 9 (0 - fLane) (fDist - 700) 0 0 0
+    if iStep == 3 || iNext == 3
+        Call rHide 2
+        Call rPut 4 (30 - fLane + 40 * fTime) (fDist + 60) (20 - 30 * fTime) (200 * fTime) (90 * fTime)
+    else
+        ; The counterweight does the work once nobody holds the pole down.
+        if iStep == 4
+            let fTilt := 60 * fTime
+            if fTilt > 78
+                let fTilt := 78
+            endif
+        endif
+        Call rPut 2 (118 - fLane) fDist 62 fTilt 0
+    endif
+
+    ; Three of them: two behind the wreck, one at the window's side with the pail.
+    while iWho < 3
+        let rWho := Call rCall iWho (1440051 + 2 * iWho)
+        let iDead := rWho.GetDead
+        if iDead == 0
+            let iAlive += 1
+            if rWho.GetHealthPercentage < 1
+                let iMad := 1
+            endif
+        endif
+        if iMad == 0
+            rWho.SetRestrained 1
+        endif
+        if fAhead > 0.4 || iMad == 0 || fTime <= fStep
+            ; They go with the road, whatever they are doing. Standing still they are on their own feet.
+            if iMad && (iStep == 2 || iStep == 3)
+                Call rPin rWho (rWho.GetPos X) ((rWho.GetPos Y) - fAhead) (rWho.GetPos Z) (rWho.GetAngle Z)
+            elseif iWho == 2
+                Call rPin rWho (0 - 126 - fLane) (fDist - 90 - (iStep == 2) * (fDist - 150) * (fTime > 1.2) * 0.9) 1 150
+            else
+                Call rPin rWho (0 - 150 - 110 * iWho - fLane) (fDist + 84) 1 180
+            endif
+        endif
+        if iMad && iDead == 0
+            rWho.SetRestrained 0
+            if rWho.IsInCombat == 0
+                rWho.StartCombat player
+            endif
+            Call rHit rWho fStep (2.4 + 0.5 * iWho) 0
+        endif
+        let iWho += 1
+    loop
+
+    if iStep == 2
+        if iMad == 0
+            ; The pail comes up to the window by itself. One looks at it, or at the clock.
+            let fRise := (fTime - 1.6) * 90
+            if fRise > 70
+                let fRise := 70
+            endif
+            Call rPut 3 (0 - 70) 44 (72 + fRise) 0 0
+            if player.AuxVarGetFlt "*FCLivePaid"
+                player.AuxVarSetFlt "*FCLivePaid" 0
+                let rThing := GetFormFromMod "FalloutNV.esm" "00000F"
+                if player.GetItemCount rThing >= 150
+                    player.RemoveItem rThing 150 1
+                    let iNext := 4
+                else
+                    ; An empty hand in the pail is an answer as well.
+                    let iMad := 1
+                endif
+            endif
+            if fTime > 22
+                let iMad := 1
+            endif
+            ; A gun out of the window needs no translation.
+            if IsControlPressed 4 && player.IsWeaponOut
+                let iMad := 1
+            endif
+        else
+            Call rHide 3
+        endif
+        if iAlive == 0
+            let iNext := 4
+        endif
+    else
+        Call rHide 3
+    endif
+    if iStep >= 3 && fDist < (0 - 2600)
+        SetFunctionValue 1
+        return
+    endif
+
+    player.AuxVarSetFlt "_FCLiveMad" iMad
+    player.AuxVarSetFlt "*FCLiveHold" (iNext == 2)
+    player.AuxVarSetFlt "_FCLiveDist" fDist
+    if iNext != iStep
+        let fTime := 0
+        player.AuxVarSetFlt "_FCLiveStep" iNext
+    endif
+    player.AuxVarSetFlt "_FCLiveTime" fTime
+end

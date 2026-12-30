@@ -18,6 +18,9 @@ class Mouths:
     def out(self,at,yaw,aside,far):
         """A spot before the opening."""
         a=math.radians(yaw);return at+[far*math.sin(a)-aside*math.cos(a),far*math.cos(a)+aside*math.sin(a),0]
+    def openings(self):
+        """Where each cave opens on the land, and which way."""
+        return [self.middle(p) for p in self.places]
     def door(self,floor):
         """The door above a floor, the spot before it, and which way one faces who comes out."""
         for n,p in enumerate(self.places):

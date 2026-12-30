@@ -1,0 +1,8 @@
+; A hand in the pail. LiveBlock.txt counts what is in it.
+ref rName
+ref rWho
+begin function {rName, rWho}
+    if rWho == player
+        player.AuxVarSetFlt "*FCLivePaid" 1
+    endif
+end

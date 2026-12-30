@@ -1,0 +1,111 @@
+; 77 in another land, six times a second. She stands beside that land's marker, broken, until the three parts are in her, and then she drives home.
+; _FCLandTruck: 1 broken, 2 runs. _FCLandWhere: 3 Vault 13, 4 Arroyo.
+int iPkg
+int iDest
+int iState
+int iPart
+int iMissing
+int iUsed
+float fX
+float fY
+ref rMark
+ref rAnchor
+ref rCall
+ref rThing
+ref rQuest
+ref rNobody
+begin function {}
+    let iPkg := GetModIndex "OpenNV.esp"
+    let iDest := player.AuxVarGetFlt "_FCLandWhere"
+    let iState := player.AuxVarGetFlt "_FCLandTruck"
+    let rQuest := BuildRef iPkg (7757 + iDest)
+    ; What is in the driver's pockets is off the list.
+    let iPart := 0
+    while iPart < 3
+        if iPart == 0
+            let rThing := GetFormFromMod "FalloutNV.esm" "033BC6"
+        elseif iPart == 1
+            let rThing := GetFormFromMod "FalloutNV.esm" "022102"
+        else
+            let rThing := GetFormFromMod "FalloutNV.esm" "13B2B2"
+        endif
+        if player.GetItemCount rThing == 0
+            let iMissing += 1
+        elseif iState == 1 && GetObjectiveCompleted rQuest (10 * iPart + 10) == 0
+            SetObjectiveCompleted rQuest (10 * iPart + 10) 1
+        endif
+        let iPart += 1
+    loop
+    if iState == 1 && iMissing == 0 && GetObjectiveDisplayed rQuest 40 == 0
+        SetObjectiveDisplayed rQuest 40 1
+    endif
+
+    if iDest == 3
+        let rMark := GetFormFromMod "FCFallout1.esp" "001100"
+    else
+        let rMark := GetFormFromMod "FCFallout2.esp" "001100"
+    endif
+    if eval player.IsInInterior || !(IsReference rMark) || (player.GetParentWorldspace) != (rMark.GetParentWorldspace)
+        return
+    endif
+    if player.GetDistance rMark > 6000
+        return
+    endif
+    let rAnchor := BuildRef iPkg 7718
+    if player.AuxVarGetFlt "*FCLandHeld" != iState
+        let fX := (rMark.GetPos X) + 420
+        let fY := (rMark.GetPos Y) + 260
+        rAnchor.MoveTo rMark 420 260 0
+        rAnchor.SetPosEx fX fY (GetTerrainHeight fX fY)
+        player.AuxVarSetFlt "*FCLandHeld" iState
+        return
+    endif
+    let rCall := CompileScript "FCVault/TruckBody.txt"
+    if player.AuxVarGetFlt "*FCLandParked" != iState
+        ; Without her battery first, whole afterwards.
+        let iUsed := iState == 1
+        let iUsed := Call rCall rAnchor iUsed 0
+        if iUsed > 0
+            player.AuxVarSetFlt "*FCLandParked" iState
+        endif
+        return
+    endif
+    if MenuMode
+        return
+    endif
+    let rCall := CompileScript "FCVault/LandUse.txt"
+    ; The door, the engine and the back.
+    let rThing := player.AuxVarGetRef "*FCLandUse"
+    if eval rThing != (BuildRef iPkg 6497) && rThing != (BuildRef iPkg 6498) && rThing != (BuildRef iPkg 6499)
+        return
+    endif
+    let iUsed := Call rCall rThing
+    if iUsed == 0
+        return
+    endif
+    if iState == 2
+        ; Home is the stop above the map, as with every driven return.
+        let rCall := CompileScript "FCVault/TruckBody.txt"
+        Call rCall rNobody (0 - 1) 0
+        SetObjectiveCompleted rQuest 50 1
+        SetStage rQuest 100
+        player.AuxVarSetFlt "_FCLandTruck" 0
+        player.AuxVarErase "*FCLandHeld"
+        player.AuxVarErase "*FCLandParked"
+        player.AuxVarSetFlt "*FCRide" 1
+        return
+    endif
+    if iMissing
+        MessageEx "She needs a fission battery, a conductor and duct tape. %.0f to go." iMissing
+        return
+    endif
+    let rThing := GetFormFromMod "FalloutNV.esm" "033BC6"
+    player.RemoveItem rThing 1 1
+    let rThing := GetFormFromMod "FalloutNV.esm" "022102"
+    player.RemoveItem rThing 1 1
+    let rThing := GetFormFromMod "FalloutNV.esm" "13B2B2"
+    player.RemoveItem rThing 1 1
+    SetObjectiveCompleted rQuest 40 1
+    SetObjectiveDisplayed rQuest 50 1
+    player.AuxVarSetFlt "_FCLandTruck" 2
+end

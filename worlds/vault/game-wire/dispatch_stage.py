@@ -16,7 +16,7 @@ PLUGIN = Path('NVSE/Plugins/OpenNVRadio.dll')
 
 def sources():
     local = BASE / 'tmp/road-voice'
-    yield local / 'radio' / PLUGIN, PLUGIN
+    yield local / 'radio-33' / PLUGIN, PLUGIN
     for name in BEATS:
         source = local / 'dispatch' / (name + '.wav')
         yield source, SOUND / source.name
@@ -41,10 +41,11 @@ def _write_new(target):
         if source.resolve() != source or not source.is_file() or not 44 < source.stat().st_size < 2_000_000:
             raise ValueError(f'Missing or invalid dispatch input {source.name}')
         if source.suffix == '.wav':
-            reference(source)
+            # On the last hill somebody answers with one word.
+            reference(source, .7 if source.stem.startswith('Hill') else 1)
         shutil.copyfile(source, target / relative)
     mechanical.render(target / SOUND)
-    if len(list((target / SOUND).glob('*.wav'))) != 29:
+    if len(list((target / SOUND).glob('*.wav'))) != 42:
         raise ValueError('Incomplete dispatch library')
     # A locally composed score is optional. Never start music from the
     # archive, the desktop or a user library to fill a missing slot.

@@ -26,6 +26,11 @@ begin function {}
         return
     endif
     let iDest := player.AuxVarGetFlt "_FCTripTo"
+    if iDest > 2
+        let rCall := CompileScript "FCVault/LandTick.txt"
+        Call rCall
+        return
+    endif
     let iDraw := player.AuxVarGetFlt "_FCTripDraw"
     let rHere := player.GetParentCell
     let rRoad := GetFormFromMod "OpenNV.esp" "000A00"
@@ -72,6 +77,15 @@ begin function {}
             ; arrive while the driver can still see the hazard moving.
             player.AuxVarSetFlt "_FCTripTime" (0 - 3.2)
             player.AuxVarSetFlt "_FCTripLeft" 8200
+            if iScene == 1
+                ; Far enough for two things on the radio before the lamp is seen.
+                player.AuxVarSetFlt "_FCTripLeft" 15000
+                player.AuxVarErase "_FCHillStep"
+            endif
+            if iScene == 3
+                player.AuxVarSetFlt "_FCTripLeft" 13000
+                player.AuxVarErase "_FCBirthStep"
+            endif
             player.AuxVarSetFlt "*FCTripMoving" 1
             player.AuxVarErase "*FCTripPage"
             player.AuxVarSetFlt "_FCTripHour" GameHour
@@ -88,6 +102,7 @@ begin function {}
         player.AuxVarSetFlt "*FCRoadGone" 0
         player.AuxVarSetFlt "*FCRoadWheel" 0
         player.AuxVarSetFlt "*FCRoadSide" 0
+        player.AuxVarErase "*FCRoadCount"
         player.AuxVarSetFlt "*FCRoadLoop" 1
         player.SetAngle Z 0
         player.SetAngle X 0
@@ -98,10 +113,17 @@ begin function {}
         if rHere != rRoad
             return
         endif
+        if iPhase == 5 && (player.AuxVarGetFlt "_FCTripScene" == 1 || player.AuxVarGetFlt "_FCTripScene" == 3)
+            ; The last hill plays by itself, frame by frame.
+            return
+        endif
         if iPhase < 6 && player.AuxVarGetFlt "*FCRoadLoop" == 0
             player.AuxVarSetFlt "*FCRoadLoop" 1
         endif
         if iPhase == 3 && player.AuxVarGetFlt "_FCTripTime" < 0
+            return
+        endif
+        if iPhase == 3 && (player.AuxVarGetFlt "_FCTripScene" == 1 || player.AuxVarGetFlt "_FCTripScene" == 3)
             return
         endif
         let rCall := CompileScript "FCVault/TripSound.txt"

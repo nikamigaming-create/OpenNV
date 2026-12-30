@@ -68,18 +68,19 @@ inline void moveChildren(void* from, void* to) {
     for (void* const child : all) scene::moveParent(child, to);
 }
 // Skin is drawn with pictures of one person's face and race, which only somebody alive brings along. Without this mark it
-// is drawn like everything else, and not violet.
-inline void plainSkin(void* shape) {
-    if (!isShape(shape)) return;
+// is drawn like everything else, and not violet. Tells whether this shape is skin.
+inline bool plainSkin(void* shape) {
+    if (!isShape(shape)) return false;
     constexpr unsigned WithLamps = 0x10AE0D0, Kind = 0x1C, Marks = 0x20, Skinned = 0x2, OfAFace = 0x400, Tested = 0x80000000, Expected = Skinned | OfAFace | Tested;
     constexpr int Ordinary = 1, Skin = 14;
     void* const shader = scene::field<void*>(shape, 0xA8);
-    if (!shader || scene::field<unsigned>(shader, 0) != WithLamps) return;
+    if (!shader || scene::field<unsigned>(shader, 0) != WithLamps) return false;
     auto& marks = scene::field<unsigned>(shader, Marks);
-    if ((marks & Expected) != Expected) return;
+    if ((marks & Expected) != Expected) return false;
     marks &= ~OfAFace;
     if (scene::field<int>(shader, Kind) == Skin) scene::field<int>(shader, Kind) = Ordinary;
     glowAsPainted(shader);
+    return true;
 }
 // A shape shines only where it has a picture of what glows, and few have one, so its ordinary picture serves as that too. The game
 // brings the pictures a while after the model, and then puts them where it likes. Tells whether there was something to do.

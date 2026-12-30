@@ -15,6 +15,7 @@ class Document:
     """One document with the lists that it keeps in files of their own."""
 
     def __init__(self, name):
+        self.folder = FOLDER
         self.said = json.loads((FOLDER / f'{name}.json').read_text(encoding='utf8'))
 
     def __getitem__(self, name): return self.said[name]
