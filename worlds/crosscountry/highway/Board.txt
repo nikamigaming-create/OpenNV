@@ -3,6 +3,8 @@ ref rStop
 ref rStart
 ref rKey
 ref rBegin
+ref rNative
+ref rParked
 float fX
 float fY
 int iRoute
@@ -48,6 +50,33 @@ begin function {iRoute}
     endif
     let rBegin := CompileScript "FCHighway/Start.txt"
     if eval !(IsFormValid rBegin)
+        return
+    endif
+    ; Bind one controller for the entire departure. The add-on's own UDF
+    ; contains the optional opcodes. Never parse those without the add-on.
+    if iRoute == @PICKUP@ && IsModLoaded "FCRoadCars.esp"
+        let rNative := CompileScript "FCRoadCars/Ride.txt"
+        if eval !(IsFormValid rNative)
+            MessageEx "The pickup needs a working Drivables installation."
+            return
+        endif
+        let rParked := player.AuxVarGetRef "_FCRoadPickup"
+        if player.AuxVarGetFlt "_FCRoadIssued"
+            if eval !(IsReference rParked)
+                MessageEx "The pickup could not be located. Check the road garage."
+                return
+            endif
+        endif
+        let rStart := GetFormFromMod "FCHighway.esp" "00080B"
+        if eval !(IsReference rStart)
+            return
+        endif
+        Call rBegin iRoute fY 0
+        player.AuxVarSetFlt "_FCHighway" 5
+        ; Return to the stop's door even when the truck was left far away.
+        ; Never use a parked vehicle as a travel destination.
+        player.MoveTo rStart
+        SetFunctionValue 1
         return
     endif
     ; The road's old lateral offset was for Fleet 77. The driver's

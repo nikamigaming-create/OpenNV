@@ -228,6 +228,18 @@ def path_functions(folder, samples, stretches, *, prefix='', spacing=SPACING, bl
     emit(folder, 'Region', '\n'.join(where + ['    endif', 'end']))
 
 
+def world_header(south, north):
+    """The highway and its optional parking references share one world."""
+    world = sub('EDID', WORLD) + sub('FULL', 'The Long Haul') + sub('CNAM', 0x8809b)
+    world += sub('NAM2', SELF + route_shop.WATER) + sub('NAM3', SELF + route_shop.WATER)
+    # Match the sea floor and shore flags used by High Water. Keep far land
+    # enabled here because the Atlantic and the road share their horizon.
+    world += sub('NAM4', P('<f', seaway.SEA)) + sub('DNAM', P('<2f', -1024, seaway.SEA))
+    world += sub('DATA', b'\x80')
+    world += sub('NAM0', P('<2f', -WIDTH * CELL, south)) + sub('NAM9', P('<2f', WIDTH * CELL, north))
+    return world
+
+
 def compile_road(folder, regions=REGIONS):
     """Make one native WRLD. Preserve the grade and only one LAND at each address."""
     stretches = list(layout(regions))
@@ -251,13 +263,7 @@ def compile_road(folder, regions=REGIONS):
     fixed += ref(THRESHOLD, 0x10, strip.threshold, 180, name='FCWestRunway', persist=True)
     fixed += b''.join(rolling_stock(west, east))
     fixed += b''.join(rolling_stock(east, coast.y0, water=True, first=(west - east) // BAY))
-    world = sub('EDID', WORLD) + sub('FULL', 'The Long Haul') + sub('CNAM', 0x8809b)
-    world += sub('NAM2', SELF + route_shop.WATER) + sub('NAM3', SELF + route_shop.WATER)
-    # Match the sea floor and shore flags used by High Water. Keep far land
-    # enabled here because the Atlantic and the road share their horizon.
-    world += sub('NAM4', P('<f', seaway.SEA)) + sub('DNAM', P('<2f', -1024, seaway.SEA))
-    world += sub('DATA', b'\x80')
-    world += sub('NAM0', P('<2f', -WIDTH * CELL, coast.y0)) + sub('NAM9', P('<2f', WIDTH * CELL, strip.north))
+    world = world_header(coast.y0, strip.north)
     root = SELF + 0x801
     blocks = defaultdict(lambda: defaultdict(bytearray))
     chains, tracks, cell_count, refs = [], [], 0, 0

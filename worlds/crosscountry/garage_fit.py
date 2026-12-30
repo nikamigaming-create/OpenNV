@@ -144,16 +144,39 @@ def tire_clearance(rig, angles=(-26., -13., 0., 13., 26.), travel=(-16., 0., 12.
     tread must clear all fixed geometry including the bumper and exhaust.
     This is a discrete sample, not a continuous swept-volume proof.
     """
-    from .salvage import rotation
     body = [Surface(f"{i} {data['shape']}", mesh.v[mesh.t])
             for i, (mesh, data) in enumerate(zip(rig.fixed, (r for r in rig.receipt if not r['joint']), strict=True))]
+    for key, angle, z, tread in swept_tires(rig, angles, travel):
+        for part in body:
+            if tread.touches(part):
+                yield key, angle, z, part.label
+
+
+def rolling_parts(rig, key):
+    """Require one matched tire and rim, with a spindle on sprung pickup hubs."""
+    from . import pickup
+    records = [r for r in rig.receipt if r['joint'] == key]
+    _, parts = rig.joints[key]
+    fitted = [(r, m) for i, (r, m) in enumerate(zip(records, parts, strict=True))
+              if f'{key}:{i}' not in rig.unfitted]
+    if (len(fitted) not in (2, 3) or fitted[0][0]['shape'] not in ('Tire03:0', 'Tire04:0')
+            or fitted[1][0]['shape'] != 'AutoWheel01:7'):
+        raise ValueError(f'Expected one tire and rim at {key}')
+    if len(fitted) == 3:
+        link = fitted[2][0]
+        if not link.get('spindle') or link['mesh'] != pickup.TRUCK or link['triangles'] != 8:
+            raise ValueError(f'Unexpected rotating part at {key}')
+    return [part for _, part in fitted]
+
+
+def swept_tires(rig, angles=(-26., -13., 0., 13., 26.), travel=(-16., 0., 12.)):
+    """The same fitted tires in the same poses for the whole garage."""
+    from .salvage import rotation
     for key in ('FrontL', 'FrontR', 'RearL', 'RearR'):
-        pivot, group = rig.joints[key]
-        tire, _ = [m for i, m in enumerate(group) if f'{key}:{i}' not in rig.unfitted]
+        pivot, _ = rig.joints[key]
+        tire = rolling_parts(rig, key)[0]
         for angle in angles if key.startswith('Front') else (0.,):
             v = tire.v @ rotation('z', angle) + pivot
             for z in travel:
                 tread = Surface(key, v[tire.t] + (0., 0., z))
-                for part in body:
-                    if tread.touches(part):
-                        yield key, angle, z, part.label
+                yield key, angle, z, tread

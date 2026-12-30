@@ -5,6 +5,7 @@ car in the player's New Vegas archive. No pickup skin, hood, glazing, side
 walls or roof are carried forward. Local coordinates match the Jackrabbit.
 """
 from dataclasses import dataclass, replace
+from itertools import product
 
 import numpy as np
 
@@ -23,6 +24,15 @@ TIRE = 43.
 LIFT = TIRE - 29.75
 
 
+SLOTS = {
+    'cab': ('open', 'loader', 'armour', 'cut'),
+    'motor': ('block', 'plant', 'twin'),
+    'rear': ('tank', 'boiler', 'aerial', 'winch'),
+    'nose': ('teeth', 'blade', 'shield', 'grille'),
+    'wheels': ('road', 'trail'),
+}
+
+
 @dataclass(frozen=True)
 class Cut:
     cab: str
@@ -30,6 +40,26 @@ class Cut:
     rear: str
     nose: str
     wheels: str = 'trail'
+
+    def __post_init__(self):
+        for slot, values in SLOTS.items():
+            if getattr(self, slot) not in values:
+                raise ValueError(f'Unknown stripped-frame {slot}')
+
+    def key(self):
+        return '.'.join(getattr(self, slot) for slot in SLOTS)
+
+    @classmethod
+    def parse(cls, value):
+        fields = value.split('.')
+        if len(fields) != len(SLOTS):
+            raise ValueError('Incomplete chassis')
+        return cls(*fields)
+
+
+def combinations():
+    for values in product(*SLOTS.values()):
+        yield Cut(*values)
 
 
 RECIPES = {
@@ -104,7 +134,7 @@ class Bench:
             reach = half + 4
             extension = reach / np.ptp(rod.v[:, 1])
             for code, side in (('L', -1), ('R', 1)):
-                self.place(rod, side * reach / 2, y, 29.75, extension, yaw=-90, center=True)
+                self.place(rod, side * reach / 2, y, 27.75, extension, yaw=-90, center=True)
                 seat = underside.component(52, (-y - 8., side * spindle, -37.9), tolerance=.35)
                 position = seat.middle @ transform + base
                 center = np.array([X + side * half, y, TIRE])
@@ -117,8 +147,8 @@ class Bench:
         self.place(self.stock.shape(DEATHCAR, 'DinerBooth10:0'), 0, -5, 27.2, 1., yaw=-90)
         # Sight down the gap between the two lift arms in the loader.
         pickup.cab(self.stock, self.rig, lift=LIFT, lateral=X if kind == 'loader' else 0.,
-                   dial_height=94., dial_scale=1.9)
-        # The steering column and dials finish in a salvaged dashboard.
+                   guided=False)
+        # The steering column seats in a salvaged cross member.
         for side in (-1, 1):
             self.place(self.post(), side * 52, 59, 29, .64)
         self.place(self.post(), 0, 64, 87, 1.15, roll=90, center=True)
@@ -140,16 +170,18 @@ class Bench:
         else:
             raise ValueError(kind)
 
-    def front(self, engine, nose):
+    def engine(self, engine):
         if engine == 'block':
             self.place(self.stock.shape('clutter/engineblock/engine block01.nif', 'Engine Block01:1'),
-                       0, 126, 27, 1.65)
+                       0, 126, 27, 1.24)
+            # Route the stacks up the rear cab uprights. Ahead of the
+            # driver the left tube covered the apex of a left-hand bend.
             pipe = self.stock.shape(BIKE, 'Exhaust:0')
             for side in (-1, 1):
-                self.place(pipe, side * 39, 92, 49, 1.0, yaw=90, pitch=0, roll=-64)
+                self.place(pipe, side * 53, -44, 24, 1.13, yaw=90, roll=-64)
         elif engine == 'plant':
             plant = self.stock.shape(LOADER, 'Frontload01:0').component(532, (0, -62.3, 70.2))
-            self.place(plant, 0, 122, 27, .97, yaw=180)
+            self.place(plant, 0, 122, 27, .64, yaw=180)
         elif engine == 'twin':
             for side in (-1, 1):
                 self.place('reactor', side * 27, 115, 28, 1.02, yaw=180)
@@ -157,6 +189,7 @@ class Bench:
         else:
             raise ValueError(engine)
 
+    def nose(self, nose):
         if nose == 'teeth':
             self.place(self.post(), 0, 184, 39, 1.32, roll=90, center=True)
             for side in (-1, 1):
@@ -173,7 +206,7 @@ class Bench:
                 parts.append(tool.component(76, (22.5 * side, -195., 41.7)))
                 parts.append(tool.component(46, (22.5 * side, -209., 41.7)))
                 parts.append(self.stock.shape(LOADER, 'Frontload01:0').component(128, (38.1 * side, -191., 32.)))
-            self.place(parts, 0, 30, 10, .96, yaw=180, anchor=(0, 0, 0))
+            self.place(parts, 0, 42, 8, .88, yaw=180, anchor=(0, 0, 0))
         elif nose == 'shield':
             self.place(self.stock.shape('vehicles/wreckage/car03hulkhood.nif', 'Car03HulkHood:0'),
                        0, 177, 35, .89, yaw=-90, roll=39)
@@ -227,6 +260,7 @@ def assemble(stock, build=None):
     bench.frame(build is None or build.wheels == 'trail')
     if build is not None:
         bench.cockpit(build.cab)
-        bench.front(build.motor, build.nose)
+        bench.engine(build.motor)
+        bench.nose(build.nose)
         bench.rear(build.rear)
     return bench.rig

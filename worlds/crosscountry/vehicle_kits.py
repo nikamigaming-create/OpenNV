@@ -201,7 +201,7 @@ def fittings(slot, part):
             for i, y in enumerate((-70, -123, -176)):
                 yield 'pack', 0, y, BED, .99, (-1) ** i * 4
             for y in (-88, -155):
-                yield 'pack', 0, y, BED + 29, .94, 0
+                yield 'pack', 0, y, BED + 26, .94, 0
         elif part == 'petrol':
             for side in (-1, 1):
                 for i in range(3):
@@ -242,14 +242,14 @@ def install(stock, rig, slot, choice):
         anchor = (low + high) / 2
         anchor[2] = low[2]
         for p in parts:
-            rig.add(p, (CENTER + x, y, z), origin=anchor @ turn.T, turn=turn, scale=scale)
+            rig.add(p, (CENTER + x, y, z + pickup.BODY_LIFT), origin=anchor @ turn.T, turn=turn, scale=scale)
             rig.receipt[-1].update(slot=slot, choice=choice, donor=key)
 
 
 def assemble(stock, build):
     if not isinstance(build, Loadout):
         raise TypeError('Expected a complete pickup loadout')
-    rig = pickup.pickup(stock, loaded=build.bed == 'service', trail_wheels=build.wheels == 'trail')
+    rig = pickup.pickup(stock, sprung=True, loaded=build.bed == 'service', trail_wheels=build.wheels == 'trail')
     for slot, part in build.parts():
         install(stock, rig, slot, part)
     return rig

@@ -3,14 +3,18 @@ int iReturn
 ref rStand
 ref rStow
 begin function {iReturn}
-    let rStow := CompileScript "FCHighway/Outside.txt"
-    Call rStow 1
-    if player.AuxVarGetFlt "_FCHighway" == 3
-        let rStow := CompileScript "FCHighway/ClearPier.txt"
-        Call rStow 0
+    if player.AuxVarGetFlt "_FCHighway" < 5
+        let rStow := CompileScript "FCHighway/Outside.txt"
+        Call rStow 1
+        if player.AuxVarGetFlt "_FCHighway" == 3
+            let rStow := CompileScript "FCHighway/ClearPier.txt"
+            Call rStow 0
+        endif
+        let rStow := CompileScript "FCHighway/Stow.txt"
+        Call rStow
     endif
-    let rStow := CompileScript "FCHighway/Stow.txt"
-    Call rStow
+    player.AuxVarErase "*FCRoadGate"
+    player.AuxVarErase "_FCRoadBeginY"
     if player.AuxVarGetFlt "_FCHighway" == 2
         player.ResetFallTime
         EnablePlayerControls 1 0 0 1 0 0 1

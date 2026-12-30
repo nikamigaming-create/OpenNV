@@ -58,7 +58,7 @@ begin function {}
     endif
     let rWorld := GetFormFromMod "FCHighway.esp" "000800"
     if eval player.GetDead || (player.GetParentWorldspace) != rWorld
-        if iOn == 1 && player.GetDead == 0
+        if (iOn == 1 || iOn == 5) && player.GetDead == 0
             let fWait := (player.AuxVarGetFlt "*FCHighwayWait") + GetSecondsPassed
             player.AuxVarSetFlt "*FCHighwayWait" fWait
             if fWait < 10
@@ -67,6 +67,20 @@ begin function {}
         endif
         let rCall := CompileScript "FCHighway/Leave.txt"
         Call rCall 0
+        return
+    endif
+    if iOn >= 5 && iOn <= 7
+        ; The external vehicle owns movement, view, motor, mount, damage
+        ; and dismount. The common highway only observes a trip here.
+        if IsModLoaded "FCRoadCars.esp"
+            let rCall := CompileScript "FCRoadCars/Ride.txt"
+            if eval IsFormValid rCall
+                Call rCall iOn
+                return
+            endif
+        endif
+        player.AuxVarErase "_FCHighway"
+        MessageEx "Road dispatch stopped. Check the Drivables add-on."
         return
     endif
     if iOn == 1
