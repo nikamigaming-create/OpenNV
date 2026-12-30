@@ -14,7 +14,7 @@ import numpy as np
 import build as b
 from hazards import Coachwork
 from last_hill import AWAY, FOLDER as HILL_FOLDER, NIGHT, speck
-from wastes.classic import nif
+from worlds.classic import nif
 from wastes.crosscountry.records import group, rec, ref, sub
 
 P = struct.pack
@@ -218,7 +218,7 @@ class Land:
 # The numbers are those of the plates on the map. Parts lie beside something that was there before: a camp, somebody's bottles, a trailer.
 LANDS = {
     1: Land('the Mojave', Spot('FalloutNV.esm', '109040', (1376, -302, -43), turn=350),
-            (Spot('FalloutNV.esm', '1531FD', (-73, -205, -18)), Spot('FalloutNV.esm', '0E3938', (72, -1610, -868)), Spot('FalloutNV.esm', '1088F6', (930, 340, -208))),
+            (Spot('FalloutNV.esm', '1531FD', (-142, -250, -43)), Spot('FalloutNV.esm', '0E3938', (72, -1610, -868)), Spot('FalloutNV.esm', '1088F6', (930, 340, -208))),
             Spot('FalloutNV.esm', '109040', (814, -48, -23)), 'the trailer with the wolf on it, the well at Goodsprings Source, the cemetery on the hill. The tape is where they cut it off me'),
     2: Land('the Capital', Spot('Fallout3.esm', '01D4E3'),
             (Spot('Fallout3.esm', '0032D4', (1080, -420, -728)), Spot('Fallout3.esm', '0438B2', (70, 880, -112)), Spot('Fallout3.esm', '01D4E3', (-30, 455, -2))),

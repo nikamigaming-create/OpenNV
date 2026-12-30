@@ -33,8 +33,10 @@ class Road:
         self.texts, self.things, self.aux, self.dice = {}, {}, {}, dice
         self.player = Thing('player')
         self.player.goods[0xF] = caps
-        self.hour, self.step, self.keys, self.look, self.moved, self.said, self.placed, self.shots = 8., 1 / 60, set(), 0, [], [], 0, 0
+        self.hour, self.step, self.keys, self.look, self.moved, self.said, self.later, self.placed, self.shots = 8., 1 / 60, set(), 0, [], [], [], 0, 0
         self.push = self.steer = 0
+        self.saves = 0
+        self.addons = {}
         self.there = self.thing(0x109040, 0)
 
     def thing(self, number, package=1):
@@ -47,6 +49,8 @@ class Road:
         return (BEGIN / f'{name}.txt').read_text('ascii').splitlines()
 
     def call(self, name, *given):
+        if name in self.addons:
+            return self.addons[name](*given)
         if name == 'Road':
             return self.road(*given)
         if name not in self.texts:
@@ -207,8 +211,14 @@ class Frame:
         if command == 'GetFormFromMod':
             return road.thing(int(given[1], 16), int(given[0] == 'OpenNV.esp'))
         if command == 'CompileScript':
-            return re.fullmatch(r'FCVault/(\w+)\.txt', given[0])[1]
-        if command in ('IsReference', 'IsFormValid'):
+            ours = re.fullmatch(r'FCVault/(\w+)\.txt', given[0])
+            if ours:
+                return ours[1]
+            assert given[0] in ('FCSquad/Rest.txt', 'HighWater/Away.txt'), given[0]
+            return given[0] if given[0] in road.addons else 0
+        if command == 'IsFormValid':
+            return isinstance(given[0], Thing) or given[0] in road.addons
+        if command == 'IsReference':
             return isinstance(given[0], Thing)
         if command == 'PlaceAtMe':
             road.placed += 1
@@ -279,11 +289,51 @@ class Frame:
             self.road.shots += 1
         elif command == 'MessageEx':
             road.said.append(given[0])
+        elif command == 'CallAfterSeconds':
+            assert given[0] == 4
+            road.later.append(given[1])
+        elif command == 'AutoSave':
+            road.saves += 1
         else:
             assert command in ('SetAngleEx', 'PlayGroup', 'MarkForDelete', 'EquipItem', 'RestoreAV', 'ToggleFirstPerson', 'EnablePlayerControls', 'DisablePlayerControls'), word
 
 
 HIJACK, BLOCK, SCHOOL = 1, 2, 3
+
+
+class Arrival(unittest.TestCase):
+    def test_clean_build_includes_callbacks(self):
+        import hall
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            hall.ship_scripts(root)
+            for source in BEGIN.glob('*.txt'):
+                subdir = 'plugins/scripts' if source.name.startswith(('gr_', 'ln_')) else 'user_defined_functions/FCVault'
+                self.assertEqual((root / 'nvse' / subdir / source.name).read_bytes(), source.read_bytes())
+
+    def test_squad_and_seat_release_before_moving(self):
+        road = Road()
+        events = []
+        road.addons = {
+            'FCSquad/Rest.txt': lambda on: events.append(('rest', on, len(road.moved))),
+            'HighWater/Away.txt': lambda: events.append(('away', len(road.moved))),
+        }
+        self.assertEqual(road.call('LiveStart', road.there), 1)
+        self.assertEqual(events, [('rest', 1, 0), ('away', 0)])
+        self.assertEqual(len(road.moved), 1)
+
+    def test_delayed_save_rechecks_player_and_travel(self):
+        road = Road()
+        road.player.dead = 1
+        road.call('Arrived')
+        road.player.dead = 0
+        for key in ('_FCTripPhase', '_FCLiveOn'):
+            road.aux[key] = 1
+            road.call('Arrived')
+            road.aux[key] = 0
+        self.assertEqual(road.saves, 0)
+        road.call('Arrived')
+        self.assertEqual(road.saves, 1)
 
 
 class Drawing(unittest.TestCase):
@@ -308,6 +358,7 @@ class Drawing(unittest.TestCase):
         road.push = 1
         self.assertTrue(road.frames(120, lambda: road.aux['_FCLiveOn'] == 0))
         self.assertEqual((road.aux['_FCLiveResult'], road.moved[-1], road.hour), (1, road.there, 11))
+        self.assertEqual(road.later, ['Arrived'])                       # and the game saves there
 
 
 class Hijack(unittest.TestCase):
@@ -321,6 +372,7 @@ class Hijack(unittest.TestCase):
         self.assertTrue(road.frames(15, lambda: road.aux['_FCLiveOn'] == 0))
         self.assertIn(road.aux['_FCLiveResult'], (2, 3))                # robbed, or beaten first and robbed then
         self.assertEqual((road.aux['_FCLiveTruckLost'], road.aux['_FCLiveCaps'], road.player.goods[0xF]), (1, 500, 0))
+        self.assertEqual(road.later, ['Arrived'])
         self.assertEqual(road.shown(), set())
 
     def test_they_shoot_and_strike_until_they_are_dead(self):

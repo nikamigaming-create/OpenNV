@@ -10,6 +10,7 @@ int iPick
 int iTry
 int iSame
 int iOld
+ref rRest
 begin function {rThere}
     SetFunctionValue 0
     if player.AuxVarGetFlt "_FCLiveOn" || player.AuxVarGetFlt "_FCTripPhase"
@@ -64,6 +65,16 @@ begin function {rThere}
     let rCall := GetFormFromMod "OpenNV.esp" "000A01"
     ToggleFirstPerson 1
     DisablePlayerControls 1 1 1 1 1 1 1
+    ; Whoever follows the driver in this land stays in it. Only the lands with a squad have this script.
+    let rRest := CompileScript "FCSquad/Rest.txt"
+    if IsFormValid rRest
+        Call rRest 1
+    endif
+    ; Whoever sits in the airboat of High Water is tied to it, and would be pulled back from anywhere.
+    let rRest := CompileScript "HighWater/Away.txt"
+    if IsFormValid rRest
+        Call rRest
+    endif
     player.MoveTo rCall
     SetFunctionValue 1
 end

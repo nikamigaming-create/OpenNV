@@ -129,7 +129,7 @@ def drive_home(name):
     look(name + '-cab')
     hill_wire.pedal(1)
     end, k = time.monotonic() + 110, 0
-    while time.monotonic() < end and wire.state().get('cell') != YARD:
+    while time.monotonic() < end and YARD not in str(wire.state().get('cell')):
         time.sleep(9)
         k += 1
         if k < 9:

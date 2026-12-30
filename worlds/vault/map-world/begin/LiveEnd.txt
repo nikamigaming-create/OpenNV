@@ -32,6 +32,8 @@ begin function {iHow}
     EnablePlayerControls 1 1 1 1 1 1 1
     player.MoveTo rThere
     player.AuxVarSetFlt "_FCLiveOn" 0
+    let rCall := CompileScript "FCVault/Arrived.txt"
+    CallAfterSeconds 4 rCall
     if iHow == 2
         MessageEx "They took the truck and %g caps. They left the boots." iCaps
     elseif iHow == 3

@@ -53,6 +53,13 @@ Said by the owner on 29 December 2026. Where an older line on this page says oth
     made it, and one's own Vault Dweller as the ancestor Arroyo still talks about. Every quest of the first land that matters leaves a mark in the save, and the people
     of the second read those marks. Whoever starts with the second gets the history the original tells. Built after the trips there and back work.
 
+14. Every quest of Fallout 1, Fallout 2 and Tactics is proven: played in the game from the moment it is given until it is done. Fallout 1's list has 40 tasks,
+    Fallout 2's 110, Tactics has three missions with 17 goals so far (counted on 29 December 2026). None of them is proven yet.
+15. Every line in those three is spoken: 3,351 different lines in Fallout 1, 3,700 in Fallout 2, 59 in Tactics so far. Whoever was recorded for the original speaks with
+    that recording from the player's own copy, everybody else with a voice from our studio. A quest with a silent line in it is not proven.
+16. The whole cast is modelled, and the great moments play inside the game, with the people and the places that are there: no film in between. In the headset such a
+    scene plays round the player and never moves the head. The list of people and scenes is in cast.md.
+
 ## What the driver wants
 
 Two cups hang on the dash. One is chipped. One is spotless.
@@ -85,10 +92,10 @@ On 29 December, by a test script. "Seen" means it ran in the game and somebody l
 | Place | Way down and waking, flat | Truck and home, flat | Going back later, flat | Headset |
 | --- | --- | --- | --- | --- |
 | Mojave | Seen | Seen | Seen | The last hill only |
-| Capital | Seen | Parts seen, truck and home open | Arrival seen | Open |
+| Capital | Seen | Seen | Arrival seen | Open |
 | Vault 13 | Seen, the walk through the cave open | Open | Open | Open |
 | Arroyo | Seen | Open | Open | Open |
-| Midwest | Seen, the chain is being repainted | Truck seen, repair open | Open | Open |
+| Midwest | Seen | Seen, the parts put into the pockets by the test | Open | Open |
 | Florida | Written | Written | Open | Open |
 
 ### 1. The map

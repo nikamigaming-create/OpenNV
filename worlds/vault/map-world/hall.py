@@ -226,25 +226,22 @@ SIGNS = [('Sign', -290, -950, 70, 0, 1.),
          ('PlateCrew', -594, -1280, 140, 270, 1.), ('PlateKennel', -594, -1536, 140, 270, 1.),
          ('PlateGarage', 594, -1280, 140, 90, 1.), ('PlateWorkshop', 594, -1536, 140, 90, 1.)]
 
+def ship_scripts(out):
+    """Install every source script, including callbacks that run only after a cell change."""
+    source = Path(__file__).with_name('begin')
+    for script in sorted(source.glob('*.txt')):
+        folder = 'plugins/scripts' if script.name.startswith(('gr_', 'ln_')) else 'user_defined_functions/FCVault'
+        destination = out / 'nvse' / folder
+        destination.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(script, destination / script.name)
+
+
 if __name__ == '__main__':
     out, made = Path(sys.argv[1]), Path(__file__).parents[1] / 'vault-model/mod'
     for kind in ('meshes', 'textures'): shutil.rmtree(out / kind, ignore_errors=True); (out / kind / b.FOLDER).mkdir(parents=True)
     for name in (*PARTS, 'Names', *(sign[0] for sign in SIGNS), 'Cab', 'CabWheel', 'RoadSign', 'StageTruck', 'StageRig', 'StageCanyon', 'StageVault'): shutil.copy2(made / 'meshes' / b.FOLDER / f'{name}.nif', out / 'meshes' / b.FOLDER)
     shutil.copytree(made / 'textures' / b.FOLDER, out / 'textures' / b.FOLDER, dirs_exist_ok=True)
-    for name in ('gr_FCVault', 'Enter', 'CrewRest', 'MainPower', 'Hold', 'Gifts', 'Choose', 'ChooseBoth', 'Kit', 'Quest', 'Road', 'Driver', 'RideOut', 'RideBack', 'Travel',
-                 'License', 'LicenseShow', 'LicensePick', 'LicenseSign', 'LicenseStats', 'LicenseName',
-                 'LicenseGate', 'LicenseHold', 'LicenseUsed', 'LicensePaint', 'LicenseMachine',
-                 'LicenseDesk', 'LicenseNative', 'LicenseFeed', 'LicenseScreen', 'Family', 'Hazard', 'Crossing', 'Cast', 'DialPaint', 'DialStep', 'TripPages', 'TripPick', 'TripMap', 'TruckBody',
-                 'Dispatch', 'DeskVoice', 'TripTick', 'TripRescue', 'Fresh', 'ln_FCVault', 'TripSound', 'TripDrive', 'TripScene',
-                 'LastHill', 'HillCross', 'HillStand', 'HillSay', 'HillPin', 'HillUsed', 'HillLamp', 'HillCab', 'HillTruck', 'HillClear',
-                 *sorted(p.stem for p in Path(__file__).with_name('begin').glob('Land*.txt')),
-                 'BirthRoad', 'BirthClear', 'BirthUsed',
-                 'LiveStart', 'LiveRoad', 'LiveEnd', 'LivePut', 'LiveHide', 'LiveWho', 'LiveGone', 'LivePin', 'LiveClear', 'LiveStrike', 'LiveUsed',
-                 'LiveHijack', 'LiveBlock', 'LiveSchool',
-                 'Recover', 'TruckInspect', 'TruckPick', 'ArrivalWest', 'ArrivalEast', 'Ambush', 'TruckReturn', 'DriverQuests',
-                 'Clinic', 'ClinicStage', 'Opening', 'FirstLight', 'Revise', 'RevisePick', 'ClinicPick', 'ClinicPaper', 'ClinicEnvelope', 'ClinicChart', 'CapitalChart', 'CourierCopy'):
-        place = 'nvse/plugins/scripts' if name[:3] in ('gr_', 'ln_') else 'nvse/user_defined_functions/FCVault'
-        (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
+    ship_scripts(out)
     shutil.rmtree(out / 'sound', ignore_errors=True); shutil.copytree(Path(__file__).with_name('voices'), out / 'sound/voice' / b.PLUGIN, ignore=shutil.ignore_patterns('*.json'))
     (out / 'nvse/plugins/scripts/gr_FCVaultRides.txt').write_text(folk.rides()); (out / 'nvse/user_defined_functions/FCVault/ShopOpen.txt').write_text(folk.shops()); (out / 'nvse/user_defined_functions/FCVault/Places.txt').write_text(places.script()); (out / 'nvse/user_defined_functions/FCVault/OwnRoom.txt').write_text(room_of_ones_own.script())
     supplies.written(out / 'nvse/user_defined_functions/FCVault', out / 'nvse/plugins/scripts/gr_FCVaultRides.txt')

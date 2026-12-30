@@ -143,4 +143,6 @@ begin function {}
     player.AuxVarSetFlt "_FCLandSeen" (iSeen + (1 << iDest))
     player.AuxVarSetFlt "_FCTripPhase" 0
     player.AuxVarErase "_FCTripTo"
+    let rCall := CompileScript "FCVault/Arrived.txt"
+    CallAfterSeconds 4 rCall
 end
