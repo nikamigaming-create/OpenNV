@@ -10,6 +10,14 @@ public partial class RuntimeCoordinator
 {
     private Presentation.FreeFlight _flight = null!;
     internal Presentation.FreeFlight Flight => _flight;
+    internal float FlightUnits => _configuration.World.GameUnitsToMeters;
+
+    // The near grid can lag behind distant terrain. This is a residency check only.
+    internal bool FlightResident(Vector3 origin)
+    {
+        if (_nativeGridError is { Length: > 0 } error) throw new InvalidOperationException(error);
+        return UnderOpenSky && NativeCollisionResident(origin);
+    }
 
     /// <summary>The player stands in a loaded cell and nothing is being moved.</summary>
     internal bool FlightReady => _nativePlayer is { } player && player.IsInsideTree() && _nativeActiveCell is not null && !_nativeDoorLoading && !_nativeSessionTransitioning && _nativeReferences?.PlayerMoves.Pending == false;

@@ -27,6 +27,17 @@ public sealed partial class FlightAudit : Node
             AddChild(_game);
             var pace = float.TryParse(OS.GetEnvironment("OPENNV_FLIGHT_PACE"), CultureInfo.InvariantCulture, out var asked) ? asked : 20;
             await Until(() => _game.FlightReady, 200, "The game did not begin");
+            // The first cell is published before the opening movie and its queued
+            // player placement. Let that placement settle before requesting our move.
+            if (!goesOn && OS.HasEnvironment("OPENNV_TRAVERSAL"))
+            {
+                var ready = 0;
+                await Until(() =>
+                {
+                    ready = _game.FlightReady && !GetTree().Paused ? ready + 1 : 0;
+                    return ready >= 120;
+                }, 90, "The opening did not release the player");
+            }
             GD.Print("OPENNV_FLIGHT_BEGAN " + _game.FlightState);
             await Shot(plan[0], "began");
             if (goesOn && OS.GetEnvironment("OPENNV_QUESTS") is { Length: > 0 } left)
@@ -261,6 +272,12 @@ public sealed partial class FlightAudit : Node
             }
             var stood = GetViewport().GetCamera3D().GlobalPosition;
             if (!_game.Flight.TakeOff()) throw new InvalidOperationException("The camera did not take off: " + _game.FlightState);
+            if (OS.HasEnvironment("OPENNV_TRAVERSAL"))
+            {
+                await MeasureTraversal(stood);
+                _game.QuitNativeSession();
+                return;
+            }
             GD.Print($"OPENNV_FILM_FROM {Engine.GetProcessFrames()}");
             if (double.TryParse(OS.GetEnvironment("OPENNV_WILDLIFE"), CultureInfo.InvariantCulture, out var filmed))
             {
@@ -402,7 +419,8 @@ public sealed partial class FlightAudit : Node
         catch (Exception error)
         {
             GD.PushError(error.ToString());
-            GetTree().Quit(1);
+            if (OS.HasEnvironment("OPENNV_TRAVERSAL") && _game.IsInsideTree()) _game.QuitNativeSession(1);
+            else GetTree().Quit(1);
         }
     }
 
@@ -567,7 +585,7 @@ public sealed partial class FlightAudit : Node
     }
     private async Task Shot(string folder, string name)
     {
-        if (DisplayServer.GetName() == "headless") return;
+        if (DisplayServer.GetName() == "headless" || OS.HasEnvironment("OPENNV_TRAVERSAL")) return;
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         using var picture = GetViewport().GetTexture().GetImage();
         picture.SaveJpg(Path.Combine(folder, $"{++_shots:00}-{name}.jpg"), .85f);
