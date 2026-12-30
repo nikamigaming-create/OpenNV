@@ -5,6 +5,7 @@ Use check.py --help for a standalone ray check with temporary output and an expl
 rays <land>                       reads the plugin, sends out all rays, and writes down what they found
 pictures <land+land> <minutes> [squares]   takes the pictures in New Vegas, of what has changed if no squares are named; go.sh starts it when it is our turn
 good <land> <squares>             somebody looked at them and found nothing
+review <land> <square> <subject> <reviewer> <observation>   one of nine independent reviews
 fault <land> <square> <1 to 9> <what> [view] [four parts of one]    somebody looked and found this
 ray <land> <number> <0 to 9> [what]   the rays are right about this one, and how bad it is; 0: they are not, and why
 list <land>                       what goes to the builder
@@ -47,7 +48,7 @@ def main(what, name, *rest):
         print(f'{land.title}: {len(plan["squares"])} squares, {len(plan["faults"])} faults found by rays, {len(changed(folder))} squares to picture')
         for message in plan['warnings']:
             print(f'Warning: {message}')
-    elif what in ('good', 'fault', 'ray'):
+    elif what in ('good', 'fault', 'ray', 'review'):
         notes = Notes(folder)
         getattr(notes, what)(*rest)
         notes.save()

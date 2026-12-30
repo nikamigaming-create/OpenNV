@@ -1,5 +1,6 @@
 """What eyes said about a land, kept beside what the rays said, and the page and the list that come out of both."""
 import base64
+import hashlib
 import html
 import io
 import json
@@ -11,6 +12,12 @@ from PIL import Image, ImageDraw
 PAGES = Path('D:/code/OpenNV/outputs/Inspections')
 GOOD, FAULTY, UNSEEN = 'good', 'faulty', 'not seen'
 CHECK = 'found by rays, not yet looked at'
+DIAGONAL = 2 ** -.5
+SIDES = (('from the north', 0, 1), ('from the northeast', DIAGONAL, DIAGONAL),
+         ('from the east', 1, 0), ('from the southeast', DIAGONAL, -DIAGONAL),
+         ('from the south', 0, -1), ('from the southwest', -DIAGONAL, -DIAGONAL),
+         ('from the west', -1, 0), ('from the northwest', -DIAGONAL, DIAGONAL))
+CRITICS = ('terrain', 'identity', 'legibility', 'craft', 'light', 'story', 'movement', 'distance', 'immersive')
 
 
 def _read(file, otherwise):
@@ -19,7 +26,7 @@ def _read(file, otherwise):
 
 def picture_set(plan, square):
     """The views a complete capture must supply, including numbered close-ups."""
-    views = ['from above', 'from below', 'from the north', 'from the east', 'from the south', 'from the west']
+    views = ['from above', 'from below', *(name for name, _, _ in SIDES)]
     if plan['squares'][square]['eyes']:
         views.append('by day')
         if plan['day']:
@@ -30,6 +37,19 @@ def picture_set(plan, square):
         if fault['square'] == square:
             files[f'fault-{number:03d}.jpg'] = fault
     return files
+
+
+def evidence(folder, plan, square):
+    """A retake, even from the same build, must go back to the reviewers."""
+    h = hashlib.sha256()
+    h.update(json.dumps([plan.get('build'), plan['squares'][square]['digest'], picture_set(plan, square)],
+                        sort_keys=True).encode())
+    for name in sorted(picture_set(plan, square)):
+        data = (folder / 'pictures' / name).read_bytes()
+        if not data:
+            raise ValueError(f'Empty picture {name}')
+        h.update(hashlib.sha256(data).digest())
+    return h.hexdigest()
 
 
 class Notes:
@@ -50,11 +70,14 @@ class Notes:
         required = picture_set(self.plan, square)
         if saved.get('views') != required:
             return False
-        return all((self.folder / 'pictures' / name).is_file() for name in required)
+        try:
+            return saved.get('evidence') == evidence(self.folder, self.plan, square)
+        except (ValueError, OSError):
+            return False
 
     def looked(self, square):
         """Its pictures were looked at, and they still show what is there."""
-        return self.current(square) and self.squares.get(square, {}).get('digest') == self.pictured[square]['digest']
+        return self.current(square) and self.squares.get(square, {}).get('evidence') == self.pictured[square]['evidence']
 
     def good(self, *squares):
         """Notes that somebody looked and found nothing. Faults found earlier in the same picture stay."""
@@ -62,7 +85,23 @@ class Notes:
             if not self.current(square):
                 raise ValueError(f'{square} needs a complete set of current pictures')
             if not self.looked(square):
-                self.squares[square] = {'digest': self.pictured[square]['digest'], 'faults': []}
+                self.squares[square] = {'digest': self.pictured[square]['digest'], 'faults': [],
+                                        'evidence': self.pictured[square]['evidence'], 'critics': {}}
+
+    def review(self, square, subject, reviewer, what):
+        """Record one named review of the current views. Findings are kept with fault()."""
+        if subject not in CRITICS or not reviewer.strip() or not what.strip():
+            raise ValueError('A review needs a subject, a reviewer and an observation')
+        self.good(square)
+        critics = self.squares[square]['critics']
+        if any(item['by'].casefold() == reviewer.strip().casefold() and other != subject
+               for other, item in critics.items()):
+            raise ValueError('Each subject needs an independent reviewer')
+        critics[subject] = {'by': reviewer.strip(), 'observed': what.strip()}
+
+    def outstanding(self, square):
+        critics = self.squares[square]['critics'] if self.looked(square) else {}
+        return [subject for subject in CRITICS if subject not in critics]
 
     def fault(self, square, bad, what, picture='', *box):
         """``bad``: 1 to 9, 9 is the worst. ``picture``: a view of the square, such as 'from above', and a box in it as four parts of one."""
@@ -114,7 +153,7 @@ class Notes:
         for square in self.plan['squares']:
             if square in wrong:
                 result[square] = FAULTY
-            elif square in pending or not self.looked(square):
+            elif square in pending or self.outstanding(square):
                 result[square] = UNSEEN
             else:
                 result[square] = GOOD

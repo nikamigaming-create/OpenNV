@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-from notes import picture_set
+from notes import SIDES, evidence, picture_set
 
 EYES, WINDOW, SIGHT = 118, 1080, 90             # units over the feet, pixels, and degrees asked of the camera
 SMALL, DOME = 512, (2048, 1024)                 # one view on a sheet, and the picture of everything round somebody
@@ -20,7 +20,6 @@ NOON, MIDNIGHT = 12, 0
 SETTLE = .3                                     # seconds: a quick turn leaves a blur
 RESERVE = 45                                    # seconds kept for closing
 FACES = (('north', 0, 0), ('east', 90, 0), ('south', 180, 0), ('west', 270, 0), ('up', 0, -89), ('down', 0, 89))
-SIDES = (('from the north', 0, 1), ('from the east', 1, 0), ('from the south', 0, -1), ('from the west', -1, 0))
 BESIDE = (-70000, -2000, 9000)                  # in the Mojave: a way in for games that take no room from the start menu
 
 
@@ -147,7 +146,7 @@ def _there(game):
 
 
 def outside(camera, square, top):
-    """A square from above, from its four sides and from below."""
+    """A square from above, from eight bearings and from below."""
     low, high, floor = np.array(square['low']), np.array(square['high']), square['floor']
     middle, wide = (low + high) / 2, float(max(high - low))
     camera.fly(True)
@@ -180,13 +179,14 @@ def sheet(folder, name, views, day, night):
     for title, view in (*views.items(), ('by day', day), ('at night', night)):
         if view is not None:
             Image.fromarray(view).save(folder / f'{name} {title}.jpg', quality=88)
-    whole = Image.new('RGB', (4 * SMALL, 3 * SMALL))
+    rows = (len(views) + 3) // 4
+    whole = Image.new('RGB', (4 * SMALL, (rows + int(day is not None or night is not None)) * SMALL))
     pen = ImageDraw.Draw(whole)
     for k, (title, view) in enumerate(views.items()):
         corner = k % 4 * SMALL, k // 4 * SMALL
         whole.paste(Image.fromarray(view).resize((SMALL, SMALL), Image.LANCZOS), corner)
         _words(pen, corner, f'{name} {title}')
-    for title, dome, corner in (('by day' if night is not None else '', day, (0, 2 * SMALL)), ('at night', night, (2 * SMALL, 2 * SMALL))):
+    for title, dome, corner in (('by day' if night is not None else '', day, (0, rows * SMALL)), ('at night', night, (2 * SMALL, rows * SMALL))):
         if dome is not None:
             whole.paste(Image.fromarray(dome).resize((2 * SMALL, SMALL), Image.LANCZOS), corner)
             _words(pen, corner, f'{name} standing, {title}'.strip(', '))
@@ -264,6 +264,7 @@ def record(folder, plan, done):
         pictured[name] = plan['squares'][name] | {
             'day': time.strftime('%Y-%m-%d %H:%M'),
             'views': picture_set(plan, name),
+            'evidence': evidence(folder, plan, name),
         }
     file.write_text(json.dumps(pictured, indent=1))
 

@@ -16,7 +16,7 @@ import judge
 import scene
 import show
 from lands import LANDS
-from notes import Notes, FAULTY, UNSEEN, picture_set
+from notes import CRITICS, GOOD, Notes, FAULTY, UNSEEN, picture_set
 
 
 def field(tag, data):
@@ -235,6 +235,39 @@ class Reports(unittest.TestCase):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 self.notes.ray(*args)
         self.assertEqual(len(self.notes.found()), 2)
+
+    def test_nine_independent_reviews_bind_to_the_exact_views(self):
+        self.plan.update(day=False, faults=[], build='one')
+        self.plan['squares']['A1']['eyes'] = []
+        (self.folder / 'plan.json').write_text(json.dumps(self.plan))
+        pictures = self.folder / 'pictures'
+        pictures.mkdir()
+        views = picture_set(self.plan, 'A1')
+        self.assertEqual(len(views), 11)
+        for name in views:
+            (pictures / name).write_bytes(name.encode())
+        show.record(self.folder, self.plan, ['A1'])
+        notes = Notes(self.folder)
+        notes.good('A1')
+        self.assertEqual(notes.verdicts()['A1'], UNSEEN)
+        notes.review('A1', CRITICS[0], 'one', 'View checked')
+        with self.assertRaises(ValueError):
+            notes.review('A1', CRITICS[1], ' ONE ', 'Same reviewer')
+        for subject in CRITICS[1:]:
+            self.assertEqual(notes.verdicts()['A1'], UNSEEN)
+            notes.review('A1', subject, subject, 'View checked')
+        notes.save()
+        notes = Notes(self.folder)
+        self.assertEqual(notes.verdicts()['A1'], GOOD)
+        notes.fault('A1', 6, 'Gap under the bridge')
+        self.assertEqual(notes.verdicts()['A1'], FAULTY)
+        (pictures / 'A1 from the northeast.jpg').write_bytes(b'retaken')
+        self.assertEqual(notes.verdicts()['A1'], UNSEEN)
+        show.record(self.folder, self.plan, ['A1'])
+        self.assertEqual(Notes(self.folder).outstanding('A1'), list(CRITICS))
+        self.plan['build'] = 'two'
+        (self.folder / 'plan.json').write_text(json.dumps(self.plan))
+        self.assertFalse(Notes(self.folder).current('A1'))
 
     def test_plugin_warnings_survive_a_clean_ray_list(self):
         self.notes.plan['warnings'] = ['Example.esp: unresolved <link>']
