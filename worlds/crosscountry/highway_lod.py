@@ -9,7 +9,7 @@ import numpy as np
 
 from . import airfield, coastworks, distance, horizon, industry, pavement, rail, route_horizon, route_shop, seaway, tidewoods
 from .atlas import CELL, Surface
-from .highway import SELF, SPACING, WIDTH, WORLD, hardtop, join, layout, markers, verge
+from .highway import SELF, SPACING, WIDTH, WORLD, hardtop, join, layout, markers, river_level, verge
 from .native_horizon import NativeAtlas
 from .records import DATA, GAME, P
 
@@ -20,6 +20,26 @@ class Road:
     number: int = 4  # The unmodified stone palette between desert and forest.
     seed: int = 77
     peak: int = 3350
+
+
+def water_source(spans):
+    """The Atlantic continues over the offshore floor beyond the playable strip."""
+    coast = spans[-1].east // CELL
+    rivers = {}
+    for span in spans:
+        for row in range(span.east // CELL, span.west // CELL):
+            level = river_level(span.region, row - span.middle // CELL)
+            if level is not None:
+                rivers[row] = level
+
+    def level_at(x, y):
+        if y < coast:
+            return seaway.SEA
+        if -WIDTH <= x < WIDTH:
+            return rivers.get(y)
+        return None
+
+    return level_at
 
 
 def field():
@@ -89,6 +109,7 @@ def field():
             return 0
         return -level if x == -level else level if x == 0 else 0
     surface.detail = detail
+    surface.water_at = water_source(spans)
     surface.footing = lambda x, y: Surface.footing(surface, x, y)
     surface.atlas = atlas
     surface.structures = structures
@@ -100,11 +121,15 @@ def tiles(south_rows, north_rows):
     # Adjacent children of one split parent must all exist. At flight
     # altitude the camera can see both sides of the entire parent tile.
     radius = 32
-    south = (math.ceil(south_rows / 16) + 2) * 16
+    # Open water exposes the last block well beyond the 32-cell mountain
+    # margin. Carry the seabed and water to the next two complete parents.
+    south = (math.ceil(south_rows / 16) + 4) * 16
+    sea_limit = (math.ceil((seaway.ROWS - south_rows) / 16) + 2) * 16
     north = (math.ceil(north_rows / 16) + 2) * 16
     for level in (4, 8, 16):
         for y in range(-south, north, level):
-            for x in range(-radius, radius, level):
+            east = 2 * radius if y < sea_limit else radius
+            for x in range(-radius, east, level):
                 yield level, x, y
 
 

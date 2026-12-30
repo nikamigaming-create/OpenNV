@@ -10,6 +10,7 @@ import json
 import math
 from pathlib import Path
 import random
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -240,6 +241,36 @@ def world_header(south, north):
     return world
 
 
+def match_normals(north, bottom, south, top):
+    """Both LAND records shade the same edge from the two real neighbouring rows.
+
+    The top or bottom of a through-road stretch need not coincide with the
+    edge of its original, larger terrain survey. Keep those local offsets.
+    """
+    def edge(surface, local):
+        j = (local - surface.y0) // SPACING + 1
+        i = (-WIDTH * CELL - surface.x0) // SPACING + 1
+        count = 2 * WIDTH * CELL // SPACING + 1
+        rows = surface.heights[j-1:j+2, i-1:i+count+1]
+        if rows.shape != (3, count+2):
+            raise ValueError('Missing terrain samples either side of road join')
+        return rows, surface.normals[j-1, i-1:i-1+count]
+
+    high, upper = edge(north, bottom)
+    low, lower = edge(south, top)
+    if not np.array_equal(high[1, 1:-1], low[1, 1:-1]):
+        raise ValueError(f'Height discontinuity at road join {bottom}, {top}')
+    stitched = np.stack((low[0], high[1], high[2]))
+    upper[:] = lower[:] = Surface.make_normals(SimpleNamespace(heights=stitched))[0]
+
+
+def river_level(region, row):
+    """Local cell row, shared by the attached cells and the terrain LOD."""
+    if region.water > -4096 and abs((row + .5) * CELL - region.bridge) < 6000:
+        return region.water
+    return None
+
+
 def compile_road(folder, regions=REGIONS):
     """Make one native WRLD. Preserve the grade and only one LAND at each address."""
     stretches = list(layout(regions))
@@ -301,6 +332,18 @@ def compile_road(folder, regions=REGIONS):
         if placed:
             raise ValueError(f'Unclaimed route pieces {list(placed)}')
 
+    def insert_stretch(section, t, shoulder):
+        s = stretches[section]
+        r = s.region
+        viaduct = ((objects['RailSpan'], p.x, p.y, p.z, p.yaw, p.scale, p.pitch) for p in rail.spans(r))
+        buildings = (site.place(objects) for site in t.industry)
+        insert(t, range(-r.bound // CELL, r.bound // CELL), s.middle,
+               (hardtop(t, section == len(stretches) - 1), shoulder, markers(t, objects), viaduct, buildings),
+               lambda row: river_level(r, row))
+        print(r.name, s.west, s.east, cell_count, 'cells', refs, 'references', flush=True)
+
+    # Hold only the preceding survey until its neighbour has supplied the
+    # other half of the normal. Preserve the cell and placement order.
     previous = None
     for section, s in enumerate(stretches):
         r = s.region
@@ -311,28 +354,18 @@ def compile_road(folder, regions=REGIONS):
         if tracks and not np.array_equal(tracks[-1][-1], track[0]):
             raise ValueError(f'Unmatched rail joint at {r.name}')
         tracks.append(track)
-        ends = (t.axis == r.bound).nonzero()[0][0], (t.axis == -r.bound).nonzero()[0][0]
         if previous is not None:
-            for x in range(-WIDTH, WIDTH):
-                for dx in range(33):
-                    ix = (x * CELL - t.x0) // SPACING + 1 + dx
-                    if t.heights[ends[0], ix] != previous[(x, dx)]:
-                        raise ValueError(f'Height discontinuity at {r.name}, {x}, {dx}')
-        previous = {(x, dx): t.heights[ends[1], (x * CELL - t.x0) // SPACING + 1 + dx]
-                    for x in range(-WIDTH, WIDTH) for dx in range(33)}
+            match_normals(previous[1], -previous[1].r.bound, t, r.bound)
+            insert_stretch(*previous)
+        else:
+            match_normals(strip, strip.south, t, r.bound)
+        previous = section, t, shoulder
         chain = sample_path(s, t)
         if chains and not np.array_equal(chains[-1][-1], chain[0]):
             raise ValueError(f'Unmatched road socket at {r.name}')
         chains.append(chain)
-        def river(local, region=r):
-            if region.water > -4096 and abs((local + .5) * CELL - region.bridge) < 6000:
-                return region.water
-            return None
-        viaduct = ((objects['RailSpan'], p.x, p.y, p.z, p.yaw, p.scale, p.pitch) for p in rail.spans(r))
-        buildings = (site.place(objects) for site in t.industry)
-        insert(t, range(-r.bound // CELL, r.bound // CELL), s.middle,
-               (hardtop(t, section == len(stretches) - 1), shoulder, markers(t, objects), viaduct, buildings), river)
-        print(r.name, s.west, s.east, cell_count, 'cells', refs, 'references', flush=True)
+    match_normals(previous[1], -previous[1].r.bound, coast, coast.north)
+    insert_stretch(*previous)
     insert(coast, range(coast.y0 // CELL, east // CELL), 0, (coast.places(objects),), lambda _: seaway.SEA)
     # Append the strip after all existing cells. Do not renumber the
     # previous route's LAND, CELL or fixed scenery references in saves.

@@ -16,6 +16,7 @@ from PIL import Image
 from .atlas import Surface,REGIONS,CELL,landforms
 from .records import DATA,P
 from .signs import N,dds
+from . import distant_water
 
 INTERVALS=32
 GRID=INTERVALS+1
@@ -205,18 +206,32 @@ def shape_for(d,root,uv,tris,paths):
     return a
 
 @lru_cache(None)
-def template(length, detail=0):
+def template(length, detail=0, water=()):
     uv,tris,base=corridor(abs(detail), detail < 0) if detail else topology()
     d,root=nodes()
     names=[DATA/('a'*length),DATA/('b'*length)]
     shape_for(d,root,uv,tris,names)
+    sheets = distant_water.sheets(water)
+    for sheet in sheets:
+        sheet.attach(root)
     data=write(d)
+    for sheet in sheets:
+        data = sheet.segments(data)
     def offset(b):
         if data.count(b)!=1:raise ValueError((b[:30],data.count(b)))
         return data.index(b)
     positions=[offset(P('<f',v)) for v in (-333331.,-333341.,333351.,-333361.,-222222.5)]
     positions.append(offset(P('<3f',-333371.,0,-111111.5)))
     positions+=[offset(c*length) for c in (b'a',b'b')]
+    if sheets:
+        key = P('<3f', *distant_water.ORIGIN)
+        if data.count(key) != len(sheets):
+            raise ValueError('Wrong number of terrain water origins')
+        start = 0
+        for _ in sheets:
+            at = data.index(key, start)
+            positions.append(at)
+            start = at + len(key)
     return uv,data,positions,base
 
 # Muted albedos for the distant material mix. The diffuse map contains only
@@ -266,7 +281,8 @@ def layer(t,level,x,y):
     length=len(paths[0])
     assert length==len(paths[1])
     detail = getattr(t, 'detail', lambda *_: 0)(level, x, y)
-    uv,raw,addresses,base=template(length, detail)
+    water = distant_water.table(t, level, x, y)
+    uv,raw,addresses,base=template(length, detail, water)
     size=level*CELL
     x0,y0=x*CELL,y*CELL
     vx,vy=uv[:,0]*size,uv[:,1]*size
@@ -278,14 +294,20 @@ def layer(t,level,x,y):
     points[base:,2]-=1600+level*54
     zmin=points[:,2].min()
     zmax=points[:,2].max()
+    if water:
+        heights_here = [z for column in water for z in column if z is not None]
+        zmin = min(zmin, min(heights_here))
+        zmax = max(zmax, max(heights_here))
     half=size/2
     dz=(zmax-zmin)/2
     zc=(zmax+zmin)/2
     sample=bytearray(raw)
-    offset,mid,ext,center,extra,verts,diff,norm=addresses
+    offset,mid,ext,center,extra,verts,diff,norm,*water_origins=addresses
     def insert(idx,data):
         sample[idx:idx+len(data)]=data
     insert(offset,P('<3f',x0,y0,0))
+    for address in water_origins:
+        insert(address, P('<3f', x0, y0, 0))
     insert(mid,P('<3f',x0+half,y0+half,zc))
     insert(ext,P('<3f',half,half,dz+4))
     insert(center,P('<4f',half,half,zc,math.sqrt(half**2*2+dz**2)+3))

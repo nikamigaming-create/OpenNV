@@ -216,7 +216,8 @@ def verify_detail(terrain, folder):
                 if raw != horizon.layer(terrain, level, x, y):
                     raise ValueError(f'Stale terrain tile {mesh.name}')
                 length = len(str(day.relative_to(DATA)))
-                _, _, addresses, base = horizon.template(length, view)
+                water = horizon.distant_water.table(terrain, level, x, y)
+                _, _, addresses, base = horizon.template(length, view, water)
                 vertices = np.frombuffer(raw, dtype='<f4', count=base*3, offset=addresses[5]).reshape(-1, 3)
                 morph = np.frombuffer(raw, dtype='<f4', count=base, offset=addresses[4])
                 a = vertices[:, 0] + x * atlas.CELL
