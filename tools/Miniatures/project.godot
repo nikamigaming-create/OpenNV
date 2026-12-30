@@ -1,0 +1,12 @@
+config_version=5
+[application]
+config/name="OpenNV Miniatures"
+run/main_scene="res://Atlas.tscn"
+[dotnet]
+project/assembly_name="Miniatures"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.035,0.054,0.063,1)
+
+[debug]
+file_logging/enable_file_logging=false
