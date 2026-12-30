@@ -44,6 +44,10 @@ begin function {}
 				CloseActiveMenu
 			endif
 		endif
+		; While the beginning runs, the vault and the cab are not the doctor's house: the add-ons wait through the map, the desk and the first drive.
+		if GetQuestRunning (GetFormFromMod "OpenNV.esp" "000B00") && (rHere == rVault || rHere == (GetFormFromMod "OpenNV.esp" "000A00"))
+			Call rHold
+		endif
         ; No application page, speech or travel during the map performance.
         if rHere == rVault && player.AuxVarGetFlt "_FCMapOpening"
             let rThing := CompileScript "FCVault/Opening.txt"
@@ -143,7 +147,6 @@ begin function {}
 			SetNumericGameSetting "iActivatePickLength" (player.AuxiliaryVariableGetFloat "*FCVaultReach")
 		endif
 		if rHere == rVault && GetQuestRunning (GetFormFromMod "OpenNV.esp" "000B00")
-			Call rHold
 			Call rGifts 0
 			; Every radio station of the land is found at once here. What waits to be shown is dropped in the first second.
 			; A line dropped while the screen is still black never fades. An empty one with a short life takes its place.
