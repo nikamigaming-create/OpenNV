@@ -25,7 +25,9 @@ begin function { rBoat, fClock }
         Call rGather
     elseif iStep == 1
         player.AuxVarSetRef "*HWBoat" rBoat
-        player.SyncPos rBoat 0 0 "Seat"
+        ; Ride follows the model's seat after each update of the helm.
+        ; Keep the player controller active on the moving deck.
+        player.ResetFallTime
     elseif iStep == 2
         ToggleFirstPerson 1
     else

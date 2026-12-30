@@ -11,6 +11,10 @@ float fFan
 float fRudder
 float fX
 float fY
+float fSeatX
+float fSeatY
+float fSeatZ
+array_var aSeat
 begin function {}
     ; The light of the sign lies on the water between it and whoever looks.
     let rTrack := GetFormFromMod "HighWater.esp" "000A08"
@@ -22,7 +26,20 @@ begin function {}
     if eval !(IsReference rBoat)
         return
     endif
-    ; The game takes whoever sits in a moving boat for somebody who falls, and kills them the next time their feet touch it.
+    ; The attachment follows the visible model but can leave the player's
+    ; controller falling. Carry the controller on the actual seat instead.
+    ; Stay out of the way of a reload or a dying actor.
+    if player.GetDead || rBoat.HasLoaded3D == 0 || (rBoat.GetNifBlockScale "Seat") <= 0
+        return
+    endif
+    let aSeat := rBoat.GetNifBlockTranslation "Seat" 1 0
+    if eval (ar_Size aSeat) != 3
+        return
+    endif
+    let fSeatX := aSeat[0]
+    let fSeatY := aSeat[1]
+    let fSeatZ := aSeat[2]
+    player.SetPosEx fSeatX fSeatY fSeatZ
     player.ResetFallTime
     let fAngle := rBoat.GetAngle Z
     while iMate < 3
