@@ -1,5 +1,5 @@
 ; The other hill, by the second. The driver kneels among the crosses with tied hands and the truck's own radio between them.
-; 0 black. 1.3 the crosses. 5 the key is lit. 7.2 a sleeve takes the parcel. 12 one shot. 12.9 from below. 17 nothing. 21 the doctor.
+; 0 black, and still on the road. 1.5 the crosses. 5 the key is lit. 7.2 a sleeve takes the parcel. 12 one shot. 12.9 from below. 17 nothing. 21 the doctor.
 ; The long sound of it, number 8, began with the blow and carries the engine, the dog, the shot, the earth and the breath.
 float fTime
 int iPkg
@@ -44,8 +44,11 @@ begin function {fTime}
         let rThing := CompileScript "FCVault/HillTruck.txt"
         Call rThing (fX + 70) (fY - 420) 0 350
     endif
-    let iBlind := fTime < 1.3 || (fTime >= 12 && fTime < 12.9) || fTime >= 17
-    if fTime < 12.4
+    let iBlind := fTime < 1.5 || (fTime >= 12 && fTime < 12.9) || fTime >= 17
+    if fTime < 1.3
+        ; HillStand.txt has the reason.
+        Call rPin 0 0 161.4 1
+    elseif fTime < 12.4
         Call rPin fX (fY + 5) 88 iBlind
     else
         ; On one's back at the bottom, looking up at the edge of it.
@@ -104,9 +107,9 @@ begin function {fTime}
             endif
         endif
         let rWho := BuildRef iPkg 7186
-        if fTime >= 5.8 && fTime < 10.1
+        if fTime < 10.1
             if fTime < 7.2
-                ; He is put there unseen, before he moves.
+                ; He waits right under his place, unseen.
                 let rMotion := BuildRef iPkg 7264
                 Call rCall rWho rMotion (fX - 22) (fY - 20) (0 - 300) 0
             else

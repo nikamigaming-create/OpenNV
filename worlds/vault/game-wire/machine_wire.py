@@ -45,10 +45,22 @@ def diagnostic_frame(label):
     from flat_desktop import guard
     guard()
     scratch = Path(__file__).resolve().parents[1] / 'asterisk-build' / 'lighting'
-    scratch.mkdir(parents=True, exist_ok=True)
     if wire.WIRE.parent.parent != scratch.parents[1] or not wire.WIRE.parent.name.startswith('private-wire-'):
         raise RuntimeError('Not in a private desk trial')
-    require(wire.sight(scratch / ('diagnostic-' + label + '.png')), True, 'single diagnostic frame')
+    series = os.environ.get('FC_DIAGNOSTICS', '')
+    if series == 'off':
+        return
+    if series:
+        if not series.replace('-', '').isalnum() or not label.replace('-', '').replace('.', '').replace('_', '').isalnum():
+            raise ValueError('Invalid diagnostic name')
+        scratch = scratch / series
+    if scratch.resolve() != scratch:
+        raise RuntimeError('Unexpected diagnostic folder')
+    scratch.mkdir(parents=True, exist_ok=True)
+    target = scratch / ('diagnostic-' + label + '.png')
+    if target.resolve() != target:
+        raise RuntimeError('Unexpected diagnostic destination')
+    require(wire.sight(target), True, 'single diagnostic frame')
 
 
 def take_action(number):

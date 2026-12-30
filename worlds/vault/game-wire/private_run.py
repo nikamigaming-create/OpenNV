@@ -67,6 +67,15 @@ def stage(root, target, hall, trial):
                           size=getattr(trial, 'DISPLAY', (1280, 720)))
 
 
+def silent_start(games):
+    """Says what is known of a game that started and never spoke: its work, its answer and the faults it wrote down."""
+    print('Silent start: games', games, 'state', wire.state(), flush=True)
+    for number in games:
+        subprocess.run(['powershell', '-NoProfile', '-Command', f'Get-Process -Id {number} | Format-List CPU,Responding,WorkingSet64,MainWindowTitle'], check=False)
+    faults = wire.WIRE / 'faults.txt'
+    print(faults.read_text(errors='replace')[-3000:] if faults.is_file() else 'no faults written', flush=True)
+
+
 def worker(args):
     desktop = booth.guard()
     import camera
@@ -105,6 +114,7 @@ def worker(args):
                 break
             time.sleep(.03)
         else:
+            silent_start(children)
             raise RuntimeError('No wire from our own game')
         print('Private wire ready', wire.state(), flush=True)
         trial.run(profile)
@@ -147,7 +157,7 @@ def main():
             if args.test in ('rt_trial', 'use_wire', 'trip_wire', 'hill_wire', 'live_wire', 'birth_wire', 'home_wire', 'second_wire', 'land_wire', 'intro_wire', 'stream_wire'):
                 lines = (booth.qa / 'desktop-test.log').read_text(errors='replace').splitlines()
                 for line in lines:
-                    if line.startswith(('Hill ', 'Home ', 'Fly ', 'Intro ', 'Preview cadence', 'Game clock', 'Decoded take', 'Recorded mix',
+                    if line.startswith(('Hill ', 'Home ', 'Land ', 'Second ', 'View ', 'Fly ', 'Intro ', 'Preview cadence', 'Game clock', 'Decoded take', 'Recorded mix',
                                         'Captured game peak', 'Moving view', 'View delta', 'Diagnostic ',
                                         'Mix levels', 'Cue', 'Active', 'End ', 'Private audio', 'Signed photograph',
                                         'Private keyboard', 'Reticle', 'Dispatch input', 'Envelope clue',

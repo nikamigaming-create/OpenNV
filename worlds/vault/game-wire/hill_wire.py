@@ -76,6 +76,8 @@ def compiles():
     folder = 'LastHill HillCross HillStand HillSay HillPin HillUsed HillLamp HillCab HillTruck HillClear TripTick TripDrive TripScene TripMap Kit Fresh ClinicEnvelope'
     bad = [name for name in folder.split() if wire.script(f'CompileScript "FCVault/{name}.txt"') in ('0', '<null>', 'form 00000000 kind 0', '')]
     say('scripts that do not compile', bad)
+    if bad:
+        raise RuntimeError(f'Last hill scripts failed to compile: {bad}')
 
 
 def pieces():
@@ -283,6 +285,22 @@ def arms(profile):
     time.sleep(.5)
     tried('alone', who, f'let rMove := {form("1C60")}', 'rIt.PlayIdleEx rMove', held=False)
     tried('alone-free', who, 'rIt.SetRestrained 0', 'rIt.SetGhost 0', f'let rMove := {form("1C61")}', 'rIt.PlayIdleEx rMove', held=False)
+
+
+def tied(profile):
+    """The crosses as they run by themselves: are everybody's arms where the movement has them?"""
+    go()
+    pedal(0)
+    who = '1C1' + ('1' if wire.script('player.GetIsSex Female').startswith('1') else '0')
+    do('player.AuxVarSetFlt "_FCTripTime" 0', 'player.AuxVarSetFlt "_FCHillStep" 20', 'player.AuxVarSetFlt "_FCTripPhase" 5')
+    deadline = time.monotonic() + 38
+    for second in (1.7, 4.5, 7.7, 8.3, 9.2, 11.):
+        while float(desk.value('_FCTripTime')) < second:
+            if time.monotonic() > deadline or not wire.alive():
+                raise RuntimeError(f'Crosses stalled before {second}s')
+            time.sleep(.02)
+        desk.diagnostic_frame(f'hill-tied-{second}')
+        say('tied', second, 'at', desk.value('_FCTripTime'), 'double', bones(who), 'boy', bones('18B0'), 'sleeve', bones('1C12'))
 
 
 def stop(profile):
