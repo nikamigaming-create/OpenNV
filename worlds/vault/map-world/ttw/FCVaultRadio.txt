@@ -1,0 +1,6 @@
+; Only loaded by ChooseBoth after checking the masters and the radio command.
+if bInDCWasteland
+    TTW_EnableRadioFix 1
+else
+    TTW_EnableRadioFix 0
+endif

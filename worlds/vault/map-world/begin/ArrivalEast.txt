@@ -7,6 +7,7 @@ float iAction
 float fStep
 ref rTTW
 ref rBirth
+ref rChild
 ref rCradle
 ref rCard
 ref rRace
@@ -55,7 +56,8 @@ begin function {iAction}
     endif
     let rTTW := GetFormFromMod "TaleOfTwoWastelands.esm" "001E0F"
     let rBirth := GetFormFromMod "FalloutNV.esm" "01F388"
-    if IsFormValid rTTW == 0 || IsFormValid rBirth == 0
+    let rChild := GetFormFromMod "Fallout3.esm" "014E83"
+    if IsFormValid rTTW == 0 || IsFormValid rBirth == 0 || IsFormValid rChild == 0
         if fStep >= 2
             player.AuxVarSetFlt "*FCEastGate" 11
         endif
@@ -66,8 +68,8 @@ begin function {iAction}
     if fStep >= 2
         let iStage := GetStage rBirth
         let iBirthRun := GetQuestRunning rBirth
-        let iChild := GetStage CG01
-        let iChildRun := GetQuestRunning CG01
+        let iChild := GetStage rChild
+        let iChildRun := GetQuestRunning rChild
         let iMenu := GetActiveMenuMode
         player.AuxVarSetFlt "*FCEastBirth" iStage
         player.AuxVarSetFlt "*FCEastBirthRun" iBirthRun
@@ -83,7 +85,7 @@ begin function {iAction}
     endif
     if fStep < 2
         let rCradle := GetFormFromMod "Fallout3.esm" "039562"
-        if IsFormValid rCradle == 0 || GetQuestRunning rBirth || GetStage rBirth || GetQuestRunning CG01 || GetStage CG01
+        if IsFormValid rCradle == 0 || GetQuestRunning rBirth || GetStage rBirth || GetQuestRunning rChild || GetStage rChild
             return
         endif
         if fStep == 1 && (player.GetParentCell) != (rCradle.GetParentCell)
@@ -99,7 +101,7 @@ begin function {iAction}
             player.AuxVarSetFlt "*FCEastGate" 21
             return
         endif
-        if iChild > 40 || GetStageDone CG01 50
+        if iChild > 40 || GetStageDone rChild 50
             player.AuxVarSetFlt "*FCEastGate" 26
             return
         endif
@@ -140,7 +142,7 @@ begin function {iAction}
     if fStep == 3
         ; Let the family scene and the playpen run. Catch the pre-book
         ; checkpoint before the activation script can ask for 40 again.
-        if iChildRun == 0 || iChild < 10 || iChild > 40 || GetStageDone CG01 50
+        if iChildRun == 0 || iChild < 10 || iChild > 40 || GetStageDone rChild 50
             player.AuxVarSetFlt "*FCEastGate" 30
             return
         endif
@@ -150,7 +152,7 @@ begin function {iAction}
             return
         endif
     elseif fStep == 4
-        if GetStageDone CG01 50 == 0 || iChild < 50 || iChildRun == 0
+        if GetStageDone rChild 50 == 0 || iChild < 50 || iChildRun == 0
             player.AuxVarSetFlt "*FCEastGate" 40
             return
         endif
@@ -266,7 +268,7 @@ begin function {iAction}
         player.AuxVarSetFlt "_FCEastStep" 4
         player.AuxVarSetFlt "*FCEastGate" 42
         SetFunctionValue 0
-        SetStage CG01 50
+        SetStage rChild 50
         return
     endif
     player.AuxVarSetFlt "*FCEastGate" 0

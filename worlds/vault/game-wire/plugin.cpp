@@ -164,8 +164,17 @@ void orders() {
     std::sort(waiting.begin(), waiting.end());
     for (auto& path : waiting) {
         std::string order;
-        { std::ifstream file(path, std::ios::binary); order.assign(std::istreambuf_iterator<char>(file), {}); }
-        fs::remove(path, wrong);                         // first, or an order that breaks the game is given again and again
+        {
+            // A sharing violation may briefly prevent opening a published
+            // file. Leave it queued for the next frame in that case.
+            std::ifstream file(path, std::ios::binary);
+            if (!file) continue;
+            order.assign(std::istreambuf_iterator<char>(file), {});
+            if (file.bad()) continue;
+        }
+        // Take ownership before executing even if another reader has the
+        // file locked. An action must never be applied twice.
+        if (!fs::remove(path, wrong)) continue;
         put(wire / "out" / path.filename(), obey(order));
     }
 }

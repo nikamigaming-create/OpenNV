@@ -18,7 +18,7 @@ What each game still needs for step 1:
 
 | Game | Flat in New Vegas today |
 | --- | --- |
-| New Vegas, Fallout 3 | The original games play there. Ours beside them has to leave their quests alone, which is not checked yet |
+| New Vegas, Fallout 3 | Both arrival functions and the two-region selector compile in plain New Vegas. Verify the radio switch and childhood sequence in TTW, then check for changes to the original quests |
 | Fallout, Fallout 2 | Load as lands. Not proven playable |
 | Tactics | In Brahmin Wood the walk across the gorge and back worked. The leader still took no damage. In Freeport the player talked with three people, rescued Charon and saw the squad defeat its target, then died on the walk out. Test the escape and Rock Falls |
 | Florida | A mortal driver woke in Miami, took all three parts by key, repaired 77 and got home without losing the truck. The trial positioned the boat at the raft, shortened the road and skipped story beats. Play those sections and check the squad on the whole route |

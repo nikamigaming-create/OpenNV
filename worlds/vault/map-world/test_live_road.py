@@ -310,6 +310,9 @@ class Arrival(unittest.TestCase):
             for source in BEGIN.glob('*.txt'):
                 subdir = 'plugins/scripts' if source.name.startswith(('gr_', 'ln_')) else 'user_defined_functions/FCVault'
                 self.assertEqual((root / 'nvse' / subdir / source.name).read_bytes(), source.read_bytes())
+            radio = BEGIN.with_name('ttw') / 'FCVaultRadio.txt'
+            self.assertEqual((root / 'nvse/plugins/scripts' / radio.name).read_bytes(), radio.read_bytes())
+            self.assertFalse((root / 'nvse/user_defined_functions/FCVault' / radio.name).exists())
 
     def test_squad_and_seat_release_before_moving(self):
         road = Road()

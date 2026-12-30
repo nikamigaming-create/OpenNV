@@ -15,9 +15,9 @@ CALLER = [s for row in TICK.splitlines() if (s := row.partition(';')[0].strip())
 LINES = [s for row in SOURCE.splitlines() if (s := row.partition(';')[0].strip())]
 START = LINES.index('begin function {iAction}')
 STATS = 'Strength Perception Endurance Charisma Intelligence Agility Luck'.split()
-CG00, CG01 = 'GetStage rBirth', 'GetStage CG01'
-BIRTH, NURSERY = 'GetQuestRunning rBirth', 'GetQuestRunning CG01'
-BOOK = 'GetStageDone CG01 50'
+CG00, CG01 = 'GetStage rBirth', 'GetStage rChild'
+BIRTH, NURSERY = 'GetQuestRunning rBirth', 'GetQuestRunning rChild'
+BOOK = 'GetStageDone rChild 50'
 MOVE, LOOK = 'GetPlayerControlsDisabled 1 0 0 0 0 0 0', 'GetPlayerControlsDisabled 0 0 0 0 1 0 0'
 STEP = '_FCEastStep'
 WAIT = '*FCEastWait'
@@ -26,6 +26,7 @@ REFUSED = '*FCTripRefused'
 POLL = ('*FCEastBirth', '*FCEastBirthRun', '*FCEastChild', '*FCEastChildRun', '*FCEastMenu')
 FORMS = {'GetFormFromMod "TaleOfTwoWastelands.esm" "001E0F"': 1,
          'GetFormFromMod "FalloutNV.esm" "01F388"': 2,
+         'GetFormFromMod "Fallout3.esm" "014E83"': 7,
          'GetFormFromMod "Fallout3.esm" "039562"': 3,
          'GetFormFromMod "OpenNV.esp" "000A50"': 4,
          'CompileScript "FCVault/Kit.txt"': 5}
@@ -164,7 +165,7 @@ class Driver:
                     self.events.append('traits')
                     if self.stage_succeeds:
                         self.game[CG00] = 80
-                elif line == 'SetStage CG01 50':
+                elif line == 'SetStage rChild 50':
                     self.events.append('credit')
                     if self.stage_succeeds:
                         self.game.update({CG01: 50, BOOK: 1})

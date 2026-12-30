@@ -234,6 +234,10 @@ def ship_scripts(out):
         destination = out / 'nvse' / folder
         destination.mkdir(parents=True, exist_ok=True)
         shutil.copy2(script, destination / script.name)
+    # xNVSE precompiles the entire UDF tree, including optional content.
+    # These JIP batches run by explicit request only on a two-region start.
+    for script in sorted(source.with_name('ttw').glob('*.txt')):
+        shutil.copy2(script, out / 'nvse/plugins/scripts' / script.name)
 
 
 if __name__ == '__main__':

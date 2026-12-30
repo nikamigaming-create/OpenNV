@@ -1,5 +1,10 @@
 # Local handoff
 
+## 30 December 2026 UTC - Optional Capital start and private command reader
+
+- Resolved the childhood quest through its master at runtime. Only a TTW start now requests the radio extension from a separate batch. New Vegas precompiled both callbacks without the two earlier errors. All 275 map tests passed. The radio and quest outcomes still need a TTW run.
+- The game discards a command only after reading it and taking it off the queue. The timing DLL built and ran in the private game. One earlier car attempt failed on an empty command.
+
 ## 30 December 2026 UTC - the full Atlantic route and coastal land
 
 - The signed TTW driver crossed Capital Pier to Keys Landing with the same gear in 496.2 seconds at the controls and 4.134 game hours. All eight areas appeared in order, with 143 sampled cells and zero missing vehicle or floor frames. The driver chose High Water, reached Miami, took all three parts by key, repaired 77 and got home with the licence. No tgm. The trial jumped to the raft, skipped story beats and used the short road home.
