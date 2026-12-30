@@ -1,6 +1,7 @@
 """Drive the through road using private game bindings. No desktop input or travel shortcuts."""
 from contextlib import contextmanager
 import json
+import math
 import os
 from pathlib import Path
 import secrets
@@ -11,18 +12,27 @@ import psutil
 import boxes
 import machine_wire as desk
 import private_keys
+import road_comparison
 import room
 import wire
 from stream_wire import intervals, summary, timing
 
 LOCAL = Path(__file__).resolve().parents[1]
-ROAD = LOCAL / 'asterisk-build' / ('highway-parts' if os.environ.get('FC_PARTS_STAGE') == '1' else 'highway')
+# The through road and its distant blocks share the same terrain grade.
+# A pre-rebuild road would put two colliding surfaces under the tires.
+BUILD = LOCAL / 'asterisk-build'
+ROAD = BUILD / ('road-stage/highway-parts' if os.environ.get('FC_ROAD_STAGE') == '1' else 'highway-parts')
+HORIZON = ROAD.parent / 'highway-native'
 PLUGINS = ('FCHighway.esp',)
 EXTRA_MODS = desk.EXTRA_MODS
 WIRE_MOD = Path(__file__).resolve().parent / 'obj/timing'
 DISPLAY = (1920, 1080)
 WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', 0))
 SCENARIO = os.environ.get('FC_HIGHWAY', 'drive')
+# Native coverage of cutout paint and fine roadside geometry. Only the
+# disposable flat profile is changed. Never take over a headset's AA.
+if os.environ.get('FC_TRAVERSAL_XR') != '1':
+    WISHES += (('iMultiSample', 4), ('iMaxAnisotropy', 16), ('bTransparencyMultisampling', 1))
 CONNECTIONS = {'vault13': ('vault13', 'Vault 13'), 'arroyo': ('arroyo', 'Arroyo'),
                'midwest': ('midwest', 'the Midwest'), 'miami': ('florida', 'High Water')}
 WEST = ('vault13', 'arroyo')
@@ -34,12 +44,17 @@ MOVIES = {'cabs': ((4, 'jackrabbit'), (6, 'night-mail'), (5, 'pioneer'), (1, 'fl
           'showboat': ((3, 'skiff-chase'),),
           'flyover': ((2, 'kestrel-chase'),),
           'journey': ((2, 'capital-to-keys'),), 'airwalk': ((2, 'air-to-sea'),)}
-if SCENARIO in ('sea', 'coast', 'miami', 'reloadboat', 'journey', 'airwalk', 'showboat') or SCENARIO.endswith('link'):
+if SCENARIO in ('sea', 'coast', 'miami', 'reloadboat', 'journey', 'airwalk', 'showboat', 'launchcheck', 'boatdrive') or SCENARIO.endswith('link'):
     # Private flat profile only. Keep the native water shader, ripples and
     # depth pass on for the sea leg, including the walk down to the berth.
     WISHES += (('bUseWaterDepth', 1), ('bUseWaterDisplacements', 1), ('bUseWaterReflections', 1),
                ('bUseWaterHiRes', 1), ('iWaterReflectWidth', 1024), ('iWaterReflectHeight', 1024))
 RENDERER = os.environ.get('FC_TRAVERSAL_XR') == '1'
+if SCENARIO in road_comparison.TRIALS:
+    if SCENARIO in road_comparison.CUSTOM:
+        PLUGINS += (road_comparison.ADDON,)
+    before_launch = road_comparison.preflight
+    EXTRA_MODS = desk.EXTRA_MODS if SCENARIO in (*road_comparison.DISPATCH, 'crossingfilm', 'seatcheck') else ()
 if SCENARIO in CONNECTIONS:
     if RENDERER or os.environ.get('FC_LAND') != CONNECTIONS[SCENARIO][0] or os.environ.get('FC_ASSIST_PARTS') == '1':
         raise RuntimeError('Expected a private flat connection without inventory assistance')
@@ -60,12 +75,14 @@ def prepare(root):
     for file in (ROAD / PLUGINS[0], ROAD / 'road.json'):
         if not file.is_file():
             raise FileNotFoundError(file.name)
-    far = LOCAL / 'asterisk-build/highway-distance'
-    mods = {'Through road': ROAD}
-    if far.is_dir():
-        if not (far / 'LODSettings/FCHighway.DLODSettings').is_file():
-            raise RuntimeError('Unfinished distant road')
-        mods['Through road horizon'] = far
+    for part in ('Worn', 'Patched', 'Curved', 'Graded'):
+        if not (ROAD / f'meshes/FCHighway/{part}Asphalt.nif').is_file():
+            raise RuntimeError(f'Missing {part} pavement. Rebuild the through road.')
+    if not (HORIZON / 'LODSettings/FCHighway.DLODSettings').is_file():
+        raise FileNotFoundError('Build the matching highway-native horizon before driving')
+    if SCENARIO in road_comparison.TRIALS:
+        return road_comparison.prepare(root, ROAD, HORIZON, keys)
+    mods = {'Through road': ROAD, 'Through road horizon': HORIZON}
     if RENDERER:
         if rt_trial.RECORD or rt_trial.PHASE != 'probe':
             raise RuntimeError('Only an isolated, unrecorded simulator drive is supported')
@@ -184,12 +201,18 @@ def horizon():
 def run(profile):
     routes = json.loads((ROAD / 'routes.json').read_text())
     scenario = SCENARIO
+    if scenario in road_comparison.TRIALS and scenario not in road_comparison.DISPATCH:
+        return road_comparison.run()
     if scenario == 'horizon':
         return horizon()
-    mode, all_way = {'drive': (1, False), 'whole': (1, True), 'air': (2, True), 'link': (2, True),
+    comparisons = {'truckdrive': (4, False), 'boatdrive': (3, False), 'planedrive': (2, False),
+                   'traindrive': (6, False), 'fleetdrive': (1, False)}
+    mode, all_way = {**comparisons, **{case: (4, False) for case in road_comparison.DISPATCH}, 'drive': (1, False), 'whole': (1, True), 'air': (2, True), 'link': (2, True),
                      'cabs': (4, False), 'chase': (4, False), 'outside': (4, False), 'truckview': (1, False),
                      'journey': (2, True), 'airwalk': (2, True),
                      'showboat': (3, False), 'flyover': (2, True), 'pickup': (4, False),
+                     'salvage': (4, False), 'repairview': (4, False),
+                     'contact': (4, False), 'coachcontact': (5, False),
                      'vault13': (4, False), 'arroyo': (5, False), 'midwest': (6, False),
                      'reload': (1, False), 'reloadtrain': (6, False), 'reloadboat': (3, False),
                      'roadlink': (1, True), 'airlink': (2, True),
@@ -216,7 +239,8 @@ def run(profile):
         if result != '1':
             raise RuntimeError(f'Failed highway function {file.name}: {result}')
     say('compiled', len(list(udf.glob('*.txt'))), 'functions')
-    # Test fixture only. No changes to gear, position or controls after entering the south apron.
+    # Test fixture only. Travel uses the live controls. The repair film additionally
+    # turns the camera toward the parts without changing position or granting parts.
     call('SetInCharGen 0', 'set GameHour to 14',
          'let rItem := GetFormFromMod "OpenNV.esp" "001902"', 'player.AddItem rItem 1 1',
          'let rItem := GetFormFromMod "FalloutNV.esm" "00000F"', 'player.AddItem rItem 117 1',
@@ -225,6 +249,11 @@ def run(profile):
     if not wire.wait('cell', '000D00 kind 57', 20):
         raise RuntimeError(f'Yard unreachable {wire.state()}')
     room.quiet()
+    if scenario in road_comparison.DISPATCH:
+        dispatch_drive(service, scenario == 'yardfilm')
+        if scenario == 'yardresume':
+            resume_drive(profile)
+        return
     if scenario == 'outside':
         if RENDERER or os.environ.get('FC_DIAGNOSTICS') != 'current-highway':
             raise RuntimeError('Expected isolated exterior inspection')
@@ -236,6 +265,26 @@ def run(profile):
             board(selected)
             inspect_views(selected, before)
         return
+    if scenario in comparisons:
+        if RENDERER or os.environ.get('FC_DIAGNOSTICS', 'off') != 'off' or profile.name != 'new-vegas':
+            raise RuntimeError('Comparison needs the private flat game and single recorder')
+        call('ToggleFirstPerson 1', 'let rKit := CompileScript "FCVault/Kit.txt"', 'Call rKit 0',
+             refs='ref rKit\n')
+        at_stop()
+        board(service)
+        return compare_route(service)
+    if scenario == 'repairview':
+        if RENDERER or os.environ.get('FC_DIAGNOSTICS', 'off') != 'off' or profile.name != 'new-vegas':
+            raise RuntimeError('Expected the private flat game with a single recorder')
+        from pov_capture import take
+        call('ToggleFirstPerson 1', 'let rKit := CompileScript "FCVault/Kit.txt"', 'Call rKit 0',
+             refs='ref rKit\n')
+        before = at_stop()
+        board(service)
+        await_vehicle(service)
+        with take('field-repair'):
+            salvage_run(profile, service, before)
+        return
     if scenario in MOVIES:
         if RENDERER or os.environ.get('FC_DIAGNOSTICS', 'off') != 'off' or profile.name != 'new-vegas':
             raise RuntimeError('Expected an isolated flat game without another recorder')
@@ -245,9 +294,13 @@ def run(profile):
         for route, name in MOVIES[scenario]:
             selected = next(item for item in routes if item['number'] == route)
             before = at_stop()
+            if scenario == 'pickup':
+                board(selected)
+                await_vehicle(selected)
             with take(name) as reader:
-                time.sleep(1.6)
-                board(selected, read_stops=name in ('jackrabbit', 'capital-to-keys'))
+                if scenario != 'pickup':
+                    time.sleep(1.6)
+                    board(selected, read_stops=name in ('jackrabbit', 'capital-to-keys'))
                 if reader.error:
                     raise reader.error
                 if scenario in ('showboat', 'flyover'):
@@ -263,6 +316,10 @@ def run(profile):
         return
     before = at_stop()
     board(service)
+    if scenario in ('contact', 'coachcontact'):
+        return wheel_survey(service, before)
+    if scenario == 'salvage':
+        return salvage_run(profile, service, before)
     transfer = scenario.endswith('link')
     leg(service, all_way, before, transfer, checkpoint=profile if scenario.startswith('reload') else None)
     if transfer:
@@ -306,6 +363,181 @@ def board(service, read_stops=False):
         raise RuntimeError(f'Cannot board from the displayed route {boxes.buttons()}')
 
 
+def dispatch_drive(service, film):
+    """Use the actual apron and public pickup. The fixture owns only the yard start."""
+    from contextlib import nullcontext
+    from pov_capture import take
+    road = road_comparison
+    check = wire.script('ref rCall\nbegin function {}\nlet rCall := CompileScript "FCRoadCars/Ride.txt"\n'
+                        'SetFunctionValue (IsFormValid rCall)\nend')
+    if check != '1':
+        raise RuntimeError('Missing optional driving adapter')
+    call('EnablePlayerControls 1 1 1 1 1 1 1', 'ToggleFirstPerson 1',
+         'let rKit := CompileScript "FCVault/Kit.txt"', 'Call rKit 0', refs='ref rKit\n')
+    before = at_stop()
+    board(service)
+    if not wire.wait('world', '000800 kind 65', 25):
+        raise RuntimeError(f'Pickup did not reach the road, phase {value("")}')
+    for _ in range(20):
+        if value('') == 6:
+            break
+        time.sleep(.35)
+    if value('') != 6 or value('Kit') or value('Route') != 4:
+        raise RuntimeError(f'External road provider did not own the cab {value("")}, {value("Kit")}')
+    call('player.AuxVarSetRef "*FCCompare" (player.AuxVarGetRef "_FCRoadPickup")')
+    pos = road.read('dispatched')
+    if road.on_vehicle('rCar.GetBaseObject == (GetFormFromMod "FCRoadCars.esp" "000801")') != '1':
+        raise RuntimeError('Dispatched the wrong pickup')
+    if abs(pos[0]) > 50 or abs(pos[1] - 755092) > 60:
+        raise RuntimeError('Pickup did not arrive in the bay')
+    controls = {i: private_keys.binding(i) for i in (0, 1, 5)}
+    time.sleep(1.)
+    if abs(road.read('waiting at bay')[2]) > 10:
+        raise RuntimeError('Parked pickup did not settle at the road')
+    with take('drivables-departure') if film else nullcontext():
+        walk_up_and_drive(road, before, controls, pos, film)
+
+
+def walk_up_and_drive(road, before, controls, pos, film):
+    # Only movement and activation from here. No direct DrvMount,
+    # Drive or SetPos calls can satisfy this test.
+    say('driver door', wire.state().get('x'), wire.state().get('facing'))
+    with private_keys.held(controls[0]):
+        for _ in range(10):
+            if float(road.on_vehicle('player.GetDistance rCar')) < 170.:
+                break
+    time.sleep(.3)
+    say('approach', road.on_vehicle('player.GetDistance rCar'), wire.state().get('facing'),
+        'target', road.on_vehicle('GetCrosshairRef == rCar'))
+    say('activate', controls[5], 'disabled', wire.script('IsControlDisabled 5'),
+        'access', road.on_vehicle('rCar.DrvGetVehicleUseFailure player'))
+    if road.on_vehicle('GetCrosshairRef == rCar') != '1':
+        raise RuntimeError('Player is not aiming at the pickup')
+    say('Activate control tap')
+    call('TapControl 5')
+    # On a new save, placed vehicles ask about tips before boarding.
+    # This is the provider's overlay, invisible to the vanilla menu API.
+    time.sleep(1.6)
+    private_keys.press(205, .13)
+    private_keys.press(28, .13)
+    time.sleep(1.8)
+    if not road.mounted() and road.on_vehicle('GetCrosshairRef == rCar') == '1':
+        say('Board after first-use prompt')
+        call('TapControl 5')
+        time.sleep(2.)
+    if not road.mounted() or value('') != 7:
+        say('mount refused', wire.state(), road.on_vehicle('rCar.DrvGetVehicleUseFailure player'))
+        raise RuntimeError('Could not board the waiting pickup with Activate')
+    road.read('entered from apron')
+    if not road.mounted() or wire.state()['any_menu'] != '0':
+        raise RuntimeError('Initial instructions still active')
+    # Wait for the provider's mounting animation to release the camera.
+    time.sleep(2.)
+    if wire.script('IsPC1stPerson') != '1':
+        road.enter_cab(set(), diagnostic=False)
+    if not road.read('in the cab')[6]:
+        raise RuntimeError('Need driver view')
+    time.sleep(1.5)
+    road.cab_eye()
+    if value('Seconds') != 0 or value('Started'):
+        raise RuntimeError('Clock ran while boarding the pickup')
+    fuel = float(road.on_vehicle('rCar.DrvGetFuel'))
+    started = time.monotonic()
+    with private_keys.held(controls[0]):
+        cells = road.observe(9.)
+        driving = road.read('departed')
+    with private_keys.held(controls[1]):
+        for _ in range(22):
+            if float(road.on_vehicle('rCar.DrvGetVehicleSpeed')) < .85:
+                break
+    road.observe(1.4)
+    stopped = road.read('stopped at side')
+    elapsed = time.monotonic() - started
+    counted = value('Seconds')
+    remaining = float(road.on_vehicle('rCar.DrvGetFuel'))
+    say('dispatch', len(cells), 'cells', counted, 'seconds', value('Region'), 'region',
+        'wall', round(elapsed, 2), 'fuel', fuel, remaining)
+    if abs(counted - elapsed) > 2. or not 0 < remaining < fuel or stopped[5] < 99.:
+        raise RuntimeError('Unexpected clock, fuel or vehicle damage')
+    if (not road.mounted() or len(cells) < 2 or pos[1] - driving[1] < 3500 or value('Kit')
+            or value('') != 7 or value('Seconds') < 5 or value('Region') != 1 or abs(stopped[4]) > 1.
+            or abs(stopped[0]) > 80 or before != inventory()):
+        raise RuntimeError('Incomplete pickup departure, braking or elapsed time')
+    private_keys.press(controls[5], .2)
+    time.sleep(1.)
+    if road.mounted():
+        say('Exit control tap')
+        call('TapControl 5')
+    for _ in range(15):
+        if not road.mounted():
+            break
+        time.sleep(.25)
+    time.sleep(.6)
+    road.read('stepped out')
+    if road.mounted() or value('') != 6 or value('Kit') or before != inventory():
+        raise RuntimeError('Driver, gear and pickup did not separate at the roadside')
+
+
+def resume_drive(profile):
+    """Reload an on-foot checkpoint inside this worker's disposable profile."""
+    root = private_keys.private_game().parent
+    folder = profile / 'saves'
+    name = 'SandyValleyShoulder'
+    pair = [folder / (name + suffix) for suffix in ('.fos', '.nvse')]
+    if (profile != root / 'organizer/profiles/new-vegas' or folder.resolve() != folder
+            or not folder.is_dir() or any(p.exists() for p in pair)):
+        raise RuntimeError('Need a fresh local save slot')
+    road = road_comparison
+    before = inventory()
+    here = road.read('before save')
+    if road.mounted() or value('') != 6 or not value('Started'):
+        raise RuntimeError('Driver has not stepped out after a journey')
+    fuel = float(road.on_vehicle('rCar.DrvGetFuel'))
+    seconds = value('Seconds')
+    call('player.AuxVarSetFlt "_FCShoulderProof" 1')
+    say('checkpoint', wire.order('console', 'save ' + name, 15))
+    time.sleep(4)
+    if not all(p.is_file() and p.resolve() == p and p.stat().st_size > 100 for p in pair):
+        raise RuntimeError('Missing game or extender save')
+    call('player.AuxVarSetFlt "_FCShoulderProof" 2')
+    if wire.script('player.AuxVarGetFlt "_FCShoulderProof"') != '2':
+        raise RuntimeError('Save boundary not armed')
+    say('reload', wire.order('console', 'load ' + name, 15))
+    time.sleep(7)
+    if (wire.script('player.AuxVarGetFlt "_FCShoulderProof"') != '1'
+            or '000800 kind 65' not in wire.state()['world'] or not wire.alive()):
+        raise RuntimeError('Checkpoint did not restore the road')
+    call('player.AuxVarSetRef "*FCCompare" (player.AuxVarGetRef "_FCRoadPickup")')
+    at = road.read('after load')
+    remaining = float(road.on_vehicle('rCar.DrvGetFuel'))
+    restored = value('Seconds')
+    same = road.on_vehicle('rCar == (GetFormFromMod "FCRoadCars.esp" "000840")')
+    say('shoulder', same, 'fuel', fuel, remaining, 'clock', seconds, restored, 'inventory', before, inventory())
+    if (same != '1' or value('') != 6 or value('Route') != 4 or value('Kit') or road.mounted()
+            or wire.script('player.AuxVarGetFlt "_FCRoadIssued"') != '1'
+            or road.on_vehicle('rCar.HasLoaded3D') != '1' or abs(fuel - remaining) > .01
+            or abs(here[5] - at[5]) > .01 or abs(at[4]) > .1 or abs(here[3] - at[3]) > 1.
+            or any(abs(a-b) > 5. for a, b in zip(here[:3], at[:3])) or inventory() != before
+            or restored < seconds or restored - seconds > 12.):
+        raise RuntimeError('Vehicle identity, location, trip or supplies changed on load')
+    # Read the clock in isolation. Other wire requests all take game ticks.
+    def sample():
+        start = time.monotonic()
+        stamp = value('Seconds')
+        end = time.monotonic()
+        return (start + end) / 2, stamp, end - start
+
+    start, first, left = sample()
+    time.sleep(2.)
+    stop, last, right = sample()
+    elapsed, cost = stop - start, last - first
+    say('road clock after reload', round(cost, 3), 'wall', round(elapsed, 3),
+        'read time', round(left + right, 3))
+    if not (.5 < cost < 3. and .80 * elapsed < cost < 1.2 * elapsed and left + right < .6):
+        raise RuntimeError('Stopped trip clock was lost or doubled on load')
+    say('restored parked pickup and trip clock')
+
+
 def change_view(expected):
     private_keys.press(46, .25)
     view = wire.script('player.AuxVarGetFlt "*FCHighwayView"')
@@ -337,6 +569,67 @@ def inspect_views(service, before):
         raise RuntimeError('Failed to leave with exterior view on')
     if wire.script('player.AuxVarGetFlt "*FCHighwayView"') != '0' or wire.script('IsPC1stPerson') != '1':
         raise RuntimeError('Camera stayed behind after exit')
+
+
+def compare_route(service):
+    """Original controller, same gates and dry runs as the independent comparison."""
+    from pov_capture import take
+    mode = service['number']
+    view = {1: 'road-hauler', 2: 'road-twin', 3: 'road-launch', 4: 'road-chase', 6: 'road-train'}[mode]
+    await_vehicle(service)
+    change_view(1)
+    steps = []
+
+    def sample(label):
+        fields = ('Y', 'Speed', 'Side', 'Heading')
+        args = ' '.join(f'(player.AuxVarGetFlt "_FCHighway{k}")' for k in fields)
+        reply = wire.script(f'sv_Construct "%.3f %.3f %.3f %.3f %.3f" {args} (player.GetPos Z)')
+        say(view, label, reply)
+        step = list(map(float, reply.split()))
+        if len(step) != 5:
+            raise RuntimeError(f'Lost route data {reply}')
+        steps.append(step)
+        return step
+
+    def apply(binding, seconds, label):
+        with hold(binding):
+            road_comparison.observe(seconds)
+            return sample(label)
+
+    time.sleep(2)
+    with take(view):
+        at = sample('parked')
+        road_comparison.observe(1)
+        apply(0, 3, 'throttle')
+        cruise = apply(0, 6, 'cruise')
+        if mode == 2:
+            apply(0, 4, 'climb')
+            apply(3, .86, 'bank')
+            apply(0, 4, 'level')
+        elif mode == 6:
+            apply(0, 4, 'more power')
+            apply(1, 5, 'brake')
+        else:
+            steer = apply(3, .32, 'coast and steer')
+            brake = apply(1, .7, 'brake')
+            apply(2, .43, 'left')
+            apply(0, 3, 'power')
+            apply(1, 4, 'brake again')
+        road_comparison.observe(.6)
+        sample('finish')
+    end = steps[-1]
+    if (value('') != 2 or value('Route') != mode or value('Speed') < 0
+            or at[0] - end[0] < 700 or wire.script('player.GetDead') != '0'
+            or wire.script('player.AuxVarGetFlt "*FCHighwayMissing"') != '0'):
+        raise RuntimeError('Lost vehicle or driver')
+    if mode == 2:
+        if end[4] - at[4] < 500:
+            raise RuntimeError('No scheduled climb')
+    elif mode == 6:
+        if end[1] >= cruise[1]:
+            raise RuntimeError('No rail braking')
+    elif abs(steer[2] - cruise[2]) < .2 or brake[1] >= cruise[1]:
+        raise RuntimeError('No steering or braking')
 
 
 def drive_by_hand(service, before):
@@ -523,6 +816,273 @@ def western_junction(service, gear):
     continue_to_land()
 
 
+def wheel_survey(service, gear):
+    """Sample the four displayed wheel nodes and the first collision under each.
+    Read every position in one game tick. Leave the car and its controls alone.
+    """
+    await_vehicle(service)
+    say('angles', *(wire.script(e) for e in ('ATan2 1 1', 'cos 180', 'sin 90')))
+    probe = '''ref rCab
+array_var aHub
+float fX
+float fY
+float fZ
+float fDown
+float fHeight
+string_var sAll
+begin function {}
+let rCab := BuildRef (GetModIndex "FCHighway.esp") (player.AuxVarGetFlt "_FCHighwayKit")
+if eval !(IsReference rCab) || !(rCab.HasLoaded3D)
+    SetFunctionValue "unloaded"
+    return
+endif
+let sAll := sv_Construct "%.3f %.3f %.3f %.3f %.3f %.3f %.3f" (rCab.GetPos X) (rCab.GetPos Y) (rCab.GetPos Z) (rCab.GetAngle X) (rCab.GetAngle Y) (rCab.GetAngle Z) (player.AuxVarGetFlt "_FCHighwaySpeed")
+'''
+    for node in ('FrontL', 'FrontR', 'RearL', 'RearR'):
+        origin_z = 'fZ - 16' if service['number'] == 5 and node == 'FrontL' else 'fZ + 180'
+        probe += f'''let aHub := rCab.GetNifBlockTranslation "{node}" 1 0
+let fX := aHub[0]
+let fY := aHub[1]
+let fZ := aHub[2]
+let fDown := GetP2PRayCastRange fX fY ({origin_z}) fX fY (fZ - 380) 6
+let fHeight := GetTerrainHeight fX fY
+let sAll := sAll + (sv_Construct " %.3f %.3f %.3f %.3f %.3f" fX fY fZ fDown fHeight)
+'''
+    probe += 'SetFunctionValue sAll\nend'
+
+    observations = []
+    radius = {4: 29.75, 5: 36.05}[service['number']]
+
+    def read():
+        response = wire.script(probe)
+        if response == 'unloaded':
+            raise RuntimeError('Wheel model missing during survey')
+        try:
+            fields = list(map(float, response.split()))
+        except ValueError as exc:
+            raise RuntimeError(f'Bad wheel probe {response}') from exc
+        if len(fields) != 27 or any(fields[i] <= 0 or fields[i] >= 560 for i in (10, 15, 20, 25)):
+            raise RuntimeError(f'Bad suspension or collision return {response}')
+        if not all(map(math.isfinite, fields)):
+            raise RuntimeError(f'Nonfinite collision return {response}')
+        hubs = fields[9::5]
+        pavement = [z + ray - 380 for z, ray in zip(hubs, fields[10::5], strict=True)]
+        clearance = radius / math.cos(math.radians(fields[3]))
+        gaps = [z - height - clearance for z, height in zip(hubs, pavement, strict=True)]
+
+        def rise(samples):
+            return (sum(samples[:2]) - sum(samples[2:])) / 2
+
+        observations.append((fields[3], rise(hubs), rise(pavement), max(map(abs, gaps))))
+        print('Highway tread', response, flush=True)
+        return fields[1]
+
+    read()
+    change_view(1)
+    change_view(2)
+    origin = json.loads((ROAD / 'road.json').read_text())['sections'][0]['west']
+    # Sample both sides of a crest and two bends before braking.
+    deadline = time.monotonic() + 150
+    with hold(0):
+        while time.monotonic() < deadline:
+            if read() < origin - 120 * 1024:
+                break
+        else:
+            raise RuntimeError('Suspension survey did not finish')
+    with hold(1):
+        while time.monotonic() < deadline and value('Speed'):
+            read()
+    read()
+    invalid = wire.script('player.AuxVarGetFlt "*FCHighwayRoadGap"')
+    grades = [a * b for angle, a, b, _ in observations if abs(angle) > 5]
+    worst = max(row[-1] for row in observations)
+    say('suspension out of range', invalid, 'positions', len(observations), 'steep', len(grades),
+        'reversed', sum(product <= 0 for product in grades), 'worst clearance', worst)
+    if invalid != '0' or not grades or min(grades) <= 0 or worst > 7:
+        raise RuntimeError('Tire more than 10 cm from its contact, invalid cast or reversed pitch')
+    if value('Speed') or inventory() != gear or wire.script('player.GetDead') != '0':
+        raise RuntimeError('Suspension survey lost the driver')
+    with hold(5):
+        time.sleep(.32)
+    if not wire.wait('cell', '000D00 kind 57', 14) or value(''):
+        raise RuntimeError('Could not disembark after survey')
+
+
+def salvage_run(profile, service, gear):
+    """Use the keyboard adapter, the in-game workbench and an isolated moving save."""
+    if RENDERER or service['number'] != 4:
+        raise RuntimeError('Expected the private flat pickup')
+    film = SCENARIO == 'repairview'
+    if not film:
+        await_vehicle(service)
+    controls = {n: private_keys.binding(n) for n in (0, 1, 2, 3, 5, 7)}
+
+    def use(key=5):
+        private_keys.press(controls[key], .28)
+
+    def part(fid, expression):
+        return float(wire.script(f'ref rPart\nbegin function {{}}\nlet rPart := BuildRef (GetModIndex "FCHighway.esp") {fid}\n'
+                                 f'SetFunctionValue ({expression})\nend'))
+
+    def sets(label, expected):
+        got = (value('Trail'), part(0x810, 'player.GetItemCount rPart'),
+               part(0x811, 'player.GetItemCount rPart'), part(0x821, 'rPart.GetDisabled'))
+        say(label, 'trail installed / road loose / trail loose / stripped', *got)
+        if got != expected or inventory() != gear or wire.script('player.GetDead') != '0':
+            raise RuntimeError(f'Wheel stock, health or starting gear changed at {label}: {got}')
+        if value('') in (2, 4):
+            flags = ''
+            for where in ('FrontL', 'FrontR', 'RearL', 'RearR'):
+                bits = ' '.join(f'(rCab.GetNifBlockFlag "{where}:{i}" 0)' for i in range(4))
+                flags += wire.script('ref rCab\nbegin function {}\nlet rCab := BuildRef (GetModIndex "FCHighway.esp") '
+                                     '(player.AuxVarGetFlt "_FCHighwayKit")\nSetFunctionValue (sv_Construct "'
+                                     + '%.0f' * 4 + '" ' + bits + ')\nend')
+            if flags != ('1100' if got[0] else '0011') * 4:
+                raise RuntimeError(f'Wrong wheel or rim visibility at {label}: {flags}')
+
+    def look_at(form, pitch, side=0):
+        if not film or value('') != 4:
+            raise RuntimeError('Expected an on-foot inspection shot')
+        say('camera turn only', form, pitch, side)
+        call(f'let rIt := BuildRef (GetModIndex "FCHighway.esp") {form}',
+             f'player.SetAngle Z ((player.GetAngle Z) + (player.GetHeadingAngle rIt) + {side})',
+             f'player.SetAngle X {pitch}', refs='ref rIt\n')
+        time.sleep(1.8)
+
+    def bench(text):
+        use()
+        answer = boxes.press(text)
+        if answer is not True:
+            raise RuntimeError(f'No {text} near pickup: {answer}')
+        say('service', text, 'mode', value(''))
+
+    def walk(x, y):
+        # Park faces the player west. No position, camera or speed writes.
+        start = time.monotonic()
+        for axis, target, negative, positive in (('y', y, 2, 3), ('x', x, 0, 1)):
+            for _ in range(6):
+                state = wire.state()
+                gap = float(state[axis]) - target
+                if abs(gap) < (65 if axis == 'y' else 35):
+                    break
+                key = negative if gap > 0 else positive
+                with private_keys.held(controls[key]):
+                    while time.monotonic() - start < 15:
+                        time.sleep(.05)
+                        now = wire.state()
+                        if now.get('loading') != '0' or now.get('any_menu') != '0' or now['world'] != state['world']:
+                            raise RuntimeError(f'Interrupted search {now}')
+                        left = float(now[axis]) - target
+                        if left * gap <= 0 or abs(left) < 22:
+                            break
+                    else:
+                        raise RuntimeError(f'Could not walk to parts at {x}, {y} from {state} now {now}')
+                time.sleep(.17)
+        state = wire.state()
+        say('walked', state['x'], state['y'], state['z'], 'target', x, y,
+            'near', wire.script('player.AuxVarGetFlt "*FCHighwayNear"'))
+        if max(abs(float(state['x']) - x), abs(float(state['y']) - y)) > 80:
+            raise RuntimeError('Walk failed to reach the work area')
+
+    def brake():
+        start = float(wire.state()['y'])
+        with private_keys.held(controls[1]):
+            end = time.monotonic() + 10
+            while time.monotonic() < end and value('Speed'):
+                time.sleep(.08)
+        time.sleep(.3)
+        if value('Speed') or value('') != 2:
+            raise RuntimeError('The truck did not stop')
+        distance = start - float(wire.state()['y'])
+        say('stopped', value('Y'), 'braking distance', round(distance * .0142875, 2), 'm')
+        return distance
+
+    stock, loose, fitted = (0, 0, 0, 0), (0, 0, 1, 1), (1, 1, 0, 1)
+    sets('start', stock)
+    x = part(0x821, 'rPart.GetPos X')
+    y = part(0x821, 'rPart.GetPos Y')
+    say('stack', x, y, 'ready binding', controls[7])
+    if not abs(y - value('Y')) < 80000 or abs(x) > 5000:
+        raise RuntimeError('Missing first service shoulder')
+    change_view(1)
+    with private_keys.held(controls[0]):
+        deadline = time.monotonic() + 80
+        while time.monotonic() < deadline:
+            time.sleep(.05)
+            if float(wire.state()['y']) - y < 3400:
+                break
+        else:
+            raise RuntimeError('Missed the first roadside stack')
+    stock_stop = brake()
+    if abs(value('Y') - y) > 1100 or wire.script('player.AuxVarGetFlt "*FCHighwayHint"') != '1':
+        raise RuntimeError('No timely indication of the first stop')
+    use(7)
+    state = wire.state()
+    say('parked', value(''), state['x'], state['y'], state['z'], wire.script('player.GetAngle Z'))
+    if value('') != 4 or wire.script('IsPC1stPerson') != '1':
+        raise RuntimeError('Could not get out of the pickup')
+    stopped = value('Seconds')
+    if not film:
+        bench('Fit trail wheels')
+        sets('no free set', stock)
+    walk(x + 100, y)
+    if film:
+        look_at(0x821, 29)
+    use()
+    sets('salvaged', loose)
+    if film:
+        call('player.SetAngle Z 270', 'player.SetAngle X 8')
+    else:
+        use()
+        sets('searched twice', loose)
+    walk(float(state['x']) + 16, float(state['y']))
+    if film:
+        look_at(int(value('Kit')), 24, 43)
+    bench('Fit trail wheels')
+    sets('installed', fitted)
+    if not film:
+        bench('Fit road wheels')
+        sets('removed', loose)
+        bench('Fit trail wheels')
+        sets('fitted again', fitted)
+    else:
+        time.sleep(2)
+    bench('Drive on')
+    if value('') != 2 or value('Seconds') - stopped < 4 or abs(value('Y') - float(state['y'])) > 55:
+        raise RuntimeError('Lost the parked truck position or trip clock')
+    if film:
+        change_view(1)
+        change_view(2)
+    with private_keys.held(controls[0]):
+        time.sleep(9)
+        if SCENARIO == 'salvage':
+            restore_moving_vehicle(profile, service, gear)
+            sets('after reload', fitted)
+        time.sleep(3)
+        if value('Speed') < service['speed'] * .96:
+            raise RuntimeError('Missing approach speed on trail tires')
+    trail_stop = brake()
+    if not 0 < trail_stop < stock_stop * .85:
+        raise RuntimeError('Trail wheels failed to reduce stopping distance')
+    sets('after streaming', fitted)
+    if film:
+        return
+    use()
+    if not wire.wait('cell', '000D00 kind 57', 14) or value(''):
+        raise RuntimeError('Missing driver on return to departure hall')
+    sets('returned', fitted)
+    if SCENARIO == 'salvage':
+        if at_stop() != gear:
+            raise RuntimeError('Departure hall changed the original gear')
+        board(service)
+        await_vehicle(service)
+        sets('boarded again', fitted)
+        use()
+        if not wire.wait('cell', '000D00 kind 57', 14) or value(''):
+            raise RuntimeError('Could not leave the same truck')
+    say('salvage passed', 'road', round(stock_stop * .0142875, 1), 'trail', round(trail_stop * .0142875, 1))
+
+
 def restore_moving_vehicle(profile, service, gear):
     """Cross a verified private .fos and co-save boundary with the throttle held."""
     from recall_wire import _slot
@@ -553,7 +1113,7 @@ begin function {{}}
 end''')
         y, seconds, hours, speed, kit, region, position = map(float, result.split())
         rail_origin = json.loads((ROAD / 'road.json').read_text())['sections'][0]['west']
-        berth = {1: 0, 3: 5, 6: 11}[service['number']]
+        berth = {1: 0, 3: 5, 4: 7, 6: 11}[service['number']]
         expected = 0x4000 + 16 * ((rail_origin - y) // 8192) + berth
         if kit != expected or abs(position - y) > 2:
             raise RuntimeError(f'Vehicle detached, expected {expected} with driver at {y}, observed {result}')

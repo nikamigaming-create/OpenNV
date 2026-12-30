@@ -24,7 +24,9 @@ def binding(control):
     return code
 
 
-def set_key(code):
+def set_key(code, *, mouse_up=0):
+    if type(mouse_up) is not int or abs(mouse_up) > 64:
+        raise ValueError('Invalid relative mouse movement')
     if not isinstance(code, int) or not 0 <= code < 255:
         raise ValueError('Invalid scan code')
     target = private_game() / 'FCTestKeys.txt'
@@ -34,7 +36,7 @@ def set_key(code):
     # Always create the temporary file anew. Replacing the target also
     # leaves any hard-linked source unchanged.
     with fresh.open('x', encoding='ascii') as file:
-        file.write(f'{code} 0')
+        file.write(f'{code} {mouse_up}')
     # The private adapter reads on every frame. A short Windows sharing
     # violation must neither leave the next key wedged nor drop a release.
     deadline = time.monotonic() + .35
@@ -52,8 +54,8 @@ def set_key(code):
 
 
 @contextmanager
-def held(code):
-    set_key(code)
+def held(code, *, mouse_up=0):
+    set_key(code, mouse_up=mouse_up)
     try:
         yield
     finally:
