@@ -1,0 +1,52 @@
+; The player leaves the land of the squad, iOn 1: the soldiers stay there and are nobody's companions, so that the game does not bring them
+; along. 0 takes them up again. Tick.txt does both by itself. Whoever sends the player away with a script calls this with 1 before that.
+int iOn
+int iSlot
+int iMove
+float fAside
+ref rWho
+ref rPost
+ref rHome
+ref rCall
+begin function { iOn }
+    if (player.AuxVarSize "_FCSquad") == 0
+        return
+    endif
+    player.AuxVarSetFlt "_FCSqRest" iOn
+    ; Somebody who was only going to leave, and is still here 20 seconds later, gets their squad back.
+    player.AuxVarSetFlt "*_FCSqHere" (0 - 20)
+    player.AuxVarErase "*_FCSqNext"
+    let rHome := CompileScript "FCSquad/Home.txt"
+    while iSlot < 5
+        let rWho := player.AuxVarGetRef "_FCSquad" iSlot
+        let iSlot += 1
+        if eval !(IsReference rWho)
+            continue
+        endif
+        if rWho.GetDead || rWho.GetDisabled
+            continue
+        endif
+        if iOn
+            rWho.AuxVarErase "_FCSqTarget"
+            rWho.AuxVarErase "_FCSqPackage"
+            rWho.RemoveScriptPackage
+            rWho.SetPlayerTeammate 0
+            ; The game may have been quicker, and brought them along.
+            if eval !(Call rHome rWho rWho)
+                let rPost := rWho.AuxVarGetRef "_FCSqPost"
+                if eval IsReference rPost
+                    rWho.MoveTo rPost
+                endif
+            endif
+        elseif (rWho.AuxVarGetFlt "_FCSqDown") == 0
+            rWho.SetPlayerTeammate 1
+            let iMove := rWho.AuxVarGetFlt "_FCSqMove"
+            if iMove == 1
+                let fAside := 90 * iSlot - 180
+                rWho.MoveTo player fAside -160 10
+            endif
+            let rCall := CompileScript "FCSquad/Apply.txt"
+            Call rCall rWho iSlot
+        endif
+    loop
+end

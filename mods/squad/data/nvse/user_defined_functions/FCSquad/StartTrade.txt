@@ -1,0 +1,26 @@
+; The player takes a soldier's body, or goes back to their own if iBack is 1. Trade.txt does it in four steps.
+; It gives faces to the two people's records, so every soldier needs a record of their own.
+ref rWho
+ref rCall
+ref rBase
+ref rCopy
+int iBack
+begin function { rWho, iBack }
+    if eval rWho.GetDead || (rWho.AuxVarGetFlt "_FCSqDown") || rWho.GetRestrained
+        return
+    endif
+    let rCall := CompileScript "FCSquad/Near.txt"
+    if eval !(Call rCall rWho player 4000) || (rWho.GetNifBlockScale "Bip01") <= 0
+        MessageEx "Too far away for that."
+        return
+    endif
+    if iBack == 0
+        let rBase := player.GetBaseObject
+        let rCopy := TempCloneForm rBase
+        player.AuxVarSetRef "*_FCSqFace" rCopy
+    endif
+    player.AuxVarSetRef "_FCSqTrading" rWho
+    player.AuxVarSetFlt "_FCSqBack" iBack
+    player.AuxVarSetFlt "_FCSqDelay" 0
+    player.AuxVarSetFlt "_FCSqStage" 1
+end

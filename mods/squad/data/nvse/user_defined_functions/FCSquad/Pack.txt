@@ -1,0 +1,66 @@
+; Remember equipped items, one entry per item. Skip every quest item and
+; leave both Pip-Boy parts in place even in a save where they lack that flag.
+ref rWho
+ref rThing
+ref rBoy
+ref rGlove
+ref rAmmo
+ref rList
+ref rRound
+ref rGun
+int iSlot
+int iCount
+int iCheck
+int iFound
+int iRound
+begin function { rWho }
+    let rBoy := GetFormFromMod "FalloutNV.esm" "015038"
+    let rGlove := GetFormFromMod "FalloutNV.esm" "025B83"
+    rWho.AuxVarErase "_FCSqKit"
+    rWho.AuxVarErase "_FCSqAmmo"
+    let rGun := rWho.GetEquippedObject 5
+    let rAmmo := rWho.GetCurrentAmmo
+    if eval (IsFormValid rGun) && !(IsFormValid rAmmo)
+        let rAmmo := GetWeaponAmmo rGun
+    endif
+    ; An unloaded gun can point to its list of accepted rounds instead.
+    if eval (IsFormValid rAmmo) && (GetType rAmmo) == 85
+        let rList := rAmmo
+        let rAmmo := 0
+        while iRound < (ListGetCount rList)
+            let rRound := ListGetNthForm rList iRound
+            if eval (IsFormValid rRound) && (GetType rRound) == 41 && !(IsQuestItem rRound) && (rWho.GetItemCount rRound) > 0
+                let rAmmo := rRound
+                break
+            endif
+            let iRound += 1
+        loop
+    endif
+    if eval (IsFormValid rGun) && (IsFormValid rAmmo) && (GetType rAmmo) == 41 && !(IsQuestItem rGun) && !(IsQuestItem rAmmo)
+        rWho.AuxVarSetRef "_FCSqAmmo" rAmmo
+    endif
+    while iSlot < 20
+        let rThing := rWho.GetEquippedObject iSlot
+        let iSlot += 1
+        if eval (IsFormValid rThing) && rThing != rBoy && rThing != rGlove
+            let iFound := IsQuestItem rThing
+            let iCheck := 0
+            while iCheck < iCount
+                if eval (rWho.AuxVarGetRef "_FCSqKit" iCheck) == rThing
+                    let iFound := 1
+                endif
+                let iCheck += 1
+            loop
+            if iFound == 0
+                rWho.AuxVarSetRef "_FCSqKit" rThing iCount
+                let iCount += 1
+            endif
+        endif
+    loop
+    let iSlot := 0
+    while iSlot < iCount
+        let rThing := rWho.AuxVarGetRef "_FCSqKit" iSlot
+        rWho.UnequipItem rThing 0 1
+        let iSlot += 1
+    loop
+end

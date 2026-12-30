@@ -1,0 +1,25 @@
+; GetDistance alone can compare coordinates from two different interiors.
+ref rWho
+ref rPost
+ref rWorld
+ref rOther
+float fRange
+begin function { rWho, rPost, fRange }
+    SetFunctionValue 0
+    if eval !(IsReference rWho) || !(IsReference rPost) || fRange < 0
+        return
+    endif
+    let rWorld := rWho.GetParentWorldspace
+    let rOther := rPost.GetParentWorldspace
+    if eval rWorld != rOther
+        return
+    endif
+    if eval !(IsFormValid rWorld)
+        let rWorld := rWho.GetParentCell
+        let rOther := rPost.GetParentCell
+        if eval rWorld != rOther || !(IsFormValid rWorld)
+            return
+        endif
+    endif
+    SetFunctionValue ((rWho.GetDistance rPost) <= fRange)
+end

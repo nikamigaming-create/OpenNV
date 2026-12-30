@@ -1,0 +1,67 @@
+; Runs with every picture, and does nothing while nobody has joined.
+int iLoaded
+int iPressed
+int iPage
+int iUsed
+float fTime
+ref rCall
+ref rMeant
+begin function {}
+    ; Whoever uses a companion gets the game's own wheel. It would lie over the orders, so it is closed before they open.
+    let iUsed := player.AuxVarGetFlt "*_FCSqUsed"
+    if iUsed
+        player.AuxVarSetFlt "*_FCSqUsed" (iUsed - 1)
+        if MenuMode 1075
+            CloseActiveMenu
+        endif
+        return
+    endif
+    if MenuMode
+        return
+    endif
+    let rMeant := player.AuxVarGetRef "*_FCSqMeant"
+    if eval IsReference rMeant
+        player.AuxVarErase "*_FCSqMeant"
+        rMeant.Activate player 1
+        return
+    endif
+    let iLoaded := GetGameLoaded
+    if (player.AuxVarSize "_FCSquad") == 0
+        return
+    endif
+    let fTime := (player.AuxVarGetFlt "*_FCSqClock") + GetSecondsPassed
+    if iLoaded || fTime >= 0.25
+        let rCall := CompileScript "FCSquad/Watch.txt"
+        Call rCall fTime
+    endif
+    if player.AuxVarGetFlt "_FCSqRest"
+        if fTime >= 0.25
+            let fTime := 0
+        endif
+        player.AuxVarSetFlt "*_FCSqClock" fTime
+        return
+    endif
+    if player.AuxVarGetFlt "_FCSqStage"
+        let rCall := CompileScript "FCSquad/Trade.txt"
+        Call rCall
+        return
+    endif
+    ; G on the keyboard, Back and the left shoulder on a controller. In the headset one uses a soldier.
+    let iPressed := (IsKeyPressed 34 5) || ((IsButtonPressed 32) && (IsButtonPressed 256))
+    let iPage := player.AuxVarGetFlt "*_FCSqNext"
+    if iPressed && (player.AuxVarGetFlt "*_FCSqPressed") == 0
+        let iPage := 1
+    endif
+    player.AuxVarSetFlt "*_FCSqPressed" iPressed
+    if iPage
+        player.AuxVarErase "*_FCSqNext"
+        let rCall := CompileScript "FCSquad/Page.txt"
+        Call rCall iPage
+    endif
+    if iLoaded || fTime >= 0.25
+        let rCall := CompileScript "FCSquad/Refresh.txt"
+        Call rCall iLoaded
+        let fTime := 0
+    endif
+    player.AuxVarSetFlt "*_FCSqClock" fTime
+end

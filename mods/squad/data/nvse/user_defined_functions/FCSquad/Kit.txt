@@ -1,0 +1,36 @@
+; Transfer first and equip only once both bodies have loaded. Identical
+; ammunition stays with its owner so the second transfer cannot take it all.
+ref rFrom
+ref rTo
+ref rThing
+ref rOther
+int iSlot
+int iCount
+int iEquip
+begin function { rFrom, rTo, iEquip }
+    let iCount := rFrom.AuxVarSize "_FCSqKit"
+    while iSlot < iCount
+        let rThing := rFrom.AuxVarGetRef "_FCSqKit" iSlot
+        if iEquip
+            if (rTo.GetItemCount rThing) > 0
+                rTo.EquipItem rThing 0 1
+            endif
+        elseif (rFrom.GetItemCount rThing) > 0
+            rFrom.RemoveItemTarget rThing rTo 1 1
+        endif
+        let iSlot += 1
+    loop
+    if iEquip
+        rFrom.AuxVarErase "_FCSqKit"
+        rFrom.AuxVarErase "_FCSqAmmo"
+    else
+        let rThing := rFrom.AuxVarGetRef "_FCSqAmmo"
+        let rOther := rTo.AuxVarGetRef "_FCSqAmmo"
+        if eval (IsFormValid rThing) && rThing != rOther
+            let iCount := rFrom.GetItemCount rThing
+            if iCount > 0
+                rFrom.RemoveItemTarget rThing rTo iCount 1
+            endif
+        endif
+    endif
+end

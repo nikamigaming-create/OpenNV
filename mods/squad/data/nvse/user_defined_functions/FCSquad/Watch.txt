@@ -1,0 +1,32 @@
+; Four times a second: has the player left the land of the squad, or come back to it?
+ref rMember
+ref rCall
+int iSlot
+int iHome
+float fTime
+float fHere
+begin function { fTime }
+    while iSlot < 5
+        let rMember := player.AuxVarGetRef "_FCSquad" iSlot
+        let iSlot += 1
+        if eval IsReference rMember
+            break
+        endif
+    loop
+    if eval !(IsReference rMember)
+        return
+    endif
+    let rCall := CompileScript "FCSquad/Home.txt"
+    let iHome := Call rCall player rMember
+    let fHere := iHome * ((player.AuxVarGetFlt "*_FCSqHere") + fTime)
+    player.AuxVarSetFlt "*_FCSqHere" fHere
+    let rCall := CompileScript "FCSquad/Rest.txt"
+    if player.AuxVarGetFlt "_FCSqRest"
+        ; Nobody is moved in the first moments after an arrival.
+        if fHere > 3
+            Call rCall 0
+        endif
+    elseif iHome == 0
+        Call rCall 1
+    endif
+end

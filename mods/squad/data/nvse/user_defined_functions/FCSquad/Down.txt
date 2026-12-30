@@ -1,0 +1,39 @@
+; Whoever has fallen. The game says so itself. It lets a companion get up alone when the fight is over, but everybody else who cannot die
+; stays on the ground, so nobody is a companion while they are down.
+; _FCSqDown: 0 stands, 1 lies, 2 somebody helps, 3 gets up. Gives 1 or more while the soldier can do nothing.
+ref rWho
+ref rCall
+int iSlot
+int iDown
+float fHealth
+int iHold
+begin function { rWho, iSlot }
+    let iDown := rWho.AuxVarGetFlt "_FCSqDown"
+    if iDown == 2
+        rWho.AuxVarSetFlt "_FCSqDown" 3
+        let fHealth := 60 - (rWho.GetAV Health)
+        rWho.RestoreAV Health fHealth
+        rWho.SetPlayerTeammate 1
+    elseif rWho.GetKnockedState
+        if iDown == 0
+            let iDown := 1
+            rWho.AuxVarSetFlt "_FCSqDown" 1
+            rWho.AuxVarErase "_FCSqTarget"
+            rWho.SetPlayerTeammate 0
+            rWho.SetCombatDisabled 1
+        endif
+    elseif iDown == 3
+        let iDown := 0
+        rWho.AuxVarErase "_FCSqDown"
+        let iHold := rWho.AuxVarGetFlt "_FCSqHold"
+        rWho.SetCombatDisabled iHold
+        let rCall := CompileScript "FCSquad/Apply.txt"
+        Call rCall rWho iSlot
+        MessageEx "%n is up again." rWho
+    elseif iDown == 1 && (rWho.GetAV Health) > 0
+        ; Too early on their feet.
+        let fHealth := (rWho.GetAV Health) + 1
+        rWho.DamageAV Health fHealth
+    endif
+    SetFunctionValue iDown
+end

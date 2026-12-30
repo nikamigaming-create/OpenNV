@@ -1,0 +1,51 @@
+; Somebody goes. Their place stays empty, so that the others keep theirs. Whoever wears the player's body cannot go.
+ref rWho
+ref rPost
+ref rBody
+ref rOther
+ref rCall
+int iSlot
+begin function { rWho }
+    SetFunctionValue 0
+    let rCall := CompileScript "FCSquad/Slot.txt"
+    let iSlot := Call rCall rWho
+    let rBody := player.AuxVarGetRef "_FCSqBody"
+    if eval iSlot == 0 || rWho == rBody || (player.AuxVarGetFlt "_FCSqStage")
+        return
+    endif
+    rWho.RemoveScriptPackage
+    rWho.SetCombatDisabled 0
+    rWho.SetPlayerTeammate 0
+    rWho.SetForceSneak 0
+    rWho.SetActorRefEssential 0
+    let rPost := rWho.AuxVarGetRef "_FCSqPost"
+    if eval IsReference rPost
+        rPost.Disable 0
+        rPost.MarkForDelete
+    endif
+    rWho.AuxVarErase "_FCSqOrders"
+    rWho.AuxVarErase "_FCSqPackage"
+    rWho.AuxVarErase "_FCSqPost"
+    rWho.AuxVarErase "_FCSqMove"
+    rWho.AuxVarErase "_FCSqLow"
+    rWho.AuxVarErase "_FCSqHold"
+    rWho.AuxVarErase "_FCSqTarget"
+    rWho.AuxVarErase "_FCSqDown"
+    rWho.AuxVarErase "_FCSqScene"
+    rWho.AuxVarErase "_FCSqLand"
+    player.AuxVarSetFlt "_FCSquad" 0 (iSlot - 1)
+    ; Nobody left: Tick.txt can rest again.
+    let iSlot := 0
+    while iSlot < 5
+        let rOther := player.AuxVarGetRef "_FCSquad" iSlot
+        if eval IsReference rOther
+            break
+        endif
+        let iSlot += 1
+    loop
+    if iSlot == 5
+        player.AuxVarErase "_FCSquad"
+        player.AuxVarErase "_FCSqRest"
+    endif
+    SetFunctionValue 1
+end

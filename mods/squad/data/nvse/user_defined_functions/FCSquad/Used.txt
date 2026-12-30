@@ -1,0 +1,32 @@
+; The player has used something. A soldier who is down gets help, a soldier who stands hears the orders.
+ref rThing
+ref rWho
+ref rCall
+ref rOther
+int iDown
+begin function { rThing, rWho }
+    if rWho != player || (player.AuxVarSize "_FCSquad") == 0
+        return
+    endif
+    let rCall := CompileScript "FCSquad/Slot.txt"
+    if eval !(Call rCall rThing)
+        return
+    endif
+    let iDown := rThing.AuxVarGetFlt "_FCSqDown"
+    if iDown == 1
+        rThing.AuxVarSetFlt "_FCSqDown" 2
+        player.AuxVarSetFlt "*_FCSqUsed" 10
+    elseif iDown == 0 && (rThing.IsInCombat) == 0
+        ; A soldier who stands in front of somebody else was not meant.
+        let rCall := CompileScript "FCSquad/Aim.txt"
+        let rOther := Call rCall 300 25
+        if eval (IsReference rOther) && (player.GetDistance rThing) < 150 && !(rOther.IsInCombat)
+            player.AuxVarSetRef "*_FCSqMeant" rOther
+            player.AuxVarSetFlt "*_FCSqUsed" 10
+            return
+        endif
+        player.AuxVarSetRef "*_FCSqWho" rThing
+        player.AuxVarSetFlt "*_FCSqNext" 2
+        player.AuxVarSetFlt "*_FCSqUsed" 10
+    endif
+end

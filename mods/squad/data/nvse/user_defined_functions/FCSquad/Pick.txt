@@ -1,0 +1,65 @@
+; A button of a page was pressed.
+int iButton
+int iPage
+int iOrder
+int iSent
+int iNames
+ref rWho
+ref rBody
+ref rTarget
+ref rCall
+begin function { iButton }
+    let iPage := player.AuxVarGetFlt "*_FCSqPage"
+    let rWho := player.AuxVarGetRef "*_FCSqWho"
+    let rBody := player.AuxVarGetRef "_FCSqBody"
+    if iPage == 1
+        let iNames := player.AuxVarSize "*_FCSqNames"
+        if iButton < iNames
+            let rWho := player.AuxVarGetRef "*_FCSqNames" iButton
+            player.AuxVarSetRef "*_FCSqWho" rWho
+            player.AuxVarSetFlt "*_FCSqNext" 2
+            return
+        endif
+        if eval iButton == iNames && (IsReference rBody)
+            let rCall := CompileScript "FCSquad/StartTrade.txt"
+            Call rCall rBody 1
+        endif
+    elseif iPage == 2
+        if iButton == 5
+            player.AuxVarSetFlt "*_FCSqNext" 3
+            return
+        elseif iButton == 6
+            player.AuxVarSetFlt "*_FCSqNext" 1
+            return
+        elseif iButton < 5
+            let iOrder := iButton + 1
+        elseif eval rWho == player || (IsReference rBody)
+            ; Never mind.
+        elseif iButton == 7
+            rWho.OpenTeammateContainer 1
+        elseif iButton == 8
+            let rCall := CompileScript "FCSquad/StartTrade.txt"
+            Call rCall rWho 0
+        endif
+    elseif iButton == 4
+        player.AuxVarSetFlt "*_FCSqNext" 2
+        return
+    else
+        let iOrder := iButton + 6
+    endif
+    player.AuxVarErase "*_FCSqLooked"
+    if iOrder == 0
+        return
+    endif
+    let rTarget := player
+    if iOrder == 3
+        let rTarget := player.AuxVarGetRef "_FCSqPoint"
+    elseif iOrder == 5
+        let rTarget := player.AuxVarGetRef "*_FCSqAim"
+    endif
+    let rCall := CompileScript "FCSquad/Order.txt"
+    let iSent := Call rCall rWho iOrder rTarget
+    if iSent == 0
+        MessageEx "Nobody can do that."
+    endif
+end

@@ -1,0 +1,59 @@
+; The engine needs several rendered frames after undressing, after item
+; transfers, and again after exchanging faces before clothing can be worn.
+ref rWho
+ref rCall
+int iStage
+int iBack
+int iOriginal
+float fDelay
+begin function {}
+    let iStage := player.AuxVarGetFlt "_FCSqStage"
+    let fDelay := (player.AuxVarGetFlt "_FCSqDelay") - GetSecondsPassed
+    if fDelay > 0
+        player.AuxVarSetFlt "_FCSqDelay" fDelay
+        return
+    endif
+    let rWho := player.AuxVarGetRef "_FCSqTrading"
+    let iBack := player.AuxVarGetFlt "_FCSqBack"
+    if iStage == 1
+        player.AuxVarSetFlt "_FCSqMyGhost" (player.GetIsGhost)
+        player.AuxVarSetFlt "_FCSqTheirGhost" (rWho.GetIsGhost)
+        rWho.SetRestrained 1
+        player.SetGhost 1
+        rWho.SetGhost 1
+        let rCall := CompileScript "FCSquad/Pack.txt"
+        Call rCall player
+        Call rCall rWho
+    elseif iStage == 2
+        let rCall := CompileScript "FCSquad/Kit.txt"
+        Call rCall player rWho 0
+        Call rCall rWho player 0
+    elseif iStage == 3
+        let rCall := CompileScript "FCSquad/Exchange.txt"
+        Call rCall rWho iBack
+    elseif iStage == 4
+        let rCall := CompileScript "FCSquad/Kit.txt"
+        Call rCall player rWho 1
+        Call rCall rWho player 1
+        let iOriginal := player.AuxVarGetFlt "_FCSqMyGhost"
+        player.SetGhost iOriginal
+        let iOriginal := player.AuxVarGetFlt "_FCSqTheirGhost"
+        rWho.SetGhost iOriginal
+        rWho.SetRestrained 0
+        if iBack
+            player.AuxVarErase "_FCSqBody"
+        else
+            player.AuxVarSetRef "_FCSqBody" rWho
+        endif
+        player.AuxVarErase "*_FCSqFace"
+        player.AuxVarErase "_FCSqTrading"
+        player.AuxVarErase "_FCSqBack"
+        player.AuxVarErase "_FCSqStage"
+        player.AuxVarErase "_FCSqDelay"
+        player.AuxVarErase "_FCSqMyGhost"
+        player.AuxVarErase "_FCSqTheirGhost"
+        return
+    endif
+    player.AuxVarSetFlt "_FCSqDelay" 0.15
+    player.AuxVarSetFlt "_FCSqStage" (iStage + 1)
+end

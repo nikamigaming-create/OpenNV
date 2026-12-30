@@ -1,0 +1,61 @@
+; The pages of the orders, in the game's own message box: keyboard, controller and headset all know it.
+; Page 1 asks who, page 2 what, page 3 how. Pick.txt gets the number of the button.
+ref rPick
+ref rWho
+ref rBody
+ref rCall
+int iPage
+int iSlot
+int iCount
+string_var sText
+begin function { iPage }
+    ; What one looks at is noted before the page covers it.
+    if iPage < 3 && (player.AuxVarGetFlt "*_FCSqLooked") == 0
+        let rCall := CompileScript "FCSquad/Look.txt"
+        Call rCall
+        player.AuxVarSetFlt "*_FCSqLooked" 1
+    endif
+    let rPick := CompileScript "FCSquad/Pick.txt"
+    let rBody := player.AuxVarGetRef "_FCSqBody"
+    let rWho := player.AuxVarGetRef "*_FCSqWho"
+    player.AuxVarSetFlt "*_FCSqPage" iPage
+    if iPage == 1
+        player.AuxVarErase "*_FCSqNames"
+        player.AuxVarSetRef "*_FCSqNames" player
+        let sText := "WHO?|Everyone"
+        while iSlot < 5
+            let rWho := player.AuxVarGetRef "_FCSquad" iSlot
+            let iSlot += 1
+            if eval IsReference rWho
+                if eval !(rWho.GetDead) && !(rWho.GetDisabled)
+                    let iCount += 1
+                    player.AuxVarSetRef "*_FCSqNames" rWho iCount
+                    if eval rBody == rWho
+                        let sText := sText + "|My own body"
+                    else
+                        let sText := sText + "|" + (GetName rWho)
+                    endif
+                endif
+            endif
+        loop
+        if eval IsReference rBody
+            let sText := sText + "|Go back to my own body"
+        endif
+        let sText := sText + "|Never mind"
+    elseif iPage == 2
+        if eval rWho == player
+            let sText := "EVERYONE"
+        else
+            let sText := GetName rWho
+        endif
+        let sText := sText + "|Follow me|Wait here|Go where I look|Guard this place|Attack that|Fire and stance|Somebody else"
+        if eval rWho != player && !(IsReference rBody)
+            let sText := sText + "|Their things|Take over"
+        endif
+        let sText := sText + "|Never mind"
+    else
+        let sText := "FIRE AND STANCE|Hold fire|Weapons free|Crouch|Stand|Back"
+    endif
+    MessageBoxExAlt rPick "%z" sText
+    sv_Destruct sText
+end

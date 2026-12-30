@@ -1,0 +1,16 @@
+; Whether the squad may be sent at rTarget: somebody who lives, and nobody of ours.
+ref rTarget
+ref rSlot
+begin function { rTarget }
+    SetFunctionValue 0
+    if eval !(IsReference rTarget) || rTarget == player
+        return
+    endif
+    if eval !(rTarget.IsActor) || rTarget.GetDead || rTarget.GetDisabled || rTarget.GetPlayerTeammate || rTarget.IsChild
+        return
+    endif
+    let rSlot := CompileScript "FCSquad/Slot.txt"
+    if eval !(Call rSlot rTarget)
+        SetFunctionValue 1
+    endif
+end

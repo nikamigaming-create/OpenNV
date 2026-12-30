@@ -1,0 +1,23 @@
+; Take a snapshot, not a moving target. A later order for another soldier
+; must never move this marker. Only our own invisible marker is moved.
+ref rWho
+ref rWhere
+ref rPost
+ref rBase
+begin function { rWho, rWhere }
+    SetFunctionValue 0
+    if eval !(IsReference rWhere)
+        return
+    endif
+    let rPost := rWho.AuxVarGetRef "_FCSqPost"
+    if eval !(IsReference rPost)
+        let rBase := GetFormFromMod "FalloutNV.esm" "00003B"
+        let rPost := rWhere.PlaceAtMe rBase 1 0
+        if eval !(IsReference rPost)
+            return
+        endif
+        rWho.AuxVarSetRef "_FCSqPost" rPost
+    endif
+    rPost.MoveTo rWhere
+    SetFunctionValue 1
+end

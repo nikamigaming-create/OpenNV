@@ -1,0 +1,46 @@
+; Notes what the player looks at: *_FCSqAim is the person or thing there, _FCSqPoint a mark on the ground.
+ref rAim
+ref rPoint
+ref rBase
+ref rCall
+float fTurn
+float fTilt
+float fX
+float fY
+float fZ
+float fToX
+float fToY
+float fToZ
+float fFar
+begin function {}
+    player.AuxVarErase "*_FCSqAim"
+    let rAim := GetCrosshairRefEx
+    if eval !(IsReference rAim)
+        let rCall := CompileScript "FCSquad/Aim.txt"
+        let rAim := Call rCall 4200 6
+    endif
+    if eval IsReference rAim
+        player.AuxVarSetRef "*_FCSqAim" rAim
+    endif
+    let fTurn := player.GetAngle Z
+    let fTilt := player.GetAngle X
+    let fToX := (Sin fTurn) * (Cos fTilt)
+    let fToY := (Cos fTurn) * (Cos fTilt)
+    let fToZ := 0 - (Sin fTilt)
+    let fX := player.GetPos X
+    let fY := player.GetPos Y
+    let fZ := (player.GetPos Z) + 118
+    ; At most 60 metres far, and to whatever is hit there. The game says how much of the way is left behind the place.
+    let fFar := 4200 - (GetP2PRayCastRange fX fY fZ (fX + 4200 * fToX) (fY + 4200 * fToY) (fZ + 4200 * fToZ) 6)
+    let rPoint := player.AuxVarGetRef "_FCSqPoint"
+    if eval !(IsReference rPoint)
+        let rBase := GetFormFromMod "FalloutNV.esm" "00003B"
+        let rPoint := player.PlaceAtMe rBase 1 0
+        player.AuxVarSetRef "_FCSqPoint" rPoint
+    endif
+    ; Place and offset in one call: the game carries out a MoveTo later than a SetPosEx.
+    let fX := fFar * fToX
+    let fY := fFar * fToY
+    let fZ := 118 + fFar * fToZ
+    rPoint.MoveTo player fX fY fZ
+end

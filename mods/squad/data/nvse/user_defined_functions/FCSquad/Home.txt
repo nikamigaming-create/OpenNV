@@ -1,0 +1,17 @@
+; Whether somebody is in the land in which rMember joined: rWho may be the player or a soldier. A land is everything that comes from one plugin.
+ref rWho
+ref rMember
+ref rLand
+ref rPlace
+begin function { rWho, rMember }
+    let rLand := rMember.AuxVarGetRef "_FCSqLand"
+    let rPlace := rWho.GetParentWorldspace
+    if eval !(IsFormValid rPlace)
+        let rPlace := rWho.GetParentCell
+    endif
+    if eval !(IsFormValid rPlace) || !(IsFormValid rLand)
+        SetFunctionValue 1
+        return
+    endif
+    SetFunctionValue ((GetSourceModIndex rPlace) == (GetSourceModIndex rLand))
+end
