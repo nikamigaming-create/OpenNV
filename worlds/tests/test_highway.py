@@ -1,5 +1,6 @@
 """Road generation contracts, independent of the private game and its saves."""
 from pathlib import Path
+from types import SimpleNamespace
 from tempfile import TemporaryDirectory
 import math
 import unittest
@@ -8,9 +9,36 @@ from worlds.crosscountry import highway as road
 from worlds.crosscountry import timetable
 from worlds.crosscountry import seaway
 from worlds.crosscountry import coastworks
+from worlds.crosscountry import roadfleet
+from worlds.crosscountry import rail
+from worlds.crosscountry import industry
 
 
 class Highway(unittest.TestCase):
+    def test_foundations_clear_both_routes_and_keep_the_rail_and_road_profile(self):
+        import numpy as np
+        seen = set()
+        for section in road.layout():
+            t = road.Surface(section.region)
+            road.join(t)
+            xs = t.x0 - 128 + np.arange(t.heights.shape[1]) * 128
+            for x in range(-road.WIDTH, road.WIDTH):
+                for y in range(-t.r.bound // road.CELL, t.r.bound // road.CELL):
+                    t.cell(x, y)
+            for site in t.industry:
+                seen.add(site.name)
+                rows = np.abs(t.axis - site.y) <= site.radius + 128
+                self.assertGreater(np.min(np.abs(t.main[rows] - site.x)), site.radius + 470)
+                self.assertGreater(np.min(np.abs(t.rail_x[rows] - site.x)), site.radius + 235)
+                self.assertLess(abs(site.x) + site.radius, road.WIDTH * road.CELL)
+                pad = np.hypot(xs[None, :] - site.x, t.axis[:, None] - site.y) <= site.radius + 182
+                self.assertTrue((t.heights[pad] * 8 == site.z).all(), (section.region.name, site))
+                body = industry.RECIPES[site.name]()
+                self.assertTrue(any(p.solid for p in body.blocks + body.columns))
+            for _, x, y, *_ in road.verge(t):
+                self.assertFalse(industry.reserved(t.industry, x, y, 480))
+        self.assertEqual(seen, set(industry.RECIPES))
+
     def test_schedule_matches_throttle_and_both_endpoints(self):
         spans = list(road.layout())
         info = dict(west=spans[0].west - 2048, east=spans[-1].east + 2048,
@@ -42,7 +70,8 @@ class Highway(unittest.TestCase):
         spans = list(road.layout())
         first, last = spans[0].west, spans[-1].east
         stock = list(road.rolling_stock(first, last))
-        self.assertEqual(len(stock), 5 * (first - last) // road.BAY)
+        vehicles = 5 + 2 * len(roadfleet.FLEET) + 2
+        self.assertEqual(len(stock), vehicles * (first - last) // road.BAY)
         for y in range(first - 1, last, -128):
             home = first - (first - y) // road.BAY * road.BAY - 2048
             self.assertLessEqual(abs(home // road.CELL - y // road.CELL), 1)
@@ -52,11 +81,18 @@ class Highway(unittest.TestCase):
         info = dict(west=spans[0].west - 2048, east=spans[-1].east + 2048,
                     coast=spans[-1].east,
                     sections=[dict(name=s.region.name, id=s.region.number, west=s.west) for s in spans])
-        road_service, plane, boat = timetable.services(info)
+        road_service, plane, boat, *road_routes = timetable.services(info)
+        mail = road_routes.pop()
+        self.assertEqual((mail.number, mail.vehicle, mail.mode), (rail.ROUTE, rail.NAME, 'RAIL'))
+        self.assertEqual(mail.stations, road_service.stations)
+        self.assertEqual([s.vehicle for s in road_routes], [v.name for v in roadfleet.FLEET])
+        for s in road_routes:
+            self.assertEqual(s.stations, road_service.stations)
+            self.assertAlmostEqual(s.seconds(s.origin), (s.origin - s.end) / s.speed + 1 / s.response)
         self.assertEqual(plane.stations, road_service.stations)
         self.assertEqual(boat.origin, info['coast'] - seaway.PIER)
         self.assertEqual(boat.end, info['coast'] - seaway.LENGTH + seaway.PIER)
-        for service in (plane, boat):
+        for service in (plane, boat, mail):
             for fps in (30, 60, 90):
                 speed, frame, y = 0, 0, service.origin
                 gain = 1 - math.exp(-service.response / fps)
@@ -71,6 +107,21 @@ class Highway(unittest.TestCase):
         with TemporaryDirectory() as d:
             folder = Path(d)
             road.controls(folder, info)
+            drive = (folder / road.SCRIPT / 'Drive.txt').read_text()
+            menu = (folder / road.SCRIPT / 'Departures.txt').read_text()
+            self.assertIn(mail.vehicle, menu)
+            self.assertIn('FCHighway/RailPath.txt', drive)
+            self.assertIn(f'let fBrake := {mail.brake}', drive)
+            self.assertIn(f'let fCruise := {mail.speed}', drive)
+            self.assertIn(f'let fResponse := {mail.response}', drive)
+            for v in roadfleet.FLEET:
+                self.assertIn(v.name, menu)
+                settings = drive.split('elseif iRoute == ' + str(v.route) + '\n', 1)[1].split('    else', 1)[0]
+                for variable, value in (('iOffset', v.slot), ('fCruise', v.speed),
+                                        ('fResponse', v.response), ('fFloor', v.floor)):
+                    self.assertIn(f'let {variable} := {value}', settings)
+            with self.assertRaises(ValueError):
+                timetable.departures([plane, road_service, boat])
             for script in (folder / road.SCRIPT).glob('*.txt'):
                 self.assertNotIn('@', script.read_text(encoding='cp1252'))
             for name in ('Pilot', 'Drive'):
@@ -180,6 +231,20 @@ class Highway(unittest.TestCase):
             self.assertEqual(centres(first, a), [])
             self.assertEqual(centres(second, b), [(0, 0)])
 
+    def test_distant_crowns_stay_over_their_own_roots(self):
+        from worlds.crosscountry import distance, tidewoods
+        for name, tree in tidewoods.TREES.items():
+            for yaw, scale in ((0, .72), (133, 1.38), (295, 1.)):
+                origin = 5700, -1300000, -127
+                terrain = SimpleNamespace(structures={1: tree}, footing=lambda x, y: origin[2])
+                sketch = distance.Drawing(terrain)
+                sketch.sketch(1, *origin, yaw, scale)
+                self.assertTrue(sketch.t)
+                for x, y, z in sketch.v:
+                    self.assertLessEqual(math.dist((x, y), origin[:2]), tree.radius * 70 * scale, name)
+                    self.assertLessEqual(z, origin[2] + (tree.high * 70 + 135) * scale, name)
+                self.assertGreater(max(z for _, _, z in sketch.v), origin[2] + .96 * tree.high * 70 * scale)
+
     def test_grade_windows_have_a_shared_sample(self):
         import numpy as np
         samples = np.array([(i * 2, 7) for i in range(258)])
@@ -195,15 +260,41 @@ class Highway(unittest.TestCase):
             self.assertIn('((7))', a)
             self.assertIn('((7))', b)
 
+    def test_track_joints_match_driving_line_at_near_and_far_distance(self):
+        import numpy as np
+        from worlds.crosscountry import distance
+        spans = list(road.layout())
+        horizon = rail.Horizon()
+        station = None
+        for s in spans:
+            ys, track = rail.survey(s.region)
+            points = np.stack((track[:, 0], ys + s.middle, track[:, 1]), axis=1)
+            if station is not None:
+                np.testing.assert_array_equal(station, points[0])
+            station = points[-1]
+            for i, span in enumerate(rail.spans(s.region)):
+                yaw, pitch = math.radians(span.yaw), math.radians(span.pitch)
+                direction = np.array([math.sin(yaw) * math.cos(pitch), math.cos(yaw) * math.cos(pitch),
+                                      -math.sin(pitch)])
+                middle = np.array([span.x, span.y + s.middle, span.z])
+                delta = direction * (rail.SPAN / 2) * span.scale
+                np.testing.assert_allclose([middle + delta, middle - delta], points[i:i+2], atol=.001)
+                drawing = distance.Drawing(SimpleNamespace(structures={1: horizon}))
+                drawing.sketch(*horizon.place(1, span, s.middle))
+                for end in (0, 1):
+                    self.assertTrue(any(abs(v[2] - points[i+end, 2]) < .001 for v in drawing.v))
+                self.assertLessEqual(abs(math.floor(span.x / road.CELL) - 1), 1)
+        self.assertEqual(len(horizon.rises) * rail.SPAN, spans[0].west - spans[-1].east)
+
     def test_cab_loop_has_no_player_transfer_or_gear_edit(self):
         code = (Path(road.__file__).with_name('highway') / 'Drive.txt').read_text().casefold()
         self.assertNotIn('player.moveto', code)
-        self.assertEqual([line.split('.')[0].strip() for line in code.splitlines() if '.movetocell' in line],
-                         ['rdeck', 'rcab', 'rwheel'])
+        self.assertNotIn('.movetocell', code)
         self.assertNotIn('additem', code)
         self.assertNotIn('removeitem', code)
         self.assertIn('player.setposex', code)
-        self.assertIn('rdeck.movetocell fchighway', code)
+        for part in ('rdeck', 'rcab', 'rwheel'):
+            self.assertIn(part + '.setposex', code)
 
 
 if __name__ == '__main__':

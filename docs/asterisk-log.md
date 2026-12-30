@@ -1,5 +1,12 @@
 # Local handoff
 
+## 30 December 2026 UTC - Driveable fleet and camera
+
+- The private flat profile now includes the same JohnnyGuitar camera controls as the hall. C cycles through chase, side, front and normal driving views. Exit from the outside view passed at rest in the scout, locomotive, plane and skiff. The first exterior scout had no visible driver.
+- Private keyboard runs with a supplied key, 117 caps and a weapon crossed 29 sampled cells in the car, 39 in the locomotive and 15 in the coach, switched views and braked to zero. The truck recording stopped on a keyboard-file sharing violation. Retry the input write without changing key order. Scripted setup, collision on, no god mode.
+- A moving Night Mail checkpoint restored a previous cell and resumed at speed with the clock and gear preserved. The signed Vault 13 connection reached the landing but crashed collecting parts. A recorded flight crashed over Great Rivers. A second made the walk and boarded, then tested steering against the berth limit. Keep failed trials separate from the earlier through runs.
+- 3,132 cells share their terrain edges. A placement comparison found 6,872 of 11,348 fixed references in distant scenery. The current vehicle bodies, through alignment and stationary exclusions still need an in-motion review. The existing TTW station jobs are independent. The combined suite passed 39 tests.
+
 ## 30 December 2026 UTC - Classic scripts and the offshore crossings
 
 - The second game's rebuilt plugin is 199,628,217 bytes. The local record audit found no unresolved names, missing pictures or missing map pieces. This does not test game script execution. Recheck the remaining unconverted expressions in the game.

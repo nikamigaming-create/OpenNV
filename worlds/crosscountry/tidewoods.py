@@ -78,20 +78,48 @@ class Tree:
         drawing.round(0, 0, r, r, root, h, ink.BARK, .35, (bend, 0), 5, False)
         w = self.span * 70
         if self.kind in ('palm', 'snag'):
-            for i in range(6):
+            for i in range(10 if self.kind == 'palm' else 6):
                 a = 2.4 * i
                 x, y = w * math.cos(a), w * math.sin(a)
                 if self.kind == 'palm':
-                    drawing.face([(bend, 0, h), (bend + .52 * x - y * .19, .52 * y + x * .19, h + 46),
-                                  (bend + x, y, h - 61), (bend + .52 * x + y * .19, .52 * y - x * .19, h + 46)], ink.PINE)
+                    # face takes world coordinates. Transform each blade as
+                    # well as the trunk, including yaw, scale and elevation.
+                    lift, drop = 10 + i * 7, 109 - i * 14
+                    blade = [drawing.point(bend, 0, h),
+                             drawing.point(bend + .52*x - .14*y, .52*y + .14*x, h + lift),
+                             drawing.point(bend + x, y, h - drop),
+                             drawing.point(bend + .52*x + .14*y, .52*y - .14*x, h + lift)]
+                    drawing.face(blade, ink.PINE)
+                    drawing.face(blade[::-1], ink.PINE)
                 else:
                     z = h * (.4 + i * .087)
                     drawing.round(0, 0, 7, 7, z, z + h * .17, ink.BARK, .21, (x, y), 3, False)
             return
-        top = self.kind == 'flat'
-        drawing.round(bend, 0, w * .82, w * .89, h * (.6 if top else .35), h * .93,
-                      ink.PINE, 1.26 if top else .54, count=6)
-        drawing.round(bend, 0, w * (.96 if top else .47), w * .62, h * .9, h + 85, ink.PINE, .25, count=5)
+        if self.kind == 'cone':
+            # Overlapping skirts with uneven branch tips break up the
+            # silhouette on the waterline, where the skyline reflects too.
+            for i, (at, width) in enumerate(((.33, .96), (.49, 1.), (.65, .78), (.81, .52))):
+                z = h * at
+                a = i * 1.1 + self.seed
+                lower, upper = [], []
+                for k in range(9):
+                    angle = a + k * math.tau / 9
+                    x, y = math.cos(angle), math.sin(angle)
+                    span = width*w*(.87 + .18*math.cos(4*angle))
+                    lower.append(drawing.point(bend*at + x*span, y*span, z + 47*math.sin(2*angle)))
+                    upper.append(drawing.point(bend*(at+.2) + x*span*.19, y*span*.19, z+h*.234))
+                drawing.profile(lower, upper, ink.PINE, ink.PINE, True)
+                drawing.face(lower[::-1], ink.PINE)
+            return
+        # Broad crowns split into several lobes to show breaks in the canopy.
+        for i in range(5):
+            a = self.seed + 2.4*i
+            x, y = math.cos(a)*.49*w, math.sin(a)*.49*w
+            spread = (.62 + .09*math.sin(i)) * w
+            z = h * ((.86 if self.kind == 'flat' else .66) + .039*i)
+            drawing.round(bend*.59, 0, r*.26, r*.26, h*.48, z, ink.BARK,
+                          .38, (bend*.41 + x, y), 3, False)
+            drawing.round(bend+x, y, spread, spread*.9, z-h*.12, z+h*.07, ink.PINE, .66, count=5)
 
 
 TREES = dict(EstuaryFir=Tree(33, 'cone', 18, .88, .3, 3.6),

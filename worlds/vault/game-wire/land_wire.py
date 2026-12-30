@@ -23,6 +23,7 @@ if __name__ != '__main__':
 
 LOCAL = next(parent / 'local' for parent in Path(__file__).resolve().parents if (parent / 'worlds/vault').is_dir())
 WORLDS = LOCAL / 'worlds/built'
+TACTICS = LOCAL / 'worlds' / ('tactics-stage' if os.environ.get('FC_TACTICS_STAGE') == '1' else 'built-tactics')
 
 
 def classic_folder(game, name):
@@ -34,7 +35,7 @@ def classic_folder(game, name):
 
 LANDS = {'vault13': (3, {'Southern California': classic_folder('fallout-1', 'Southern California')}, ('FCFallout1.esp',)),
          'arroyo': (4, {'New California': classic_folder('fallout-2', 'New California')}, ('FCFallout2.esp',)),
-         'midwest': (5, {'The Midwest': LOCAL / 'worlds/built-tactics/Data'}, ('FCTactics.esp',)),
+         'midwest': (5, {'The Midwest': TACTICS / 'Data'}, ('FCTactics.esp',)),
          'florida': (7, {'High Water': LOCAL / 'high-water/mod'}, ('HighWater.esp',))}
 TRIED = os.environ.get('FC_LAND', 'vault13').split()
 MODS = {name: folder for land in TRIED for name, folder in LANDS[land][1].items()}
@@ -93,9 +94,11 @@ def until(name, wanted, seconds):
 def use(expected):
     seen = wire.script('GetCrosshairRef')
     before = value('_FCLandBeat')
-    do('TapControl 5')
+    press_use()
     time.sleep(.4)
     say('use of', expected, 'sees', seen, 'beat', before, '->', value('_FCLandBeat'))
+    if not until('_FCLandBeat', int(float(before)) + 1, 2):
+        raise RuntimeError(f'The {expected} did not respond to the private Use key')
 
 
 def board():
@@ -131,15 +134,18 @@ def after_map():
 
 
 def vault13():
-    until('_FCLandBeat', 1, 5)
+    if not until('_FCLandBeat', 1, 5):
+        raise RuntimeError('The Vault door never came into view')
     time.sleep(1.2)
     look('vault13-night')
     use('door')
-    until('_FCLandBeat', 4, 8)
+    if not until('_FCLandBeat', 4, 8):
+        raise RuntimeError('The first knock never advanced to noon')
     time.sleep(.6)
     look('vault13-noon')
     use('door')
-    until('_FCLandBeat', 7, 8)
+    if not until('_FCLandBeat', 7, 8):
+        raise RuntimeError('The second knock never advanced to dusk')
     time.sleep(1.5)
     look('vault13-dusk')
     time.sleep(4.4)

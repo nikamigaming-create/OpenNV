@@ -1,4 +1,4 @@
-; Enter from the south apron of the stop. Board the Fleet 77 that is waiting on the highway.
+; Enter from the south apron of the stop. Only the owner's truck requires its key.
 ref rStop
 ref rStart
 ref rKey
@@ -23,7 +23,7 @@ begin function {iRoute}
     if abs (fX - 1950) > 340 || fY > (0 - 3300) || fY < (0 - 5300)
         return
     endif
-    if iRoute < 1 || iRoute > 3
+    if iRoute < 1 || iRoute > @ROUTES@
         return
     endif
     if iRoute == 1
@@ -36,6 +36,9 @@ begin function {iRoute}
     if iRoute == 3
         let rStart := GetFormFromMod "FCHighway.esp" "000807"
         let fY := (@PORT@)
+    elseif iRoute == @MAIL@
+        let rStart := GetFormFromMod "FCHighway.esp" "000808"
+        let fY := (@WEST@)
     else
         let rStart := GetFormFromMod "FCHighway.esp" "000805"
         let fY := (@WEST@)
@@ -47,7 +50,7 @@ begin function {iRoute}
     if eval !(IsFormValid rBegin)
         return
     endif
-    Call rBegin iRoute fY (150 * (iRoute == 1))
+    Call rBegin iRoute fY (150 * (iRoute != 2 && iRoute != 3 && iRoute != @MAIL@))
     player.MoveTo rStart
     SetFunctionValue 1
 end

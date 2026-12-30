@@ -181,20 +181,20 @@ begin function {fPush, fSteer}
     if iRoute == 2
         rBody.SetPosEx fX fY fZ
         rBody.SetAngleEx fPitch fRoll fTurn
-        rBody.SetNifBlockRotation "LeftProp" 0 fSpin 0 1
-        rBody.SetNifBlockRotation "RightProp" 0 (0 - fSpin) 0 1
-        rBody.SetNifBlockRotation "Yoke" 0 (fWheel * 60) 0 1
-        rBody.SetNifBlockRotation "Airspeed" 0 (fSpeed * 270 / @SKY@ - 135) 0 1
-        rBody.SetNifBlockRotation "Altimeter" 0 (fAir * 270 - 135) 0 1
-        rBody.SetNifBlockRotation "Bank" 0 (fRoll * 4) 0 1
-        rBody.SetNifBlockRotation "FuelL" 0 (270 * (fY - fEnd) / ((@WEST@) - fEnd) - 135) 0 1
-        rBody.SetNifBlockRotation "FuelR" 0 (270 * (fY - fEnd) / ((@WEST@) - fEnd) - 135) 0 1
+        rBody.SetNifBlockRotation "LeftProp" 0 fSpin 0 0
+        rBody.SetNifBlockRotation "RightProp" 0 (0 - fSpin) 0 0
+        rBody.SetNifBlockRotation "Yoke" 0 (fWheel * 60) 0 0
+        rBody.SetNifBlockRotation "Airspeed" 0 (fSpeed * 270 / @SKY@ - 135) 0 0
+        rBody.SetNifBlockRotation "Altimeter" 0 (fAir * 270 - 135) 0 0
+        rBody.SetNifBlockRotation "Bank" 0 (fRoll * 4) 0 0
+        rBody.SetNifBlockRotation "FuelL" 0 (270 * (fY - fEnd) / ((@WEST@) - fEnd) - 135) 0 0
+        rBody.SetNifBlockRotation "FuelR" 0 (270 * (fY - fEnd) / ((@WEST@) - fEnd) - 135) 0 0
     else
         rBody.SetPosEx (fX + 43.4 * (sin fTurn)) (fY + 43.4 * (cos fTurn)) fZ
         rBody.SetAngleEx fPitch fRoll fTurn
-        rBody.SetNifBlockRotation "Fan" 0 fSpin 0 1
-        rBody.SetNifBlockRotation "RudderL" 0 0 (fWheel * 33) 1
-        rBody.SetNifBlockRotation "RudderR" 0 0 (fWheel * 33) 1
+        rBody.SetNifBlockRotation "Fan" 0 fSpin 0 0
+        rBody.SetNifBlockRotation "RudderL" 0 0 (fWheel * 33) 0
+        rBody.SetNifBlockRotation "RudderR" 0 0 (fWheel * 33) 0
         ; Drop the crests and spray below the tide as the boat stops.
         ; The offsets are local to the hull and measured in game units.
         let fWash := fSpeed / @SKIFF@
@@ -202,8 +202,8 @@ begin function {fPush, fSteer}
         rBody.SetNifBlockTranslation "Foam" 0 0 (0 - 94 * fWash + 1.5 * (sin (3 * fSpin))) 1
         rBody.SetNifBlockTranslation "SprayPort" (0 - 79.1) 123.2 (0 - 8.4 - 70 * fWash) 1
         rBody.SetNifBlockTranslation "SprayStarboard" 79.1 123.2 (0 - 8.4 - 70 * fWash) 1
-        rBody.SetNifBlockRotation "SprayPort" (4 * fSpin) 0 0 1
-        rBody.SetNifBlockRotation "SprayStarboard" (5 * fSpin) 0 0 1
+        rBody.SetNifBlockRotation "SprayPort" (4 * fSpin) 0 0 0
+        rBody.SetNifBlockRotation "SprayStarboard" (5 * fSpin) 0 0 0
     endif
     player.SetPosEx fX fY fSeat
     if abs (fTurn - fPrev) > 0.001

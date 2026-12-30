@@ -73,7 +73,11 @@ begin function {}
         player.SetAngle Z 180
         player.SetAngle X 5
         player.AuxVarSetFlt "_FCHighway" 2
-        MessageEx "Movement for power, brake and steering. Use for time left, or to exit at rest."
+        if player.AuxVarGetFlt "_FCHighwayRoute" == @MAIL@
+            MessageEx "Forward for power, back to brake. C changes view. Use at rest to exit."
+        else
+            MessageEx "Movement for power, brake and steering. C changes view. Use at rest to exit."
+        endif
     endif
     let iUse := IsControlPressed 5
     let iPressed := iUse && (player.AuxVarGetFlt "*FCHighwayUse") == 0
@@ -103,7 +107,11 @@ begin function {}
         let iDriven := Call rCall 0
         player.AuxVarSetFlt "*FCHighwayLink" iDriven
         let rCall := CompileScript "FCHighway/LandingPick.txt"
-        if iDriven == 7
+        if iDriven == 1
+            let rCall := CompileScript "FCHighway/West.txt"
+            Call rCall
+            return
+        elseif iDriven == 7
             MessageBoxExAlt rCall "KEYS LANDING%rA load for Miami is waiting on the dock.|Continue to High Water|Return to the stop|Stay aboard"
             return
         elseif iDriven == 5
@@ -113,7 +121,7 @@ begin function {}
             MessageBoxExAlt rCall "CAPITAL TERMINAL%rThe Atlantic skiff runs south to the Keys.|Walk to Capital Pier|Return to the stop|Stay aboard|Continue to the Capital"
             return
         endif
-        if player.AuxVarGetFlt "_FCHighwayArrived" && player.AuxVarGetFlt "_FCHighwayRoute" < 3
+        if player.AuxVarGetFlt "_FCHighwayArrived" && player.AuxVarGetFlt "_FCHighwayRoute" != 3
             MessageBoxExAlt rCall "CAPITAL TERMINAL%rThe Atlantic skiff runs south to the Keys.|Walk to Capital Pier|Return to the stop|Stay aboard"
             return
         endif
@@ -132,15 +140,19 @@ begin function {}
     if (abs fSteer) < 0.15
         let fSteer := (IsControlPressed 3) - (IsControlPressed 2)
     endif
-    if player.AuxVarGetFlt "_FCHighwayRoute" == 1
-        let rCall := CompileScript "FCHighway/Drive.txt"
-    else
+    let iDriven := player.AuxVarGetFlt "_FCHighwayRoute"
+    if iDriven == 2 || iDriven == 3
         let rCall := CompileScript "FCHighway/Pilot.txt"
+    else
+        let rCall := CompileScript "FCHighway/Drive.txt"
     endif
     let iDriven := Call rCall fPush fSteer
     if iDriven == 0
         let rCall := CompileScript "FCHighway/Leave.txt"
         Call rCall 0
         MessageEx "Travel stopped. Check the route and vehicle."
+    else
+        let rCall := CompileScript "FCHighway/Outside.txt"
+        Call rCall 0
     endif
 end

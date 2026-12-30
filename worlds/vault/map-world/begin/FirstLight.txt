@@ -346,7 +346,7 @@ begin function {iAction}
         loop
         let rPiece := GetFormFromMod "OpenNV.esp" "000A22"
         if eval IsReference rPiece
-            rPiece.SetNifBlockRotation "Wheel" 0 0 0 1
+            rPiece.SetNifBlockRotation "Wheel" 0 0 0 0
         endif
     endif
     player.AuxVarErase "*FCRoadCount"

@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import coastworks, seaway, tidewoods, wash
+from . import coastworks, industry, rail, roadfleet, seaway, tidewoods, wash
 from .atlas import REGIONS
 from .courier_plane import courier
 from .records import P, group, rec, sub
@@ -24,7 +24,9 @@ FOLDER = 'FCHighway'
 WATER = 0x850
 MODEL = 0x860
 BOARD = 0x900
-NAMES = ('Kestrel', 'Skiff', 'GreenCan', 'RedNun', 'Pier', 'Light', 'Gangway', *coastworks.RECIPES, *tidewoods.TREES)
+NAMES = ('Kestrel', 'Skiff', 'GreenCan', 'RedNun', 'Pier', 'Light', 'Gangway',
+         *coastworks.RECIPES, *tidewoods.TREES, *(v.model for v in roadfleet.FLEET),
+         rail.MODEL, 'RailSpan', *industry.RECIPES)
 
 
 @lru_cache
@@ -123,7 +125,12 @@ def catalogue():
 
 def ids(own):
     numbers = {label: own + MODEL + n for n, label in enumerate(NAMES)}
-    numbers.update({entry[0]: own + BOARD + i for i, entry in enumerate(catalogue())})
+    if len(set(name.casefold() for name in NAMES)) != len(NAMES) or MODEL + len(NAMES) > BOARD:
+        raise ValueError('Duplicate highway model name or overlapping form range')
+    for i, (name, *_) in enumerate(catalogue()):
+        if name.casefold() in {key.casefold() for key in numbers}:
+            raise ValueError(f'Sign name in use by another model: {name}')
+        numbers[name] = own + BOARD + i
     return numbers
 
 
@@ -184,7 +191,11 @@ def build(folder, own):
         'Light': (light(kit), {}),
         'Gangway': (gangway(kit), {}),
         **{name: (make().build(kit), {}) for name, make in coastworks.RECIPES.items()},
+        **{name: (make().build(kit), {}) for name, make in industry.RECIPES.items()},
         **{name: (tree.build(kit), {}) for name, tree in tidewoods.TREES.items()},
+        **{v.model: roadfleet.build(kit, v) for v in roadfleet.FLEET},
+        rail.MODEL: rail.locomotive(kit),
+        'RailSpan': (rail.trestle(kit), {}),
     }.items():
         for b in [body] + [part for _, part in nodes.values()]:
             for key in b.pieces:
@@ -200,7 +211,8 @@ def build(folder, own):
             if np.linalg.norm(vertices[:, :2], axis=1).max() > tidewoods.TREES[name].radius * 70:
                 raise ValueError(f'{name} outgrew the reserved footprint')
         bounds = (*np.floor(vertices.min(0)).astype(int), *np.ceil(vertices.max(0)).astype(int))
-        solid = body.solid() if name in ('Pier', 'Gangway', *coastworks.RECIPES, *tidewoods.TREES) else None
+        solid = body.solid() if name in ('Pier', 'Gangway', 'RailSpan', *coastworks.RECIPES,
+                                         *industry.RECIPES, *tidewoods.TREES) else None
         data = kit.nif.static('FCHR' + name, parts, solid, nodes=movable)
         (meshes / f'{name}.nif').write_bytes(data)
         models += model(numbers[name], name, bounds)

@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-from . import coastworks, distance, horizon, route_shop, seaway, tidewoods
+from . import coastworks, distance, horizon, industry, rail, route_shop, seaway, tidewoods
 from .atlas import CELL, Surface
 from .highway import SELF, SPACING, WIDTH, WORLD, hardtop, join, layout, verge
 from .records import DATA, P
@@ -31,7 +31,11 @@ def field():
     rgb = np.zeros(shape + (3,), np.uint8)
     objects = route_shop.ids(SELF)
     structures = {objects[name]: make() for name, make in coastworks.RECIPES.items()}
+    structures.update({objects[name]: make() for name, make in industry.RECIPES.items()})
     structures.update({objects[name]: tree for name, tree in tidewoods.TREES.items()})
+    railway = rail.Horizon()
+    trestle = objects['RailSpan']
+    structures[trestle] = railway
     far = list(coast.waterfront(objects))
     far.extend(tidewoods.stands(coast, objects))
     written = np.zeros(shape[0], dtype=bool)
@@ -42,6 +46,8 @@ def field():
     for i, s in enumerate(spans):
         t = Surface(s.region)
         join(t)
+        far.extend(site.place(objects, s.middle) for site in t.industry)
+        far.extend(railway.place(trestle, p, s.middle) for p in rail.spans(s.region))
         south = (-s.region.bound - t.y0) // SPACING + 1
         left = (x0 - t.x0) // SPACING + 1
         rows = 2 * s.region.bound // SPACING + 1
@@ -54,8 +60,8 @@ def field():
         h[dest] = t.heights[source]
         rgb[dest] = horizon.albedo(t)[source]
         written[start:start + rows] = True
-        for objects in (hardtop(t, i == len(spans) - 1), verge(t)):
-            for base, x, y, z, turn, scale in objects:
+        for pieces in (hardtop(t, i == len(spans) - 1), verge(t)):
+            for base, x, y, z, turn, scale in pieces:
                 if base in distance.catalog():
                     far.append((base, x, y + s.middle, z, turn, scale))
     if not written[1:-1].all():

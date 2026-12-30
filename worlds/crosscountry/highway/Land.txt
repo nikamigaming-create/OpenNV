@@ -13,9 +13,11 @@ begin function {}
     let iRoute := player.AuxVarGetFlt "_FCHighwayRoute"
     let rAnchor := GetFormFromMod "FCHighway.esp" "000806"
     let rSkiff := BuildRef (GetModIndex "FCHighway.esp") @BERTH@
-    if eval iRoute > 2 || !(IsReference rAnchor) || !(IsReference rSkiff)
+    if eval iRoute == 3 || !(IsReference rAnchor) || !(IsReference rSkiff)
         return
     endif
+    let rCall := CompileScript "FCHighway/Outside.txt"
+    Call rCall 1
     let fX := player.GetPos X
     if iRoute == 1
         let rCall := CompileScript "FCHighway/Stow.txt"

@@ -4,6 +4,7 @@
 int iTake
 int iWhere
 int iRoute
+int iPhase
 ref rCard
 ref rMap
 ref rBase
@@ -24,11 +25,22 @@ begin function {iTake}
     if player.AuxVarGetFlt "_FCHighwayArrived"
         if iRoute == 3 && GetModIndex "HighWater.esp" < 255
             let iWhere := 7
-        elseif iRoute < 3 && GetModIndex "TaleOfTwoWastelands.esm" < 255
+        elseif iRoute != 3 && GetModIndex "TaleOfTwoWastelands.esm" < 255
             let iWhere := 2
         endif
-    elseif iRoute == 1 && player.AuxVarGetFlt "_FCHighwayRegion" == 6 && GetModIndex "FCTactics.esp" < 255
-        let iWhere := 5
+    elseif iRoute != 2 && iRoute != 3
+        if player.AuxVarGetFlt "_FCHighwayRegion" == 1
+            ; Sandy Valley serves the Mojave and both California plates.
+            ; Check the requested plate again after the menu has closed.
+            let iWhere := 1
+            if iTake == 3 && GetModIndex "FCFallout1.esp" < 255
+                let iWhere := 3
+            elseif iTake == 4 && GetModIndex "FCFallout2.esp" < 255
+                let iWhere := 4
+            endif
+        elseif player.AuxVarGetFlt "_FCHighwayRegion" == 6 && GetModIndex "FCTactics.esp" < 255
+            let iWhere := 5
+        endif
     endif
     if iWhere == 0 || (iTake && iTake != iWhere)
         return
@@ -43,8 +55,12 @@ begin function {iTake}
         Call rMap rBase
         ; A refused job may open a message. Keep the current vehicle,
         ; berth and trip clocks until the map really accepts the job.
-        if player.AuxVarGetFlt "_FCTripPhase" != 2 && player.AuxVarGetFlt "*FCRide" != (10 + iWhere)
-            return
+        let iPhase := player.AuxVarGetFlt "_FCTripPhase"
+        if player.AuxVarGetFlt "*FCRide" != (10 + iWhere)
+            ; The Mojave and Capital start at phase 1. LandMap starts at 2.
+            if (iPhase != 1 && iPhase != 2) || player.AuxVarGetFlt "_FCTripTo" != iWhere
+                return
+            endif
         endif
         Call rLeave 0
     endif

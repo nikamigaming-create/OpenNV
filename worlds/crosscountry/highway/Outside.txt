@@ -1,0 +1,100 @@
+; Flat vehicle views. The driver's collision, streaming centre and controls
+; stay in the cab. C cycles chase, side, front and the normal driving view.
+int iExit
+int iHeld
+int iView
+int iRoute
+ref rVehicle
+float fCentre
+float fDistance
+float fLift
+float fTilt
+float fTurn
+float fYaw
+float fX
+float fY
+float fZ
+begin function {iExit}
+    let iView := player.AuxVarGetFlt "*FCHighwayView"
+    if iExit
+        player.AuxVarErase "*FCHighwayCameraKey"
+        if iView == 0
+            return
+        endif
+        let iView := 0
+    else
+        let iHeld := IsKeyPressed 46 5
+        if iHeld && player.AuxVarGetFlt "*FCHighwayCameraKey" == 0
+            let iView += 1
+            if iView == 4
+                let iView := 0
+            endif
+        endif
+        if iHeld != player.AuxVarGetFlt "*FCHighwayCameraKey"
+            player.AuxVarSetFlt "*FCHighwayCameraKey" iHeld
+        endif
+    endif
+    if iView == 0
+        if player.AuxVarGetFlt "*FCHighwayView"
+            SetCameraTranslate 0 0 0 0
+            SetCameraRotate 0 0 0
+            player.AuxVarErase "*FCHighwayView"
+            if player.GetDead == 0
+                ToggleFirstPerson 1
+            endif
+        endif
+        return
+    endif
+    if iView != player.AuxVarGetFlt "*FCHighwayView"
+        player.AuxVarSetFlt "*FCHighwayView" iView
+        if IsPC1stPerson
+            ToggleFirstPerson 0
+        endif
+    endif
+    let iRoute := player.AuxVarGetFlt "_FCHighwayRoute"
+    let rVehicle := BuildRef (GetModIndex "FCHighway.esp") (player.AuxVarGetFlt "_FCHighwayKit")
+    if eval !(IsReference rVehicle) || !(rVehicle.HasLoaded3D)
+        SetCameraTranslate 0 0 0 0
+        SetCameraRotate 0 0 0
+        return
+    endif
+    let fTurn := player.AuxVarGetFlt "_FCHighwayHeading"
+    let fCentre := 55
+    let fLift := 54
+    let fDistance := 524
+    if iRoute == @MAIL@
+        let fCentre := 395
+        let fLift := 6
+        let fDistance := 1230
+    elseif iRoute == 5
+        let fCentre := 306
+        let fDistance := 950
+    elseif iRoute == 2
+        let fCentre := 180
+        let fDistance := 1350
+    elseif iRoute == 3
+        let fCentre := 28
+        let fDistance := 652
+    elseif iRoute == 1
+        let fCentre := 133
+        let fDistance := 827
+    endif
+    let fYaw := fTurn
+    let fTilt := 19
+    if iView == 2
+        let fYaw -= 61
+        let fTilt := 13
+    elseif iView == 3
+        let fYaw += 144
+        let fTilt := 11
+    else
+        let fYaw += 12
+        let fDistance *= 1.14
+    endif
+    let fYaw -= 360 * (Floor (fYaw / 360))
+    let fX := (player.GetPos X) - fCentre * (sin fTurn) - fDistance * (sin fYaw)
+    let fY := (player.GetPos Y) - fCentre * (cos fTurn) - fDistance * (cos fYaw)
+    let fZ := (player.GetPos Z) + fLift + fDistance * (tan fTilt)
+    SetCameraTranslate 1 fX fY fZ
+    SetCameraRotate 1 -2 0 rVehicle
+end

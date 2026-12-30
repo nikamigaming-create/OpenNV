@@ -1,0 +1,23 @@
+; Button numbers 0, 1 and 2 match the other junctions. The two optional
+; seats are assigned at the same time as their labels.
+ref rPick
+string_var sBoard
+begin function {}
+    player.AuxVarErase "*FCHighwayWestern"
+    let sBoard := "SANDY VALLEY  /  Westbound connections|Continue to the Mojave|Return to the stop|Stay aboard"
+    if GetModIndex "FCFallout1.esp" < 255
+        let sBoard := sBoard + "|Continue to Vault 13"
+        player.AuxVarSetFlt "*FCHighwayWestern" 3 0
+    endif
+    if GetModIndex "FCFallout2.esp" < 255
+        let sBoard := sBoard + "|Continue to Arroyo"
+        if GetModIndex "FCFallout1.esp" < 255
+            player.AuxVarSetFlt "*FCHighwayWestern" 4 1
+        else
+            player.AuxVarSetFlt "*FCHighwayWestern" 4 0
+        endif
+    endif
+    let rPick := CompileScript "FCHighway/LandingPick.txt"
+    MessageBoxExAlt rPick "%z" sBoard
+    sv_Destruct sBoard
+end

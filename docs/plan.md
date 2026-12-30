@@ -19,10 +19,10 @@ What each game still needs for step 1:
 | Game | Flat in New Vegas today |
 | --- | --- |
 | New Vegas, Fallout 3 | Both arrival functions and the two-region selector compile in plain New Vegas. Verify the radio switch and childhood sequence in TTW, then check for changes to the original quests |
-| Fallout, Fallout 2 | Load as lands. Not proven playable |
+| Fallout, Fallout 2 | In the first game a mortal driver returned the water chip and the Pip-Boy marked it complete. The check used 31 assisted steps, including transport, armor, skills, money and scripted doors. Play the routes unaided. Fallout 2 built with compacted timers and six dry offshore links. Check the scripts in the game and play the Vortis conversation. |
 | Tactics | In Brahmin Wood the walk across the gorge and back worked. The leader still took no damage. In Freeport the player talked with three people, rescued Charon and saw the squad defeat its target, then died on the walk out. Test the escape and Rock Falls |
 | Florida | A mortal driver woke in Miami, took all three parts by key, repaired 77 and got home without losing the truck. The trial positioned the boat at the raft, shortened the road and skipped story beats. Play those sections and check the squad on the whole route |
-| The Long Haul | Earlier tests saw the license and separate story openings. A complete trip, save, reload and second visit remain open |
+| The Long Haul | The current travel prototype runs inside New Vegas. A 21.59 km road, rail and flight corridor feeds an 8.66 km skiff channel by a pier walk. The Night Mail reloaded in motion and retained speed and cargo. The skiff connected to High Water in a signed TTW test. The first exterior car view lost the driver. Reconcile the near and distant scenery, use the owned vehicles, and add playable junctions, dead ends, ambushes and recovery. The existing TTW stations and their power and travel quests remain separate. Check all of this in motion before claiming support. |
 
 One rule holds for every game: our tool reads the player's own copy and builds on the player's PC. We share the tool and
 what we made ourselves, free of charge, and nothing taken from a game or built out of one.
@@ -841,6 +841,9 @@ Distances measure the travel axis. Steering adds lateral travel.
 | Service | Route | Axis | At full power | At 30x | Private flat evidence |
 | --- | --- | ---: | ---: | ---: | --- |
 | Fleet 77 | Sandy Valley to Capital Terminal | 21.59 km | 13m 39s | 6h 50m | Reached the end in 819.8s. The full return after the clock fix is open. |
+| Jackrabbit | Sandy Valley to Capital Terminal | 21.59 km | 9m 28s | 4h 44m | Crossed the Colorado line in 65.35s. Full trip pending. |
+| Pioneer coach | Sandy Valley to Capital Terminal | 21.59 km | 17m 40s | 8h 50m | Timetable estimate. Play check pending. |
+| Night Mail | Sandy Valley to Capital Terminal | 21.59 km | 7m 14s | 3h 37m | All eight regions in 433.8s. Observed 332 distinct cells and a return with gear. |
 | Kestrel | Sandy Valley to Capital Terminal | 21.59 km | 4m 10s | 2h 05m | Landed in 249.8s, all eight regions and the same gear. |
 | On foot | Capital Terminal to Capital Pier | 0.14 km | 30s observed | — | Reached the berth by walking the physical ramp and boarded. |
 | Atlantic skiff | Capital Pier to Keys Landing | 8.66 km | 8m 16s | 4h 08m | Reached the Keys in 496.2s, all eight regions. A signed TTW driver continued to High Water and got home. |

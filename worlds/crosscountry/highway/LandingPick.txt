@@ -6,13 +6,18 @@ begin function {iButton}
     if player.AuxVarGetFlt "_FCHighway" != 2 || player.AuxVarGetFlt "_FCHighwaySpeed" >= 5
         return
     endif
-    if iLink == 2 && iButton == 3
+    if iLink == 1 && iButton == 0
+        player.AuxVarSetFlt "*FCHighwayLanding" 11
+    elseif iLink == 1 && iButton >= 3 && iButton < (3 + (player.AuxVarSize "*FCHighwayWestern"))
+        player.AuxVarSetFlt "*FCHighwayLanding" (10 + (player.AuxVarGetFlt "*FCHighwayWestern" (iButton - 3)))
+    elseif iLink == 2 && iButton == 3
         player.AuxVarSetFlt "*FCHighwayLanding" 12
     elseif (iLink == 5 || iLink == 7) && iButton == 0
         player.AuxVarSetFlt "*FCHighwayLanding" (10 + iLink)
-    elseif iButton == 0 && player.AuxVarGetFlt "_FCHighwayArrived" && player.AuxVarGetFlt "_FCHighwayRoute" < 3
+    elseif iButton == 0 && player.AuxVarGetFlt "_FCHighwayArrived" && player.AuxVarGetFlt "_FCHighwayRoute" != 3
         player.AuxVarSetFlt "*FCHighwayLanding" 2
     elseif iButton == 1
         player.AuxVarSetFlt "*FCHighwayLanding" 1
     endif
+    player.AuxVarErase "*FCHighwayWestern"
 end

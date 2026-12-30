@@ -7,6 +7,8 @@ from dataclasses import asdict, dataclass
 import json
 import math
 
+from . import rail, roadfleet
+
 METRES = .0142875
 
 
@@ -70,6 +72,17 @@ def services(info):
         from .seaway import stations as charts
         points = charts(info['coast'])
         yield Service(3, 'SEA', 'Atlantic skiff', 1230, .7, points[0][1], points[-1][1], points, 320)
+        for v in roadfleet.FLEET:
+            yield Service(v.route, 'LAND', v.name, v.speed, v.response, info['west'], info['east'], tuple(stations))
+        yield Service(rail.ROUTE, 'RAIL', rail.NAME, rail.SPEED, rail.RESPONSE,
+                      info['west'], info['east'], tuple(stations), rail.BRAKE)
+
+
+def departures(routes):
+    """Buttons are zero-based, route numbers in saved journeys start at one."""
+    if [r.number for r in routes] != list(range(1, len(routes) + 1)):
+        raise ValueError('Nonconsecutive route numbers on departure board')
+    return '|'.join(f'{r.mode.title()}   /   {r.vehicle}' for r in routes)
 
 
 def display(seconds):

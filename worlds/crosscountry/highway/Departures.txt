@@ -2,5 +2,5 @@ ref rPick
 begin function {}
     let rPick := CompileScript "FCHighway/Pick.txt"
     player.AuxVarSetFlt "*FCHighwayCard" 99
-    MessageBoxExAlt rPick "THE LONG HAUL    /    Departures%rSelect a run for directions and times.|Land   /   Fleet 77|Air   /   Kestrel|Sea   /   Atlantic skiff|Stay at the stop"
+    MessageBoxExAlt rPick "THE LONG HAUL    /    Departures%rSelect a run for directions and times.|@DEPARTURES@|Stay at the stop"
 end

@@ -35,7 +35,20 @@ def set_key(code):
     # leaves any hard-linked source unchanged.
     with fresh.open('x', encoding='ascii') as file:
         file.write(f'{code} 0')
-    fresh.replace(target)
+    # The private adapter reads on every frame. A short Windows sharing
+    # violation must neither leave the next key wedged nor drop a release.
+    deadline = time.monotonic() + .35
+    try:
+        while True:
+            try:
+                fresh.replace(target)
+                break
+            except PermissionError as exc:
+                if getattr(exc, 'winerror', None) not in (5, 32) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(.004)
+    finally:
+        fresh.unlink(missing_ok=True)
 
 
 @contextmanager

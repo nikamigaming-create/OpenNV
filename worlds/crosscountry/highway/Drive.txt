@@ -1,4 +1,4 @@
-; The player and truck advance through real exterior cells. The wheel changes
+; The driver and vehicle advance through real exterior cells. The wheel changes
 ; the line within the carriageway. The hardtop supplies the bends and grade.
 float fPush
 float fSteer
@@ -17,6 +17,17 @@ float fBefore
 float fRise
 float fAhead
 float fSlope
+float fCruise
+float fResponse
+float fRadius
+float fFloor
+float fSpin
+float fBrake
+float fLimit
+float fLook
+int iRoute
+int iOffset
+int iTruck
 int iArea
 ref rCab
 ref rWheel
@@ -33,7 +44,32 @@ begin function {fPush, fSteer}
     if player.AuxVarGetFlt "_FCHighway" != 2
         return
     endif
-    let rPath := CompileScript "FCHighway/Path.txt"
+    let iRoute := player.AuxVarGetFlt "_FCHighwayRoute"
+    let fBrake := 1150
+    let fLook := 128
+    if iRoute == 1
+        let iTruck := 1
+        let fFloor := 45
+        let fCruise := @CRUISE@ + 1250 * (IsControlPressed 8)
+        let fResponse := @RESPONSE@
+@STOCK@
+    elseif iRoute == @MAIL@
+        let iOffset := @LOCOMOTIVE@
+        let fFloor := @CAB@
+        let fCruise := @TRAIN@
+        let fResponse := @NOTCH@
+        let fBrake := @BRAKE@
+        let fRadius := 35.84
+        let fSteer := 0
+        let fLook := 1024
+    else
+        return
+    endif
+    if iRoute == @MAIL@
+        let rPath := CompileScript "FCHighway/RailPath.txt"
+    else
+        let rPath := CompileScript "FCHighway/Path.txt"
+    endif
     let rRegion := CompileScript "FCHighway/Region.txt"
     if eval !(IsFormValid rPath) || !(IsFormValid rRegion)
         return
@@ -50,13 +86,19 @@ begin function {fPush, fSteer}
         return
     endif
     if fPush < 0
-        let fSpeed += fPush * 1150 * fStep
+        let fSpeed += fPush * fBrake * fStep
     else
-        let fAim := fPush * (@CRUISE@ + 1250 * (IsControlPressed 8))
-        let fSpeed += (fAim - fSpeed) * (1 - 2.7182818 ^ ((0 - @RESPONSE@) * fStep))
+        let fAim := fPush * fCruise
+        let fSpeed += (fAim - fSpeed) * (1 - 2.7182818 ^ ((0 - fResponse) * fStep))
     endif
     if fSpeed < 1 && fPush <= 0
         let fSpeed := 0
+    endif
+    if iRoute == @MAIL@
+        let fLimit := (2 * fBrake * (fY - (@EAST@))) ^ 0.5
+        if fSpeed > fLimit
+            let fSpeed := fLimit
+        endif
     endif
     let fWheel := player.AuxVarGetFlt "_FCHighwayWheel"
     let fWheel += (fSteer - fWheel) * (1 - 2.718 ^ ((0 - 3.5) * fStep))
@@ -76,19 +118,21 @@ begin function {fPush, fSteer}
     endif
     let fX := Call rPath fY 0
     let fZ := Call rPath fY 1
-    let fA := Call rPath (fY - 128) 0
-    let fB := Call rPath (fY + 128) 0
-    let fRise := Call rPath (fY - 128) 1
-    let fAhead := Call rPath (fY + 128) 1
-    let fTurn := 180 + 57.29578 * (ATan2 (fB - fA) 256)
-    let fSlope := 57.29578 * (ATan2 (fAhead - fRise) 256)
+    let fA := Call rPath (fY - fLook) 0
+    let fB := Call rPath (fY + fLook) 0
+    let fRise := Call rPath (fY - fLook) 1
+    let fAhead := Call rPath (fY + fLook) 1
+    let fTurn := 180 + 57.29578 * (ATan2 (fB - fA) (2 * fLook))
+    let fSlope := 57.29578 * (ATan2 (fAhead - fRise) (2 * fLook))
     let fX += fSide * (cos fTurn)
     let fBefore := player.AuxVarGetFlt "_FCHighwayHeading"
-    let iBayId := @BASE@ + @STRIDE@ * (Floor ((@ORIGIN@ - fY) / @BAY@))
+    let iBayId := @BASE@ + iOffset + @STRIDE@ * (Floor ((@ORIGIN@ - fY) / @BAY@))
     let iPkg := GetModIndex "FCHighway.esp"
     let rCab := BuildRef iPkg iBayId
-    let rWheel := BuildRef iPkg (iBayId + 1)
-    let rDeck := BuildRef iPkg (iBayId + 2)
+    ; The scout and coach have a wheel node in the body. Fleet 77 uses
+    ; a second reference for its original steering column.
+    let rWheel := BuildRef iPkg (iBayId + iTruck)
+    let rDeck := BuildRef iPkg (iBayId + 1 + iTruck)
     if eval !(IsReference rCab) || !(IsReference rWheel) || !(IsReference rDeck)
         return
     endif
@@ -109,14 +153,32 @@ begin function {fPush, fSteer}
             player.AuxVarSetFlt "*FCHighwayMissing" ((player.AuxVarGetFlt "*FCHighwayMissing" 3) + 1) 3
         endif
     endif
-    rDeck.MoveToCell FCHighway fX fY (fZ + 44)
+    rDeck.SetPosEx fX fY (fZ + fFloor - 1)
     rDeck.SetAngle Z fTurn
-    rCab.MoveToCell FCHighway fX fY (fZ + 161.4)
+    rCab.SetPosEx fX fY (fZ + 161.4 * iTruck)
     rCab.SetAngleEx fSlope 0 fTurn
-    rWheel.MoveToCell FCHighway (fX + 35 * (sin fTurn)) (fY + 35 * (cos fTurn)) (fZ + 126.4 - 35 * (sin fSlope))
-    rWheel.SetAngleEx (fSlope - 62) 0 fTurn
-    rWheel.SetNifBlockRotation "Wheel" 0 0 (0 - fWheel * 85) 1
-    player.SetPosEx fX fY (fZ + 45)
+    if iTruck
+        rWheel.SetPosEx (fX + 35 * (sin fTurn)) (fY + 35 * (cos fTurn)) (fZ + 126.4 - 35 * (sin fSlope))
+        rWheel.SetAngleEx (fSlope - 62) 0 fTurn
+        rWheel.SetNifBlockRotation "Wheel" 0 0 (0 - fWheel * 85) 0
+    else
+        let fSpin := (player.AuxVarGetFlt "_FCHighwayAxle") + fSpeed * fStep * 57.29578 / fRadius
+        let fSpin -= 360 * (Floor (fSpin / 360))
+        player.AuxVarSetFlt "_FCHighwayAxle" fSpin
+        if iRoute == @MAIL@
+            rCab.SetNifBlockRotation "Notch" (fPush * 35) 0 0 0
+@AXLES@
+        else
+            rCab.SetNifBlockRotation "FrontL" (0 - fSpin) 0 (0 - 15 * fWheel) 0
+            rCab.SetNifBlockRotation "FrontR" (0 - fSpin) 0 (0 - 15 * fWheel) 0
+            rCab.SetNifBlockRotation "RearL" (0 - fSpin) 0 0 0
+            rCab.SetNifBlockRotation "RearR" (0 - fSpin) 0 0 0
+            rCab.SetNifBlockRotation "Steering" 0 (fWheel * 85) 0 0
+        endif
+        rCab.SetNifBlockRotation "Speed" 0 (260 * fSpeed / fCruise - 130) 0 0
+        rCab.SetNifBlockRotation "Range" 0 (260 * (fY - (@EAST@)) / ((@WEST@) - (@EAST@)) - 130) 0 0
+    endif
+    player.SetPosEx fX fY (fZ + fFloor)
     if abs (fTurn - fBefore) > 0.001
         player.SetAngle Z ((player.GetAngle Z) + fTurn - fBefore)
     endif

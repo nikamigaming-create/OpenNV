@@ -17,7 +17,7 @@ from .atlas import CELL, M, REGIONS, Surface, THREE, FULL, WHOLE, road_models
 from .landforms import FOLIAGE, fade
 from .records import P, children, group, rec, ref, sub
 from .roadside import STYLE
-from . import route_shop, seaway
+from . import industry, rail, roadfleet, route_shop, seaway
 
 PLUGIN = 'FCHighway.esp'
 WORLD = 'FCHighway'
@@ -27,6 +27,7 @@ SCRIPT = 'NVSE/user_defined_functions/FCHighway'
 SPACING = 128
 START, FINISH = SELF + 0x805, SELF + 0x806
 PIER = SELF + 0x807
+DEPOT = SELF + 0x808
 BAY = 2 * CELL
 BAY_BASE = 0x4000
 BAY_STRIDE = 16
@@ -42,16 +43,25 @@ def rolling_stock(west, east, *, water=False, first=0):
     """
     objects = route_shop.ids(SELF)
     deck = 0x1000a13
-    parts = ((5, objects['Skiff']), (6, deck)) if water else (
-        (0, 0x1000a14), (1, 0x1000a15), (2, deck), (3, objects['Kestrel']), (4, deck))
+    parts = [(5, objects['Skiff']), (6, deck)] if water else [
+        (0, 0x1000a14), (1, 0x1000a15), (2, deck), (3, objects['Kestrel']), (4, deck)]
+    if not water:
+        for v in roadfleet.FLEET:
+            parts += [(v.slot, objects[v.model]), (v.slot + 1, deck)]
+        parts += [(rail.SLOT, objects[rail.MODEL]), (rail.SLOT + 1, deck)]
+    slots = [offset for offset, _ in parts]
+    if len(set(slots)) != len(slots) or min(slots) < 0 or max(slots) >= BAY_STRIDE:
+        raise ValueError('Overlapping or unallocated vehicle slots')
     for n, high in enumerate(range(west, east, -BAY)):
         if high - BAY < east:
             raise ValueError('Incomplete vehicle bay')
         i = SELF + BAY_BASE + (n + first) * BAY_STRIDE
         if i + BAY_STRIDE > SELF + 0x10000:
             raise ValueError('Too many vehicle bays')
-        home = (-150, high - CELL // 2, STOW)
         for offset, model in parts:
+            # The track can be three columns east of the road. Stream the
+            # train from a cell no farther than one column from either bend.
+            home = (CELL + 512 if offset in (rail.SLOT, rail.SLOT + 1) else -150, high - CELL // 2, STOW)
             yield ref(i + offset, model, home, 180, persist=True)
 
 
@@ -89,8 +99,10 @@ def join(surface):
     shoulder = -4 + np.maximum(np.abs(x) - 512, 0) * .09
     profile = np.rint(shoulder / 8)
     surface.heights[:] = np.rint(weight * surface.heights + (1 - weight) * profile)
-    surface.normals = surface.make_normals()
     surface.color[:] = np.rint(weight[..., None] * surface.color + (1 - weight[..., None]) * 183)
+    track = rail.cut(surface)
+    surface.industry = industry.grade(surface)
+    return track
 
 
 def hardtop(t, last):
@@ -126,12 +138,16 @@ def verge(t):
         for side in (-1, 1):
             east = x + side * rng.uniform(630, 3950)
             if rng.random() < .48 + density:
-                yield rng.choice(plants), east, y, t.ground(east, y) - 8, rng.randrange(360), rng.uniform(.73, 1.25)
+                item = rng.choice(plants), east, y, t.ground(east, y) - 8, rng.randrange(360), rng.uniform(.73, 1.25)
+                if rail.clear(t, east, y, 480) and not industry.reserved(t.industry, east, y, 480):
+                    yield item
             if rng.random() < density:
                 east = x + side * rng.uniform(2350, 8000)
                 floor = min(t.ground(east + 590 * math.cos(a), y + 590 * math.sin(a))
                             for a in (i * math.pi / 8 for i in range(16)))
-                yield rng.choice(stone), east, y, floor - 110, rng.randrange(360), rng.uniform(.8, 1.15)
+                item = rng.choice(stone), east, y, floor - 110, rng.randrange(360), rng.uniform(.8, 1.15)
+                if rail.clear(t, east, y, 1030) and not industry.reserved(t.industry, east, y, 1030):
+                    yield item
 
 
 def markers(t, objects):
@@ -157,16 +173,15 @@ def sample_path(s, t):
     return np.stack((np.interp(y, t.axis, t.main), np.interp(y, t.axis, t.level)), axis=1)
 
 
-def path_functions(folder, samples, stretches):
+def path_functions(folder, samples, stretches, *, prefix='', spacing=SPACING, block=256):
     """Short interpolation scripts for changing sections. Flat straight runs cost a single test."""
     lines = ['float fY', 'int iAxis', 'ref rPart', 'begin function {fY, iAxis}']
-    block = 256
     for i, offset in enumerate(range(0, len(samples) - 1, block)):
         points = samples[offset:offset + block + 1]
-        high = stretches[0].west - offset * SPACING
-        low = high - (len(points) - 1) * SPACING
+        high = stretches[0].west - offset * spacing
+        low = high - (len(points) - 1) * spacing
         lines.append(f'    {"elseif" if i else "if"} fY >= ({low})')
-        lines.append(f'        let rPart := CompileScript "FCHighway/Grade{i}.txt"')
+        lines.append(f'        let rPart := CompileScript "FCHighway/{prefix}Grade{i}.txt"')
         parts = ['float fAt', 'int iAxis', 'begin function {fAt, iAxis}']
         for axis in range(2):
             parts.append('    if iAxis == 0' if not axis else '    else')
@@ -175,18 +190,20 @@ def path_functions(folder, samples, stretches):
             starts = [0, *(np.nonzero(abs(np.diff(slopes)) > .001)[0] + 1)]
             for n, (left, right) in enumerate(zip(starts, [*starts[1:], len(values) - 1])):
                 v = values[left]
-                d = (values[right] - v) / ((right - left) * SPACING)
-                formula = f'({v:g})'
+                d = (values[right] - v) / ((right - left) * spacing)
+                formula = '(' + f'{v:.3f}'.rstrip('0').rstrip('.') + ')'
                 if d:
-                    formula += f' + ({d:.9f}) * (fAt - {left * SPACING})'
-                parts += [f'        {"elseif" if n else "if"} fAt <= {right * SPACING}',
+                    formula += f' + ({d:.9f}) * (fAt - {left * spacing})'
+                parts += [f'        {"elseif" if n else "if"} fAt <= {right * spacing}',
                           f'            SetFunctionValue ({formula})']
             parts.append('        endif')
         parts += ['    endif', 'end']
-        emit(folder, f'Grade{i}', '\n'.join(parts))
+        emit(folder, f'{prefix}Grade{i}', '\n'.join(parts))
         lines.append(f'        SetFunctionValue (Call rPart (({high}) - fY) iAxis)')
     lines += ['    endif', 'end']
-    emit(folder, 'Path', '\n'.join(lines))
+    emit(folder, prefix + 'Path', '\n'.join(lines))
+    if prefix:
+        return
     where = ['float fY', 'begin function {fY}']
     for i, s in enumerate(stretches):
         where += [f'    {"elseif" if i else "if"} fY >= ({s.east})',
@@ -207,6 +224,7 @@ def compile_road(folder, regions=REGIONS):
     fixed += ref(FINISH, 0x10, (-500, finish, 100), 0, name='FCEasternApron', persist=True)
     pier = float(seaway.channel(seaway.PIER)), east - seaway.PIER, seaway.SEA + 80
     fixed += ref(PIER, 0x10, pier, 180, name='FCCapitalPier', persist=True)
+    fixed += ref(DEPOT, 0x10, (rail.END_X, start, rail.END_Z + rail.FLOOR), 180, name='FCMailDepot', persist=True)
     fixed += b''.join(rolling_stock(west, east))
     fixed += b''.join(rolling_stock(east, coast.y0, water=True, first=(west - east) // BAY))
     world = sub('EDID', WORLD) + sub('FULL', 'The Long Haul') + sub('CNAM', 0x8809b)
@@ -219,20 +237,21 @@ def compile_road(folder, regions=REGIONS):
     root = SELF + 0x801
     cells = bytearray(rec('CELL', root, sub('DATA', b'\2'), 0x400) + children(root, 8, fixed))
     blocks = defaultdict(lambda: defaultdict(bytearray))
-    chains, cell_count, refs = [], 0, 0
+    chains, tracks, cell_count, refs = [], [], 0, 0
 
     def insert(surface, rows, offset, streams, water_at):
         nonlocal cell_count, refs
         placed = defaultdict(bytearray)
         for stream in streams:
-            for base, x, y, z, yaw, scale in stream:
+            for base, x, y, z, yaw, scale, *angles in stream:
                 if base >> 24 and base not in objects.values():
                     raise ValueError(f'Unresolved model {base:08X}')
                 # A tile centred on the upper edge belongs to the first row it enters.
                 row = min(math.floor(y / CELL), rows.stop - 1)
                 col = math.floor(x / CELL)
                 refs += 1
-                placed[(col, row)] += ref(SELF + 0x10000 + refs, base, (x, y + offset, z), yaw, scale=scale)
+                placed[(col, row)] += ref(SELF + 0x10000 + refs, base, (x, y + offset, z), yaw,
+                                          scale=scale, pitch=angles[0] if angles else 0)
         brush = FOLIAGE[surface.r.number - 1]
         for local in rows:
             y = local + offset // CELL
@@ -256,7 +275,10 @@ def compile_road(folder, regions=REGIONS):
     for section, s in enumerate(stretches):
         r = s.region
         t = Surface(r)
-        join(t)
+        track = join(t)
+        if tracks and not np.array_equal(tracks[-1][-1], track[0]):
+            raise ValueError(f'Unmatched rail joint at {r.name}')
+        tracks.append(track)
         ends = (t.axis == r.bound).nonzero()[0][0], (t.axis == -r.bound).nonzero()[0][0]
         if previous is not None:
             for x in range(-WIDTH, WIDTH):
@@ -274,14 +296,18 @@ def compile_road(folder, regions=REGIONS):
             if region.water > -4096 and abs((local + .5) * CELL - region.bridge) < 6000:
                 return region.water
             return None
+        viaduct = ((objects['RailSpan'], p.x, p.y, p.z, p.yaw, p.scale, p.pitch) for p in rail.spans(r))
+        buildings = (site.place(objects) for site in t.industry)
         insert(t, range(-r.bound // CELL, r.bound // CELL), s.middle,
-               (hardtop(t, section == len(stretches) - 1), verge(t), markers(t, objects)), river)
+               (hardtop(t, section == len(stretches) - 1), verge(t), markers(t, objects), viaduct, buildings), river)
         print(r.name, s.west, s.east, cell_count, 'cells', refs, 'references', flush=True)
     insert(coast, range(coast.y0 // CELL, east // CELL), 0, (coast.places(objects),), lambda _: seaway.SEA)
     samples = np.concatenate([*(chain[:-1] for chain in chains), chains[-1][-1:]])
     if not np.isfinite(samples).all() or np.max(abs(np.diff(samples, axis=0))) > SPACING:
         raise ValueError('Highway grade has a gap')
     path_functions(folder / SCRIPT, samples, stretches)
+    railway = np.concatenate([*(line[:-1] for line in tracks), tracks[-1][-1:]])
+    path_functions(folder / SCRIPT, railway, stretches, prefix='Rail', spacing=rail.SPAN, block=64)
     for block, pieces in sorted(blocks.items()):
         cells += group(P('<hh', *block), 4, b''.join(group(P('<hh', *k), 5, v) for k, v in sorted(pieces.items())))
     raw = stats + water + group('WRLD', 0, rec('WRLD', SELF + 0x800, world) + group(SELF + 0x800, 1, cells))
@@ -305,7 +331,8 @@ def controls(folder, info):
     from . import timetable
     emit(folder / SCRIPT, 'Schedule', timetable.generate(folder, info))
     emit(folder / SCRIPT, 'Stops', timetable.stops(info))
-    road, air, sea = timetable.services(info)
+    routes = list(timetable.services(info))
+    road, air, sea = routes[:3]
     signs = ['int iArea', 'begin function {iArea}']
     for i, s in enumerate(info['sections']):
         signs += [f'    {"elseif" if i else "if"} iArea == {s["id"]}',
@@ -327,6 +354,10 @@ def controls(folder, info):
         for key in ('west', 'east'):
             text = text.replace('@' + key.upper() + '@', str(info[key]))
         for key, value in dict(BAY=BAY, ORIGIN=info['sections'][0]['west'], BASE=BAY_BASE,
+                               DEPARTURES=timetable.departures(routes), ROUTES=len(routes),
+                               STOCK=roadfleet.settings(), MAIL=rail.ROUTE, LOCOMOTIVE=rail.SLOT,
+                               TRAIN=rail.SPEED, NOTCH=rail.RESPONSE, BRAKE=rail.BRAKE, CAB=rail.FLOOR,
+                               AXLES=rail.rotate(),
                                STRIDE=BAY_STRIDE, STOW=STOW, CRUISE=road.speed, RESPONSE=road.response,
                                SKY=air.speed, LIFT=air.response, ROLL=air.brake,
                                SEA=seaway.SEA, CHANNEL=seaway.CHANNEL, PORT=sea.origin, KEYS=sea.end,

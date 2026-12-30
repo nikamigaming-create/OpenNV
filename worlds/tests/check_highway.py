@@ -1,5 +1,6 @@
 """Verify the compiled through-road world, its native land and its dependencies."""
 from pathlib import Path
+from collections import Counter
 from itertools import chain
 import json
 import mmap
@@ -46,6 +47,8 @@ def check(folder, data):
     landmarks = {fid for fid, name in own.items()
                  if name in road.route_shop.coastworks.RECIPES or name in road.route_shop.tidewoods.TREES}
     placed_landmarks = set()
+    industry = Counter(name for row in road.industry.SITES for name, *_ in row)
+    observed = Counter()
     with (folder / road.PLUGIN).open('rb') as src, mmap.mmap(src.fileno(), 0, access=mmap.ACCESS_READ) as raw:
         for tag, fid, flags, pos, size, parents in plugin.records(raw):
             require(fid not in ids and (tag == b'TES4' or fid >> 24 == 2), f'Unexpected record {fid:08X}')
@@ -81,7 +84,7 @@ def check(folder, data):
                 if own[fid] == 'Skiff':
                     for node in (b'Foam', b'SprayPort', b'SprayStarboard', b'Fan', b'RudderL', b'RudderR'):
                         require(node in raw_model, f'Missing moving skiff part {node!r}')
-                if fid in landmarks or own[fid] in ('Gangway', 'Pier'):
+                if fid in landmarks or own[fid] in industry or own[fid] in ('Gangway', 'Pier', 'RailSpan'):
                     require(b'bhkMoppBvTreeShape' in raw_model and b'bhkCollisionObject' in raw_model,
                             f'Missing physical collision {path}')
                 textures = re.findall(rb'textures\\FCHighway\\[\w\\]+\.dds', raw_model, flags=re.I)
@@ -98,6 +101,8 @@ def check(folder, data):
                     require(base in meshes, f'Missing route model {base:08X}')
                     if base in landmarks:
                         placed_landmarks.add(base)
+                    if own[base] in industry:
+                        observed[own[base]] += 1
                 elif base >> 24:
                     require(base in (0x1000a13, 0x1000a14, 0x1000a15), f'Unexpected cab part {base:08X}')
                 else:
@@ -112,6 +117,7 @@ def check(folder, data):
     require(not stock, f'Missing vehicle parts {len(stock)}')
     require(meshes == set(own), 'Incomplete route models')
     require(landmarks and placed_landmarks == landmarks, 'Incomplete waterfront')
+    require(observed == industry, f'Wrong road industries {industry - observed} missing, {observed - industry} extra')
     expected = {(x, y) for x in range(-road.WIDTH, road.WIDTH)
                 for y in range(south // road.CELL, first // road.CELL)}
     require(len(cells) == len(edges) == meta['cells'] and set(edges) == expected, 'Incomplete or duplicate cells')
