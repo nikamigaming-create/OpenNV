@@ -99,15 +99,17 @@ def cab(stock, rig, *, lift=0., lateral=0., sprung=False, guided=True):
         pad = stock.shape('clutter/junk/pillow01.nif', 'Pillow01:0')
         rig.add(pad, (lateral, 5., 62.5 + lift), origin=pad.middle)
     pivot = (lateral, 29., 103. + lift + rise)
-    # Source wheel has a 20 degree rake. The road script turns around local Y.
+    # In the guided cab the script spins a vertical wheel about local Y.
+    # In the sprung rig the wheel and column retain the donor's common
+    # axis. The top of the rim tips toward the windshield so the driver
+    # can still see the road when the nose climbs. Both grips stay put.
+    rake = forward if guided else forward @ rotation('x', -12. if sprung else -16.)
+    rim = forward @ rotation('x', 20) if guided else rake
     spokes = [metal.component(8, centre) for centre in (
         (-22.16, -26.79, 99.36), (-28.45, -26.79, 116.63),
         (-25.47, -36.09, 108.33), (-25.44, -17.76, 108.02))]
     for part in [wheel, *spokes]:
-        rig.add(part, pivot, origin=wheel.middle, turn=forward @ rotation('x', 20),
-                scale=.82, joint=('Steering', pivot))
-    # Re-angle the original shaft from the higher rim down to the dash.
-    rake = forward if guided else forward @ rotation('x', -12. if sprung else -16.)
+        rig.add(part, pivot, origin=wheel.middle, turn=rim, scale=.82, joint=('Steering', pivot))
     rig.add(shaft, pivot, origin=wheel.middle, turn=rake, scale=.82)
 
     if not guided:
