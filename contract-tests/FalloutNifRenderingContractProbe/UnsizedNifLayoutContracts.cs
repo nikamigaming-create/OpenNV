@@ -8,6 +8,7 @@ internal static class UnsizedNifLayoutContracts
 
     internal static void Run()
     {
+        VerifyActorLayout();
         var blocks = Fixture();
         var bytes = File(blocks);
         var original = SHA256.HashData(bytes);
@@ -38,10 +39,16 @@ internal static class UnsizedNifLayoutContracts
             nif.ReadObject(1) is FalloutNifBsxFlags { Name: "flags", Flags: 2 } &&
             nif.ReadObject(9) is FalloutNifStringExtraData { Name: "note", Value: "authored \u03bb declaration" },
             "Inline source names, node refs or extra data were treated as string indices.");
-        Require(nif.ReadGeometry(4) is { Data: 3, SkinInstance: -1, MaterialNames: [],
-                MaterialExtraData: [], ActiveMaterial: -1, Dirty: false } &&
-            nif.ReadMeshData(3) is { Vertices.Length: 3, TextureCoordinates.Length: 2,
-                StoredUvSets: 2, DecodedUvSets: 2, Triangles: [{ A: 0, B: 1, C: 2 }] } &&
+        Require(nif.ReadGeometry(4) is
+        {
+            Data: 3, SkinInstance: -1, MaterialNames: [],
+            MaterialExtraData: [], ActiveMaterial: -1, Dirty: false
+        } &&
+            nif.ReadMeshData(3) is
+            {
+                Vertices.Length: 3, TextureCoordinates.Length: 2,
+                StoredUvSets: 2, DecodedUvSets: 2, Triangles: [{ A: 0, B: 1, C: 2 }]
+            } &&
             nif.ReadGeometry(10).Data == 11 && nif.ReadMeshData(11).Triangles.Length == 1,
             "Legacy material or geometry-data fields were read using a later layout.");
         var body = (FalloutNifRigidBody)nif.ReadObject(6);
@@ -62,7 +69,7 @@ internal static class UnsizedNifLayoutContracts
             padded[index] = (blocks[index].Type, [.. blocks[index].Payload, 0]);
             Reject(() => FalloutNifFile.Read(File(padded)));
         }
-        var unknown = blocks.ToArray(); unknown[9] = ("NiBinaryExtraData", blocks[9].Payload);
+        var unknown = blocks.ToArray(); unknown[9] = ("UnknownExtraData", blocks[9].Payload);
         Reject(() => FalloutNifFile.Read(File(unknown)), "sequential layout");
         var namedShader = blocks.ToArray(); namedShader[4] = ("NiTriStrips", Geometry("render", 3, true));
         Reject(() => FalloutNifFile.Read(File(namedShader)), "legacy named shader");
@@ -76,6 +83,79 @@ internal static class UnsizedNifLayoutContracts
         Reject(() => FalloutNifFile.Read(File(blocks, 14)));
         Reject(() => FalloutNifFile.Read(File(blocks, 11, FalloutNifFile.Version)));
         Console.WriteLine("OPENNV_UNSIZED_NIF_LAYOUT_CONTRACT_PASS fileVersion=20.0.0.4 stream=11 inlineStrings=true exactSequentialExtents=true independentBodyBytes=true multipleUvs=true sourceImmutable=true unknownLayoutsRefused=true malformedRejected=true parity=unverified");
+    }
+
+    private static void VerifyActorLayout()
+    {
+        var rows = Fixture();
+        byte[] Sequence(int offset) => Bytes(w =>
+        {
+            Text(w, "stride"); w.Write(1); w.Write(1U);
+            w.Write(1); w.Write(-1); w.Write((byte)20); w.Write(2);
+            w.Write(offset); w.Write(-1); w.Write(5); w.Write(-1); w.Write(-1);
+            w.Write(1f); w.Write(-1); w.Write(0U); w.Write(1f); w.Write(0f); w.Write(1f);
+            w.Write(-1); Text(w, "root"); w.Write(2);
+        });
+        const string palette = "root\0NiTransformController\0";
+        rows[0] = ("NiControllerSequence", Sequence(0));
+        rows[1] = ("NiTransformInterpolator", Bytes(w =>
+        {
+            w.Write(2f); w.Write(3f); w.Write(-4f);
+            w.Write(1f); w.Write(0f); w.Write(0f); w.Write(0f); w.Write(1f); w.Write(-1);
+        }));
+        rows[2] = ("NiStringPalette", Bytes(w => { Text(w, palette); w.Write(palette.Length); }));
+        rows[3] = ("NiBinaryExtraData", Bytes(w => { Text(w, "variable"); w.Write(3); w.Write(new byte[] { 1, 0, 255 }); }));
+        rows[4] = ("NiTexturingProperty", Bytes(w =>
+        {
+            Net(w, "paint"); w.Write(2); w.Write(7); w.Write(true); w.Write(5); w.Write(3);
+            w.Write(2); w.Write(0); w.Write(false); w.Write(new byte[6]); w.Write(0);
+        }));
+        rows[5] = ("NiSourceTexture", Bytes(w =>
+        {
+            Net(w, "external"); w.Write(true); Text(w, "test.dds"); w.Write(-1); w.Write(6);
+            w.Write(1); w.Write(3); w.Write(true); w.Write(false);
+        }));
+        rows[6] = ("NiStencilProperty", Bytes(w =>
+        {
+            Net(w, "stencil"); w.Write(true); w.Write(4); w.Write(12); w.Write(255);
+            w.Write(1); w.Write(2); w.Write(3); w.Write(3);
+        }));
+        byte[] Weld(ushort last) => [.. Mesh(false)[..^2], .. Bytes(w =>
+        {
+            foreach (ushort value in new ushort[] { 4, 1, 3, 0, 0, 1, last }) w.Write(value);
+        })];
+        rows[11] = ("NiTriShapeData", Weld(0));
+        var source = FalloutNifFile.Read(File(rows));
+        var link = source.ReadControllerSequence(0).ControlledBlocks.Single();
+        Require(link.NodeName == "root" && link.ControllerType == "NiTransformController" &&
+            link.Variable1.Length == 0 && link.Priority == 20 &&
+            new FalloutNifAnimationSampler(source, link.Interpolator).Sample(.5f).Translation == new FalloutNifVector3(2, 3, -4),
+            "Forward string palette did not bind the source animation.");
+        Require(source.ReadObject(3) is FalloutNifBinaryExtraData { Bytes: [1, 0, 255] } &&
+            source.ReadObject(4) is FalloutNifTexturingProperty { Flags: 4, BaseTexture: { Source: 5, Flags: 0x3200 } } &&
+            source.ReadObject(5) is FalloutNifSourceTexture { FileName: "test.dds" } &&
+            source.ReadObject(6) is FalloutNifStencilProperty { Flags: 0x4da3 } &&
+            source.ReadMeshData(11).MatchGroups is [[3], [], [], [0]], "Legacy material or weld declarations changed.");
+        var plane = Bytes(w =>
+        {
+            for (var i = 0; i < 3; i++) { w.Write(0f); w.Write(1f); w.Write(0f); }
+            for (var i = 0; i < 3; i++) { w.Write(1f); w.Write(0f); w.Write(0f); }
+        });
+        var textured = FalloutNifFile.ApplyTangentSpace(source.ReadMeshData(11), plane);
+        Require(textured.Bitangents[2].Y == 1 && textured.Tangents[0].X == 1 &&
+            source.ReadMeshData(11).Tangents.Length == 0, "Tangent extension order or source immutability changed.");
+        Reject(() => FalloutNifFile.ApplyTangentSpace(textured, plane));
+        Reject(() => FalloutNifFile.ApplyTangentSpace(source.ReadMeshData(11), plane[..^1]));
+        rows[11] = ("NiTriShapeData", Weld(2));
+        Reject(() => FalloutNifFile.Read(File(rows)), "reciprocal");
+        rows[11] = ("NiTriShapeData", Weld(4));
+        Reject(() => FalloutNifFile.Read(File(rows)), "invalid vertex");
+        rows[11] = ("NiTriShapeData", Weld(0));
+        rows[0] = ("NiControllerSequence", Sequence(1));
+        Reject(() => FalloutNifFile.Read(File(rows)).ReadControllerSequence(0), "palette offset");
+        rows[0] = ("NiControllerSequence", Sequence(0));
+        rows[2] = ("NiStringPalette", Bytes(w => { Text(w, palette); w.Write(palette.Length - 1); }));
+        Reject(() => FalloutNifFile.Read(File(rows)), "palette length");
     }
 
     private static (string Type, byte[] Payload)[] Fixture() =>

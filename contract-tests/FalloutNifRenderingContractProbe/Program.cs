@@ -3,8 +3,15 @@ using System.Text.Json;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 
+if (args is ["--oblivion", var meshes, .. var members])
+{
+    Environment.ExitCode = OblivionNifContracts.Audit(meshes, members);
+    return;
+}
+
 Bc1AlphaContracts.Run();
 DistantCellContracts.Run();
+MultiReferenceContracts.Run();
 string[] expected = ["true", "a < 0.0", "a == 0.0", "a <= 0.0", "a > 0.0", "a != 0.0", "a >= 0.0", "false"];
 for (byte function = 0; function < 8; function++)
 {
@@ -175,8 +182,12 @@ if (args.Length == 2)
                         $"blend={state.Blend} test={state.TestEnabled} vertexOpacityValues={opacityCount}");
                     Console.WriteLine(JsonSerializer.Serialize(new
                     {
-                        schema = "opennv-owned-no-lighting-fog/v1", model = path, geometry = geometry.Name,
-                        alphaFlags = alpha?.Flags, fog.Additive, fog.DestinationColor,
+                        schema = "opennv-owned-no-lighting-fog/v1",
+                        model = path,
+                        geometry = geometry.Name,
+                        alphaFlags = alpha?.Flags,
+                        fog.Additive,
+                        fog.DestinationColor,
                     }));
                 }
                 var converted = FalloutNifTriangleWinding.ToGodotIndices(mesh.Triangles);

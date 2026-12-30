@@ -36,8 +36,37 @@ internal sealed record FalloutNifHingeConstraint(FalloutNifConstraintHeader Head
     internal uint[] VectorPadding { get; init; } = [];
 }
 
+// Stream 11 stores pivots first, no motors, and uses tau and damping
+// instead of a modern malleable strength. Keep it out of modern simulation.
+internal sealed record FalloutNifLegacyJoint(FalloutNifConstraintHeader Header,
+    FalloutNifVector3[] Axes, uint[] Padding, float[] Limits, float Friction,
+    float? Tau, float? Damping) : FalloutNifObject(Header.Block);
+
 internal sealed partial class FalloutNifFile
 {
+    private FalloutNifLegacyJoint ReadLegacyJoint(FalloutNifBlock block, ref NifCursor cursor)
+    {
+        var header = ReadConstraintHeader(block, ref cursor);
+        string[] fields = header.WrappedType switch
+        {
+            7 => ["pivot A", "plane A", "twist A", "pivot B", "plane B", "twist B"],
+            2 => ["pivot A", "axis A", "perpendicular A1", "perpendicular A2", "pivot B", "axis B", "perpendicular B2"],
+            _ => throw new NotSupportedException($"Unsupported stream 11 constraint type {header.WrappedType}.")
+        };
+        var axes = new FalloutNifVector3[fields.Length];
+        var padding = new uint[fields.Length];
+        for (int i = 0; i < axes.Length; i++)
+            axes[i] = ReadJointVector(ref cursor, fields[i], padding, i);
+        var limits = new float[header.WrappedType == 7 ? 5 : 2];
+        for (int i = 0; i < limits.Length; i++)
+            limits[i] = cursor.ReadFiniteSingle($"angular limit {i}");
+        var friction = cursor.ReadFiniteSingle("joint friction");
+        bool wrapped = block.TypeName == "bhkMalleableConstraint";
+        return new(header, axes, padding, limits, friction,
+            wrapped ? cursor.ReadFiniteSingle("joint tau") : null,
+            wrapped ? cursor.ReadFiniteSingle("joint damping") : null);
+    }
+
     private FalloutNifBlendController ReadBlendController(FalloutNifBlock block, ref NifCursor cursor) =>
         new(block, ReadTimeController(ref cursor, "Havok blend controller"), cursor.ReadUInt32("Havok blend keys"));
 
@@ -186,10 +215,13 @@ internal static class FalloutNifNodeControllerChain
         _ => throw new NotSupportedException($"NIF block {declaration.Block.Index} {declaration.Block.TypeName} has no time-controller chain owner."),
     };
 
-    internal static void RequireDormantBlend(FalloutNifNode owner, FalloutNifBlendController declaration)
+    internal static void RequireDormantBlend(FalloutNifFile file, FalloutNifNode owner, FalloutNifBlendController declaration)
     {
         var time = declaration.Time;
-        if (time.Flags != 0x004c || time.Frequency != 1 || time.Phase != 0 ||
+        // The stream-11 exporter omits the manager-controlled bit on
+        // zero-key, inverted-time controllers on both humanoid skeletons.
+        bool knownFlags = time.Flags == 0x004c || file.FileVersion == FalloutNifFile.UnsizedVersion && time.Flags == 0x000c;
+        if (!knownFlags || time.Frequency != 1 || time.Phase != 0 ||
             time.StartTime != float.MaxValue || time.StopTime != float.MinValue ||
             time.Target != owner.Block.Index || time.UnknownInteger != 0 || declaration.Keys != 0)
             throw new NotSupportedException($"NIF blend controller {declaration.Block.Index} requires an active physics/animation blend owner.");

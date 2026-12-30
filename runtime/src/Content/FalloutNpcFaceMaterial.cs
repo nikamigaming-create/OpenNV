@@ -101,6 +101,21 @@ internal static class FalloutNpcFaceMaterial
     internal static FalloutFaceGenTextureInput DefaultDetailMod() =>
         Uniform("DefaultDetailModFaceGenTexture", 62, 65, 62, 64);
 
+    // Called only for a skin shader. The armor's skin shares the RACE
+    // texture of the covered biped slot, even when its mesh replaces the
+    // corresponding unclothed model. Keep explicit shape overrides and
+    // avoid choosing between different body surfaces by file name.
+    internal static FalloutNpcAppearancePart ExposedSkin(FalloutNpcAppearancePart part,
+        IReadOnlyList<FalloutNpcAppearancePart> raceParts)
+    {
+        if (part.Role is not ("armor" or "armor-addon") || part.TexturePath != null) return part;
+        var surfaces = raceParts.Where(candidate => candidate.Role is "body" or "hand-left" or "hand-right" &&
+            (candidate.BipedSlots & part.BipedSlots) != 0 && candidate.TexturePath != null).ToArray();
+        if (surfaces.Select(candidate => candidate.TexturePath).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)
+            return part;
+        return part with { TexturePath = surfaces[0].TexturePath, TextureSource = surfaces[0].Source };
+    }
+
     internal static bool UsesRecordTexture(FalloutNpcAppearancePart part, uint shaderType)
         => part.TexturePath is not null &&
             (part.Role is not ("body" or "hand-left" or "hand-right") || shaderType == 14);
@@ -113,7 +128,8 @@ internal static class FalloutNpcFaceMaterial
         baseTexturePath = replacement;
         // RACE facial textures replace their normal companions. EYES and HAIR supply
         // a diffuse override only, retaining the source NIF's normal/highlight maps.
-        if (part.Role is "head" or "ears" or "mouth" or "teeth-lower" or "teeth-upper" or "tongue")
+        if (part.Role is "head" or "ears" or "mouth" or "teeth-lower" or "teeth-upper" or "tongue" or
+            "body" or "hand-left" or "hand-right" or "armor" or "armor-addon")
         {
             var companion = Companion(replacement, "_n");
             // The record names its diffuse override. An optional inferred
@@ -121,7 +137,7 @@ internal static class FalloutNpcFaceMaterial
             // the NIF (for example the raider mouth shares the human normal).
             if (available is null || available(companion)) normalTexturePath = companion;
         }
-        if (part.Role == "head")
+        if (part.Role is "head" or "body" or "hand-left" or "hand-right" or "armor" or "armor-addon")
         {
             // A race may provide only the diffuse map. Keep an explicit NIF
             // scattering input when there is no matching race companion.

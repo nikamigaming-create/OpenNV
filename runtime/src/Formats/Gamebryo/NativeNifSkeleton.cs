@@ -271,7 +271,7 @@ internal sealed class RuntimeNativeNifSkeleton
             throw new NotSupportedException("BSValueNode world-axis publication in an external actor skeleton is unbound.");
         var controllerChain = FalloutNifNodeControllerChain.Read(Source, source);
         foreach (var blend in controllerChain.OfType<FalloutNifBlendController>())
-            FalloutNifNodeControllerChain.RequireDormantBlend(source, blend);
+            FalloutNifNodeControllerChain.RequireDormantBlend(Source, source, blend);
         if (string.IsNullOrWhiteSpace(source.Name) || !_boneIndices.TryAdd(source.Name, _boneIndices.Count))
             throw new InvalidDataException("NIF skeleton has an unnamed or duplicate bone identity.");
         var index = Node.AddBone(source.Name);

@@ -18,7 +18,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 var controller = chain[ordinal];
                 if (controller is FalloutNifBlendController blend)
                 {
-                    FalloutNifNodeControllerChain.RequireDormantBlend(owner, blend);
+                    FalloutNifNodeControllerChain.RequireDormantBlend(_source, owner, blend);
                     node.SetMeta($"opennv_nif_blend_controller_{blend.Block.Index}", blend.Keys);
                     node.SetMeta("opennv_nif_blend_controller", blend.Block.Index);
                     node.SetMeta("opennv_nif_blend_controller_next", blend.Time.NextController);
