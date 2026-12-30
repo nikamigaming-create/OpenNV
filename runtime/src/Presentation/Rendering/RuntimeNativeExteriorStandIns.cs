@@ -407,10 +407,12 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
             {{Strongest}}
             {{Common}}
             {{RetailLighting.ShineSource}}
-            varying float shines; varying flat float mirror; varying flat float mirror_mask; varying flat float mirror_strength; varying flat float mirror_lit;
+            // Keep the two packed mesh channels flat across a triangle. Expanding them to
+            // four varyings overflows the spatial shader's limit on detailed exteriors.
+            varying float shines; varying flat vec2 mirror_data;
             void vertex() {
                 {{CommonVertex}}
-                mirror = floor(abs(UV2.y) + 0.0005); mirror_mask = floor(UV2.x + 0.5); mirror_strength = fract(abs(UV2.y) + 0.0005) * {{NativeFarMesh.StrongestMirror:F1}}; mirror_lit = step(UV2.y, 0.0);
+                mirror_data = UV2;
             }
             void fragment() {
                 if (!FRONT_FACING && both < 0.5 || opennv_detail_hidden(FRAGCOORD.xy)) discard;
@@ -424,7 +426,11 @@ internal sealed partial class RuntimeNativeExteriorStandIns : Node3D
                 owned_unevenness = owned_uneven(NORMAL, mapped);
                 vec3 base = seen.rgb * COLOR.rgb;
                 vec3 mirrored = vec3(0.0);
+                float mirror = floor(abs(mirror_data.y) + 0.0005);
+                float mirror_lit = step(mirror_data.y, 0.0);
                 if (mirror > 0.5) {
+                    float mirror_mask = floor(mirror_data.x + 0.5);
+                    float mirror_strength = fract(abs(mirror_data.y) + 0.0005) * {{NativeFarMesh.StrongestMirror:F1}};
                     vec3 toward = normalize((INV_VIEW_MATRIX * vec4(reflect(-normalize(VIEW), NORMAL), 0.0)).xyz);
                     mirrored = texture(mirrors, vec4(toward, mirror - 1.0)).rgb * mirror_strength * (mirror_mask > 0.5 ? texture(pictures, vec3(UV, mirror_mask)).r : shines);
                 }
