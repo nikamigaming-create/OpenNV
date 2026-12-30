@@ -1,38 +1,57 @@
-# Miniature branch
+# OpenNV plan
 
-Run [Explore.cmd](../tools/Miniatures/Explore.cmd) to choose a base game.
-The standalone Godot viewer reads owned masters and archives with no gameplay
-or save-state authority. See [controls and scope](../tools/Miniatures/README.md).
+[Explore.cmd](../tools/Miniatures/Explore.cmd) opens the [local flight viewer](../tools/Miniatures/README.md).
+It reads installed data and uses the OpenNV wildlife camera. It is an observation
+tool without a player or save authority. The launcher covers six base games and
+five locally installed campaigns. Search includes editor IDs and test spaces.
+No full town, campaign, schedule, OpenXR or pixel parity claim is supported.
 
-The six launcher destinations have been inspected locally. Balmora, Imperial
-City Waterfront, Whiterun, Megaton, Goodsprings and Boston Common have textured
-scenery placed from records. The newer five use a six-by-six cell model
-window during low free flight. The destination index includes editor IDs and
-worldspaces. A searchable entry does not establish complete city coverage.
+## Verified scope
 
-The inspected shots have visible gaps. Megaton has missing ground around the
-walls and bright objects. Boston has material and color mismatches. Terrain
-layers, water, region edges and distant scenery need work. Missing models,
-unresolved enable chains and unselected references remain in the denominator.
-The single-master selection cannot establish mod or save-state behavior.
+The launcher destinations are Balmora, Imperial City Waterfront, Whiterun,
+Megaton, Goodsprings and Boston Common. The newer five page the detail grid
+during low flight. The base archive checks decoded 344 Commonwealth, 517 Tamriel
+in Skyrim, 289 Mojave and 248 Capital Wasteland level-four object blocks.
+The viewer retires a block's cell indices when the detailed cell is resident.
+The counts do not establish uninterrupted visibility. Fallout 4 resolves the
+MultirefLOD links from 40,559 Commonwealth placements to 311 aggregate statics,
+including 668 indirect links. At Boston Common the default detail grid replaces
+94 shells with their linked parts. Two sampled overlapping roof and wall pairs
+no longer draw twice. The initial grid still reports 797 unsupported placements,
+two unavailable texture names, three unresolved material substitutions and one
+unresolved terrain layer. Bright distant buildings, water edges and transitions
+remain under review. Megaton inherits 16 terrain cells from its parent world.
+The inspected exterior beams now use their reference emittance at 13:00.
+The film exporter samples moving geometry at up to 120 Hz for a 60 Hz output.
 
-The viewer consumes FlightAudit camera sources from the OpenNV filmmaking
-checkout. Live observation feeds WildlifeWatch and WildlifeLens. Map routes
-preload stops and use WildlifeLens smoothing. The six launch checks exercise
-travel and paging. They do not verify uninterrupted visibility or simulation.
-Boston Common resolved 1,497 terrain overlays with 47 layer lookups unresolved.
-Some building faces still look pale or pink. Measure depth and material
-coverage while moving before accepting the city shots.
+Morrowind's 27-stop itinerary uses actual town placements, body parts, clothes,
+animation tracks, region sounds for the local mix and limited pathgrid wandering.
+The Balmora check assembled 25 of 25 nearby people and observed 16 moving.
+Seven nearby and 19 distant model placements remained unsupported. New Vegas and Fallout 3
+use the native appearance, movement and package owners with a fresh level-one
+world. Local interviews require a matching placed actor, dialogue record,
+recording and face animation. They are staged readings. Ordinary quest execution,
+save restoration and uninterrupted schedules remain independent evidence lanes.
 
-At noon the five-second New Vegas test showed two moving residents of five
-assembled at Goodsprings. Megaton showed one of two, with another blocked
-by an out-of-cell dialogue target. The Balmora test showed 12 of 20 moving
-under a limited AI_W and PGRD interpretation. The camera can follow these
-actors. No complete schedules or campaign support are established.
+The 25-sample clock checks saw three walkers and two package changes among five
+Goodsprings residents, with navigation and furniture failures. At Megaton one
+of two residents walked and a dialogue target was outside the active cell.
+Installed custom campaigns exercise the same owners. Unsupported ingestibles,
+head equipment, effects and absent actors remain explicit.
 
-Next connect the remaining game data to the native actor owners. Resolve
-cross-cell dependencies, costume and skeleton gaps, furniture state and
-scripted conditions. Verify journeys from departure through arrival and
-reload, and measure visible geometry across page boundaries. The documentary
-is a partial local edit. Its survey stills and archive footage give no
-evidence of live simulation in other campaigns.
+Oblivion uses BSA 103, legacy NIF and KF records, skin and face data, root
+motion and connected PGRD records. At Imperial City Waterfront the observer
+assembled nine humanoids from eleven enabled placements. Two references had
+no supported NPC record. During 120 continuous seconds starting at 09:00,
+five walked and both on-duty guards reached a destination. Four people lacked
+an active supported package. The sampled hour and short discrete clock tests
+do not establish complete schedules. Skyrim and Fallout 4 lack live actor
+assembly in the viewer.
+
+## Next work
+
+Resolve actor equipment, cross-cell navigation and furniture ownership. Check
+actual departures, arrivals and saves. Bind the remaining games' rig and motion
+records before filming their residents. Verify map coverage against placed
+settlement markers, check moving shots for texture and depth failures and keep
+local camera recordings, interview audio and owned media out of the repository.

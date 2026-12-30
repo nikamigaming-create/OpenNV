@@ -25,6 +25,47 @@ public partial class Atlas
     private readonly Dictionary<FalloutFormKey, Vector3> origins = [];
     private readonly HashSet<FalloutFormKey> walking = [];
     private bool testing;
+    private bool scheduling;
+    private readonly Dictionary<FalloutFormKey, (FalloutFormKey? Package, string? Error)> lastPackages = [];
+    private readonly HashSet<FalloutFormKey> changing = [];
+    private readonly HashSet<FalloutFormKey> failedProcedures = [];
+
+    private void SampleSchedules()
+    {
+        // Allow movement and package transitions to run between the same one-hour
+        // advances exposed by T. This samples a day, not a full-day simulation.
+        if (ticks % 120 != 0) return;
+        foreach (var (id, actor) in residents)
+        {
+            var issue = actor.AiError ?? actor.AnimationError ?? actor.Combat?.Error;
+            if (issue != null) failedProcedures.Add(id);
+            if (lastPackages.TryGetValue(id, out var last))
+            {
+                if (last == (actor.CurrentPackage, issue)) continue;
+                if (last.Package != actor.CurrentPackage && last.Error == null && issue == null) changing.Add(id);
+            }
+            lastPackages[id] = (actor.CurrentPackage, issue);
+            GD.Print("Schedule " + System.Text.Json.JsonSerializer.Serialize(new
+            {
+                hour = clock!.Hour,
+                reference = id.ToString(),
+                person = sightNames[actor],
+                package = actor.CurrentPackage?.ToString(),
+                problem = issue,
+                walking = actor.Combat?.PackageMoving == true,
+                clip = actor.Combat?.PackageAnimationSelection?.Path
+            }));
+        }
+        if (ticks < 25 * 120)
+        {
+            clock!.AdvanceFastTravel(1);
+            return;
+        }
+        GD.Print($"Schedule samples=25 residents={residents.Count} walking={walking.Count} changing={changing.Count} divergent={failedProcedures.Count}");
+        GetTree().Quit(residents.Count == 0 ? 1 : 0);
+    }
+    private bool hardcore, inspectClothing;
+    private readonly Dictionary<Node3D, string> sightNames = [];
     private FalloutFormKey? subject;
     private Label? status;
 
@@ -32,6 +73,16 @@ public partial class Atlas
 
     private void CycleResident()
     {
+        if (citizens.Count > 0)
+        {
+            var active = citizens.Where(c => c.Root.Visible).ToList();
+            if (active.Count == 0) return;
+            if (roaming) SetRoaming(false);
+            int i = following == null ? active.FindIndex(c => c.Moving) : active.IndexOf(following) + 1;
+            following = active[Math.Max(0, i) % active.Count];
+            Follow();
+            return;
+        }
         if (island.Count > 0)
         {
             if (roaming) SetRoaming(false);
@@ -51,13 +102,14 @@ public partial class Atlas
 
     private void Follow()
     {
-        if (watchingIsland >= 0)
+        if (watchingIsland >= 0 || following != null)
         {
-            var at = island[watchingIsland].Root.GlobalPosition + Vector3.Up * (62f / 8192);
+            float units = following == null ? 8192 : 4096;
+            var at = (following?.Root ?? island[watchingIsland].Root).GlobalPosition + Vector3.Up * (62f / units);
             camera.Near = .0001f;
             camera.Far = .5f;
             camera.Fov = 40;
-            camera.LookAtFromPosition(at + new Vector3(Mathf.Cos(yaw), .38f, Mathf.Sin(yaw)) * (205f / 8192 * zoom), at);
+            camera.LookAtFromPosition(at + new Vector3(Mathf.Cos(yaw), .38f, Mathf.Sin(yaw)) * (205f / units * zoom), at);
             caption.Modulate = Colors.Transparent;
             return;
         }
@@ -75,6 +127,7 @@ public partial class Atlas
     {
         subject = null;
         watchingIsland = -1;
+        following = null;
         camera.Fov = 19;
     }
 
@@ -98,20 +151,53 @@ public partial class Atlas
     }
     private int ticks;
 
-    private void BeginResidents(string master)
+    private void LoadInstallation(string master, string[] args)
     {
         string name = Path.GetFileName(master);
         if (name is not ("FalloutNV.esm" or "Fallout3.esm")) return;
         string root = Directory.GetParent(Path.GetDirectoryName(Path.GetFullPath(master))!)!.FullName;
         bool nv = name == "FalloutNV.esm";
+        hardcore = args.Contains("--hardcore");
+        inspectClothing = args.Contains("--clothing");
+        string? expansion = args.SingleOrDefault(a => a.StartsWith("--plugin="))?[9..];
+        var layers = args.Where(a => a.StartsWith("--content=")).Select(a => Path.GetFullPath(a[10..])).ToList();
+        var order = new List<string> { name };
+        if (expansion != null)
+        {
+            expansion = Path.GetFullPath(expansion);
+            layers.Add(Path.GetDirectoryName(expansion)!);
+            order.AddRange(FalloutPlugin.ReadMasterNames(expansion).Where(p => !p.Equals(name, StringComparison.OrdinalIgnoreCase)));
+            order.Add(Path.GetFileName(expansion));
+        }
+        // A selected loose-file fix must win over loose copies in the plugin folder.
+        // The plugin itself still has to resolve to the explicitly requested file.
+        layers.AddRange(args.Where(a => a.StartsWith("--overlay=")).Select(a => Path.GetFullPath(a[10..])));
         RuntimeLiveContentSource.Configure(root, nv ? RuntimeLiveContentSource.FalloutNewVegasGame :
-            RuntimeLiveContentSource.Fallout3Game, activePlugins: [name], includeImplicitPlugins: false);
-        records = FalloutPluginStack.Load(RuntimeLiveContentSource.Current!.PluginSources);
+            RuntimeLiveContentSource.Fallout3Game, layers, order,
+            settings: expansion == null ? null : [new("General", "bLoadFaceGenHeadEGTFiles", "1")],
+            includeImplicitPlugins: false);
+        var selected = RuntimeLiveContentSource.Current!;
+        if (expansion != null && !selected.PluginSources.Any(p => p.AbsolutePath.Equals(expansion, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Requested expansion was shadowed by another plugin");
+        records = FalloutPluginStack.Load(selected.PluginSources);
+        GD.Print($"Native source {records.Plugins.Count} plugins, {records.EffectiveRecordCount} winning records");
+    }
+
+    private void BeginResidents(string master)
+    {
+        if (records == null) return;
+        string root = Directory.GetParent(Path.GetDirectoryName(Path.GetFullPath(master))!)!.FullName;
+        bool nv = Path.GetFileName(master).Equals("FalloutNV.esm", StringComparison.OrdinalIgnoreCase);
+        if (current != null)
+            current.Diffuse[0] = FalloutLandscapeTransportResolver.ReadDefaultTexture(
+                FalloutInstallationSettings.Read(RuntimeLiveContentSource.Current!)).DiffusePath;
         state = new FalloutReferenceWorld(records);
+        state.BindHardcore(() => hardcore);
         globals = FalloutGlobalState.Read(records);
         quests = new FalloutQuestState(records);
         clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records),
             FalloutCalendar.Read(Path.Combine(root, nv ? "FalloutNV.exe" : "Fallout3.exe")));
+        if (observationHour is { } hour && clock.Hour != hour) clock.AdvanceFastTravel((hour - clock.Hour + 24) % 24);
         mapScale = 4096 * Units;
         Scale = Vector3.One * mapScale;
         population = new Node3D { TopLevel = true };
@@ -154,8 +240,13 @@ public partial class Atlas
             var templates = state.InitializeActorTemplates(key, 1, globals!);
             if (templates.Absent) throw new NotSupportedException("Absent leveled actor");
             actor = RuntimeNativeNpc.Create(records, content, placed, Units,
-                (appearance, part, nif, geometry) => NativeNpcMaterial.Resolve(appearance, part, nif, geometry,
-                    records, Colors.White, content), state.EquippedArmor(key, 1, globals), templates,
+                (appearance, part, nif, geometry) =>
+                {
+                    var material = NativeNpcMaterial.Resolve(appearance, part, nif, geometry, records, exteriorAmbient, content);
+                    if (material is ShaderMaterial { ResourceName: NativeFaceGenMaterial.ResourceIdentity } face)
+                        skin.Add(face);
+                    return material;
+                }, state.EquippedArmor(key, 1, globals), templates,
                 state.ActorAppearanceOverride(key), state.FormLists);
             actor.Transform = Placement(placed);
             actor.ConfigureContactShapes(2);
@@ -167,14 +258,24 @@ public partial class Atlas
                 (_, _) => throw new NotSupportedException("No player combat in atlas"),
                 (from, to) => Route(from, to, 0).Points,
                 point => chunks.ContainsKey(new(Mathf.FloorToInt(point.X / mapScale), Mathf.FloorToInt(-point.Z / mapScale))),
-                () => 1, globals!, .4f, 9.8f, ActivationDistanceMeters: 2.5f, RouteRegion: Route, DialogueBusy: _ => false);
+                () => 1, globals!, .4f, 9.8f, ActivationDistanceMeters: 2.5f, RouteRegion: Route, DialogueBusy: Interviewing);
             actor.Combat = RuntimeNativeActorCombat.Attach(actor, actor.Skeleton, actor.Appearance.SkeletonPath,
                 state, instance, records, content, 2, 3, context, true, true);
             actor.ConfigureAi(records, quests!, cell, Placement, () => state.ActorFactions(key), clock, globals, state);
             population.AddChild(actor);
             residents.Add(key, actor);
             origins.Add(key, actor.GlobalPosition);
-            GD.Print($"Resident {key} {actor.CurrentPackage} {actor.AiError}");
+            var owner = records.GetEffective(placed.Base);
+            string caption = System.Text.Encoding.Latin1.GetString(owner.ReadSubrecords().FirstOrDefault(row => row.Signature == "FULL").Data.Span).TrimEnd('\0');
+            sightNames.Add(actor, caption.Length > 0 ? caption : key.ToString());
+            GD.Print($"Resident {key} {caption} {actor.CurrentPackage} {actor.AiError}");
+            if (inspectClothing)
+            {
+                var outfit = actor.Appearance;
+                var equipped = outfit.Models.Where(part => outfit.EquippedArmor.Contains(part.Source))
+                    .Select(part => $"{part.Source}={part.ModelPath}");
+                GD.Print($"Clothing {key} {caption} worn={string.Join(",", equipped)} hair={Convert.ToHexString(outfit.HairColorBytes)} parts={actor.Parts.Count} blocked={string.Join(",", outfit.Blockers)}");
+            }
             actor = null;
         }
         catch (Exception e) when (e is InvalidOperationException or InvalidDataException or NotSupportedException or IOException or ArgumentException or KeyNotFoundException)
@@ -187,9 +288,12 @@ public partial class Atlas
     public override void _PhysicsProcess(double delta)
     {
         if (!ready) return;
+        islandTime += delta;
+        foreach (var surface in movingSurfaces) surface.Animate(islandTime);
         if (island.Count > 0)
         {
-            foreach (var person in island) person.Tick((float)delta);
+            foreach (var person in island)
+                person.Tick((float)delta, testing || camera.IsPositionInFrustum(person.Root.GlobalPosition + Vector3.Up * .007f));
             if (testing && ++ticks == 300)
             {
                 int count = island.Count(w => w.Walked > 10);
@@ -197,8 +301,15 @@ public partial class Atlas
                 GetTree().Quit(count == 0 ? 1 : 0);
             }
         }
+        if (routine != null)
+        {
+            TickCitizens((float)delta);
+            if (checkingSight) TestView(delta);
+        }
         if (clock == null) return;
+        state!.ObserveSandboxProcessClock(GetTree().Paused);
         clock.AdvanceSimulation((float)delta);
+        RefreshLight();
         ticks++;
         foreach (var (key, actor) in residents)
         {
@@ -206,11 +317,24 @@ public partial class Atlas
             if (actor.Combat?.PackageMoving == true && actor.Combat.PackageAnimationSelection != null && distance > .1f && walking.Add(key))
                 GD.Print($"Walking {key} package={actor.CurrentPackage} animation={actor.Combat.PackageAnimationSelection} distance={distance}");
         }
+        if (scheduling) { SampleSchedules(); return; }
+        if (checkingSight) { TestView(delta); return; }
         if (!testing || ticks < 300) return;
         foreach (var (key, actor) in residents)
             GD.Print($"Result {key} {actor.CurrentPackage} {actor.GlobalPosition - origins[key]} ai={actor.AiError} combat={actor.Combat?.Error} animation={actor.AnimationError}");
         GD.Print($"Population {residents.Count} walking {walking.Count} hour {clock.Hour}");
         GetTree().Quit(walking.Count == 0 ? 1 : 0);
+    }
+
+    private void TestView(double delta)
+    {
+        try { Observe((float)delta); } catch (Exception e) { GD.PushError(e.ToString()); ready = false; GetTree().Quit(1); return; }
+        if (ticks % 300 == 0 && requestedSubject != null)
+            GD.Print($"Sight {ticks} eye={camera.GlobalPosition} actor={requestedSubject.GlobalPosition} land={Floor(requestedSubject.GlobalPosition, 0)}");
+        if (ticks < Math.Ceiling(60 * SightTestDuration)) return;
+        var seen = (closeShot ? indoorEye.HasValue : watch!.Shown.Count > 0) && CheckInterviewView();
+        GD.Print($"Sighted {seen} lines={completedReadings}/{readings.Count}");
+        GetTree().Quit(seen && completedReadings == readings.Count ? 0 : 1);
     }
 
     private void EndResidents()

@@ -1,3 +1,5 @@
+extern alias Native;
+using Native::OpenNV.Runtime.Presentation.Rendering;
 using Godot;
 
 public partial class Atlas
@@ -5,35 +7,44 @@ public partial class Atlas
     private Camera3D camera = null!;
     private Label caption = null!;
     private Vector3 center, focus;
-    private float extent, seconds, yaw, zoom = 1;
+    private float extent, seconds, yaw, zoom = 1, targetZoom = 1, targetYaw;
     private bool paused, ready;
+    private Coast? coast;
+    private bool tabletop;
 
     private readonly HashSet<(int, int)> painted = new();
 
     private void PaintGround(Landscape world, MorrowindArt art, (float X, float Y) point)
     {
-        var surfaces = new Dictionary<(int, int, int, int), SurfaceTool>();
+        coast = new Coast(world, tabletop);
+        var surfaces = new Dictionary<(int, int, (int, int, int, int)), SurfaceTool>();
         var shader = new Shader { Code = """
             shader_type spatial;
+            """ + "\n" + Coast.MapUniforms + """
             uniform sampler2D sw : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
             uniform sampler2D se : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
             uniform sampler2D nw : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
             uniform sampler2D ne : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
             void fragment() {
+                if(tabletop && from_land(location)>edge) discard;
                 vec2 w = smoothstep(vec2(0.12),vec2(0.88),UV2);
                 ALBEDO = mix(mix(texture(sw,UV).rgb,texture(se,UV).rgb,w.x),
-                             mix(texture(nw,UV).rgb,texture(ne,UV).rgb,w.x), w.y);
+                             mix(texture(nw,UV).rgb,texture(ne,UV).rgb,w.x), w.y) * COLOR.rgb;
                 ROUGHNESS = 1.0;
             }
             """ };
         Texture2D Resolve(int id) => art.Texture(id == 0 ? "_land_default.dds" : world.Ground[id]) ?? throw new InvalidDataException($"Missing terrain texture {id}");
-        foreach (var ((x, y), ids) in world.Paint)
+        // VTEX texel centres lie at vertices 2, 6, 10 ... . Split on these centres
+        // even at a distance so no polygon interpolates across two different sets.
+        foreach (var ((x, y), heights) in world.Tiles)
         {
-            int stride = stops.Any(stop => Math.Abs(x + .5f - stop.Value.X) <= 3 && Math.Abs(y + .5f - stop.Value.Y) <= 3) ? 1 : 4;
-            var heights = world.Tiles[(x, y)];
+            bool dense = stops.Any(stop => Math.Abs(x + .5f - stop.Value.X) <= 3 && Math.Abs(y + .5f - stop.Value.Y) <= 3);
+            var data = world.VertexNormals.GetValueOrDefault((x, y));
+            var tint = world.VertexColors.GetValueOrDefault((x, y));
+            int Step(int i) => dense ? 1 : i is 0 or 62 ? 2 : 4;
             painted.Add((x, y));
-            for (int j = 0; j < 64; j += stride)
-                for (int i = 0; i < 64; i += stride)
+            for (int j = 0; j < 64; j += Step(j))
+                for (int i = 0; i < 64; i += Step(i))
                 {
                     // VTEX groups 16x16 samples into sixteen 4x4 blocks.
                     int Sample(int a, int b)
@@ -44,14 +55,13 @@ public partial class Atlas
                         return tile[(b / 4 * 4 + a / 4) * 16 + b % 4 * 4 + a % 4];
                     }
                     int left = (i - 2) >> 2, bottom = (j - 2) >> 2;
-                    int first = Sample(i / 4, j / 4);
-                    var id = stride == 1 ? (Sample(left, bottom), Sample(left + 1, bottom), Sample(left, bottom + 1), Sample(left + 1, bottom + 1))
-                        : (first, first, first, first);
-                    if (!surfaces.TryGetValue(id, out var surface))
+                    var id = (Sample(left, bottom), Sample(left + 1, bottom), Sample(left, bottom + 1), Sample(left + 1, bottom + 1));
+                    if (!surfaces.TryGetValue((x >> 3, y >> 3, id), out var surface))
                     {
-                        surfaces[id] = surface = new SurfaceTool();
+                        surfaces[(x >> 3, y >> 3, id)] = surface = new SurfaceTool();
                         surface.Begin(Mesh.PrimitiveType.Triangles);
                         var material = new ShaderMaterial { Shader = shader };
+                        coast.Bind(material);
                         material.SetShaderParameter("sw", Resolve(id.Item1));
                         material.SetShaderParameter("se", Resolve(id.Item2));
                         material.SetShaderParameter("nw", Resolve(id.Item3));
@@ -62,19 +72,20 @@ public partial class Atlas
                     {
                         surface.SetUV(new Vector2(u, -v) / 4);
                         surface.SetUV2(new Vector2(u - 2 - left * 4, v - 2 - bottom * 4) / 4);
+                        surface.SetNormal(LandNormal(data, heights, 65, u, v));
+                        surface.SetColor(Tint(tint, v * 65 + u));
                         surface.AddVertex(new(x + u / 64f, heights[v * 65 + u], -y - v / 64f));
                     }
                     Vertex(i, j);
-                    Vertex(i, j + stride);
-                    Vertex(i + stride, j);
-                    Vertex(i + stride, j);
-                    Vertex(i, j + stride);
-                    Vertex(i + stride, j + stride);
+                    Vertex(i, j + Step(j));
+                    Vertex(i + Step(i), j);
+                    Vertex(i + Step(i), j);
+                    Vertex(i, j + Step(j));
+                    Vertex(i + Step(i), j + Step(j));
                 }
         }
         foreach (var surface in surfaces.Values)
         {
-            surface.GenerateNormals();
             surface.Index();
             AddChild(new MeshInstance3D { Mesh = surface.Commit() });
             surface.Dispose();
@@ -152,18 +163,24 @@ public partial class Atlas
             if (vertices.Count > 200000) Flush();
         }
         Flush();
-        if (side == 65 || world.Water.HasValue && world.Water > -10 && world.Water < 10)
-            AddChild(new MeshInstance3D
-            {
-                Position = center + Vector3.Up * (world.Water ?? 0),
-                Mesh = new PlaneMesh { Size = new(right - left, north - south) },
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("284e61"), Roughness = .6f }
-            });
+        if (coast != null)
+        {
+            coast.AddWater(this);
+            if (tabletop) center = coast.Center;
+        }
+        else WaterSheets(world, terrain.Keys);
         AddChild(new WorldEnvironment
         {
-            Environment = new Godot.Environment
+            Environment = atmosphere = new Godot.Environment
             {
-                BackgroundMode = Godot.Environment.BGMode.Sky,
+                BackgroundMode = tabletop ? Godot.Environment.BGMode.Color : Godot.Environment.BGMode.Sky,
+                BackgroundColor = new Color(.87f, .825f, .738f).LinearToSrgb(),
+                TonemapMode = tabletop ? Godot.Environment.ToneMapper.Reinhardt : Godot.Environment.ToneMapper.Linear,
+                TonemapWhite = tabletop ? 1.7f : 1,
+                TonemapExposure = tabletop ? 1.12f : records == null ? 1.29f : 1.15f,
+                SsaoEnabled = true,
+                SsaoRadius = mapScale * .045f,
+                SsaoIntensity = 1.6f,
                 Sky = new Sky
                 {
                     SkyMaterial = new ProceduralSkyMaterial
@@ -177,22 +194,39 @@ public partial class Atlas
                 },
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
                 AmbientLightColor = new Color("e0edff"),
-                AmbientLightEnergy = .58f
+                AmbientLightEnergy = country.Side == 65 ? .77f : .58f
             }
         });
-        AddChild(new DirectionalLight3D
+        AddChild(atlasSun = new DirectionalLight3D
         {
             RotationDegrees = new(-48, -32, 0),
             LightColor = new Color("ffedcc"),
-            LightEnergy = .89f,
+            LightEnergy = country.Side == 65 ? 3.8f : .89f,
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 12 * mapScale,
-            ShadowBias = .12f,
-            ShadowNormalBias = 1.3f
+            ShadowBias = .03f,
+            ShadowNormalBias = .55f
         });
+        if (tabletop)
+        {
+            GetViewport().TextureMipmapBias = -.48f;
+        }
+        RefreshLight(true);
+        SetUpView(title);
+        Frame();
+    }
+
+    private void SetUpView(string title)
+    {
         camera = new() { Fov = 19, Near = .01f, Far = 3000 };
         caption = new() { Position = new(42, 30) };
         AddChild(camera);
+        if (population != null)
+        {
+            var lights = new NativeIsolatedViewLighting();
+            lights.Configure(camera, camera, () => population, Units, Units);
+            AddChild(lights);
+        }
         string display = System.Text.RegularExpressions.Regex.Replace(title, "(MapMarker(Ref)?|World|Ext)$", "");
         caption.Text = System.Text.RegularExpressions.Regex.Replace(display, "(?<=[a-z])(?=[A-Z])", " ").ToUpperInvariant();
         caption.AddThemeFontSizeOverride("font_size", 28);
@@ -200,11 +234,15 @@ public partial class Atlas
         caption.AddThemeConstantOverride("shadow_offset_y", 2);
         AddChild(caption);
         ready = true;
-        Frame();
     }
 
     private void Frame()
     {
+        if (interior != null)
+        {
+            if (requestedSubject != null) lens.Point(camera, CloseView());
+            return;
+        }
         float u = Mathf.SmoothStep(1, 10, seconds);
         float angle = yaw + seconds * .056f - 2.18f;
         float pitch = Mathf.Lerp(1.23f, .88f, u);
@@ -222,29 +260,33 @@ public partial class Atlas
         if (!ready || menu.Visible || testing) return;
         if (observing) { Observe((float)delta); return; }
         UpdateStatus(delta);
-        if (subject != null || watchingIsland >= 0) { Follow(); return; }
+        if (subject != null || watchingIsland >= 0 || following != null) { Follow(); return; }
         if (roaming) { Fly(delta); return; }
+        float glide = 1 - MathF.Exp(-14f * Math.Min((float)delta, .1f));
+        zoom = MathF.Exp(Mathf.Lerp(MathF.Log(zoom), MathF.Log(targetZoom), glide));
+        yaw = Mathf.Lerp(yaw, targetYaw, glide);
         if (!paused) seconds += (float)Math.Min(delta, .1);
         Frame();
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!ready || menu.Visible) return;
+        if (!ready || encoder != null || menu.Visible) return;
         if (e is InputEventKey { Pressed: true, Echo: false } key)
         {
 
+            if (key.Keycode == Key.T && routine != null) { routine.Advance(1); return; }
             if (key.Keycode == Key.T && clock != null) { clock.AdvanceFastTravel(1); return; }
             if (key.Keycode == Key.O) { BeginObservation([]); return; }
-            if (observing) { observing = false; camera.Attributes = null; caption.Visible = true; EndFollow(); }
+            if (observing) { ReleaseReading(); observing = false; camera.Attributes = null; caption.Visible = true; EndFollow(); }
             if (key.Keycode == Key.N) { CycleResident(); return; }
-            if ((subject != null || watchingIsland >= 0) && key.Keycode == Key.Escape) { EndFollow(); return; }
+            if ((subject != null || watchingIsland >= 0 || following != null) && key.Keycode == Key.Escape) { EndFollow(); return; }
             if (key.Keycode is Key.F or Key.R or Key.End) EndFollow();
             if (key.Keycode == Key.F) SetRoaming(!roaming);
             if (key.Keycode is Key.End or Key.R) SetRoaming(false);
             if (key.Keycode == Key.Escape && roaming) { SetRoaming(false); return; }
             if (key.Keycode == Key.Space) paused = !paused;
-            if (key.Keycode == Key.R) { seconds = yaw = 0; zoom = 1; paused = false; }
+            if (key.Keycode == Key.R) { seconds = yaw = targetYaw = 0; zoom = targetZoom = 1; paused = false; }
             if (key.Keycode == Key.End) seconds = 10;
             if (key.Keycode == Key.H) caption.Visible = !caption.Visible;
             if (key.Keycode == Key.Escape) GetTree().Quit();
@@ -264,11 +306,11 @@ public partial class Atlas
             }
             return;
         }
-        if (e is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } move) yaw -= move.Relative.X * .005f;
+        if (e is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } move) targetYaw -= move.Relative.X * .005f;
         if (e is InputEventMouseButton { Pressed: true } mouse)
         {
-            if (mouse.ButtonIndex == MouseButton.WheelUp) zoom = Math.Max(.3f, zoom * .88f);
-            if (mouse.ButtonIndex == MouseButton.WheelDown) zoom = Math.Min(2, zoom / .88f);
+            if (mouse.ButtonIndex == MouseButton.WheelUp) targetZoom = Math.Max(.095f, targetZoom * .85f);
+            if (mouse.ButtonIndex == MouseButton.WheelDown) targetZoom = Math.Min(3.5f, targetZoom / .85f);
         }
     }
 }

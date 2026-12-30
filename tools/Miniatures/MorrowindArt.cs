@@ -5,14 +5,22 @@ using System.Text;
 // end of its hash table. No archive member is written to disk.
 internal sealed class MorrowindArt : IDisposable
 {
-    private readonly BinaryReader archive;
-    private readonly Dictionary<string, (long Offset, int Length)> files = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<BinaryReader> archives = [];
+    private readonly Dictionary<string, (BinaryReader Source, long Offset, int Length)> files = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Texture2D?> textures = new(StringComparer.OrdinalIgnoreCase);
     public int MissingTextures;
+    internal readonly List<IslandSurface> Surfaces = [];
 
-    public MorrowindArt(string path)
+    public MorrowindArt(IEnumerable<string> masters)
     {
-        archive = new(File.OpenRead(path));
+        try { foreach (string master in masters) Add(Path.ChangeExtension(master, ".bsa")); }
+        catch { Dispose(); throw; }
+    }
+
+    private void Add(string path)
+    {
+        var archive = new BinaryReader(File.OpenRead(path));
+        archives.Add(archive);
         if (archive.ReadUInt32() != 256) throw new InvalidDataException(path);
         long hashes = 12L + archive.ReadUInt32();
         int count = archive.ReadInt32();
@@ -28,15 +36,15 @@ internal sealed class MorrowindArt : IDisposable
         for (int i = 0; i < count; i++)
         {
             int index = count * 4 + BitConverter.ToInt32(names, i * 4);
-            files[Encoding.Latin1.GetString(names, index, Array.IndexOf(names, (byte)0, index) - index)] = entries[i];
+            files[Encoding.Latin1.GetString(names, index, Array.IndexOf(names, (byte)0, index) - index)] = (archive, entries[i].Item1, entries[i].Item2);
         }
     }
 
-    public void Dispose() => archive.Dispose();
+    public void Dispose() { foreach (var archive in archives) archive.Dispose(); }
 
     private byte[] Read(string key)
     {
-        var (start, length) = files[key];
+        var (archive, start, length) = files[key];
         if (length is < 1 or > 64000000 || start + length > archive.BaseStream.Length)
             throw new InvalidDataException(key);
         archive.BaseStream.Position = start;
@@ -77,9 +85,21 @@ internal sealed class MorrowindArt : IDisposable
         public List<(float Time, string Key)>? Events;
         public IslandTrack? Track;
         public bool Hidden, Alpha;
+        public ushort AlphaFlags;
+        public byte Threshold;
+        public Color? Diffuse, Glow;
+        public IslandSurface.Control? Motion;
+        public IslandSurface.Key[][]? UVKeys;
         public Vector3[] Points = [], Normals = [];
         public Vector2[] UV = [];
         public int[] Indices = [];
+    }
+
+    private readonly Dictionary<string, (Block[] Blocks, int[] Roots)> bodyFiles = new(StringComparer.OrdinalIgnoreCase);
+    internal (Block[] Blocks, int[] Roots) BodyFile(string name)
+    {
+        if (!bodyFiles.TryGetValue(name, out var file)) bodyFiles.Add(name, file = Parse(name));
+        return file;
     }
 
     internal (Block[] Blocks, int[] Roots) Parse(string model)
@@ -164,6 +184,8 @@ internal sealed class MorrowindArt : IDisposable
                 for (int k = 0; k < keys; k++) b.Events.Add((r.ReadSingle(), Str()));
                 continue;
             }
+            if (type == "NiUVController") { b.Motion = IslandSurface.Control.Read(r); b.Data = Int(); continue; }
+            if (type == "NiUVData") { b.UVKeys = IslandSurface.Read(r); continue; }
             if (type == "NiKeyframeController") { Skip(26); b.Data = Int(); continue; }
             if (type == "NiKeyframeData")
             {
@@ -224,8 +246,22 @@ internal sealed class MorrowindArt : IDisposable
                     b.File = Str();
                     Skip(13);
                     break;
-                case "NiMaterialProperty": Skip(58); break;
-                case "NiAlphaProperty": b.Alpha = true; Skip(3); break;
+                case "NiMaterialProperty":
+                    Skip(14);
+                    var color = Vec();
+                    Skip(12);
+                    var emission = Vec();
+                    Skip(4);
+                    b.Diffuse = new Color(color.X, color.Y, color.Z, r.ReadSingle());
+                    b.Glow = new Color(emission.X, emission.Y, emission.Z);
+                    break;
+                case "NiAlphaProperty":
+                    b.AlphaFlags = r.ReadUInt16(); b.Threshold = r.ReadByte();
+                    b.Alpha = (b.AlphaFlags & 513) != 0;
+                    break;
+                case "NiShadeProperty":
+                    if (r.ReadUInt16() != 1) throw new NotSupportedException("Flat vertex shading");
+                    break;
                 case "NiVertexColorProperty": Skip(10); break;
                 case "NiZBufferProperty":
                 case "NiSpecularProperty":
@@ -242,7 +278,7 @@ internal sealed class MorrowindArt : IDisposable
         var (blocks, roots) = Parse(model);
         var mesh = new ArrayMesh();
         var seen = new HashSet<int>();
-        void Visit(int index, Transform3D parent, int source = -1, bool alpha = false)
+        void Visit(int index, Transform3D parent, int source = -1, Block? alpha = null, Block? paint = null)
         {
             if (index == -1) return;
             if (!seen.Add(index) || seen.Count > 4096) throw new InvalidDataException("Invalid node tree");
@@ -253,10 +289,11 @@ internal sealed class MorrowindArt : IDisposable
             {
                 var value = blocks[prop];
                 if (value.Source >= 0) source = value.Source;
-                if (value.Alpha) alpha = true;
+                if (value.Alpha) alpha = value;
+                if (value.Diffuse != null) paint = value;
             }
             var transform = parent * b.Local;
-            foreach (int child in b.Children) Visit(child, transform, source, alpha);
+            foreach (int child in b.Children) Visit(child, transform, source, alpha, paint);
             if (b.Data < 0) return;
             var d = blocks[b.Data];
             var material = new StandardMaterial3D
@@ -265,8 +302,29 @@ internal sealed class MorrowindArt : IDisposable
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
             };
             if (source >= 0) material.AlbedoTexture = Texture(blocks[source].File);
-            if (alpha) material.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
-            if (material.AlbedoTexture == null) material.AlbedoColor = new Color("ac9776");
+            if (alpha != null)
+            {
+                if ((alpha.AlphaFlags & 512) != 0)
+                {
+                    material.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
+                    material.AlphaScissorThreshold = alpha.Threshold / 255f;
+                }
+                else material.Transparency = BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass;
+            }
+            if (paint?.Diffuse is { } tint)
+                material.AlbedoColor = material.AlbedoTexture == null ? tint : new Color(1, 1, 1, tint.A);
+            if (b.Controller >= 0 && blocks[b.Controller].Motion is { } motion && (motion.Flags & 8) != 0)
+            {
+                if (blocks[blocks[b.Controller].Data].UVKeys is not { } keys) throw new InvalidDataException("UV motion data");
+                Surfaces.Add(new(material, motion, keys));
+                if (paint?.Glow is { } glow && (glow.R > 0 || glow.G > 0 || glow.B > 0))
+                {
+                    material.EmissionEnabled = true;
+                    material.Emission = glow;
+                    material.EmissionTexture = material.AlbedoTexture;
+                    material.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply;
+                }
+            }
             var arrays = new Godot.Collections.Array();
             arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = d.Points.Select(p => transform * p).ToArray();

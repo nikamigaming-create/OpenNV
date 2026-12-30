@@ -1,64 +1,114 @@
 # Miniature flights
 
-Open **Explore.cmd** on the development machine and choose a game. **Balmora.cmd**
-goes straight to Morrowind. The launcher builds with the repository's pinned
-SDK and runs Godot .NET. No installation is modified.
+Open [Explore.cmd](Explore.cmd) and choose a game. [Balmora.cmd](Balmora.cmd)
+goes straight to Morrowind. The launcher builds the shared OpenNV runtime and
+viewer with the repository's pinned SDK, then starts Godot .NET. The game
+installations are read-only. Frame recording is off unless you supply `-Film`.
+
+| Number | Installation | First stop |
+| --- | --- | --- |
+| 1 | Morrowind | Balmora |
+| 2 | Oblivion | Imperial City Waterfront |
+| 3 | Skyrim Special Edition | Whiterun |
+| 4 | Fallout 3 | Megaton |
+| 5 | Fallout New Vegas | Goodsprings |
+| 6 | Fallout 4 VR | Boston Common |
+| 7 | Southern California | Shady Sands |
+| 8 | Fallout 2 | Arroyo Village |
+| 9 | Tactics | Brahmin Wood |
+| 10 | High Water | Miami |
+| 11 | The Long Haul | Freight Yard |
+
+Use `-Steam` to select the common installation folder. Entries 7–11 also need the
+corresponding local campaign build under `-Local` or `OPENNV_LOCAL`. The Long Haul
+uses `OPENNV_TTW_DATA` or the content folder specified with `-Content`. To select a
+different master, use [Fly.ps1](Fly.ps1) directly with `-Master` and `-Place`.
+
+## Controls
 
 | Control | Action |
 | --- | --- |
 | M | Search places and worldspaces. Enter flies to the first match. Double-click another result to choose it. |
-| O | Use OpenNV’s wildlife camera when residents are available, or survey the destination. |
+| O | Watch a resident with the OpenNV wildlife camera, or survey the destination. |
 | N | Follow a resident. Press again to cycle. Esc returns to orbit. |
-| T | Advance one game hour in the Fallout 3 or New Vegas viewer. |
+| T | Advance one game hour in supported simulations. |
 | F | Enter free flight or return to orbit. |
 | Mouse, WASD, Q/E | Look, fly and descend/ascend. Hold Shift to go faster. |
 | Wheel | Change flight speed or orbit distance. |
 | Space, R, End | Pause the orbit, replay the descent or jump to town. |
 | H, Esc | Toggle the title or leave the current mode. Esc in orbit exits. |
 
-For a continuous flight in one worldspace, run
-`./Explore.ps1 -Game 1 -Place 'Seyda Neen' -Stops @('Balmora')`.
-Each stop uses an exact destination name. The route loads its endpoints before
-the camera moves. For a live observation run `./Explore.ps1 -Game 5 -Observe`.
+## Observe and record
 
-Miniatures compiles the existing OpenNV FlightAudit WildlifeWatch, WildlifeHide
-and WildlifeLens sources directly. The project checks this tree and the host
-OpenNV checkout when nested in its local directory. For a separate checkout
-set `$env:FlightSource` to the absolute `runtime/tools/FlightAudit` directory
-from the OpenNV filmmaking branch (`asterisk/next`). That source is required.
+Run these commands from this directory in PowerShell. Select a world with
+`-World` when place names repeat. A substring selects the shortest match.
+Route stops use exact names in a single worldspace. The catalogue includes
+editor IDs, wilderness locations and test spaces.
 
-From PowerShell, run `./Explore.ps1 -Game 5 -Place Goodsprings`. Use `-Steam`
-to change the common folder. Alternatively run `./Fly.ps1 -Master '...\Data\Skyrim.esm' -Place WhiterunWorld`.
-Use `-Place '*'` to list names for the selected world and `-World` to disambiguate.
-A substring selects the shortest match. The menu covers places with height tiles,
-including editor IDs and test spaces. It is not a curated city list.
+```powershell
+.\Explore.ps1 -Game 3 -List
+.\Explore.ps1 -Game 1 -Place 'Seyda Neen' -Stops @('Balmora')
+.\Explore.ps1 -Game 1 -Itinerary .\Islands.json
+.\Explore.ps1 -Game 2 -Hour 9 -Speaker 00009c5b -Rise 2.8 -Observe
+.\Explore.ps1 -Game 5 -Place Goodsprings -Observe
+.\Explore.ps1 -Game 9 -Interview '*'
+.\Explore.ps1 -Game 10 -Interview '02' -Check
+.\Explore.ps1 -Game 11 -Interview 'Kit Vela'
+```
 
-Use `-Check` for headless model loading, menu search, camera and paging checks.
-After building, Godot .NET accepts `--headless --path . -- audit <master> ...`
-for a synthetic terrain check and per-worldspace record inventory.
+Use `-Survey` for the continuous town approach, `-Establish` for the initial
+vertical span in cells, `-Span` for the final framing multiplier and `-Heading`
+for a rotation in degrees. `-Detail` sets the detailed object radius in cells.
+Morrowind defaults to two around each stop. Later worlds use three around
+the active destination and keep an extra cell when leaving a region. Four
+can improve the view over large cities at considerable GPU and memory cost.
+`-Hour` selects the starting hour in Oblivion, Fallout 3 and New Vegas.
 
-## Scope
+An interview needs a local performance card, matching dialogue, a placed
+speaker, audio and mouth animation under `out/Field-Journal/Interviews`.
+The card identifies the reference. The camera uses the posed skeleton and
+checks the line of sight while the speaker delivers the reading. These
+staged conversations do not run quests.
 
-The viewer reads a single base master with its adjacent archives. It omits
-plugins, loose overrides, interiors, scripts and saves. It has no gameplay
-authority. The camera flies through geometry. The New Vegas and Fallout 3 adapters read the base master,
-installed executable calendar and archives. They use native NPC appearance,
-clothing, animation and package owners with a fresh level-one simulation.
-The observer has no player, interior transitions or saved quest progress.
-`--residents` checks five seconds of movement in headless Godot after the
-master and destination arguments. The Morrowind reader supports a subset of
-humanoid body parts, skeletal tracks and simple pathgrid wandering. Timed
-packages, script changes, exact spline interpolation, obstacle avoidance and
-several rigs are unresolved. Oblivion, Skyrim and Fallout 4 lack live actors.
+For a local 1080p export, supply a new MP4 path, for example
+`.\Explore.ps1 -Game 5 -Observe -Seconds 18 -Rate 60 -Film "$env:TEMP\Goodsprings.mp4"`.
+FFmpeg and FFprobe must be on PATH. Interview exports include the recording.
+Itineraries include a subtitle track. A plain camera export has no soundtrack.
+Use `-Close` to hold on an identified speaker and `-Angle` to adjust the view
+in degrees. `-Overlay` accepts local loose-file roots for diagnostic comparisons.
 
-Morrowind uses a sea plane and places props within two cells of the selected
-town. Distant static meshes need a scaled diagonal of at least 512 units.
-The other five games use a six-by-six cell window with a retention margin for models. At low
-altitude the window follows the free camera. Loading can pause flight,
-especially in Boston. Detailed ground textures stay near the destination.
-The viewer mixes terrain layers from LAND weights or Morrowind texture tiles.
-Shader, decal, particle, precombined mesh, distant detail and water behavior
-remain incomplete.
-Unresolved enable chains, unsupported meshes, untextured surfaces and editor
-markers can reduce coverage. The console reports placement and texture counts.
-Rendered instances do not prove visibility or gameplay parity.
+For fast pans and dives, `-Samples 2` renders two distinct times for each
+output frame. Keep the product of `-Rate` and `-Samples` at or below 120.
+`-Supersample` increases spatial resolution per axis up to twice the output
+size. These options apply only when recording.
+
+```powershell
+.\Explore.ps1 -Game 6 -Survey -Detail 4 -Heading 9 -Span 0.43 -Establish 4.5 -Seconds 9 -Samples 2 -Film "$env:TEMP\Boston.mp4"
+```
+
+Keep local media, data and performances out of source control.
+
+## Diagnostics and limits
+
+`-Check` runs without a visible window. `-Schedule` samples a day by advancing
+one hour between short simulations. It cannot establish continuous activity.
+After building, Godot .NET accepts `--headless --path . -- audit <master>` for
+synthetic checks and a record inventory. Fallout 4's strict check also requires
+all palette pairs. Add `--inventory` to report missing pairs. With a master
+and place, `--residents` samples five seconds. In Oblivion add
+`--watch-time=120` to observe two minutes without skipping hours.
+
+The viewer runs without a player or save authority. The Fallout 3 and New
+Vegas adapters use native NPC appearance, movement and package owners in a
+fresh level-one simulation. Morrowind supports a subset of body parts, clothing,
+skeleton tracks and pathgrid wandering. Oblivion uses placed humanoids, race
+parts, armor, animation root motion, directed pathgrids and selected travel
+and wander packages. Quest conditions, leveled outfits, doors, furniture,
+obstacle avoidance and unsupported rigs can leave residents absent or still.
+Skyrim and Fallout 4 do not yet have live residents in the viewer.
+
+The camera can pass through objects in free flight. Detailed terrain and
+objects are paged near destinations. Worldspace coverage, water, effects,
+shaders, fine geometry and transitions remain incomplete. The console reports
+unresolved models, materials, enable chains and actor procedures. Use the
+[plan](../../docs/plan.md) for the current verified scope.

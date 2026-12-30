@@ -8,6 +8,8 @@ internal sealed class IslandRecords
         public string Id = "", Race = "", Model = "", Head = "", Hair = "";
         public bool Female, Beast, Skin;
         public int Slot, Radius;
+        public int ClothingType = -1;
+        public readonly HashSet<int> Slots = [];
         public float[] Heights = [1, 1], Widths = [1, 1];
         public readonly List<string> Gear = [];
         public readonly Dictionary<int, string> MaleParts = [], FemaleParts = [];
@@ -21,9 +23,48 @@ internal sealed class IslandRecords
     public readonly Dictionary<string, Item> Body = new(StringComparer.OrdinalIgnoreCase);
     public readonly Dictionary<(int, int), Grid> Grids = [];
 
+    internal readonly Dictionary<string, (string File, int Volume)> Effects = new(StringComparer.OrdinalIgnoreCase);
+    internal readonly Dictionary<string, List<(string Id, int Weight)>> RegionalSounds = new(StringComparer.OrdinalIgnoreCase);
+    // INDX also reserves a body slot when neither sex supplies a model.
+    // Long garments cover additional joints under the visible mesh.
+    internal void Dress(Item npc, Dictionary<int, string> outfit)
+    {
+        var garments = new List<(int Priority, Item Item)>();
+        foreach (var id in npc.Gear)
+        {
+            if (Armor.TryGetValue(id, out var armor)) garments.Add((1, armor));
+            if (Clothes.TryGetValue(id, out var garment)) garments.Add((garment.ClothingType switch { 4 => 3, 7 => 2, _ => 0 }, garment));
+        }
+        foreach (var (_, item) in garments.OrderBy(g => g.Priority))
+        {
+            if (item.ClothingType == 4)
+            {
+                foreach (int slot in new[] { 3, 4, 5, 11, 12, 13, 14, 19, 20, 21, 22 }) outfit.Remove(slot);
+            }
+            if (item.ClothingType == 7)
+            {
+                outfit.Remove(4); outfit.Remove(21); outfit.Remove(22);
+            }
+            foreach (int slot in item.Slots)
+            {
+                if (slot is 10 or 25) continue;
+                if (slot == 0) outfit.Remove(1);
+                string? model = npc.Female ? item.FemaleParts.GetValueOrDefault(slot) : null;
+                if (string.IsNullOrWhiteSpace(model)) model = item.MaleParts.GetValueOrDefault(slot);
+                if (string.IsNullOrWhiteSpace(model)) outfit.Remove(slot);
+                else outfit[slot] = model;
+            }
+        }
+        bool Covered(int slot) => outfit.TryGetValue(slot, out var id) && Body.TryGetValue(id, out var body) && !body.Skin;
+        bool robe = garments.Any(g => g.Item.ClothingType == 4);
+        if (!outfit.ContainsKey(3) || (npc.Female || robe) && !Covered(3) || !robe && !Covered(4) && !Covered(5))
+            throw new NotSupportedException("Unresolved clothing");
+    }
+
     public void Read(string tag, byte[] data)
     {
         Item item = new();
+        List<(string, int)> sounds = [];
         (int X, int Y) cell = default;
         Vector3[] points = [];
         int[][] paths = [];
@@ -40,6 +81,16 @@ internal sealed class IslandRecords
                 return Encoding.Latin1.GetString(zero < 0 ? bytes : bytes[..zero]);
             }
             if (key == "NAME") item.Id = Value(field);
+            if (tag == "REGN" && key == "SNAM")
+            {
+                if (size != 33) throw new InvalidDataException("Regional sound weight");
+                sounds.Add((Value(field[..32]), field[32]));
+            }
+            if (tag == "SOUN")
+            {
+                if (key == "FNAM") item.Model = Value(field);
+                if (key == "DATA" && size == 3) item.Slot = field[0];
+            }
             if (key == "MODL") item.Model = Value(field);
             if (key == "AI_W" && size == 14) item.Radius = BitConverter.ToInt16(field);
             if (key.StartsWith("AI_")) item.Orders.Add(key);
@@ -69,7 +120,16 @@ internal sealed class IslandRecords
             }
             if (tag is "ARMO" or "CLOT")
             {
-                if (key == "INDX") slot = field[0];
+                if (tag == "CLOT" && key == "CTDT")
+                {
+                    if (size != 12) throw new InvalidDataException("CLOT data extent");
+                    item.ClothingType = BitConverter.ToInt32(field);
+                }
+                if (key == "INDX")
+                {
+                    if (size != 1 || field[0] > 26) throw new InvalidDataException("Body part index");
+                    item.Slots.Add(slot = field[0]);
+                }
                 if (key == "BNAM") item.MaleParts[slot] = Value(field);
                 if (key == "CNAM") item.FemaleParts[slot] = Value(field);
             }
@@ -96,6 +156,8 @@ internal sealed class IslandRecords
         }
         switch (tag)
         {
+            case "REGN": RegionalSounds[item.Id] = sounds; break;
+            case "SOUN": Effects[item.Id] = (item.Model, item.Slot); break;
             case "BODY": Body[item.Id] = item; break;
             case "CLOT": Clothes[item.Id] = item; break;
             case "ARMO": Armor[item.Id] = item; break;

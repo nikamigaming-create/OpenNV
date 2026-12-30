@@ -34,7 +34,11 @@ public partial class Atlas
             if (world.Tiles.ContainsKey(nearby))
             {
                 Page(new Vector2(nearby.X + .5f, nearby.Y + .5f));
-                if (chunks.Count < 36) throw new InvalidDataException("Cell paging");
+                int radius = detailRadius ?? 3;
+                var origin = new Vector2I(Mathf.RoundToInt(loadedCenter.X), Mathf.RoundToInt(loadedCenter.Y));
+                for (int x = -radius; x < radius; ++x)
+                    for (int y = -radius; y < radius; ++y)
+                        if (!chunks.ContainsKey(origin + new Vector2I(x, y))) throw new InvalidDataException("Cell paging");
             }
         }
         _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.R });
@@ -132,6 +136,7 @@ public partial class Atlas
     {
         camera.Position += movement.Normalized() * (float)Math.Min(delta, .1) * rate * speed;
         var point = new Vector2(camera.Position.X, -camera.Position.Z);
+        CenterTerrain(point);
         var cell = (Mathf.FloorToInt(point.X), Mathf.FloorToInt(point.Y));
         if (current != null && current.Tiles.TryGetValue(cell, out var heights))
         {
@@ -144,16 +149,18 @@ public partial class Atlas
 
     public override void _Input(InputEvent e)
     {
-        if (!ready || e is not InputEventKey { Pressed: true, Echo: false } key) return;
+        if (!ready || encoder != null || e is not InputEventKey { Pressed: true, Echo: false } key) return;
         if (menu.Visible && key.Keycode == Key.Escape)
         {
             menu.Hide();
+            if (microphone != null) microphone.StreamPaused = false;
             SetRoaming(roaming);
             GetViewport().SetInputAsHandled();
         }
         else if (!menu.Visible && key.Keycode == Key.M)
         {
             Input.MouseMode = Input.MouseModeEnum.Visible;
+            if (microphone != null) microphone.StreamPaused = true;
             menu.Show();
             menu.MoveToFront();
             search.Clear();

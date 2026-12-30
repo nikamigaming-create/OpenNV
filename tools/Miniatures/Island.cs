@@ -13,7 +13,7 @@ public partial class Atlas
         private float elapsed;
         private readonly Random pick = new(home.GetHashCode());
 
-        public void Tick(float delta)
+        public void Tick(float delta, bool inView)
         {
             elapsed += delta;
             if (grid != null && radius > 0 && !Moving && elapsed >= rig.IdleDuration)
@@ -44,17 +44,19 @@ public partial class Atlas
                 Root.Transform = new(IslandAxis * new Basis(Vector3.Back, Mathf.Atan2(-offset.X, offset.Y)), IslandAxis * position);
                 if (position.IsEqualApprox(destination)) { Moving = false; elapsed = 0; }
             }
-            rig.Sample(Moving, elapsed);
+            if (inView) rig.Sample(Moving, elapsed);
         }
     }
 
     private static readonly Basis IslandAxis = new Basis(Vector3.Right, -Mathf.Pi / 2).Scaled(Vector3.One / 8192);
     private readonly List<Wander> island = [];
+    private readonly List<IslandSurface> movingSurfaces = [];
+    private double islandTime;
     private int watchingIsland = -1;
     private void LoadIsland(Landscape map, MorrowindArt art, (float X, float Y) target)
     {
         var records = map.Island;
-        foreach (var o in map.Objects.Where(o => records.Npcs.ContainsKey(o.Id) && Math.Abs(o.Pose[0] / 8192 - target.X) < 2 && Math.Abs(o.Pose[1] / 8192 - target.Y) < 2))
+        foreach (var o in map.Objects.Where(o => records.Npcs.ContainsKey(o.Id) && stops.Any(stop => Math.Abs(o.Pose[0] / 8192 - stop.Value.X) < 2 && Math.Abs(o.Pose[1] / 8192 - stop.Value.Y) < 2)))
         {
             var npc = records.Npcs[o.Id];
             try
@@ -65,6 +67,7 @@ public partial class Atlas
                 island.Add(new Wander(rig, home, npc.Orders.SequenceEqual(["AI_W"]) ? npc.Radius : 0, grid));
                 rig.Root.Transform = new(IslandAxis * new Basis(Vector3.Back, -o.Pose[5]), IslandAxis * home);
                 AddChild(rig.Root);
+                sightNames[rig.Root] = npc.Id;
             }
             catch (Exception ex) { GD.Print($"Island failed {o.Id} {ex.Message}"); }
         }

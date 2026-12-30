@@ -1,3 +1,5 @@
+extern alias Native;
+using Native::OpenNV.Runtime.Formats.Gamebryo;
 using Godot;
 using System.Text;
 
@@ -18,21 +20,23 @@ internal sealed partial class Scenery
         return new(basis.Scaled(Vector3.One * r.ReadSingle()), p);
     }
 
-    private sealed record Finish(string Diffuse, Vector2 Offset, Vector2 Scale, bool TwoSided,
-        bool Cutout, float Threshold, bool Blend, float Opacity, bool Write, bool Test, bool Decal);
-
-    internal static string Material(Archives archive, string name) => ReadFinish(archive, name).Diffuse;
-
-    private static Finish ReadFinish(Archives archive, string name)
+    private Fallout4Material? ReadFinish(string name)
     {
-        var bytes = archive.Read(Archives.Key("materials", name));
-        if (bytes.Length < 67 || !bytes.AsSpan(0, 4).SequenceEqual("BGSM"u8) || BitConverter.ToInt32(bytes, 4) != 2)
-            throw new InvalidDataException("Unsupported BGSM layout");
-        float Value(int index) => BitConverter.ToSingle(bytes, index);
-        using var reader = new BinaryReader(new MemoryStream(bytes));
-        reader.BaseStream.Position = 63;
-        return new(Text(reader), new(Value(12), Value(16)), new(Value(20), Value(24)),
-            bytes[48] != 0, bytes[42] != 0, bytes[41] / 255f, bytes[32] != 0, Value(28), bytes[43] != 0, bytes[44] != 0, bytes[47] != 0);
+        var rule = paint.Resolve(variant, name);
+        if (!archive.Contains(rule.Target) && !rule.Target.Equals(Archives.Key("materials", name), StringComparison.OrdinalIgnoreCase))
+        {
+            // A missing replacement cannot erase the remaining authored surfaces or their geometry.
+            if (archive.MissingSwaps.Add(rule.Target))
+                GD.Print($"Unresolved MSWP {variant.Swap:X8} {rule.Target}, retaining source material {name}");
+            rule = new(Archives.Key("materials", name), variant.Color);
+        }
+        if (!archive.Contains(rule.Target))
+        {
+            GD.Print($"Unresolved BGSM {rule.Target} on {variant.Path}");
+            return null;
+        }
+        var settings = archive.ReadMaterial(rule.Target);
+        return rule.Color.HasValue ? settings with { PaletteRow = rule.Color.Value } : settings;
     }
 
     private void Modern(byte[] bytes)
@@ -68,20 +72,33 @@ internal sealed partial class Scenery
             return Enumerable.Range(0, n).Select(_ => r.ReadInt32()).ToArray();
         }
         int[] roots = Links();
-        string Texture(int shader, out Finish? finish)
+        string Texture(int shader, out Fallout4Material? finish, out string normal)
         {
             finish = null;
+            normal = "";
             if (shader < 0 || types[shader] != "BSLightingShaderProperty") return "";
             r.BaseStream.Position = offsets[shader] + 4;
             int name = r.ReadInt32();
             if (name >= 0 && strings[name].EndsWith(".bgsm", StringComparison.OrdinalIgnoreCase))
-                return (finish = ReadFinish(archive, strings[name])).Diffuse;
+            {
+                finish = ReadFinish(strings[name]);
+                if (finish != null)
+                {
+                    if (!finish.ModelSpaceNormals) normal = finish.Normal;
+                    return finish.Diffuse;
+                }
+                // Use an embedded texture set only if this shader actually links one.
+                archive.UnboundSurfaces++;
+            }
             Links();
             r.BaseStream.Position += 28;
             int set = r.ReadInt32();
             if (set < 0 || types[set] != "BSShaderTextureSet") return "";
             r.BaseStream.Position = offsets[set];
-            return r.ReadInt32() > 0 ? Text(r) : "";
+            int size = r.ReadInt32();
+            string diffuse = size > 0 ? Text(r) : "";
+            if (size > 1) normal = Text(r);
+            return diffuse;
         }
         var seen = new HashSet<int>();
         void Visit(int i, Transform3D parent)
@@ -91,7 +108,17 @@ internal sealed partial class Scenery
             bool node = type.EndsWith("Node");
             if (!node && type is not ("BSTriShape" or "BSSubIndexTriShape" or "BSMeshLODTriShape" or "BSLODTriShape" or "BSDynamicTriShape")) return;
             r.BaseStream.Position = offsets[i] + 4;
-            Links();
+            var extra = Links();
+            if (block != null)
+            {
+                var restore = r.BaseStream.Position;
+                foreach (int id in extra.Where(id => id >= 0 && types[id] == "NiIntegerExtraData"))
+                {
+                    r.BaseStream.Position = offsets[id];
+                    if (strings[r.ReadInt32()] == "ToggleRefID" && !block.Enabled(r.ReadUInt32())) return;
+                }
+                r.BaseStream.Position = restore;
+            }
             r.ReadInt32();
             if ((r.ReadUInt32() & 1) != 0) return;
             var pose = parent * Transform(r);
@@ -112,6 +139,13 @@ internal sealed partial class Scenery
                 r.BaseStream.Position + size > offsets[i] + sizes[i]) throw new InvalidDataException("Packed size");
             var points = new Vector3[vertices];
             var uv = new Vector2[vertices];
+            int vertexStart = checked((int)r.BaseStream.Position);
+            int normalOffset = (int)(layout >> 16 & 15) * 4, tangentOffset = (int)(layout >> 20 & 15) * 4;
+            var normals = (layout & (1UL << 47)) != 0 ? new Vector3[vertices] : null;
+            var tangents = normals != null && (layout & (1UL << 48)) != 0 ? new float[vertices * 4] : null;
+            if (normals != null && (normalOffset == 0 || normalOffset + 4 > stride) ||
+               tangents != null && (tangentOffset == 0 || tangentOffset + 4 > stride)) throw new InvalidDataException("Packed frame offset");
+            float Signed() => r.ReadByte() * (2f / 255) - 1;
             int rgba = (int)(layout >> 24 & 15) * 4;
             var colors = (layout & (1UL << 49)) != 0 ? new Color[vertices] : null;
             if (colors != null && (rgba == 0 || rgba + 4 > stride)) throw new InvalidDataException("Vertex RGBA offset");
@@ -121,6 +155,22 @@ internal sealed partial class Scenery
                 long start = r.BaseStream.Position;
                 points[k] = stream == 100 || (layout & (1UL << 54)) != 0 ? Vec(r)
                     : new((float)r.ReadHalf(), (float)r.ReadHalf(), (float)r.ReadHalf());
+                float bx = 0;
+                if (tangents != null) bx = stream == 100 || (layout & (1UL << 54)) != 0 ? r.ReadSingle() : (float)r.ReadHalf();
+                if (normals != null)
+                {
+                    r.BaseStream.Position = start + normalOffset;
+                    var n = normals[k] = new Vector3(Signed(), Signed(), Signed()).Normalized();
+                    float by = Signed();
+                    if (tangents != null)
+                    {
+                        r.BaseStream.Position = start + tangentOffset;
+                        var t = new Vector3(Signed(), Signed(), Signed()).Normalized();
+                        var bi = new Vector3(bx, by, Signed());
+                        tangents[k * 4] = t.X; tangents[k * 4 + 1] = t.Y; tangents[k * 4 + 2] = t.Z;
+                        tangents[k * 4 + 3] = n.Cross(t).Dot(bi) < 0 ? -1 : 1;
+                    }
+                }
                 if (uvOffset > 0 && uvOffset + 4 <= stride)
                 {
                     r.BaseStream.Position = start + uvOffset;
@@ -135,15 +185,25 @@ internal sealed partial class Scenery
             }
             int[] indices = Enumerable.Range(0, triangles * 3).Select(_ => (int)r.ReadUInt16()).ToArray();
 
+            var runs = block == null ? null : type == "BSSubIndexTriShape" ?
+                FalloutDistantCells.Read(bytes.AsSpan((int)r.BaseStream.Position, checked((int)(offsets[i] + sizes[i] - r.BaseStream.Position))), stream, triangles) :
+                throw new InvalidDataException($"Unsupported distant geometry {type}");
+            bool ranges = false;
             if (type == "BSMeshLODTriShape")
             {
                 int a = r.ReadInt32(), b = r.ReadInt32(), c = r.ReadInt32();
                 if (a < 0 || b < 0 || c < 0 || a + (long)b + c != triangles)
                     throw new InvalidDataException("Invalid mesh LOD triangle ranges");
-                // These ranges are cumulative detail. The close mesh includes all three.
+                ranges = (a > 0 ? 1 : 0) + (b > 0 ? 1 : 0) + (c > 0 ? 1 : 0) > 1;
             }
-            var tex = Texture(shader, out var finish);
-            Surface(pose, points, uv, indices, tex, alpha >= 0, colors, finish);
+            var tex = Texture(shader, out var finish, out string normalMap);
+            if (ranges && alpha < 0 && finish is not { Blend: true } && finish is not { Decal: true })
+            {
+                int before = indices.Length;
+                indices = FalloutPackedTriangles.DistinctOpaque(bytes.AsMemory(vertexStart, vertices * stride), stride, indices);
+                archive.MatchedDuplicates += (before - indices.Length) / 3;
+            }
+            Surface(pose, points, uv, indices, tex, alpha >= 0, colors, finish, normals, tangents, normalMap, runs);
         }
         foreach (int root in roots) Visit(root, Transform3D.Identity);
         if (mesh.GetSurfaceCount() == 0) throw new InvalidDataException(string.Join("/", types.Distinct().Take(7)));

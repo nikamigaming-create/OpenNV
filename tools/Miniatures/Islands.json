@@ -1,0 +1,116 @@
+{
+  "title": "Where the Water Ends",
+  "subtitle": "Vvardenfell and Solstheim",
+  "tabletop": true,
+  "expansions": true,
+  "stops": [
+    {
+      "place": "Seyda Neen",
+      "note": "A ship ties up here, and the road inland begins at the far end of a plank."
+    },
+    {
+      "place": "Balmora",
+      "note": "Along the Odai, a house on the opposite bank is seldom more than a short walk away."
+    },
+    {
+      "place": "Caldera",
+      "note": "The houses turn their backs to the country and their front doors to one another."
+    },
+    {
+      "place": "Ald-ruhn",
+      "note": "What appears to be a hill behind the houses is the shell of a single enormous animal."
+    },
+    {
+      "place": "Gnisis",
+      "note": "In a fold of the hills, even the busiest path has to make way for the rocks."
+    },
+    {
+      "place": "Gnaar Mok",
+      "note": "Among the trees, roofs are easy to miss. Look for the straight lines of the walkways."
+    },
+    {
+      "place": "Hla Oad",
+      "note": "In this part of the Bitter Coast, it is sometimes quicker to take a boat."
+    },
+    {
+      "place": "Khuul",
+      "note": "A little further north, a landing among the boulders marks the way to Solstheim."
+    },
+    {
+      "place": "Fort Frostmoth",
+      "note": "At the water's edge, the four sides of a fort enclose a patch of sheltered ground."
+    },
+    {
+      "place": "Raven Rock",
+      "note": "The houses have gathered in a clearing, one street back from the shore."
+    },
+    {
+      "place": "Thirsk",
+      "note": "A roof this steep has a considerable advantage in winter."
+    },
+    {
+      "place": "Skaal Village",
+      "note": "Here the path between neighbours is marked by a break in the snow."
+    },
+    {
+      "place": "Dagon Fel",
+      "note": "Across the sea, one of the first signs of habitation is a jetty."
+    },
+    {
+      "place": "Tel Vos",
+      "note": "The stonework rises in a straight line. Its neighbour has other ideas."
+    },
+    {
+      "place": "Vos",
+      "note": "The two settlements are close enough to share a view of the same bay."
+    },
+    {
+      "place": "Tel Mora",
+      "note": "From above, the tops of the towers look remarkably like the crowns of trees."
+    },
+    {
+      "place": "Ghostgate",
+      "note": "Where the barrier crosses the pass, travellers have a single way through."
+    },
+    {
+      "place": "Dagoth Ur",
+      "note": "These dark ridges lead all the way to the broken ground at the summit."
+    },
+    {
+      "place": "Sadrith Mora",
+      "note": "Every so often a gap between the towers opens onto a sheltered inlet."
+    },
+    {
+      "place": "Tel Aruhn",
+      "note": "Out on the coast, the line between a building and a living thing is hard to draw."
+    },
+    {
+      "place": "Tel Fyr",
+      "note": "One tower, several little islands, and a good deal of water in between."
+    },
+    {
+      "place": "Molag Mar",
+      "note": "Almost the entire settlement stands on a single raised platform."
+    },
+    {
+      "place": "Tel Branora",
+      "note": "The last stretch of the journey south is a chain of little crossings."
+    },
+    {
+      "place": "Suran",
+      "note": "With a steep hill on one side and water on the other, the town has grown lengthways."
+    },
+    {
+      "place": "Pelagiad",
+      "note": "The road divides among a collection of small roofs and meets again at the fort."
+    },
+    {
+      "place": "Ebonheart",
+      "note": "At the entrance to the harbour, much of the work of a wall is done by the sea."
+    },
+    {
+      "place": "Vivec",
+      "note": "Here the streets cross open water. A walk from one district to another begins on a bridge."
+    }
+  ]
+}

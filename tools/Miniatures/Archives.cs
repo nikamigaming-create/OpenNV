@@ -1,15 +1,32 @@
+extern alias Native;
+using Native::OpenNV.Runtime.Formats.Gamebryo;
 using System.IO.Compression;
 using System.Text;
 using Godot;
+using Native::OpenNV.Runtime.Content;
+using Native::OpenNV.Runtime.Presentation.Rendering;
 using K4os.Compression.LZ4.Streams;
 
 internal sealed class Archives : IDisposable
 {
-    private readonly record struct Entry(BinaryReader File, long Start, int Size, int Expanded, bool Prefix, bool Lz4,
-        int Width = 0, int Height = 0, int Format = 0);
+    private readonly record struct Entry(BinaryReader? File, long Start, int Size, int Expanded, bool Prefix, bool Lz4,
+        Fallout4TextureLayout? Layout = null, FalloutBsaArchive? Legacy = null);
+    private readonly List<FalloutBsaArchive> legacy = [];
+    private readonly RuntimeLiveContentSource? native;
     private readonly List<BinaryReader> readers = [];
     private readonly Dictionary<string, Entry> entries = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Texture2D?> textures = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Fallout4Material> materials = new(StringComparer.OrdinalIgnoreCase);
+    internal IEnumerable<string> MaterialKeys => entries.Keys.Where(k => k.EndsWith(".bgsm", StringComparison.OrdinalIgnoreCase));
+    internal bool Contains(string key) => native?.TryResolve(key, null, out _) ?? entries.ContainsKey(key);
+    internal readonly HashSet<string> MissingSwaps = new(StringComparer.OrdinalIgnoreCase);
+    public int PaintVariants;
+    public int MatchedDuplicates, NormalMapped, UnboundSurfaces, ValidatedLevels;
+    public int FullResolution;
+    public int LitSurfaces, Effects, NoRenderShapes, EditorBranches, VertexAlpha, Translucent;
+    public long TextureBytes;
+    public int ArchivePyramids { get; private set; }
+    public int ArchiveCubes { get; private set; }
     public int MissingTextures;
     public int LoadedTextures;
 
@@ -17,14 +34,24 @@ internal sealed class Archives : IDisposable
     {
         var root = Path.GetDirectoryName(Path.GetFullPath(master))!;
         var prefix = Path.GetFileNameWithoutExtension(master);
-        if (prefix is "FalloutNV" or "Fallout3") prefix = "Fallout";
+        if (prefix is "FalloutNV" or "Fallout3")
+        {
+            native = RuntimeLiveContentSource.Current;
+            if (native != null) return;
+            prefix = "Fallout";
+        }
         try
         {
-            foreach (var path in Directory.EnumerateFiles(root, prefix + " - *").Order())
+            foreach (var path in InstalledArchives(root, prefix))
             {
-                string kind = Path.GetFileName(path).Split(" - ")[1];
-                if (!kind.StartsWith("Meshes") && !kind.StartsWith("Textures") && !kind.StartsWith("Materials")) continue;
-                if (Path.GetExtension(path).ToLowerInvariant() is not (".bsa" or ".ba2")) continue;
+                if (prefix.Equals("Oblivion", StringComparison.OrdinalIgnoreCase))
+                {
+                    var source = FalloutBsaArchive.OpenOblivion(path);
+                    legacy.Add(source);
+                    var slot = new Entry(null, 0, 0, 0, false, false, Legacy: source);
+                    foreach (string member in source.MemberPaths) entries[member] = slot;
+                    continue;
+                }
                 var file = new BinaryReader(File.OpenRead(path));
                 readers.Add(file);
                 if (file.ReadUInt32() == 0x58445442) IndexBa2(file);
@@ -35,17 +62,85 @@ internal sealed class Archives : IDisposable
         catch { Dispose(); throw; }
     }
 
-    public void ReleaseTextures() => textures.Clear();
+    internal static IEnumerable<string> ArchiveNames(IEnumerable<string> lines)
+    {
+        bool archive = false;
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string line in lines)
+        {
+            string row = line.Split(';')[0].Trim();
+            if (row.StartsWith('['))
+            {
+                archive = row.Equals("[Archive]", StringComparison.OrdinalIgnoreCase);
+                continue;
+            }
+            if (!archive) continue;
+            int split = row.IndexOf('=');
+            if (split <= 0) continue;
+            string key = row[..split].Trim().ToLowerInvariant();
+            if (key is not ("sresourceindexfilelist" or "sresourcestartuparchivelist" or "sresourcearchivelist" or "sresourcearchivelist2") &&
+                !(key.StartsWith("smaster", StringComparison.Ordinal) && key.Contains("archivefilename", StringComparison.Ordinal))) continue;
+            foreach (string name in row[(split + 1)..].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (name.IndexOfAny(['/', '\\', ':']) >= 0 || Path.GetExtension(name).ToLowerInvariant() is not (".bsa" or ".ba2"))
+                    throw new InvalidDataException($"Invalid resource archive name {name}");
+                if (names.Add(name)) yield return name;
+            }
+        }
+    }
+
+    // A normal may be in the interface archive, even if the matching diffuse
+    // and specular maps came from the numbered texture archives.
+    private static IEnumerable<string> InstalledArchives(string root, string prefix)
+    {
+        var install = Directory.GetParent(root)?.FullName ?? throw new DirectoryNotFoundException(root);
+        var ini = new[] { prefix + ".ini", prefix + "_default.ini" }.Select(n => Path.Combine(install, n)).FirstOrDefault(File.Exists);
+        var listed = ini == null ? [] : ArchiveNames(File.ReadLines(ini, Encoding.Latin1)).ToArray();
+        if (listed.Length == 0)
+        {
+            foreach (string file in Directory.EnumerateFiles(root, prefix + " - *").Order())
+                if (Path.GetExtension(file).ToLowerInvariant() is ".bsa" or ".ba2") yield return file;
+            yield break;
+        }
+        foreach (string archive in listed)
+        {
+            string path = Path.Combine(root, archive);
+            if (!File.Exists(path))
+            {
+                GD.Print($"Missing listed archive {archive}");
+                continue;
+            }
+            yield return path;
+        }
+    }
+
+    private readonly HashSet<NativePartialMipTexture> partialUploads = [];
+    public void ReleaseTextures()
+    {
+        // Keep a single shared upload for textures still owned by the visible meshes.
+        foreach (var (name, texture) in textures.ToArray())
+        {
+            if (texture != null && GodotObject.IsInstanceValid(texture) && texture.GetReferenceCount() > 1) continue;
+            textures.Remove(name);
+            if (texture is NativePartialMipTexture partial && partialUploads.Remove(partial)) partial.Dispose();
+        }
+    }
 
     public void Dispose()
     {
+        // Release our RenderingDevice allocations while the rendering server is alive.
+        // The native runtime owns its own cache and can outlive this scene.
+        foreach (var texture in partialUploads) texture.Dispose();
+        partialUploads.Clear();
+        textures.Clear();
         foreach (var file in readers) file.Dispose();
+        foreach (var bsa in legacy) bsa.Dispose();
     }
 
     private void IndexBsa(BinaryReader r)
     {
         uint version = r.ReadUInt32();
-        if (version is not (103 or 104 or 105)) throw new InvalidDataException("BSA version");
+        if (version is not (104 or 105)) throw new InvalidDataException("BSA version");
         long directory = r.ReadUInt32();
         uint flags = r.ReadUInt32();
         int folders = r.ReadInt32(), files = r.ReadInt32();
@@ -105,20 +200,22 @@ internal sealed class Archives : IDisposable
                 int chunks = r.ReadByte();
                 if (r.ReadUInt16() != 24) throw new InvalidDataException("Texture chunk");
                 int height = r.ReadUInt16(), width = r.ReadUInt16();
-                r.ReadByte();
+                int levels = r.ReadByte();
                 int format = r.ReadByte();
-                r.ReadUInt16();
+                bool cube = (r.ReadUInt16() & 1) != 0;
+                var parts = new Fallout4TextureChunk[chunks];
                 for (int c = 0; c < chunks; c++)
                 {
-                    long offset = r.ReadInt64();
-                    int packed = r.ReadInt32(), full = r.ReadInt32(), first = r.ReadUInt16();
-                    r.ReadUInt16();
+                    long position = r.ReadInt64();
+                    int packed = r.ReadInt32(), full = r.ReadInt32(), first = r.ReadUInt16(), last = r.ReadUInt16();
                     r.ReadUInt32();
-                    // Prefer an authored lower mip for miniature surfaces.
-                    if (records[i].Width == 0 || records[i].Width > 1024 && (width >> first) >= 512)
-                        records[i] = new(r, offset, packed == 0 ? full : packed, packed == 0 ? 0 : full,
-                            false, false, width >> first, height >> first, format);
+                    parts[c] = new(position, packed == 0 ? full : packed, full, first, last, packed != 0);
                 }
+                var layout = new Fallout4TextureLayout(width, height, format, levels, cube, parts.OrderBy(p => p.First).ToArray());
+                int bytes = layout.Validate(r.BaseStream.Length);
+                records[i] = new(r, 0, bytes, 0, false, false, layout);
+                if (cube) ArchiveCubes++;
+                else if (levels == layout.FullCount) ArchivePyramids++;
             }
             else throw new InvalidDataException(type);
         }
@@ -134,10 +231,43 @@ internal sealed class Archives : IDisposable
         return start < 0 ? folder + "\\" + path : path[start..];
     }
 
+    internal IEnumerable<string> DistantFiles(string world)
+    {
+        string folder = native == null ? $@"meshes\terrain\{world}\objects" : $@"meshes\landscape\lod\{world}\blocks";
+        if (native != null) return native.ResourcePathsUnder(folder);
+        if (entries.Count == 0) return [];
+        return entries.Keys.Where(k => k.StartsWith(folder + "\\", StringComparison.OrdinalIgnoreCase));
+    }
+
     public byte[] Read(string path)
     {
+        if (native != null) return native.TryRead(path, null, out var payload, out _) ? payload.ToArray() : throw new FileNotFoundException(path);
         var e = entries[path];
-        var r = e.File;
+        if (e.Legacy != null) return e.Legacy.Read(path);
+        var r = e.File ?? throw new InvalidDataException("Archive reader unavailable");
+        if (e.Layout is { } layout)
+        {
+            if (layout.Cube) throw new NotSupportedException($"BA2 cubemap requested as a flat texture: {path}");
+            byte[] chain = new byte[e.Size];
+            int dest = 0;
+            foreach (var block in layout.Chunks)
+            {
+                r.BaseStream.Position = block.Offset;
+                var section = chain.AsSpan(dest, block.Expanded);
+                if (!block.Compressed) r.BaseStream.ReadExactly(section);
+                else
+                {
+                    var compressed = r.ReadBytes(block.Stored);
+                    if (compressed.Length != block.Stored) throw new EndOfStreamException(path);
+                    using var source = new MemoryStream(compressed);
+                    using var z = new ZLibStream(source, CompressionMode.Decompress);
+                    z.ReadExactly(section);
+                    if (z.ReadByte() != -1) throw new InvalidDataException($"Oversized BA2 mip chain {path}");
+                }
+                dest += section.Length;
+            }
+            return chain;
+        }
         r.BaseStream.Position = e.Start;
         int size = e.Size, expanded = e.Expanded;
         if (e.Prefix)
@@ -158,6 +288,41 @@ internal sealed class Archives : IDisposable
         return result;
     }
 
+    public Fallout4Material ReadMaterial(string path)
+    {
+        var key = Key("materials", path);
+        if (!materials.TryGetValue(key, out var material))
+            materials[key] = material = Fallout4Material.Read(Read(key));
+        return material;
+    }
+
+    public Texture2D? Painted(Fallout4Material material)
+    {
+        if (material.Palette.Length == 0) return Texture(material.Diffuse);
+        var colors = Path.ChangeExtension(Key("textures", material.Palette), "dds");
+        var mask = Path.ChangeExtension(Key("textures", material.Diffuse), "dds");
+        var key = $"{mask}|{colors}|{BitConverter.SingleToInt32Bits(material.PaletteRow):X8}";
+        if (textures.TryGetValue(key, out var existing)) return existing;
+        if (!entries.TryGetValue(colors, out var colorEntry) || !entries.TryGetValue(mask, out var maskEntry))
+            throw new InvalidDataException($"Missing palette or mask {colors} {mask}");
+        using var palette = Decode(colorEntry, Read(colors)) ?? throw new InvalidDataException($"Unsupported palette {colors} {colorEntry.Layout?.Format}");
+        using var source = Decode(maskEntry, Read(mask)) ?? throw new InvalidDataException($"Unsupported mask {mask} {maskEntry.Layout?.Format}");
+        static byte[] Rgba(Image image)
+        {
+            if (image.IsCompressed() && image.Decompress() != Error.Ok) throw new InvalidDataException("Palette decompression");
+            if (image.HasMipmaps()) image.ClearMipmaps();
+            image.Convert(Image.Format.Rgba8);
+            return image.GetData();
+        }
+        byte[] pixels = Rgba(source);
+        Fallout4Material.ApplyPalette(pixels, Rgba(palette), palette.GetWidth(), palette.GetHeight(), material.PaletteRow);
+        using var result = Image.CreateFromData(source.GetWidth(), source.GetHeight(), false, Image.Format.Rgba8, pixels);
+        result.GenerateMipmaps();
+        PaintVariants++;
+        LoadedTextures++;
+        return textures[key] = ImageTexture.CreateFromImage(result);
+    }
+
     public Texture2D? Texture(string path)
     {
         if (path.EndsWith(".bgsm", StringComparison.OrdinalIgnoreCase))
@@ -165,8 +330,8 @@ internal sealed class Archives : IDisposable
             if (textures.TryGetValue(path, out var known)) return known;
             try
             {
-                string diffuse = Scenery.Material(this, path);
-                if (diffuse.EndsWith(".dds", StringComparison.OrdinalIgnoreCase)) return textures[path] = Texture(diffuse);
+                var material = ReadMaterial(path);
+                if (material.Diffuse.EndsWith(".dds", StringComparison.OrdinalIgnoreCase)) return textures[path] = Painted(material);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or KeyNotFoundException or ArgumentException)
             {
@@ -177,54 +342,97 @@ internal sealed class Archives : IDisposable
         }
         var key = Path.ChangeExtension(Key("textures", path), "dds");
         if (textures.TryGetValue(key, out var existing)) return existing;
-        if (!entries.ContainsKey(key) && entries.ContainsKey(@"textures\landscape\" + path))
+        if (!Contains(key) && Contains(@"textures\landscape\" + path))
             key = @"textures\landscape\" + path;
+        if (native != null && native.TryRead(key, null, out var payload, out var source))
+        {
+            var result = NativeDdsTexture.LoadCached(native, payload, source, logicalPath: key);
+            LoadedTextures++;
+            return textures[key] = result;
+        }
         if (entries.TryGetValue(key, out var e))
         {
             byte[] data = Read(key);
+            if (e.Layout == null && FalloutDdsMipChain.ReadPartial(data) is { } chain)
+            {
+                LoadedTextures++;
+                if (DisplayServer.GetName() == "headless")
+                {
+                    // The dummy renderer has no RenderingDevice. Check every stored
+                    // level independently; the first supplies dimensions to the survey.
+                    var format = chain.Format switch
+                    {
+                        "BC1" => Image.Format.Dxt1,
+                        "BC2" => Image.Format.Dxt3,
+                        "BC3" => Image.Format.Dxt5,
+                        _ => throw new NotSupportedException(chain.Format)
+                    };
+                    ImageTexture? top = null;
+                    foreach (var level in chain.Levels)
+                    {
+                        using var plane = Image.CreateFromData(level.Width, level.Height, false, format,
+                            data.AsSpan(level.Offset, level.Bytes).ToArray());
+                        if (plane == null || plane.IsEmpty() || plane.GetDataSize() != level.Bytes)
+                            throw new InvalidDataException($"Invalid authored mip level in {key}");
+                        top ??= NativeDdsTexture.Create(plane);
+                        ValidatedLevels++;
+                    }
+                    return textures[key] = top;
+                }
+                var upload = NativeDdsTexture.Load(data, key);
+                if (upload is NativePartialMipTexture partial) partialUploads.Add(partial);
+                return textures[key] = upload;
+            }
             using var image = Decode(e, data);
             if (image != null && !image.IsEmpty())
             {
-                if (!image.HasMipmaps() || image.GetWidth() > 1024 || image.GetHeight() > 1024)
+                if (!image.HasMipmaps() && Math.Max(image.GetWidth(), image.GetHeight()) > 1)
                 {
                     if (image.IsCompressed() && image.Decompress() != Error.Ok)
                     {
                         MissingTextures++;
                         return textures[key] = null;
                     }
-                    while (image.GetWidth() > 1024 || image.GetHeight() > 1024)
-                        image.Resize(Math.Max(1, image.GetWidth() / 2), Math.Max(1, image.GetHeight() / 2));
-                    image.GenerateMipmaps();
+                    if (image.GenerateMipmaps() != Error.Ok) throw new InvalidDataException($"Cannot generate mips for {key}");
                 }
                 LoadedTextures++;
-                return textures[key] = ImageTexture.CreateFromImage(image);
+                if (Math.Max(image.GetWidth(), image.GetHeight()) > 1024) FullResolution++;
+                TextureBytes += image.GetDataSize();
+                return textures[key] = NativeDdsTexture.Create(image);
             }
         }
+        GD.Print($"Unresolved texture {key}");
         MissingTextures++;
         return textures[key] = null;
     }
 
     private static Image? Decode(Entry e, byte[] data)
     {
-        if (e.Width == 0)
+        if (e.Layout is not { } layout)
         {
             if (data.Length < 128) return null;
-            BitConverter.TryWriteBytes(data.AsSpan(28), 1);
+            data = FalloutDdsMipChain.ForImageDecoder(data);
             var image = new Image();
             if (image.LoadDdsFromBuffer(data) == Error.Ok) return image;
             image.Dispose();
             return null;
         }
-        var format = e.Format switch
+        if (layout.Levels != 1 && layout.Levels != layout.FullCount)
+            throw new NotSupportedException($"Partial BA2 chain {layout.Levels}/{layout.FullCount}");
+        if (layout.Format is 87 or 91)
+            for (int i = 0; i < data.Length; i += 4) (data[i], data[i + 2]) = (data[i + 2], data[i]);
+        var format = layout.Format switch
         {
+            28 or 29 or 87 or 91 => Image.Format.Rgba8,
+            61 => Image.Format.R8,
             71 or 72 => Image.Format.Dxt1,
             74 or 75 => Image.Format.Dxt3,
             77 or 78 => Image.Format.Dxt5,
+            80 => Image.Format.RgtcR,
+            83 => Image.Format.RgtcRg,
             98 or 99 => Image.Format.BptcRgba,
-            _ => Image.Format.Max
+            _ => throw new NotSupportedException($"DX10 texture format {layout.Format}")
         };
-        int n = ((e.Width + 3) / 4) * ((e.Height + 3) / 4) * (format == Image.Format.Dxt1 ? 8 : 16);
-        if (format == Image.Format.Max || n > data.Length) return null;
-        return Image.CreateFromData(e.Width, e.Height, false, format, data[..n]);
+        return Image.CreateFromData(layout.Width, layout.Height, layout.Levels > 1, format, data);
     }
 }
