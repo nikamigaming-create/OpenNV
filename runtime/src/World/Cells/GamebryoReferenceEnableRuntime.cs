@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using Godot;
 
+using OpenNV.Runtime.Content;
 using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
@@ -44,7 +45,11 @@ internal static class GamebryoReferenceEnableRuntime
         return [.. reference is CollisionObject3D own ? found.Prepend(own) : found];
     }
 
-    internal static void Apply(Node3D reference, bool enabled)
+    internal static void Apply(Node3D reference, bool enabled) => Apply(reference, enabled, unloading: false);
+
+    internal static void Unload(Node3D reference) => Apply(reference, false, unloading: true);
+
+    private static void Apply(Node3D reference, bool enabled, bool unloading)
     {
         ExceptionDispatchInfo? failure = null;
         CollisionObject3D[]? collisions = null;
@@ -71,6 +76,13 @@ internal static class GamebryoReferenceEnableRuntime
                     if (node is IGamebryoReferenceEnableLifecycle lifecycle) lifecycleSnapshot.Add(lifecycle);
                 }
                 collisions = collisionSnapshot.ToArray();
+                // An unload owns attached loops even if the script still has
+                // the reference enabled. Use the same ordered snapshot, ahead
+                // of general cancellation, without a second walk of the tree.
+                if (unloading)
+                    foreach (var owner in lifecycleSnapshot)
+                        if (owner is NativeOwnedAnimationSoundPlayer source)
+                            Attempt(source.UnloadSourceLoops);
                 foreach (var owner in lifecycleSnapshot)
                     Attempt(owner.BeforeReferenceDisabled);
             }

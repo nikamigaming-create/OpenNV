@@ -133,12 +133,14 @@ public partial class RuntimeCoordinator
         if (_nativePlayer is not { } player || _nativeActiveCell?.Cell.Worldspace is not { } world ||
             _nativeDoorLoading || GetTree().Paused) return;
         AdmitNativeArrivals(Presentation.FreeFlight.Settling ? null : NativeArrivalBudget);
-        _nativeReferencePresentation?.PutAway(NativeArrivalBudget / 4);
+        _nativeReferencePresentation?.PutAway(Presentation.FreeFlight.Active ? NativeArrivalBudget : NativeArrivalBudget / 4);
         var units = _configuration.World.GameUnitsToMeters;
         // The world is loaded around whoever looks at it: the player, or the camera that flew off.
         var position = Presentation.FreeFlight.Eye?.Origin ?? player.GlobalPosition;
         var flying = Presentation.FreeFlight.Active;
         var speed = flying ? Presentation.FreeFlight.Speed : player.Velocity;
+        var motion = Presentation.FreeFlight.LatestVelocity;
+        if (flying && !FalloutExteriorStreamTarget.Steady(speed.X, speed.Z, motion.X, motion.Z)) speed = Vector3.Zero;
         var coordinates = NativeCellAt(position);
         // The camera may fly out over the edge of a small land. There is nothing to load there; what is loaded stays.
         if (flying && _nativeGridRead is null && _nativeGridUploads is null && coordinates != _nativeActiveCell.Cell.Coordinates &&
@@ -204,7 +206,11 @@ public partial class RuntimeCoordinator
                     _nativeWalkableGrid.Contains(coordinates) && _nativeWalkableGrid.Contains(ahead) &&
                     FalloutExteriorStreamTarget.CoveredInFlight(center, position.X, -position.Z, speed.X, -speed.Z, units))
                     return;
-                target = (ahead.X, ahead.Y);
+                target = flying
+                    ? FalloutExteriorStreamTarget.FlightLead(position.X, -position.Z, speed.X, -speed.Z, units, _nativeWalkableGrid.Count >= 25)
+                    : ahead;
+                if (flying && target != coordinates && FalloutExteriorGrid.CellAt(_nativePluginStack!, world, target) is null)
+                    target = ahead != target && FalloutExteriorGrid.CellAt(_nativePluginStack!, world, ahead) is not null ? ahead : coordinates;
             }
             if (target == _nativeActiveCell.Cell.Coordinates || target == _nativeGridFailed) return;
             var currentRoot = _nativeCurrentCellRoot ?? throw new InvalidOperationException("Exterior stream has no current CELL root.");
@@ -221,22 +227,19 @@ public partial class RuntimeCoordinator
             var cancellation = _nativeGridReadCancellation.Token;
             _nativeGridRead = Task.Run(async () =>
             {
-                var (grid, lands) = await FalloutContentWorkers.Run(() =>
+                var grid = await FalloutContentWorkers.Run(() =>
+                    ResolveExterior(world, [(target.Item1 + .5f) * 4096, (target.Item2 + .5f) * 4096, position.Y / units]), cancellation);
+                // Decode independent LANDs on the same bounded pool as models. Do not
+                // hold a worker slot while waiting for other slots or a cancelled read.
+                var incoming = grid.Cells.Where(cell => !resident.Contains(cell.Coordinates!.Value) || !residentLand.Contains(cell.FormKey));
+                var decoded = await Task.WhenAll(incoming.Select(cell => FalloutContentWorkers.Run(() =>
                 {
-                    var resolved = ResolveExterior(world, [(target.Item1 + .5f) * 4096, (target.Item2 + .5f) * 4096, position.Y / units]);
-                    var landscapes = resolved.Cells.Where(cell => !resident.Contains(cell.Coordinates!.Value) || !residentLand.Contains(cell.FormKey)).ToDictionary(cell => cell.FormKey,
-                        cell =>
-                        {
-                            cancellation.ThrowIfCancellationRequested();
-                            return FalloutLandscapeTransportResolver.ResolveCell(_nativePluginStack!, cell, resolved.PersistentCell);
-                        });
-                    foreach (var land in landscapes.Values.OfType<FalloutLandscapeTransport>())
-                    {
-                        cancellation.ThrowIfCancellationRequested();
-                        RuntimeNativeLandscapeTransportBuilder.Prepare(land, units);
-                    }
-                    return (resolved, landscapes);
-                }, cancellation);
+                    var land = FalloutLandscapeTransportResolver.ResolveCell(_nativePluginStack!, cell, grid.PersistentCell);
+                    cancellation.ThrowIfCancellationRequested();
+                    if (land is not null) RuntimeNativeLandscapeTransportBuilder.Prepare(land, units);
+                    return (cell.FormKey, Land: land);
+                }, cancellation)));
+                var lands = decoded.ToDictionary(row => row.FormKey, row => row.Land);
                 var models = await PrepareModels(grid.Scene, content, residentModels, units, cancellation);
                 return new PreparedExteriorGrid(grid, lands, models);
             });

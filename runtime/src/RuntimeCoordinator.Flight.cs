@@ -11,6 +11,8 @@ public partial class RuntimeCoordinator
     private Presentation.FreeFlight _flight = null!;
     internal Presentation.FreeFlight Flight => _flight;
     internal float FlightUnits => _configuration.World.GameUnitsToMeters;
+    internal (int Arrivals, int Warm, int Uploads) FlightBacklog => (_nativeArrivalOrder.Count,
+        _nativeReferencePresentation?.WarmNodeCount ?? 0, _nativeGridUploads?.Count ?? 0);
 
     // The near grid can lag behind distant terrain. This is a residency check only.
     internal bool FlightResident(Vector3 origin)

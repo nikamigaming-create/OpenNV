@@ -53,6 +53,8 @@ public sealed partial class FlightAudit
                 var times = new List<double>(2048);
                 var cells = new HashSet<(int, int)>();
                 int missing = 0, behind = 0, voidBelow = 0, voidAhead = 0;
+                int arrivals = 0, warmNodes = 0, uploads = 0, duringArrivals = 0, longest = 0, streak = 0;
+                double gap = 0, maxGap = 0;
                 double distance = 0;
                 var at = origin;
                 work?.Restart();
@@ -67,7 +69,23 @@ public sealed partial class FlightAudit
                         throw new InvalidOperationException("Flight interrupted or camera displaced.");
                     times.Add(Stopwatch.GetElapsedTime(before, now).TotalMilliseconds);
                     before = now;
-                    if (!_game.FlightResident(at)) missing++;
+                    var backlog = _game.FlightBacklog;
+                    arrivals = Math.Max(arrivals, backlog.Arrivals);
+                    warmNodes = Math.Max(warmNodes, backlog.Warm);
+                    uploads = Math.Max(uploads, backlog.Uploads);
+                    if (!_game.FlightResident(at))
+                    {
+                        missing++;
+                        if (backlog.Arrivals > 0) duringArrivals++;
+                        longest = Math.Max(longest, ++streak);
+                        gap += times[^1];
+                        maxGap = Math.Max(maxGap, gap);
+                    }
+                    else
+                    {
+                        gap = 0;
+                        streak = 0;
+                    }
                     var ahead = Position(distance + 4096);
                     if (!_game.FlightResident(ahead)) behind++;
                     if (!HasSurface(at)) voidBelow++;
@@ -104,6 +122,12 @@ public sealed partial class FlightAudit
                     missing_ahead = behind,
                     no_surface = voidBelow,
                     no_surface_ahead = voidAhead,
+                    missing_during_arrivals = duringArrivals,
+                    longest_gap_frames = longest,
+                    longest_gap_ms = Math.Round(maxGap, 2),
+                    peak_arrivals = arrivals,
+                    peak_warm_nodes = warmNodes,
+                    peak_uploads = uploads,
                     working_mib = process.WorkingSet64 >> 20
                 };
                 GD.Print("OPENNV_TRAVERSAL_RESULT " + JsonSerializer.Serialize(row));

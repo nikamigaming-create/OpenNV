@@ -282,6 +282,12 @@ internal static partial class NativeNavigationContracts
             FalloutExteriorStreamTarget.CoveredInFlight((0, 0), width * 1.7f, width, 125, 0, units) ||
             !FalloutExteriorStreamTarget.CoveredInFlight((0, 0), width * 1.7f, width, -125, 0, units))
             throw new InvalidOperationException("Flight demand lost inner-ring coverage, negative coordinates or lead time.");
+        if (!FalloutExteriorStreamTarget.Steady(5, -1, 10, -2) || FalloutExteriorStreamTarget.Steady(0, 0, 5, 0) ||
+            FalloutExteriorStreamTarget.Steady(3, 0, -4, 0) || FalloutExteriorStreamTarget.Steady(4, 3, 3, -4) ||
+            FalloutExteriorStreamTarget.FlightLead(-.5f * width, .5f * width, 0, -4 * width, units, true) != (-1, -2) ||
+            FalloutExteriorStreamTarget.FlightLead(-.5f * width, .5f * width, 0, -4 * width, units, false) != (-1, -1) ||
+            FalloutExteriorStreamTarget.FlightLead(-.5f * width, .5f * width, 4 * width, width, units, true) != (1, 1))
+            throw new InvalidOperationException("Flight demand lost turn rejection or second-ring limits.");
         if (FalloutExteriorStreamTarget.Predict(width - 10, 10, 5, 0, units) != (1, 0) ||
             FalloutExteriorStreamTarget.Predict(-1, -1, 0, 0, units) != (-1, -1) ||
             FalloutExteriorStreamTarget.Predict(-1, -1, -1000, 1000, units) != (-2, 0))

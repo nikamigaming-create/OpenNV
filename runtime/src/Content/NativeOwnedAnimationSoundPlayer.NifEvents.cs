@@ -197,6 +197,8 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer : IGamebryoReferen
             owner.RetireAttachedLoops();
     }
 
+    internal void UnloadSourceLoops() => RetireAttachedLoops();
+
     void IGamebryoReferenceEnableLifecycle.BeforeReferenceDisabled()
     {
         if (_voices.Count == 0 || _events?.SourceEmitterDisabled != true) return;

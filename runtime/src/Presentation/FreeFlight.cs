@@ -19,7 +19,7 @@ internal sealed partial class FreeFlight : Node
     private Camera3D? _camera, _left;
     private readonly List<CanvasLayer> _hidden = [];
     private CanvasLayer? _notes;
-    private Vector3 _motion, _speed, _was;
+    private Vector3 _motion, _speed, _was, _latestVelocity;
     private Vector2 _look, _turning;
     private float _pace = Pace, _yaw, _pitch;
     private double _noted;
@@ -30,6 +30,7 @@ internal sealed partial class FreeFlight : Node
     internal static Transform3D? Eye => _flying?._camera is { } camera ? camera.GlobalTransform : null;
     /// <summary>How fast the eye is really moving, however it is being moved.</summary>
     internal static Vector3 Speed => _flying?._speed ?? Vector3.Zero;
+    internal static Vector3 LatestVelocity => _flying?._latestVelocity ?? Vector3.Zero;
     /// <summary>The eye is back with the player, and the ground there is still being loaded again.</summary>
     internal static bool Settling { get; private set; }
 
@@ -57,7 +58,7 @@ internal sealed partial class FreeFlight : Node
         _pace = Pace;
         _flying = this;
         _was = _camera.GlobalPosition;
-        _speed = Vector3.Zero;
+        _speed = _latestVelocity = Vector3.Zero;
         foreach (var layer in GetTree().Root.FindChildren("*", "CanvasLayer", true, false).OfType<CanvasLayer>().Where(layer => layer.Visible))
         {
             layer.Visible = false;
@@ -168,7 +169,11 @@ internal sealed partial class FreeFlight : Node
         var wish = _camera.GlobalBasis * new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.S, Key.W)) + Vector3.Up * Axis(Key.Space, Key.Ctrl);
         _motion = _motion.Lerp(wish.LimitLength(1) * _pace * (Input.IsPhysicalKeyPressed(Key.Shift) ? 4 : 1), 1 - MathF.Exp(-(float)delta * 4));
         _camera.GlobalPosition += _motion * (float)delta;
-        if (delta > 0) _speed = _speed.Lerp((_camera.GlobalPosition - _was) / (float)delta, 1 - MathF.Exp(-(float)delta * 3));
+        if (delta > 0)
+        {
+            _latestVelocity = (_camera.GlobalPosition - _was) / (float)delta;
+            _speed = _speed.Lerp(_latestVelocity, 1 - MathF.Exp(-(float)delta * 3));
+        }
         _was = _camera.GlobalPosition;
     }
 

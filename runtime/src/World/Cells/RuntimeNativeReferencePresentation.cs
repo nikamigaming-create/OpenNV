@@ -313,11 +313,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
     // A warm model is only a construction cache. It has left the
     // authoritative resident set, so attached loops unload exactly
     // as they do when its model is freed. Finite voices stay hosted.
-    private static void PutOut(Node3D node)
-    {
-        NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(node);
-        GamebryoReferenceEnableRuntime.Apply(node, false);
-    }
+    private static void PutOut(Node3D node) => GamebryoReferenceEnableRuntime.Unload(node);
 
     internal RuntimeNativeReferencePresentation(FalloutReferenceWorld world, IReadOnlyList<FalloutPlacedReference> references,
         Func<FalloutPlacedReference, Node3D?> materialize)

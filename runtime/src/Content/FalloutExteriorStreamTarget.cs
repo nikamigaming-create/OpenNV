@@ -5,6 +5,32 @@ namespace OpenNV.Runtime.Content;
 // until the player actually enters its center cell.
 internal static class FalloutExteriorStreamTarget
 {
+    // A long look along the tangent sends a circling camera to a place it
+    // never reaches. Project only while recent heading and momentum agree.
+    internal static bool Steady(float vx, float vy, float latestX, float latestY)
+    {
+        var speed2 = vx * vx + vy * vy;
+        var latest2 = latestX * latestX + latestY * latestY;
+        var dot = vx * latestX + vy * latestY;
+        return dot > 0 && dot * dot >= .9f * speed2 * latest2;
+    }
+
+    // In a full grid there can be a second ring of real terrain. Cover the
+    // time spent reading and publishing a strip while still covering the eye.
+    internal static (int X, int Y) FlightLead(float x, float y, float vx, float vy, float units, bool secondRing)
+    {
+        var near = Predict(x, y, vx, vy, units);
+        if (!secondRing) return near;
+        var width = 4096 * units;
+        int Project(float position, float velocity, int adjacent)
+        {
+            if (Math.Abs(velocity) < width * 2) return adjacent;
+            var here = (int)MathF.Floor(position / width);
+            return here + Math.Sign(velocity) * 2;
+        }
+        return (Project(x, vx, near.X), Project(y, vy, near.Y));
+    }
+
     // A flying eye can turn over the same patch many times. Keep the current
     // grid while its inner ring covers both the eye and a short projection of
     // its motion. The outer ring remains available while a replacement loads.
