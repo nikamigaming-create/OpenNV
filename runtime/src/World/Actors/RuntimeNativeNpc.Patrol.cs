@@ -33,6 +33,7 @@ internal partial class RuntimeNativeNpc
             InterruptSandboxMarker();
             return;
         }
+        if (_wanderPackage is not null) { AdvanceWander(delta); return; }
         if (_sandboxPackage is not null || _pendingCurrentLocationSandbox is not null) { AdvanceSandbox(delta); return; }
         if (_sleepPackage is not null || _pendingCurrentLocationSleep is not null) { AdvanceSleep(delta); return; }
         if (_eatPackage is not null || _pendingCurrentLocationEat is not null) { AdvanceEat(delta); return; }

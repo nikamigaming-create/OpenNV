@@ -13,7 +13,8 @@ internal partial class RuntimeNativeNpc
     internal FalloutFollowPackage? FollowCombatSource => _followPackage;
 
     internal bool PackageAllowsUnprovokedCombat(FalloutFormKey? attackedTarget) =>
-        _sandboxPackage?.DefensiveCombat != true && _followPackage?.AllowsUnprovokedCombat(attackedTarget) != false;
+        _sandboxPackage?.DefensiveCombat != true && _wanderPackage?.DefensiveCombat != true &&
+        _followPackage?.AllowsUnprovokedCombat(attackedTarget) != false;
 
     private void BeginSandbox(FalloutPluginRecord package, bool initializing)
     {

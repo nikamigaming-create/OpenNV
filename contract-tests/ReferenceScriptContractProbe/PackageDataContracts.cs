@@ -164,6 +164,11 @@ internal static class PackageDataContracts
             packages.Add(Package(0x48b, 12, 12, 0, Location(2, 0x87654321)));
             packages.Add(Package(0x48c, 12, 12, 0, Location(1, 0x800), Location(1, 0x800)));
             packages.Add(Package(0x48d, 12, 12, 0, Field("PLDT", new byte[11])));
+            packages.Add(Package(0x4f0, 12, 5, 0x400000, Location(2, radius: 512)));
+            packages.Add(Package(0x4f1, 8, 5, 0x802000, Location(3, radius: 256)));
+            packages.Add(Package(0x4f2, 12, 5, 0, Location(2, radius: 0)));
+            packages.Add(Package(0x4f3, 12, 5, 0, Location(2, radius: 512), specific: 1));
+            packages.Add(Package(0x4f4, 12, 5, 0, Location(2, radius: 512), Target(2, 18, 2)));
             packages.Add(Package(0x48e, 12, 0, 0x00080000, Location(2, radius: 10), Target(2, 18, 2), specific: 0x0200));
             packages.Add(Package(0x48f, 12, 0, 0x00883400, Location(2, radius: 10), Target(2, 18, 2), specific: 0x0200));
             for (byte kind = 18; kind <= 38; kind++)
@@ -378,6 +383,15 @@ internal static class PackageDataContracts
             Reject(() => FalloutPackageSchedule.Read(records.GetEffective(Key(0x484))));
             using var world = new FalloutReferenceWorld(records);
             var currentSandbox = FalloutSandboxPackage.Read(records.GetEffective(Key(0x48b)));
+            var currentWander = FalloutWanderPackage.Read(records.GetEffective(Key(0x4f0)));
+            var editorWander = FalloutWanderPackage.Read(records.GetEffective(Key(0x4f1)));
+            Require(currentWander is { Area: { Type: 2, Radius: 512 }, DefensiveCombat: true, Running: false } &&
+                editorWander is { Area: { Type: 3, Radius: 256 }, Running: true, WeaponDrawn: true },
+                "Wander lost its declared location, radius or locomotion.");
+            foreach (var invalid in new uint[] { 0x48b, 0x4f2, 0x4f3, 0x4f4 })
+                Reject(() => FalloutWanderPackage.Read(records.GetEffective(Key(invalid))));
+            Reject(() => currentWander.Origin(world, Key(0x901)));
+            var placed = editorWander.Origin(world, Key(0x901));
             Reject(() => currentSandbox.Location(records, world, Key(0x901)));
             Reject(() => world.CaptureActorPackageStartLocation(Key(0x901), 1));
             world.Get(Key(0x901)).QuerySpatialPlacement = () => new(Key(0x800), [10, 20, 30], [0, 0, 0]);
@@ -391,6 +405,12 @@ internal static class PackageDataContracts
             using (var coldSandboxLocation = new FalloutReferenceWorld(records))
             {
                 coldSandboxLocation.Restore(world.Capture());
+                var start = currentWander.Origin(coldSandboxLocation, Key(0x901));
+                start.Position[0] = 777;
+                Require(currentWander.Origin(coldSandboxLocation, Key(0x901)).Position.SequenceEqual([10f, 20f, 30f]) &&
+                    editorWander.Origin(coldSandboxLocation, Key(0x901)).Position.SequenceEqual(placed.Position),
+                    "Wander recentered, shared coordinates, or lost the authored placement during restore.");
+                Console.WriteLine("OPENNV_WANDER_AREA_PASS current=true editor=true cold=true rejected=4 gameplay=unverified");
                 Require(currentSandbox.Location(records, coldSandboxLocation, Key(0x901)).Location.SequenceEqual([10f, 20f, 30f]),
                     "Current-location Sandbox lost its actor start on cold restore.");
             }

@@ -129,6 +129,11 @@ internal partial class RuntimeNativeNpc
         scene.Root.SetMeta("opennv_source_model", part.ModelPath!);
         scene.Root.SetMeta("opennv_source_part", part.Role);
         scene.Root.SetMeta("opennv_source_form", part.Source.ToString());
+        if (prepared.IncompatibleMorph is { } mismatch)
+        {
+            scene.Root.SetMeta("opennv_incompatible_egm", mismatch);
+            GD.PushWarning($"OPENNV_EQUIPMENT_MORPH_DIVERGENCE {part.Source}: {mismatch}");
+        }
         if (prepared.MorphIdentity is { } identity) scene.Root.SetMeta("opennv_source_egm", identity);
     }
 }

@@ -62,6 +62,7 @@ internal partial class RuntimeNativeNpc
     // travel procedure ends on arrival; furniture exit has its own transition.
     private int CurrentAiProcedure => Combat?.ScriptCombatProcedure ?? Combat?.ScriptEatProcedure ?? (_requestedSelection is not null || _aiError is not null
         ? throw new NotSupportedException("Current AI procedure has no admitted native continuation.")
+        : _wanderPackage is not null ? 7
         : _sandboxPackage is not null ? CurrentSandboxAiProcedure
         : _sitting == 2
         ? throw new NotSupportedException("Furniture entry needs its native script-visible procedure code.")
@@ -602,6 +603,7 @@ internal partial class RuntimeNativeNpc
                 ClearFollow();
                 _patrol = null; _patrolProgress = null;
                 _guardPackage = null; _guardProgress = null;
+                EndWander();
                 _sandboxPackage = null; _sandboxWander = null; _pendingCurrentLocationSandbox = null;
                 _sleepPackage = null; _sleepProgress = null; _sleepBeds = null; _pendingCurrentLocationSleep = null;
                 CancelProcedureIdle("eat");
@@ -622,6 +624,7 @@ internal partial class RuntimeNativeNpc
             _packageIdles = new(_packageIdleSource, _idleReplays,
                 idle => _idleConditions!.AllPass(idle, EvaluateAiCondition));
             if (_packageIdleSource.Procedure == 0) { BeginFindFurniture(selected); return; }
+            if (_packageIdleSource.Procedure == 5) { BeginWander(selected, initializing); return; }
             if (_packageIdleSource.Procedure == 12) { BeginSandbox(selected, initializing); return; }
             if (_packageIdleSource.Procedure is 1 or 7) { BeginFollow(selected, initializing); return; }
             if (_packageIdleSource.Procedure == 2) { BeginEscort(selected, initializing); return; }

@@ -80,9 +80,10 @@ internal sealed partial class FalloutReferenceWorld
         var effects = source.Effects.Where(effect => FalloutCondition.AllPass(effect.Conditions, condition =>
             condition.RunOn == 0 ? condition.Function switch
             {
+                47 when condition.Argument2 == 0 => (float)FalloutInventoryItemCounts.Count(records, inventory, condition.FormArgument1),
                 586 when condition.Argument1 == 0 && condition.Argument2 == 0 => hardcore ? 1 : 0,
                 449 when condition.Argument2 == 0 => AcquiredPerks(reference).Contains(condition.FormArgument1) ? 1 : 0,
-                _ => throw new NotSupportedException("Actor ingestible condition is unbound.")
+                _ => throw new NotSupportedException($"Actor ingestible {item} condition {condition.Function} ({condition.Argument1}, {condition.Argument2}) is unbound.")
             } : throw new NotSupportedException("Actor ingestible condition has an unbound subject."))).ToArray();
         var beforeValues = new Dictionary<string, FalloutActorValue>(actor.ActorValues);
         var afterValues = new Dictionary<string, FalloutActorValue>(beforeValues);
