@@ -7,11 +7,48 @@ import unittest
 
 import numpy as np
 
-from worlds.crosscountry import distant_water as water, highway, highway_lod, horizon, seaway
+from worlds.crosscountry import distant_water as water, highway, highway_lod, horizon, route_shop, seaway
 from worlds.crosscountry.atlas import CELL
 
 
 class Water(unittest.TestCase):
+    def test_only_isolated_low_crests_sink(self):
+        low = seaway.SEA + 4.
+        floor = np.full((9, 11), seaway.SEA - 56.)
+        floor[2, 2] = seaway.SEA + 36.
+        floor[3, 3:8] = low
+        floor[6, 3:8] = low
+        floor[8, 10] = seaway.SEA + 20.
+        floor[0, 10] = seaway.SEA + 28.
+        revised = seaway.remove_shoals(floor)
+        np.testing.assert_array_equal(floor[:6], revised[:6])
+        self.assertTrue((revised[6:] < seaway.SEA).all())
+        np.testing.assert_array_equal(seaway.remove_shoals(revised), revised)
+
+    def test_south_of_last_pier_is_open_water_at_every_level(self):
+        coast = seaway.Atlantic(list(highway.layout())[-1].east, highway.WIDTH)
+        self.assertLess(coast.heights[:2].max() * 8, seaway.SEA - 100)
+        self.assertGreater(coast.heights[-2].min() * 8, seaway.SEA)
+        coast.coast_north = coast.north
+        for level in (4, 8, 16):
+            step = level * CELL / horizon.INTERVALS
+            x, y = np.meshgrid(np.arange(-16 * CELL, 16 * CELL + step, step),
+                               np.arange(coast.y0 - 16 * CELL, coast.y0 + 1, step))
+            h, _, _ = horizon.heights(coast, x, y)
+            self.assertLess(h.max(), seaway.SEA - 100)
+
+    def test_fresnel_does_not_change_other_waters_or_wave_data(self):
+        write = route_shop.workshop().water
+        args = 0x850, 'TestWater', (1, 2, 3), (4, 5, 6), (7, 8, 9)
+        old = write(*args)
+        pos = old.index(b'DNAM' + struct.pack('<H', 196)) + 6 + 6 * 4
+        self.assertEqual(old[pos:pos+4], struct.pack('<f', .35))
+        coastal = write(*args, fresnel=.95)
+        self.assertEqual(coastal, old[:pos] + struct.pack('<f', .95) + old[pos+4:])
+        for bad in (math.nan, -.01, 1.01, math.inf):
+            with self.assertRaises(ValueError):
+                write(*args, fresnel=bad)
+
     def terrain(self, level, x, y, sample):
         n = level * 32 + 3
         return SimpleNamespace(r=highway_lod.Road(), x0=x*CELL, y0=y*CELL,
@@ -69,12 +106,21 @@ class Water(unittest.TestCase):
             self.assertEqual(child.translation.as_list(), root.translation.as_list())
             pts = np.array([v.as_list() for v in child.data.vertices])
             self.assertTrue((pts[:, 2] == -260).all())
-            self.assertTrue((pts.min(axis=0)[:2] == 0).all())
-            self.assertTrue((pts.max(axis=0)[:2] == level * CELL).all())
+            rim = 32 if level == 4 else 0
+            self.assertTrue((pts.min(axis=0)[:2] == -rim).all())
+            self.assertTrue((pts.max(axis=0)[:2] == level * CELL + rim).all())
+            extent = root.multi_bound.data.extent
+            self.assertEqual((extent.x, extent.y), (level * CELL // 2 + rim,) * 2)
             faces = pts[np.array(child.data.get_triangles())]
             cross = np.cross(faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0])
             self.assertTrue((cross[:, 2] > 0).all())
-            self.assertEqual(float(cross[:, 2].sum()/2), (level * CELL)**2)
+            self.assertEqual(float(cross[:, 2].sum()/2), level**2 * (CELL + 2 * rim)**2)
+            for cell, pair in enumerate(faces.reshape(-1, 6, 3)):
+                # At level four each cell may be switched independently,
+                # so an apron around the outer tile alone is insufficient.
+                origin = np.array(divmod(cell, level)) * CELL
+                np.testing.assert_array_equal(pair.min(axis=0)[:2], origin - rim)
+                np.testing.assert_array_equal(pair.max(axis=0)[:2], origin + CELL + rim)
             for point in pts:
                 self.assertLessEqual(math.dist(child.data.center.as_list(), point), child.data.radius + .01)
 

@@ -32,10 +32,13 @@ def climate(form, name, weathers):
     return record('CLMT', form, said + field('TNAM', bytes((36, 48, 108, 120, 0, 0x43))))
 
 
-def water(form, name, near, deep, mirrored, murk=600., chop=1., ripples='Data\\Textures\\Water\\WastelandWaterPotomac.dds'):
+def water(form, name, near, deep, mirrored, murk=600., chop=1., ripples='Data\\Textures\\Water\\WastelandWaterPotomac.dds',
+          *, fresnel=.35):
     """``near``, ``deep`` and ``mirrored``: its colours. ``murk``: units of water behind which nothing is seen any more.
-    ``chop``: how rough the wind makes it."""
-    head = P('<4f4f2f', 3., 90., .2, .25, 900., .85, .35, 0., -40., murk) + colour(near) + colour(deep) + colour(mirrored) + bytes(4)
+    ``chop``: how rough the wind makes it. ``fresnel``: reflection falloff with viewing angle."""
+    if not 0. <= fresnel <= 1.:
+        raise ValueError('Water Fresnel factor must be in [0, 1]')
+    head = P('<4f4f2f', 3., 90., .2, .25, 900., .85, fresnel, 0., -40., murk) + colour(near) + colour(deep) + colour(mirrored) + bytes(4)
     waves = P('<11f', .1, .6, .985, 2., .01, .4, .6, .985, 10., .05, 13.41) + P('<8f', 180., 12., 70., .07, .034, .03, 0., .012)
     rest = P('<16f', .8, 1000., 1., -1500., 3000., 600., 500., 1., 7000., 140., 0., 0., 0., .35 * chop, .5 * chop, .16 * chop)
     said = field('EDID', name) + field('NNAM', ripples) + field('ANAM', b'\x4b') + field('FNAM', b'\2') + field('MNAM', b'\0') + field('DATA', P('<H', 0))

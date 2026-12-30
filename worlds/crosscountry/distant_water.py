@@ -17,6 +17,10 @@ from .signs import N
 
 MARK = 412793
 ORIGIN = (-353331., -353332., 0.)
+# Native level-four water segments extend a quarter of a LAND interval
+# past the switch. The detailed water and the terrain shader do not
+# rasterize identical edges, even with identical nominal coordinates.
+APRON = CELL // 128
 
 
 def table(surface, level, x, y):
@@ -94,8 +98,10 @@ def sheets(columns):
             if level == 4:
                 ranges[4 * i + j] = (len(faces) * 3, 2)
             corners = []
-            for x, y in ((i, j), (i+1, j), (i+1, j+1), (i, j+1)):
-                point = (x * CELL, y * CELL, height)
+            rim = APRON if level == 4 else 0
+            for dx, dy in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                point = ((i + dx) * CELL + (2 * dx - 1) * rim,
+                         (j + dy) * CELL + (2 * dy - 1) * rim, height)
                 corners.append(vertices.setdefault(point, len(vertices)))
             a, b, c, d = corners
             faces.extend(((a, b, c), (a, c, d)))

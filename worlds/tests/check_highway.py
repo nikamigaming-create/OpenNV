@@ -14,7 +14,7 @@ import numpy as np
 from worlds import nif_shapes, plugin_records as plugin
 from worlds.crosscountry import highway as road
 from worlds.crosscountry import timetable
-from worlds.crosscountry import layby, pickup, salvage
+from worlds.crosscountry import highway_lod, layby, pickup, salvage
 from worlds.cinematic.crossing_assets import BSA, norm
 
 
@@ -100,6 +100,9 @@ def check(folder, data):
     ids, external, cells, edges = set(), set(), {}, {}
     pieces = 0
     spans = list(road.layout())
+    water_at = highway_lod.water_source(spans)
+    surface_found = False
+    wet = 0
     own = {v: k for k, v in road.route_shop.ids(road.SELF).items()}
     first, port = spans[0].west, spans[-1].east
     strip = road.airfield.Airfield(first, road.WIDTH)
@@ -140,13 +143,27 @@ def check(folder, data):
                 require(icon == norm(layby.ICON), 'Unexpected wheel icon')
                 item_textures.add('textures/' + icon)
                 require(struct.unpack('<If', fields[b'DATA']) == (30, wheel.weight), 'Bad wheel value or weight')
+            elif tag == b'WATR':
+                require(fid == road.SELF + road.route_shop.WATER, 'Unexpected highway water type')
+                dnam = fields[b'DNAM']
+                require(len(dnam) == 196 and dnam[20:28] == struct.pack('<ff', .85, .95),
+                        'Unexpected coastal reflectivity or Fresnel factor')
+                require(dnam[184:] == struct.pack('<fff', .875, 1.25, .4), 'Unexpected coastal wave amplitudes')
+                surface_found = True
             elif tag == b'CELL' and b'XCLC' in fields:
                 x, y = struct.unpack_from('<ii', fields[b'XCLC'])
+                level = water_at(x, y)
                 if y < port // road.CELL:
-                    require(fields[b'DATA'][0] & 2 and struct.unpack('<f', fields[b'XCLW'])[0] == road.seaway.SEA,
-                            f'No sea at {x}, {y}')
+                    require(level == road.seaway.SEA, f'No sea at {x}, {y}')
+                if level is not None:
+                    require(fields[b'DATA'][0] & 2 and struct.unpack('<f', fields[b'XCLW'])[0] == level,
+                            f'Near and distant water disagree at {x}, {y}')
                     require(int.from_bytes(fields[b'XCWT'], 'little') == road.SELF + road.route_shop.WATER,
                             f'Missing coastal water type at {x}, {y}')
+                    wet += 1
+                else:
+                    require(not (fields[b'DATA'][0] & 2) and b'XCLW' not in fields and b'XCWT' not in fields,
+                            f'Water on a dry road cell {x}, {y}')
                 require(parents[-1] == (5, struct.pack('<hh', y // 8, x // 8)), 'Cell in wrong sub-block')
                 require(parents[-2] == (4, struct.pack('<hh', y // 32, x // 32)), 'Cell in wrong block')
                 cells[fid] = (x, y)
@@ -213,6 +230,7 @@ def check(folder, data):
                 for key in (b'NAM2', b'NAM3'):
                     water = int.from_bytes(fields[key], 'little')
                     require(water in ids and water == road.SELF + road.route_shop.WATER, 'Missing WATR')
+    require(surface_found and wet > 0, 'Missing water material or coverage')
     require(not stock, f'Missing vehicle parts {len(stock)}')
     require(road.THRESHOLD in ids and not runway.total(), 'Missing airfield references')
     require(not stacks and not items, 'Missing roadside stock or service item')
@@ -237,7 +255,7 @@ def check(folder, data):
     with (data / 'FalloutNV.esm').open('rb') as src, mmap.mmap(src.fileno(), 0, access=mmap.ACCESS_READ) as raw:
         found = {fid for tag, fid, flags, *_ in plugin.records(raw) if fid in external and not flags & 0x20}
     require(external == found, f'Missing base-game forms {sorted(external - found)}')
-    print(f'Highway: {len(cells)} exterior cells. All shared edges match. {pieces} roadside and road references. '
+    print(f'Highway: {len(cells)} exterior cells, {wet} with water. All shared edges match. {pieces} roadside and road references. '
           f'{len(found)} owned forms resolved.')
 
 

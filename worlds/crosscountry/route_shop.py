@@ -227,6 +227,8 @@ def build(folder, own):
         (meshes / f'{name}.nif').write_bytes(data)
         models += model(numbers[name], name, bounds)
     paint_stock(kit, tex / 'Stock', materials)
+    # Keep depth, reflections and the displacement pass together. Lower
+    # Fresnel values expose a dotted line across the detailed sea.
     water = kit.water(own + WATER, 'FCHRCoastalWater', (39, 75, 77), (11, 32, 41), (179, 169, 157),
-                      murk=360., chop=2.5)
+                      murk=360., chop=2.5, fresnel=.95)
     return group('STAT', 0, models), group('WATR', 0, water)

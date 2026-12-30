@@ -39,6 +39,28 @@ WAYPOINTS = (
 )
 
 
+def remove_shoals(height):
+    """Submerge isolated, nearly flush crests. Preserve every attached beach.
+
+    LAND is stored in steps of eight. At our tide a dry vertex can be
+    only four units above water. Viewed from the helm a whole island of
+    those vertices becomes a flashing, one-pixel slash. Start at the
+    higher dunes and keep even their lowest points of contact.
+    """
+    z = np.rint(height / 8).astype('i4') * 8
+    dry = z > SEA
+    land = z >= SEA + 24
+    # Eight neighbours include both possible LAND triangle diagonals.
+    while True:
+        ring = np.pad(land, 1)
+        sides = ring[:, :-2] | ring[:, 1:-1] | ring[:, 2:]
+        more = dry & (sides[:-2] | sides[1:-1] | sides[2:])
+        if np.array_equal(land, more):
+            break
+        land = more
+    return np.where(dry & ~land, SEA - 32, height)
+
+
 def stations(north):
     return tuple((label, north - row * CELL) for label, row, _ in WAYPOINTS)
 
@@ -102,8 +124,11 @@ class Atlantic:
         h += outer * (855 * (1 - shelter) + 137) * np.minimum(1, bar * 1.22)
         # The waterline and its clear width are a navigation contract.
         h = np.minimum(h, SEA - 172 + 3 * np.maximum(0, np.abs(off) - 1300))
-        end = np.minimum(d, LENGTH - d)
-        blend = fade((end - 128) / 3900)
+        # The road abuts only the north end. At the final port carry
+        # the seabed through the boundary instead of returning to asphalt.
+        blend = fade((d - 128) / 3900)
+        h += (bottom - h) * fade((d - LENGTH + CELL) / (CELL - 512))
+        h = remove_shoals(h)
         joint = highway_joint(x)
         self.heights = np.rint((joint + (h - joint) * blend) / 8).astype('i2')
         self.normals = Surface.make_normals(self)

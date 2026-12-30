@@ -8,7 +8,7 @@ import sys
 from types import SimpleNamespace
 
 from worlds import plugin_records as plugin
-from worlds.crosscountry import distance, highway_lod, highway
+from worlds.crosscountry import distance, highway_lod, highway, horizon
 from worlds.tests.check_highway import require
 from worlds.tests import road_clearance
 
@@ -36,9 +36,32 @@ def placements(path):
     return fixed
 
 
+def check_shore(terrain, far):
+    """Check emitted terrain, including every offshore ring and the river crossings."""
+    south = -terrain.y0 // highway.CELL
+    north = (terrain.y0 + (terrain.heights.shape[0] - 3) * highway.SPACING) // highway.CELL
+    expected = set()
+    sheets = Counter()
+    for level, x, y in highway_lod.tiles(south, north):
+        paths = [far / path.relative_to(horizon.DATA)
+                 for path in horizon.filenames(terrain.r, level, x, y)]
+        mesh = paths[0]
+        expected.add(mesh)
+        require(all(path.is_file() for path in paths), f'Missing terrain file at {mesh.name}')
+        if horizon.distant_water.table(terrain, level, x, y):
+            require(mesh.read_bytes() == horizon.layer(terrain, level, x, y),
+                    f'Stale or damaged water geometry at {mesh.name}')
+            sheets[level] += 1
+    require(set(sheets) == {4, 8, 16}, 'Incomplete water levels')
+    directory = next(iter(expected)).parent
+    require(set(directory.glob(terrain.r.key + '.Level*.nif')) == expected, 'Unexpected distant terrain tiles')
+    print(f'{len(expected)} terrain tiles, matched water tiles by level {dict(sheets)}')
+
+
 def check(near, far):
     fixed = placements(near / highway.PLUGIN)
     terrain, _, models = highway_lod.field()
+    check_shore(terrain, far)
     road_clearance.verify_bridges(models)
     road_clearance.verify_layers(terrain, near)
     scene = SimpleNamespace(r=terrain.r, terrain=terrain, distant=models)

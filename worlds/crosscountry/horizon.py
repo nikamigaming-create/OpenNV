@@ -270,8 +270,10 @@ def heights(t,x,y):
     beyond=(t.r.peak*peaks+575+np.clip(dist/46000,0,1)*t.r.peak*.38)
     if hasattr(t, 'coast_north'):
         weight = np.clip((t.coast_north - y) / 18000, 0, 1)
-        # Keep the ocean open to the east. Inland the mountains turn into low dunes.
-        shore = np.where(x > 0, -860., 190 * peaks - 70)
+        # Low dunes to the west give way to open sea south of the last
+        # port. Continue the offshore floor around the southern corner.
+        mainland = landforms.fade((y - t.y0) / (3 * CELL))
+        shore = np.where(x > 0, -860., -860. + mainland * (190 * peaks + 790))
         beyond = beyond * (1 - weight) + shore * weight
     return z+(beyond-z)*far,ix,iy
 
@@ -309,7 +311,8 @@ def layer(t,level,x,y):
     for address in water_origins:
         insert(address, P('<3f', x0, y0, 0))
     insert(mid,P('<3f',x0+half,y0+half,zc))
-    insert(ext,P('<3f',half,half,dz+4))
+    radius_xy = half + (distant_water.APRON if water and level == 4 else 0)
+    insert(ext,P('<3f',radius_xy,radius_xy,dz+4))
     insert(center,P('<4f',half,half,zc,math.sqrt(half**2*2+dz**2)+3))
     insert(verts,points.tobytes())
     insert(extra,points[:,2].tobytes())
