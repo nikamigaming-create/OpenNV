@@ -7,10 +7,11 @@ import math
 
 import numpy as np
 
-from . import coastworks, distance, horizon, industry, rail, route_horizon, route_shop, seaway, tidewoods
+from . import airfield, coastworks, distance, horizon, industry, pavement, rail, route_horizon, route_shop, seaway, tidewoods
 from .atlas import CELL, Surface
 from .highway import SELF, SPACING, WIDTH, WORLD, hardtop, join, layout, markers, verge
-from .records import DATA, P
+from .native_horizon import NativeAtlas
+from .records import DATA, GAME, P
 
 
 @dataclass(frozen=True)
@@ -26,7 +27,8 @@ def field():
     x0 = -WIDTH * CELL
     coast = seaway.Atlantic(spans[-1].east, WIDTH)
     y0 = coast.y0
-    shape = ((spans[0].west - y0) // SPACING + 3, -2 * x0 // SPACING + 3)
+    strip = airfield.Airfield(spans[0].west, WIDTH)
+    shape = ((strip.north - y0) // SPACING + 3, -2 * x0 // SPACING + 3)
     h = np.zeros(shape, dtype=np.int16)
     rgb = np.zeros(shape + (3,), np.uint8)
     objects = route_shop.ids(SELF)
@@ -44,6 +46,11 @@ def field():
     h[1:count + 1, 1:-1] = coast.heights[1:-1, 1:-1]
     rgb[1:count + 1, 1:-1] = horizon.albedo(coast)[1:-1, 1:-1]
     written[1:count + 1] = True
+    start = (strip.south - y0) // SPACING + 1
+    h[start:-1, 1:-1] = strip.heights[1:-1, 1:-1]
+    rgb[start:-1, 1:-1] = horizon.albedo(strip)[1:-1, 1:-1]
+    written[start:-1] = True
+    far.extend(strip.places())
     for i, s in enumerate(spans):
         t = Surface(s.region)
         join(t)
@@ -63,16 +70,27 @@ def field():
         written[start:start + rows] = True
         for pieces in (hardtop(t, i == len(spans) - 1), verge(t), markers(t, objects)):
             for base, x, y, z, turn, scale in pieces:
+                base = pavement.placed(base, objects)
                 if y == s.region.bound:
                     cell_rows[(base, x, y + s.middle)] = s.west // CELL - 1
                 far.append((base, x, y + s.middle, z, turn, scale))
+    atlas = NativeAtlas(GAME)
+    structures.update((pavement.placed(base, objects), mesh) for base, mesh in atlas.meshes.items())
     missing = {item[0] for item in far} - structures.keys() - distance.catalog().keys()
     if missing:
         raise ValueError(f'Unrepresented through-road scenery: {sorted(missing)}')
     if not written[1:-1].all():
         raise ValueError('Distant road has missing height rows')
     surface = SimpleNamespace(r=Road(), heights=h, x0=x0, y0=y0, coast_north=coast.north)
+    # Keep the fine grid around the carriageway through every split,
+    # including the approaches where a tile straddles a route endpoint.
+    def detail(level, x, y):
+        if (y + level) * CELL < spans[-1].east - CELL or y * CELL > strip.north + CELL:
+            return 0
+        return -level if x == -level else level if x == 0 else 0
+    surface.detail = detail
     surface.footing = lambda x, y: Surface.footing(surface, x, y)
+    surface.atlas = atlas
     surface.structures = structures
     surface.cell_rows = cell_rows
     return surface, rgb, far
@@ -102,7 +120,8 @@ def build(folder):
     conf.parent.mkdir(exist_ok=True, parents=True)
     conf.write_bytes(P('<3I4hI', 4, 16, edge * 2, -edge, -edge, edge - 1, edge - 1, 4))
     count = 0
-    for level, x, y in tiles(half, list(layout())[0].west // CELL):
+    north = (t.y0 + (t.heights.shape[0] - 3) * SPACING) // CELL
+    for level, x, y in tiles(half, north):
         args = (level, x, y)
         mesh, day, normal = horizon.filenames(t.r, *args)
         for path in (mesh, day, normal):

@@ -15,6 +15,29 @@ from worlds.crosscountry import industry
 
 
 class Highway(unittest.TestCase):
+    def test_airfield_joins_the_road_and_clears_the_entire_paved_span(self):
+        import numpy as np
+        field = road.airfield
+        western = next(road.layout())
+        terrain = road.Surface(western.region)
+        road.join(terrain)
+        strip = field.Airfield(western.west, road.WIDTH)
+        start = (strip.x0 - terrain.x0) // road.SPACING
+        row = (western.region.bound - terrain.y0) // road.SPACING + 1
+        np.testing.assert_array_equal(strip.heights[1], terrain.heights[row, start:start + strip.heights.shape[1]])
+        self.assertEqual(strip.north % road.CELL, 0)
+        self.assertEqual(strip.threshold[1], strip.north - field.MARGIN - field.TILE // 2)
+        tiles = [p for p in strip.places() if p[0] == field.FLAT]
+        self.assertEqual(len(tiles), field.TILES)
+        for i, (_, x, y, z, yaw, scale) in enumerate(tiles):
+            self.assertEqual((x, y, z, yaw, scale),
+                             (0, strip.south + field.MARGIN + (i + .5) * field.TILE, 0, 90, 1))
+            dx = np.arange(-field.TILE // 2, field.TILE // 2 + 1, road.SPACING)
+            ys = (y + dx - strip.y0) // road.SPACING + 1
+            xs = (x + dx - strip.x0) // road.SPACING + 1
+            self.assertTrue(np.all(strip.heights[np.ix_(ys, xs)] * 8 == -24))
+        self.assertGreater(abs(field.SERVICE_X) - field.HANGAR_HALF, field.TILE // 2)
+
     def test_foundations_clear_both_routes_and_keep_the_rail_and_road_profile(self):
         import numpy as np
         seen = set()

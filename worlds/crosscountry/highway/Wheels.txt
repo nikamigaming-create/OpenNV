@@ -1,0 +1,14 @@
+; Both rims follow the original four moving nodes. The saved fit travels
+; with the truck. The flags belong only to this instance of the loaded NIF.
+ref rCab
+int iTrail
+int iRoad
+begin function {rCab, iTrail}
+    SetFunctionValue 0
+    if eval !(IsReference rCab) || !(rCab.HasLoaded3D) || (iTrail != 0 && iTrail != 1)
+        return
+    endif
+    let iRoad := 1 - iTrail
+@SWITCH@
+    SetFunctionValue 1
+end

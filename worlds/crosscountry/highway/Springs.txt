@@ -1,0 +1,36 @@
+; World axes in the order used by SetAngleEx. The vertical collision
+; query reports the length on the far side of the hit. A tire resting on
+; a slope needs radius / cos(pitch) of clearance on a vertical ray.
+ref rCab
+int iRoute
+float fX
+float fY
+float fZ
+float fYaw
+float fPitch
+float fRadius
+float fC
+float fS
+float fRise
+float fLevel
+float fSide
+float fArm
+float fLateral
+float fA
+float fB
+float fHub
+float fRange
+float fTravel
+int iGaps
+begin function {rCab, iRoute, fX, fY, fZ, fYaw, fPitch, fRadius}
+    SetFunctionValue 0
+    let fC := cos fYaw
+    let fS := sin fYaw
+    let fRise := sin fPitch
+    let fLevel := cos fPitch
+@SPRINGS@
+    if iGaps
+        player.AuxVarSetFlt "*FCHighwayRoadGap" (iGaps + (player.AuxVarGetFlt "*FCHighwayRoadGap"))
+    endif
+    SetFunctionValue 1
+end

@@ -1,0 +1,9 @@
+; The main loop rechecks distance, combat, inventory and the installed set.
+int iButton
+begin function {iButton}
+    if player.AuxVarGetFlt "_FCHighway" == 4 && player.AuxVarGetFlt "_FCHighwayRoute" == @PICKUP@
+        if iButton >= 0 && iButton <= 2
+            player.AuxVarSetFlt "*FCHighwayRepair" (1 + iButton)
+        endif
+    endif
+end

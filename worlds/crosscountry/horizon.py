@@ -48,12 +48,67 @@ def topology():
     rim=[]
     for start,step in ((0,1),(INTERVALS,GRID),(GRID**2-1,-1),(INTERVALS*GRID,-GRID)):
         rim.extend(start+step*j for j in range(INTERVALS))
+    return skirts(uv,tris,rim)
+
+def skirts(uv,tris,rim):
     base=len(uv)
     uv.extend(uv[i] for i in rim)
     for i,k in enumerate(rim):
         nxt=(i+1)%len(rim)
         tris.extend(((k,base+i,base+nxt),(k,base+nxt,rim[nxt])))
-    return np.array(uv,dtype='<f4'),tris
+    if len(uv) >= 65536 or len(tris) >= 65536:
+        raise ValueError('Distant terrain exceeds one native triangle block')
+    return np.array(uv,dtype='<f4'),tris,base
+
+
+def corridor(level, west):
+    """Keep full LAND resolution along the carriageway at every distance.
+
+    Where the height field no longer carries asphalt, double the pitch in
+    steps until it agrees with the regular outer tiles. Connect every edge
+    sample on the fine side to the coarse side without T junctions.
+    """
+    extent = level * CELL
+    outer = extent // INTERVALS
+    columns = []
+    step, x = 128, 0
+    while x <= extent:
+        columns.append((extent - x if west else x, step))
+        if x >= 32 * step and step < outer:
+            step *= 2
+        x += step
+    if west:
+        columns.reverse()
+    uv, tris, rows = [], [], []
+    for x, stride in columns:
+        row = list(range(len(uv), len(uv) + extent // stride + 1))
+        rows.append(row)
+        uv.extend((x / extent, y / extent) for y in range(0, extent + 1, stride))
+        if len(rows) == 1:
+            continue
+        left, right = rows[-2:]
+        i = j = 0
+        while i < len(left) - 1 or j < len(right) - 1:
+            a, b = left[i], right[j]
+            ay = uv[left[i + 1]][1] if i + 1 < len(left) else 2
+            by = uv[right[j + 1]][1] if j + 1 < len(right) else 2
+            if ay == by:
+                c, d = left[i + 1], right[j + 1]
+                if (x // stride - 1 + j) % 2:
+                    tris.extend(((a, b, c), (b, d, c)))
+                else:
+                    tris.extend(((a, b, d), (a, d, c)))
+                i += 1
+                j += 1
+            elif ay < by:
+                tris.append((a, b, left[i + 1]))
+                i += 1
+            else:
+                tris.append((a, b, right[j + 1]))
+                j += 1
+    rim = ([row[0] for row in rows[:-1]] + rows[-1][:-1]
+           + [row[-1] for row in rows[:0:-1]] + rows[0][:0:-1])
+    return skirts(uv, tris, rim)
 
 def savev(dest,p):dest.x,dest.y,dest.z=map(float,p)
 def write(d):
@@ -150,8 +205,8 @@ def shape_for(d,root,uv,tris,paths):
     return a
 
 @lru_cache(None)
-def template(length):
-    uv,tris=topology()
+def template(length, detail=0):
+    uv,tris,base=corridor(abs(detail), detail < 0) if detail else topology()
     d,root=nodes()
     names=[DATA/('a'*length),DATA/('b'*length)]
     shape_for(d,root,uv,tris,names)
@@ -162,7 +217,7 @@ def template(length):
     positions=[offset(P('<f',v)) for v in (-333331.,-333341.,333351.,-333361.,-222222.5)]
     positions.append(offset(P('<3f',-333371.,0,-111111.5)))
     positions+=[offset(c*length) for c in (b'a',b'b')]
-    return uv,data,positions
+    return uv,data,positions,base
 
 # Muted albedos for the distant material mix. The diffuse map contains only
 # procedural gradients and noise with the authored vertex colours.
@@ -210,7 +265,8 @@ def layer(t,level,x,y):
     paths=[str(k.relative_to(DATA)).replace('/','\\').encode('ascii') for k in (day,normal)]
     length=len(paths[0])
     assert length==len(paths[1])
-    uv,raw,addresses=template(length)
+    detail = getattr(t, 'detail', lambda *_: 0)(level, x, y)
+    uv,raw,addresses,base=template(length, detail)
     size=level*CELL
     x0,y0=x*CELL,y*CELL
     vx,vy=uv[:,0]*size,uv[:,1]*size
@@ -219,7 +275,7 @@ def layer(t,level,x,y):
     points=np.empty((len(vz),3),dtype='<f4')
     points[:,0],points[:,1],points[:,2]=vx,vy,vz
     # Vertices under the rim close any cracks at the lower resolution edge.
-    points[GRID**2:,2]-=1600+level*54
+    points[base:,2]-=1600+level*54
     zmin=points[:,2].min()
     zmax=points[:,2].max()
     half=size/2

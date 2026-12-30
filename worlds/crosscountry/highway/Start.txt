@@ -29,6 +29,11 @@ begin function {iRoute, fY, fSide}
     player.AuxVarSetFlt "_FCHighway" 1
     player.AuxVarSetFlt "*FCHighwayUse" 1
     player.AuxVarErase "*FCHighwayWait"
+    player.AuxVarErase "*FCHighwayRoadGap"
+    player.AuxVarErase "*FCHighwayHint"
+    player.AuxVarErase "*FCHighwayReady"
+    player.AuxVarErase "*FCHighwayRepair"
+    player.AuxVarErase "*FCHighwayNear"
     player.AuxVarErase "*FCHighwayMissing"
     let iSlot := 0
     while iSlot <= 3

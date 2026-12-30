@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 from worlds import nif_shapes
-from worlds.crosscountry import pickup, route_shop, salvage
+from worlds.crosscountry import layby, pickup, route_shop, salvage
 
 
 class Scrap(unittest.TestCase):
@@ -68,3 +68,28 @@ class Scrap(unittest.TestCase):
         np.testing.assert_array_equal(shape['t'], plate.t)
         np.testing.assert_allclose(shape['uv'], plate.uv)
         self.assertEqual(shape['mat']['tex'][:2], [plate.skin.diffuse, plate.skin.normal])
+
+    def test_only_the_installed_mesh_is_visible_on_first_load(self):
+        rig = salvage.Assembly(self.nif)
+        for active in (True, False):
+            rig.add(self.part, (1, 0, 0), joint=('Wheel', (1, 0, 0)), fitted=active)
+        shapes = nif_shapes.read_stream(io.BytesIO(rig.encode('Frame')))
+        self.assertEqual([(p['name'], p['hidden']) for p in shapes],
+                         [('Wheel:0', False), ('Wheel:1', True)])
+        with self.assertRaisesRegex(ValueError, 'named joint'):
+            rig.add(self.part, (0, 0, 0), fitted=False)
+        rig.unfitted.add('Missing:1')
+        with self.assertRaisesRegex(ValueError, 'unknown hidden part'):
+            rig.encode('Frame')
+
+    def test_each_configured_block_is_both_written_and_read(self):
+        self.assertLess(layby.ROAD.brake, layby.TRAIL.brake)
+        self.assertGreater(layby.ROAD.steer, layby.TRAIL.steer)
+        code = layby.switch()
+        for axle in layby.AXLES:
+            for i in range(4):
+                name = f'"{axle}:{i}"'
+                fitted = 'iTrail' if i < 2 else 'iRoad'
+                self.assertEqual(code.count(f'SetNifBlockFlag {name} 0 {fitted} 0'), 1)
+                self.assertEqual(code.count(f'GetNifBlockFlag {name} 0) != {fitted}'), 1)
+        self.assertEqual(code.count('SetNifBlockFlag'), 16)

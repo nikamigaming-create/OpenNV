@@ -71,7 +71,7 @@ def shell(r):
 def unit(v):
     return v/np.maximum(np.linalg.norm(v,axis=1,keepdims=True),1e-7)
 
-def encode(r,origin,v,coords,t,parts):
+def encode(r,origin,v,coords,t,parts,*,shading=()):
     template,(base,mid,ext,seg,size,data)=shell(r)
     payload=bytearray(template)
     def paste(addr,content):payload[addr:addr+len(content)]=content
@@ -92,11 +92,31 @@ def encode(r,origin,v,coords,t,parts):
     normals=np.zeros_like(points)
     for i in range(3):np.add.at(normals,tri[:,i],n)
     normals=unit(normals)
+    for start, values in shading:
+        normals[start:start+len(values)] = values
     up=np.zeros_like(normals)
     up[:,2]=1
     up[abs(normals[:,2])>.97,:]=(0,1,0)
     tangent=unit(np.cross(up,normals))
     bitangent=unit(np.cross(normals,tangent))
+    if shading:
+        # Project texture-space derivatives onto the imported smooth normals.
+        # Keep a valid fallback on collapsed UVs and untextured primitives.
+        du = uv[tri[:, 1]] - uv[tri[:, 0]]
+        dv = uv[tri[:, 2]] - uv[tri[:, 0]]
+        determinant = du[:, 0] * dv[:, 1] - du[:, 1] * dv[:, 0]
+        sign = np.sign(determinant)[:, None]
+        along = ((b - a) * dv[:, 1:] - (c - a) * du[:, 1:]) * sign
+        across = ((c - a) * du[:, :1] - (b - a) * dv[:, :1]) * sign
+        tx, ty = np.zeros_like(points), np.zeros_like(points)
+        for i in range(3):
+            np.add.at(tx, tri[:, i], along)
+            np.add.at(ty, tri[:, i], across)
+        tx -= (tx * normals).sum(axis=1, keepdims=True) * normals
+        valid = np.linalg.norm(tx, axis=1) > 1e-6
+        tangent[valid] = unit(tx[valid])
+        bitangent = unit(np.cross(normals, tangent))
+        bitangent[(bitangent * ty).sum(axis=1) < 0] *= -1
     lo,hi=points.min(axis=0),points.max(axis=0)
     half=(hi-lo)*.5
     center=lo+half
@@ -120,7 +140,7 @@ PALETTE=[(90,73,57),(161,146,119),(115,112,105),(54,56,53),
          (60,51,45),(103,92,77),(71,68,60),(154,133,102),
          (114,84,63),(170,167,152),(83,83,78),(202,187,159)]
 
-def material(r):
+def material(r,atlas=None):
     palette=np.asarray(PALETTE,'f')
     if r.number<=3:palette[STONE]=(128,105,86)
     if r.number>=5:palette[STONE]=(87,83,77)
@@ -128,7 +148,10 @@ def material(r):
     squares=palette.reshape(4,4,3).repeat(64,axis=0).repeat(64,axis=1)
     squares+=rng.normal(0,8,(256,256,1))+rng.normal(0,3,(256,1,1))
     normal=Image.new('RGB',(256,256),(128,128,255))
-    for p,img in zip(textures(r),(Image.fromarray(squares.clip(5,242).astype('u1')),normal)):
+    images = (Image.fromarray(squares.clip(5,242).astype('u1')), normal)
+    if atlas is not None:
+        images = atlas.images(images)
+    for p,img in zip(textures(r), images, strict=True):
         p.parent.mkdir(parents=True,exist_ok=True)
         dds(img,p.stem,p.parent)
 
@@ -173,13 +196,16 @@ class Drawing:
         self.v=[]
         self.uv=[]
         self.t=[]
+        self.shading=[]
+        self.swatch=getattr(getattr(terrain,'atlas',None),'swatch',1.)
     def point(self,x,y,z):
         return (self.x+x*self.c+y*self.s,self.y+y*self.c-x*self.s,self.z+z*self.scale)
     def face(self,points,color,close=True):
         n=len(self.v)
         self.v.extend(points)
         lu,lv=(color%4+.5)/4,(color//4+.5)/4
-        self.uv.extend((lu+.094*math.cos(j*math.tau/len(points)),lv+.094*math.sin(j*math.tau/len(points)))
+        self.uv.extend((self.swatch*(lu+.094*math.cos(j*math.tau/len(points))),
+                        self.swatch*(lv+.094*math.sin(j*math.tau/len(points))))
                        for j in range(len(points)))
         if close:
             self.t.extend((n,n+i-1,n+i) for i in range(2,len(points)))
@@ -365,7 +391,7 @@ def sections(scene):
 
 def cook(scene):
     r=scene.r
-    material(r)
+    material(r,getattr(scene.terrain,'atlas',None))
     outputs=[]
     triangles=0
     for (x,y),items in sorted(sections(scene).items()):
@@ -375,7 +401,7 @@ def cook(scene):
             start=len(d.t)
             for ref in group:d.sketch(*ref)
             parts.append(len(d.t)-start)
-        raw=encode(r,(x*CELL,y*CELL,0),d.v,d.uv,d.t,parts)
+        raw=encode(r,(x*CELL,y*CELL,0),d.v,d.uv,d.t,parts,shading=d.shading)
         file=destination(r,x,y)
         file.parent.mkdir(parents=True,exist_ok=True)
         file.write_bytes(raw)

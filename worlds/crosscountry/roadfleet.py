@@ -18,14 +18,25 @@ class Vehicle:
     response: float
     floor: int
     radius: float
+    # The origin is below the driver. Local +Y points forward.
+    left: float
+    right: float
+    front: float
+    rear: float
 
     @property
     def eye(self):
         return (self.floor + 116) / 70
 
+    def hubs(self):
+        for end, y in (('Front', self.front), ('Rear', self.rear)):
+            for side, x in (('L', self.left), ('R', self.right)):
+                yield end + side, x, y
 
-CAR = Vehicle(4, 'Jackrabbit', 'Jackrabbit', 7, 2670, .59, 18, .425)
-BUS = Vehicle(5, 'Pioneer coach', 'Pioneer', 9, 1430, .32, 55, .515)
+
+CAR = Vehicle(4, 'Jackrabbit', 'Jackrabbit', 7, 2670, .59, 18, .425, -52.307, 110.845, 132.237, -136.285)
+BUS = Vehicle(5, 'Pioneer coach', 'Pioneer', 9, 1430, .32, 55, .515, -.556 * 70, 1.906 * 70,
+              -.62 * 70, -6.88 * 70)
 FLEET = (CAR, BUS)
 
 
@@ -38,8 +49,39 @@ def settings():
                   f'        let fCruise := {v.speed}',
                   f'        let fResponse := {v.response}',
                   f'        let fFloor := {v.floor}',
+                  f'        let fFront := ({v.front:.3f})',
+                  f'        let fRear := ({v.rear:.3f})',
                   f'        let fRadius := {v.radius * 70:.3f}']
     return '\n'.join(lines)
+
+
+def springs():
+    """Unroll four named hub transforms. No per-frame strings or arrays."""
+    lines = []
+    for index, v in enumerate(FLEET):
+        lines.append(f'    {"elseif" if index else "if"} iRoute == {v.route}')
+        for name, x, y in v.hubs():
+            # The coach's left front tire is under the driver's platform.
+            # Cast from below the platform even when pitching downhill.
+            origin = 'fHub - 12' if v == BUS and name == 'FrontL' else 'fHub + 6'
+            lines.extend((f'        let fSide := ({x:.3f})',
+                          f'        let fArm := ({y:.3f})',
+                          '        let fLateral := fArm * fC - fSide * fS',
+                          '        let fA := fX + fSide * fC + fArm * fS',
+                          '        let fB := fY + fLateral * fLevel + fRadius * fRise',
+                          '        let fHub := fZ - fLateral * fRise + fRadius * fLevel',
+                          f'        let fRange := GetP2PRayCastRange fA fB ({origin}) fA fB (fHub - 380) 6',
+                          '        let fTravel := (fRange - 380) * fLevel + fRadius',
+                          '        if abs fTravel > 65',
+                          '            let iGaps += 1',
+                          '            let fTravel := 0',
+                          '        elseif fTravel > 12',
+                          '            let fTravel := 12',
+                          '        elseif fTravel < -16',
+                          '            let fTravel := 0 - 16',
+                          '        endif',
+                          f'        rCab.SetNifBlockTranslation "{name}" fSide fArm (fRadius + fTravel) 0'))
+    return '\n'.join(lines + ['    else', '        return', '    endif'])
 
 
 def running_gear(kit, vehicle, at, side):
@@ -105,7 +147,7 @@ def coach(kit):
     top = eye + .71
     sill = eye - .53
     colour = 'yolk'
-    axles = (-.62, -6.88)
+    axles = vehicle.front / 70, vehicle.rear / 70
     b.box('tar', (left+.19, rear+.09, .36), (right-.19, front-.05, low), .043)
     b.box(colour, (left, rear, low), (right, front, sill), .093)
     b.box('leather', (left+.035, .71, sill-.03), (right-.035, 1.19, sill+.084), .04)
@@ -116,8 +158,9 @@ def coach(kit):
         b.box('leather', (x-.28, -.52, eye-.79), (x+.28, -.396, eye-.072), .038)
     for side, x in ((-1, left), (1, right)):
         for tag, y in zip(('Front', 'Rear'), axles):
+            hub = vehicle.left if side < 0 else vehicle.right
             nodes[tag + ('L' if side < 0 else 'R')] = running_gear(
-                kit, vehicle, (x-.064*side, y, vehicle.radius), side)
+                kit, vehicle, (hub / 70, y, vehicle.radius), side)
             b.box('hull', (x-.146, y-.572, vehicle.radius*2+.031),
                   (x+.146, y+.572, vehicle.radius*2+.114), .036)
         b.rod('hull', [(x, .925, sill), (x, .71, top+.018)], .042)

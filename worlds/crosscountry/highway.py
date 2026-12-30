@@ -13,11 +13,11 @@ import random
 
 import numpy as np
 
-from .atlas import CELL, M, REGIONS, Surface, THREE, FULL, WHOLE, road_models
+from .atlas import CELL, M, REGIONS, Surface, THREE, FULL, WHOLE, highway_joint, road_models
 from .landforms import FOLIAGE, fade
 from .records import P, children, group, rec, ref, sub
 from .roadside import STYLE
-from . import industry, rail, roadfleet, route_shop, seaway
+from . import airfield, industry, layby, pavement, rail, roadfleet, route_shop, seaway
 
 PLUGIN = 'FCHighway.esp'
 WORLD = 'FCHighway'
@@ -28,6 +28,7 @@ SPACING = 128
 START, FINISH = SELF + 0x805, SELF + 0x806
 PIER = SELF + 0x807
 DEPOT = SELF + 0x808
+THRESHOLD = SELF + 0x809
 BAY = 2 * CELL
 BAY_BASE = 0x4000
 BAY_STRIDE = 16
@@ -96,9 +97,17 @@ def join(surface):
     x = np.arange(surface.heights.shape[1])[None, :] * 128 + surface.x0 - 128
     to_end = surface.r.bound - np.abs(surface.axis[:, None])
     weight = fade((to_end - 256) / (CELL * 1.5))
-    shoulder = -4 + np.maximum(np.abs(x) - 512, 0) * .09
-    profile = np.rint(shoulder / 8)
+    profile = np.rint(highway_joint(x) / 8)
     surface.heights[:] = np.rint(weight * surface.heights + (1 - weight) * profile)
+    # A continuous, quantized wheel contact surface. Keep the excavated
+    # river under the actual bridge and meet both deck abutments at grade.
+    lateral = np.abs(x - surface.main[:, None])
+    blend = 1 - fade((lateral - 384) / 128)
+    if surface.r.bridge is not None:
+        span = np.abs(surface.axis[:, None] - surface.r.bridge)
+        blend *= fade((span - 2048) / 512)
+    grade = np.rint(surface.level[:, None] / 8)
+    surface.heights[:] = np.rint(surface.heights + blend * (grade - surface.heights))
     surface.color[:] = np.rint(weight[..., None] * surface.color + (1 - weight[..., None]) * 183)
     track = rail.cut(surface)
     surface.industry = industry.grade(surface)
@@ -217,6 +226,7 @@ def compile_road(folder, regions=REGIONS):
     west, east = stretches[0].west, stretches[-1].east
     start, finish = west - 2 * M, east + 2 * M
     coast = seaway.Atlantic(east, WIDTH)
+    strip = airfield.Airfield(west, WIDTH)
     coast.verify()
     objects = route_shop.ids(SELF)
     stats, water = route_shop.build(folder, SELF)
@@ -225,6 +235,7 @@ def compile_road(folder, regions=REGIONS):
     pier = float(seaway.channel(seaway.PIER)), east - seaway.PIER, seaway.SEA + 80
     fixed += ref(PIER, 0x10, pier, 180, name='FCCapitalPier', persist=True)
     fixed += ref(DEPOT, 0x10, (rail.END_X, start, rail.END_Z + rail.FLOOR), 180, name='FCMailDepot', persist=True)
+    fixed += ref(THRESHOLD, 0x10, strip.threshold, 180, name='FCWestRunway', persist=True)
     fixed += b''.join(rolling_stock(west, east))
     fixed += b''.join(rolling_stock(east, coast.y0, water=True, first=(west - east) // BAY))
     world = sub('EDID', WORLD) + sub('FULL', 'The Long Haul') + sub('CNAM', 0x8809b)
@@ -233,9 +244,8 @@ def compile_road(folder, regions=REGIONS):
     # enabled here because the Atlantic and the road share their horizon.
     world += sub('NAM4', P('<f', seaway.SEA)) + sub('DNAM', P('<2f', -1024, seaway.SEA))
     world += sub('DATA', b'\x80')
-    world += sub('NAM0', P('<2f', -WIDTH * CELL, coast.y0)) + sub('NAM9', P('<2f', WIDTH * CELL, west))
+    world += sub('NAM0', P('<2f', -WIDTH * CELL, coast.y0)) + sub('NAM9', P('<2f', WIDTH * CELL, strip.north))
     root = SELF + 0x801
-    cells = bytearray(rec('CELL', root, sub('DATA', b'\2'), 0x400) + children(root, 8, fixed))
     blocks = defaultdict(lambda: defaultdict(bytearray))
     chains, tracks, cell_count, refs = [], [], 0, 0
 
@@ -244,6 +254,7 @@ def compile_road(folder, regions=REGIONS):
         placed = defaultdict(bytearray)
         for stream in streams:
             for base, x, y, z, yaw, scale, *angles in stream:
+                base = pavement.placed(base, objects)
                 if base >> 24 and base not in objects.values():
                     raise ValueError(f'Unresolved model {base:08X}')
                 # A tile centred on the upper edge belongs to the first row it enters.
@@ -276,6 +287,8 @@ def compile_road(folder, regions=REGIONS):
         r = s.region
         t = Surface(r)
         track = join(t)
+        shoulder = list(verge(t))
+        fixed += layby.pile(SELF, t, s.middle, shoulder)
         if tracks and not np.array_equal(tracks[-1][-1], track[0]):
             raise ValueError(f'Unmatched rail joint at {r.name}')
         tracks.append(track)
@@ -299,18 +312,22 @@ def compile_road(folder, regions=REGIONS):
         viaduct = ((objects['RailSpan'], p.x, p.y, p.z, p.yaw, p.scale, p.pitch) for p in rail.spans(r))
         buildings = (site.place(objects) for site in t.industry)
         insert(t, range(-r.bound // CELL, r.bound // CELL), s.middle,
-               (hardtop(t, section == len(stretches) - 1), verge(t), markers(t, objects), viaduct, buildings), river)
+               (hardtop(t, section == len(stretches) - 1), shoulder, markers(t, objects), viaduct, buildings), river)
         print(r.name, s.west, s.east, cell_count, 'cells', refs, 'references', flush=True)
     insert(coast, range(coast.y0 // CELL, east // CELL), 0, (coast.places(objects),), lambda _: seaway.SEA)
+    # Append the strip after all existing cells. Do not renumber the
+    # previous route's LAND, CELL or fixed scenery references in saves.
+    insert(strip, range(strip.south // CELL, strip.north // CELL), 0, (strip.places(),), lambda _: None)
     samples = np.concatenate([*(chain[:-1] for chain in chains), chains[-1][-1:]])
     if not np.isfinite(samples).all() or np.max(abs(np.diff(samples, axis=0))) > SPACING:
         raise ValueError('Highway grade has a gap')
     path_functions(folder / SCRIPT, samples, stretches)
     railway = np.concatenate([*(line[:-1] for line in tracks), tracks[-1][-1:]])
     path_functions(folder / SCRIPT, railway, stretches, prefix='Rail', spacing=rail.SPAN, block=64)
+    cells = bytearray(rec('CELL', root, sub('DATA', b'\2'), 0x400) + children(root, 8, fixed))
     for block, pieces in sorted(blocks.items()):
         cells += group(P('<hh', *block), 4, b''.join(group(P('<hh', *k), 5, v) for k, v in sorted(pieces.items())))
-    raw = stats + water + group('WRLD', 0, rec('WRLD', SELF + 0x800, world) + group(SELF + 0x800, 1, cells))
+    raw = layby.items(SELF) + stats + water + group('WRLD', 0, rec('WRLD', SELF + 0x800, world) + group(SELF + 0x800, 1, cells))
     from .records import plugin
     raw = plugin(raw, 0x10001 + refs, masters=('FalloutNV.esm', 'OpenNV.esp'),
                  description='Fleet 77 | Continuous highway')
@@ -320,7 +337,8 @@ def compile_road(folder, regions=REGIONS):
     scratch.write_bytes(raw)
     scratch.replace(path)
     info = dict(west=start, east=finish, length_m=round((start - finish) * .0142875, 2),
-                cells=cell_count, placed=refs, coast=east, south=coast.y0,
+                cells=cell_count, placed=refs, coast=east, south=coast.y0, north=strip.north,
+                runway=dict(threshold=strip.threshold, length_m=round(airfield.RUN * .0142875, 2)),
                 sections=[dict(id=s.region.number, name=s.region.name, west=s.west, east=s.east)
                           for s in stretches])
     (folder / 'road.json').write_text(json.dumps(info, indent=2), encoding='utf8')
@@ -356,6 +374,14 @@ def controls(folder, info):
         for key, value in dict(BAY=BAY, ORIGIN=info['sections'][0]['west'], BASE=BAY_BASE,
                                DEPARTURES=timetable.departures(routes), ROUTES=len(routes),
                                STOCK=roadfleet.settings(), MAIL=rail.ROUTE, LOCOMOTIVE=rail.SLOT,
+                               SPRINGS=roadfleet.springs(), COACH=roadfleet.BUS.route,
+                               PICKUP=roadfleet.CAR.route, SEAT=roadfleet.CAR.floor,
+                               TIRES=layby.FIRST, SWITCH=layby.switch(),
+                               ROADSET=layby.ROAD.form, TRAILSET=layby.TRAIL.form,
+                               ROADBRAKE=layby.ROAD.brake, TRAILBRAKE=layby.TRAIL.brake,
+                               CAROFFSET=(roadfleet.CAR.left + roadfleet.CAR.right) / 2,
+                               BUSOFFSET=(roadfleet.BUS.left + roadfleet.BUS.right) / 2,
+                               ROADTURN=layby.ROAD.steer, TRAILTURN=layby.TRAIL.steer,
                                TRAIN=rail.SPEED, NOTCH=rail.RESPONSE, BRAKE=rail.BRAKE, CAB=rail.FLOOR,
                                AXLES=rail.rotate(),
                                STRIDE=BAY_STRIDE, STOW=STOW, CRUISE=road.speed, RESPONSE=road.response,

@@ -121,9 +121,10 @@ class Assembly:
         self.nif = nif
         self.fixed = []
         self.joints = {}
+        self.unfitted = set()
         self.receipt = []
 
-    def add(self, part, position, *, origin=(0, 0, 0), turn=None, scale=1., joint=None):
+    def add(self, part, position, *, origin=(0, 0, 0), turn=None, scale=1., joint=None, fitted=True):
         """Place a part by a measured local anchor. Joint coordinates are in body space."""
         turn = np.eye(3) if turn is None else np.asarray(turn)
         if (np.shape(origin) != (3,) or np.shape(position) != (3,)
@@ -146,14 +147,18 @@ class Assembly:
             pivot, dest = self.joints.setdefault(key, (np.array(axis, dtype=float), []))
             if not np.allclose(axis, pivot, atol=1e-6, rtol=0):
                 raise ValueError(f'Conflicting pivots for {key}')
+            if not fitted:
+                self.unfitted.add(f'{key}:{len(dest)}')
             v = v - pivot
         else:
+            if not fitted:
+                raise ValueError('A removable part needs a named joint')
             dest = self.fixed
         dest.append(self.nif.Mesh(part.skin, v, n, part.uv, part.col, part.t))
         self.receipt.append(dict(mesh=part.path, shape=part.shape, triangles=len(part.t),
                                  diffuse=part.skin.diffuse, normal=part.skin.normal, scale=scale,
                                  anchor=np.asarray(origin).tolist(), at=np.asarray(position).tolist(),
-                                 rotation=turn.tolist(), joint=joint[0] if joint else None))
+                                 rotation=turn.tolist(), joint=joint[0] if joint else None, fitted=fitted))
 
     def vertices(self):
         return np.concatenate([m.v for m in self.fixed] +
@@ -164,7 +169,7 @@ class Assembly:
         # Keep the compact writer's deterministic block and string ordering.
         # PyFFI uses a set for the string table and can order it differently
         # in another process. Check its round trip without shipping its order.
-        raw = self.nif.static(name, self.fixed, nodes=nodes)
+        raw = self.nif.static(name, self.fixed, nodes=nodes, hidden=self.unfitted)
         _, canonical = self.nif.check(raw)
         if self.nif.check(canonical)[1] != canonical:
             raise ValueError(f'Unstable NIF serialization for {name}')

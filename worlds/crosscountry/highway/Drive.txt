@@ -23,8 +23,14 @@ float fRadius
 float fFloor
 float fSpin
 float fBrake
+float fGrip
 float fLimit
 float fLook
+float fFront
+float fRear
+float fStretch
+float fRun
+ref rSprings
 int iRoute
 int iOffset
 int iTruck
@@ -39,14 +45,21 @@ ref rStow
 ref rTimer
 int iBayId
 int iPkg
+int iTrail
+ref rFit
+ref rTires
+float fGap
 begin function {fPush, fSteer}
     SetFunctionValue 0
     if player.AuxVarGetFlt "_FCHighway" != 2
         return
     endif
     let iRoute := player.AuxVarGetFlt "_FCHighwayRoute"
-    let fBrake := 1150
+    let fBrake := @ROADBRAKE@
+    let fGrip := @ROADTURN@
     let fLook := 128
+    let fFront := fLook
+    let fRear := 0 - fLook
     if iRoute == 1
         let iTruck := 1
         let fFloor := 45
@@ -62,8 +75,19 @@ begin function {fPush, fSteer}
         let fRadius := 35.84
         let fSteer := 0
         let fLook := 1024
+        let fFront := fLook
+        let fRear := 0 - fLook
     else
         return
+    endif
+    if iRoute == @PICKUP@
+        let iTrail := player.AuxVarGetFlt "_FCHighwayTrail"
+        if iTrail == 1
+            let fBrake := @TRAILBRAKE@
+            let fGrip := @TRAILTURN@
+        elseif iTrail != 0
+            return
+        endif
     endif
     if iRoute == @MAIL@
         let rPath := CompileScript "FCHighway/RailPath.txt"
@@ -102,7 +126,7 @@ begin function {fPush, fSteer}
     endif
     let fWheel := player.AuxVarGetFlt "_FCHighwayWheel"
     let fWheel += (fSteer - fWheel) * (1 - 2.718 ^ ((0 - 3.5) * fStep))
-    let fSide := (player.AuxVarGetFlt "_FCHighwaySide") + fWheel * fSpeed * 0.16 * fStep
+    let fSide := (player.AuxVarGetFlt "_FCHighwaySide") + fWheel * fSpeed * fGrip * fStep
     if fSide > 212
         let fSide := 212
     elseif fSide < (0 - 212)
@@ -117,13 +141,17 @@ begin function {fPush, fSteer}
         let fSpeed := 0
     endif
     let fX := Call rPath fY 0
-    let fZ := Call rPath fY 1
     let fA := Call rPath (fY - fLook) 0
     let fB := Call rPath (fY + fLook) 0
-    let fRise := Call rPath (fY - fLook) 1
-    let fAhead := Call rPath (fY + fLook) 1
     let fTurn := 180 + 57.29578 * (ATan2 (fB - fA) (2 * fLook))
-    let fSlope := 57.29578 * (ATan2 (fAhead - fRise) (2 * fLook))
+    ; FNV applies pitch about world X. Here the nose faces decreasing
+    ; world Y. Positive X lifts that nose. Sample the actual axle stations.
+    let fRun := cos fTurn
+    let fStretch := fFront - fRear
+    let fRise := Call rPath (fY + fFront * fRun) 1
+    let fAhead := Call rPath (fY + fRear * fRun) 1
+    let fSlope := 57.29578 * (ATan2 (fRise - fAhead) ((0 - fRun) * fStretch))
+    let fZ := fAhead - fRear * (fRise - fAhead) / fStretch
     let fX += fSide * (cos fTurn)
     let fBefore := player.AuxVarGetFlt "_FCHighwayHeading"
     let iBayId := @BASE@ + iOffset + @STRIDE@ * (Floor ((@ORIGIN@ - fY) / @BAY@))
@@ -157,8 +185,16 @@ begin function {fPush, fSteer}
     rDeck.SetAngle Z fTurn
     rCab.SetPosEx fX fY (fZ + 161.4 * iTruck)
     rCab.SetAngleEx fSlope 0 fTurn
+    if iRoute == @PICKUP@ && rCab.HasLoaded3D
+        if eval (rCab.GetNifBlockFlag "FrontL:0" 0) != iTrail || (rCab.GetNifBlockFlag "RearR:3" 0) != (1 - iTrail)
+            let rFit := CompileScript "FCHighway/Wheels.txt"
+            if eval !(Call rFit rCab iTrail)
+                return
+            endif
+        endif
+    endif
     if iTruck
-        rWheel.SetPosEx (fX + 35 * (sin fTurn)) (fY + 35 * (cos fTurn)) (fZ + 126.4 - 35 * (sin fSlope))
+        rWheel.SetPosEx (fX + 35 * (sin fTurn)) (fY + 35 * (cos fTurn)) (fZ + 126.4 + 35 * (sin fSlope))
         rWheel.SetAngleEx (fSlope - 62) 0 fTurn
         rWheel.SetNifBlockRotation "Wheel" 0 0 (0 - fWheel * 85) 0
     else
@@ -169,6 +205,12 @@ begin function {fPush, fSteer}
             rCab.SetNifBlockRotation "Notch" (fPush * 35) 0 0 0
 @AXLES@
         else
+            if rCab.HasLoaded3D
+                let rSprings := CompileScript "FCHighway/Springs.txt"
+                if eval !(Call rSprings rCab iRoute fX fY fZ fTurn fSlope fRadius)
+                    return
+                endif
+            endif
             rCab.SetNifBlockRotation "FrontL" (0 - fSpin) 0 (0 - 15 * fWheel) 0
             rCab.SetNifBlockRotation "FrontR" (0 - fSpin) 0 (0 - 15 * fWheel) 0
             rCab.SetNifBlockRotation "RearL" (0 - fSpin) 0 0 0
@@ -188,6 +230,20 @@ begin function {fPush, fSteer}
     player.AuxVarSetFlt "_FCHighwaySpeed" fSpeed
     player.AuxVarSetFlt "_FCHighwayHeading" fTurn
     let iArea := Call rRegion fY
+    if iRoute == @PICKUP@ && iArea != (player.AuxVarGetFlt "*FCHighwayHint")
+        let rTires := BuildRef iPkg (@TIRES@ + iArea)
+        if eval IsReference rTires
+            let fGap := fY - (rTires.GetPos Y)
+            if fGap > 0 && fGap < 9800
+                player.AuxVarSetFlt "*FCHighwayHint" iArea
+                if rTires.GetDisabled
+                    MessageEx "Tire service by the sign. Stop and press Ready to get out."
+                else
+                    MessageEx "Tires on the right. Brake by the sign. Press Ready at rest to get out."
+                endif
+            endif
+        endif
+    endif
     let rTimer := CompileScript "FCHighway/Timer.txt"
     Call rTimer fPush iArea (fY <= (@EAST@))
     if iArea != player.AuxVarGetFlt "_FCHighwayRegion"

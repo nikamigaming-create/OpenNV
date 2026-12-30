@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import tidewoods
-from .atlas import CELL, GAP, REGIONS, Surface
+from .atlas import CELL, GAP, REGIONS, Surface, highway_joint
 from .coastworks import RECIPES
 from .landforms import fade
 
@@ -104,7 +104,7 @@ class Atlantic:
         h = np.minimum(h, SEA - 172 + 3 * np.maximum(0, np.abs(off) - 1300))
         end = np.minimum(d, LENGTH - d)
         blend = fade((end - 128) / 3900)
-        joint = -4 + .09 * np.maximum(0, np.abs(x) - 512)
+        joint = highway_joint(x)
         self.heights = np.rint((joint + (h - joint) * blend) / 8).astype('i2')
         self.normals = Surface.make_normals(self)
         sand = np.clip(1 - np.abs(h - SEA) / 370, 0, 1)

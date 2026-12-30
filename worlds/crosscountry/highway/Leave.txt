@@ -17,6 +17,10 @@ begin function {iReturn}
     endif
     player.AuxVarErase "_FCHighway"
     player.AuxVarErase "_FCHighwaySpeed"
+    player.AuxVarErase "*FCHighwayRepair"
+    player.AuxVarErase "*FCHighwayNear"
+    player.AuxVarErase "*FCHighwayReady"
+    player.AuxVarErase "*FCHighwayHint"
     player.AuxVarErase "*FCHighwayWait"
     player.AuxVarErase "*FCHighwayAtStop"
     if iReturn && player.GetDead == 0

@@ -1,0 +1,57 @@
+; Release the deck only after stopping on an authored service shoulder.
+; Keep the same truck at its actual position while the player walks.
+int iPkg
+int iBay
+ref rPile
+ref rCab
+ref rDeck
+ref rCall
+float fGap
+float fX
+float fY
+float fZ
+begin function {}
+    if player.AuxVarGetFlt "_FCHighway" != 2 || player.AuxVarGetFlt "_FCHighwayRoute" != @PICKUP@
+        return
+    endif
+    if player.AuxVarGetFlt "_FCHighwaySpeed" > 0 || player.IsInCombat
+        MessageEx "Come to a full stop out of combat first."
+        return
+    endif
+    let iPkg := GetModIndex "FCHighway.esp"
+    let rPile := BuildRef iPkg (@TIRES@ + (player.AuxVarGetFlt "_FCHighwayRegion"))
+    if eval !(IsReference rPile)
+        return
+    endif
+    let fGap := (player.AuxVarGetFlt "_FCHighwayY") - (rPile.GetPos Y)
+    if abs fGap > 1150
+        MessageEx "Pull up beside a through-road sign to change wheels."
+        return
+    endif
+    let iBay := player.AuxVarGetFlt "_FCHighwayKit"
+    let rCab := BuildRef iPkg iBay
+    let rDeck := BuildRef iPkg (iBay + 1)
+    if eval !(IsReference rCab) || !(IsReference rDeck) || !(rCab.HasLoaded3D) || (player.GetDistance rCab) > 80
+        return
+    endif
+    let rCall := CompileScript "FCHighway/Outside.txt"
+    Call rCall 1
+    let fX := rCab.GetPos X
+    let fY := rCab.GetPos Y
+    let fZ := rCab.GetPos Z
+    rDeck.SetPosEx -150 fY (@STOW@)
+    player.ResetFallTime
+    player.SetPosEx (fX - 192) fY (fZ + 20)
+    player.SetAngle Z 270
+    player.SetAngle X 8
+    EnablePlayerControls 1 0 0 1 0 0 1
+    player.AuxVarSetFlt "_FCHighway" 4
+    player.AuxVarSetFlt "*FCHighwayUse" 1
+    player.AuxVarErase "*FCHighwayRepair"
+    player.AuxVarErase "*FCHighwayNear"
+    if rPile.GetDisabled
+        MessageEx "Stripped already. Use beside your truck for service."
+    else
+        MessageEx "Use beside the tire stack to salvage a set. Walk back to your truck."
+    endif
+end

@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import coastworks, industry, rail, roadfleet, seaway, tidewoods, wash
+from . import coastworks, industry, pavement, rail, roadfleet, seaway, tidewoods, wash
 from .atlas import REGIONS
 from .courier_plane import courier
 from .records import GAME, P, group, rec, sub
@@ -26,7 +26,7 @@ MODEL = 0x860
 BOARD = 0x900
 NAMES = ('Kestrel', 'Skiff', 'GreenCan', 'RedNun', 'Pier', 'Light', 'Gangway',
          *coastworks.RECIPES, *tidewoods.TREES, *(v.model for v in roadfleet.FLEET),
-         rail.MODEL, 'RailSpan', *industry.RECIPES)
+         rail.MODEL, 'RailSpan', *industry.RECIPES, *pavement.NAMES.values())
 
 
 @lru_cache
@@ -184,7 +184,9 @@ def build(folder, own):
     # Keep the route, script joints, base ID and controls. Derive the record
     # bounds from the same attached parts that go into the private NIF.
     car = roadfleet.CAR.model
-    scout = pickup.pickup(salvage.Parts(GAME))
+    stock = salvage.Parts(GAME)
+    models += pavement.build(stock, meshes, numbers)
+    scout = pickup.pickup(stock)
     vertices = scout.vertices()
     bounds = (*np.floor(vertices.min(0)).astype(int), *np.ceil(vertices.max(0)).astype(int))
     (meshes / f'{car}.nif').write_bytes(scout.encode('FCHR' + car))

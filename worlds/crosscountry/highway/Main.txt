@@ -2,6 +2,8 @@
 int iOn
 int iUse
 int iPressed
+int iReady
+int iStepOut
 ref rCall
 ref rWorld
 float fPush
@@ -86,6 +88,20 @@ begin function {}
         let rCall := CompileScript "FCHighway/Pier.txt"
         Call rCall iPressed
         return
+    endif
+    if player.AuxVarGetFlt "_FCHighwayRoute" == @PICKUP@
+        let iReady := IsControlPressed 7 2
+        let iStepOut := iReady && (player.AuxVarGetFlt "*FCHighwayReady") == 0
+        player.AuxVarSetFlt "*FCHighwayReady" iReady
+        if iOn == 4
+            let rCall := CompileScript "FCHighway/Shoulder.txt"
+            Call rCall iPressed
+            return
+        elseif iOn == 2 && iStepOut
+            let rCall := CompileScript "FCHighway/Park.txt"
+            Call rCall
+            return
+        endif
     endif
     if player.AuxVarGetFlt "*FCHighwayLanding"
         let iDriven := player.AuxVarGetFlt "*FCHighwayLanding"

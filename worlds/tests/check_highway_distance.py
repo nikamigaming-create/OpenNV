@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from worlds import plugin_records as plugin
 from worlds.crosscountry import distance, highway_lod, highway
 from worlds.tests.check_highway import require
+from worlds.tests import road_clearance
 
 
 def identity(base, x, y, z):
@@ -66,7 +67,8 @@ def check(near, far):
             parts.append(part)
         origin = x * highway.CELL, y * highway.CELL, 0
         require(all(math.isfinite(a) for vertex in drawing.v for a in vertex), f'Nonfinite mesh {path.name}')
-        require(raw == distance.encode(terrain.r, origin, drawing.v, drawing.uv, drawing.t, parts),
+        require(raw == distance.encode(terrain.r, origin, drawing.v, drawing.uv, drawing.t, parts,
+                                       shading=drawing.shading),
                 f'Stale or mismatched distance mesh {path.name}')
         total += sum(parts)
     require({p.name for p in folder.glob(terrain.r.key + '.Level4.*.nif')} == expected,
@@ -74,6 +76,16 @@ def check(near, far):
     if fixed != below:
         raise ValueError(f'Missing {(fixed-below).total()} fixed objects, extra {(below-fixed).total()}, '
                          f'first mismatches {(fixed-below).most_common(2)} {(below-fixed).most_common(2)}')
+    checked = 0
+    for base, detail, count, hits, low, high, point in road_clearance.gaps(terrain, models, near):
+        require(count > 0 and not hits and 0 < low <= high <= 3.,
+                f'Paving {base:08X} {detail}, {hits}/{count} contacts, {low:.3f}..{high:.3f} near {point}')
+        checked += count
+    require(checked > 0, 'No surveyed paving')
+    matched = road_clearance.verify_detail(terrain, far)
+    require(matched > 0, 'No distant terrain vertices under the highway')
+    print(f'{matched} terrain and morph samples match LAND')
+    print(f'{checked} near/far pavement samples above one terrain grade')
     print(f'{fixed.total()} fixed placements in their owning cells, {len(blocks)} blocks, {total} triangles')
 
 

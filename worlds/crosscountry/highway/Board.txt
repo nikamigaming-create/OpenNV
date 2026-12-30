@@ -50,7 +50,11 @@ begin function {iRoute}
     if eval !(IsFormValid rBegin)
         return
     endif
-    Call rBegin iRoute fY (150 * (iRoute != 2 && iRoute != 3 && iRoute != @MAIL@))
+    ; The road's old lateral offset was for Fleet 77. The driver's
+    ; origin in the pickup and coach is already left of the centreline.
+    ; Put the middle of the axle on the crown. The driver is offset
+    ; from the vehicle centreline, especially in the coach.
+    Call rBegin iRoute fY (150 * (iRoute == 1) - @CAROFFSET@ * (iRoute == @PICKUP@) - @BUSOFFSET@ * (iRoute == @COACH@))
     player.MoveTo rStart
     SetFunctionValue 1
 end

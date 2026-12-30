@@ -34,6 +34,14 @@ ROADS=(WHOLE,PATCHED,ARC,RAMP,FULL,*THREE.values())
 # Measured centre samples of WastelandRoadRamp512Str01. Anchor both
 # endpoints exactly to the shared grade and smooth the potholes under it.
 GRADE=(256,250,240,219,200,183,160,135,110,90,68,43,17,-15,-47,-83,-120,-143,-166,-193,-211,-229,-240,-249,-256)
+
+
+def highway_joint(x):
+    # The road itself carries no duplicate Havok surface. Support the
+    # centre lane at the same grade on both sides of every world joint.
+    return -32 * ease((np.abs(x) - 384) / 128) + .09 * np.maximum(0, np.abs(x) - 512)
+
+
 # Region, town, signed dead-end, danger zone, through routes, road half-length,
 # side of the haul road, travel profiles, landscape, sky and peak height.
 @dataclass(frozen=True)
