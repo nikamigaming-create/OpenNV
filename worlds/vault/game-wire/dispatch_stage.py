@@ -18,7 +18,7 @@ def sources():
     local = BASE / 'tmp/road-voice'
     yield local / 'radio-33' / PLUGIN, PLUGIN
     for name in BEATS:
-        source = local / 'dispatch' / (name + '.wav')
+        source = BASE / 'mods/road-voice/takes' / (name + '.wav')
         yield source, SOUND / source.name
 
 

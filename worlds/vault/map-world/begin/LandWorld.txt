@@ -1,0 +1,20 @@
+; Tale of Two Wastelands keeps the radios and the rules of its two worlds apart, and its train changes them. The road does what the train does.
+int iLand
+ref rOff
+ref rOn
+begin function {iLand}
+    if GetModIndex "TaleOfTwoWastelands.esm" == 255
+        return
+    endif
+    if iLand == 2
+        let rOff := GetFormFromMod "TaleOfTwoWastelands.esm" "01C67B"
+        let rOn := GetFormFromMod "TaleOfTwoWastelands.esm" "01C678"
+    else
+        let rOff := GetFormFromMod "TaleOfTwoWastelands.esm" "01C677"
+        let rOn := GetFormFromMod "TaleOfTwoWastelands.esm" "01C67C"
+    endif
+    if IsFormValid rOff && IsFormValid rOn
+        Call rOff
+        Call rOn
+    endif
+end

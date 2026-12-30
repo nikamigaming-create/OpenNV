@@ -174,7 +174,7 @@ class Artwork(unittest.TestCase):
 # Evaluate only the arithmetic used by the script. This keeps the seam,
 # distance and light checks tied to the equations we actually ship.
 MATH = {'sin': lambda a: sin(radians(a)), 'cos': lambda a: cos(radians(a)), 'Floor': floor}
-BINARY = {ast.Add: operator.add, ast.Mult: operator.mul, ast.Sub: operator.sub, ast.Div: operator.truediv,
+BINARY = {ast.LShift: lambda a, b: int(a) << int(b), ast.BitAnd: lambda a, b: int(a) & int(b), ast.Add: operator.add, ast.Mult: operator.mul, ast.Sub: operator.sub, ast.Div: operator.truediv,
           ast.Eq: operator.eq, ast.Lt: operator.lt, ast.Gt: operator.gt, ast.GtE: operator.ge}
 
 

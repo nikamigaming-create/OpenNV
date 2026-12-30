@@ -31,6 +31,17 @@ begin function {}
         Call rCall
         return
     endif
+    if iPhase >= 7 && (player.AuxVarGetFlt "_FCTripOrigin" || player.AuxVarGetFlt "_FCLandSeen")
+        ; Not the first land. The way down was the same, the waking is another.
+        if iPhase == 7
+            let rCall := CompileScript "FCVault/TripScene.txt"
+            Call rCall 0 0 0 0
+            player.AuxVarSetFlt "_FCTripPhase" 8
+        endif
+        let rCall := CompileScript "FCVault/LandTick.txt"
+        Call rCall
+        return
+    endif
     let iDraw := player.AuxVarGetFlt "_FCTripDraw"
     let rHere := player.GetParentCell
     let rRoad := GetFormFromMod "OpenNV.esp" "000A00"

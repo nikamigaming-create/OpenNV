@@ -160,11 +160,55 @@ def front(profile):
     hold(3)
     desk.diagnostic_frame('hill-front-kneel')
     say(*hold(3, f'{it}.GetNifScale "Bip01 Head" 1', f'{it}.GetNifScale "Bip01 R Hand" 1', f'{it}.GetScale', f'{it}.GetEquippedObject 2', f'{it}.GetAlpha', f'{it}.IsIdlePlaying'))
-    for label, who, motion in (('shake', '1C10', '1C66'), ('kneel-boy', '18B0', '1C60'), ('sleeve', '1C12', '1C62')):
-        say(label, do(f'let rIt := GetFormFromMod "OpenNV.esp" "00{who}"', f'let rMove := GetFormFromMod "OpenNV.esp" "00{motion}"', 'rIt.PlayIdleEx rMove', refs='ref rIt\nref rMove\n'))
+
+
+def bones(who):
+    """Hips, head and right hand of somebody, as he carries them himself: across, ahead and up from his feet."""
+    parts = ''.join(f"""let aAt := rIt.GetNifBlockTranslation "{bone}" 1 0
+let fA := aAt[0] - rIt.GetPos X
+let sAll := sAll + $fA + " "
+let fA := aAt[1] - rIt.GetPos Y
+let sAll := sAll + $fA + " "
+let fA := aAt[2] - rIt.GetPos Z
+let sAll := sAll + $fA + " "
+""" for bone in ('Bip01 NonAccum', 'Bip01 Head', 'Bip01 R Hand'))
+    said = wire.script('float fA\narray_var aAt\nstring_var sAll\nref rIt\nbegin function {}\n'
+                       f'let rIt := GetFormFromMod "OpenNV.esp" "00{who}"\nlet sAll := ""\n{parts}SetFunctionValue sAll\nend')
+    try:
+        return ' '.join(f'{float(v):.0f}' for v in said.split())
+    except ValueError:
+        return said
+
+
+def pose(profile):
+    """Which bodies take which movements, measured at the bones in the hall, where no script of ours holds anybody."""
+    form = lambda number: f'(GetFormFromMod "OpenNV.esp" "00{number}")'
+
+    def order(who, *lines):
+        return do(f'let rIt := {form(who)}', *lines, refs='ref rIt\nref rMove\n')
+
+    ahead = 'rIt.MoveTo player (130 * (sin (player.GetAngle Z))) (130 * (cos (player.GetAngle Z))) 0'
+    for who in ('1C10', '18B0', '18B3'):
+        order(who, 'rIt.Enable 0')
+        for turn in range(0, 360, 45):                      # the game moves nobody's limbs out of sight, so there must be nothing between
+            do(f'player.SetAngle Z {turn}', 'player.SetAngle X 8')
+            order(who, ahead, 'rIt.SetAngle Z ((player.GetAngle Z) + 180)')
+            time.sleep(1)
+            if wire.script(f'player.GetLOS {form(who)}').startswith('1'):
+                break
+        else:
+            say('pose', who, 'found no open place')
+            continue
         time.sleep(1)
-        hold(3)
-        desk.diagnostic_frame(f'hill-front-{label}')
+        say('pose', who, 'facing', turn, 'rests', bones(who))
+        for held in (0, 1):
+            order(who, f'rIt.SetRestrained {held}')
+            for motion in ('1C60', '18C2'):
+                order(who, f'let rMove := {form(motion)}', 'rIt.PlayIdleEx rMove')
+                time.sleep(1.2)
+                say('pose', who, 'held', held, motion, bones(who))
+                desk.diagnostic_frame(f'hill-pose-{who}-{held}-{motion}')
+        order(who, 'rIt.Disable 0')
 
 
 def crosses(name):
@@ -177,7 +221,7 @@ def crosses(name):
             break
         now = float(desk.value('_FCTripTime'))
         if now > 5.1 and not pressed and name == 'stop':
-            do('TapControl 5')
+            press()
             pressed = True
         if shots and now >= shots[0]:
             desk.diagnostic_frame(f'hill-{name}-cross-{shots.pop(0)}')
@@ -186,6 +230,59 @@ def crosses(name):
     say('waking', wire.wait('cell', '103DF9 kind 57', 25))
     time.sleep(3)
     look(name + '-woken')
+
+
+def press():
+    """The use key for as long as a finger is on it. A tap of one frame is less than any person does."""
+    do('HoldControl 5')
+    time.sleep(.12)
+    do('ReleaseControl 5')
+
+
+def hands(profile):
+    """Straight to the crosses: where the driver's double is, and whether it kneels."""
+    go()
+    do('player.AuxVarSetFlt "_FCTripTime" 0', 'player.AuxVarSetFlt "_FCHillStep" 20', 'player.AuxVarSetFlt "_FCTripPhase" 5')
+    who = '1C1' + ('1' if wire.script('player.GetIsSex Female').startswith('1') else '0')
+    form = f'(GetFormFromMod "OpenNV.esp" "00{who}")'
+    for _ in range(9):
+        time.sleep(.5)
+        say('double', who, 'at', desk.value('_FCTripTime'), 'hidden', wire.script(form + '.GetDisabled'), 'place', *(wire.script(f'{form}.GetPos {axis}') for axis in 'XYZ'),
+            'turn', wire.script(form + '.GetAngle Z'), 'held', wire.script(form + '.GetRestrained'), 'wait', wire.script(form + '.AuxVarGetFlt "*FCHillWait"'),
+            'motion', wire.script(form + '.AuxVarGetRef "*FCHillMotion"'), 'bones', bones(who))
+    look('hands')
+
+
+def arms(profile):
+    """The double kneels, but its arms hang. Time stands still at the crosses, and one cause after the other is taken away."""
+    go()
+    pedal(0)
+    do('player.AuxVarSetFlt "_FCTripTime" 0', 'player.AuxVarSetFlt "_FCHillStep" 20', 'player.AuxVarSetFlt "_FCTripPhase" 5')
+    who = '1C1' + ('1' if wire.script('player.GetIsSex Female').startswith('1') else '0')
+    refs = 'ref rIt\nref rMove\n'
+    form = lambda number: f'GetFormFromMod "OpenNV.esp" "00{number}"'
+
+    def tried(what, body, *lines, held=True):
+        lines = (f'let rIt := {form(body)}', *lines)
+        for _ in range(5):
+            if held:
+                hold(3)
+            if lines:
+                do(*lines, refs=refs)
+                lines = ()
+            time.sleep(.3)
+        say('arms', what, body, bones(body), 'alpha', wire.script(f'({form(body)}).GetAlpha'), 'motion', wire.script(f'({form(body)}).GetPlayingIdle'))
+        desk.diagnostic_frame('hill-arms-' + what)
+
+    tried('double-kneels', who)
+    tried('double-wheel', who, f'let rMove := {form("18C2")}', 'rIt.PlayIdleEx rMove')
+    tried('double-shake', who, f'let rMove := {form("1C66")}', 'rIt.PlayIdleEx rMove')
+    tried('boy-kneels', '18B0', f'let rMove := {form("1C60")}', 'rIt.PlayIdleEx rMove')
+    # The script lets go of everybody, and the double stands before the eyes.
+    do('player.AuxVarSetFlt "_FCTripPhase" 0', f'let rIt := {form(who)}', 'rIt.SetPosEx 0 (0 - 23800) 0', 'rIt.SetAngle Z 180', refs=refs)
+    time.sleep(.5)
+    tried('alone', who, f'let rMove := {form("1C60")}', 'rIt.PlayIdleEx rMove', held=False)
+    tried('alone-free', who, 'rIt.SetRestrained 0', 'rIt.SetGhost 0', f'let rMove := {form("1C61")}', 'rIt.PlayIdleEx rMove', held=False)
 
 
 def stop(profile):
@@ -216,7 +313,7 @@ def stop(profile):
     time.sleep(.6)
     look('stop-handle')
     say('crosshair', wire.script('GetCrosshairRef'))
-    do('TapControl 5')
+    press()
     time.sleep(.6)
     if desk.value('_FCHillStep') == '2':
         say('use', do('let rIt := GetFormFromMod "OpenNV.esp" "001C49"', 'rIt.Activate player 1', refs='ref rIt\n'), 'mark', desk.value('*FCHillUsed'))
@@ -232,7 +329,7 @@ def stop(profile):
     do('player.SetAngle X 16')
     time.sleep(1.5)
     say('crosshair', wire.script('GetCrosshairRef'))
-    do('TapControl 5')
+    press()
     time.sleep(.8)
     look('stop-lamp')
     if desk.value('_FCHillStep') == '4':

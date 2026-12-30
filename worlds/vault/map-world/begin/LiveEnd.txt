@@ -12,6 +12,8 @@ begin function {iHow}
     player.AuxVarSetFlt "_FCLiveResult" iHow
     player.AuxVarSetFlt "*FCRoadLoop" 0
     player.AuxVarSetFlt "*FCRoadSpeed" 0
+    let rCall := CompileScript "FCVault/LandCome.txt"
+    Call rCall iHow
     let rThere := player.AuxVarGetRef "_FCLiveTo"
     set GameHour to (player.AuxVarGetFlt "_FCLiveHour") + 3
     if iHow > 1

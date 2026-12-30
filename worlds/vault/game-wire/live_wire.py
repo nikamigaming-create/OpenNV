@@ -1,4 +1,4 @@
-"""The live road in the private flat game. FC_LIVE says what is driven: hijack, block-pay, block-ram, block-shoot, school, school-ram, whole.
+"""The live road in the private flat game. FC_LIVE says what is driven: hijack, block-pay, block-ram, block-shoot, block-die, school, school-ram, whole.
 
 The wheel is held by the trial mark of Driver.txt, never by the desktop. A set-up encounter is a diagnostic, not ordinary play.
 """
@@ -155,6 +155,15 @@ def block(way):
         time.sleep(1)
         do('player.SetAngle Z 0', 'player.SetAngle X 0')
         picture('open')
+    elif way == 'die':
+        # Nobody shoots back. The road takes the truck and the caps, never the game.
+        do('let rCoin := GetFormFromMod "FalloutNV.esm" "00000F"', 'player.AddItem rCoin 120 1', 'player.AuxVarSetFlt "_FCLiveMad" 1', refs='ref rCoin\n')
+        until(lambda r: desk.value('_FCLiveOn') == '0' or r['hp'] <= 0, 45, 3)
+        time.sleep(4)
+        say('left', 'result', desk.value('_FCLiveResult'), 'dead', wire.script('player.GetDead'), 'hp', wire.script('player.GetHealthPercentage'),
+            'caps', wire.script('player.GetItemCount (GetFormFromMod "FalloutNV.esm" "00000F")'), 'truck lost', desk.value('_FCLiveTruckLost'), 'cell', wire.state().get('cell'))
+        picture('left')
+        return
     else:
         do('player.AuxVarSetFlt "_FCLiveMad" 1')
         until(lambda r: r['hp'] < .8, 7, 3)

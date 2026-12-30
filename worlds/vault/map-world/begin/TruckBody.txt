@@ -10,7 +10,12 @@ int iPart
 int iShow
 int iCount
 int iMismatch
+int iRight
+int iHere
+int iNear
+int iReady
 int iWanted
+int iAll
 int iRetry
 ref rThing
 ref rLand
@@ -62,42 +67,58 @@ begin function { rAnchor, iVariant, fYaw }
         endif
         ; A saved count cannot distinguish a wreck from the repaired cab.
         ; Check the condition pieces as well as all three touch points.
-        if iVariant >= 0 && iMismatch == 0
+        let iWanted := 0
+        let iHere := 0
+        if iVariant >= 0
             let iWanted := (iPart < 4) || (iPart == (4 + iVariant)) || (iPart == 4 && iVariant >= 3)
             if iPart == 9 || iPart == 10
                 let iWanted := iPart == (9 + (iVariant == 1))
             endif
-            if rThing.GetDisabled == iWanted
-                let iMismatch := 1
-            elseif iWanted
-                let iCount += 1
-                if eval (rThing.GetParentCell) != (rAnchor.GetParentCell)
-                    if eval !(IsFormValid rLand) || (rThing.GetParentWorldspace) != rLand
-                        let iMismatch := 1
-                    endif
-                endif
-                ; Transform the actual pivot back into cab coordinates.
-                let fDX := (rThing.GetPos X) - fX
-                let fDY := (rThing.GetPos Y) - fY
-                let fSide := fDX * fAxC - fDY * fAxS
-                let fAhead := fDX * fAxS + fDY * fAxC
-                let fHeight := (rThing.GetPos Z) - fZ
-                if iPart == 1
-                    let fSide += 77
-                    let fAhead -= 14
-                    let fHeight -= 108
-                elseif iPart == 2
-                    let fAhead -= 174
-                    let fHeight -= 90
-                elseif iPart == 3
-                    let fAhead += 278
-                    let fHeight -= 92
-                endif
-                let fHeading := (rThing.GetAngle Z) - fYaw
-                if eval (abs fSide) > 2 || (abs fAhead) > 2 || (abs fHeight) > 2 || (cos fHeading) < 0.999
-                    let iMismatch := 1
+        endif
+        if iWanted
+            let iAll += 1 << iPart
+            let iCount += 1
+            let iHere := 1
+            if eval (rThing.GetParentCell) != (rAnchor.GetParentCell)
+                if eval !(IsFormValid rLand) || (rThing.GetParentWorldspace) != rLand
+                    let iHere := 0
                 endif
             endif
+            ; Transform the actual pivot back into cab coordinates.
+            let fDX := (rThing.GetPos X) - fX
+            let fDY := (rThing.GetPos Y) - fY
+            let fSide := fDX * fAxC - fDY * fAxS
+            let fAhead := fDX * fAxS + fDY * fAxC
+            let fHeight := (rThing.GetPos Z) - fZ
+            if iPart == 1
+                let fSide += 77
+                let fAhead -= 14
+                let fHeight -= 108
+            elseif iPart == 2
+                let fAhead -= 174
+                let fHeight -= 90
+            elseif iPart == 3
+                let fAhead += 278
+                let fHeight -= 92
+            endif
+            if eval (abs fSide) > 2 || (abs fAhead) > 2 || (abs fHeight) > 2
+                let iHere := 0
+            endif
+            if iHere
+                let iNear += 1 << iPart
+                if rThing.GetDisabled
+                    let iReady := 1
+                endif
+            endif
+            let fHeading := (rThing.GetAngle Z) - fYaw
+            if eval (cos fHeading) < 0.999
+                let iHere := 0
+            endif
+        endif
+        if rThing.GetDisabled != iWanted && iHere == iWanted
+            let iRight += 1 << iPart
+        else
+            let iMismatch := 1
         endif
         let iPart += 1
     loop
@@ -106,11 +127,12 @@ begin function { rAnchor, iVariant, fYaw }
         SetFunctionValue iCount
         return
     endif
-    ; Read back on the very next tick, but leave time for the destination
-    ; cell to attach before attempting another physical move.
+    ; What is right stays as it is: a repair changes one piece and not the truck. Any other piece goes away on one tick, comes to its place
+    ; unseen on the next, and is turned and shown on the one after. The game finishes a move late, and the turn is lost with it.
+    ; Read back on the very next tick, but leave time for the destination cell to attach before attempting another physical move.
     if iVariant >= 0
         let iRetry := player.AuxVarGetFlt "*FCTruckRetry"
-        if iRetry > 0
+        if iRetry > 0 && iReady == 0
             player.AuxVarSetFlt "*FCTruckRetry" (iRetry - 1)
             SetFunctionValue 0
             return
@@ -119,26 +141,16 @@ begin function { rAnchor, iVariant, fYaw }
     endif
 
     let iPart := 0
-    let iCount := 0
     while iPart < 11
         let rThing := BuildRef iPkg (6496 + iPart)
-        let iShow := 0
-        if iVariant >= 0
-            if iPart < 4
-                let iShow := 1
-            elseif iPart == 4
-                let iShow := (iVariant == 0) || (iVariant >= 3)
-            elseif iPart < 9
-                let iShow := iPart == (4 + iVariant)
-            elseif iPart == 9
-                let iShow := iVariant != 1
-            else
-                let iShow := iVariant == 1
-            endif
-        endif
-
-        if eval !(rThing.GetDisabled)
+        if eval iRight & (1 << iPart)
+            let iShow := 0
+        elseif rThing.GetDisabled == 0
             rThing.Disable 0
+            let iShow := 0
+            player.AuxVarSetFlt "*FCTruckRetry" 0
+        else
+            let iShow := iAll & (1 << iPart)
         endif
         if iShow
             ; Keep each activation pivot close to the surface the player uses.
@@ -158,11 +170,13 @@ begin function { rAnchor, iVariant, fYaw }
             endif
             let fDX := fSide * fAxC + fAhead * fAxS
             let fDY := fAhead * fAxC - fSide * fAxS
-            rThing.MoveTo rAnchor fDX fDY fHeight
-            rThing.SetAngleEx 0 0 fYaw
-            rThing.SetPosEx (fX + fDX) (fY + fDY) (fZ + fHeight)
-            rThing.Enable 0
-            let iCount += 1
+            if eval iNear & (1 << iPart)
+                rThing.SetAngleEx 0 0 fYaw
+                rThing.SetPosEx (fX + fDX) (fY + fDY) (fZ + fHeight)
+                rThing.Enable 0
+            else
+                rThing.MoveTo rAnchor fDX fDY fHeight
+            endif
         endif
         let iPart += 1
     loop

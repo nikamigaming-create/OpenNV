@@ -1,4 +1,4 @@
-"""The roads to Vault 13, Arroyo and Florida in the private flat game, one land at a time. FC_LAND says which, one after another: vault13, arroyo, florida.
+"""The roads to Vault 13, Arroyo, the Midwest and Florida in the private flat game. FC_LAND says which, one after another: vault13, arroyo, midwest, florida.
 
     python land_wire.py land_wire --target ttw --hall <hall>          run by local/bench/lane.sh
 
@@ -11,6 +11,7 @@ import sys
 import time
 
 if __name__ != '__main__':
+    import hill_wire
     import machine_wire as desk
     import trip_wire
     import wire
@@ -21,8 +22,8 @@ TREES = Path('D:/code/OpenNV/.claude/worktrees')
 WORLDS = TREES / 'bespoke-towns/local/worlds/built'
 LANDS = {'vault13': (3, {'Southern California': WORLDS / 'fallout-1/Data'}, ('FCFallout1.esp',)),
          'arroyo': (4, {'New California': WORLDS / 'fallout-2/Data'}, ('FCFallout2.esp',)),
-         'florida': (7, {'Enclave Commander': Path('D:/TTWVR/Filthy Flashlight/mods/Enclave Commander - Optional Original'),
-                         'High Water': TREES / 'interesting-albattani-141faa/local/high-water/mod'}, ('EnclaveCommanderNV.esm', 'HighWater.esp'))}
+         'midwest': (5, {'The Midwest': Path('D:/code/OpenNV/local/worlds/built-tactics/Data')}, ('FCTactics.esp',)),
+         'florida': (7, {'High Water': Path('D:/code/OpenNV/local/high-water/mod')}, ('HighWater.esp',))}
 TRIED = os.environ.get('FC_LAND', 'vault13').split()
 MODS = {name: folder for land in TRIED for name, folder in LANDS[land][1].items()}
 PLUGINS = tuple(plugin for land in TRIED for plugin in LANDS[land][2])
@@ -126,6 +127,24 @@ def arroyo():
     look('arroyo-fire')
 
 
+def midwest():
+    for moment in ('far', 'near', 'over'):
+        time.sleep(1.7)
+        look('midwest-' + moment)
+    until('_FCLandBeat', 2, 6)
+    time.sleep(1.3)
+    look('midwest-chain')
+    do('player.SetAngle X 62')
+    time.sleep(.5)
+    look('midwest-boots')
+    do('player.SetAngle X -30')
+    hill_wire.pedal(1)
+    time.sleep(6)
+    look('midwest-climb')
+    until('_FCLandBeat', 3, 25)
+    hill_wire.pedal(0)
+
+
 def florida():
     time.sleep(3.2)
     look('florida-sign')
@@ -137,8 +156,9 @@ def florida():
 
 def truck():
     """Diagnostic: straight to the marker, with the parts put into the pockets."""
-    marker = '"FCFallout1.esp" "001100"' if NUMBER == 3 else '"FCFallout2.esp" "001100"'
-    say('objectives', [wire.script(f'GetObjectiveDisplayed (BuildRef (GetModIndex "OpenNV.esp") {7757 + NUMBER}) {n}') for n in (10, 20, 30, 40)])
+    marker = {3: '"FCFallout1.esp" "001100"', 4: '"FCFallout2.esp" "001100"', 5: '"FCTactics.esp" "040013"', 7: '"HighWater.esp" "001440"'}[NUMBER]
+    import second_wire
+    say('objectives', [wire.script(f'GetObjectiveDisplayed (BuildRef (GetModIndex "OpenNV.esp") {7808 + NUMBER}) {n}') for n in (10, 20, 30, 40)])
     do(f'let rMark := GetFormFromMod {marker}', 'player.MoveTo rMark', refs='ref rMark\n')
     time.sleep(5)
     until('*FCLandParked', 1, 12)
@@ -147,20 +167,19 @@ def truck():
                                   'player.AuxVarSetFlt "*FCProbe" iParts', refs='ref rMark\nref rBody\nint iParts\n') and value('*FCProbe') for _ in range(4)))
         for n in (7718, *range(6496, 6507)):
             say('part', n, *(wire.script(f'(BuildRef (GetModIndex "OpenNV.esp") {n}).{what}') for what in ('GetPos X', 'GetPos Y', 'GetPos Z', 'GetAngle Z', 'GetDisabled', 'GetParentWorldspace')))
-    do('let rTruck := BuildRef (GetModIndex "OpenNV.esp") 6497', 'player.MoveTo rTruck -110 0 -100', refs='ref rTruck\n')
-    time.sleep(3)
-    do('let rTruck := BuildRef (GetModIndex "OpenNV.esp") 6497', 'player.SetAngle Z 90', 'player.SetAngle X 0', refs='ref rTruck\n')
-    time.sleep(1)
-    look(LAND + '-truck')
-    use('truck')
+    second_wire.beside('001E26', LAND + '-truck')
+    second_wire.at_door(LAND + '-truck-door')
+    desk.take_action(second_wire.DOOR)
+    say('without the parts', value('_FCLandTruck'))
     for part in ('033BC6', '022102', '13B2B2'):
         do(f'let rPart := GetFormFromMod "FalloutNV.esm" "{part}"', 'player.AddItem rPart 1 1', refs='ref rPart\n')
     time.sleep(1)
-    use('truck')
-    time.sleep(1.5)
+    desk.take_action(second_wire.DOOR)
+    time.sleep(2)
+    say('with them', value('_FCLandTruck'))
     look(LAND + '-truck-runs')
-    use('truck')
-    time.sleep(8)
+    desk.take_action(second_wire.DOOR)
+    second_wire.cut_short()
     look(LAND + '-home')
 
 
@@ -220,8 +239,7 @@ def trip():
     time.sleep(5)
     look(LAND + '-woken')
     say('seen', value('_FCLandSeen'))
-    if NUMBER != 7:
-        truck()
+    truck()
 
 
 def main():

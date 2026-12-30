@@ -48,6 +48,8 @@ begin function {}
     player.AuxVarErase "*FCBirthHeard"
     player.AuxVarErase "*FCHillUsed"
     player.AuxVarErase "*FCLandHeld"
+    player.AuxVarErase "*FCLandHigh"
+    player.AuxVarErase "*FCLandLit"
     player.AuxVarErase "*FCLandKnock"
     player.AuxVarErase "*FCLandParked"
     player.AuxVarErase "*FCLandUse"

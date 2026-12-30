@@ -1,5 +1,5 @@
 ; On every frame of the drive to another land. _FCLandStep: 0 on the road, 1 that land's own way of going down.
-; The Midwest has no scene of its own yet. A land one knows has no scene of its own any more: the road runs out into half a second of black, and one is there.
+; A land one knows never comes here: that is the live road.
 float fPush
 float fSteer
 float fStep
@@ -9,8 +9,6 @@ float fAhead
 float fSpeed
 float fRise
 int iDest
-int iKnown
-int iSeen
 int iEnd
 ref rCall
 begin function {fPush, fSteer}
@@ -36,35 +34,41 @@ begin function {fPush, fSteer}
             let rCall := CompileScript "FCVault/LandDoor.txt"
         elseif iDest == 4
             let rCall := CompileScript "FCVault/LandFire.txt"
+        elseif iDest == 5
+            let rCall := CompileScript "FCVault/LandHook.txt"
         else
             let rCall := CompileScript "FCVault/LandFlood.txt"
         endif
-        if eval Call rCall fTime
+        if iDest == 5
+            let iEnd := Call rCall fTime fPush
+        else
+            let iEnd := Call rCall fTime
+        endif
+        if iEnd
             player.AuxVarSetFlt "*FCRoadLoop" 0
             player.AuxVarSetFlt "_FCTripPhase" 8
         endif
         return
     endif
 
-    ; One bit for each land one has been to.
-    let iSeen := player.AuxVarGetFlt "_FCLandSeen"
-    let iKnown := (iSeen & (1 << iDest)) || iDest == 5
     let fLeft := player.AuxVarGetFlt "_FCTripLeft"
     if fPush >= 0 && fPush < 0.35
         ; Hands off the pedal, the truck still rolls.
         let fPush := 0.35
     endif
-    if iKnown == 0
-        if iDest == 4
-            ; A fever drives along. The road is where it was, the hands are not.
-            let fSteer += 0.5 * (sin (47 * fTime)) + 0.2 * (sin (131 * fTime))
-        elseif iDest == 7
-            ; The wind comes from the sea and leans on the trailer.
-            let fSteer += 0.6 * (sin (71 * fTime)) + 0.35 * (sin (193 * fTime))
-        endif
-        if fLeft < 1500
-            let fPush := 0 - 0.9
-        endif
+    if iDest == 4
+        ; A fever drives along. The road is where it was, the hands are not.
+        let fSteer += 0.5 * (sin (47 * fTime)) + 0.2 * (sin (131 * fTime))
+    elseif iDest == 7
+        ; The wind comes from the sea and leans on the trailer.
+        let fSteer += 0.6 * (sin (71 * fTime)) + 0.35 * (sin (193 * fTime))
+    elseif iDest == 5 && fLeft < 7000
+        ; A storm without rain. It is the light that one sees first, and the thunder is late.
+        let rCall := CompileScript "FCVault/LandStorm.txt"
+        Call rCall fTime
+    endif
+    if fLeft < 1500
+        let fPush := 0 - 0.9
     endif
     let fAhead := player.AuxVarGetFlt "*FCRoadGone"
     let rCall := CompileScript "FCVault/Road.txt"
@@ -73,31 +77,20 @@ begin function {fPush, fSteer}
     let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
     player.AuxVarSetFlt "*FCRoadPitch" (0.84 + fSpeed / 2600)
     player.AuxVarSetFlt "_FCTripLeft" fLeft
-    if iKnown
-        let iEnd := fLeft < 0
-    else
-        let iEnd := fLeft < 1500 && fSpeed < 45
-        if iDest == 7 && fLeft < 5000
-            ; Water on the road, and then no road.
-            let fRise := (5000 - fLeft) / 3500
-            if fRise > 1
-                let fRise := 1
-            endif
-            let rCall := BuildRef (GetModIndex "OpenNV.esp") 7714
-            rCall.SetPosEx 0 0 (58 * fRise - 6)
+    let iEnd := fLeft < 1500 && fSpeed < 45
+    if iDest == 7 && fLeft < 5000
+        ; Water on the road, and then no road.
+        let fRise := (5000 - fLeft) / 3500
+        if fRise > 1
+            let fRise := 1
         endif
+        let rCall := BuildRef (GetModIndex "OpenNV.esp") 7714
+        rCall.SetPosEx 0 0 (58 * fRise - 6)
     endif
     if iEnd == 0
         return
     endif
     player.AuxVarSetFlt "_FCTripTime" 0
-    if iKnown
-        let rCall := CompileScript "FCVault/HillPin.txt"
-        Call rCall 0 0 161.4 1
-        player.AuxVarSetFlt "*FCRoadLoop" 0
-        player.AuxVarSetFlt "_FCTripPhase" 8
-    else
-        player.AuxVarSetFlt "_FCLandStep" 1
-        player.AuxVarSetFlt "_FCLandBeat" 0
-    endif
+    player.AuxVarSetFlt "_FCLandStep" 1
+    player.AuxVarSetFlt "_FCLandBeat" 0
 end

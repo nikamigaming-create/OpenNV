@@ -37,6 +37,21 @@ Said by the owner on 29 December 2026. Where an older line on this page says oth
 9. Florida, Fallout 1, Fallout 2 and Tactics are laid out in squares, the big ones of the country map and the small ones inside them. Each square is finished on its
    own, and nine critics judge every one, big and small.
 10. The map intro, Doc and the beginning of Fallout 3 all get the full treatment, and nine critics judge each, written and again when built.
+11. The six places are three pairs. Fallout 1 and 2 are the old worlds. Fallout 3 and New Vegas are the big ones, walked alone. Tactics and Florida are the squad
+    games, and both use one and the same squad: the same orders, the same way of going down and getting up, the same talk on the way.
+12. Fallout 3 and New Vegas each get an expansion that begins after their own story is over, like the second quest one gets for finishing Zelda. It has to do with our
+    world, and it opens the whole map again for a new adventure. It is built after the trips there and back work for all six.
+    - **The firm rule.** The first time through, every game's own story stays exactly as it is. Nothing of it changes until the player has finished it and chooses to go
+      back. Only then does the land open again, changed by the ending.
+    - **The trigger.** New Vegas stops at Hoover Dam, so we catch it after its last pictures and put the player back into the world. Fallout 3 already goes on after its
+      end, so there we begin once that is done. Nobody who has not finished the game is told that this exists.
+    - **The first sign.** Wren comes on the radio with a load that was not on the clip before.
+    - **What is new.** The same map, but places changed by how the player ended the war or the water, with new people in them and new dangers on the road.
+    - **What holds both together.** The truck, the cup, and who took the parcel. The first half of the answer lies in the one land and the second half in the other.
+    - **To prove before writing.** That the end of New Vegas can be caught cleanly in a save the player has had for a hundred hours, and that the endings can be read from it.
+13. Fallout 1 and 2 play as one story. Both lie in the same game and the same save, so what one did in the first is remembered in the second: who lived, which towns
+    made it, and one's own Vault Dweller as the ancestor Arroyo still talks about. Every quest of the first land that matters leaves a mark in the save, and the people
+    of the second read those marks. Whoever starts with the second gets the history the original tells. Built after the trips there and back work.
 
 ## What the driver wants
 
@@ -55,13 +70,26 @@ That is all one has to know. Bring back Wren's cup.
 | 1 | The map, 75 seconds | Rough | It is watched once and skipped once, and both ways reach the machine |
 | 2 | The license | Rough | Name, face, points, lever and card are all done by hand |
 | 3 | The load | Rough | A bill is taken off the clip, Wren reads it, and one is driving |
-| 4 | The road, three minutes | Missing | Braking stops the truck, swerving saves the slate, and somebody else can say what they carried |
-| 5 | The last hill | Missing | Somebody told nothing beforehand can say what happened to them |
+| 4 | The road, three minutes | Rough. Hijackers, a toll and the school bus drive; the driver's own gun and death are untested | Braking stops the truck, swerving saves the slate, and somebody else can say what they carried |
+| 5 | The last hill | Rough, from the road to Doc's bed. The driver's tied hands do not show yet | Somebody told nothing beforehand can say what happened to them |
 | 6 | Doc, four minutes | Rough | Bed to porch, with the card, one paper and his goodbye |
 | 7 | The bag | Rough | One leaves dressed, with the key and the cup, and knows where 77 is |
-| 8 | Finding 77 | Written, never seen running | The engine starts, and the truck has the damage it was given |
-| 9 | The drive home, three minutes | Missing | Steered, braked and arrived, with somebody behind |
+| 8 | Finding 77 | Rough in the Mojave: three parts, the repair, the engine | The engine starts, and the truck has the damage it was given |
+| 9 | The drive home, three minutes | Rough. She starts and gets home; the tests cut the road short | Steered, braked and arrived, with somebody behind |
 | 10 | Home | Missing | Save, quit and load: the truck, the lamp on the map and the cup are still there |
+
+### There and back, land by land
+
+On 29 December, by a test script. "Seen" means it ran in the game and somebody looked at the pictures.
+
+| Place | Way down and waking, flat | Truck and home, flat | Going back later, flat | Headset |
+| --- | --- | --- | --- | --- |
+| Mojave | Seen | Seen | Seen | The last hill only |
+| Capital | Seen | Parts seen, truck and home open | Arrival seen | Open |
+| Vault 13 | Seen, the walk through the cave open | Open | Open | Open |
+| Arroyo | Seen | Open | Open | Open |
+| Midwest | Seen, the chain is being repainted | Truck seen, repair open | Open | Open |
+| Florida | Written | Written | Open | Open |
 
 ### 1. The map
 

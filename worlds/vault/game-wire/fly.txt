@@ -1,0 +1,40 @@
+; Carries the player at one speed, over every roof. *FCFly: 0 nothing, 1 straight on to the south, 2 round in a circle.
+; Called for every picture, so it times them too: *FCFlyCount, *FCFlySum, *FCFlyWorst, and how many took over 25 and over 50 ms.
+float fStep
+float fTurn
+float fX
+float fY
+float fNow
+int iHow
+begin function {}
+    let iHow := player.AuxVarGetFlt "*FCFly"
+    if iHow == 0 || MenuMode
+        return
+    endif
+    let fNow := GetSecondsPassed
+    player.AuxVarSetFlt "*FCFlyCount" (1 + player.AuxVarGetFlt "*FCFlyCount")
+    player.AuxVarSetFlt "*FCFlySum" (fNow + player.AuxVarGetFlt "*FCFlySum")
+    if fNow > player.AuxVarGetFlt "*FCFlyWorst"
+        player.AuxVarSetFlt "*FCFlyWorst" fNow
+    endif
+    if fNow > 0.025
+        player.AuxVarSetFlt "*FCFlyLate" (1 + player.AuxVarGetFlt "*FCFlyLate")
+    endif
+    if fNow > 0.05
+        player.AuxVarSetFlt "*FCFlyStuck" (1 + player.AuxVarGetFlt "*FCFlyStuck")
+    endif
+    let fStep := (player.AuxVarGetFlt "*FCFlySpeed") * fNow
+    let fTurn := player.AuxVarGetFlt "*FCFlyTurn"
+    let fX := player.AuxVarGetFlt "*FCFlyX"
+    let fY := player.AuxVarGetFlt "*FCFlyY"
+    if iHow == 2
+        let fTurn += fStep / 2600 * 57.296
+        player.AuxVarSetFlt "*FCFlyTurn" fTurn
+        player.SetPosEx (fX + 2600 * (sin fTurn)) (fY + 2600 * (cos fTurn)) 17000
+        player.SetAngle Z (fTurn + 90)
+    else
+        let fY -= fStep
+        player.AuxVarSetFlt "*FCFlyY" fY
+        player.SetPosEx fX fY 17000
+    endif
+end

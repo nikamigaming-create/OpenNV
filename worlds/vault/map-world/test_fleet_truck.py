@@ -23,20 +23,40 @@ from wastes.plugin_records import records
 ROOT = Path(__file__).resolve().parent
 SCRIPT = ROOT / 'begin/TruckBody.txt'
 LINES = [s.partition(';')[0].strip() for s in SCRIPT.read_text(encoding='ascii').splitlines()]
-START = LINES.index('let iShow := 0')
+START = LINES.index('if eval iRight & (1 << iPart)')
 BLOCK = LINES[START:LINES.index('let iPart += 1', START)]
 ANCHOR = np.array([285.3, -484.2, 129.7])
 
 
-def placements(variant, yaw, visible=()):
-    """Evaluate the slot selection and transforms, starting with a previous state."""
-    state = dict(iVariant=variant, fYaw=yaw, fX=ANCHOR[0], fY=ANCHOR[1], fZ=ANCHOR[2], iCount=0)
+STANDS = {-1: set(), 0: {4, 9}, 1: {5, 10}, 2: {6, 9}, 3: {4, 7, 9}, 4: {4, 8, 9}}    # besides the cab and its three controls
+
+
+def placements(variant, yaw, visible=(), stood=True):
+    """The truck after enough ticks. `visible` is what stood there before, and `stood` says whether it stood in the right place."""
+    placed = dict(visible) if stood else {}
+    wanted = {0, 1, 2, 3} | STANDS[variant] if variant >= 0 else set()
+    near = set(placed) & wanted
+    for _ in range(4):
+        right = {i for i in range(len(truck.PARTS)) if (i in placed if i in wanted else i not in visible)}
+        shown, brought, visible = placements_of_one_tick(variant, yaw, visible, right, near, wanted)
+        placed = {i: at for i, at in {**placed, **shown}.items() if i in visible}
+        near |= brought
+    assert set(visible) == set(placed)
+    return placed
+
+
+def placements_of_one_tick(variant, yaw, visible, right, near, wanted):
+    """Evaluate the slot selection and transforms, starting with a previous state. Gives what was shown, what was brought here unseen, and all that is to be seen."""
+    bits = lambda pieces: sum(1 << i for i in pieces)
+    state = dict(iVariant=variant, fYaw=yaw, fX=ANCHOR[0], fY=ANCHOR[1], fZ=ANCHOR[2], iRight=bits(right), iNear=bits(near), iAll=bits(wanted))
     active_slots = set(visible)
     slots = {}
+    brought = set()
 
     def number(text):
-        if text == 'eval !(rThing.GetDisabled)':
-            return index in active_slots
+        text = text.removeprefix('eval ')
+        if 'rThing.GetDisabled' in text:
+            text = text.replace('rThing.GetDisabled', str(int(index not in active_slots)))
         node = expression(text)
         if isinstance(node, ast.Compare) and isinstance(node.ops[0], ast.NotEq):
             return value(node.left, state) != value(node.comparators[0], state)
@@ -78,21 +98,26 @@ def placements(variant, yaw, visible=()):
                     raise ValueError(line)
             elif key == 'rThing.MoveTo':
                 moved = ANCHOR + position(text.removeprefix('rAnchor '))
+                assert index not in active_slots, 'moved in the open'
+                np.testing.assert_allclose(moved, ANCHOR + turn((0, 0, yaw)) @ truck.CONTROLS.get(index, ('', truck.ORIGIN))[1])
+                brought.add(index)
             elif key == 'rThing.SetAngleEx':
                 angles = position(text)
             elif key == 'rThing.SetPosEx':
                 final = position(text)
+            elif key == 'player.AuxVarSetFlt':
+                assert text == '"*FCTruckRetry" 0', line
             elif key == 'rThing.Disable':
                 active_slots.remove(index)
             elif key == 'rThing.Enable':
-                np.testing.assert_allclose(moved, final)
+                assert moved is None and index in near, 'shown on the tick it was moved'
                 slots[index] = final, angles
                 active_slots.add(index)
             else:
                 raise ValueError(line)
         assert not stack
-    assert active_slots == set(slots) and state['iCount'] == len(slots)
-    return slots
+    assert not (set(slots) | brought) & right and right & set(visible) <= active_slots
+    return slots, brought, active_slots
 
 
 class Placement(unittest.TestCase):
@@ -118,6 +143,7 @@ class Placement(unittest.TestCase):
                     np.testing.assert_allclose(angles, [0, 0, yaw])
                     np.testing.assert_allclose(point, ANCHOR + rotation @ pivot)
                 self.assertEqual(placements(-1, yaw, before), {})
+                self.assertEqual(set(placements(mode, yaw, before, stood=False)), set(before))
 
 
 def points(vertices):

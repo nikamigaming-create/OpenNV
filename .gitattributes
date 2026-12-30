@@ -26,4 +26,5 @@
 *.bin binary
 *.nif binary
 *.png binary
+*.wav binary
 *.zip binary

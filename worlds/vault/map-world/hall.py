@@ -20,7 +20,7 @@ import clinic_chart
 import birth_record
 import license_machine
 import first_light
-import hazards, crossing, road_cast, license_dials, dispatch_hood, driver_quests, fleet_truck, ambush, last_hill, live_road, other_lands, birth_road
+import hazards, crossing, road_cast, license_dials, dispatch_hood, driver_quests, fleet_truck, ambush, last_hill, live_road, other_lands, birth_road, captions
 import walk
 from wastes.crosscountry.records import group, rec, sub
 
@@ -184,6 +184,7 @@ def plugin(out, table, letters, land):
     roadside += freight + witnesses + cable + horizon + lamp_refs + hill_held
     stats += traps + cloud + hill_things
     cast += hill_folk
+    captions.made(out)
     birth_groups, birth_stats, birth_refs = birth_road.made(out, begins.SCRIPT)
     cast += birth_groups
     stats += birth_stats

@@ -29,7 +29,8 @@ def number(node, local):
     if isinstance(node, ast.UnaryOp):
         return {ast.Not: operator.not_, ast.USub: operator.neg}[type(node.op)](number(node.operand, local))
     if isinstance(node, ast.BinOp):
-        fn = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul}[type(node.op)]
+        fn = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+              ast.LShift: lambda a, b: int(a) << int(b), ast.BitAnd: lambda a, b: int(a) & int(b)}[type(node.op)]
         return fn(number(node.left, local), number(node.right, local))
     if isinstance(node, ast.Compare) and len(node.ops) == 1:
         fn = {ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Lt: operator.lt,

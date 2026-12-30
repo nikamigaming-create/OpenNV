@@ -33,14 +33,18 @@ cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT "{HERE / 'test_score.cpp'}" /Fe:test
 if errorlevel 1 exit /b 1
 test_score.exe
 if errorlevel 1 exit /b 1
-cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT "{HERE / 'test_score_radio.cpp'}" /Fe:test_score_radio.exe /link xaudio2.lib
+cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT "{HERE / 'test_score_radio.cpp'}" /Fe:test_score_radio.exe /link xaudio2.lib user32.lib
 if errorlevel 1 exit /b 1
 test_score_radio.exe
 if errorlevel 1 exit /b 1
-cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT /LD "{HERE / 'radio.cpp'}" /Fe:OpenNVRadio.dll /link /DEF:"{HERE / 'radio.def'}" /IMPLIB:radio.lib xaudio2.lib
+cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT "{HERE / 'test_hold.cpp'}" /Fe:test_hold.exe /link xaudio2.lib user32.lib ole32.lib
+if errorlevel 1 exit /b 1
+test_hold.exe
+if errorlevel 1 exit /b 1
+cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT /LD "{HERE / 'radio.cpp'}" /Fe:OpenNVRadio.dll /link /DEF:"{HERE / 'radio.def'}" /IMPLIB:radio.lib xaudio2.lib user32.lib
 exit /b %errorlevel%
 ''', encoding='ascii')
-        subprocess.run([os.environ['COMSPEC'], '/d', '/c', cmd.name], cwd=stage, check=True)
+        subprocess.run([os.environ['COMSPEC'], '/d', '/c', str(cmd)], cwd=stage, check=True)
         dll = (stage / 'OpenNVRadio.dll').read_bytes()
         offset, = struct.unpack_from('<I', dll, 60)
         if dll[offset:offset+6] != b'PE\0\0L\x01':

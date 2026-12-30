@@ -1050,6 +1050,32 @@ First haul: water from the Mojave to St. Louis along the main road, with one gan
 Brotherhood bunker. It sets the standard and tells how long a square takes. Then D7 to D4 with Tactics, the rest of
 the main road, the north, the bayou, Mexico. Which further squares become places is decided one by one.
 
+## One map without cells
+
+The owner's idea, 29 December 2026: use the planes and cars to go all across the map at speed, in one piece, "almost like an LOD switch out", and "replace their map
+with ours in runtime". Today flying and fast driving break up because the land does not arrive in time; ordinary driving is about all right. It waits until the trips
+there and back work for all six lands.
+
+**What we think, not measured yet.** Loading is the limit more than drawing. For every square New Vegas brings in the ground, what one can bump into, the people and
+their scripts, and at plane speed the traveller outruns that.
+
+**First choice: our land inside New Vegas's picture.** Above a certain speed New Vegas's own world stays parked and our streamed land is drawn in its place, by a plugin
+in the same picture. Near the end New Vegas loads only the spot where the player slows down or lands, and our land gives way to it. One program, one save, one headset
+session.
+
+**Second choice: hand over to OpenNV.** New Vegas hides behind a cloud bank or a tunnel, OpenNV flies the long stretch, and New Vegas takes the player back. Two programs
+then share one graphics card and one headset, and only one of them can own its picture at a time.
+
+New Vegas stays the place where everything is decided and saved in both. Nothing is built before these have answered, in this order. Each is run three times: New Vegas
+flat, Tale of Two Wastelands flat, and Tale of Two Wastelands in the headset. The headset decides, by its worst pictures and not by its average.
+
+| Test | What is measured | What it decides |
+| --- | --- | --- |
+| Where New Vegas breaks | The same straight flight at rising speed, flat and in VR: every picture's time, the worst first, and how far ahead the ground is there | The speed at which another land has to take over |
+| Loading or drawing | The same flight a second time over ground that is already loaded, then with the people and scripts left out | Whether replacing the land helps at all. If drawing is the limit, it does not |
+| How fast ours streams | The same stretch in OpenNV: picture times, memory, what pops in | Whether our streaming is worth carrying over |
+| The change | Our land for theirs and back, twenty times, at speed | Good if nobody sees a jump, hits something that is not drawn, or loses state |
+
 ## High Water
 
 Our story in Florida, played like Tactics: a squad in a flooded Miami. The name, the place, the squad and

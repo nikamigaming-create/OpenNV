@@ -5,6 +5,7 @@ ref rTask
 int iPlace
 int iRoll
 int iFamily
+int iSeen
 begin function {rBase}
     SetFunctionValue 0
     if rBase == (GetFormFromMod "OpenNV.esp" "0009A0")
@@ -20,14 +21,19 @@ begin function {rBase}
     if player.AuxVarGetFlt "_FCTripPhase" || player.AuxVarGetFlt "*FCRide"
         return
     endif
-    if player.AuxVarGetFlt "_FCTripOrigin" || player.AuxVarGetFlt "*FCKitPlace"
-        ; Retain the first kit, the room and the original quest. Do not start a second childhood.
-        if iPlace == 1 && player.AuxVarGetFlt "_FCStopFound" && player.AuxVarGetFlt "_FCPlaces"
-            player.AuxVarSetFlt "*FCRide" 2
-        else
-            MessageBoxEx "No pickup on the board yet. Find a driver at the other end first.|Back to the map"
+    let iSeen := player.AuxVarGetFlt "_FCLandSeen"
+    if player.AuxVarGetFlt "_FCTripOrigin" || iSeen || player.AuxVarGetFlt "*FCKitPlace"
+        ; Not the first trip any more. There is one 77, and whoever left her somewhere fetches her first.
+        let rTask := GetFormFromMod "OpenNV.esp" "001901"
+        if player.AuxVarGetFlt "_FCLandTruck" || (player.AuxVarGetFlt "_FCTripOrigin" && GetQuestCompleted rTask == 0)
+            MessageBoxEx "77 is still out there. No truck, no load.|Back to the map"
+            return
         endif
-        return
+        if eval (iSeen & (1 << iPlace)) || (player.AuxVarGetFlt "_FCTripOrigin") == iPlace
+            player.AuxVarSetFlt "*FCRide" (10 + iPlace)
+            return
+        endif
+        ; A land one has not seen has its own way of going down, and LandArrive wakes the same person there. Nobody is a child twice.
     endif
     if player.AuxVarGetFlt "_FCLIssued" == 0
         MessageBoxEx "Sign your license before taking a load.|Back to the map"

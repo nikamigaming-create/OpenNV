@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <xaudio2.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cwchar>
@@ -75,11 +76,35 @@ void status(int value) {
     if (voice) scripts->call(voice, nullptr, nullptr, &out, 1, value);
 }
 
+// The game's main loop stands still while the player is in another window, and XAudio2 plays on. So its own thread listens.
+struct Watch final : IXAudio2EngineCallback {
+    std::atomic<ULONGLONG> beat{0};
+    std::atomic<bool> hushed{false}, lost{false};
+
+    static bool elsewhere() {
+        DWORD owner = 0;
+        GetWindowThreadProcessId(GetForegroundWindow(), &owner);
+        return owner != GetCurrentProcessId();
+    }
+    void STDMETHODCALLTYPE OnProcessingPassStart() override {
+        if (hushed || lost || GetTickCount64() - beat < 400 || !elsewhere()) return;
+        output->SetVolume(0.f);
+        hushed = true;
+    }
+    void STDMETHODCALLTYPE OnProcessingPassEnd() override {}
+    void STDMETHODCALLTYPE OnCriticalError(HRESULT) override { lost = true; }
+};
+Watch watch;
+
 bool activate() {
     if (output) return true;
     if (FAILED(XAudio2Create(&device, 0, XAUDIO2_DEFAULT_PROCESSOR))) return false;
     if (SUCCEEDED(device->CreateMasteringVoice(&output)) &&
-        SUCCEEDED(output->SetVolume(muted ? 0.f : 1.f))) return true;
+        SUCCEEDED(output->SetVolume(muted ? 0.f : 1.f))) {
+        watch.beat = GetTickCount64();
+        watch.hushed = watch.lost = false;
+        if (SUCCEEDED(device->RegisterForCallbacks(&watch))) return true;
+    }
     if (output) output->DestroyVoice();
     output = nullptr;
     device->Release();
@@ -108,9 +133,23 @@ struct Channel {
     IXAudio2SourceVoice* source = nullptr;
     Wave wave;
     const char* name = "";
-    ULONGLONG deadline = 0;
+    ULONGLONG deadline = 0, since = 0;
+    bool held = false;
+
+    // The menu stops the sound where it is. That time does not count against the deadline.
+    void hold(bool menu) {
+        if (!source || held == menu) return;
+        if (menu) source->Stop();
+        else source->Start();
+        const ULONGLONG now = GetTickCount64();
+        if (!menu) deadline += now - since;
+        since = now;
+        held = menu;
+        report(menu ? "hold" : "go-on", name, 0);
+    }
 
     void stop() {
+        held = false;
         if (source) {
             source->Stop();
             source->DestroyVoice();
@@ -161,6 +200,7 @@ struct Channel {
 
     int poll() {
         if (!source) return 0;
+        if (held) return 1;
         XAUDIO2_VOICE_STATE state{};
         source->GetState(&state);
         if (!state.BuffersQueued) {
@@ -262,7 +302,9 @@ struct ScoreChannel {
         }
     }
 };
-ScoreChannel<Score> music;
+// Never destroyed: when the process ends without a word, XAudio2's thread is gone before static objects are.
+ScoreChannel<Score>& music = *new ScoreChannel<Score>;
+ULONGLONG engineAgain = 0;
 
 void halt() {
     music.halt();
@@ -270,6 +312,8 @@ void halt() {
     desk.stop();
     engine.stop();
     loopRequested = false;
+    engineAgain = 0;
+    if (device) device->UnregisterForCallbacks(&watch);
     if (output) output->DestroyVoice();
     output = nullptr;
     if (device) device->Release();
@@ -305,8 +349,23 @@ void bindScore() {
     titleCue = consume("*FCTitleCue");
 }
 
+// The score has 21 MB. Its first request must not wait for a cold disk, so Windows gets to know the file beforehand.
+DWORD WINAPI warm(void*) {
+    static char part[1 << 16];
+    HANDLE h = CreateFileA((directory + "Linehaul.wav").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    for (DWORD got = 0; ReadFile(h, part, sizeof part, &got, nullptr) && got;) {}
+    CloseHandle(h);
+    return 0;
+}
+
 void init() {
     privateTrace();
+    if (HANDLE thread = CreateThread(nullptr, 0, warm, nullptr, 0, nullptr)) {
+        SetThreadPriority(thread, THREAD_PRIORITY_BELOW_NORMAL);
+        CloseHandle(thread);
+    }
     world = scripts->compile("begin function {}\nif MenuMode 1013 || MenuMode 1007\nreturn\nendif\n"
                              "if eval player.GetParentCell\nSetFunctionValue 1\nendif\nend");
     say = consume("*FCWrenSay");
@@ -370,13 +429,31 @@ void scoreTick(bool inWorld) {
     });
 }
 
+// The player is back from another window, or the headset has gone.
+void attend() {
+    watch.beat = GetTickCount64();
+    if (watch.lost) {
+        const bool speaking = radio.source != nullptr;
+        report("lost", "device", 0);
+        halt();
+        watch.lost = false;
+        if (speaking) status(-3);
+    } else if (watch.hushed && output) {
+        output->SetVolume(muted ? 0.f : 1.f);
+        watch.hushed = false;
+    }
+}
+
 void tick() {
+    attend();
+    const bool away = !number(world);
+    for (Channel* channel : {&radio, &desk, &engine}) channel->hold(away);
     if (radio.source) {
         int state = radio.poll();
         if (state != 1) status(state);
     }
     desk.poll();
-    if (!number(world)) {
+    if (away) {
         scoreTick(false);
         return;
     }
@@ -409,8 +486,10 @@ void tick() {
     if (sound >= 1 && sound < std::size(effects) && std::floor(sound) == sound)
         desk.begin(effects[int(sound)], false, level(effectsVolume, 1.));
     const bool driving = number(loop) == 1;
-    if (driving != loopRequested) {
+    const bool again = driving && !engine.source && GetTickCount64() >= engineAgain;
+    if (driving != loopRequested || again) {
         loopRequested = driving;
+        engineAgain = GetTickCount64() + 5000;
         if (driving)
             engine.begin("RoadEngine", true, level(effectsVolume, 1.) * .25f, roadPitch(number(pitch)));
         else {

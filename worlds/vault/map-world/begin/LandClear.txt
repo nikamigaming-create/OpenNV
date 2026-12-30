@@ -17,6 +17,12 @@ begin function {}
         endif
         let iPart += 1
     loop
+    let iPart := 0
+    while iPart < 3
+        let rThing := BuildRef (GetModIndex "OpenNV.esp") (7736 + iPart)
+        rThing.SetPosEx 0 (0 - 27000) (0 - 9000)
+        let iPart += 1
+    loop
     player.AuxVarErase "*FCLandUse"
     player.AuxVarErase "*FCLandKnock"
     player.AuxVarErase "_FCLandStep"

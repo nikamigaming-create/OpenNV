@@ -92,12 +92,14 @@ def script(path):
             continue
         if line.startswith('let r'):
             name, _, text = line[4:].split(' ', 2)
-            binding = {'rSay': ('Dispatch',), 'rDispatch': ('Dispatch',),
+            binding = {'rSay': ('Dispatch',), 'rCaption': ('Caption',), 'rDispatch': ('Dispatch',),
                        'rRoad': ('Road',), 'rScene': ('TripScene', 'LastHill', 'LandDrive', 'BirthRoad')}[name]
             require(text in [f'CompileScript "FCVault/{one}.txt"' for one in binding], 'Changed script binding')
             if name == 'rScene':
                 scene = re.search(r'/(\w+)\.', text)[1]
             continue
+        if line == 'Call rCaption iCue':
+            continue  # Words in the corner take no time.
         if line == 'Call rScene fPush fSteer':
             yield scene, None
             continue
@@ -502,7 +504,7 @@ def check(begin, voice, audio, effects_dir=None, all_routes=False, synthetic_eff
     require(len(speech) == 33 and len(set(speech)) == 33 and not speech[0], 'Review directed radio slots')
     require(effects[5:8] == ['RoadHorn', 'RoadImpact', 'RoadTow'] and effects[8:] == ['HillBed', 'HillDoor'], 'Unexpected road effect identifiers')
     require(not synthetic_effects or effects_dir is None, 'Select either an effects fixture or synthetic effects')
-    durations = {cue: seconds(audio / 'dispatch' / (cue + '.wav')) for cue in speech[1:]}
+    durations = {cue: seconds(voice / 'takes' / (cue + '.wav')) for cue in speech[1:]}
     if synthetic_effects:
         durations.update(DeskShutter=.6, RoadHorn=1.32, RoadImpact=2.4, RoadTow=1.32, HillBed=21.7, HillDoor=1.2)
         print('Using synthetic effect lengths. Only the dispatch WAV headers were checked.')

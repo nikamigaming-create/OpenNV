@@ -1,6 +1,6 @@
 """Our vault in the VR test kit of Filthy Casuals, as one more add-on. The kit puts everything back at the end.
 
-  python -B kit.py open [mod folder]     holds the game open, ray traced; run it through kit.sh
+  python -B kit.py open [mod folder ...] holds the game open, ray traced; run it through kit.sh. The vault first, then the lands it drives to
   python -B kit.py look [view ...]       the vault from each place, as shots/vr-<view>.png and vr-sheet.jpg
   python -B kit.py pick                  the right hand points at each name on the map, then A opens and shuts the box of a closed road and begins in the Mojave
 None of the kit's own files is changed.
@@ -8,21 +8,23 @@ None of the kit's own files is changed.
 import json, os, subprocess, sys, time
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; KIT = Path('D:/code/ttwvr-seated-controls'); SESSION = KIT / 'work/private-playtest'; SHOTS = HERE / 'shots'
-DOCUMENTS = (Path.home() / 'OneDrive/Documents/My Games/FalloutNV').as_posix(); LOG = Path(DOCUMENTS) / 'TTWVR.log'; PLUGIN = 'OpenNV.esp'
+DOCUMENTS = (Path.home() / 'OneDrive/Documents/My Games/FalloutNV').as_posix(); LOG = Path(DOCUMENTS) / 'TTWVR.log'
 sys.path[:0] = [str(KIT / 'tests'), str(KIT / 'tools'), str(KIT)]
 import picture_director as director
 
-def hold(vault):
+def hold(*folders):
     """The kit itself, with the vault among what it stages and with its rays on."""
+    plugins = [file.name for folder in folders for kind in ('*.esm', '*.esp') for file in sorted(folder.glob(kind))]
     import races_qa
     own = races_qa.combined
     def combined(root, profile, mod, files, road):
         own(root, profile, mod, files, road)
-        for file in (f for f in vault.rglob('*') if f.is_file()):
-            place = mod / file.relative_to(vault)
-            if place.exists() or place in files: raise RuntimeError(f'{place} is taken')
-            files[place] = file.read_bytes()
-        for name in ('plugins.txt', 'loadorder.txt'): files[profile / name] = files[profile / name].rstrip() + b'\r\n' + PLUGIN.encode() + b'\r\n'
+        for folder in folders:
+            for file in (f for f in folder.rglob('*') if f.is_file()):
+                place = mod / file.relative_to(folder)
+                if place.exists() or place in files: raise RuntimeError(f'{place} is taken')
+                files[place] = file.read_bytes()
+        for name in ('plugins.txt', 'loadorder.txt'): files[profile / name] = files[profile / name].rstrip() + b'\r\n' + '\r\n'.join(plugins).encode() + b'\r\n'
         print('Staging the vault', flush=True)
     races_qa.combined = combined
     script = KIT / 'tests/private-playtest.py'; said = script.read_text(encoding='utf-8'); was = "with render.open('xb') as f:f.write(config."
@@ -98,7 +100,7 @@ def pick():
     sheet.save(SHOTS / 'pick-sheet.jpg', quality=86)
 
 if __name__ == '__main__':
-    if sys.argv[1] == 'open': hold(Path(sys.argv[2] if len(sys.argv) > 2 else HERE.parent / 'map-world/hall').resolve())
+    if sys.argv[1] == 'open': hold(*(Path(folder).resolve() for folder in sys.argv[2:] or [HERE.parent / 'map-world/hall']))
     elif sys.argv[1] == 'look': look(sys.argv[2:])
     elif sys.argv[1] == 'pick': pick()
     else: raise SystemExit(__doc__)

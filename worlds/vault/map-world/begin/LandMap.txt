@@ -49,6 +49,12 @@ begin function {rBase}
         MessageBoxEx "77 is still out there. No truck, no load.|Back to the map"
         return
     endif
+    let iIndex := player.AuxVarGetFlt "_FCLandSeen"
+    if eval iIndex & (1 << iPlace)
+        ; One knows the place. It is a road now, and the road has its own mind.
+        player.AuxVarSetFlt "*FCRide" (10 + iPlace)
+        return
+    endif
     player.AuxVarSetFlt "_FCTripTo" iPlace
     player.AuxVarSetFlt "_FCTripDraw" 1
     player.AuxVarErase "*FCTripPage"

@@ -1,15 +1,28 @@
 ; The ride itself. The road has its own say on the way, see LiveStart.txt. If it cannot, one gets out at the other end some hours later.
+; *FCRide: 1 home, 2 Goodsprings with somebody else, more than 10 to a land one knows, in one's own truck.
+int iRide
 ref rThere
 ref rRoad
 begin function {}
-	if player.AuxVarGetFlt "*FCRide" == 1
+	let iRide := player.AuxVarGetFlt "*FCRide"
+	player.AuxVarSetFlt "*FCRide" 0
+	if iRide > 10
+		let rThere := BuildRef (GetModIndex "OpenNV.esp") 7719
+		let rRoad := CompileScript "FCVault/LandSpot.txt"
+		if eval (Call rRoad (iRide - 10) 4 rThere) == 0
+			MessageEx "The road is closed."
+			return
+		endif
+		player.AuxVarSetFlt "_FCLiveLand" (iRide - 10)
+	elseif iRide == 1
 		let rThere := GetFormFromMod "OpenNV.esp" "000D01"
 	else
 		let rThere := GetFormFromMod "OpenNV.esp" "000B24"
 	endif
-	player.AuxVarSetFlt "*FCRide" 0
 	let rRoad := CompileScript "FCVault/LiveStart.txt"
 	if eval (Call rRoad rThere) == 0
+		let rRoad := CompileScript "FCVault/LandCome.txt"
+		Call rRoad 1
 		set GameHour to GameHour + 3
 		player.MoveTo rThere
 	endif

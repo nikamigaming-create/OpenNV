@@ -58,24 +58,34 @@ def river(name, by_hand):
                 break
         else:
             look(name + '-door')
-    step(4, 20)
-    time.sleep(.45)
-    look(name + '-out')
-    time.sleep(.9)
-    look(name + '-rise')
-    step(5, 9)
-    shots = [3.9, 4.6, 7.4]
-    end = time.monotonic() + 14
-    while time.monotonic() < end and desk.value('_FCTripPhase') == '5':
-        if shots and float(desk.value('_FCTripTime')) >= shots[0]:
-            look(f'{name}-dark-{shots.pop(0)}')
-        time.sleep(.04)
+    # Asking takes time, so from here on the test only looks: the scene does not wait for it.
+    end = time.monotonic() + 40
+    k = 0
+    while time.monotonic() < end:
+        try:
+            if desk.value('_FCTripPhase') != '5':
+                break
+            desk.diagnostic_frame(f'birth-{name}-dark-{k}')
+            say('dark', k, desk.value('_FCBirthStep'), desk.value('_FCTripTime'))
+        except RuntimeError as busy:
+            say('busy', busy)
+            break
+        k += 1
+        time.sleep(1.2)
+
+
+def answer(name):
+    """A mark of ours, or nothing while the game loads."""
+    try:
+        return desk.value(name)
+    except RuntimeError:
+        return None
 
 
 def born(name):
-    end = time.monotonic() + 45
-    while time.monotonic() < end and desk.value('_FCEastStep') != '2':
-        time.sleep(.3)
+    end = time.monotonic() + 75
+    while time.monotonic() < end and answer('_FCEastStep') != '2':
+        time.sleep(.5)
     look(name + '-born')
     say('black left on the road', wire.script('(GetFormFromMod "OpenNV.esp" "001F51").GetPos Z'), 'truck', desk.value('_FCTruckState'))
     for k in range(4):

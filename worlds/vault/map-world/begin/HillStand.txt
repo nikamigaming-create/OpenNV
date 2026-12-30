@@ -7,6 +7,10 @@ float fY
 float fZ
 float fTurn
 float fWait
+float fAsideX
+float fAsideY
+float fAway
+float fDeep
 begin function {rWho, rMotion, fX, fY, fZ, fTurn}
     SetFunctionValue 0
     if eval !(IsReference rWho)
@@ -27,21 +31,31 @@ begin function {rWho, rMotion, fX, fY, fZ, fTurn}
         rWho.SetRestrained 1
         rWho.AuxVarErase "*FCHillMotion"
         ; The game drops a movement that begins with the restraint or right after somebody appears. The first one waits
-        ; 0.6 seconds and is asked for twice. Nobody sees the way from standing into it.
+        ; 0.6 seconds and is asked for twice. It also moves nobody's limbs outside of the picture. So one gets into the first
+        ; movement before the driver's eyes, but far off and under the ground, where nobody sees the way from standing into it.
+        ; So far off the game saves itself the arms. Among the crosses the picture is still black, and there one kneels down close by.
         rWho.AuxVarSetFlt "*FCHillWait" 1.05
     endif
     let fWait := rWho.AuxVarGetFlt "*FCHillWait"
     if fWait > 0
         rWho.AuxVarSetFlt "*FCHillWait" (fWait - GetSecondsPassed)
     endif
+    let fAway := 1300
+    let fDeep := fZ - 400
+    if player.AuxVarGetFlt "_FCHillStep" == 20 && player.AuxVarGetFlt "_FCTripTime" < 1.2
+        let fAway := 210
+        let fDeep := fZ
+    endif
+    let fAsideX := (player.GetPos X) + fAway * (sin (player.GetAngle Z))
+    let fAsideY := (player.GetPos Y) + fAway * (cos (player.GetAngle Z))
     if fWait > 0.45
-        rWho.SetPosEx fX fY (fZ - 400)
+        rWho.SetPosEx fAsideX fAsideY fDeep
         return
     endif
     if eval (rWho.AuxVarGetRef "*FCHillMotion") != rMotion
         ; An enabled person can spend a few frames waiting for a skeleton.
         if (rWho.GetNifScale "Bip01" 1) <= 0
-            rWho.SetPosEx fX fY (fZ - 400)
+            rWho.SetPosEx fAsideX fAsideY fDeep
             return
         endif
         rWho.PlayIdleEx rMotion
@@ -52,7 +66,7 @@ begin function {rWho, rMotion, fX, fY, fZ, fTurn}
             rWho.PlayIdleEx rMotion
             rWho.AuxVarSetFlt "*FCHillWait" 0
         endif
-        rWho.SetPosEx fX fY (fZ - 400)
+        rWho.SetPosEx fAsideX fAsideY fDeep
         return
     endif
     rWho.SetAngle Z fTurn

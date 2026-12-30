@@ -493,5 +493,17 @@ class Marks(unittest.TestCase):
         self.assertLess(enter.index('Fresh.txt'), enter.index('"*FCVaultEntered" 1\n\t\tplayer.AuxiliaryVariableSetFloat "*FCVaultSeen" 0'))
 
 
+class Conditions(unittest.TestCase):
+    def test_bits_are_only_asked_with_eval(self):
+        """The game's own `if` cannot read << or a single &. It says nothing and drops the rest of the script."""
+        wrong = []
+        for file in ROOT.glob('*.txt'):
+            for number, line in enumerate(file.read_text('utf-8').splitlines(), 1):
+                code = re.sub(r'"[^"]*"', '', line.partition(';')[0]).strip()
+                if re.match(r'(if|elseif|while)\b(?! eval)', code) and re.search(r'<<|>>|(?<!&)&(?!&)|(?<!\|)\|(?!\|)', code):
+                    wrong.append(f'{file.name}:{number}')
+        self.assertEqual(wrong, [])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -13,7 +13,7 @@ import voice
 
 WORK = Path(__file__).resolve().parents[2] / "tmp/road-voice"
 READS = WORK / "reads"
-OUT = WORK / "dispatch"
+OUT = Path(__file__).resolve().parent / "takes"         # kept with the source: nobody can record the same take twice
 # Take, audition signature, tape speed in thousandths, and cuts (dry seconds).
 # Preserve the intake after the collision. Shorten only empty gaps, never words.
 CHOSEN = {

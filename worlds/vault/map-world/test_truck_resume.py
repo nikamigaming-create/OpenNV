@@ -265,7 +265,8 @@ class Recovery(unittest.TestCase):
                 j.moves.clear()
                 j.reload()
                 j.tick(6)
-                self.assertEqual(len(j.moves), 6)
+                # Only the piece that is wrong, and one that stands in its place is only turned and shown.
+                self.assertEqual(len(j.moves), change not in ("disabled", "heading"))
                 self.assertEqual(j.aux["_FCTruckParked"], 6)
         j.cells[REAR] = 12
         j.angles[DOOR] = -10
@@ -431,7 +432,7 @@ class Recovery(unittest.TestCase):
         j = Journey()
         j.drive()
         j.aux["_FCTruckRun"] = 8500
-        j.tick(2)
+        j.tick(4)                                               # out of the picture, down in the yard, and there to be seen, each on its own tick
         self.assertEqual(j.cells[DOOR], STOP)
         before = j.moves.copy()
         j.reload()

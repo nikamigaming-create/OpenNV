@@ -265,7 +265,7 @@ class Radio(unittest.TestCase):
                     patch.object(timing, 'river') as river:
                 timing.check(BEGIN, HERE, root, synthetic_effects=True)
         self.assertCountEqual([call.args[0] for call in duration.call_args_list],
-                              [root / 'dispatch' / (stem + '.wav') for stem in table('direction.py', 'BEATS')])
+                              [HERE / 'takes' / (stem + '.wav') for stem in table('direction.py', 'BEATS')])
         self.assertEqual((run.call_count, hill.call_count, river.call_count), (4, 12, 14))
         with self.assertRaisesRegex(ValueError, 'Select either'):
             timing.check(BEGIN, HERE, root, effects_dir=root, synthetic_effects=True)
@@ -280,7 +280,7 @@ class Radio(unittest.TestCase):
                 timing.check(BEGIN, HERE, root, all_routes=True)
         requests = [call.args[0] for call in duration.call_args_list]
         self.assertEqual(len(requests), 42)
-        self.assertEqual({p.stem for p in requests if p.parent == root / 'dispatch'},
+        self.assertEqual({p.stem for p in requests if p.parent == HERE / 'takes'},
                          set(table('direction.py', 'BEATS')))
         self.assertEqual((run.call_count, hill.call_count, river.call_count), (32, 12, 14))
         self.assertEqual({c.args[-4] for c in run.call_args_list}, {2, 4})

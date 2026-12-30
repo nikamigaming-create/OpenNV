@@ -1,0 +1,71 @@
+; 77 is in a land now. 1: broken or taken, so there is a list and three parts lie about. 2: she runs and waits at the road.
+; Gives 0 where no ground is known for her.
+int iLand
+int iState
+int iPkg
+int iLists
+int iPart
+int iBase
+int iAgain
+ref rAnchor
+ref rPut
+ref rQuest
+ref rNote
+ref rThing
+begin function {iLand, iState}
+    SetFunctionValue 0
+    let iPkg := GetModIndex "OpenNV.esp"
+    let rAnchor := BuildRef iPkg 7718
+    let rPut := CompileScript "FCVault/LandSpot.txt"
+    if eval (Call rPut iLand 0 rAnchor) == 0
+        return
+    endif
+    SetFunctionValue 1
+    player.AuxVarSetFlt "_FCLandTruck" iState
+    player.AuxVarSetFlt "_FCLandWhere" iLand
+    player.AuxVarErase "*FCLandHeld"
+    player.AuxVarErase "*FCLandParked"
+    if iState == 2
+        player.AuxVarErase "_FCLandList"
+        return
+    endif
+    let rQuest := BuildRef iPkg (7808 + iLand)
+    let rNote := BuildRef iPkg (7816 + iLand)
+    let iLists := player.AuxVarGetFlt "_FCLandLists"
+    if eval iLists & (1 << iLand)
+        ; She has been lost here before. The first parts are used up, so others lie there.
+        ResetQuest rQuest
+        let iAgain := 1
+    else
+        player.AuxVarSetFlt "_FCLandLists" (iLists + (1 << iLand))
+    endif
+    let iPart := 0
+    while iPart < 3
+        let rThing := BuildRef iPkg (7824 + iLand * 3 + iPart)
+        if iAgain
+            ; The game finishes a move late, so the new one is made here and then moved itself.
+            let rThing := rThing.GetBaseForm
+            let rThing := player.PlaceAtMe rThing 1
+        endif
+        let iBase := Call rPut iLand (iPart + 1) rThing
+        player.AuxVarSetRef "_FCLandPart" rThing iPart
+        let iPart += 1
+    loop
+    if player.GetHasNote rNote == 0
+        player.AddNote rNote
+    endif
+    StartQuest rQuest
+    SetStage rQuest 10
+    let iPart := 0
+    while iPart < 3
+        let rThing := player.AuxVarGetRef "_FCLandPart" iPart
+        let iBase := 10 * iPart + 10
+        if eval IsReference rThing
+            SetObjectiveNthTarget rQuest iBase 0 rThing
+        endif
+        SetObjectiveDisplayed rQuest iBase 1
+        let iPart += 1
+    loop
+    ForceActiveQuest rQuest
+    player.AuxVarSetFlt "_FCLandList" 1
+end
