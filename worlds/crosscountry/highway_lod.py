@@ -7,9 +7,9 @@ import math
 
 import numpy as np
 
-from . import coastworks, distance, horizon, industry, rail, route_shop, seaway, tidewoods
+from . import coastworks, distance, horizon, industry, rail, route_horizon, route_shop, seaway, tidewoods
 from .atlas import CELL, Surface
-from .highway import SELF, SPACING, WIDTH, WORLD, hardtop, join, layout, verge
+from .highway import SELF, SPACING, WIDTH, WORLD, hardtop, join, layout, markers, verge
 from .records import DATA, P
 
 
@@ -36,8 +36,9 @@ def field():
     railway = rail.Horizon()
     trestle = objects['RailSpan']
     structures[trestle] = railway
-    far = list(coast.waterfront(objects))
-    far.extend(tidewoods.stands(coast, objects))
+    structures.update(route_horizon.structures(objects))
+    far = list(coast.places(objects))
+    cell_rows = {}
     written = np.zeros(shape[0], dtype=bool)
     count = coast.heights.shape[0] - 2
     h[1:count + 1, 1:-1] = coast.heights[1:-1, 1:-1]
@@ -60,15 +61,20 @@ def field():
         h[dest] = t.heights[source]
         rgb[dest] = horizon.albedo(t)[source]
         written[start:start + rows] = True
-        for pieces in (hardtop(t, i == len(spans) - 1), verge(t)):
+        for pieces in (hardtop(t, i == len(spans) - 1), verge(t), markers(t, objects)):
             for base, x, y, z, turn, scale in pieces:
-                if base in distance.catalog():
-                    far.append((base, x, y + s.middle, z, turn, scale))
+                if y == s.region.bound:
+                    cell_rows[(base, x, y + s.middle)] = s.west // CELL - 1
+                far.append((base, x, y + s.middle, z, turn, scale))
+    missing = {item[0] for item in far} - structures.keys() - distance.catalog().keys()
+    if missing:
+        raise ValueError(f'Unrepresented through-road scenery: {sorted(missing)}')
     if not written[1:-1].all():
         raise ValueError('Distant road has missing height rows')
     surface = SimpleNamespace(r=Road(), heights=h, x0=x0, y0=y0, coast_north=coast.north)
     surface.footing = lambda x, y: Surface.footing(surface, x, y)
     surface.structures = structures
+    surface.cell_rows = cell_rows
     return surface, rgb, far
 
 

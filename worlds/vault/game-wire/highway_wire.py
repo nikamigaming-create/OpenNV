@@ -30,8 +30,10 @@ MOVIES = {'cabs': ((4, 'jackrabbit'), (6, 'night-mail'), (5, 'pioneer'), (1, 'fl
           'chase': ((4, 'jackrabbit-chase'), (6, 'night-mail-chase'),
                     (5, 'pioneer-chase'), (1, 'fleet-77-chase')),
           'truckview': ((1, 'fleet-77-chase'),),
+          'showboat': ((3, 'skiff-chase'),),
+          'flyover': ((2, 'kestrel-chase'),),
           'journey': ((2, 'capital-to-keys'),), 'airwalk': ((2, 'air-to-sea'),)}
-if SCENARIO in ('sea', 'coast', 'miami', 'reloadboat', 'journey', 'airwalk') or SCENARIO.endswith('link'):
+if SCENARIO in ('sea', 'coast', 'miami', 'reloadboat', 'journey', 'airwalk', 'showboat') or SCENARIO.endswith('link'):
     # Private flat profile only. Keep the native water shader, ripples and
     # depth pass on for the sea leg, including the walk down to the berth.
     WISHES += (('bUseWaterDepth', 1), ('bUseWaterDisplacements', 1), ('bUseWaterReflections', 1),
@@ -186,6 +188,7 @@ def run(profile):
     mode, all_way = {'drive': (1, False), 'whole': (1, True), 'air': (2, True), 'link': (2, True),
                      'cabs': (4, False), 'chase': (4, False), 'outside': (4, False), 'truckview': (1, False),
                      'journey': (2, True), 'airwalk': (2, True),
+                     'showboat': (3, False), 'flyover': (2, True),
                      'vault13': (4, False), 'arroyo': (5, False), 'midwest': (6, False),
                      'reload': (1, False), 'reloadtrain': (6, False), 'reloadboat': (3, False),
                      'roadlink': (1, True), 'airlink': (2, True),
@@ -246,7 +249,9 @@ def run(profile):
                 board(selected, read_stops=name in ('jackrabbit', 'capital-to-keys'))
                 if reader.error:
                     raise reader.error
-                if route == 2:
+                if scenario in ('showboat', 'flyover'):
+                    leg(selected, all_way, before, False)
+                elif route == 2:
                     leg(selected, True, before, True)
                     skiff = next(item for item in routes if item['number'] == 3)
                     walk_to_pier(skiff, before)
@@ -422,7 +427,7 @@ def pilot_inputs(mode, origin, points):
 
 def pilot_views(mode, distance):
     """The same C key as the car. Fit each press between steering inputs."""
-    if SCENARIO not in ('journey', 'airwalk'):
+    if SCENARIO not in ('journey', 'airwalk', 'showboat', 'flyover'):
         return []
     cuts = ((.003, .062, .121, .165, .264, .385, .470, .550, .630, .728, .812, .898)
             if mode == 2 else (.005, .048, .085, .134, .212, .301, .385, .458, .552, .657, .789, .882))

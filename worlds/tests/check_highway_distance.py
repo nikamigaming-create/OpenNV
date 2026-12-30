@@ -1,0 +1,81 @@
+"""Check fixed reference coverage and native level-four segment ownership."""
+from collections import Counter
+import math
+import mmap
+from pathlib import Path
+import struct
+import sys
+from types import SimpleNamespace
+
+from worlds import plugin_records as plugin
+from worlds.crosscountry import distance, highway_lod, highway
+from worlds.tests.check_highway import require
+
+
+def identity(base, x, y, z):
+    # TES4 stores the transform as float32. Compare the stored values,
+    # including ground height. A coordinate rounded to metres masks gaps.
+    return struct.pack('<Ifff', base, x, y, z)
+
+
+def placements(path):
+    cells = {}
+    fixed = Counter()
+    with path.open('rb') as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as raw:
+        for tag, fid, flags, pos, size, parents in plugin.records(raw, tops=(b'WRLD',)):
+            if tag not in (b'CELL', b'REFR') or flags & 0x400:
+                continue
+            fields = dict(plugin.fields(plugin.body(raw, flags, pos, size)))
+            if tag == b'CELL':
+                cells[fid] = struct.unpack_from('<ii', fields[b'XCLC'])
+            else:
+                xy = cells[int.from_bytes(parents[-1][1], 'little')]
+                base = int.from_bytes(fields[b'NAME'], 'little')
+                fixed[xy, identity(base, *struct.unpack_from('<fff', fields[b'DATA']))] += 1
+    return fixed
+
+
+def check(near, far):
+    fixed = placements(near / highway.PLUGIN)
+    terrain, _, models = highway_lod.field()
+    scene = SimpleNamespace(r=terrain.r, terrain=terrain, distant=models)
+    blocks = distance.sections(scene)
+    require(bool(fixed) and bool(blocks), 'No through-road objects')
+    below = Counter()
+    (_, (_, _, _, segments, _, _)) = distance.shell(terrain.r)
+    folder = far / 'meshes/landscape/lod' / terrain.r.key / 'blocks'
+    expected = set()
+    total = 0
+    for (x, y), lists in blocks.items():
+        path = folder / distance.destination(terrain.r, x, y).name
+        expected.add(path.name)
+        raw = path.read_bytes()
+        drawing = distance.Drawing(terrain)
+        parts = []
+        for index, group in enumerate(lists):
+            xy = x + index // 4, y + index % 4
+            start = len(drawing.t)
+            for model in group:
+                below[xy, identity(*model[:4])] += 1
+                previous = len(drawing.t)
+                drawing.sketch(*model)
+                require(len(drawing.t) > previous, f'Empty silhouette for {model[0]:08X} in {xy}')
+            part = len(drawing.t) - start
+            actual = struct.unpack_from('<BII', raw, segments + 9 * index)
+            require(actual == (0, 3 * start, part), f'Wrong segment in {path.name}, cell {xy}')
+            parts.append(part)
+        origin = x * highway.CELL, y * highway.CELL, 0
+        require(all(math.isfinite(a) for vertex in drawing.v for a in vertex), f'Nonfinite mesh {path.name}')
+        require(raw == distance.encode(terrain.r, origin, drawing.v, drawing.uv, drawing.t, parts),
+                f'Stale or mismatched distance mesh {path.name}')
+        total += sum(parts)
+    require({p.name for p in folder.glob(terrain.r.key + '.Level4.*.nif')} == expected,
+            'Stale level-four block outside the current route')
+    if fixed != below:
+        raise ValueError(f'Missing {(fixed-below).total()} fixed objects, extra {(below-fixed).total()}, '
+                         f'first mismatches {(fixed-below).most_common(2)} {(below-fixed).most_common(2)}')
+    print(f'{fixed.total()} fixed placements in their owning cells, {len(blocks)} blocks, {total} triangles')
+
+
+if __name__ == '__main__':
+    check(Path(sys.argv[1]), Path(sys.argv[2]))

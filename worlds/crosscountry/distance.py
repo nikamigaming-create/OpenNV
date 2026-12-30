@@ -353,9 +353,11 @@ class Drawing:
 
 def sections(scene):
     bins=defaultdict(lambda:[[] for _ in range(16)])
+    rows=getattr(getattr(scene,'terrain',None),'cell_rows',{})
     for ref in scene.distant:
         base,x,y,*rest=ref
         u,v=int(x//CELL),int(y//CELL)
+        v=rows.get((base,x,y),v)
         bx,by=u//4*4,v//4*4
         # X is the outside loop in the engine's block segment table.
         bins[(bx,by)][(u-bx)*4+(v-by)].append(ref)

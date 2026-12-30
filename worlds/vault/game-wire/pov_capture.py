@@ -18,6 +18,7 @@ HEADER = 24
 SLOTS = 8
 ROOT = Path(__file__).resolve().parents[2]
 TAKES = {'jackrabbit': 100, 'night-mail': 115, 'pioneer': 110, 'fleet-77': 110,
+         'skiff-chase': 168, 'kestrel-chase': 385,
          'jackrabbit-chase': 145, 'night-mail-chase': 165, 'pioneer-chase': 140, 'fleet-77-chase': 140,
          'capital-to-keys': 930, 'air-to-sea': 455, 'westbound': 170}
 
