@@ -121,7 +121,13 @@ internal static class FalloutNpcFaceMaterial
             // the NIF (for example the raider mouth shares the human normal).
             if (available is null || available(companion)) normalTexturePath = companion;
         }
-        if (part.Role == "head") scatteringTexturePath = Companion(replacement, "_sk");
+        if (part.Role == "head")
+        {
+            // A race may provide only the diffuse map. Keep an explicit NIF
+            // scattering input when there is no matching race companion.
+            var scattering = Companion(replacement, "_sk");
+            if (available is null || available(scattering)) scatteringTexturePath = scattering;
+        }
         return new(baseTexturePath, normalTexturePath, scatteringTexturePath);
     }
 
@@ -165,12 +171,17 @@ internal static class FalloutNpcFaceMaterial
 
     private static FalloutNpcFaceGenSettings ReadSettings(RuntimeLiveContentSource source)
     {
-        var profile = source.Game == RuntimeLiveContentSource.Fallout3Game ? "Fallout3" : "FalloutNV";
-        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        var configured = Path.Combine(documents, "My Games", profile, "Fallout.ini");
-        var defaults = Path.Combine(Directory.GetParent(source.ContentRoot)?.FullName ?? source.ContentRoot, "Fallout_default.ini");
-        var selected = File.Exists(configured) ? configured : defaults;
-        return ParseSettings(File.Exists(selected) ? File.ReadLines(selected) : [], selected);
+        return ReadSettings(FalloutInstallationSettings.Read(source), source.LocalIniDirectory ?? source.ContentRoot);
+    }
+
+    internal static FalloutNpcFaceGenSettings ReadSettings(FalloutInstallationSettings settings, string sourcePath)
+    {
+        // Use the same layered General values as the rest of the runtime, including an active
+        // launch profile. An extra read of the user's Fallout.ini would bypass local settings.
+        var lines = new List<string> { "[General]" };
+        foreach (var key in new[] { "bFaceGenTexturing", "bLoadFaceGenHeadEGTFiles" })
+            if (settings.Contains("General", key)) lines.Add($"{key}={settings.Require("General", key)}");
+        return ParseSettings(lines, sourcePath);
     }
 
     private static string? LastMasterContaining(FalloutPluginStack stack, FalloutFormKey key)

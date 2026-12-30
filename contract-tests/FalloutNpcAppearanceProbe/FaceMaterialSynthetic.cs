@@ -39,6 +39,14 @@ internal static class FaceMaterialSynthetic
             null, settings, path => path.Contains("facemods/") ? null : dds);
         Require(!absent.CanRender && absent.Blockers.Any(value => value.StartsWith("facegen-base-mod-resource-absent:")),
             "missing face DDS remains visible");
+        var shared = FalloutNpcFaceMaterial.Resolve(stack, appearance, head, "textures/head.dds", "textures/head_n.dds",
+            "textures/head_sk.dds", settings, path => path is "textures/head-old_sk.dds" or "textures/head-old_n.dds" ? null : dds);
+        Require(shared.CanRender && shared.BaseTexturePath == head.TexturePath && shared.NormalTexturePath == "textures/head_n.dds" &&
+            shared.ScatteringTexturePath == "textures/head_sk.dds", "diffuse-only race skin keeps the model maps");
+        var missingSkin = FalloutNpcFaceMaterial.Resolve(stack, appearance, head, "textures/head.dds", "textures/head_n.dds",
+            "textures/head_sk.dds", settings, path => path.EndsWith("_sk.dds", StringComparison.Ordinal) ? null : dds);
+        Require(!missingSkin.CanRender && missingSkin.Blockers.Contains("facegen-material-resource-absent:textures/head_sk.dds"),
+            "missing explicit head scattering source remains visible");
         var eye = head with { Role = "eye-left", TexturePath = "textures/blue-eye.dds" };
         var mouth = head with { Role = "mouth", TexturePath = "textures/raider-mouth.dds" };
         var sharedNormal = FalloutNpcFaceMaterial.ResolvePartTexturePaths(mouth, "textures/mouth.dds", "textures/mouth_n.dds", null, _ => false);
