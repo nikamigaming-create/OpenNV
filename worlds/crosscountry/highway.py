@@ -17,6 +17,7 @@ from .atlas import CELL, M, REGIONS, Surface, THREE, FULL, WHOLE, road_models
 from .landforms import FOLIAGE, fade
 from .records import P, children, group, rec, ref, sub
 from .roadside import STYLE
+from . import route_shop, seaway
 
 PLUGIN = 'FCHighway.esp'
 WORLD = 'FCHighway'
@@ -25,27 +26,32 @@ WIDTH = 3
 SCRIPT = 'NVSE/user_defined_functions/FCHighway'
 SPACING = 128
 START, FINISH = SELF + 0x805, SELF + 0x806
+PIER = SELF + 0x807
 BAY = 2 * CELL
 BAY_BASE = 0x4000
 BAY_STRIDE = 16
 STOW = -12000
 
 
-def rolling_stock(west, east):
+def rolling_stock(west, east, *, water=False, first=0):
     """Stream the cab, wheel and physical floor with the terrain they traverse.
 
     Moving a persistent static inside a world does not move its streaming
     origin. Give each pair of rows a render and collision set, loaded by
     the normal exterior grid. Only the occupied bay is at road level.
     """
+    objects = route_shop.ids(SELF)
+    deck = 0x1000a13
+    parts = ((5, objects['Skiff']), (6, deck)) if water else (
+        (0, 0x1000a14), (1, 0x1000a15), (2, deck), (3, objects['Kestrel']), (4, deck))
     for n, high in enumerate(range(west, east, -BAY)):
         if high - BAY < east:
             raise ValueError('Incomplete vehicle bay')
-        i = SELF + BAY_BASE + n * BAY_STRIDE
+        i = SELF + BAY_BASE + (n + first) * BAY_STRIDE
         if i + BAY_STRIDE > SELF + 0x10000:
             raise ValueError('Too many vehicle bays')
         home = (-150, high - CELL // 2, STOW)
-        for offset, model in enumerate((0x1000a14, 0x1000a15, 0x1000a13)):
+        for offset, model in parts:
             yield ref(i + offset, model, home, 180, persist=True)
 
 
@@ -128,6 +134,14 @@ def verge(t):
                 yield rng.choice(stone), east, y, floor - 110, rng.randrange(360), rng.uniform(.8, 1.15)
 
 
+def markers(t, objects):
+    n = t.r.number - 1
+    for y, label in ((t.r.bound - 3990, 'Gate'), (t.r.bound // 4, 'Next')):
+        centre, _ = t.route(y)
+        x = centre - 720
+        yield objects[f'{label}{n}'], x, y, t.ground(x, y), 180, 1.45
+
+
 def emit(folder, name, text):
     raw = (text.strip() + '\n').replace('\n', '\r\n').encode('cp1252')
     if len(raw) > 24500 or max(map(len, raw.splitlines())) > 450:
@@ -185,16 +199,59 @@ def compile_road(folder, regions=REGIONS):
     stretches = list(layout(regions))
     west, east = stretches[0].west, stretches[-1].east
     start, finish = west - 2 * M, east + 2 * M
+    coast = seaway.Atlantic(east, WIDTH)
+    coast.verify()
+    objects = route_shop.ids(SELF)
+    stats, water = route_shop.build(folder, SELF)
     fixed = ref(START, 0x10, (-500, start, 100), 180, name='FCWesternApron', persist=True)
     fixed += ref(FINISH, 0x10, (-500, finish, 100), 0, name='FCEasternApron', persist=True)
+    pier = float(seaway.channel(seaway.PIER)), east - seaway.PIER, seaway.SEA + 80
+    fixed += ref(PIER, 0x10, pier, 180, name='FCCapitalPier', persist=True)
     fixed += b''.join(rolling_stock(west, east))
+    fixed += b''.join(rolling_stock(east, coast.y0, water=True, first=(west - east) // BAY))
     world = sub('EDID', WORLD) + sub('FULL', 'The Long Haul') + sub('CNAM', 0x8809b)
-    world += sub('DNAM', P('<2f', 0, -4096)) + sub('DATA', b'\0')
-    world += sub('NAM0', P('<2f', -WIDTH * CELL, east)) + sub('NAM9', P('<2f', WIDTH * CELL, west))
+    world += sub('NAM2', SELF + route_shop.WATER) + sub('NAM3', SELF + route_shop.WATER)
+    # Match the sea floor and shore flags used by High Water. Keep far land
+    # enabled here because the Atlantic and the road share their horizon.
+    world += sub('NAM4', P('<f', seaway.SEA)) + sub('DNAM', P('<2f', -1024, seaway.SEA))
+    world += sub('DATA', b'\x80')
+    world += sub('NAM0', P('<2f', -WIDTH * CELL, coast.y0)) + sub('NAM9', P('<2f', WIDTH * CELL, west))
     root = SELF + 0x801
-    cells = bytearray(rec('CELL', root, sub('DATA', b'\0'), 0x400) + children(root, 8, fixed))
+    cells = bytearray(rec('CELL', root, sub('DATA', b'\2'), 0x400) + children(root, 8, fixed))
     blocks = defaultdict(lambda: defaultdict(bytearray))
     chains, cell_count, refs = [], 0, 0
+
+    def insert(surface, rows, offset, streams, water_at):
+        nonlocal cell_count, refs
+        placed = defaultdict(bytearray)
+        for stream in streams:
+            for base, x, y, z, yaw, scale in stream:
+                if base >> 24 and base not in objects.values():
+                    raise ValueError(f'Unresolved model {base:08X}')
+                # A tile centred on the upper edge belongs to the first row it enters.
+                row = min(math.floor(y / CELL), rows.stop - 1)
+                col = math.floor(x / CELL)
+                refs += 1
+                placed[(col, row)] += ref(SELF + 0x10000 + refs, base, (x, y + offset, z), yaw, scale=scale)
+        brush = FOLIAGE[surface.r.number - 1]
+        for local in rows:
+            y = local + offset // CELL
+            depth = water_at(local)
+            for x in range(-WIDTH, WIDTH):
+                i = SELF + 0x1000 + cell_count * 2
+                if i + 1 >= SELF + BAY_BASE:
+                    raise ValueError('Road reference and cell ranges collide')
+                cell_count += 1
+                raw = rec('LAND', i + 1, surface.cell(x, local, brush=brush), compress=True)
+                raw += placed.pop((x, local), b'')
+                cell = sub('DATA', bytes([2 if depth is not None else 0])) + sub('XCLC', P('<iiI', x, y, 0))
+                if depth is not None:
+                    cell += sub('XCLW', P('<f', depth))
+                    cell += sub('XCWT', SELF + route_shop.WATER)
+                blocks[(y // 32, x // 32)][(y // 8, x // 8)] += rec('CELL', i, cell) + children(i, 9, raw)
+        if placed:
+            raise ValueError(f'Unclaimed route pieces {list(placed)}')
+
     previous = None
     for section, s in enumerate(stretches):
         r = s.region
@@ -213,41 +270,21 @@ def compile_road(folder, regions=REGIONS):
         if chains and not np.array_equal(chains[-1][-1], chain[0]):
             raise ValueError(f'Unmatched road socket at {r.name}')
         chains.append(chain)
-        placed = defaultdict(bytearray)
-        for stream in (hardtop(t, section == len(stretches) - 1), verge(t)):
-            for base, x, y, z, yaw, scale in stream:
-                if base >> 24:
-                    raise ValueError(f'{r.name} needs another master for {base:08X}')
-                # A shared tile centred on the upper edge is owned by the
-                # first cell of the section it enters.
-                row = min(math.floor(y / CELL), r.bound // CELL - 1)
-                col = math.floor(x / CELL)
-                refs += 1
-                placed[(col, row)] += ref(SELF + 0x10000 + refs, base, (x, y + s.middle, z), yaw, scale=scale)
-        for local in range(-r.bound // CELL, r.bound // CELL):
-            y = local + s.middle // CELL
-            for x in range(-WIDTH, WIDTH):
-                i = SELF + 0x1000 + cell_count * 2
-                if i + 1 >= SELF + BAY_BASE:
-                    raise ValueError('Road reference and cell ranges collide')
-                cell_count += 1
-                raw = rec('LAND', i + 1, t.cell(x, local, brush=FOLIAGE[r.number - 1]), compress=True)
-                raw += placed.pop((x, local), b'')
-                wet = r.water > -4096 and abs((local + .5) * CELL - r.bridge) < 6000
-                cell = sub('DATA', bytes([2 if wet else 0])) + sub('XCLC', P('<iiI', x, y, 0))
-                if wet:
-                    cell += sub('XCLW', P('<f', r.water))
-                blocks[(y // 32, x // 32)][(y // 8, x // 8)] += rec('CELL', i, cell) + children(i, 9, raw)
-        if placed:
-            raise ValueError(f'Unclaimed road pieces {list(placed)}')
+        def river(local, region=r):
+            if region.water > -4096 and abs((local + .5) * CELL - region.bridge) < 6000:
+                return region.water
+            return None
+        insert(t, range(-r.bound // CELL, r.bound // CELL), s.middle,
+               (hardtop(t, section == len(stretches) - 1), verge(t), markers(t, objects)), river)
         print(r.name, s.west, s.east, cell_count, 'cells', refs, 'references', flush=True)
+    insert(coast, range(coast.y0 // CELL, east // CELL), 0, (coast.places(objects),), lambda _: seaway.SEA)
     samples = np.concatenate([*(chain[:-1] for chain in chains), chains[-1][-1:]])
     if not np.isfinite(samples).all() or np.max(abs(np.diff(samples, axis=0))) > SPACING:
         raise ValueError('Highway grade has a gap')
     path_functions(folder / SCRIPT, samples, stretches)
     for block, pieces in sorted(blocks.items()):
         cells += group(P('<hh', *block), 4, b''.join(group(P('<hh', *k), 5, v) for k, v in sorted(pieces.items())))
-    raw = group('WRLD', 0, rec('WRLD', SELF + 0x800, world) + group(SELF + 0x800, 1, cells))
+    raw = stats + water + group('WRLD', 0, rec('WRLD', SELF + 0x800, world) + group(SELF + 0x800, 1, cells))
     from .records import plugin
     raw = plugin(raw, 0x10001 + refs, masters=('FalloutNV.esm', 'OpenNV.esp'),
                  description='Fleet 77 | Continuous highway')
@@ -257,7 +294,7 @@ def compile_road(folder, regions=REGIONS):
     scratch.write_bytes(raw)
     scratch.replace(path)
     info = dict(west=start, east=finish, length_m=round((start - finish) * .0142875, 2),
-                cells=cell_count, placed=refs,
+                cells=cell_count, placed=refs, coast=east, south=coast.y0,
                 sections=[dict(id=s.region.number, name=s.region.name, west=s.west, east=s.east)
                           for s in stretches])
     (folder / 'road.json').write_text(json.dumps(info, indent=2), encoding='utf8')
@@ -268,12 +305,21 @@ def controls(folder, info):
     from . import timetable
     emit(folder / SCRIPT, 'Schedule', timetable.generate(folder, info))
     emit(folder / SCRIPT, 'Stops', timetable.stops(info))
-    road = next(timetable.services(info))
+    road, air, sea = timetable.services(info)
     signs = ['int iArea', 'begin function {iArea}']
     for i, s in enumerate(info['sections']):
         signs += [f'    {"elseif" if i else "if"} iArea == {s["id"]}',
-                  f'        MessageEx "Fleet 77   /   {s["name"]}"']
+                  f'        MessageEx "Eastbound   /   {s["name"]}"']
     emit(folder / SCRIPT, 'Sign', '\n'.join(signs + ['    endif', 'end']))
+    stops = ['float fY', 'begin function {fY}']
+    harbour = ['int iArea', 'begin function {iArea}']
+    for i, (label, y) in enumerate(sea.stations[:-1]):
+        stops += [f'    {"elseif" if i else "if"} fY > ({sea.stations[i+1][1]})' if i + 2 < len(sea.stations)
+                  else '    else', f'        SetFunctionValue {i + 1}']
+        harbour += [f'    {"elseif" if i else "if"} iArea == {i + 1}',
+                    f'        MessageEx "Atlantic   /   {label}"']
+    emit(folder / SCRIPT, 'Port', '\n'.join(stops + ['    endif', 'end']))
+    emit(folder / SCRIPT, 'Buoy', '\n'.join(harbour + ['    endif', 'end']))
     source = Path(__file__).with_name('highway')
     for script in source.glob('*.txt'):
         target = 'NVSE/Plugins/Scripts' if script.name.startswith(('gr_', 'ln_')) else SCRIPT
@@ -281,8 +327,15 @@ def controls(folder, info):
         for key in ('west', 'east'):
             text = text.replace('@' + key.upper() + '@', str(info[key]))
         for key, value in dict(BAY=BAY, ORIGIN=info['sections'][0]['west'], BASE=BAY_BASE,
-                               STRIDE=BAY_STRIDE, STOW=STOW, CRUISE=road.speed, RESPONSE=road.response).items():
+                               STRIDE=BAY_STRIDE, STOW=STOW, CRUISE=road.speed, RESPONSE=road.response,
+                               SKY=air.speed, LIFT=air.response, ROLL=air.brake,
+                               SEA=seaway.SEA, CHANNEL=seaway.CHANNEL, PORT=sea.origin, KEYS=sea.end,
+                               COAST=info['coast'], SKIFF=sea.speed, FAN=sea.response, DRAG=sea.brake,
+                               BERTH=BAY_BASE + ((info['sections'][0]['west'] - sea.origin) // BAY) * BAY_STRIDE + 5,
+                               GATE=seaway.GANGWAY_X, TIE=round(float(seaway.channel(seaway.PIER)) - seaway.CHANNEL, 2)).items():
             text = text.replace('@' + key + '@', str(value))
+        if '@' in text:
+            raise ValueError(f'Unresolved highway script variable in {script}')
         emit(folder / target, script.stem, text)
 
 

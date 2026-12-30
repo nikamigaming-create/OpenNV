@@ -1,0 +1,38 @@
+; Initialise a leg after the dispatcher or the physical berth has checked entry.
+int iRoute
+float fY
+float fSide
+int iSlot
+begin function {iRoute, fY, fSide}
+    player.AuxVarSetFlt "_FCHighwayY" fY
+    player.AuxVarSetFlt "_FCHighwaySide" fSide
+    player.AuxVarSetFlt "_FCHighwayHeading" 180
+    player.AuxVarSetFlt "_FCHighwaySpeed" 0
+    player.AuxVarSetFlt "_FCHighwayWheel" 0
+    player.AuxVarSetFlt "_FCHighwayRegion" 0
+    player.AuxVarSetFlt "_FCHighwayRoute" iRoute
+    player.AuxVarErase "_FCHighwayStarted"
+    player.AuxVarErase "_FCHighwayArrived"
+    player.AuxVarErase "_FCHighwaySplits"
+    player.AuxVarErase "_FCHighwayHours"
+    ; JIP appends only at the next contiguous index. Zero is arrival,
+    ; one is departure, then one slot per regional boundary.
+    let iSlot := 0
+    while iSlot <= 8
+        player.AuxVarSetFlt "_FCHighwaySplits" 0 iSlot
+        player.AuxVarSetFlt "_FCHighwayHours" 0 iSlot
+        let iSlot += 1
+    loop
+    player.AuxVarSetFlt "_FCHighwaySeconds" 0
+    player.AuxVarSetFlt "_FCHighwayClock" 0
+    player.AuxVarSetFlt "_FCHighway" 1
+    player.AuxVarSetFlt "*FCHighwayUse" 1
+    player.AuxVarErase "*FCHighwayWait"
+    player.AuxVarErase "*FCHighwayMissing"
+    let iSlot := 0
+    while iSlot <= 3
+        player.AuxVarSetFlt "*FCHighwayMissing" 0 iSlot
+        let iSlot += 1
+    loop
+    SetFunctionValue 1
+end

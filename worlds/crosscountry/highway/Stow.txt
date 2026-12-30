@@ -2,6 +2,7 @@
 int iBayId
 int iPkg
 int iPart
+int iCount
 ref rPart
 float fY
 begin function {}
@@ -9,10 +10,11 @@ begin function {}
     if iBayId < @BASE@
         return
     endif
-    let fY := @ORIGIN@ - 2048 - (iBayId - @BASE@) * @BAY@ / @STRIDE@
+    let fY := @ORIGIN@ - 2048 - (Floor ((iBayId - @BASE@) / @STRIDE@)) * @BAY@
+    let iCount := 2 + ((player.AuxVarGetFlt "_FCHighwayRoute") == 1)
     let iPkg := GetModIndex "FCHighway.esp"
     let iPart := 0
-    while iPart < 3
+    while iPart < iCount
         let rPart := BuildRef iPkg (iBayId + iPart)
         if eval IsReference rPart
             rPart.SetPosEx -150 fY @STOW@

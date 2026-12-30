@@ -138,7 +138,7 @@ def dds(im,name,folder=TEX,*,cutout=False):
     struct.pack_into('<I',stream,28,n)
     (folder/(name+'.dds')).write_bytes(stream)
 
-def geometry(nm,v,n,t,uv,tex,reflect=0):
+def geometry(nm,v,n,t,uv,tex,reflect=0,*,folder=FOLDER):
     obj=N.NiTriShape()
     obj.name=nm.encode()
     obj.flags=14
@@ -175,13 +175,13 @@ def geometry(nm,v,n,t,uv,tex,reflect=0):
     ts.num_textures=6
     ts.textures.update_size()
     for i,part in enumerate([tex,'road_n']):
-        ts.textures[i]=f'textures\\{FOLDER}\\{part}.dds'.encode()
+        ts.textures[i]=f'textures\\{folder}\\{part}.dds'.encode()
     sh.texture_set=ts
     obj.add_property(mat)
     obj.add_property(sh)
     return obj
 
-def frames(name,boxes,tex='steel'):
+def frames(name,boxes,tex='steel',*,folder=FOLDER):
     v,n,t,uv=[],[],[],[]
     for lo,hi in boxes:
         for axis in range(3):
@@ -202,7 +202,7 @@ def frames(name,boxes,tex='steel'):
                 v.extend(face)
                 n.extend([vec]*4)
                 uv.extend(((0,1),(1,1),(1,0),(0,0)))
-    return geometry(name,v,n,t,uv,tex)
+    return geometry(name,v,n,t,uv,tex,folder=folder)
 
 def mesh():
     data=N.Data(version=0x14020007,user_version=11,user_version_2=34)
@@ -216,7 +216,7 @@ def mesh():
     data.roots=[root]
     return data,root
 
-def nif(tex):
+def nif(tex,*,directory=MESH,folder=FOLDER):
     data,root=mesh()
     boxes=[((-129,-6,103),(129,-2,233))]
     for x in (-92,92):
@@ -224,10 +224,10 @@ def nif(tex):
                       ((x-7,7,-50),(x+7,9,232))])
     for z in (115,220):
         boxes.append(((-121,-2,z-3),(121,0,z+3)))
-    root.add_child(frames('Stamped channel',boxes))
+    root.add_child(frames('Stamped channel',boxes,folder=folder))
     root.add_child(geometry('Enamel',[(-128,-6.6,104),(128,-6.6,104),(128,-6.6,232),(-128,-6.6,232)],
-                [(0,-1,0)]*4,[(0,1,2),(0,2,3)],[(0,1),(1,1),(1,0),(0,0)],tex,.115))
-    with (MESH/(tex+'.nif')).open('wb') as f:data.write(f)
+                [(0,-1,0)]*4,[(0,1,2),(0,2,3)],[(0,1),(1,1),(1,0),(0,0)],tex,.115,folder=folder))
+    with (directory/(tex+'.nif')).open('wb') as f:data.write(f)
 
 def rails():
     rng=np.random.default_rng(123)
@@ -258,13 +258,16 @@ def definitions():
                   sub('MODL',f'{FOLDER}\\{name}.nif'))
     return data
 
+def steel(directory=TEX):
+    noise=np.random.default_rng(434).normal(0,11,(128,128,1))
+    noise+=np.sin(np.arange(128)[None,:,None]/9)*8
+    dds(Image.fromarray(np.clip([72,66,56]+noise,0,255).astype('u1')),'steel',directory)
+    dds(Image.new('RGB',(64,64),(128,128,254)),'road_n',directory)
+
 def generate():
     TEX.mkdir(parents=True,exist_ok=True)
     MESH.mkdir(parents=True,exist_ok=True)
-    noise=np.random.default_rng(434).normal(0,11,(128,128,1))
-    noise+=np.sin(np.arange(128)[None,:,None]/9)*8
-    dds(Image.fromarray(np.clip([72,66,56]+noise,0,255).astype('u1')),'steel')
-    dds(Image.new('RGB',(64,64),(128,128,254)),'road_n')
+    steel()
     rails()
     for i,*args in catalog():
         tex=f'road{i:04x}'

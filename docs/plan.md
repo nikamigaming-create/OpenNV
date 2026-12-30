@@ -20,8 +20,8 @@ What each game still needs for step 1:
 | --- | --- |
 | New Vegas, Fallout 3 | The original games play there. Ours beside them has to leave their quests alone, which is not checked yet |
 | Fallout, Fallout 2 | Load as lands. Not proven playable |
-| Tactics | Three missions in test. The first ending needed two assisted moves. Freeport dialogue and later orders need another run |
-| Florida | Death and recovery in Miami, boat release and a return with the truck succeeded. The test moved the boat to the raft, supplied one part and shortened the road. Check the whole journey without assistance |
+| Tactics | Crossed the gorge and walked back to the west exit. Objective 10, its quest lock and two spoken exchanges worked. Squad attacks on the raider leader have yet to do damage in this walk. Finish the mission, then Freeport and Rock Falls |
+| Florida | A mortal driver woke in Miami, took all three parts by key, repaired 77 and got home without losing the truck. The trial positioned the boat at the raft, shortened the road and skipped story beats. Play those sections and check the squad on the whole route |
 | The Long Haul | Earlier tests saw the license and separate story openings. A complete trip, save, reload and second visit remain open |
 
 One rule holds for every game: our tool reads the player's own copy and builds on the player's PC. We share the tool and
@@ -34,7 +34,7 @@ the games is ours and is called "The Long Haul".
 
 The owner wants a measured path to continuous travel in flat and VR. Run the same route in New Vegas, TTW and OpenNV, check which parts of the land actually arrive and make the worst stalls smaller. Test walking, mounts, cars, buses, trains and planes separately. Carry one driver's position, belongings, passengers, elapsed time and save through a stop, a reversal and a landing before treating a crossing as playable.
 
-The bound hands appear at the last hill. The sleeve and parcel still separate during the transfer. Resolve that, collect all three parts in Florida by hand, walk the Tactics missions and play the first two classic games in order. One squad serves both Florida and Tactics. One driver continues from the first classic story to the second.
+The bound hands appear at the last hill. The sleeve and parcel still separate during the transfer. Resolve that, play the missing Miami scenes, walk the Tactics missions and play the first two classic games in order. One squad serves both Florida and Tactics. One driver continues from the first classic story to the second.
 
 **One trip.** Skip or watch the map introduction, sign a license, pick a destination and face its first setback. Wake at its own beginning, recover the gear, find the parts for 77 and drive home. A known place gets fresh road hazards. Check weapons, death, saves and revisits before the second quests for New Vegas and Fallout 3. Keep scripted setups separate from ordinary play.
 
@@ -48,10 +48,10 @@ The bound hands appear at the last hill. The sleeve and parcel still separate du
 | The fighting ring | Four fighters, six endings, bets, announcer and voices run in the game. The last 32 lines and louder voices were not heard there yet. No person has played it | The last build in the game, then real keys and the door from the vault |
 | Pinball and the arcade | Two pinball tables and two boxing robots play flat; five more machines are designed | The Funhouse's room, then its broken machines |
 | Filthy Casuals' own features | Races, bottles, recipes, Easy Pete and passengers pass flat in both games. In the simulated headset most pass on an older package | One package from today's source, then its whole test sheet |
-| High Water | Earlier tests saw orders and takeover. The last return crashed | Test seat release, falling damage, departure and rejoining with the shared squad |
+| High Water | The seat now carries the driver without fatal damage in the six second run. The three companions stayed behind and rejoined in the staged raft test | Verify the full boat story, the Glades transition and the return road |
 | The lands of Fallout and Fallout 2 in New Vegas | Vault 13's floors, doors and ways out were seen; its lift asks nothing. Arroyo and Klamath are built, not seen | The walk to Shady Sands, then town by town |
 | The people, talk and quests of the same lands | Thirteen places load; in the few that were asked, people answer with the original's words. Quest lists and deaths are written, not seen | Everybody's words in the built land, then the quests |
-| Tactics in New Vegas | Assisted first mission and partial later goals | Walk Brahmin Wood, check both Freeport speakers, finish Rock Falls and return alone |
+| Tactics in New Vegas | Walked from the mission spawn across the gorge and back to the west gate, no relocation. Partial later goals | Resolve the combat failure, check both Freeport speakers, finish Rock Falls and return alone |
 | The inspector | Its rays work and found faults at the stop, in the vault, the own room and Miami. Its pictures were never taken | The first pictures, then the faults |
 | Fallout 3 and New Vegas in OpenNV | Played on by ordinary input, not through yet | Rests at a clean end until step 3 |
 
@@ -833,15 +833,23 @@ are marked as such; a trial replaces them.
 
 ## America, square by square
 
-The optional through road in New Vegas joins the eight regional surveys inside one exterior.
-Use the south apron at the stop with Fleet 77's key and a working engine. The departure
-card lists travel time from Sandy Valley, including the player's current clock rate.
-The 21.59 km axis takes an estimated 13m 39s at normal full throttle. This is a separate
-road from the scenario drives. The eight town branches and campaign entrances still
-belong to their own lands. A private flat test boarded through the menu, crossed into
-the Colorado, braked and returned with the same weapon and caps. In 42 sampled cells
-the cab, wheel and floor stayed loaded. The fixture supplied the key and starter gear.
-The entire distance, air and water links, and headset travel still need play checks.
+The optional New Vegas through road joins eight surveys on one continuous grade,
+then follows the Atlantic to the Keys. At the south apron press Use for departures,
+elapsed times to each waypoint and the expected time on the driver's clock.
+Distances measure the travel axis. Steering adds lateral travel.
+
+| Service | Route | Axis | At full power | At 30x | Private flat evidence |
+| --- | --- | ---: | ---: | ---: | --- |
+| Fleet 77 | Sandy Valley to Capital Terminal | 21.59 km | 13m 39s | 6h 50m | Reached the end in 819.8s. The full return after the clock fix is open. |
+| Kestrel | Sandy Valley to Capital Terminal | 21.59 km | 4m 10s | 2h 05m | Landed in 249.8s, all eight regions and the same gear. |
+| On foot | Capital Terminal to Capital Pier | 0.14 km | 30s observed | — | Reached the berth by walking the physical ramp and boarded. |
+| Atlantic skiff | Capital Pier to Keys landing | 8.66 km | 8m 16s | 4h 08m | Passed Hatteras at 74.69s and returned to the stop. Full coast open. |
+
+The flat diagnostic supplies a key and gear at the apron, selects the departure
+in the menu and holds the game's movement controls. The aircraft and skiff assist
+with altitude and channel following. One connected flight, walk and first sea leg
+kept the cockpit, boat and rider's floor loaded. Flight stability at high speed,
+the new connection into story travel and stereo still need repeat play checks.
 
 One America that feels whole and is not one map. It is made of big places, each finished by hand or by its own game, and The Long Haul
 runs between them. Nobody fills every mile: the road, its stops and its dangers stand for the rest. This is the goal, not the
@@ -1065,7 +1073,7 @@ the main road, the north, the bayou, Mexico. Which further squares become places
 
 ## One map without cells
 
-**Through road.** The optional local `FCHighway.esp` joins the eight hardtop surveys in a single exterior. Its generated `Path` and `Grade` functions come from the same survey as the road. From the stop, take the road south with the key to a working Fleet 77. Use boards the cab, movement or the left stick sets throttle, brake and line within the lanes. Stop and Use to leave. The route is a separate drive. It does not yet connect the quests, towns or the live encounters to the continuous exterior. The road across the original story scenes still moves around a stationary seat.
+**Through road.** The optional local `FCHighway.esp` and its horizon share the same surveys as the generated `Path` and `Grade` functions. Fleet 77 requires its key and a working engine. Movement or the left stick sets throttle, brake and line. Use while moving gives the time left at the present speed. Use at rest gives the exit, with a pedestrian transfer to the Atlantic at the Capital terminus. The existing towns and scenario drives still run in their own spaces. The road across the original story scenes moves around a stationary seat.
 
 The owner's idea, 29 December 2026: use the planes and cars to go all across the map at speed, in one piece, "almost like an LOD switch out", and "replace their map
 with ours in runtime". Measure the near ground separately from distant scenery, simulation, stereo submission and the time between pictures.

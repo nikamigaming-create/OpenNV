@@ -38,16 +38,19 @@ begin function {}
             if iDriven > 100
                 let rCall := CompileScript "FCHighway/Stops.txt"
                 Call rCall (iDriven - 100)
+            elseif iDriven == 99
+                let rCall := CompileScript "FCHighway/Departures.txt"
+                Call rCall
             elseif iDriven > 0
                 let rCall := CompileScript "FCHighway/Schedule.txt"
                 Call rCall iDriven
             else
                 let rCall := CompileScript "FCHighway/Board.txt"
-                Call rCall
+                Call rCall (0 - iDriven)
             endif
         elseif iPressed
-            let rCall := CompileScript "FCHighway/Schedule.txt"
-            Call rCall 1
+            let rCall := CompileScript "FCHighway/Departures.txt"
+            Call rCall
         endif
         return
     endif
@@ -70,15 +73,56 @@ begin function {}
         player.SetAngle Z 180
         player.SetAngle X 5
         player.AuxVarSetFlt "_FCHighway" 2
-        MessageEx "Accelerate, brake and steer with movement. Use at rest to return."
+        MessageEx "Movement for power, brake and steering. Use for time left, or to exit at rest."
     endif
     let iUse := IsControlPressed 5
     let iPressed := iUse && (player.AuxVarGetFlt "*FCHighwayUse") == 0
     player.AuxVarSetFlt "*FCHighwayUse" iUse
+    if iOn == 3
+        let rCall := CompileScript "FCHighway/Pier.txt"
+        Call rCall iPressed
+        return
+    endif
+    if player.AuxVarGetFlt "*FCHighwayLanding"
+        let iDriven := player.AuxVarGetFlt "*FCHighwayLanding"
+        player.AuxVarErase "*FCHighwayLanding"
+        if iDriven == 1
+            let rCall := CompileScript "FCHighway/Leave.txt"
+            Call rCall 1
+        elseif iDriven == 2
+            let rCall := CompileScript "FCHighway/Land.txt"
+            Call rCall
+        elseif iDriven > 10
+            let rCall := CompileScript "FCHighway/Connection.txt"
+            Call rCall (iDriven - 10)
+        endif
+        return
+    endif
     if iPressed && (player.AuxVarGetFlt "_FCHighwaySpeed") < 5
+        let rCall := CompileScript "FCHighway/Connection.txt"
+        let iDriven := Call rCall 0
+        player.AuxVarSetFlt "*FCHighwayLink" iDriven
+        let rCall := CompileScript "FCHighway/LandingPick.txt"
+        if iDriven == 7
+            MessageBoxExAlt rCall "KEYS LANDING%rA load for Miami is waiting on the dock.|Continue to High Water|Return to the stop|Stay aboard"
+            return
+        elseif iDriven == 5
+            MessageBoxExAlt rCall "THE GREAT RIVERS%rA load for the Midwest is waiting.|Continue to the Midwest|Return to the stop|Stay aboard"
+            return
+        elseif iDriven == 2
+            MessageBoxExAlt rCall "CAPITAL TERMINAL%rThe Atlantic skiff runs south to the Keys.|Walk to Capital Pier|Return to the stop|Stay aboard|Continue to the Capital"
+            return
+        endif
+        if player.AuxVarGetFlt "_FCHighwayArrived" && player.AuxVarGetFlt "_FCHighwayRoute" < 3
+            MessageBoxExAlt rCall "CAPITAL TERMINAL%rThe Atlantic skiff runs south to the Keys.|Walk to Capital Pier|Return to the stop|Stay aboard"
+            return
+        endif
         let rCall := CompileScript "FCHighway/Leave.txt"
         Call rCall 1
         return
+    elseif iPressed
+        let rCall := CompileScript "FCHighway/Remaining.txt"
+        Call rCall
     endif
     let fPush := GetLeftStickY
     if (abs fPush) < 0.15
@@ -88,11 +132,15 @@ begin function {}
     if (abs fSteer) < 0.15
         let fSteer := (IsControlPressed 3) - (IsControlPressed 2)
     endif
-    let rCall := CompileScript "FCHighway/Drive.txt"
+    if player.AuxVarGetFlt "_FCHighwayRoute" == 1
+        let rCall := CompileScript "FCHighway/Drive.txt"
+    else
+        let rCall := CompileScript "FCHighway/Pilot.txt"
+    endif
     let iDriven := Call rCall fPush fSteer
     if iDriven == 0
         let rCall := CompileScript "FCHighway/Leave.txt"
         Call rCall 0
-        MessageEx "Fleet 77 stopped. Check the road and cab."
+        MessageEx "Travel stopped. Check the route and vehicle."
     endif
 end

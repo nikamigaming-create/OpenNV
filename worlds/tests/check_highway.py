@@ -1,7 +1,9 @@
 """Verify the compiled through-road world, its native land and its dependencies."""
 from pathlib import Path
+from itertools import chain
 import json
 import mmap
+import re
 import struct
 import sys
 
@@ -9,6 +11,7 @@ import numpy as np
 
 from worlds import plugin_records as plugin
 from worlds.crosscountry import highway as road
+from worlds.crosscountry import timetable
 
 
 def require(ok, message):
@@ -27,11 +30,21 @@ def surface(raw):
 
 def check(folder, data):
     meta = json.loads((folder / 'road.json').read_text())
+    routes = json.loads((folder / 'routes.json').read_text())
+    require(routes == [r.card() for r in timetable.services(meta)], 'Stale departures')
     ids, external, cells, edges = set(), set(), {}, {}
     pieces = 0
     spans = list(road.layout())
-    stock = {int.from_bytes(r[12:16], 'little'): r[24:] for r in
-             road.rolling_stock(spans[0].west, spans[-1].east)}
+    own = {v: k for k, v in road.route_shop.ids(road.SELF).items()}
+    first, port = spans[0].west, spans[-1].east
+    south = port - road.seaway.LENGTH
+    require(port == meta['coast'] and south == meta['south'], 'Stale coast limits')
+    both = chain(road.rolling_stock(first, port),
+                 road.rolling_stock(port, south, water=True, first=(first - port) // road.BAY))
+    stock = {int.from_bytes(r[12:16], 'little'): r[24:] for r in both}
+    meshes = set()
+    landmarks = {fid for fid, name in own.items() if name in road.route_shop.coastworks.RECIPES}
+    placed_landmarks = set()
     with (folder / road.PLUGIN).open('rb') as src, mmap.mmap(src.fileno(), 0, access=mmap.ACCESS_READ) as raw:
         for tag, fid, flags, pos, size, parents in plugin.records(raw):
             require(fid not in ids and (tag == b'TES4' or fid >> 24 == 2), f'Unexpected record {fid:08X}')
@@ -43,6 +56,11 @@ def check(folder, data):
                 require(masters == ['FalloutNV.esm', 'OpenNV.esp'], 'Unexpected highway masters')
             elif tag == b'CELL' and b'XCLC' in fields:
                 x, y = struct.unpack_from('<ii', fields[b'XCLC'])
+                if y < port // road.CELL:
+                    require(fields[b'DATA'][0] & 2 and struct.unpack('<f', fields[b'XCLW'])[0] == road.seaway.SEA,
+                            f'No sea at {x}, {y}')
+                    require(int.from_bytes(fields[b'XCWT'], 'little') == road.SELF + road.route_shop.WATER,
+                            f'Missing coastal water type at {x}, {y}')
                 require(parents[-1] == (5, struct.pack('<hh', y // 8, x // 8)), 'Cell in wrong sub-block')
                 require(parents[-2] == (4, struct.pack('<hh', y // 32, x // 32)), 'Cell in wrong block')
                 cells[fid] = (x, y)
@@ -54,11 +72,29 @@ def check(folder, data):
                 for key, value in plugin.fields(payload):
                     if key in (b'BTXT', b'ATXT'):
                         external.add(int.from_bytes(value[:4], 'little'))
+            elif tag == b'STAT':
+                path = fields[b'MODL'].rstrip(b'\0').decode('cp1252')
+                require(fid in own and path == f'FCHighway\\{own[fid]}.nif', f'Wrong model for {fid:08X}')
+                raw_model = (folder / 'meshes' / path).read_bytes()
+                require(raw_model.startswith(b'Gamebryo File Format'), f'Bad NIF header {path}')
+                if fid in landmarks or own[fid] in ('Gangway', 'Pier'):
+                    require(b'bhkMoppBvTreeShape' in raw_model and b'bhkCollisionObject' in raw_model,
+                            f'Missing physical collision {path}')
+                textures = re.findall(rb'textures\\FCHighway\\[\w\\]+\.dds', raw_model, flags=re.I)
+                require(textures, f'Untextured model {path}')
+                for texture in set(textures):
+                    with (folder / texture.decode('ascii')).open('rb') as tex:
+                        require(tex.read(4) == b'DDS ', f'Bad texture {texture}')
+                meshes.add(fid)
             elif tag == b'REFR':
                 base = int.from_bytes(fields[b'NAME'], 'little')
                 if fid in stock:
                     require(flags & 0x400 and stock.pop(fid) == payload, f'Wrong vehicle part {fid:08X}')
-                if base >> 24:
+                if base >> 24 == 2:
+                    require(base in meshes, f'Missing route model {base:08X}')
+                    if base in landmarks:
+                        placed_landmarks.add(base)
+                elif base >> 24:
                     require(base in (0x1000a13, 0x1000a14, 0x1000a15), f'Unexpected cab part {base:08X}')
                 else:
                     external.add(base)
@@ -66,9 +102,14 @@ def check(folder, data):
                     pieces += 1
             elif tag == b'WRLD':
                 external.add(int.from_bytes(fields[b'CNAM'], 'little'))
+                for key in (b'NAM2', b'NAM3'):
+                    water = int.from_bytes(fields[key], 'little')
+                    require(water in ids and water == road.SELF + road.route_shop.WATER, 'Missing WATR')
     require(not stock, f'Missing vehicle parts {len(stock)}')
+    require(meshes == set(own), 'Incomplete route models')
+    require(landmarks and placed_landmarks == landmarks, 'Incomplete waterfront')
     expected = {(x, y) for x in range(-road.WIDTH, road.WIDTH)
-                for y in range(spans[-1].east // road.CELL, spans[0].west // road.CELL)}
+                for y in range(south // road.CELL, first // road.CELL)}
     require(len(cells) == len(edges) == meta['cells'] and set(edges) == expected, 'Incomplete or duplicate cells')
     require(pieces == meta['placed'], 'Placed object count mismatch')
     for (x, y), (left, right, lower, upper) in edges.items():

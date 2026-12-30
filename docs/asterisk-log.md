@@ -1,5 +1,20 @@
 # Local handoff
 
+## 30 December 2026 UTC - three pickups and the west gate
+
+- A signed driver in private flat TTW returned after the Miami death, got off the staged boat with 220 health, ordered all three to wait and used the real activation key at each of the three part references. No part assistance, no tgm. All followed again and 77 reached home with result 1 and loss 0 on a shortened road. Mojave home also reached quest 50 separately.
+- The latest scripted Tactics walk in New Vegas took 57 edges out to the gorge and 45 back to the west gate, 40.9 and 31 seconds. Objective 10 completed and the departure remained correctly locked. Enabling muted sound allowed both Charon and Hawkeye to speak. In a separate run the player died closing on Horus. The attack orders were accepted but his 30 health had not moved. No complete mission claim.
+- The classic quest probe submitted 2,260 generated functions from an older first-game build to the native compiler. It rejected 46. A fresh build and repeat are required.
+
+## 30 December 2026 UTC - first connected crossing and return from Miami
+
+- On the private flat New Vegas run the Kestrel covered all eight segments in 249.8 play seconds, 241.05 wall seconds and 2.081 game hours. The clock reported 31.19, 60.27, 91.96, 125.00, 154.10, 185.80 and 218.80 seconds at the boundaries. Local seat movement replaced a per-frame MoveToCell on the plane and skiff after two interrupted flights. A repeat is needed. The game retained every sampled cabin and deck, including the Great Rivers crossing.
+- With the starter gear still present the driver dismounted at the terminal, walked for 29.59 seconds by bound Forward only, boarded the skiff in the same exterior, passed Cape Hatteras at 74.69 seconds and returned to the stop with the original 117 caps and weapon. Departure and transfer menus used the private menu helper. No invincibility. The new waterfronts and job connections came afterwards. The generated build has 3,132 cells and 9,572 nonpersistent placements. All shared heights and 59 owned forms checked.
+- A stationary camera found the distant terrain present in all 14 views. A moving flight had exposed a bright hole. Two subsequent shots at those locations were clear. Full streaming coverage remains open.
+- The Miami death reproduced on the flat TTW helm. ResetFallTime alone still left 200 health at minus 385 with a timer of zero. Moving the controller with the real Seat transform held 200 health across all 24 samples under power. The trial returned to Goodsprings at time scale 30. No tgm, no gravity change, no health edit.
+- In a separate flat TTW trial the boat was staged at the raft, the driver wore reinforced leather and the three actual squad members followed to the Glades. A scripted departure left the same three off the teammate list, in their land. All three rejoined on returning to Miami. The earlier transfer to the Glades also had one C0000005 in a truck diagnostic. No claim that the entire story works.
+- New Vegas Tactics reached objective 10 on foot from the briefing spawn. The driver walked 57 navigation edges in 25.5 seconds using Forward and scripted view angles. The west exit needs a repeat after a menu interrupted it.
+
 ## 30 December 2026 UTC - through road and departures
 
 - The optional FCHighway plugin uses the original surveys, a shared grade, seams checked at every LAND edge, and native distant terrain and objects. Rebuild with worlds.crosscountry.highway and worlds.crosscountry.highway_lod using separate local destinations. The latter requires FC_ROAD_BUILD to match its destination.

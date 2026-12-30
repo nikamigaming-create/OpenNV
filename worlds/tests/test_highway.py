@@ -1,10 +1,13 @@
 """Road generation contracts, independent of the private game and its saves."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import math
 import unittest
 
 from worlds.crosscountry import highway as road
 from worlds.crosscountry import timetable
+from worlds.crosscountry import seaway
+from worlds.crosscountry import coastworks
 
 
 class Highway(unittest.TestCase):
@@ -21,7 +24,6 @@ class Highway(unittest.TestCase):
         self.assertAlmostEqual(route.seconds(route.origin, route.speed),
                                (route.origin - route.end) / route.speed)
         for fps in (30, 60, 90):
-            import math
             v, y, frame = 0., route.origin, 0
             gain = 1 - math.exp(-route.response / fps)
             for stop in card['stations']:
@@ -40,10 +42,92 @@ class Highway(unittest.TestCase):
         spans = list(road.layout())
         first, last = spans[0].west, spans[-1].east
         stock = list(road.rolling_stock(first, last))
-        self.assertEqual(len(stock), 3 * (first - last) // road.BAY)
+        self.assertEqual(len(stock), 5 * (first - last) // road.BAY)
         for y in range(first - 1, last, -128):
             home = first - (first - y) // road.BAY * road.BAY - 2048
             self.assertLessEqual(abs(home // road.CELL - y // road.CELL), 1)
+
+    def test_air_and_water_run_to_their_landings(self):
+        spans = list(road.layout())
+        info = dict(west=spans[0].west - 2048, east=spans[-1].east + 2048,
+                    coast=spans[-1].east,
+                    sections=[dict(name=s.region.name, id=s.region.number, west=s.west) for s in spans])
+        road_service, plane, boat = timetable.services(info)
+        self.assertEqual(plane.stations, road_service.stations)
+        self.assertEqual(boat.origin, info['coast'] - seaway.PIER)
+        self.assertEqual(boat.end, info['coast'] - seaway.LENGTH + seaway.PIER)
+        for service in (plane, boat):
+            for fps in (30, 60, 90):
+                speed, frame, y = 0, 0, service.origin
+                gain = 1 - math.exp(-service.response / fps)
+                while y > service.end:
+                    speed += (service.speed - speed) * gain
+                    speed = min(speed, math.sqrt(2 * service.brake * (y - service.end)))
+                    y -= speed / fps
+                    frame += 1
+                    if frame > 1200 * fps:
+                        self.fail('No arrival')
+                self.assertAlmostEqual(service.seconds(service.origin), frame / fps, delta=.27)
+        with TemporaryDirectory() as d:
+            folder = Path(d)
+            road.controls(folder, info)
+            for script in (folder / road.SCRIPT).glob('*.txt'):
+                self.assertNotIn('@', script.read_text(encoding='cp1252'))
+            for name in ('Pilot', 'Drive'):
+                text = (folder / road.SCRIPT / (name + '.txt')).read_text().lower()
+                self.assertIn('player.setposex', text)
+                for cheat in ('tgm', 'player.moveto', 'player.additem', 'player.removeitem', 'setghost',
+                              'togglecollision', 'setglobalvalue', 'forceav', 'set gamehour'):
+                    self.assertNotIn(cheat, text)
+
+    def test_channel_depth_and_static_clearance(self):
+        coast = seaway.Atlantic(list(road.layout())[-1].east, road.WIDTH)
+        coast.verify()
+        things = road.route_shop.ids(road.SELF)
+        radius = {'Pier': 350, 'Light': 280, 'GreenCan': 52, 'RedNun': 52}
+        radius.update({key: make().radius * 70 * 1.202 for key, make in coastworks.RECIPES.items()})
+        for form, x, y, z, yaw, scale in coast.places(things):
+            name = next(key for key, value in things.items() if value == form)
+            if name == 'Gangway':
+                self.assertLess(x + 140 + seaway.BEAM, seaway.channel(seaway.PIER) - seaway.CHANNEL)
+                self.assertLessEqual(seaway.GANGWAY_END, seaway.PIER)
+                continue
+            dx = abs(x - seaway.channel(coast.north - y))
+            reach = radius.get(name, 129) * scale
+            self.assertGreater(dx - reach, seaway.CHANNEL + seaway.BEAM, name)
+
+    def test_landmarks_share_their_distant_silhouette_and_keep_the_channel_open(self):
+        coast = seaway.Atlantic(list(road.layout())[-1].east, road.WIDTH)
+        objects = road.route_shop.ids(road.SELF)
+        shapes = {objects[key]: make() for key, make in coastworks.RECIPES.items()}
+        places = list(coast.waterfront(objects))
+        self.assertEqual({p[0] for p in places}, set(shapes))
+        for base, x, y, z, yaw, scale in places:
+            self.assertEqual(z, seaway.SEA)
+            b = shapes[base]
+            self.assertTrue(any(p.solid for p in b.blocks + b.columns))
+            self.assertTrue(b.columns or any(p.distant for p in b.blocks))
+            # Independently evaluate the actual rotated footprints against
+            # the curve, including the extreme bow and rudder offsets.
+            angle = math.radians(yaw)
+            for part in b.blocks:
+                for i in (-.5, .5):
+                    for j in (-.5, .5):
+                        u = (part.x + i * part.width) * scale * 70
+                        v = (part.y + j * part.depth) * scale * 70
+                        px = x + u * math.cos(angle) + v * math.sin(angle)
+                        py = y + v * math.cos(angle) - u * math.sin(angle)
+                        self.assertGreater(abs(px - seaway.channel(coast.north - py)), seaway.CHANNEL + seaway.BEAM)
+
+    def test_horizon_has_all_four_children_at_each_split(self):
+        from worlds.crosscountry.highway_lod import tiles
+        coverage = set(tiles(337, 185))
+        for level, x, y in coverage:
+            if level > 4:
+                half = level // 2
+                for dx in (0, half):
+                    for dy in (0, half):
+                        self.assertIn((half, x + dx, y + dy), coverage)
 
     def test_one_owner_for_every_cell_and_shared_joint(self):
         spans = list(road.layout())

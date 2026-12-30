@@ -198,6 +198,11 @@ def heights(t,x,y):
     seed=t.r.seed
     peaks=.96+.3*np.sin(x/4350+y/6601+seed)+.32*np.sin(x/5917-y/3704)+.1*np.cos(x/1648+y/1907)
     beyond=(t.r.peak*peaks+575+np.clip(dist/46000,0,1)*t.r.peak*.38)
+    if hasattr(t, 'coast_north'):
+        weight = np.clip((t.coast_north - y) / 18000, 0, 1)
+        # Keep the ocean open to the east. Inland the mountains turn into low dunes.
+        shore = np.where(x > 0, -860., 190 * peaks - 70)
+        beyond = beyond * (1 - weight) + shore * weight
     return z+(beyond-z)*far,ix,iy
 
 def layer(t,level,x,y):

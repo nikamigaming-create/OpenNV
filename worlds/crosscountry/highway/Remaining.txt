@@ -1,0 +1,25 @@
+; The departure estimate assumes normal full power. In transit use the
+; player's present rate of progress, including the truck's higher gear.
+float fLeft
+float fSpeed
+float fTime
+float fWorld
+int iMin
+int iSec
+begin function {}
+    let fSpeed := player.AuxVarGetFlt "_FCHighwaySpeed"
+    if fSpeed < 5
+        return
+    endif
+    let fLeft := player.AuxVarGetFlt "_FCHighwayY"
+    if player.AuxVarGetFlt "_FCHighwayRoute" == 3
+        let fLeft -= (@KEYS@)
+    else
+        let fLeft -= (@EAST@)
+    endif
+    let fTime := fLeft / fSpeed
+    let fWorld := fTime * (GetGlobalValue TimeScale) / 3600
+    let iMin := Floor ((fTime + 0.5) / 60)
+    let iSec := Floor (fTime - iMin * 60 + 0.5)
+    MessageEx "%.2f km left   /   At this speed %.0fm %.0fs   /   %.1f game hours" (fLeft * 0.0000142875) iMin iSec fWorld
+end

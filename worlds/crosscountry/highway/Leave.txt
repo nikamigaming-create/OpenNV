@@ -3,6 +3,10 @@ int iReturn
 ref rStand
 ref rStow
 begin function {iReturn}
+    if player.AuxVarGetFlt "_FCHighway" == 3
+        let rStow := CompileScript "FCHighway/ClearPier.txt"
+        Call rStow 0
+    endif
     let rStow := CompileScript "FCHighway/Stow.txt"
     Call rStow
     if player.AuxVarGetFlt "_FCHighway" == 2

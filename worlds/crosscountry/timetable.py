@@ -20,29 +20,36 @@ class Service:
     origin: int
     end: int
     stations: tuple
+    brake: int = 0
 
     def __post_init__(self):
-        if self.speed <= 0 or self.response <= 0 or self.origin <= self.end:
+        if self.speed <= 0 or self.response <= 0 or self.brake < 0 or self.origin <= self.end:
             raise ValueError('Invalid cruising profile')
         points = [y for label, y in self.stations]
         if (not points or points[0] != self.origin or points[-1] != self.end
                 or any(b >= a for a, b in zip(points, points[1:]))):
             raise ValueError('Unknown, duplicate or out-of-order stops')
 
-    def seconds(self, y, velocity=0):
+    def seconds(self, y, velocity=0, *, terminal=True):
         """Continuous solution of dv/dt = response * (cruise - v)."""
         if not self.end <= y <= self.origin or not 0 <= velocity <= self.speed:
             raise ValueError('Position or speed outside the service')
         distance = y - self.end
         delay = (1 - velocity / self.speed) / self.response
-        lo, hi = distance / self.speed, distance / self.speed + delay
+        decel = self.brake if terminal else 0
+        if decel and velocity * velocity > 2 * decel * distance:
+            return math.sqrt(2 * distance / decel)
+        lo, hi = 0, distance / self.speed + delay
         for _ in range(44):
             mid = (lo + hi) / 2
-            if mid - delay * (1 - math.exp(-self.response * mid)) < distance / self.speed:
+            exp = math.exp(-self.response * mid)
+            speed = self.speed + (velocity - self.speed) * exp
+            stopping = speed * speed / (2 * decel) if decel else 0
+            if self.speed * (mid - delay * (1 - exp)) + stopping < distance:
                 lo = mid
             else:
                 hi = mid
-        return (lo + hi) / 2
+        return (lo + hi) / 2 + (speed / decel if decel else 0)
 
     def card(self):
         result = asdict(self)
@@ -50,7 +57,7 @@ class Service:
         for name, y in self.stations:
             passed = self.origin - y
             result['stations'].append(dict(name=name, y=y, metres=round(passed * METRES, 2),
-                                           seconds=round(self.seconds(self.end + passed), 2)))
+                                           seconds=round(self.seconds(self.end + passed, terminal=y == self.end), 2)))
         return result
 
 
@@ -58,6 +65,11 @@ def services(info):
     stations = [(s['name'], min(info['west'], s['west'])) for s in info['sections']]
     stations.append(('Capital terminal', info['east']))
     yield Service(1, 'LAND', 'Fleet 77', 1850, .42, info['west'], info['east'], tuple(stations))
+    yield Service(2, 'AIR', 'Kestrel', 6200, .265, info['west'], info['east'], tuple(stations), 1360)
+    if 'coast' in info:
+        from .seaway import stations as charts
+        points = charts(info['coast'])
+        yield Service(3, 'SEA', 'Atlantic skiff', 1230, .7, points[0][1], points[-1][1], points, 320)
 
 
 def display(seconds):

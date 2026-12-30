@@ -312,10 +312,15 @@ class Drawing:
                 self.box(0,0,w*.93,h*.91,z*.92,z,IRON)
                 for i in (-1,1):self.box(0,i*h*.87,w*.57,14,z*.33,z*.66,GLASS)
     def sketch(self,base,x,y,z,yaw,scale):
-        k,dz,w,h,height=catalog()[base]
         a=math.radians(yaw)
-        self.x,self.y,self.z=x,y,z-dz*scale
+        self.x,self.y,self.z=x,y,z
         self.c,self.s,self.scale=math.cos(a)*scale,math.sin(a)*scale,scale
+        structure = getattr(self.terrain, 'structures', {}).get(base)
+        if structure is not None:
+            structure.far(self)
+            return
+        k,dz,w,h,height=catalog()[base]
+        self.z-=dz*scale
         if k=='tree':
             root=min(-50,(self.terrain.footing(x,y)-self.z-25)/scale)
             self.round(0,0,15,15,root,height*.94,BARK,.31,(w*.11,0),count=4,cap=False)

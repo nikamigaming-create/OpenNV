@@ -1,0 +1,52 @@
+; Ask the same map as the stop. The map owns the first run, repeat roads,
+; the truck checks and the destination's story. Never create a licence here.
+; Zero asks which connection is available. A number asks for that plate.
+int iTake
+int iWhere
+int iRoute
+ref rCard
+ref rMap
+ref rBase
+ref rLeave
+begin function {iTake}
+    SetFunctionValue 0
+    if player.AuxVarGetFlt "_FCHighway" != 2 || player.AuxVarGetFlt "_FCHighwaySpeed" >= 5
+        return
+    endif
+    if player.GetDead || player.IsInCombat || player.AuxVarGetFlt "_FCTripPhase" || player.AuxVarGetFlt "*FCRide"
+        return
+    endif
+    let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+    if player.AuxVarGetFlt "_FCLIssued" == 0 || player.AuxVarGetFlt "_FCLTray" || player.GetItemCount rCard != 1
+        return
+    endif
+    let iRoute := player.AuxVarGetFlt "_FCHighwayRoute"
+    if player.AuxVarGetFlt "_FCHighwayArrived"
+        if iRoute == 3 && GetModIndex "HighWater.esp" < 255
+            let iWhere := 7
+        elseif iRoute < 3 && GetModIndex "TaleOfTwoWastelands.esm" < 255
+            let iWhere := 2
+        endif
+    elseif iRoute == 1 && player.AuxVarGetFlt "_FCHighwayRegion" == 6 && GetModIndex "FCTactics.esp" < 255
+        let iWhere := 5
+    endif
+    if iWhere == 0 || (iTake && iTake != iWhere)
+        return
+    endif
+    let rBase := BuildRef (GetModIndex "OpenNV.esp") (2463 + iWhere)
+    let rMap := CompileScript "FCVault/TripMap.txt"
+    let rLeave := CompileScript "FCHighway/Leave.txt"
+    if eval !(IsFormValid rBase) || !(IsFormValid rMap) || !(IsFormValid rLeave)
+        return
+    endif
+    if iTake
+        Call rMap rBase
+        ; A refused job may open a message. Keep the current vehicle,
+        ; berth and trip clocks until the map really accepts the job.
+        if player.AuxVarGetFlt "_FCTripPhase" != 2 && player.AuxVarGetFlt "*FCRide" != (10 + iWhere)
+            return
+        endif
+        Call rLeave 0
+    endif
+    SetFunctionValue iWhere
+end

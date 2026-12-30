@@ -2,9 +2,11 @@
 ref rStop
 ref rStart
 ref rKey
+ref rBegin
 float fX
 float fY
-begin function {}
+int iRoute
+begin function {iRoute}
     SetFunctionValue 0
     if MenuMode || player.IsInCombat || player.GetDead || player.AuxVarGetFlt "_FCHighway"
         return
@@ -21,33 +23,31 @@ begin function {}
     if abs (fX - 1950) > 340 || fY > (0 - 3300) || fY < (0 - 5300)
         return
     endif
-    let rKey := GetFormFromMod "OpenNV.esp" "001902"
-    if player.GetItemCount rKey < 1 || player.AuxVarGetFlt "_FCLiveTruckLost" || player.AuxVarGetFlt "_FCTruckState"
-        MessageEx "Fleet 77 needs its key and a working engine."
+    if iRoute < 1 || iRoute > 3
         return
     endif
-    let rStart := GetFormFromMod "FCHighway.esp" "000805"
+    if iRoute == 1
+        let rKey := GetFormFromMod "OpenNV.esp" "001902"
+        if player.GetItemCount rKey < 1 || player.AuxVarGetFlt "_FCLiveTruckLost" || player.AuxVarGetFlt "_FCTruckState"
+            MessageEx "Fleet 77 needs its key and a working engine."
+            return
+        endif
+    endif
+    if iRoute == 3
+        let rStart := GetFormFromMod "FCHighway.esp" "000807"
+        let fY := (@PORT@)
+    else
+        let rStart := GetFormFromMod "FCHighway.esp" "000805"
+        let fY := (@WEST@)
+    endif
     if eval !(IsReference rStart)
         return
     endif
-    player.AuxVarSetFlt "_FCHighwayY" (@WEST@)
-    player.AuxVarSetFlt "_FCHighwaySide" 150
-    player.AuxVarSetFlt "_FCHighwayHeading" 180
-    player.AuxVarSetFlt "_FCHighwaySpeed" 0
-    player.AuxVarSetFlt "_FCHighwayWheel" 0
-    player.AuxVarSetFlt "_FCHighwayRegion" 0
-    player.AuxVarSetFlt "_FCHighwayRoute" 1
-    player.AuxVarErase "_FCHighwayStarted"
-    player.AuxVarErase "_FCHighwayArrived"
-    player.AuxVarErase "_FCHighwaySplits"
-    player.AuxVarErase "_FCHighwayHours"
-    player.AuxVarSetFlt "_FCHighwaySeconds" 0
-    player.AuxVarSetFlt "_FCHighwayClock" 0
-    player.AuxVarSetFlt "_FCHighway" 1
-    player.AuxVarSetFlt "*FCHighwayUse" 1
-    player.AuxVarErase "*FCHighwayWait"
-    player.AuxVarErase "*FCHighwayMissing"
-    player.AuxVarSetFlt "*FCHighwayMissing" 0
+    let rBegin := CompileScript "FCHighway/Start.txt"
+    if eval !(IsFormValid rBegin)
+        return
+    endif
+    Call rBegin iRoute fY (150 * (iRoute == 1))
     player.MoveTo rStart
     SetFunctionValue 1
 end

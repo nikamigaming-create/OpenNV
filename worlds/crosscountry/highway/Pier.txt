@@ -1,0 +1,46 @@
+; No movement commands while the player is on foot. Boarding needs the
+; actual skiff, the end of the gangway and a new press of Use.
+int iPressed
+int iPieces
+float fX
+float fY
+float fZ
+float fOffset
+ref rAnchor
+ref rCall
+ref rSkiff
+begin function {iPressed}
+    if player.AuxVarGetFlt "_FCHighwayRoute" == 1 && player.AuxVarGetFlt "*FCHighwayParked" == 0
+        let rAnchor := GetFormFromMod "FCHighway.esp" "000806"
+        let rCall := CompileScript "FCVault/TruckBody.txt"
+        let iPieces := Call rCall rAnchor 0 180
+        if iPieces >= 6
+            player.AuxVarSetFlt "*FCHighwayParked" iPieces
+        endif
+    endif
+    let fX := (player.GetPos X) - @GATE@
+    let fY := (player.GetPos Y) - (@PORT@)
+    let fZ := (player.GetPos Z) - (@SEA@) - 33
+    let fOffset := (player.GetPos Y) - (@EAST@)
+    if fX > 140 || fX < -140 || fY > 190 || fY < -190 || fZ > 24 || fZ < -24
+        if iPressed && fOffset < 920 && fOffset > -920
+            let rCall := CompileScript "FCHighway/Leave.txt"
+            Call rCall 1
+        endif
+        return
+    endif
+    let rSkiff := BuildRef (GetModIndex "FCHighway.esp") @BERTH@
+    if eval !(IsReference rSkiff) || !(rSkiff.HasLoaded3D) || (player.GetDistance rSkiff) > 400
+        return
+    endif
+    if player.AuxVarGetFlt "*FCHighwayBerth" == 0
+        player.AuxVarSetFlt "*FCHighwayBerth" 1
+        MessageEx "Atlantic skiff   /   Use to board for the Keys."
+    endif
+    if iPressed && player.IsInCombat == 0
+        let rCall := CompileScript "FCHighway/ClearPier.txt"
+        Call rCall 1
+        let rCall := CompileScript "FCHighway/Start.txt"
+        Call rCall 3 (@PORT@) @CHANNEL@
+    endif
+end

@@ -1,0 +1,18 @@
+int iButton
+int iLink
+begin function {iButton}
+    let iLink := player.AuxVarGetFlt "*FCHighwayLink"
+    player.AuxVarErase "*FCHighwayLink"
+    if player.AuxVarGetFlt "_FCHighway" != 2 || player.AuxVarGetFlt "_FCHighwaySpeed" >= 5
+        return
+    endif
+    if iLink == 2 && iButton == 3
+        player.AuxVarSetFlt "*FCHighwayLanding" 12
+    elseif (iLink == 5 || iLink == 7) && iButton == 0
+        player.AuxVarSetFlt "*FCHighwayLanding" (10 + iLink)
+    elseif iButton == 0 && player.AuxVarGetFlt "_FCHighwayArrived" && player.AuxVarGetFlt "_FCHighwayRoute" < 3
+        player.AuxVarSetFlt "*FCHighwayLanding" 2
+    elseif iButton == 1
+        player.AuxVarSetFlt "*FCHighwayLanding" 1
+    endif
+end
