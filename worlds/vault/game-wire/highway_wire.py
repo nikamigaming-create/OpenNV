@@ -16,7 +16,7 @@ import wire
 from stream_wire import intervals, summary, timing
 
 LOCAL = Path(__file__).resolve().parents[1]
-ROAD = LOCAL / 'asterisk-build/highway'
+ROAD = LOCAL / 'asterisk-build' / ('highway-parts' if os.environ.get('FC_PARTS_STAGE') == '1' else 'highway')
 PLUGINS = ('FCHighway.esp',)
 EXTRA_MODS = desk.EXTRA_MODS
 WIRE_MOD = Path(__file__).resolve().parent / 'obj/timing'
@@ -30,6 +30,7 @@ MOVIES = {'cabs': ((4, 'jackrabbit'), (6, 'night-mail'), (5, 'pioneer'), (1, 'fl
           'chase': ((4, 'jackrabbit-chase'), (6, 'night-mail-chase'),
                     (5, 'pioneer-chase'), (1, 'fleet-77-chase')),
           'truckview': ((1, 'fleet-77-chase'),),
+          'pickup': ((4, 'salvage-pickup'),),
           'showboat': ((3, 'skiff-chase'),),
           'flyover': ((2, 'kestrel-chase'),),
           'journey': ((2, 'capital-to-keys'),), 'airwalk': ((2, 'air-to-sea'),)}
@@ -188,7 +189,7 @@ def run(profile):
     mode, all_way = {'drive': (1, False), 'whole': (1, True), 'air': (2, True), 'link': (2, True),
                      'cabs': (4, False), 'chase': (4, False), 'outside': (4, False), 'truckview': (1, False),
                      'journey': (2, True), 'airwalk': (2, True),
-                     'showboat': (3, False), 'flyover': (2, True),
+                     'showboat': (3, False), 'flyover': (2, True), 'pickup': (4, False),
                      'vault13': (4, False), 'arroyo': (5, False), 'midwest': (6, False),
                      'reload': (1, False), 'reloadtrain': (6, False), 'reloadboat': (3, False),
                      'roadlink': (1, True), 'airlink': (2, True),
@@ -341,7 +342,7 @@ def inspect_views(service, before):
 def drive_by_hand(service, before):
     """Accelerate, coast, put the wheel over, brake and exit via the actual controls."""
     await_vehicle(service)
-    exterior = SCENARIO in ('chase', 'truckview')
+    exterior = SCENARIO in ('chase', 'truckview', 'pickup')
     if exterior:
         change_view(1)
     cells = set()

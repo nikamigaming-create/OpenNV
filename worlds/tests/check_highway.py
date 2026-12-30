@@ -13,11 +13,39 @@ import numpy as np
 from worlds import plugin_records as plugin
 from worlds.crosscountry import highway as road
 from worlds.crosscountry import timetable
+from worlds.crosscountry import pickup, salvage
+from worlds.cinematic.crossing_assets import BSA, norm
 
 
 def require(ok, message):
     if not ok:
         raise ValueError(message)
+
+
+def check_pickup(raw, data, fields):
+    """Check the actual installed textures, serialized model and wheel positions."""
+    stock = salvage.Parts(data)
+    assembly = pickup.pickup(stock)
+    name = road.roadfleet.CAR.model
+    require(raw == assembly.encode('FCHR' + name), 'Unexpected pickup geometry, materials or rig')
+    shape = assembly.vertices()
+    expected = (*np.floor(shape.min(0)).astype(int), *np.ceil(shape.max(0)).astype(int))
+    require(struct.unpack('<6h', fields[b'OBND']) == expected, 'Pickup bounds do not enclose the parts')
+    require(set(assembly.joints) == {'FrontL', 'FrontR', 'RearL', 'RearR', 'Speed', 'Range', 'Steering'},
+            'Missing script-controlled pickup joints')
+    for key in ('FrontL', 'FrontR', 'RearL', 'RearR'):
+        origin, parts = assembly.joints[key]
+        require(len(parts) == 2 and abs(origin[2] + parts[0].v[:, 2].min()) < .01, f'Bad tire contact {key}')
+    wanted = {norm(p[k]) for p in assembly.receipt for k in ('diffuse', 'normal')}
+    require(wanted, 'No material sources on pickup')
+    for archive in ('Fallout - Textures.bsa', 'Fallout - Textures2.bsa'):
+        reader = BSA(data / archive)
+        for texture in wanted.intersection(reader.index):
+            dds = reader.read(texture)
+            require(dds[:4] == b'DDS ' and len(dds) > 128, f'Invalid source texture {texture}')
+            wanted.remove(texture)
+    require(not wanted, f'Missing pickup texture files {sorted(wanted)}')
+    print(f'Pickup uses {len(assembly.receipt)} parts and {len(assembly.joints)} moving nodes.')
 
 
 def surface(raw):
@@ -87,11 +115,14 @@ def check(folder, data):
                 if fid in landmarks or own[fid] in industry or own[fid] in ('Gangway', 'Pier', 'RailSpan'):
                     require(b'bhkMoppBvTreeShape' in raw_model and b'bhkCollisionObject' in raw_model,
                             f'Missing physical collision {path}')
-                textures = re.findall(rb'textures\\FCHighway\\[\w\\]+\.dds', raw_model, flags=re.I)
-                require(textures, f'Untextured model {path}')
-                for texture in set(textures):
-                    with (folder / texture.decode('ascii')).open('rb') as tex:
-                        require(tex.read(4) == b'DDS ', f'Bad texture {texture}')
+                if own[fid] == road.roadfleet.CAR.model:
+                    check_pickup(raw_model, data, fields)
+                else:
+                    textures = re.findall(rb'textures\\FCHighway\\[\w\\]+\.dds', raw_model, flags=re.I)
+                    require(textures, f'Untextured model {path}')
+                    for texture in set(textures):
+                        with (folder / texture.decode('ascii')).open('rb') as tex:
+                            require(tex.read(4) == b'DDS ', f'Bad texture {texture}')
                 meshes.add(fid)
             elif tag == b'REFR':
                 base = int.from_bytes(fields[b'NAME'], 'little')

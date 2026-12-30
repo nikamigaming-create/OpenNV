@@ -1,8 +1,8 @@
 """First-party vehicles, aids to navigation and enamel route signs.
 
-The kit uses metres and local +Y forward. Only the generated plug-in and
-its own meshes and textures are needed to play. No asset exports from a
-game installation or an installed High Water mod are used.
+The kit uses metres and local +Y forward. The rebuilt pickup reads the
+owner's original meshes and references their installed material paths.
+Private output stays on this machine.
 """
 from dataclasses import replace
 from functools import lru_cache
@@ -18,7 +18,7 @@ import numpy as np
 from . import coastworks, industry, rail, roadfleet, seaway, tidewoods, wash
 from .atlas import REGIONS
 from .courier_plane import courier
-from .records import P, group, rec, sub
+from .records import GAME, P, group, rec, sub
 
 FOLDER = 'FCHighway'
 WATER = 0x850
@@ -167,7 +167,7 @@ def paint_stock(kit, folder, materials):
 
 
 def build(folder, own):
-    from . import signs
+    from . import pickup, salvage, signs
     kit = workshop()
     tex = folder / 'textures' / FOLDER
     meshes = folder / 'meshes' / FOLDER
@@ -181,6 +181,14 @@ def build(folder, own):
         signs.dds(image, name, tex)
         signs.nif(name, directory=meshes, folder=FOLDER)
         models += model(numbers[name], name, (-129, -7, -50, 129, 9, 233))
+    # Keep the route, script joints, base ID and controls. Derive the record
+    # bounds from the same attached parts that go into the private NIF.
+    car = roadfleet.CAR.model
+    scout = pickup.pickup(salvage.Parts(GAME))
+    vertices = scout.vertices()
+    bounds = (*np.floor(vertices.min(0)).astype(int), *np.ceil(vertices.max(0)).astype(int))
+    (meshes / f'{car}.nif').write_bytes(scout.encode('FCHR' + car))
+    models += model(numbers[car], car, bounds)
     materials = {}
     for name, (body, nodes) in {
         'Kestrel': courier(kit.Build, kit.turn),
@@ -193,7 +201,7 @@ def build(folder, own):
         **{name: (make().build(kit), {}) for name, make in coastworks.RECIPES.items()},
         **{name: (make().build(kit), {}) for name, make in industry.RECIPES.items()},
         **{name: (tree.build(kit), {}) for name, tree in tidewoods.TREES.items()},
-        **{v.model: roadfleet.build(kit, v) for v in roadfleet.FLEET},
+        roadfleet.BUS.model: roadfleet.coach(kit),
         rail.MODEL: rail.locomotive(kit),
         'RailSpan': (rail.trestle(kit), {}),
     }.items():

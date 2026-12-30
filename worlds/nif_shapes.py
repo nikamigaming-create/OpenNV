@@ -21,10 +21,15 @@ def read(path, bones=None):
     bones holds the player skeleton the game poses characters on, so heads,
     hands and head-mounted parts sit where they do in play.
     """
+    with open(path, 'rb') as f:
+        return read_stream(f, bones)
+
+
+def read_stream(stream, bones=None):
+    """Read an open file or archive member without an extracted copy."""
     from pyffi.formats.nif import NifFormat as N
     data = N.Data()
-    with open(path, 'rb') as f:
-        data.read(f)
+    data.read(stream)
     world, shapes = {}, []
 
     def walk(o, parent, hidden):
