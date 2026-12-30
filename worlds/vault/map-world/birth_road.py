@@ -18,7 +18,7 @@ from hazards import Coachwork
 from last_hill import AWAY, NIGHT, solid
 from license_card import dds
 from waybill import mark
-from wastes.classic import nif
+from worlds.classic import nif
 from wastes.crosscountry.records import group, rec, ref, sub
 
 P = struct.pack

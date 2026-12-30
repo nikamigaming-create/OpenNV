@@ -10,7 +10,7 @@ import numpy as np
 import build as b
 import folk, places, shapes, walk
 import funhouse
-from wastes.classic import nif
+from worlds.classic import nif
 from wastes.crosscountry.records import group, rec, sub
 
 P, OWN = struct.pack, 1 << 24

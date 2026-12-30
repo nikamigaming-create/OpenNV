@@ -6,8 +6,9 @@ Our own small vault holds the map of America in a sunken table. All of it is dra
 import struct, sys
 from pathlib import Path
 import numpy as np
-sys.path.insert(0, 'D:/code/ttwvr-seated-controls')
-from wastes.classic import nif
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / 'worlds/classic/nif.py').is_file())
+sys.path[:0] = [str(ROOT), str(ROOT.parent / 'ttwvr-seated-controls')]
+from worlds.classic import nif
 from wastes.crosscountry.records import group, rec, ref, sub
 
 P = struct.pack

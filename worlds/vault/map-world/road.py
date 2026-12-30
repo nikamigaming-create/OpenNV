@@ -7,7 +7,7 @@ import struct
 from math import radians
 import numpy as np
 import build as b
-from wastes.classic import nif
+from worlds.classic import nif
 from wastes.crosscountry.records import group, rec, sub
 from stand import b as parts
 

@@ -15,7 +15,7 @@ import numpy as np
 
 import build as b
 from stage.stand import b as parts
-from wastes.classic import nif
+from worlds.classic import nif
 from wastes.crosscountry.records import rec, ref, sub
 
 

@@ -3,7 +3,7 @@ import ast, math, struct
 from pathlib import Path
 import numpy as np
 import build as b
-from wastes.classic import nif
+from worlds.classic import nif
 from wastes.crosscountry.records import rec, sub
 
 M, EYE = 70., (-3.05, 1.80)                         # units to a metre; where the stand's eyes are: south of the middle, and how high

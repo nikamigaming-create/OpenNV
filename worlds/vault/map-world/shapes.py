@@ -2,10 +2,11 @@
 import struct, sys, zlib
 from pathlib import Path
 import numpy as np
-sys.path.insert(0, 'D:/code/OpenNV/local/vault-model')
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'vault-model'))
 from build import nif
 
-DATA = Path('D:/SteamLibrary/steamapps/common/Fallout New Vegas/Data')
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / 'worlds/classic/nif.py').is_file())
+DATA = ROOT / 'local/cast-runtime/local/flat-capture/game/Data'
 
 def worn(numbers):
     """The model file of each numbered thing."""

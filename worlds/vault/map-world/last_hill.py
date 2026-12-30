@@ -14,7 +14,7 @@ import numpy as np
 import build as b
 import road_cast
 from hazards import Coachwork, KNOT  # noqa: F401  the coachwork's finishes belong to the road's textures
-from wastes.classic import nif
+from worlds.classic import nif
 from wastes.crosscountry.records import group, rec, ref, sub
 
 P = struct.pack

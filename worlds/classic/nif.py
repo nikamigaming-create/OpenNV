@@ -59,7 +59,8 @@ def tangents(m):
 def shape_data(m):
     lo,hi=m.v.min(0),m.v.max(0);mid=(lo+hi)/2;t,b=tangents(m)
     raw=P('<iHBBB',0,len(m.v),0,0,1)+m.v.astype('<f4').tobytes()+P('<HB',0x1001,1)+m.n.astype('<f4').tobytes()
-    raw+=t.tobytes()+b.tobytes()+P('<4f',*mid,float(np.linalg.norm(m.v-mid,axis=1).max()))
+    # The game keeps the way down the picture first, then the way across it.
+    raw+=b.tobytes()+t.tobytes()+P('<4f',*mid,float(np.linalg.norm(m.v-mid,axis=1).max()))
     raw+=P('<B',m.c is not None)+(m.c.astype('<f4').tobytes() if m.c is not None else b'')+m.uv.astype('<f4').tobytes()
     return raw+P('<HiHIB',0,-1,len(m.t),len(m.t)*3,1)+m.t.astype('<u2').tobytes()+P('<H',0)
 

@@ -13,7 +13,7 @@ import struct
 import numpy as np
 
 import build as b
-from wastes.classic import nif
+from worlds.classic import nif
 from wastes.crosscountry.records import rec, ref, sub
 
 P = struct.pack

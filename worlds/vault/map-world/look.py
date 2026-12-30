@@ -2,8 +2,9 @@
 import io, sys, numpy as np
 from pathlib import Path
 from PIL import Image
-sys.path.insert(0, 'D:/code/ttwvr-seated-controls')
-from wastes.classic import nif
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / 'worlds/classic/nif.py').is_file())
+sys.path.insert(0, str(ROOT))
+from worlds.classic import nif
 import build as B
 W, H = 1280, 720
 eye, to = np.array(sys.argv[3:6], float), np.array(sys.argv[6:9], float); fov = float(sys.argv[9]) if len(sys.argv) > 9 else 75

@@ -2,8 +2,9 @@
 import struct, sys
 from pathlib import Path
 import numpy as np
-sys.path.insert(0, 'D:/code/ttwvr-seated-controls')
-from wastes.classic import nif
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / 'worlds/classic/nif.py').is_file())
+sys.path.insert(0, str(ROOT))
+from worlds.classic import nif
 
 P = struct.pack
 HERE = Path(__file__).resolve().parent

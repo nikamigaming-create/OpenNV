@@ -3,8 +3,9 @@ People are little figures (side 1 blue, side 2 red), clouds are discs; trucks of
 import sys, numpy as np, cv2
 from functools import lru_cache
 from pathlib import Path
-sys.path.insert(0, 'D:/code/ttwvr-seated-controls')
-from wastes.classic import nif
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / 'worlds/classic/nif.py').is_file())
+sys.path.insert(0, str(ROOT))
+from worlds.classic import nif
 HERE = Path(__file__).resolve().parent; MODELS = HERE.parents[1] / 'vault-model/mod/meshes/OpenNV'; W, H = 480, 270
 
 def shapes(name):
