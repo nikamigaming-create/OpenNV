@@ -1,0 +1,120 @@
+; 0 warming up, 1 pursuing, 2 escaped, -1 unavailable.
+; Enable a single parked interceptor. Drivables owns the driver, target,
+; traffic decisions, weapons, damage and every moving transform.
+float fRoad
+int iOn
+int iState
+int iReady
+int iStarted
+int iClaim
+float fWait
+float fRetry
+float fDelta
+ref rRival
+ref rPickup
+ref rBase
+ref rDriver
+ref rCurrent
+ref rTarget
+ref rCall
+begin function {fRoad, iOn}
+    SetFunctionValue 0
+    let rPickup := player.AuxVarGetRef "_FCRoadPickup"
+    let rRival := GetFormFromMod "FCRoadCars.esp" "000841"
+    let rBase := GetFormFromMod "FCRoadCars.esp" "000820"
+    if eval !(IsReference rPickup) || !(IsReference rRival) || (rRival.GetBaseObject != rBase)
+        SetFunctionValue -1
+        return
+    endif
+    if player.AuxVarGetFlt "_FCRoadAmbush" == 0
+        let rCall := CompileScript "FCRoadCars/Inspect.txt"
+        if eval IsFormValid rCall
+            let iReady := Call rCall rBase
+        endif
+        if iReady != 1 || rRival.GetDisabled == 0
+            SetFunctionValue -1
+            return
+        endif
+        player.AuxVarSetRef "_FCRoadRival" rRival
+        player.AuxVarSetFlt "_FCRoadAmbush" 1
+        player.AuxVarSetFlt "_FCRoadBayY" (rRival.GetPos Y)
+        rRival.Enable 0
+        return
+    endif
+    let iStarted := player.AuxVarGetFlt "_FCRoadPursued"
+    let rDriver := player.AuxVarGetRef "_FCRoadDriver"
+    if iStarted
+        ; The player actually has to get through. Losing the AI during
+        ; loading is not an escape. A destroyed interceptor cannot pursue.
+        if eval (IsReference rDriver) && (rDriver.GetDead)
+            let iClaim := 1
+        elseif eval (rRival.HasLoaded3D) && (rRival.DrvGetVehicleCondition == 0)
+            let iClaim := 1
+        elseif iOn == 7 && fRoad >= 18500 && rPickup.GetDistance rRival >= 5800
+            let iClaim := 1
+        elseif iOn == 7 && fRoad >= 38500
+            let iClaim := 1
+        endif
+        if iClaim
+            let rCall := CompileScript "FCRoadCars/StandDown.txt"
+            Call rCall
+            SetFunctionValue 2
+            return
+        endif
+    elseif iOn != 7 || fRoad < 4420
+        return
+    endif
+    if eval (DrvGetPlayerVehicle) == rRival
+        SetFunctionValue -1
+        return
+    endif
+    if rRival.HasLoaded3D
+        let iState := DrvGetRideState rRival
+        let rCurrent := DrvGetRideDriver rRival
+        if player.AuxVarGetFlt "_FCRoadCalled" == 0
+            if eval (IsReference rCurrent) || (iState != 0)
+                SetFunctionValue -1
+                return
+            endif
+            let rBase := GetFormFromMod "New Vegas Drivables.esm" "47B42D"
+            if eval !(IsFormValid rBase)
+                SetFunctionValue -1
+                return
+            endif
+            let rDriver := rRival.DrvAddDriver rBase
+            if eval !(IsReference rDriver)
+                SetFunctionValue -1
+                return
+            endif
+            player.AuxVarSetFlt "_FCRoadCalled" 1
+            player.AuxVarSetRef "_FCRoadDriver" rDriver
+            MessageEx "Needleback at the gate! Lose them before the tire stop."
+        endif
+        if eval (IsReference rDriver) && ((IsReference rCurrent) == 0 || (rCurrent == rDriver))
+            let rTarget := DrvGetRideTarget rRival
+            if eval (iState == 5) && (rTarget == rPickup) && (rCurrent == rDriver)
+                let fDelta := abs ((rRival.GetPos Y) - (player.AuxVarGetFlt "_FCRoadBayY"))
+                if iStarted || (fDelta > 35 && rRival.DrvGetVehicleSpeed > 0.6)
+                    player.AuxVarErase "*FCRoadWait"
+                    player.AuxVarSetFlt "_FCRoadPursued" 1
+                    SetFunctionValue 1
+                    return
+                endif
+            else
+                ; Also rebind after a reload if the same driver still exists.
+                let fRetry := (player.AuxVarGetFlt "*FCRoadRetry") - GetSecondsPassed
+                if fRetry <= 0
+                    let iReady := DrvStartChase rRival rDriver rPickup
+                    let fRetry := 0.6
+                endif
+                player.AuxVarSetFlt "*FCRoadRetry" fRetry
+            endif
+        endif
+    endif
+    let fWait := (player.AuxVarGetFlt "*FCRoadWait") + GetSecondsPassed
+    player.AuxVarSetFlt "*FCRoadWait" fWait
+    if fWait > 6
+        MessageEx "Lost the Viper driver. Check the road-car pack."
+        SetFunctionValue -1
+    endif
+end

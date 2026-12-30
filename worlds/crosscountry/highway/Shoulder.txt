@@ -44,7 +44,7 @@ begin function {iPressed}
         player.AuxVarSetFlt "*FCHighwayNear" iNear
         if iNear == 1 && (player.AuxVarGetFlt "*FCHighwayUse") == 0
             MessageEx "Jackrabbit   /   Use to change the wheels or drive."
-        elseif iNear == 2
+        elseif iNear == 2 && player.AuxVarGetFlt "_FCRoadJob" != 5
             MessageEx "Tire stack   /   Use to pull a set of trail wheels."
         endif
     endif

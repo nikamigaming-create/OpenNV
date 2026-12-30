@@ -1,8 +1,14 @@
 ; One release path for death, a different world or the driver taking the exit.
 int iReturn
+int iJob
 ref rStand
 ref rStow
 begin function {iReturn}
+    let iJob := player.AuxVarGetFlt "_FCRoadJob"
+    if iJob >= 1 && iJob <= 5
+        let rStow := CompileScript "FCHighway/Consignment.txt"
+        Call rStow 0
+    endif
     if player.AuxVarGetFlt "_FCHighway" < 5
         let rStow := CompileScript "FCHighway/Outside.txt"
         Call rStow 1

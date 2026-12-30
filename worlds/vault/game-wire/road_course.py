@@ -25,9 +25,10 @@ class Course:
     offset: float
     south: float
     bridge: float | None = None
+    delivery: bool = False
 
     @classmethod
-    def survey(cls, *, over_water=False):
+    def survey(cls, *, over_water=False, stop=None):
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
         try:
             import numpy as np
@@ -42,6 +43,11 @@ class Course:
         # The span starts on the low straight before its climb.
         north = first.north + 2048 if bridge is None else bridge + 9728
         south = last.south - 2048
+        if stop is not None:
+            if bridge is not None or not span.east + 4096 < stop < last.south + span.middle - 2048:
+                raise ValueError('Expected a stop beyond both bends')
+            north = span.west - span.middle
+            south = stop - span.middle + 180
         y = np.arange(north, south - 4096 - 1, -16)
         x = np.full_like(y, np.nan, dtype=float)
         for p in parts:
@@ -63,7 +69,7 @@ class Course:
                     np.ptp(x) < atlas.STEP or first.north != bridge - 2560):
                 raise RuntimeError('Expected level approach, complete climb, deck and two turns')
         return cls(north + span.middle, tuple(x.tolist()), height, south + span.middle,
-                   None if bridge is None else bridge + span.middle)
+                   None if bridge is None else bridge + span.middle, stop is not None)
 
     @property
     def stage(self):
@@ -90,6 +96,16 @@ def steer(course, x, y, heading, speed, yaw_rate):
     if abs(error) > 2.5 and speed > 3:
         return 3 if error > 0 else 2
     target_speed = 7.4
+    if course.delivery:
+        # Leave room to brake for a bend or service stop. Do not read
+        # ahead past the last surveyed point.
+        target_speed = min(19., math.sqrt(3.5**2 + 2. * 3.1 * max(0., y - course.south) / 70.))
+        for distance in range(320, 4801, 160):
+            if y - distance < course.south:
+                break
+            if abs(course.road(y - distance) - course.road(y)) > 28:
+                target_speed = min(target_speed, math.sqrt(7.4**2 + 2. * 3.1 * max(0, distance - 840) / 70.))
+                break
     if course.bridge is not None:
         # Brake progressively before turning off the far side. Speeds
         # from Drivables are metres/second, survey positions are game units.
@@ -131,7 +147,8 @@ end
 
 
 class Observer:
-    def __init__(self):
+    def __init__(self, *, phase=0):
+        self.phase = phase
         self.at = 0
         self.ticks = 0
         self.path = private_keys.private_game() / REPORT
@@ -164,7 +181,7 @@ class Observer:
             sample = list(map(float, line.split()))
             self.ticks += 1
             if (len(sample) != 9 or sample[0] != self.ticks or not all(map(math.isfinite, sample))
-                    or sample[6:] != [0., 0., 1.]):
+                    or sample[6:] != [0., self.phase, 1.]):
                 raise RuntimeError(f'Invalid sample, driver or view at {self.ticks} {sample}')
             answer.append(sample[1:6])
         return answer
@@ -180,7 +197,7 @@ class Observer:
 
 
 def drive(course, on_vehicle, controls, mounted):
-    sampler = Observer()
+    sampler = Observer(phase=7 if course.delivery else 0)
     sampler.begin()
     start = last = time.monotonic()
     previous = None
@@ -194,7 +211,7 @@ def drive(course, on_vehicle, controls, mounted):
     try:
         while True:
             now = time.monotonic()
-            if now - start > 55 or now - last > 1.:
+            if now - start > (92 if course.delivery else 55) or now - last > 1.:
                 raise RuntimeError('Bend stalled or lost the game')
             if now - last < .06:
                 time.sleep(.004)

@@ -16,11 +16,13 @@ import wire
 from stream_wire import timing, intervals, summary
 
 STOCK = {'drivables': ('000AFE', 'flatbed'), 'horsecheck': ('000C25', 'horse'),
+         'seatrial': ('000C14', 'canaveral'),
          'launchcheck': ('000C14', 'launch'), 'twincheck': ('000C1B', 'twin'),
          'flightstrip': ('000C1B', 'runway'), 'stockcontact': ('000AFE', 'flatbed')}
 CUSTOM = {'kitcheck': ('000801', 'jackrabbit'), 'runnercheck': ('000820', 'runner'),
           'ramcheck': ('000821', 'ram'), 'relaycheck': ('000822', 'relay'), 'tugcheck': ('000823', 'tug')}
-DISPATCH = {'yardrun', 'yardfilm', 'yardresume'}
+FREIGHT = {'tollcheck', 'tollfilm', 'passcheck', 'delivercheck'}
+DISPATCH = {'yardrun', 'yardfilm', 'yardresume'} | FREIGHT
 for case in DISPATCH:
     CUSTOM[case] = CUSTOM['kitcheck']
 CUSTOM['parkfleet'] = CUSTOM['kitcheck']
@@ -65,7 +67,12 @@ def prepare(root, road, far, keys):
     if mode in DISPATCH:
         # This case deliberately includes the live dispatcher and the player's
         # complete starting room, unlike the isolated road geometry probes.
-        return with_provider(root, mode, {'Through road': road, 'Through road horizon': far, 'Test keyboard': keys})
+        mods = {'Through road': road, 'Through road horizon': far, 'Test keyboard': keys}
+        if mode == 'delivercheck':
+            import road_course
+            mods['Course observer'] = root / 'course'
+            road_course.prepare(mods['Course observer'])
+        return with_provider(root, mode, mods)
     # Keep the two master files and static landscape only. This replaces
     # the host trial's "OpenNV" entry before the disposable profile exists.
     bare = root / 'road'
@@ -153,13 +160,18 @@ def start(course=None):
     sea = os.environ['FC_HIGHWAY'] == 'launchcheck'
     gate, origin = ('000807', '105 (-765824) (-180)') if sea else ('000805', '0 755712 45')
     origin = GRADES.get(os.environ['FC_HIGHWAY'], origin)
+    offshore = os.environ['FC_HIGHWAY'] == 'seatrial'
+    if offshore:
+        # The solid pier beside the range tower. A swimmer can sink before
+        # Drivables has acquired its launch. Board from the dock instead.
+        origin = '-1640 -1171456 -178'
     if course is not None:
         origin = course.stage
     runway = os.environ['FC_HIGHWAY'] == 'flightstrip'
     if runway:
         gate = '000809'
     entry_move = 'player.MoveTo rGate'
-    remote = course is not None or os.environ['FC_HIGHWAY'] in GRADES
+    remote = course is not None or os.environ['FC_HIGHWAY'] in GRADES or offshore
     if remote:
         # Load the requested grid directly as part of the world change.
         # SetPosEx across unloaded cells can strand a new vehicle below LAND.
@@ -170,7 +182,7 @@ def start(course=None):
         raise RuntimeError(f'No gate {gate} {wire.state()}')
     time.sleep(2)
     if remote:
-        actual = float(wire.script('player.GetPos Y'))
+        actual = float(wire.script('sv_Construct "%.3f" (player.GetPos Y)'))
         if abs(actual - y) > 128:
             raise RuntimeError(f'Road staging missed {y} at {actual}')
         time.sleep(3)
@@ -181,6 +193,8 @@ def start(course=None):
     time.sleep(3)
     state = wire.state()
     say('staged mortal driver', gate, state['world'], state['cell'], state['z'], state['any_menu'])
+    if offshore and abs(float(state['z']) + 228) > 20:
+        raise RuntimeError(f'Canaveral pier missed at {state["z"]}')
     if (wire.script('player.GetDead') != '0' or wire.script('player.AuxVarGetFlt "_FCHighway"') != '0'
             or state['any_menu'] != '0'):
         raise RuntimeError('Another motion provider, menu or dead driver')
@@ -504,6 +518,8 @@ def ride(course=None):
         if equipped != '1':
             raise RuntimeError('Missing driver outfit')
     offset = '830 (-1160)' if mode == 'launchcheck' else '620 0'
+    if mode == 'seatrial':
+        offset = '830 (-2640)'
     if mode in CUSTOM:
         check_rig(owner, code)
     anchor = 'player'
@@ -566,16 +582,28 @@ def ride(course=None):
     from pov_capture import take
     if course is not None:
         import road_course
+        from contextlib import nullcontext
         time.sleep(9)
         enter_cab(set())
         if not read('cab ready')[6]:
             raise RuntimeError('Could not enter the driving seat')
-        if mode in ('bendfilm', 'spanfilm'):
-            time.sleep(10)
-            with take('drivables-span' if mode == 'spanfilm' else 'drivables-bend'):
+        # Use the same settle time and elapsed-time window with readback
+        # off and on. The encoder's 30 fps clock is not the main loop.
+        time.sleep(10)
+        movie = mode in ('bendfilm', 'spanfilm')
+        label = 'drivables-span' if mode.startswith('span') else 'drivables-bend'
+        with take(label) if movie else nullcontext():
+            if timing('start') != 'timing':
+                raise RuntimeError('Missing course timing')
+            began = time.monotonic()
+            try:
                 road_course.drive(course, on_vehicle, controls, mounted)
-        else:
-            road_course.drive(course, on_vehicle, controls, mounted)
+            finally:
+                clock = summary(intervals(timing('end')))
+                wall = time.monotonic() - began
+                say('course timing', mode, json.dumps(clock), 'wall', round(wall, 2))
+            if abs(clock['elapsed_s'] - wall) > 1.:
+                raise RuntimeError('Course clock mismatch')
         if not read('finished bend')[6]:
             raise RuntimeError('Cab view lost during bend')
         return
@@ -583,6 +611,11 @@ def ride(course=None):
         time.sleep(19)
         read('settled')
         driver_fit()
+    if mode == 'seatrial':
+        time.sleep(6)
+        with take('drivables-' + model):
+            open_sea(at, controls)
+        return
     with take('drivables-' + model):
         if mode in ('twincheck', 'flightstrip'):
             flew = flight(at, controls)
@@ -595,6 +628,40 @@ def ride(course=None):
     if (not mounted() or at[1] - brake[1] < 700 or cruise[4] <= 1 or abs(steer[3] - cruise[3]) < .2
             or brake[4] >= cruise[4] or abs(brake[7] - brake[1]) > 600):
         raise RuntimeError('Movement, steering or braking not confirmed')
+
+
+def open_sea(at, controls):
+    """Hold the launch on a stretch of surveyed water and check a real turn."""
+    cells = set()
+    if not mounted() or abs(at[2] + 260) > 150:
+        raise RuntimeError('The launch was not afloat at the start')
+    time.sleep(.6)
+    started = time.monotonic()
+    with private_keys.held(controls[0]):
+        while True:
+            cells.update(observe(.5))
+            cruise = read('open water')
+            if abs(cruise[2] + 260) > 150 or not mounted():
+                raise RuntimeError('Launch left the water')
+            if cruise[1] < -1195650 or time.monotonic() - started > 25:
+                break
+    with private_keys.held(controls[2]):
+        cells.update(observe(.62))
+    steer = read('turn seaward')
+    cells.update(observe(1.3))
+    with private_keys.held(controls[1]):
+        for _ in range(43):
+            cells.update(observe(.15))
+            if abs(float(on_vehicle('rCar.DrvGetVehicleSpeed'))) < .7:
+                break
+    cells.update(observe(1.4))
+    brake = read('after sea brake')
+    metre = (at[1] - brake[1]) * .0142875
+    say('launch south metres', round(metre, 1), 'cells', len(cells), 'time', round(time.monotonic() - started, 1))
+    if (not mounted() or len(cells) < 3 or metre < 150 or cruise[4] < 1
+            or abs((steer[3] - cruise[3] + 180) % 360 - 180) < .2 or brake[4] >= cruise[4]
+            or abs(brake[2] + 260) > 150 or brake[5] < at[5] or abs(brake[7] - brake[1]) > 600):
+        raise RuntimeError('Incomplete open-water movement, steering or braking')
 
 
 def flight(at, controls):

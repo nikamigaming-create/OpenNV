@@ -5,7 +5,15 @@ int iRoute
 begin function {iButton}
     let iRoute := player.AuxVarGetFlt "*FCHighwayCard"
     player.AuxVarErase "*FCHighwayCard"
-    if iRoute == 99
+    player.AuxVarErase "*FCRoadOffer"
+    if iRoute == 98
+        if iButton == 0 || iButton == 1
+            player.AuxVarSetFlt "*FCRoadOffer" (iButton + 1)
+            player.AuxVarSetFlt "*FCHighwayNext" (0 - @PICKUP@)
+        else
+            player.AuxVarSetFlt "*FCHighwayNext" @PICKUP@
+        endif
+    elseif iRoute == 99
         if iButton >= 0 && iButton < @ROUTES@
             player.AuxVarSetFlt "*FCHighwayNext" (iButton + 1)
         endif
@@ -16,6 +24,8 @@ begin function {iButton}
             player.AuxVarSetFlt "*FCHighwayNext" (0 - iRoute)
         elseif iButton == 1
             player.AuxVarSetFlt "*FCHighwayNext" (100 + iRoute)
+        elseif iButton == 2 && iRoute == @PICKUP@
+            player.AuxVarSetFlt "*FCHighwayNext" 98
         else
             player.AuxVarSetFlt "*FCHighwayNext" 99
         endif

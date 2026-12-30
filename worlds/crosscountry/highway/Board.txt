@@ -8,8 +8,13 @@ ref rParked
 float fX
 float fY
 int iRoute
+int iJob
+int iReady
+ref rJob
 begin function {iRoute}
     SetFunctionValue 0
+    let iJob := player.AuxVarGetFlt "*FCRoadOffer"
+    player.AuxVarErase "*FCRoadOffer"
     if MenuMode || player.IsInCombat || player.GetDead || player.AuxVarGetFlt "_FCHighway"
         return
     endif
@@ -27,6 +32,19 @@ begin function {iRoute}
     endif
     if iRoute < 1 || iRoute > @ROUTES@
         return
+    endif
+    if iJob
+        if iRoute != @PICKUP@ || (iJob != 1 && iJob != 2)
+            return
+        endif
+        let rJob := CompileScript "FCHighway/Freight.txt"
+        if eval !(IsFormValid rJob)
+            return
+        endif
+        let iReady := Call rJob iJob
+        if iReady != 1
+            return
+        endif
     endif
     if iRoute == 1
         let rKey := GetFormFromMod "OpenNV.esp" "001902"
@@ -72,6 +90,9 @@ begin function {iRoute}
             return
         endif
         Call rBegin iRoute fY 0
+        if iJob
+            player.AuxVarSetFlt "_FCRoadJob" iJob
+        endif
         player.AuxVarSetFlt "_FCHighway" 5
         ; Return to the stop's door even when the truck was left far away.
         ; Never use a parked vehicle as a travel destination.
@@ -84,6 +105,9 @@ begin function {iRoute}
     ; Put the middle of the axle on the crown. The driver is offset
     ; from the vehicle centreline, especially in the coach.
     Call rBegin iRoute fY (150 * (iRoute == 1) - @CAROFFSET@ * (iRoute == @PICKUP@) - @BUSOFFSET@ * (iRoute == @COACH@))
+    if iJob
+        player.AuxVarSetFlt "_FCRoadJob" iJob
+    endif
     player.MoveTo rStart
     SetFunctionValue 1
 end

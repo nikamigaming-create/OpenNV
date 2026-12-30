@@ -1,0 +1,46 @@
+; The medicine run is optional and pays once per driver. Confirm eligibility
+; again when the dispatcher receives the answer, before starting a trip.
+int iJob
+ref rPick
+ref rParked
+ref rToll
+ref rMoney
+ref rStack
+begin function {iJob}
+    SetFunctionValue 0
+    if player.AuxVarGetFlt "_FCRoadJob"
+        MessageEx "That was the clinic's last shipment."
+        return
+    endif
+    let rStack := BuildRef (GetModIndex "FCHighway.esp") (@TIRES@ + 1)
+    if eval !(IsReference rStack) || (rStack.GetDisabled)
+        MessageEx "The tire stop is closed. No deliveries."
+        return
+    endif
+    if IsModLoaded "FCRoadCars.esp"
+        if player.AuxVarGetFlt "_FCRoadIssued"
+            let rParked := player.AuxVarGetRef "_FCRoadPickup"
+            if eval !(IsReference rParked) || ((rParked.GetPos Y) < (@WEST@ - 1700))
+                MessageEx "Bring the Jackrabbit back to the western apron first."
+                return
+            endif
+        endif
+        let rToll := GetFormFromMod "FCRoadCars.esp" "000841"
+        if eval !(IsReference rToll) || !(rToll.GetDisabled)
+            MessageEx "This load needs a clear bay and a working Needleback."
+            return
+        endif
+    endif
+    let rMoney := GetFormFromMod "FalloutNV.esm" "00000F"
+    if iJob == 2 && player.GetItemCount rMoney < 40
+        MessageEx "A Viper pass costs 40 caps."
+        return
+    endif
+    if iJob == 0
+        let rPick := CompileScript "FCHighway/Pick.txt"
+        player.AuxVarSetFlt "*FCHighwayCard" 98
+        MessageBoxExAlt rPick "SANDY VALLEY    /    Medicine run%rGet three doses of antivenom past the Vipers. Pull over at the first tire sign. Get out and use the tire stack to collect 80 caps.%rBuy safe passage or outrun them.|Run the toll|Buy a pass (40 caps)|Back"
+        return
+    endif
+    SetFunctionValue 1
+end

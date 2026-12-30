@@ -108,8 +108,16 @@ def generate(folder, info):
         lines += [f'    {"elseif" if n else "if"} iRoute == {r.number}',
                   f'        let fMinutes := {sec / 60:.8f} * (GetGlobalValue TimeScale) + 0.5',
                   '        let iHours := Floor (fMinutes / 60)',
-                  '        let iMinutes := Floor (fMinutes - 60 * iHours)',
-                  f'        MessageBoxExAlt rPick "{notice}|Board {r.vehicle}|Stops and times|Back" iHours iMinutes']
+                  '        let iMinutes := Floor (fMinutes - 60 * iHours)']
+        if r.number == roadfleet.CAR.route:
+            # The full-throttle model describes the guided service only.
+            lines += ['        if IsModLoaded "FCRoadCars.esp"',
+                      f'            MessageBoxExAlt rPick "LAND    /    {r.vehicle}%r{r.stations[0][0]} to {r.stations[-1][0]}%r{km:.2f} km. Fuel, terrain and stops set your time.|Board {r.vehicle}|Stops and times|Medicine run|Back"',
+                      '        else',
+                      f'            MessageBoxExAlt rPick "{notice}|Board {r.vehicle}|Stops and times|Medicine run|Back" iHours iMinutes',
+                      '        endif']
+        else:
+            lines.append(f'        MessageBoxExAlt rPick "{notice}|Board {r.vehicle}|Stops and times|Back" iHours iMinutes')
     return '\n'.join([*lines, '    endif', 'end'])
 
 

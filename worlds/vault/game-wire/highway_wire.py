@@ -29,10 +29,11 @@ WIRE_MOD = Path(__file__).resolve().parent / 'obj/timing'
 DISPLAY = (1920, 1080)
 WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', 0))
 SCENARIO = os.environ.get('FC_HIGHWAY', 'drive')
-# Native coverage of cutout paint and fine roadside geometry. Only the
-# disposable flat profile is changed. Never take over a headset's AA.
-if os.environ.get('FC_TRAVERSAL_XR') != '1':
-    WISHES += (('iMultiSample', 4), ('iMaxAnisotropy', 16), ('bTransparencyMultisampling', 1))
+RENDERER = os.environ.get('FC_TRAVERSAL_XR') == '1'
+# The flat profile needs enough depth precision to keep the pavement
+# separate from LAND at range. Never override a headset's near plane.
+if not RENDERER:
+    WISHES += (('fNearDistance', 12), ('iMultiSample', 4), ('iMaxAnisotropy', 16), ('bTransparencyMultisampling', 1))
 CONNECTIONS = {'vault13': ('vault13', 'Vault 13'), 'arroyo': ('arroyo', 'Arroyo'),
                'midwest': ('midwest', 'the Midwest'), 'miami': ('florida', 'High Water')}
 WEST = ('vault13', 'arroyo')
@@ -44,12 +45,12 @@ MOVIES = {'cabs': ((4, 'jackrabbit'), (6, 'night-mail'), (5, 'pioneer'), (1, 'fl
           'showboat': ((3, 'skiff-chase'),),
           'flyover': ((2, 'kestrel-chase'),),
           'journey': ((2, 'capital-to-keys'),), 'airwalk': ((2, 'air-to-sea'),)}
-if SCENARIO in ('sea', 'coast', 'miami', 'reloadboat', 'journey', 'airwalk', 'showboat', 'launchcheck', 'boatdrive') or SCENARIO.endswith('link'):
-    # Private flat profile only. Keep the native water shader, ripples and
-    # depth pass on for the sea leg, including the walk down to the berth.
+if SCENARIO in ('sea', 'coast', 'miami', 'reloadboat', 'journey', 'airwalk', 'showboat', 'launchcheck',
+                'boatdrive', 'coastgrid', 'routegrid', 'seatrial', 'whole') or SCENARIO.endswith('link'):
+    # Native depth is required for a moving hull's wake. A quiet still
+    # with depth disabled is not a substitute for a moving-water test.
     WISHES += (('bUseWaterDepth', 1), ('bUseWaterDisplacements', 1), ('bUseWaterReflections', 1),
                ('bUseWaterHiRes', 1), ('iWaterReflectWidth', 1024), ('iWaterReflectHeight', 1024))
-RENDERER = os.environ.get('FC_TRAVERSAL_XR') == '1'
 if SCENARIO in road_comparison.TRIALS:
     if SCENARIO in road_comparison.CUSTOM:
         PLUGINS += (road_comparison.ADDON,)
@@ -203,6 +204,9 @@ def run(profile):
     scenario = SCENARIO
     if scenario in road_comparison.TRIALS and scenario not in road_comparison.DISPATCH:
         return road_comparison.run()
+    if scenario in ('coastgrid', 'routegrid'):
+        import scenery_wire
+        return scenery_wire.run(scenario, ROAD, call)
     if scenario == 'horizon':
         return horizon()
     comparisons = {'truckdrive': (4, False), 'boatdrive': (3, False), 'planedrive': (2, False),
@@ -338,7 +342,7 @@ def at_stop():
     return before
 
 
-def board(service, read_stops=False):
+def board(service, read_stops=False, *, cargo=None):
     with hold(5):
         time.sleep(.45)
     time.sleep(.75)
@@ -359,6 +363,11 @@ def board(service, read_stops=False):
             desk.diagnostic_frame('highway-stops')
         if boxes.press('Return to route') is not True:
             raise RuntimeError('Cannot return to departures')
+    if cargo:
+        for words in ('Medicine run', cargo):
+            if boxes.press(words) is not True:
+                raise RuntimeError(f'Cannot select {words} from {boxes.buttons()}')
+        return
     if boxes.press('Board ' + service['vehicle']) is not True:
         raise RuntimeError(f'Cannot board from the displayed route {boxes.buttons()}')
 
@@ -368,14 +377,19 @@ def dispatch_drive(service, film):
     from contextlib import nullcontext
     from pov_capture import take
     road = road_comparison
-    check = wire.script('ref rCall\nbegin function {}\nlet rCall := CompileScript "FCRoadCars/Ride.txt"\n'
-                        'SetFunctionValue (IsFormValid rCall)\nend')
-    if check != '1':
-        raise RuntimeError('Missing optional driving adapter')
+    for name in ('Ride', 'Inspect', 'Pursue', 'StandDown'):
+        check = wire.script('ref rCall\nbegin function {}\n'
+                            f'let rCall := CompileScript "FCRoadCars/{name}.txt"\n'
+                            'SetFunctionValue (IsFormValid rCall)\nend')
+        if check != '1':
+            raise RuntimeError(f'Failed optional driving function {name}')
     call('EnablePlayerControls 1 1 1 1 1 1 1', 'ToggleFirstPerson 1',
          'let rKit := CompileScript "FCVault/Kit.txt"', 'Call rKit 0', refs='ref rKit\n')
     before = at_stop()
-    board(service)
+    cargo = None
+    if SCENARIO in road.FREIGHT:
+        cargo = 'Buy a pass' if SCENARIO in ('passcheck', 'delivercheck') else 'Run the toll'
+    board(service, cargo=cargo)
     if not wire.wait('world', '000800 kind 65', 25):
         raise RuntimeError(f'Pickup did not reach the road, phase {value("")}')
     for _ in range(20):
@@ -433,6 +447,9 @@ def walk_up_and_drive(road, before, controls, pos, film):
         raise RuntimeError('Initial instructions still active')
     # Wait for the provider's mounting animation to release the camera.
     time.sleep(2.)
+    if SCENARIO in road.FREIGHT:
+        import road_toll
+        return road_toll.test(SCENARIO, controls)
     if wire.script('IsPC1stPerson') != '1':
         road.enter_cab(set(), diagnostic=False)
     if not road.read('in the cab')[6]:

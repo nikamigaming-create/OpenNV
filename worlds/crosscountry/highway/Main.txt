@@ -43,6 +43,9 @@ begin function {}
             elseif iDriven == 99
                 let rCall := CompileScript "FCHighway/Departures.txt"
                 Call rCall
+            elseif iDriven == 98
+                let rCall := CompileScript "FCHighway/Freight.txt"
+                Call rCall 0
             elseif iDriven > 0
                 let rCall := CompileScript "FCHighway/Schedule.txt"
                 Call rCall iDriven
@@ -68,6 +71,16 @@ begin function {}
         let rCall := CompileScript "FCHighway/Leave.txt"
         Call rCall 0
         return
+    endif
+    if player.AuxVarGetFlt "_FCHighwayRoute" == @PICKUP@
+        let iDriven := player.AuxVarGetFlt "_FCRoadJob"
+        if iDriven >= 1 && iDriven <= 5
+            let rCall := CompileScript "FCHighway/Toll.txt"
+            let iDriven := Call rCall iOn iDriven
+            if iDriven == 1
+                return
+            endif
+        endif
     endif
     if iOn >= 5 && iOn <= 7
         ; The external vehicle owns movement, view, motor, mount, damage

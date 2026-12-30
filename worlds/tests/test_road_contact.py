@@ -22,6 +22,27 @@ def samples():
 
 
 class TestRide(unittest.TestCase):
+    def test_dispatch_logs_require_a_mounted_player(self):
+        with TemporaryDirectory() as root:
+            with patch.object(road_course.private_keys, 'private_game', return_value=Path(root)):
+                reader = road_course.Observer(phase=7)
+            reader.path.write_bytes(b'1 3 78 89 4 100 0 7 1\n')
+            self.assertEqual(reader.poll(), [[3., 78., 89., 4., 100.]])
+            with reader.path.open('ab') as handle:
+                handle.write(b'2 3 76 89 4 100 0 6 1\n')
+            with self.assertRaisesRegex(RuntimeError, 'driver or view'):
+                reader.poll()
+
+    def test_service_approach_includes_bends_and_braking(self):
+        course = road_course.Course.survey(stop=693824)
+        self.assertGreater(course.north, 755092)
+        self.assertEqual(course.road(755092), 0.)
+        self.assertGreater(max(course.points) - min(course.points), 1000.)
+        self.assertEqual(road_course.steer(course, 0., course.north, 90., 9., 0.), 0)
+        self.assertEqual(road_course.steer(course, 0., course.south + 80, 90., 10., 0.), 1)
+        with self.assertRaises(ValueError):
+            road_course.Course.survey(stop=755092)
+
     def test_excess_ride_motion_fails_each_independent_check(self):
         data = list(samples())
         road_contact.validate(data, 43.)
