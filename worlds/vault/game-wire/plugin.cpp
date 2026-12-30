@@ -90,6 +90,37 @@ double seconds();
 #include "private_keys.hpp"
 #endif
 
+// Bounded main-loop timing. No pictures, GPU readbacks or file I/O per tick.
+// Keep the time spent in the ordinary quarter-second status update in the measurement.
+struct Intervals {
+    std::array<double, 16384> values{};
+    size_t count = 0;
+    double last = 0;
+    bool collecting = false;
+    void tick(double now) {
+        if (!collecting) return;
+        if (count < values.size()) values[count] = (now - last) * 1000;
+        ++count;
+        last = now;
+    }
+    std::string start() {
+        if (collecting) return "timing already active";
+        count = 0;
+        collecting = true;
+        last = seconds();
+        return "timing";
+    }
+    std::string finish() {
+        if (!collecting) return "timing was not active";
+        collecting = false;
+        if (count > values.size()) return "timing overflow";
+        std::ostringstream report;
+        report << "intervals " << count;
+        for (size_t i = 0; i < count; ++i) report << ' ' << values[i];
+        return report.str();
+    }
+} intervals;
+
 std::string obey(const std::string& order) {
     std::istringstream lines(order);
     std::string kind, line, said;
@@ -112,12 +143,16 @@ std::string obey(const std::string& order) {
         return joined;
     }
 #endif
-    if (kind != "script") return "unknown kind: " + kind;
+    if (kind != "script" && kind != "start timing" && kind != "end timing") return "unknown kind: " + kind;
     std::string body((std::istreambuf_iterator<char>(lines)), {});
     Script* script = flat::compile("order", body.c_str());
     if (!script) return "does not compile";
     Element answer;
-    return flat::call(script, answer) ? shown(answer) : "did not run";
+    if (!flat::call(script, answer)) return "did not run";
+    const auto result = shown(answer);
+    if (result == "1" && kind == "start timing") return intervals.start();
+    if (result == "1" && kind == "end timing") return intervals.finish();
+    return result;
 }
 
 void orders() {
@@ -144,6 +179,7 @@ void frame() {
     static double before = seconds(), told = 0, slowest = 0;
     static unsigned frames = 0, since = 0;
     const double now = seconds();
+    intervals.tick(now);
     slowest = std::max(slowest, now - before);
     film.frame();
     before = now;

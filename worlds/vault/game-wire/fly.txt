@@ -1,4 +1,4 @@
-; Carries the player at one speed, over every roof. *FCFly: 0 nothing, 1 straight on to the south, 2 round in a circle.
+; Carries the player over every roof. *FCFly: 0 off, 1 straight south, 2 circle, 3 hold the start during settling.
 ; Called for every picture, so it times them too: *FCFlyCount, *FCFlySum, *FCFlyWorst, and how many took over 25 and over 50 ms.
 float fStep
 float fTurn
@@ -9,6 +9,12 @@ int iHow
 begin function {}
     let iHow := player.AuxVarGetFlt "*FCFly"
     if iHow == 0 || MenuMode
+        return
+    endif
+    if iHow == 3
+        let fX := player.AuxVarGetFlt "*FCFlyX"
+        let fY := player.AuxVarGetFlt "*FCFlyY"
+        player.SetPosEx fX fY 17000
         return
     endif
     let fNow := GetSecondsPassed
@@ -31,9 +37,11 @@ begin function {}
         let fTurn += fStep / 2600 * 57.296
         player.AuxVarSetFlt "*FCFlyTurn" fTurn
         player.SetPosEx (fX + 2600 * (sin fTurn)) (fY + 2600 * (cos fTurn)) 17000
-        player.SetAngle Z (fTurn + 90)
     else
         let fY -= fStep
+        if fY < -46000
+            let fY := 0 - 46000
+        endif
         player.AuxVarSetFlt "*FCFlyY" fY
         player.SetPosEx fX fY 17000
     endif
