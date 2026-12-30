@@ -47,9 +47,10 @@ class Missions(Land):
         self.pictures.mkdir(exist_ok=True)
         for old in self.pictures.glob(f'{land}-*'): old.unlink()
 
-    def read_mission(self, built, land):
+    def read_mission(self, built, land, recordings=None):
         """Read only the mission script, actors and the land's own travel graph."""
         self.places = json.loads((built / 'built.json').read_text())
+        self.recordings = recordings or built / 'voices'
         self.pictures, self.faults, self.shots = built / 'played', [], 0
         self.built, self.land, self.tale = built, land, TALES[f'mission{land:02}']
         self.routes = Routes(built / 'Data' / PLUGIN, land)
@@ -137,7 +138,7 @@ class Missions(Land):
         self.shot(f'speaks-{person}')
         self.until(lambda: not speaks(), 16)
         self.heard.append((line, time.time() - begun))
-        print(f'      {person} spoke for {time.time() - begun:.1f} s, the recording has {soundfile.info(self.built / "voices" / take).duration if take else 0:.1f} s: {line[:50]}', flush=True)
+        print(f'      {person} spoke for {time.time() - begun:.1f} s, the recording has {soundfile.info(self.recordings / take).duration if take else 0:.1f} s: {line[:50]}', flush=True)
 
     def between(self, land, person):
         """Everything that could keep somebody from talking, as the game itself answers it."""
@@ -477,7 +478,7 @@ SetFunctionValue sSaid''', 'ref rWho\nref rFoe\nref rOther\nstring_var sSaid')
 
     def length(self, who, person, words, picture):
         take = next((row['take'] for row in self.spoken if row['words'] == words), None)
-        recorded = soundfile.info(self.built / 'voices' / take).duration if take else 0
+        recorded = soundfile.info(self.recordings / take).duration if take else 0
         speaks = lambda: self.about(who, 'SetFunctionValue (rWho.IsTalking)') == '1'
         self.until(speaks, 4)
         begun = time.time()

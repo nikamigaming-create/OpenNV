@@ -8,6 +8,7 @@ import math
 import re
 from collections import Counter
 
+from .likeness import cast
 from ..classic.people import SANDBOX
 from ..classic.target import sources
 from ..crosscountry.records import P, rec, sub, text, u, ui
@@ -99,6 +100,7 @@ class People:
     def settle(self, ground):
         """Makes everybody and answers nothing: ``places`` holds form, spot, yaw, kind of reference and editor name."""
         patterns = lookalikes()
+        used = set()
         teams = {player['Number']: player['Team'] for player in self.mission.story['Players']}
         angry = {team['Number'] for team in self.mission.story['Teams'] if min(team['Feelings']) < 0}
         for person in self.mission.story['People']:
@@ -112,6 +114,8 @@ class People:
                 continue
             serial = said['Id'].rsplit('/', 1)[-1]
             tag, row = pool[int(hashlib.sha1(f'{self.key} {serial}'.encode()).hexdigest()[:8], 16) % len(pool)]
+            if tag == 'NPC_':
+                row = list(cast().apply(person, row, used))
             team = teams[said['Player']]
             quiet = 'noncom' in said['Entity'] or team not in angry
             name = f'{self.key}Person{serial}'

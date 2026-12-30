@@ -1,5 +1,11 @@
 # Local handoff
 
+## 30 December 2026 UTC - Freeport rescue and mission faces
+
+- The three rebuilt missions share the OpenNV cast settings. The current local Tactics test slot contains one plugin with 57, 47 and 62 distinct human heads in the three maps and five recruits. All 19 configured or recruited identities have distinct signatures and returning names keep theirs. The check includes every source person apart from the 19 dogs and brahmin, which are checked separately for placement.
+- A private flat New Vegas run, with collision on and tgm off, saw Cypher, Ripley and Charon talk. Two replies freed Charon. Four squad members accepted attack orders at range 794, the target died in combat and objectives 10, 20, 40 and 50 registered. The trial placed the player near the speakers and used ordinary forward movement with scripted facing on the way out. The player died near the sixth edge of the 44-edge escape. A bystander blocked part of Charon’s face in conversation. The exit and the next mission still need play.
+- The previous playable installation remains intact. Use the separate local test slot with FC_TACTICS_STAGE=1 for this cast.
+
 ## 30 December 2026 UTC - three pickups and the west gate
 
 - A signed driver in private flat TTW returned after the Miami death, got off the staged boat with 220 health, ordered all three to wait and used the real activation key at each of the three part references. No part assistance, no tgm. All followed again and 77 reached home with result 1 and loss 0 on a shortened road. Mojave home also reached quest 50 separately.

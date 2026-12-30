@@ -10,7 +10,7 @@ import second_wire
 import wire
 
 LOCAL = Path(__file__).resolve().parents[1]
-BUILT = LOCAL / 'worlds/built-tactics'
+BUILT = LOCAL / 'worlds' / ('tactics-stage' if os.environ.get('FC_TACTICS_STAGE') == '1' else 'built-tactics')
 PLUGINS = ('FCTactics.esp',)
 DISPLAY = (1920, 1080)
 WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', 0))
