@@ -1,0 +1,51 @@
+config_version=5
+[application]
+config/name="OpenNV Miniatures"
+run/main_scene="res://Atlas.tscn"
+[dotnet]
+project/assembly_name="Miniatures"
+[rendering]
+anti_aliasing/quality/msaa_3d=2
+textures/default_filters/anisotropic_filtering_level=4
+renderer/rendering_method="forward_plus"
+anti_aliasing/quality/use_taa=true
+lights_and_shadows/directional_shadow/size=4096
+environment/defaults/default_clear_color=Color(0.035,0.054,0.063,1)
+
+[debug]
+file_logging/enable_file_logging=false
+
+[physics]
+3d/physics_engine="Jolt Physics"
+jolt_physics_3d/queries/enable_ray_cast_face_index=true
+[shader_globals]
+
+opennv_flight_center={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+
+opennv_exterior_ambient={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+opennv_exterior_fog_color={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+opennv_exterior_fog_range={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_detail_region={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_object_detail_region={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_lod_camera_xz={
+"type": "vec2",
+"value": Vector2(0, 0)
+}

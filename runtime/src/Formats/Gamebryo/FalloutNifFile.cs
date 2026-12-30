@@ -9,10 +9,13 @@ internal sealed partial class FalloutNifFile
 {
     internal const uint Version = 0x14020007;
     internal const uint UserVersion = 11;
+    internal const uint UnsizedVersion = 0x14000004;
     private const uint LightingUserVersion = 12;
     private const uint LightingVersion2 = 83;
     internal uint DeclaredUserVersion => UserVersion2 == LightingVersion2 ? LightingUserVersion : UserVersion;
-    private const uint UnsizedVersion = 0x14000004;
+    private const uint EarlyVersion = 0x0a020000;
+    private const uint NetImmerseInitial = 0x0a000100;
+    private const uint NetImmerseVersion = 0x0a000102;
     private const byte LittleEndian = 1;
     private const int MaximumTableEntries = 1_000_000;
     private const int MaximumShaderTextureCount = 32;
@@ -95,29 +98,35 @@ internal sealed partial class FalloutNifFile
         {
             "Gamebryo File Format, Version 20.2.0.7" => Version,
             "Gamebryo File Format, Version 20.0.0.4" => UnsizedVersion,
+            "Gamebryo File Format, Version 10.2.0.0" => EarlyVersion,
+            "NetImmerse File Format, Version 10.0.1.0" => NetImmerseInitial,
+            "NetImmerse File Format, Version 10.0.1.2" => NetImmerseVersion,
             _ => 0U,
         };
         if (fileVersion == 0)
             throw new InvalidDataException($"Unsupported NIF header: {header}");
         if (cursor.ReadUInt32("version") != fileVersion)
             throw new InvalidDataException("NIF binary version differs from its header.");
-        if (cursor.ReadByte("endian") != LittleEndian)
+        if (fileVersion > EarlyVersion && cursor.ReadByte("endian") != LittleEndian)
             throw new InvalidDataException("Only little-endian Fallout NIF files are supported.");
-        var userVersion = cursor.ReadUInt32("user version");
+        var userVersion = fileVersion <= NetImmerseVersion ? 0 : cursor.ReadUInt32("user version");
         var blockCount = cursor.ReadCount32("block count", MaximumTableEntries);
-        var userVersion2 = cursor.ReadUInt32("user version 2");
-        var versionPair = userVersion switch
+        var userVersion2 = fileVersion == NetImmerseInitial ? 0 : cursor.ReadUInt32("user version 2");
+        var versionPair = fileVersion switch
         {
-            UserVersion => fileVersion == UnsizedVersion ? userVersion2 == UnsizedUserVersion2 :
-                SupportedUserVersion2.Contains(userVersion2),
-            LightingUserVersion => fileVersion == Version && userVersion2 == LightingVersion2,
-            _ => false
+            Version => userVersion == UserVersion ? SupportedUserVersion2.Contains(userVersion2) :
+                userVersion == LightingUserVersion && userVersion2 == LightingVersion2,
+            UnsizedVersion => userVersion is 10 or 11 && userVersion2 == UnsizedUserVersion2,
+            EarlyVersion => userVersion == 10 && userVersion2 is (6 or 7 or 8 or 9),
+            NetImmerseVersion => userVersion2 == 1,
+            _ => true
         };
         if (!versionPair)
             throw new InvalidDataException($"Unsupported Bethesda NIF user versions {userVersion}/{userVersion2}.");
 
-        for (var index = 0; index < 3; ++index)
-            _ = cursor.ReadShortString($"export info {index}");
+        if (fileVersion != NetImmerseInitial)
+            for (var index = 0; index < 3; ++index)
+                _ = cursor.ReadShortString($"export info {index}");
 
         var typeCount = cursor.ReadCount16("block type count", ushort.MaxValue);
         if (typeCount == 0)
@@ -159,7 +168,7 @@ internal sealed partial class FalloutNifFile
         var blocks = new FalloutNifBlock[blockCount];
         for (var index = 0; index < blocks.Length; ++index)
             blocks[index] = new FalloutNifBlock(index, blockTypes[typeIndices[index]], 0, 0);
-        if (fileVersion == UnsizedVersion)
+        if (fileVersion <= UnsizedVersion)
         {
             // Older files have neither declared block sizes nor indexed strings.
             // Index exact field extents through the same bounded decoders. An
@@ -167,9 +176,11 @@ internal sealed partial class FalloutNifFile
             var indexOwner = new FalloutNifFile(payload, fileVersion, userVersion2, strings, blocks, [], null);
             for (var index = 0; index < blocks.Length; ++index)
             {
+                if (fileVersion <= NetImmerseVersion && cursor.ReadUInt32("block separator") != 0)
+                    throw new InvalidDataException("Unexpected NetImmerse block separator.");
                 var offset = cursor.Offset;
                 var block = blocks[index] with { Offset = offset };
-                RequireUnsizedLayout(block);
+                RequireUnsizedLayout(block, fileVersion);
                 _ = indexOwner.DecodeObjectFields(block, ref cursor);
                 blocks[index] = block with { Size = cursor.Offset - offset };
             }
@@ -197,13 +208,29 @@ internal sealed partial class FalloutNifFile
         return new FalloutNifFile(payload, fileVersion, userVersion2, strings, blocks, roots, observe);
     }
 
-    private static void RequireUnsizedLayout(FalloutNifBlock block)
+    private static void RequireUnsizedLayout(FalloutNifBlock block, uint version)
     {
+        if (version <= EarlyVersion && block.TypeName is not ("NiNode" or "NiTriShape" or "NiTriStrips" or
+            "NiTriShapeData" or "NiTriStripsData" or "NiMaterialProperty" or "NiAlphaProperty" or
+            "NiSourceTexture" or "NiTexturingProperty" or "NiStencilProperty" or "NiStringExtraData" or
+            "NiDirectionalLight" or "NiAmbientLight" or "NiVertexColorProperty" or "NiSpecularProperty" or "NiWireframeProperty"))
+            throw new NotSupportedException($"NIF block {block.Index} type {block.TypeName} has no 10.2 sequential layout decoder.");
         // These families have complete 20.0.0.4 field extents. Other modern
         // decoders cannot establish an older block boundary by inheritance alone.
         if (block.TypeName is not ("NiNode" or "NiTriShape" or "NiTriStrips" or
             "NiTriShapeData" or "NiTriStripsData" or "NiMaterialProperty" or "BSXFlags" or
-            "NiStringExtraData" or "bhkBoxShape" or "bhkRigidBody" or "bhkRigidBodyT" or "bhkCollisionObject"))
+            "NiStringExtraData" or "NiBinaryExtraData" or "BSBound" or "BSFurnitureMarker" or
+            "NiSkinInstance" or "NiSkinData" or "NiSkinPartition" or "NiAlphaProperty" or
+            "NiSourceTexture" or "NiTexturingProperty" or "NiStencilProperty" or "NiDirectionalLight" or "NiAmbientLight" or
+            "NiVertexColorProperty" or "NiSpecularProperty" or "NiWireframeProperty" or
+            "NiControllerSequence" or "NiStringPalette" or "NiTextKeyExtraData" or
+            "NiTransformInterpolator" or "NiTransformData" or "NiTransformController" or
+            "NiFloatInterpolator" or "NiFloatData" or "NiBSplineCompTransformInterpolator" or
+            "NiBSplineBasisData" or "NiBSplineData" or "NiBSBoneLODController" or
+            "bhkBlendController" or "bhkBlendCollisionObject" or "bhkRagdollConstraint" or
+            "bhkMalleableConstraint" or "bhkLimitedHingeConstraint" or "bhkCapsuleShape" or
+            "bhkConvexVerticesShape" or "bhkSphereShape" or "bhkBoxShape" or
+            "bhkRigidBody" or "bhkRigidBodyT" or "bhkCollisionObject"))
             throw new NotSupportedException(
                 $"NIF block {block.Index} type {block.TypeName} has no 20.0.0.4 sequential layout decoder.");
     }
@@ -233,6 +260,8 @@ internal sealed partial class FalloutNifFile
         block.TypeName switch
         {
             "NiNode" or "NiBone" or "BSFadeNode" or "BSMultiBoundNode" or "BSRangeNode" or "BSBlastNode" or "BSDamageStage" or "BSDebrisNode" or "NiBillboardNode" or "BSValueNode" or "BSMasterParticleSystem" or "BSOrderedNode" => ReadNode(block, ref cursor),
+            "NiDirectionalLight" when FileVersion <= UnsizedVersion =>
+                new FalloutNifDirectionalLight(block, ReadAmbientLight(block, ref cursor)),
             "NiAmbientLight" => ReadAmbientLight(block, ref cursor),
             "NiPointLight" => ReadPointLight(block, ref cursor),
             "NiTriShape" or "NiTriStrips" or "BSSegmentedTriShape" => ReadGeometry(block, ref cursor),
@@ -266,6 +295,7 @@ internal sealed partial class FalloutNifFile
             "NiSkinData" => ReadSkinData(block, ref cursor),
             "NiSkinPartition" => ReadSkinPartition(block, ref cursor),
             "NiControllerSequence" => ReadControllerSequence(block, ref cursor),
+            "NiStringPalette" when FileVersion <= UnsizedVersion => ReadStringPalette(block, ref cursor),
             "BSAnimNotes" => ReadAnimationNotes(block, ref cursor),
             // The Bethesda subclass adds no serialized fields (NIF XML).
             // Preserve its block identity while reading the inherited channels.
@@ -330,6 +360,8 @@ internal sealed partial class FalloutNifFile
             "bhkBlendCollisionObject" => ReadBlendCollisionObject(block, ref cursor),
             "bhkSimpleShapePhantom" => ReadSimpleShapePhantom(block, ref cursor),
             "bhkRigidBody" or "bhkRigidBodyT" => ReadRigidBody(block, ref cursor),
+            "bhkRagdollConstraint" or "bhkLimitedHingeConstraint" or "bhkMalleableConstraint" when FileVersion <= UnsizedVersion =>
+                ReadLegacyJoint(block, ref cursor),
             "bhkRagdollConstraint" or "bhkLimitedHingeConstraint" or "bhkMalleableConstraint" or "bhkBreakableConstraint" => ReadRagdollDeclaration(block, ref cursor),
             "bhkHingeConstraint" => ReadHingeDeclaration(block, ref cursor),
             "bhkPrismaticConstraint" => ReadSlidingDeclaration(block, ref cursor),
@@ -353,6 +385,8 @@ internal sealed partial class FalloutNifFile
             "NiAlphaProperty" => ReadAlphaProperty(block, ref cursor),
             "NiStencilProperty" => ReadStencilProperty(block, ref cursor),
             "NiTexturingProperty" => ReadTexturingProperty(block, ref cursor),
+            "NiVertexColorProperty" or "NiSpecularProperty" or "NiWireframeProperty" when FileVersion <= UnsizedVersion =>
+                ReadLegacyProperty(block, ref cursor),
             "NiSourceTexture" => ReadSourceTexture(block, ref cursor),
             _ => throw new NotSupportedException(
                 $"NIF block {block.Index} type {block.TypeName} has no native runtime decoder."),
@@ -376,8 +410,6 @@ internal sealed partial class FalloutNifFile
     private FalloutNifConstraintHeader ReadConstraintHeader(FalloutNifBlock block, ref NifCursor cursor)
     {
         var blockIndex = block.Index;
-        if (FileVersion != Version)
-            throw new NotSupportedException("NIF joint descriptors require their complete modern source layout.");
         if (block.TypeName is not ("bhkBreakableConstraint" or "bhkPrismaticConstraint" or "bhkRagdollConstraint" or "bhkMalleableConstraint" or "bhkLimitedHingeConstraint" or "bhkHingeConstraint"))
             throw new NotSupportedException(
                 $"NIF constraint block {blockIndex} type {block.TypeName} has no identity contract.");
@@ -420,6 +452,37 @@ internal sealed partial class FalloutNifFile
     internal FalloutNifGeometry ReadGeometry(int blockIndex) =>
         ReadObject(blockIndex) as FalloutNifGeometry ??
         throw new InvalidDataException($"NIF block {blockIndex} is not supported geometry.");
+
+    internal const string TangentExtraName = "Tangent space (binormal & tangent vectors)";
+
+    internal FalloutNifMeshData ReadShapeData(FalloutNifGeometry geometry)
+    {
+        var data = ReadMeshData(geometry.Data);
+        if (FileVersion != UnsizedVersion) return data;
+        foreach (int index in geometry.ExtraData)
+        {
+            if (index < 0 || ReadObject(index) is not FalloutNifBinaryExtraData extra) continue;
+            if (extra.Name != TangentExtraName)
+                throw new NotSupportedException($"Unknown binary shape extension {extra.Name}.");
+            data = ApplyTangentSpace(data, extra.Bytes);
+        }
+        return data;
+    }
+
+    internal static FalloutNifMeshData ApplyTangentSpace(FalloutNifMeshData data, ReadOnlySpan<byte> bytes)
+    {
+        // Stream 11 uses two arrays, binormals first. The second array follows
+        // increasing U on the owned body, clothing and armour shapes.
+        var count = data.Vertices.Length;
+        if (count == 0 || bytes.Length != 24L * count || data.Normals.Length != count ||
+            data.Tangents.Length != 0 || data.Bitangents.Length != 0)
+            throw new InvalidDataException("Inconsistent or duplicate binary tangent declaration.");
+        var cursor = new NifCursor(bytes, "NIF tangent extension");
+        var binormals = ReadVectors(ref cursor, count, "binormal");
+        var tangents = ReadVectors(ref cursor, count, "tangent");
+        cursor.RequireEnd();
+        return data with { Tangents = tangents, Bitangents = binormals };
+    }
 
     internal FalloutNifMeshData ReadMeshData(int blockIndex) =>
         ReadObject(blockIndex) as FalloutNifMeshData ??
@@ -592,8 +655,8 @@ internal sealed partial class FalloutNifFile
     private FalloutNifAmbientLight ReadAmbientLight(FalloutNifBlock block, ref NifCursor cursor)
     {
         var av = ReadAvObject(ref cursor, block.TypeName);
-        var switchState = cursor.ReadBoolean("ambient light switch state");
-        var affectedNodes = ReadReferences(ref cursor, "ambient light affected nodes");
+        var switchState = FileVersion <= NetImmerseVersion || cursor.ReadBoolean("ambient light switch state");
+        var affectedNodes = FileVersion <= NetImmerseVersion ? [] : ReadReferences(ref cursor, "ambient light affected nodes");
         return new FalloutNifAmbientLight(
             block, av.Name, av.Transform, av.Flags, av.Controller, av.ExtraData,
             av.Properties, av.CollisionObject, switchState, affectedNodes,
@@ -615,7 +678,7 @@ internal sealed partial class FalloutNifFile
         var data = ReadReference(ref cursor, "geometry data");
         var skin = ReadReference(ref cursor, "skin instance");
         var materialCount = 0;
-        if (FileVersion == UnsizedVersion)
+        if (FileVersion <= UnsizedVersion)
         {
             if (cursor.ReadBoolean("legacy has shader"))
             {
@@ -633,8 +696,8 @@ internal sealed partial class FalloutNifFile
         var materialExtraData = new int[materialCount];
         for (var index = 0; index < materialExtraData.Length; ++index)
             materialExtraData[index] = cursor.ReadInt32($"material extra data {index}");
-        var activeMaterial = FileVersion == UnsizedVersion ? -1 : cursor.ReadInt32("active material");
-        var dirty = FileVersion != UnsizedVersion && cursor.ReadBoolean("dirty flag");
+        var activeMaterial = FileVersion <= UnsizedVersion ? -1 : cursor.ReadInt32("active material");
+        var dirty = FileVersion > UnsizedVersion && cursor.ReadBoolean("dirty flag");
         var properties = av.Properties;
         if (UserVersion2 == LightingVersion2)
         {
@@ -689,7 +752,7 @@ internal sealed partial class FalloutNifFile
         bool strips)
     {
         var prefix = ReadMeshPrefix(ref cursor);
-        if (FileVersion == UnsizedVersion)
+        if (FileVersion <= UnsizedVersion)
             return ReadMeshTail(block, ref cursor, prefix, (byte)(prefix.StoredUvSets & 0x3f), strips);
         // Bethesda 20.2 data flags encode UV presence in bit zero; the
         // following bits also carry Havok material, not a UV array count.
@@ -732,10 +795,13 @@ internal sealed partial class FalloutNifFile
 
     private MeshPrefix ReadMeshPrefix(ref NifCursor cursor)
     {
-        _ = cursor.ReadInt32("geometry identifier");
+        if (FileVersion >= EarlyVersion) _ = cursor.ReadInt32("geometry identifier");
         var vertexCount = cursor.ReadUInt16("vertex count");
-        _ = cursor.ReadByte("keep flags");
-        _ = cursor.ReadByte("compress flags");
+        if (FileVersion >= EarlyVersion)
+        {
+            _ = cursor.ReadByte("keep flags");
+            _ = cursor.ReadByte("compress flags");
+        }
         var hasVertices = cursor.ReadBoolean("has vertices");
         var vertices = hasVertices ? ReadVectors(ref cursor, vertexCount, "vertices") : [];
         var storedUvSets = cursor.ReadByte("UV set count");
@@ -780,51 +846,80 @@ internal sealed partial class FalloutNifFile
             if (FileVersion != UnsizedVersion && cursor.TryReadArray<FalloutNifTexCoord>(textureCoordinates[set])) continue;
             for (var index = 0; index < prefix.VertexCount; ++index)
                 textureCoordinates[set][index] = new FalloutNifTexCoord(
-                    FileVersion == UnsizedVersion ? cursor.ReadFiniteSingle($"UV {set}/{index} u") : cursor.ReadSingle($"UV {set}/{index} u"),
-                    FileVersion == UnsizedVersion ? cursor.ReadFiniteSingle($"UV {set}/{index} v") : cursor.ReadSingle($"UV {set}/{index} v"));
+                    FileVersion <= UnsizedVersion ? cursor.ReadFiniteSingle($"UV {set}/{index} u") : cursor.ReadSingle($"UV {set}/{index} u"),
+                    FileVersion <= UnsizedVersion ? cursor.ReadFiniteSingle($"UV {set}/{index} v") : cursor.ReadSingle($"UV {set}/{index} v"));
         }
         var consistency = cursor.ReadUInt16("consistency flags");
-        var additionalData = ReadReference(ref cursor, "additional geometry data");
+        var additionalData = FileVersion <= EarlyVersion ? -1 : ReadReference(ref cursor, "additional geometry data");
         var triangleCount = cursor.ReadUInt16("triangle count");
+        ushort[][] groups = [];
         var triangles = strips
             ? ReadStrips(ref cursor, triangleCount, prefix.VertexCount)
-            : ReadTriangles(ref cursor, triangleCount, prefix.VertexCount);
+            : ReadTriangles(ref cursor, triangleCount, prefix.VertexCount, out groups);
         return new FalloutNifMeshData(block, prefix.Vertices, normals, tangents, bitangents,
             colors, textureCoordinates, triangles, center, radius, consistency, additionalData,
             prefix.StoredUvSets, uvSets)
         {
             MaterialCrc = prefix.MaterialCrc,
             BitangentFirst = bitangentFirst,
+            MatchGroups = groups,
         };
     }
 
-    private static FalloutNifTriangle[] ReadTriangles(
+    private FalloutNifTriangle[] ReadTriangles(
         ref NifCursor cursor,
         ushort triangleCount,
-        ushort vertexCount)
+        ushort vertexCount,
+        out ushort[][] groups)
     {
         var pointCount = cursor.ReadUInt32("triangle point count");
         if (pointCount != checked((uint)triangleCount * 3))
             throw new InvalidDataException("NIF triangle point count differs from triangle count.");
-        var hasTriangles = cursor.ReadBoolean("has triangles");
+        var hasTriangles = FileVersion <= NetImmerseVersion || cursor.ReadBoolean("has triangles");
         var triangles = new FalloutNifTriangle[hasTriangles ? triangleCount : 0];
         for (var index = 0; index < triangles.Length; ++index)
             triangles[index] = ReadTriangle(ref cursor, vertexCount, $"triangle {index}");
         var matchGroupCount = cursor.ReadUInt16("match group count");
+        // Some Oblivion FaceGen shapes retain a larger, reciprocal weld table
+        // from before vertex compaction. Its indices cannot index the draw buffer.
+        var legacy = FileVersion <= UnsizedVersion;
+        var expanded = legacy && matchGroupCount > vertexCount;
+        groups = legacy ? new ushort[matchGroupCount][] : [];
         for (var group = 0; group < matchGroupCount; ++group)
         {
             var count = cursor.ReadUInt16($"match group {group} count");
+            if (!legacy)
+            {
+                // They only helped the exporter weld edges. Nothing draws from them, and a few point past the end.
+                for (var index = 0; index < count; ++index) _ = cursor.ReadUInt16($"match group {group}/{index}");
+                continue;
+            }
+            if (count * 2 > cursor.Remaining)
+                throw new InvalidDataException("Truncated match group.");
+            groups[group] = new ushort[count];
             for (var index = 0; index < count; ++index)
             {
                 var vertex = cursor.ReadUInt16($"match group {group}/{index}");
-                // Match groups only helped the exporter weld edges. Nothing draws from them, and a few point past the end.
-                _ = vertex;
+                if (vertex >= (expanded ? matchGroupCount : vertexCount))
+                    throw new InvalidDataException("NIF match group references an invalid vertex.");
+                groups[group][index] = vertex;
             }
+        }
+        if (expanded)
+        {
+            var pairs = new HashSet<(int, int)>();
+            for (var group = 0; group < groups.Length; group++)
+                foreach (int other in groups[group])
+                    if (other == group || !pairs.Add((group, other)))
+                        throw new InvalidDataException("Invalid expanded match group.");
+            foreach (var (left, right) in pairs)
+                if (!pairs.Contains((right, left)))
+                    throw new InvalidDataException("Expanded match group is not reciprocal.");
         }
         return triangles;
     }
 
-    private static FalloutNifTriangle[] ReadStrips(
+    private FalloutNifTriangle[] ReadStrips(
         ref NifCursor cursor,
         ushort declaredTriangleCount,
         ushort vertexCount)
@@ -833,7 +928,7 @@ internal sealed partial class FalloutNifFile
         var lengths = new ushort[stripCount];
         for (var index = 0; index < lengths.Length; ++index)
             lengths[index] = cursor.ReadUInt16($"strip length {index}");
-        var hasPoints = cursor.ReadBoolean("has strip points");
+        var hasPoints = FileVersion <= NetImmerseVersion || cursor.ReadBoolean("has strip points");
         var triangles = new List<FalloutNifTriangle>(declaredTriangleCount);
         for (var strip = 0; strip < lengths.Length; ++strip)
         {
@@ -862,6 +957,27 @@ internal sealed partial class FalloutNifFile
         return [.. triangles];
     }
 
+    private static FalloutNifStringPalette ReadStringPalette(FalloutNifBlock block, ref NifCursor cursor)
+    {
+        var bytes = cursor.ReadByteArray("string palette");
+        if (cursor.ReadUInt32("string palette length") != bytes.Length ||
+            bytes.Length != 0 && bytes[^1] != 0)
+            throw new InvalidDataException("Invalid string palette length or terminator.");
+        return new(block, bytes);
+    }
+
+    private static string PaletteString(ref NifCursor cursor, FalloutNifStringPalette? palette, string label)
+    {
+        var offset = cursor.ReadInt32(label);
+        if (offset == -1) return string.Empty;
+        if (offset < 0 || palette != null && (offset >= palette.Bytes.Length ||
+            offset > 0 && palette.Bytes[offset - 1] != 0))
+            throw new InvalidDataException($"Invalid {label} string palette offset {offset}.");
+        if (palette == null) return string.Empty;
+        var tail = palette.Bytes.AsSpan(offset);
+        return NifCursor.DecodeUtf8(tail[..tail.IndexOf((byte)0)], label);
+    }
+
     private FalloutNifControllerSequence ReadControllerSequence(
         FalloutNifBlock block,
         ref NifCursor cursor)
@@ -875,6 +991,20 @@ internal sealed partial class FalloutNifFile
             var interpolator = ReadReference(ref cursor, $"controlled {index} interpolator");
             var controller = ReadReference(ref cursor, $"controlled {index} controller");
             var priority = cursor.ReadByte($"controlled {index} priority");
+            if (FileVersion <= UnsizedVersion)
+            {
+                // The palette is often after its users. During the sequential index pass
+                // only read the offsets. Resolve them after all block extents are known.
+                var paletteIndex = ReadReference(ref cursor, "controlled string palette");
+                if (paletteIndex < 0 || Blocks[paletteIndex].TypeName != "NiStringPalette")
+                    throw new InvalidDataException("Controlled link has no string palette.");
+                var palette = block.Size == 0 ? null : (FalloutNifStringPalette)ReadObject(paletteIndex);
+                links[index] = new FalloutNifControllerLink(
+                    PaletteString(ref cursor, palette, "node"), PaletteString(ref cursor, palette, "property"),
+                    PaletteString(ref cursor, palette, "controller"), PaletteString(ref cursor, palette, "controller ID"),
+                    PaletteString(ref cursor, palette, "interpolator ID"), interpolator, controller, priority);
+                continue;
+            }
             var nodeName = ReadStringReference(ref cursor, $"controlled {index} node name");
             var propertyType = ReadStringReference(ref cursor, $"controlled {index} property type");
             var controllerType = ReadStringReference(ref cursor, $"controlled {index} controller type");
@@ -894,6 +1024,12 @@ internal sealed partial class FalloutNifFile
             throw new InvalidDataException("NIF controller sequence timing is invalid.");
         var manager = ReadReference(ref cursor, "sequence manager");
         var targetName = ReadStringReference(ref cursor, "sequence target name");
+        if (FileVersion <= UnsizedVersion)
+        {
+            var palette = ReadReference(ref cursor, "sequence string palette");
+            if (palette >= 0 && Blocks[palette].TypeName != "NiStringPalette")
+                throw new InvalidDataException("Invalid sequence string palette.");
+        }
         var animNotes = -1;
         short? unknownShort = null;
         if (UserVersion2 is >= AnimationNotesVersion2Minimum and <= AnimationNotesVersion2Maximum)
@@ -1310,6 +1446,7 @@ internal sealed partial class FalloutNifFile
         ref NifCursor cursor)
     {
         var objectNet = ReadObjectNet(ref cursor, block.TypeName);
+        if (FileVersion <= NetImmerseVersion) _ = cursor.ReadUInt16("material flags");
         FalloutNifColor3? ambient = UserVersion2 <= MaterialColorsVersion2Maximum
             ? ReadColor3(ref cursor, "material ambient") : null;
         FalloutNifColor3? diffuse = UserVersion2 <= MaterialColorsVersion2Maximum
@@ -1760,11 +1897,33 @@ internal sealed partial class FalloutNifFile
             objectNet.Controller, cursor.ReadUInt16("alpha flags"), cursor.ReadByte("alpha threshold"));
     }
 
+    private FalloutNifLegacyProperty ReadLegacyProperty(FalloutNifBlock block, ref NifCursor cursor)
+    {
+        var net = ReadObjectNet(ref cursor, block.TypeName);
+        var flags = cursor.ReadUInt16("property flags");
+        bool color = block.TypeName == "NiVertexColorProperty";
+        return new(block, net.Name, net.ExtraData, net.Controller, flags,
+            color ? cursor.ReadUInt32("vertex mode") : null, color ? cursor.ReadUInt32("lighting mode") : null);
+    }
+
     private FalloutNifStencilProperty ReadStencilProperty(
         FalloutNifBlock block,
         ref NifCursor cursor)
     {
         var objectNet = ReadObjectNet(ref cursor, block.TypeName);
+        if (FileVersion <= UnsizedVersion)
+        {
+            var enabled = cursor.ReadBoolean("stencil enabled");
+            int test = cursor.ReadCount32("stencil function", 7);
+            uint reference = cursor.ReadUInt32("stencil reference");
+            uint mask = cursor.ReadUInt32("stencil mask");
+            int fail = cursor.ReadCount32("stencil fail", 7);
+            int depth = cursor.ReadCount32("stencil depth fail", 7);
+            int pass = cursor.ReadCount32("stencil pass", 7);
+            int draw = cursor.ReadCount32("stencil draw mode", 3);
+            ushort flags = (ushort)((enabled ? 1 : 0) | fail << 1 | depth << 4 | pass << 7 | draw << 10 | test << 12);
+            return new(block, objectNet.Name, objectNet.ExtraData, objectNet.Controller, flags, reference, mask);
+        }
         return new FalloutNifStencilProperty(
             block,
             objectNet.Name,
@@ -1780,10 +1939,14 @@ internal sealed partial class FalloutNifFile
         ref NifCursor cursor)
     {
         var objectNet = ReadObjectNet(ref cursor, block.TypeName);
-        var flags = cursor.ReadUInt16("texturing flags");
+        if (FileVersion <= NetImmerseVersion) _ = cursor.ReadUInt16("legacy texturing flags");
+        var legacy = FileVersion <= UnsizedVersion;
+        var flags = legacy
+            ? (ushort)(cursor.ReadCount32("texture apply mode", 7) << 1)
+            : cursor.ReadUInt16("texturing flags");
         var textureCount = cursor.ReadCount32(
             "legacy texture count", FalloutLegacyTextureSlotCountWithSecondDecal);
-        if (textureCount is not (FalloutLegacyTextureSlotCount or
+        if (legacy ? textureCount is < 5 or > 8 : textureCount is not (FalloutLegacyTextureSlotCount or
             FalloutLegacyTextureSlotCountWithSecondDecal))
             throw new NotSupportedException(
                 $"NIF legacy texturing property {block.Index} has unsupported slot count {textureCount}.");
@@ -1792,7 +1955,7 @@ internal sealed partial class FalloutNifFile
         var detailTexture = ReadOptionalTextureDescriptor(ref cursor, "detail texture");
         var glossTexture = ReadOptionalTextureDescriptor(ref cursor, "gloss texture");
         var glowTexture = ReadOptionalTextureDescriptor(ref cursor, "glow texture");
-        var bumpTexture = ReadOptionalTextureDescriptor(ref cursor, "bump texture");
+        var bumpTexture = textureCount > 5 ? ReadOptionalTextureDescriptor(ref cursor, "bump texture") : null;
         FalloutNifBumpMapParameters? bump = null;
         if (bumpTexture is not null)
             bump = new FalloutNifBumpMapParameters(
@@ -1802,12 +1965,12 @@ internal sealed partial class FalloutNifFile
                 cursor.ReadFiniteSingle("bump matrix 01"),
                 cursor.ReadFiniteSingle("bump matrix 10"),
                 cursor.ReadFiniteSingle("bump matrix 11"));
-        var normalTexture = ReadOptionalTextureDescriptor(ref cursor, "normal texture");
-        var parallaxTexture = ReadOptionalTextureDescriptor(ref cursor, "parallax texture");
+        var normalTexture = legacy ? null : ReadOptionalTextureDescriptor(ref cursor, "normal texture");
+        var parallaxTexture = legacy ? null : ReadOptionalTextureDescriptor(ref cursor, "parallax texture");
         float? parallaxOffset = parallaxTexture is null
             ? null : cursor.ReadFiniteSingle("parallax offset");
-        var decal0Texture = ReadOptionalTextureDescriptor(ref cursor, "decal 0 texture");
-        var decal1Texture = textureCount == FalloutLegacyTextureSlotCountWithSecondDecal
+        var decal0Texture = textureCount > 6 ? ReadOptionalTextureDescriptor(ref cursor, "decal 0 texture") : null;
+        var decal1Texture = textureCount == (legacy ? 8 : FalloutLegacyTextureSlotCountWithSecondDecal)
             ? ReadOptionalTextureDescriptor(ref cursor, "decal 1 texture") : null;
         var shaderTextureCount = cursor.ReadCount32(
             "shader texture count", MaximumShaderTextureCount);
@@ -1834,10 +1997,18 @@ internal sealed partial class FalloutNifFile
         if (!cursor.ReadBoolean($"has {label}"))
             return null;
         var source = ReadReference(ref cursor, $"{label} source");
-        var flags = cursor.ReadUInt16($"{label} flags");
+        var flags = FileVersion <= UnsizedVersion
+            ? (ushort)((cursor.ReadCount32($"{label} clamp", 3) << 12) |
+                (cursor.ReadCount32($"{label} filter", 15) << 8) | cursor.ReadCount32($"{label} UV set", 255))
+            : cursor.ReadUInt16($"{label} flags");
         var uvSet = (uint)(flags & 0x00ff);
+        if (FileVersion <= EarlyVersion)
+        {
+            _ = cursor.ReadUInt16("PS2 L");
+            _ = cursor.ReadUInt16("PS2 K");
+        }
         FalloutNifTextureTransform? transform = null;
-        if (cursor.ReadBoolean($"{label} has transform"))
+        if (FileVersion > NetImmerseVersion && cursor.ReadBoolean($"{label} has transform"))
             transform = new FalloutNifTextureTransform(
                 new FalloutNifTexCoord(
                     cursor.ReadFiniteSingle($"{label} translation U"),
@@ -1863,7 +2034,7 @@ internal sealed partial class FalloutNifFile
             throw new NotSupportedException(
                 $"NIF source texture {block.Index} is embedded; only external owned textures are supported.");
         var fileName = ReadStringReference(ref cursor, "source texture file name");
-        var unknownLink = ReadReference(ref cursor, "source texture unknown link");
+        var unknownLink = FileVersion <= NetImmerseVersion ? -1 : ReadReference(ref cursor, "source texture unknown link");
         return new FalloutNifSourceTexture(
             block, objectNet.Name, objectNet.ExtraData, objectNet.Controller,
             fileName, unknownLink,
@@ -1871,8 +2042,8 @@ internal sealed partial class FalloutNifFile
             cursor.ReadUInt32("source texture mipmap mode"),
             cursor.ReadUInt32("source texture alpha format"),
             cursor.ReadByte("source texture static flag"),
-            cursor.ReadBoolean("source texture direct-render flag"),
-            cursor.ReadBoolean("source texture persistent-render-data flag"));
+            FileVersion > NetImmerseVersion && cursor.ReadBoolean("source texture direct-render flag"),
+            FileVersion > UnsizedVersion && cursor.ReadBoolean("source texture persistent-render-data flag"));
     }
 
     private static FalloutNifVectorKey[] ReadVectorKeyGroup(ref NifCursor cursor, in NifLabel label)
@@ -1951,7 +2122,7 @@ internal sealed partial class FalloutNifFile
 
     private string ReadStringReference(ref NifCursor cursor, in NifLabel label)
     {
-        if (FileVersion == UnsizedVersion)
+        if (FileVersion <= UnsizedVersion)
             return cursor.ReadSizedUtf8(label, checked((uint)cursor.Remaining));
         var reference = cursor.ReadInt32(label);
         if (reference == -1)
@@ -2212,6 +2383,12 @@ internal sealed record FalloutNifMultiBoundBox(FalloutNifBlock Block, FalloutNif
 internal sealed record FalloutNifGeometrySegment(byte Flags, uint FirstIndex, uint Triangles);
 internal sealed record FalloutNifLandscapeMorphData(FalloutNifBlock Block, float[] Heights) : FalloutNifObject(Block);
 
+internal sealed record FalloutNifDirectionalLight(FalloutNifBlock Block, FalloutNifAmbientLight Fields)
+    : FalloutNifObject(Block);
+
+internal sealed record FalloutNifLegacyProperty(FalloutNifBlock Block, string Name, int[] ExtraData,
+    int Controller, ushort Flags, uint? VertexMode, uint? LightingMode) : FalloutNifObject(Block);
+
 internal sealed record FalloutNifAmbientLight(
     FalloutNifBlock Block,
     string Name,
@@ -2273,6 +2450,7 @@ internal sealed record FalloutNifMeshData(
     internal uint? MaterialCrc { get; init; }
     internal bool BitangentFirst { get; init; }
     internal IReadOnlyList<FalloutNifFrameFault> FrameFaults { get; init; } = [];
+    internal ushort[][] MatchGroups { get; init; } = [];
 
     // Preserve raw UV lanes in the document and audit. Draws consume the
     // first lane even if an exporter also wrote a spare one.
@@ -2569,6 +2747,9 @@ internal sealed record FalloutNifDecalPlacementExtraData(
     string Name,
     float Value,
     FalloutNifDecalVectorBlock[] VectorBlocks) : FalloutNifObject(Block);
+
+internal sealed record FalloutNifStringPalette(FalloutNifBlock Block, byte[] Bytes) : FalloutNifObject(Block);
+internal sealed record FalloutNifBinaryExtraData(FalloutNifBlock Block, string Name, byte[] Bytes) : FalloutNifObject(Block);
 
 internal sealed record FalloutNifStringExtraData(
     FalloutNifBlock Block,
@@ -3015,6 +3196,9 @@ internal ref struct NifCursor
             throw new InvalidDataException($"{_owner} has {Remaining} unconsumed bytes.");
     }
 
+    internal byte[] ReadByteArray(string label) =>
+        ReadBytes(ReadCount32($"{label} count", Remaining), label).ToArray();
+
     private ReadOnlySpan<byte> ReadBytes(int count, in NifLabel label)
     {
         Require(count, label);
@@ -3042,7 +3226,7 @@ internal ref struct NifCursor
         return Encoding.ASCII.GetString(value);
     }
 
-    private static string DecodeUtf8(ReadOnlySpan<byte> value, in NifLabel label)
+    internal static string DecodeUtf8(ReadOnlySpan<byte> value, in NifLabel label)
     {
         return new UTF8Encoding(false, true).GetString(value);
     }

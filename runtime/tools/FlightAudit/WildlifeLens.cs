@@ -22,7 +22,7 @@ internal sealed class WildlifeLens
         RenderingServer.CameraAttributesSetDofBlurBokehShape(RenderingServer.DofBokehShape.Circle);
     }
 
-    internal void Point(Camera3D camera, WildlifeView view)
+    internal void Point(Camera3D camera, WildlifeView view, float metresToWorld = 1)
     {
         camera.LookAtFromPosition(view.Eye, view.Look);
         var far = view.Eye.DistanceTo(view.Look);
@@ -30,9 +30,9 @@ internal sealed class WildlifeLens
         camera.Attributes = Glass;
         Glass.DofBlurAmount = Softness * Mathf.SmoothStep(SoftBelow, SoftBelow * .5f, camera.Fov);
         Glass.DofBlurFarDistance = far + view.Deep;
-        Glass.DofBlurFarTransition = Math.Max(3, far * .9f);
-        Glass.DofBlurNearDistance = Math.Max(.4f, far - view.Deep - .5f);
-        Glass.DofBlurNearTransition = Math.Max(.3f, far * .45f);
+        Glass.DofBlurFarTransition = Math.Max(3 * metresToWorld, far * .9f);
+        Glass.DofBlurNearDistance = Math.Max(.4f * metresToWorld, far - view.Deep - .5f * metresToWorld);
+        Glass.DofBlurNearTransition = Math.Max(.3f * metresToWorld, far * .45f);
     }
 
     /// <summary>The same row without its tremor: every value becomes the mean of those round it, the nearer the more.</summary>

@@ -90,22 +90,7 @@ internal static class NativeFaceGenMaterial
             if (alpha.Controller >= 0 || alpha.ExtraData.Any(index => index >= 0) || state.Blend != FalloutNifBlendMode.Opaque)
                 throw new NotSupportedException("FaceGen alpha blending or animation is unbound.");
             if (state.TestEnabled)
-            {
-                var comparison = state.TestFunction switch
-                {
-                    0 => "false",
-                    1 => "a < t",
-                    2 => "a == t",
-                    3 => "a <= t",
-                    4 => "a > t",
-                    5 => "a != t",
-                    6 => "a >= t",
-                    7 => "true",
-                    _ => throw new InvalidDataException("FaceGen alpha comparison is invalid.")
-                };
-                alphaTest = "float a = texture(base_map, UV).a; float t = " +
-                    alpha.Threshold.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".0 / 255.0; if (!(" + comparison + ")) discard;";
-            }
+                alphaTest = $"float a = texture(base_map, UV).a; if (!({state.ShaderTest("a")})) discard;";
         }
         var code = BuildShader(string.Join(", ", modes), repeats, alphaTest);
         // Faces are made on more than one thread.

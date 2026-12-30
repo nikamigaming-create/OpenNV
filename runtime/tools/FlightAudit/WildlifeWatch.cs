@@ -39,6 +39,9 @@ internal sealed class WildlifeWatch
     private readonly IWildlifeCountry _country;
     private readonly Vector3[] _places;
     private readonly WildlifeHide _hide;
+    private readonly bool _portrait;
+    internal bool HoldInterview { get; set; }
+    internal bool Watching(object key) => _subject?.Key.Equals(key) == true;
     private readonly Dictionary<string, int> _shown = [];
     private readonly Dictionary<object, (Vector3 At, Vector3 Speed)> _pace = [];
     private WildlifeSighting? _subject;
@@ -46,8 +49,9 @@ internal sealed class WildlifeWatch
     private float _high = 20, _highSpeed, _watched, _hidden, _dead, _cruised, _swoop, _swooped, _looked;
     private int _place;
 
-    internal WildlifeWatch(IWildlifeCountry country, Vector3 eye, Vector3[] places)
+    internal WildlifeWatch(IWildlifeCountry country, Vector3 eye, Vector3[] places, bool portrait = false)
     {
+        _portrait = portrait;
         (_country, _places, _eye) = (country, places, eye);
         _look = eye + Ahead() * 60;
         _hide = new(at => country.Floor(at, at.Y), country.Open, eye => eye.Y > country.Floor(eye, eye.Y - 1) + .5f, country.Sun);
@@ -131,11 +135,26 @@ internal sealed class WildlifeWatch
     {
         Vector3[] path = Way(one);
         var foe = one.Foe is { } key ? around.FirstOrDefault(other => other.Key.Equals(key)) : null;
-        return _hide.Find(path, foe is null ? path : Way(foe), 4, screens, Math.Clamp(one.Tall, .7f, 2.2f), last);
+        float? level = one.Person ? one.At.Y : null;
+        var found = _hide.Find(path, foe is null ? path : Way(foe), 4, screens, Math.Clamp(one.Tall, .7f, 2.2f), last, standingLevel: level);
+        // The original long wildlife lens needs open ground. Inside a village
+        // a fence or a house can fill that entire ring. Try a shorter working
+        // distance with the same sight and clearance tests for interviews.
+        if (_portrait && one.Person && found is not { Clear: >= .75f })
+        {
+            foreach (var room in new[] { .65f, .32f })
+            {
+                var closer = _hide.Find(path, path, 4, screens, room, last, standingLevel: level);
+                if (closer != null && (found == null || closer.Clear > found.Clear)) found = closer;
+                if (found is { Clear: >= .75f }) break;
+            }
+        }
+        return found;
 
         Vector3[] Way(WildlifeSighting who) => [.. Enumerable.Range(0, 3).Select(step =>
         {
             var at = who.Middle + SpeedOf(who) * step * 2;
+            if (who.Person) return at;
             return at with { Y = _country.Floor(at, who.At.Y) + who.Tall * .5f };
         })];
     }
@@ -144,7 +163,7 @@ internal sealed class WildlifeWatch
     {
         _subject = one;
         (_stand, _watched, _hidden, _dead, _cruised) = (place.Eye, 0, 0, 0, 0);
-        _rail = (one.At - place.Eye).Cross(Vector3.Up).Normalized();
+        _rail = _portrait ? Vector3.Zero : (one.At - place.Eye).Cross(Vector3.Up).Normalized();
         _shown[one.Kind] = _shown.GetValueOrDefault(one.Kind) + 1;
         Cut = $"{how} {one.Kind} fights={one.Foe is not null} clear={place.Clear:f2}";
     }
@@ -181,9 +200,13 @@ internal sealed class WildlifeWatch
         if (one.Dead) _dead += delta;
         _hidden = _country.Open(_eye, one.Middle) ? 0 : _hidden + delta;
         _eye = _stand + _rail * (_watched - 5) * Slides;
+        _eye.Y = Math.Max(_eye.Y, _country.Floor(_eye, _eye.Y - 1) + 1);
         var (look, high) = Frame(one, around);
         Spring(ref _look, ref _lookSpeed, look, TurnsWith, delta);
         Spring(ref _high, ref _highSpeed, high, ZoomsWith, delta);
+        // Let an on-camera answer finish before resuming the search. The
+        // caller still verifies the actual view, including occlusion.
+        if (_portrait && HoldInterview && !one.Dead) return;
         var fights = one.Foe is not null;
         var gone = _hidden > Hidden || one.At.DistanceTo(_eye) > 70;
         var over = _dead > AfterDeath || !one.Dead && _watched > (fights ? FightLook : CalmLook);

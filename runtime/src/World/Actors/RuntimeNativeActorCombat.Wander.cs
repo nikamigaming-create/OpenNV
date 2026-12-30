@@ -223,6 +223,7 @@ internal sealed partial class RuntimeNativeActorCombat
             }
             if (candidate.Activity == FalloutSandboxActivity.Eat)
             {
+                if (candidate.Inventory && !_world.HasSandboxFood(_state.Reference, context.Level(), context.Globals)) continue;
                 if (candidate.Reference is { } food && !_world.ActorMayEatWorldFood(_state.Reference, food)) continue;
                 admitted.Add(candidate);
                 continue;

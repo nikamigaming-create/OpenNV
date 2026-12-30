@@ -178,7 +178,7 @@ internal static class NativeNifLightingMaterial
                     }
                     base *= base_factor;
                     if (use_vertex_alpha) base.a *= COLOR.a;
-                    {{(state.TestEnabled ? $"if (!({TestExpression(state.TestFunction, state.Threshold, state.Blend)})) discard;" : "")}}
+                    {{(state.TestEnabled ? $"if (!({TestExpression(state)})) discard;" : "")}}
                     source_specular_mask = 1.0; vec3 mapped_normal = vec3(0.0, 0.0, 1.0);
                     if (use_normal_map) {
                         vec4 normal_sample = texture(normal_map, material_uv);
@@ -214,7 +214,7 @@ internal static class NativeNifLightingMaterial
             // native variant/constant and per-light selection still require matching.
             RetailLighting.AddShine(code, "source_specular * source_specular_mask", "source_glossiness");
             var pass = new NativeSurfacePass(modeText, textureRepeat,
-                state.TestEnabled ? $"if (!({TestExpression(state.TestFunction, state.Threshold)})) discard;" : "", state.Blend);
+                state.TestEnabled ? $"if (!({state.ShaderTest("base.a")})) discard;" : "", state.Blend);
             compiled = pass.Describe(NativeShare.Share(new Shader { Code = code.ToString() }));
             lock (Shaders) if (!Shaders.TryAdd(key, compiled)) compiled = Shaders[key];
         }
@@ -228,31 +228,12 @@ internal static class NativeNifLightingMaterial
     }
 
     // What has gaps keeps as much of itself as there is, however far away it is.
-    private static string TestExpression(byte function, byte threshold, FalloutNifBlendMode blend) => function is not (4 or 6)
-        ? TestExpression(function, threshold)
-        : TestExpression(function, threshold).Replace(Number(threshold), $"(use_base_map ? leaf_least({Number(threshold)}, textureQueryLod(base_map, UV).x, textureSize(base_map, 0), " +
-            $"(INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, {(blend == FalloutNifBlendMode.Opaque ? "false" : "true")}) : {Number(threshold)})", StringComparison.Ordinal);
-
-    private static string Number(byte threshold)
+    private static string TestExpression(FalloutNifAlphaState state)
     {
-        var value = (threshold / 255.0f).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        return value.Contains('.') || value.Contains('E') ? value : value + ".0";
-    }
-
-    private static string TestExpression(byte function, byte threshold)
-    {
-        var value = Number(threshold);
-        return function switch
-        {
-            0 => "true",
-            1 => $"base.a < {value}",
-            2 => $"base.a == {value}",
-            3 => $"base.a <= {value}",
-            4 => $"base.a > {value}",
-            5 => $"base.a != {value}",
-            6 => $"base.a >= {value}",
-            7 => "false",
-            _ => throw new InvalidDataException("Invalid NIF alpha test function."),
-        };
+        var test = state.ShaderTest("base.a");
+        if (state.TestFunction is not (4 or 6)) return test;
+        var threshold = state.ShaderThreshold;
+        return test.Replace(threshold, $"(use_base_map ? leaf_least({threshold}, textureQueryLod(base_map, UV).x, textureSize(base_map, 0), " +
+            $"(INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, {(state.Blend == FalloutNifBlendMode.Opaque ? "false" : "true")}) : {threshold})", StringComparison.Ordinal);
     }
 }

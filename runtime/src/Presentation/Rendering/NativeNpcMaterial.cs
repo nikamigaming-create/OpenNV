@@ -19,9 +19,10 @@ internal static class NativeNpcMaterial
             if (shaders[0].TextureSet < 0 || nif.ReadObject(shaders[0].TextureSet) is not FalloutNifShaderTextureSet textures ||
                 textures.Textures.Length != 6)
                 throw new InvalidDataException("Source FaceGen shader has no complete texture set.");
-            var inputs = FalloutNpcFaceMaterial.Resolve(source, appearance, part,
-                textures.Textures[0], textures.Textures[1],
-                string.IsNullOrEmpty(textures.Textures[2]) ? null : textures.Textures[2], stack);
+            var skin = alternate ?? textures.Textures;
+            var binding = alternate == null ? FalloutNpcFaceMaterial.ExposedSkin(part, appearance.RaceParts) : part;
+            var inputs = FalloutNpcFaceMaterial.Resolve(source, appearance, binding,
+                skin[0], skin[1], string.IsNullOrEmpty(skin[2]) ? null : skin[2], stack);
             return NativeFaceGenMaterial.Create(inputs, nif, geometry, source, sourceAmbient);
         }
         // Every other source shader retains its own material policy.

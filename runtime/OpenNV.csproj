@@ -25,6 +25,7 @@
     <RuntimeHostConfigurationOption Include="System.GC.DynamicAdaptationMode" Value="0" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Miniatures" />
     <EmbeddedResource Include="..\art\voices\cast.json" LogicalName="OpenNV.OriginalVoices" />
     <EmbeddedResource Include="config\classic-cast-v1.json" LogicalName="OpenNV.ClassicCast" />
     <Compile Remove="tools\ParityRetailPublisher\**\*.cs" />

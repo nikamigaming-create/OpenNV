@@ -2,7 +2,8 @@
 
 This is the only plan. It replaces every earlier plan, status page, audit note
 and checklist; those remain in Git history before this file appeared.
-Work stays local on `asterisk/next` under the owner's current handoff.
+Everything is on `main`. Work goes on a short `codex/` branch and returns
+through a checked pull request.
 
 ## The Long Haul scope
 
@@ -83,7 +84,7 @@ These are required checks. The private vehicle tests have not passed them. If a 
 - **A quest** needs its source identity, giver, dialogue, conditions, choices, failure and recovery where applicable, reward, journal, changed world and reload. Play mutually exclusive endings on different saves. Every expected line must be audible. Use the owner's original audio where supplied and the approved local studio for missing voices. Verify faces, clothing, animation and voices at conversation distance. Stage major scenes in the running world.
 - **A location** needs a stable country, district and smaller square identifier, adjacent exits, one distinctive story and physical checks at the seams. Review on paper and in play. Nine independent reviews cover identity, story, navigation, movement, craft, lighting, distance, immersion and the overall player experience. Include overhead, street, reverse travel, night, vehicle interior, chase, side and first-person views where applicable. Fix findings and repeat. Screen tiles alone cannot sign off world squares. Apply the same two passes to the map intro, Doc and Vault 101.
 - **A ride** needs reliable collision and braking, a dressed driver and crew, grounded wheels or hull, believable sound, weather and damage, and close and distant silhouettes that agree. Check inside and outside on the same run. Record cold and warm frame times, p95, p99, worst stall, missing ground below and ahead, late scenery and memory. Measure flat at 1080p and headset frames at the device's actual refresh separately. A run with missing ground, a visible pop, a crash or a broken save stays open regardless of average speed.
-- **A release** needs the unchanged project gate and selected owned-data audits, clean installation without bundling game assets, ordinary play in the supported combinations and matched evidence for every parity claim. No headset credit for simulation. No public release, upload or push under this handoff.
+- **A release** needs the unchanged project gate and selected owned-data audits, clean installation without bundling game assets, ordinary play in the supported combinations and matched evidence for every parity claim. No headset credit for simulation. A public release needs the owner's word.
 
 ### Decisions still open
 
@@ -276,6 +277,18 @@ address space free. The earlier accepted Decker and Harold readings remain
 in the film. The next work is to bound retained geometry, verify sustained
 dialogue frame rates and record the remaining 26 performances. The
 34-entry offline exercise covers command order and failure handling only.
+
+## The flight viewer
+
+[Explore.cmd](../tools/Miniatures/Explore.cmd) opens the [local flight viewer](../tools/Miniatures/README.md).
+It reads installed games and flies the wildlife camera over them, from Morrowind
+to Fallout 4. It has no player and no saves, so it proves nothing about a campaign.
+It builds against the current runtime. No flight has been looked at since it was
+joined with the rest on 30 December 2026.
+
+People who wander use the runtime's one sandbox owner, and the viewer has none of its own.
+Skyrim and Fallout 4 show scenery only. At Boston Common 797 placements were
+unsupported in the last recorded check.
 
 ## The cast and the films of Fallout and Fallout 2
 
@@ -920,7 +933,7 @@ Use two independent measurements. The campaign frame sets the room for travel. T
 | District | St. Louis and Brahmin Wood each have a 1.536 km square OpenNV survey. Mission 09 measures about 196 × 261 m inside the St. Louis district. The truck stop has a reserved 117 m lot on the fringe. | Use one comparably detailed district as the first target. Keep the Glades and Miami. Expand dry routes through the pump works, waterfront and connected hotel interiors with flooded ways around them. Count the wet and dry routes separately. |
 | Measured floor | The three New Vegas maps contain about 34,314 m², 39,527 m² and 66,228 m² of projected navigation floor. Combined 140,069 m². | The Glades have 51,773 m² and Miami has 788 m². Combined 52,561 m², about 37.5% of the current Tactics sample. Add about 87,508 m² to match that sample, then recalculate as both grow. |
 
-Run `python -B -m worlds.tests.compare_squad_maps <FCTactics.esp> <HighWater.esp> <world/province.json>` on the selected private builds. The measure counts stacked floors separately and verifies reciprocal navigation links. Record the largest connected area, routes from entry to objectives and extraction, time on foot and by boat, optional spaces, retreats and squad path failures. Play both directions with the same squad and comparable equipment. Only traversed, useful ground earns approval. Keep new Tactics content outside original mission triggers even where the national map overlaps.
+Run the module `worlds.tests.compare_squad_maps` with `<FCTactics.esp> <HighWater.esp> <world/province.json>` on the selected private builds. The measure counts stacked floors separately and verifies reciprocal navigation links. Record the largest connected area, routes from entry to objectives and extraction, time on foot and by boat, optional spaces, retreats and squad path failures. Play both directions with the same squad and comparable equipment. Only traversed, useful ground earns approval. Keep new Tactics content outside original mission triggers even where the national map overlaps.
 
 ### Route times and evidence
 

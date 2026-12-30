@@ -79,6 +79,7 @@ internal sealed partial class FalloutReferenceWorld
         var effects = source.Effects.Where(effect => FalloutCondition.AllPass(effect.Conditions, condition =>
             condition.RunOn == 0 ? condition.Function switch
             {
+                47 when condition.Argument2 == 0 => (float)FalloutInventoryItemCounts.Count(records, inventory, condition.FormArgument1),
                 586 when condition.Argument1 == 0 && condition.Argument2 == 0 => hardcore ? 1 : 0,
                 449 when condition.Argument2 == 0 => AcquiredPerks(reference).Contains(condition.FormArgument1) ? 1 : 0,
                 _ => Ask(condition)

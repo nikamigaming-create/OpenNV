@@ -224,7 +224,7 @@ internal sealed class RuntimeNativeNifSkeleton
         if (source.Value is { Flags: not 0 } effect) Console.WriteLine($"OPENNV_SKELETON_EFFECT_DIVERGENCE bone={source.Name} effect={effect.Value} not shown");
         var controllerChain = FalloutNifNodeControllerChain.Read(Source, source);
         foreach (var blend in controllerChain.OfType<FalloutNifBlendController>())
-            FalloutNifNodeControllerChain.RequireDormantBlend(source, blend);
+            FalloutNifNodeControllerChain.RequireDormantBlend(Source, source, blend);
         if (string.IsNullOrWhiteSpace(source.Name)) throw new InvalidDataException("NIF skeleton has an unnamed bone.");
         // Two bones of one name: whoever asks by name gets the first, and the second goes where its parent goes.
         var called = source.Name;

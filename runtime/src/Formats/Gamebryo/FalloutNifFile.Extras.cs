@@ -3,8 +3,6 @@ namespace OpenNV.Runtime.Formats.Gamebryo;
 internal sealed record FalloutNifCamera(FalloutNifBlock Block, string Name, FalloutNifTransform Transform, uint Flags,
     float Left, float Right, float Top, float Bottom, float Near, float Far, bool Orthographic, float[] ViewPort, float LodAdjust, int Scene) : FalloutNifObject(Block);
 
-internal sealed record FalloutNifBinaryExtraData(FalloutNifBlock Block, string Name, int Bytes) : FalloutNifObject(Block);
-
 internal sealed record FalloutNifWaterShaderProperty(FalloutNifBlock Block, string Name, int[] ExtraData, int Controller,
     ushort Smooth, uint ShaderType, uint ShaderFlags, uint ShaderFlags2, float EnvironmentMapScale) : FalloutNifObject(Block);
 
@@ -38,9 +36,7 @@ internal sealed partial class FalloutNifFile
     private FalloutNifBinaryExtraData ReadBinaryExtraData(FalloutNifBlock block, ref NifCursor cursor)
     {
         var name = ReadStringReference(ref cursor, "binary extra-data name");
-        var bytes = cursor.ReadCount32("binary extra-data size", MaximumTableEntries);
-        cursor.Skip(bytes, "binary extra data");
-        return new(block, name, bytes);
+        return new(block, name, cursor.ReadByteArray("binary extra data"));
     }
 
     private FalloutNifWaterShaderProperty ReadWaterShaderProperty(FalloutNifBlock block, ref NifCursor cursor)

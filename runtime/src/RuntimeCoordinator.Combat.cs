@@ -51,10 +51,14 @@ public partial class RuntimeCoordinator
     private NativeActorNavigationRoute FindNativeActorNavigationRoute(Vector3 from, Vector3 to, float radius)
     {
         EnsureNativeBotNavigation();
-        var units = _configuration.World.GameUnitsToMeters;
+        return FindActorRoute(_botNavigation!, _configuration.World.GameUnitsToMeters, from, to, radius);
+    }
+
+    internal static NativeActorNavigationRoute FindActorRoute(CellNavigationGraph graph, float units, Vector3 from, Vector3 to, float radius)
+    {
         Vector3 Source(Vector3 point) => new Vector3(point.X, -point.Z, point.Y) / units;
         Vector3 World(Vector3 point) => new Vector3(point.X, point.Z, -point.Y) * units;
-        var path = _botNavigation!.FindPath(Source(from), Source(to), out var prefixRegion, out var corridorFloor,
+        var path = graph.FindPath(Source(from), Source(to), out var prefixRegion, out var corridorFloor,
             destinationRadiusGameUnits: radius / units, actorHeightProjection: true);
         var points = path.Select(World).ToArray();
         Func<Vector3, bool> Prefix(Vector3 target, int resume)
@@ -65,14 +69,14 @@ public partial class RuntimeCoordinator
         var terminalFloor = NativeActorNavigationRoute.ReadTerminalFloor(points, Prefix);
         var corridor = corridorFloor(.01f / units, NativeCapsuleNavigation.SourceHeightTolerance / units);
         bool OnCorridorFloor(Vector3 point) => corridor(Source(point));
-        var sourceHash = _botNavigation.SourceSha256;
+        var sourceHash = graph.SourceSha256;
         // Keep source triangle identity at the original NAVM endpoint. The
         // ground mover must approach the actual target's physical altitude.
         var selectedSourcePoint = points[^1];
         points[^1] = new(points[^1].X, to.Y, points[^1].Z);
         if (radius <= 0) return new(points, PrefixArrival: Prefix,
             SourceSha256: sourceHash, TerminalFloor: terminalFloor, CorridorFloor: OnCorridorFloor);
-        var region = _botNavigation.ArrivalRegion(Source(from), Source(to), Source(selectedSourcePoint), radius / units,
+        var region = graph.ArrivalRegion(Source(from), Source(to), Source(selectedSourcePoint), radius / units,
             .01f / units, NativeCapsuleNavigation.SourceHeightTolerance / units, actorHeightProjection: true,
             reachableFloor: corridor);
         points = NativeCapsuleNavigation.TerminalRegionCorridor(points, point => region(Source(point)));

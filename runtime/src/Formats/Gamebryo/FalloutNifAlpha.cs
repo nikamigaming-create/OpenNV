@@ -26,6 +26,35 @@ internal readonly record struct FalloutNifAlphaState(
     /// <summary>How solid the picture is says where there is nothing.</summary>
     internal bool Gaps => TestEnabled || Blend != FalloutNifBlendMode.Opaque;
 
+    /// <summary>The threshold as shader source, always a floating-point literal.</summary>
+    internal string ShaderThreshold
+    {
+        get
+        {
+            var value = (Threshold / 255f).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            return value.Contains('.') || value.Contains('E') ? value : value + ".0";
+        }
+    }
+
+    internal string ShaderTest(string alpha)
+    {
+        // NIF TestFunction (not the stencil enum) has ALWAYS=0, NEVER=7.
+        // Both extrema are floating-point comparisons in Godot shading language.
+        var value = ShaderThreshold;
+        return TestFunction switch
+        {
+            0 => "true",
+            1 => $"{alpha} < {value}",
+            2 => $"{alpha} == {value}",
+            3 => $"{alpha} <= {value}",
+            4 => $"{alpha} > {value}",
+            5 => $"{alpha} != {value}",
+            6 => $"{alpha} >= {value}",
+            7 => "false",
+            _ => throw new InvalidDataException("Invalid NIF alpha test function."),
+        };
+    }
+
     internal static FalloutNifAlphaState ForLighting(FalloutNifShaderProperty shader, FalloutNifAlphaProperty? property)
     {
         var state = property is null ? new FalloutNifAlphaState(FalloutNifBlendMode.Opaque, false, 0, 0, true)

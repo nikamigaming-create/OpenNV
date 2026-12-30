@@ -640,11 +640,20 @@ internal static partial class RuntimeNativeNifMeshBuilder
             }
             RequirePlainVisualState(source.Block, -1, [], [], -1);
             var collision = VisualDonor ? null : Part("collision", source.Block.Index, () => ValidateVisualCollision(source.Block, source.CollisionObject));
-            if (source.Effects.Any(reference => reference != -1))
+            // A rigid FaceGen component is attached to the actor's head and
+            // uses scene lighting. Export lights belong only to the standalone
+            // head preview. Never attach them to the world as global lights.
+            var exportLights = RigidFaceBind != null && _source.FileVersion <= FalloutNifFile.UnsizedVersion
+                ? source.Effects.Where(id => id >= 0 && source.Children.Contains(id) &&
+                    _source.ReadObject(id) is FalloutNifDirectionalLight { Fields: { Controller: -1, CollisionObject: -1 } }
+                        or FalloutNifAmbientLight { Controller: -1, CollisionObject: -1 }).ToArray() : [];
+            if (source.Effects.Any(reference => reference != -1 && !exportLights.Contains(reference)))
                 Refuse("effects", source.Block.Index, new NotSupportedException(
                     $"NIF node {source.Block.Index} has unsupported dynamic effects."));
             var result = CreateNode(source.Name, source.Block.Index, source.Transform, source.Flags);
             result.SetMeta("opennv_nif_source_node", true);
+            if (exportLights.Length > 0)
+                result.SetMeta("opennv_nif_face_export_lights", exportLights);
             var inheritedEditorMarkers = _omitInheritedEditorMarkers;
             try
             {
@@ -681,6 +690,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 foreach (var child in source.Children)
                     if (child != -1)
                     {
+                        if (exportLights.Contains(child)) continue;
                         if (omitEditorMarkers && IsEditorMarkerRoot(child))
                             // Whatever hangs under the editor's marker is the editor's. The game drops the whole branch.
                             result.SetMeta("opennv_nif_editor_marker_dropped", child);
@@ -1654,7 +1664,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
 
         private FalloutNifMeshData ReadOwnedMeshData(FalloutNifGeometry geometry)
         {
-            var source = _source.ReadMeshData(geometry.Data);
+            var source = _source.ReadShapeData(geometry);
             if (_geometryOwner is null)
                 return source;
             var result = _geometryOwner(_source, geometry, source);

@@ -46,15 +46,23 @@ internal sealed class FalloutBsaArchive : IDisposable
     {
     }
 
+    internal static FalloutBsaArchive OpenOblivion(string path) =>
+        new(path, useOffsetDirectoryForAudit: false, expectedVersion: 103);
+
     internal FalloutBsaArchive(string path, bool useOffsetDirectoryForAudit)
+        : this(path, useOffsetDirectoryForAudit, ExpectedVersion)
+    {
+    }
+
+    private FalloutBsaArchive(string path, bool useOffsetDirectoryForAudit, uint expectedVersion)
     {
         _path = Path.GetFullPath(path);
         using var stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         if (stream.Length < HeaderBytes || reader.ReadUInt32() != ExpectedMagic)
             throw new InvalidDataException($"Not a Fallout BSA archive: {_path}");
-        if (reader.ReadUInt32() != ExpectedVersion)
-            throw new InvalidDataException($"OpenNV requires Fallout BSA version {ExpectedVersion}: {_path}");
+        if (reader.ReadUInt32() != expectedVersion)
+            throw new InvalidDataException($"OpenNV requires BSA version {expectedVersion}: {_path}");
         var folderRecordsOffset = reader.ReadUInt32();
         var archiveFlags = reader.ReadUInt32();
         var folderCount = reader.ReadUInt32();
@@ -103,7 +111,8 @@ internal sealed class FalloutBsaArchive : IDisposable
         DirectoryTableReadOperations = directory.Value.ReadOperations;
         DirectoryTableBytes = directory.Value.BytesRead;
         var archiveCompressed = (archiveFlags & ArchiveCompressedFlag) != 0;
-        _embeddedNames = (archiveFlags & EmbeddedNamesFlag) != 0;
+        // 103 assigns this flag to a different archive option and has no per-file prefix.
+        _embeddedNames = expectedVersion >= 104 && (archiveFlags & EmbeddedNamesFlag) != 0;
         var minimumDataOffset = checked(folderBlocksEnd + totalFileNameBytes);
         _members = new Dictionary<string, Member>(StringComparer.OrdinalIgnoreCase);
         for (var index = 0; index < indexed.Count; ++index)

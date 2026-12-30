@@ -39,6 +39,27 @@ internal static class FaceMaterialSynthetic
             null, settings, path => path.Contains("facemods/") ? null : dds);
         Require(absent.CanRender && absent.BaseMod.LogicalPath == FalloutNpcFaceMaterial.DefaultBaseMod().LogicalPath,
             "a face without a tint of its own keeps the plain one");
+        var shared = FalloutNpcFaceMaterial.Resolve(stack, appearance, head, "textures/head.dds", "textures/head_n.dds",
+            "textures/head_sk.dds", settings, path => path is "textures/head-old_sk.dds" or "textures/head-old_n.dds" ? null : dds);
+        Require(shared.CanRender && shared.BaseTexturePath == head.TexturePath && shared.NormalTexturePath == "textures/head_n.dds" &&
+            shared.ScatteringTexturePath == "textures/head_sk.dds", "diffuse-only race skin keeps the model maps");
+        var missingSkin = FalloutNpcFaceMaterial.Resolve(stack, appearance, head, "textures/head.dds", "textures/head_n.dds",
+            "textures/head_sk.dds", settings, path => path.EndsWith("_sk.dds", StringComparison.Ordinal) ? null : dds);
+        Require(missingSkin.CanRender && missingSkin.ScatteringTexturePath is null,
+            "skin without a scattering map is plain skin");
+        var torso = head with { Role = "body", TexturePath = "textures/painted.dds", BipedSlots = 4 };
+        var hand = head with { Role = "hand-left", TexturePath = "textures/hand.dds", BipedSlots = 8 };
+        var outfit = torso with { Role = "armor", TexturePath = null };
+        var exposed = FalloutNpcFaceMaterial.ExposedSkin(outfit, [torso, hand]);
+        Require(exposed.TexturePath == torso.TexturePath && exposed.TextureSource == torso.Source &&
+            exposed.ModelPath == outfit.ModelPath && exposed.Role == "armor", "armor preserves geometry while exposing race skin");
+        var normal = FalloutNpcFaceMaterial.ResolvePartTexturePaths(exposed, "textures/default.dds", "textures/default_n.dds", null,
+            path => path == "textures/painted_n.dds");
+        Require(normal.NormalTexturePath == "textures/painted_n.dds" && normal.ScatteringTexturePath is null,
+            "skin normal comes from available race companion");
+        Require(FalloutNpcFaceMaterial.ExposedSkin(outfit with { BipedSlots = 12 }, [torso, hand]).TexturePath is null &&
+            FalloutNpcFaceMaterial.ExposedSkin(outfit with { TexturePath = "explicit" }, [torso]).TexturePath == "explicit",
+            "ambiguous slots and explicit texture overrides must not be replaced");
         var eye = head with { Role = "eye-left", TexturePath = "textures/blue-eye.dds" };
         var mouth = head with { Role = "mouth", TexturePath = "textures/raider-mouth.dds" };
         var sharedNormal = FalloutNpcFaceMaterial.ResolvePartTexturePaths(mouth, "textures/mouth.dds", "textures/mouth_n.dds", null, _ => false);

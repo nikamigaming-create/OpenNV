@@ -150,7 +150,7 @@ class Highway:
                     self.y[piece] -= seconds * self.aux['*FCRoadSpeed']
             elif line == 'rPiece.SetPosEx (rPiece.GetPos X) (rPiece.GetStartingPos Y) (rPiece.GetPos Z)':
                 self.y[local['rPiece']] = self.start[local['rPiece']]
-            elif line == 'rPiece.SetNifBlockRotation "Wheel" 0 0 0 1' and local['rPiece'] == WHEEL:
+            elif line == 'rPiece.SetNifBlockRotation "Wheel" 0 0 0 0' and local['rPiece'] == WHEEL:
                 self.wheel = 0
             elif m := re.fullmatch(r'(r\w+)\.(SetScale|Enable|Disable)', cmd):
                 form = local[m[1]]

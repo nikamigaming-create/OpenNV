@@ -37,7 +37,8 @@ internal sealed partial class FalloutReferenceWorld
         var actor = Actor(reference);
         if (!actor.ActorValues.TryGetValue("health", out var health))
         {
-            health = new(HealthSource(reference).Health);
+            health = new(_healthSources.TryGetValue(reference, out var source)
+                ? source.Health : FalloutActorHealthSource.ReadBaseHealth(records, actor.Base, actor.Templates, PlayerLevelFor(actor)));
             actor.ActorValues.Add("health", health);
             actor.Injury ??= new(health.Base == 0, null, new Dictionary<byte, float>());
         }

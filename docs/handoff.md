@@ -1,7 +1,7 @@
 # Handoff, 29 December 2026
 
-Another agent coordinates for a day or more. `plan.md` stays the only plan; this page says how the work is run, what comes next in which order, and what nobody may do.
-**While it is in force it goes before `AGENTS.md` and `plan.md` where they differ:** no `codex/` branches, no pull requests, no push, no merge into `main`. Give it to every helper.
+The handoff ended on 30 December 2026: its work was reviewed and joined into `main`. `AGENTS.md` and `plan.md` go first again. This page stays for how the PC is shared, where work
+lies that Git does not have, and what nobody may do.
 Details of each line of work lie in `local/handoff/`, one file each, on the owner's PC only. `local/handoff/older/` is from 26 December and only of use for names in it.
 
 ## Read first, in this order
@@ -12,10 +12,7 @@ Details of each line of work lie in `local/handoff/`, one file each, on the owne
 
 ## How the work is run
 
-- **One branch.** Everything is on `codex/opennv-unified`; Filthy Casuals is on `ttwvr-1.3.1` in `D:/code/ttwvr-seated-controls`. While this handoff is in force, work goes on
-  `asterisk/next`, cut from that branch, in each of the two repositories, and the two folders themselves are switched to it. Wherever a note says to merge
-  `codex/opennv-unified`, take `asterisk/next`. Helpers work in worktrees of their own and are merged into `asterisk/next`. **Nothing is pushed.** The next
-  coordinator reads the changes, runs the check and pushes.
+- **One branch.** Everything is on `main`. Wherever a note names `codex/opennv-unified` or `asterisk/next`, take `main`. New work goes on a short `codex/` branch.
 - **A step is done** when it was seen working in the running game, by ordinary play, and the log says how. A build that succeeds, a count of records or a fine picture prove nothing.
 - **Two lines for the PC.** Whatever opens New Vegas: `bash local/bench/lane.sh <place> <minutes> <command>`. Whatever else is heavy, such as Godot, exports and voices:
   `bash local/bench/lane2.sh <place> <minutes> <command>`. A lower place goes first, 20 minutes at most. One New Vegas and one Godot at a time, side by side is fine. Builds go
@@ -41,8 +38,8 @@ Details of each line of work lie in `local/handoff/`, one file each, on the owne
 
 ## Work folders that must stay
 
-These worktrees under `.claude/worktrees/` hold builds, models or a save that Git does not have. Work on those rows there: in the folder, `git switch -c asterisk/<row> asterisk/next`, and
-merge back into `asterisk/next`. Remove none of them, and do not start again somewhere else what already lies there.
+These worktrees under `.claude/worktrees/` hold builds, models or a save that Git does not have. Work on those rows there: in the folder, `git switch -c codex/<row> main`, and
+bring it back through a pull request. Remove none of them, and do not start again somewhere else what already lies there.
 
 | Folder | Rows | Holds |
 | --- | --- | --- |
@@ -85,7 +82,7 @@ Stuck for more than an hour on one thing, or refused twice: write down what was 
 
 - **Nothing taken from a game leaves the PC**, nor anything built out of one: models, textures, people, voices, maps, plugins, saves, films with the game's sound. Not to GitHub, not to
   any service, not to an online tool. The owner's game folders are only read; the logs that our own test plugins write there are fine.
-- **Do not push, publish, release, upload, open or merge pull requests, or write to anybody.** Never push `refs/local-safety/*`.
+- **Do not publish a release or write to anybody** without the owner's word. Never push `refs/local-safety/*`.
 - **Do not delete for good** what you did not make yourself, and touch none of the owner's saves, installed mods or Mod Organizer
   profiles, the one called `OpenNV` included. Test profiles are copies in a folder of your own. Never `git reset --hard`,
   `git clean`, a bare `git stash`, a forced checkout or a rewritten history.
@@ -100,5 +97,5 @@ Stuck for more than an hour on one thing, or refused twice: write down what was 
 
 ## The log
 
-Keep `docs/asterisk-log.md` on `asterisk/next`, newest entry on top, written after each piece of work and before a break: what was done, commit, how it was proven or that it was not,
+Keep `docs/asterisk-log.md`, newest entry on top, written after each piece of work and before a break: what was done, commit, how it was proven or that it was not,
 what is broken now, what was guessed, what files outside Git changed. The next coordinator starts from it.

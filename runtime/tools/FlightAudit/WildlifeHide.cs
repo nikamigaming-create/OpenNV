@@ -43,7 +43,8 @@ internal sealed class WildlifeHide(Func<Vector3, float> floor, Func<Vector3, Vec
     /// <param name="last">Where the camera stood before, if it was at the same animal. It should look quite different now.</param>
     /// <param name="portrait">The second path follows the head. Prefer a three-quarter view and keep both flanks in sight.</param>
     /// <param name="elevation">Preferred angle above the animal in degrees. Small animals are often below grass height.</param>
-    internal Place? Find(Vector3[] first, Vector3[] second, float seconds, WildlifeScreen[] screens, float room, Vector3? last = null, bool portrait = false, float elevation = 0)
+    /// <param name="standingLevel">Lowest useful camera footing when the subject is above the terrain on a bridge or pier.</param>
+    internal Place? Find(Vector3[] first, Vector3[] second, float seconds, WildlifeScreen[] screens, float room, Vector3? last = null, bool portrait = false, float elevation = 0, float? standingLevel = null)
     {
         var middle = first.Aggregate(Vector3.Zero, (sum, at) => sum + at) / first.Length;
         var spread = first.Max(at => at.DistanceTo(middle));
@@ -54,7 +55,7 @@ internal sealed class WildlifeHide(Func<Vector3, float> floor, Func<Vector3, Vec
             {
                 var angle = way * MathF.Tau / Ways;
                 var foot = middle + new Vector3(MathF.Sin(angle), 0, MathF.Cos(angle)) * (distance * room + spread * .7f);
-                foot.Y = floor(foot);
+                foot.Y = Math.Max(floor(foot), standingLevel ?? float.NegativeInfinity);
                 foreach (var height in elevation > 0 ? Raised : Heights)
                 {
                     var eye = foot + Vector3.Up * height;

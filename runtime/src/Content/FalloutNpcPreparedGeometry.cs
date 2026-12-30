@@ -8,7 +8,7 @@ namespace OpenNV.Runtime.Content;
 internal sealed record FalloutNpcPreparedPart(FalloutNpcAppearancePart Part, FalloutNifFile Model,
     string? SelectedShape, string? MorphIdentity,
     IReadOnlyDictionary<int, FalloutNifMeshData> Geometry,
-    IReadOnlyDictionary<int, IReadOnlyDictionary<string, Vector3[]>> Morphs);
+    IReadOnlyDictionary<int, IReadOnlyDictionary<string, Vector3[]>> Morphs, string? IncompatibleMorph = null);
 
 internal sealed record FalloutNpcPreparedGeometry(FalloutNpcAppearance Appearance, byte[] Skeleton,
     IReadOnlyDictionary<string, FalloutNifTransform>? HeadBinds, IReadOnlyList<FalloutNpcPreparedPart> Parts)
@@ -25,7 +25,8 @@ internal sealed record FalloutNpcPreparedGeometry(FalloutNpcAppearance Appearanc
             if (part.ModelPath is null) throw new InvalidDataException($"NPC model {part.Source}/{part.Role} has no NIF path.");
             try
             {
-                var model = NativeOwnedNifCache.Read(source, part.ModelPath, out _);
+                var model = NativeOwnedNifCache.Read(source, part.ModelPath, out var modelOwner);
+                string? incompatible = null;
                 var selected = FalloutNpcAppearanceHairShape.Select(appearance, part);
                 var morphSource = FalloutNpcAppearanceMorph.Resolve(source, part, selected);
                 var morph = morphSource is null ? null : new FalloutNpcFaceGeometry(appearance, part, morphSource.Geometry, selected);
@@ -39,10 +40,19 @@ internal sealed record FalloutNpcPreparedGeometry(FalloutNpcAppearance Appearanc
                         var shape = model.ReadGeometry(block.Index);
                         if (selected is not null && !shape.Name.Equals(selected, StringComparison.OrdinalIgnoreCase)) continue;
                         var mesh = model.ReadMeshData(shape.Data);
+                        if (morphSource is not null && FalloutNpcAppearanceMorph.IsForeignArmorTable(part.Role, modelOwner,
+                            morphSource.ResourceOwner, mesh.Vertices.Length, morphSource.Geometry.VertexCount, expressions is not null))
+                        {
+                            if (model.Blocks.Count(b => b.TypeName is "NiTriShape" or "NiTriStrips" or "BSSegmentedTriShape") != 1)
+                                throw new NotSupportedException("Equipment morph requires its multi-shape vertex order.");
+                            incompatible = $"{part.ModelPath} has {mesh.Vertices.Length} vertices, foreign EGM has {morphSource.Geometry.VertexCount}";
+                            morphSource = null;
+                            morph = null;
+                        }
                         if (morph is not null) geometry.Add(block.Index, mesh = morph.Apply(model, shape, mesh));
                         if (expressions is not null) morphs.Add(block.Index, expressions.Build(model, shape, mesh));
                     }
-                parts.Add(new(part, model, selected, morphSource?.ResourceOwner, geometry, morphs));
+                parts.Add(new(part, model, selected, morphSource?.ResourceOwner, geometry, morphs, incompatible));
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException)
             {
