@@ -5,6 +5,24 @@ namespace OpenNV.Runtime.Content;
 // until the player actually enters its center cell.
 internal static class FalloutExteriorStreamTarget
 {
+    // A flying eye can turn over the same patch many times. Keep the current
+    // grid while its inner ring covers both the eye and a short projection of
+    // its motion. The outer ring remains available while a replacement loads.
+    internal static bool CoveredInFlight((int X, int Y) center, float x, float y, float vx, float vy, float units)
+    {
+        if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(vx) || !float.IsFinite(vy) ||
+            !float.IsFinite(units) || units <= 0) throw new ArgumentOutOfRangeException(nameof(units));
+        var width = units * 4096;
+        const float seconds = .35f;
+        bool Inside(float position, float velocity, int cell)
+        {
+            var offset = position - (cell + .5f) * width;
+            var limit = 1.5f * width;
+            return Math.Abs(offset) < limit && Math.Abs(offset + velocity * seconds) < limit;
+        }
+        return Inside(x, vx, center.X) && Inside(y, vy, center.Y);
+    }
+
     // Never more than one cell ahead: farther, the loaded land would end right behind the eye.
     internal static (int X, int Y) Predict(float xMeters, float yMeters, float vx, float vy, float units)
     {

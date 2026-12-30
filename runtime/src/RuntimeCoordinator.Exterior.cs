@@ -200,6 +200,10 @@ public partial class RuntimeCoordinator
             if (flying || coordinates == _nativeActiveCell.Cell.Coordinates)
             {
                 var ahead = FalloutExteriorStreamTarget.Predict(position.X, -position.Z, speed.X, -speed.Z, units);
+                if (flying && _nativeActiveCell.Cell.Coordinates is { } center &&
+                    _nativeWalkableGrid.Contains(coordinates) && _nativeWalkableGrid.Contains(ahead) &&
+                    FalloutExteriorStreamTarget.CoveredInFlight(center, position.X, -position.Z, speed.X, -speed.Z, units))
+                    return;
                 target = (ahead.X, ahead.Y);
             }
             if (target == _nativeActiveCell.Cell.Coordinates || target == _nativeGridFailed) return;

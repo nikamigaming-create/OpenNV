@@ -68,6 +68,7 @@ public partial class RuntimeCoordinator
             if (!_nativeReferences!.IsResident(reference))
             {
                 arrival.Discard();
+                if (OutOfTime()) return;
                 continue;
             }
             if (PlaceNativeArrival(arrival) is { } node)

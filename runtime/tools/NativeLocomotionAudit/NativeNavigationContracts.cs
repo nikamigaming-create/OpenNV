@@ -276,6 +276,12 @@ internal static partial class NativeNavigationContracts
         }
         const float units = .0142875f;
         var width = 4096 * units;
+        if (!FalloutExteriorStreamTarget.CoveredInFlight((-1, 0), -width * 1.1f, width * 1.1f, -2, 1, units) ||
+            FalloutExteriorStreamTarget.CoveredInFlight((-1, 0), width, 0, 0, 0, units) ||
+            FalloutExteriorStreamTarget.CoveredInFlight((0, 0), 0, -width * 1.1f, 0, 150, units) ||
+            FalloutExteriorStreamTarget.CoveredInFlight((0, 0), width * 1.7f, width, 125, 0, units) ||
+            !FalloutExteriorStreamTarget.CoveredInFlight((0, 0), width * 1.7f, width, -125, 0, units))
+            throw new InvalidOperationException("Flight demand lost inner-ring coverage, negative coordinates or lead time.");
         if (FalloutExteriorStreamTarget.Predict(width - 10, 10, 5, 0, units) != (1, 0) ||
             FalloutExteriorStreamTarget.Predict(-1, -1, 0, 0, units) != (-1, -1) ||
             FalloutExteriorStreamTarget.Predict(-1, -1, -1000, 1000, units) != (-2, 0))

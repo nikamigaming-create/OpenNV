@@ -181,12 +181,22 @@ internal partial class RuntimeNativeReferencePresentation : Node
             timing?.Add("reference-residency-" + name, System.Diagnostics.Stopwatch.GetElapsedTime(started, now).TotalMilliseconds);
             started = now;
         }
-        // Whoever left before and is still about would be in the way of those who come now.
-        PutAway();
         var retained = references.Select(reference => reference.FormKey).ToHashSet();
         if (retained.Count != references.Count)
             throw new InvalidDataException("Resident presentation contains duplicate source references.");
         Mark("index");
+        // A replacement needs its old bindings gone. Inactive scenery outside
+        // both grids can still be destroyed in the ordinary per-frame budget.
+        if (gradually)
+        {
+            while (_leaving.TryDequeue(out var key))
+            {
+                if (_referencesByKey.ContainsKey(key) || !_warmNodes.TryGetValue(key, out var warm)) continue;
+                PutAway(key, retire: retained.Contains(key) || warm.Node is CharacterBody3D);
+            }
+        }
+        else PutAway();
+        Mark("departures");
         foreach (var key in _enabled.Keys.Where(key => !retained.Contains(key)).ToArray()) Leave(key);
         foreach (var reference in references)
             if (!_enabled.ContainsKey(reference.FormKey))
@@ -199,7 +209,12 @@ internal partial class RuntimeNativeReferencePresentation : Node
         foreach (var reference in references) _referencesByKey[reference.FormKey] = reference;
         _unresolvable.Clear();
         _allChanged = true;
-        foreach (var key in _warmNodes.Keys.Where(key => !retained.Contains(key))) _leaving.Enqueue(key);
+        // Leave already queued the actors. Silence and disable the scenery
+        // before spending time freeing inactive nodes from older grids.
+        foreach (var (key, warm) in _warmNodes)
+            if (warm.Active && warm.Node is not CharacterBody3D && !retained.Contains(key)) _leaving.Enqueue(key);
+        foreach (var (key, warm) in _warmNodes)
+            if (!warm.Active && !retained.Contains(key) && !Retains(warm)) _leaving.Enqueue(key);
         Mark("exchange");
         if (gradually) return;
         PutAway();
@@ -274,7 +289,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
         }
     }
 
-    private void PutAway(FalloutFormKey key)
+    private void PutAway(FalloutFormKey key, bool retire = true)
     {
         if (!_warmNodes.TryGetValue(key, out var warm)) return;
         if (warm.Active)
@@ -282,7 +297,7 @@ internal partial class RuntimeNativeReferencePresentation : Node
             PutOut(warm.Node);
             _warmNodes[key] = warm = warm with { Active = false };
         }
-        if (!Retains(warm)) Forget(key);
+        if (retire && !Retains(warm)) Forget(key);
     }
 
     /// <summary>Lets go of a kept model at once, as when its thing now stands elsewhere.</summary>
