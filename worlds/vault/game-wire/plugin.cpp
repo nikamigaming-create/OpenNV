@@ -93,7 +93,8 @@ double seconds();
 // Bounded main-loop timing. No pictures, GPU readbacks or file I/O per tick.
 // Keep the time spent in the ordinary quarter-second status update in the measurement.
 struct Intervals {
-    std::array<double, 16384> values{};
+    // Enough for a 14 minute crossing at 144 Hz. Allocate only in timing sessions.
+    std::vector<double> values;
     size_t count = 0;
     double last = 0;
     bool collecting = false;
@@ -105,6 +106,7 @@ struct Intervals {
     }
     std::string start() {
         if (collecting) return "timing already active";
+        values.resize(128 * 1024);
         count = 0;
         collecting = true;
         last = seconds();

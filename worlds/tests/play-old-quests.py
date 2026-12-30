@@ -38,6 +38,11 @@ class Story(Land):
         world = next(w for w in flat.WORLDS if w.plugin == plugin.file.name)
         super().__init__(world, data, minutes)
         flat.HOME = home.WORK/'old-quests-game'
+        self.read_story(data, plugin, pictures, flat.GOODSPRINGS)
+
+    def read_story(self, data, plugin, pictures, return_point):
+        """Read the same runtime data under either launcher, without touching a profile."""
+        self.return_point = return_point
         self.scripts = Path(data)/'NVSE/user_defined_functions'
         self.plugin, self.pictures, self.shots, self.faults, self.helped = plugin, pictures, 0, [], []
         self.base = {ref: base for ref, base, _, _ in plugin.placed}
@@ -113,7 +118,7 @@ class Story(Land):
         """To a room, through everything that lies between. From the land every door on it counts as near."""
         if self.here is None or not self.plugin.cells.get(self.here):
             self.here = next(cell for cell, _ in self.plugin.doors.values() if not self.plugin.cells.get(cell))
-        goal = self.rooms.get(self.world.key + room) if room else None
+        goal = self.rooms[self.world.key + room] if room else None
         for step in self.way(goal):
             self.through(*step)
         return self.check(f'the way leads to {room or "the land"}', self.inside(goal))
@@ -126,7 +131,8 @@ class Story(Land):
         else:
             self.use(ref, floor)
             there = next(cell for step, cell in self.steps(self.cell[ref]) if step == (kind, ref, floor))
-        self.until(lambda: self.inside(there), 20)
+        if not self.until(lambda: self.inside(there), 20):
+            raise RuntimeError(f'{kind} {ref & 0xffffff:06x} never reached {self.plugin.names.get(there, "the land")}')
         self.settled()
         self.here = there
         print(f'      {kind} {ref & 0xffffff:06x} to {self.plugin.titles.get(there) or "the land"}: {self.inside(there)}', flush=True)
@@ -149,7 +155,8 @@ class Story(Land):
         """Shortens a walk. Inside one land it goes by way of the Mojave, or the ground there would stay unloaded."""
         cell = self.cell[ref]
         if not self.plugin.cells.get(cell) and self.here is not None and not self.plugin.cells.get(self.here):
-            self._jump(*flat.GOODSPRINGS)
+            if not self._jump(*self.return_point):
+                raise RuntimeError('Failed to leave the old land before changing towns')
         self.about(self.said(ref), how)
         self.settled()
         self.help(f'the player was put at {self.plugin.names.get(self.base[ref], "")} {ref & 0xffffff:06x} in {self.plugin.titles.get(cell) or "the land"} instead of walking there')
@@ -250,12 +257,16 @@ class Story(Land):
 def compiled(s):
     """The game itself compiles every script of the land. One word it does not know stops a whole script."""
     names = sorted(path.relative_to(s.scripts).as_posix() for path in s.scripts.glob('FCWorlds/*.txt'))
+    if not names:
+        raise RuntimeError('No scripts to compile')
     for at in range(0, len(names), TOGETHER):
         part = names[at:at + TOGETHER]
         looks = ''.join(f'let rCall := CompileScript "{name}"\nif eval !(IsFormValid rCall)\nlet sBad := sBad + "{n} "\nendif\n' for n, name in enumerate(part))
         bad = s.answer(f'let sBad := " "\n{looks}SetFunctionValue sBad', 'ref rCall\nstring_var sBad')
         if bad == 'no answer':
             raise SystemExit(f'the game does not answer about {part[0]} and those after it')
+        if at % (10 * TOGETHER) == 0 or at + len(part) == len(names):
+            print('Classic compiled through', at + len(part), 'of', len(names), flush=True)
         for n in bad.split():
             s.check(f'{part[int(n)]} compiles', False)
     print('     ', len(names), 'scripts looked at', flush=True)

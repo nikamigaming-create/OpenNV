@@ -43,12 +43,16 @@ class Missions(Land):
     def __init__(self, built, land, minutes):
         super().__init__(flat.World(TITLE, PLUGIN, 'FCT'), built / 'Data', minutes)
         flat.HOME = home.WORK / 'tactics-game'
+        self.read_mission(built, land)
+        self.pictures.mkdir(exist_ok=True)
+        for old in self.pictures.glob(f'{land}-*'): old.unlink()
+
+    def read_mission(self, built, land):
+        """Read only the mission script, actors and the land's own travel graph."""
         self.places = json.loads((built / 'built.json').read_text())
         self.pictures, self.faults, self.shots = built / 'played', [], 0
         self.built, self.land, self.tale = built, land, TALES[f'mission{land:02}']
         self.routes = Routes(built / 'Data' / PLUGIN, land)
-        self.pictures.mkdir(exist_ok=True)
-        for old in self.pictures.glob(f'{land}-*'): old.unlink()
         self.refs, self.how, self.heard = {}, {}, []
         self.spoken = json.loads((built / 'lines.json').read_text(encoding='utf8'))
         raw = (built / 'Data' / PLUGIN).read_bytes()
@@ -154,10 +158,13 @@ class Missions(Land):
         who = self.who(land, person)
         self.about(who, 'player.MoveTo rWho 110 0 10')
         time.sleep(1)
-        faced = self.face(who)
         self.between(land, person)
-        self.press(USE)
-        opened = self.until(self.talking, 4)
+        # A squad member can step onto the reticle during the state queries.
+        # Check the speaker immediately before Use and never open a bystander's menu.
+        faced = self.face(who)
+        if faced:
+            self.press(USE)
+        opened = faced and self.until(self.talking, 4)
         self.check(f'{person} talks (seen: {faced})', opened)
         if not opened:
             self.shot(f'silent-{person}')
@@ -170,7 +177,9 @@ class Missions(Land):
             if words == answers[0]: self.shot(f'talk-{person}')
             row = next((n for n, line in lines if words in line), None)
             self.check(f'{person} can be told "{words}": {[line for _, line in lines]}', row is not None)
-            if row is not None: self.run(f'ClickMenuButton "DialogMenu/NOGLOW_BRANCH/DM_TopicList/*:{row}"')
+            if row is None:
+                break
+            self.run(f'ClickMenuButton "DialogMenu/NOGLOW_BRANCH/DM_TopicList/*:{row}"')
             self.hear(who, person, words)
         self.until(lambda: self.lines(), 14)
         self.run('CloseActiveMenu')

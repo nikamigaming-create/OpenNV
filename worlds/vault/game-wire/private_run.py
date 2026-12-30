@@ -1,5 +1,6 @@
 """Run a bounded wire test from lane.sh on a private desktop and disposable profile."""
 import argparse
+import ctypes
 import os
 from pathlib import Path
 import shutil
@@ -23,7 +24,7 @@ def stage(root, target, hall, trial):
     game = root / 'game'
     game.mkdir()
     wrappers = set() if getattr(trial, 'RENDERER', False) else {'dsound.dll', 'd3d9.dll'}
-    native_sound = trial.__name__ == 'opening_flat' or (
+    native_sound = getattr(trial, 'NATIVE_SOUND', False) or trial.__name__ == 'opening_flat' or (
         trial.__name__ == 'trip_wire' and os.environ.get('FC_TRIP_NATIVE_SOUND') == '1')
     if native_sound:
         wrappers.discard('dsound.dll')
@@ -110,14 +111,30 @@ def worker(args):
             children = flat.games()
             if launcher.poll() is not None:
                 raise RuntimeError(f'Launcher ended early {launcher.returncode}')
-            if wire.alive() and int(wire.state().get('process', 0)) in children:
+            current = wire.state()
+            pid = int(current.get('process', 0))
+            if wire.alive() and pid in children:
                 break
             time.sleep(.03)
         else:
             silent_start(children)
             raise RuntimeError('No wire from our own game')
-        print('Private wire ready', wire.state(), flush=True)
-        trial.run(profile)
+        print('Private wire ready', current, flush=True)
+        # Hold query-only access to the verified child so a crash can be
+        # distinguished from a slow reply, even after Windows retires its PID.
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        process = ctypes.c_void_p(kernel.OpenProcess(0x1000, False, pid))
+        if not process.value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            trial.run(profile)
+        finally:
+            code = ctypes.c_uint32()
+            if kernel.GetExitCodeProcess(process, ctypes.byref(code)):
+                status = 'running' if code.value == 259 else f'exited {code.value:08X}'
+                print('Private game', status, 'last state', wire.state(), flush=True)
+            kernel.CloseHandle(process)
     finally:
         if hasattr(trial, 'report_worker'):
             try:
@@ -131,7 +148,7 @@ def worker(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip', 'highway_wire',
+    parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip', 'highway_wire', 'mission_wire', 'classic_wire', 'water_wire',
                                         'station', 'arcade_trip', 'license_wire', 'machine_wire', 'rt_trial', 'survey_wire',
                                         'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire', 'clinic_wire', 'discharge_wire', 'bedside_wire', 'use_wire', 'opening_flat', 'hill_wire', 'live_wire', 'birth_wire', 'home_wire', 'second_wire', 'land_wire', 'intro_wire', 'stream_wire'])
     parser.add_argument('--trials', type=Path, default=LOCAL.parent / 'mods/high-water/trials')
@@ -155,12 +172,12 @@ def main():
             if result:
                 lines = (booth.qa / 'desktop-test.log').read_text(errors='replace').splitlines()
                 print('\n'.join(line for line in lines if not line.startswith('Fly result '))[-2200:])
-            elif args.test not in ('stream_wire', 'survey_wire'):
+            elif args.test not in ('stream_wire', 'survey_wire', 'highway_wire', 'mission_wire', 'classic_wire'):
                 print((booth.qa / 'desktop-test.log').read_text(errors='replace')[-2200:])
-            if args.test in ('rt_trial', 'use_wire', 'trip_wire', 'hill_wire', 'live_wire', 'birth_wire', 'home_wire', 'second_wire', 'land_wire', 'intro_wire', 'stream_wire', 'survey_wire', 'highway_wire'):
+            if args.test in ('rt_trial', 'use_wire', 'trip_wire', 'hill_wire', 'live_wire', 'birth_wire', 'home_wire', 'second_wire', 'land_wire', 'intro_wire', 'stream_wire', 'survey_wire', 'highway_wire', 'mission_wire', 'classic_wire'):
                 lines = (booth.qa / 'desktop-test.log').read_text(errors='replace').splitlines()
                 for line in lines:
-                    if line.startswith(('Hill ', 'Highway ', 'Home ', 'Land ', 'Second ', 'View ', 'Fly ', 'Intro ', 'Preview cadence', 'Game clock', 'Decoded take', 'Recorded mix',
+                    if line.startswith(('Classic ', 'Mission ', 'Water ', 'Private game ', 'Hill ', 'Highway ', 'Home ', 'Land ', 'Second ', 'View ', 'Fly ', 'Intro ', 'Preview cadence', 'Game clock', 'Decoded take', 'Recorded mix',
                                         'Captured game peak', 'Moving view', 'View delta', 'Diagnostic ',
                                         'Mix levels', 'Cue', 'Active', 'End ', 'Private audio', 'Signed photograph',
                                         'Private keyboard', 'Reticle', 'Dispatch input', 'Envelope clue',
