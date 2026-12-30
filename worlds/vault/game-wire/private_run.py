@@ -106,7 +106,7 @@ def worker(args):
     launcher = subprocess.Popen(cmd, env=env)
     flat.FAMILY.add(launcher.pid)
     try:
-        deadline = time.monotonic() + 75
+        deadline = time.monotonic() + getattr(trial, 'START_SECONDS', 75)
         while time.monotonic() < deadline:
             children = flat.games()
             if launcher.poll() is not None:

@@ -260,6 +260,10 @@ class Speech:
             if b is False:return a
             return [x+y for x in a for y in b]
         if e[0]=='is_success':
+            # A completed roll may already have been reduced to a number.
+            # Match ClassicIntCampaignCommands rather than rolling again.
+            if isinstance(e[1], (int, float)):
+                return (e[1] in (2, 3)) == yes
             got=self.success(e[1])
             if got is None:self.lost['roll '+e[1][0]]+=1;return not yes
             return [[lambda more,g=got:g(more,'>=' if yes else '<')]]

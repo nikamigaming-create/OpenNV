@@ -143,6 +143,15 @@ class World:
                 return UNPLACED
         return NEVER
 
+    @cached_property
+    def operators_by_form(self):
+        """Only writers of this variable can pass brings(). Keep original order."""
+        found = defaultdict(list)
+        for operator in self.plugin.operators:
+            for form in dict.fromkeys(key for key, _ in operator.sets):
+                found[form].append(operator)
+        return found
+
     def way_lacks(self, deed, form, sign, wanted):
         """What one original way lacks."""
         here = [floor for floor, scripts in self.floors.items() if deed.script in scripts or any(stem == floor[0] and kind in (events.MAP, events.MADE) for stem, kind in self.places[deed.script])]
@@ -153,7 +162,8 @@ class World:
         who = self.plugin.speakers(deed.script)
         if not who & set(self.reach.people):
             return frozenset({f'nobody there: {deed.script}'})
-        made = [one for one in self.plugin.operators if (who & set(one.who) or self.followed(one, deed)) and self.brings(one, form, sign, wanted)]
+        made = [one for one in self.operators_by_form.get(form, ())
+                if (who.intersection(one.who) or self.followed(one, deed)) and self.brings(one, form, sign, wanted)]
         if not made:
             return self.never_written(deed)
         return min((self.operator_lacks(one) for one in made), key=lambda w: (len(w), sorted(w)))
@@ -168,7 +178,8 @@ class World:
 
     def event_lacks(self, deed, form, sign, wanted):
         """What an event of a thing, a person or a map lacks."""
-        made = [self.operator_lacks(one) for one in self.plugin.operators if self.followed(one, deed) and self.brings(one, form, sign, wanted)]
+        made = [self.operator_lacks(one) for one in self.operators_by_form.get(form, ())
+                if self.followed(one, deed) and self.brings(one, form, sign, wanted)]
         return min(made, key=lambda w: (len(w), sorted(w)), default=frozenset({f'event {deed.event}: {deed.script}'}))
 
     def home(self, script):
@@ -257,7 +268,7 @@ class World:
         item = re.search(r'carrie[sd](?:_obj)?\(\w+, (\d+)', text)
         if item:
             return f'item {self.items.get(int(item[1]), item[1])}'
-        if e[0] in ('==', '!=') and isinstance(e[1], tuple) and e[1][0] in HOLDS:
+        if isinstance(e, tuple) and e[0] in ('==', '!=') and isinstance(e[1], tuple) and e[1][0] in HOLDS:
             return 'question that compares a comparison'
         return 'question ' + re.sub(r'\(.*', '', text.strip('('))
 

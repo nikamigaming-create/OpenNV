@@ -9,6 +9,13 @@ from worlds.classic import by_number, speech, sums, telling, timers
 
 
 class BranchNumbers(unittest.TestCase):
+    def test_resolved_roll_uses_the_original_success_codes_on_both_branches(self):
+        talk = speech.Speech.__new__(speech.Speech)
+        for roll in (-1, 0, 1, 2, 3, 4):
+            for yes in (True, False):
+                with self.subTest(roll=roll, yes=yes):
+                    self.assertIs(talk.clauses(('is_success', roll), yes), (roll in (2, 3)) == yes)
+
     def test_subquestion_is_only_evaluated_on_the_relevant_path(self):
         rows = [(a, b, c) for a, b in product((False, True), repeat=2)
                 for c in ((False, True) if b else (None,))]

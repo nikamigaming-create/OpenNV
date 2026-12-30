@@ -26,6 +26,9 @@ WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', 0))
 WIRE_MOD = Path(__file__).resolve().parent / 'obj/timing'
 SCENARIO = os.environ.get('FC_QUEST', 'scripts')
 NATIVE_SOUND = SCENARIO != 'scripts'
+# The full second campaign can still be parsing records on a cold start
+# after the normal wire deadline. Keep the outer lane and PID checks.
+START_SECONDS = 240 if CAMPAIGN == 'fallout-2' else 75
 
 
 def say(*words):
