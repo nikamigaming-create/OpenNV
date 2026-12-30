@@ -45,7 +45,10 @@ def evidence(folder, plan, square):
     h.update(json.dumps([plan.get('build'), plan['squares'][square]['digest'], picture_set(plan, square)],
                         sort_keys=True).encode())
     for name in sorted(picture_set(plan, square)):
-        data = (folder / 'pictures' / name).read_bytes()
+        path = (folder / 'pictures').absolute() / name
+        if path.resolve() != path or not path.is_file() or path.stat().st_nlink != 1:
+            raise ValueError(f'Missing or linked picture {name}')
+        data = path.read_bytes()
         if not data:
             raise ValueError(f'Empty picture {name}')
         h.update(hashlib.sha256(data).digest())
@@ -190,8 +193,8 @@ class Notes:
         view.save(raw, 'JPEG', quality=78)
         return 'data:image/jpeg;base64,' + base64.b64encode(raw.getvalue()).decode()
 
-    def page(self):
-        """Writes the one page of this land."""
+    def page(self, *, private=False):
+        """Keep private review pages with their diagnostic images."""
         verdicts, rows = self.verdicts(), self.found()
         count = {word: list(verdicts.values()).count(word) for word in (GOOD, FAULTY, UNSEEN)}
         letters = sorted({name.rstrip('0123456789') for name in verdicts}, key=lambda name: (len(name), name))
@@ -205,10 +208,17 @@ class Notes:
         if warnings:
             details = ''.join(f'<li>{html.escape(message)}</li>' for message in warnings)
             rest = f'<h2>Plugin warnings</h2><ul>{details}</ul>' + rest
-        PAGES.mkdir(parents=True, exist_ok=True)
-        file = PAGES / f'{self.plan["title"]}.html'
-        file.write_text(PAGE.format(title=html.escape(self.plan['title']), day=time.strftime('%d %B %Y, %H:%M'), good=count[GOOD], faulty=count[FAULTY], unseen=count[UNSEEN], grid=grid,
-                                    letters=''.join(f'<th>{letter}</th>' for letter in letters), faults=faults or '<p>None.</p>', rest=rest, squares=squares), encoding='utf-8')
+        if private:
+            file = self.folder / 'inspection.html'
+        else:
+            PAGES.mkdir(parents=True, exist_ok=True)
+            file = PAGES / f'{self.plan["title"]}.html'
+        page = PAGE.format(title=html.escape(self.plan['title']), day=time.strftime('%d %B %Y, %H:%M'),
+                           good=count[GOOD], faulty=count[FAULTY], unseen=count[UNSEEN], grid=grid,
+                           letters=''.join(f'<th>{letter}</th>' for letter in letters),
+                           faults=faults or '<p>None.</p>', rest=rest, squares=squares)
+        with file.open('x' if private else 'w', encoding='utf-8') as output:
+            output.write(page)
         return file
 
     def _row(self, row):

@@ -182,8 +182,8 @@ class Book:
             fields.append((key, value))
         return fields
 
-    def rows(self, place):
-        """Read the winning room and children from all contributing plugins."""
+    def place(self, place):
+        """Resolve one winning room or world by its editor ID."""
         candidates = []
         for record in self.winners.values():
             if record.tag not in (b'CELL', b'WRLD') or record.flags & DELETED:
@@ -195,7 +195,11 @@ class Book:
         if len(candidates) != 1:
             names = ', '.join(plugin.name for plugin in self.active)
             raise ValueError(f'{names}: found {len(candidates)} winning places called {place}')
-        selected, said = candidates[0]
+        return candidates[0]
+
+    def rows(self, place):
+        """Read the winning room and children from all contributing plugins."""
+        selected, said = self.place(place)
         group = 6 if selected.tag == b'CELL' else 1
         inside = []
         for record in self.winners.values():

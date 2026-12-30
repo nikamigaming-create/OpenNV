@@ -6,6 +6,7 @@ For the second room layout use --disable 001021 --enable 001022 own-room.
 For a new interior use --plugin <file> --cell <editor ID> --start <x> <y> <z>.
 Add --master <file> before the primary mod or --overlay <file> after it, in
 load order. Each file's folder also contributes loose meshes and textures.
+To prepare one private room survey, add --view-slot <fresh-name>.
 An exit code of 1 means findings remain. A clean scan does not prove gameplay.
 """
 import argparse
@@ -29,7 +30,7 @@ def _local_number(text):
     return number
 
 
-def _report(folder, data, lands, requested, masters=(), overlays=()):
+def _report(folder, data, lands, requested, masters=(), overlays=(), views=False):
     book = scene.Book(lands[0].plugin, data=data, masters=masters, overlays=overlays)
     prefix = book.slots[book.main.name.casefold()] << 24
     switches = {prefix | number: enabled for number, enabled in requested.items()}
@@ -39,7 +40,7 @@ def _report(folder, data, lands, requested, masters=(), overlays=()):
     total = 0
     for index, land in enumerate(lands):
         result = folder / str(index)
-        plan = survey.survey(land, result, book=book, switches=switches)
+        plan = survey.survey(land, result, book=book, switches=switches, capture=views)
         if plan['build'] != build:
             raise RuntimeError('The plugin changed during the check. Run it again.')
         count = len(plan['faults'])
@@ -94,6 +95,7 @@ def main(argv=None):
                         help='A walkable point, repeat for disconnected entrances')
     parser.add_argument('--enable', action='append', type=_local_number, default=[])
     parser.add_argument('--disable', action='append', type=_local_number, default=[])
+    parser.add_argument('--view-slot', help='Prepare one room for inspection in a private flat worker')
     args = parser.parse_args(argv)
     if not args.data.is_dir():
         parser.error('The test Data directory does not exist')
@@ -105,17 +107,36 @@ def main(argv=None):
     switches = {**dict.fromkeys(args.enable, True), **dict.fromkeys(args.disable, False)}
     if switches and len(lands) != 1:
         parser.error('Test one place at a time with explicit switch settings')
+    destination = None
+    if args.view_slot is not None:
+        from private_views import slot, supported
+        if (len(lands) != 1 or not supported(lands[0]) or args.cell or switches
+                or args.master or args.overlay):
+            parser.error('A private view slot requires one registered hall room without overrides')
+        try:
+            destination = slot(args.view_slot)
+        except ValueError as error:
+            parser.error(str(error))
+        if destination.exists():
+            parser.error('Choose a fresh view slot')
     print('Static geometry only. Gameplay not proven.', flush=True)
     for number, enabled in switches.items():
         print(f'Assuming {number:06X} is {"enabled" if enabled else "disabled"}', flush=True)
     # A loaded DLL stays locked on Windows. Let the worker exit before cleanup.
     with TemporaryDirectory(prefix='opennv-rays-') as scratch:
         with ProcessPoolExecutor(max_workers=1) as worker:
-            job = worker.submit(_report, Path(scratch), args.data, lands, switches, args.master, args.overlay)
+            job = worker.submit(_report, Path(scratch), args.data, lands, switches,
+                                args.master, args.overlay, destination is not None)
             try:
                 total, report = job.result()
             except (Exception, SystemExit) as error:
                 parser.error(f'Inspection could not finish: {error}')
+        if destination is not None:
+            source = Path(scratch) / '0/plan.json'
+            destination.mkdir(parents=True)
+            with (destination / 'plan.json').open('xb') as output:
+                output.write(source.read_bytes())
+            print('Prepared private view slot', args.view_slot)
     print(report)
     return int(total != 0)
 
