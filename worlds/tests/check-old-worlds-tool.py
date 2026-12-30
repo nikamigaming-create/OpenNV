@@ -16,7 +16,7 @@ from unittest import mock
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-from worlds.classic import export,target,worlds
+from worlds.classic import export,target,ways,worlds
 
 def game_folders(room):
     """A game, a folder inside it and anything in Steam are refused. An ordinary folder is not."""
@@ -47,11 +47,13 @@ def right_level(room):
     maps=room/'fallout-2/maps';maps.mkdir(parents=True)
     way=lambda name,level:dict(map=f'maps/{name}.map',elevation=level)
     places=[dict(name=n,under=False,ways=[way(n.lower(),level)]) for n,level in (('Raiders1',1),('Arbridge',-1))]
-    (maps.parent/export.WAYS).write_text(json.dumps(dict(schema='opennv-classic-ways-export/v1',maps=[],lifts=[])))
+    known=[dict(map=f'maps/{name}.map',floors=[dict(elevation=n,name=name) for n in (0,1)],entering=dict(elevation=0),edges=[],climbs=[]) for name in ('raiders1','arbridge')]
+    (maps.parent/export.WAYS).write_text(json.dumps(dict(schema='opennv-classic-ways-export/v1',maps=known,lifts=[])))
     for name in export.LAND:(maps.parent/name).write_text(json.dumps(dict(places=places)))
     for name in ('sites','raiders1-0','arbridge-0'):
         for kind in ('.json','.bin'):(maps/(name+kind)).touch()
-    with mock.patch.object(target,'EXPORT',room):
+    alone=lambda self,floor:set()                       # the player's own game is not asked where these maps lead
+    with mock.patch.object(target,'EXPORT',room),mock.patch.object(ways,'EXPORT',room),mock.patch.object(ways.Ways,'near',alone),mock.patch.object(ways.Ways,'beyond',alone):
         assert export.left('fallout-2')==['maps/raiders1.map@1'],export.left('fallout-2')
         for kind in ('.json','.bin'):(maps/('raiders1-1'+kind)).touch()
         assert export.finished('fallout-2')

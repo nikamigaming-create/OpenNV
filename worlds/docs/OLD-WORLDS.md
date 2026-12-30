@@ -90,10 +90,11 @@ stay the same and work without it.
 ## The voices
 
 Whoever was recorded for the old games speaks with that recording. Everybody
-else in Junktown was only ever text. To give them a voice, install `kokoro-onnx`
-into the builder's Python and put `kokoro-v1.0.onnx` and `voices-v1.0.bin` from
-that project's release page into `local/worlds/tools` in the builder's folder.
-Without them those lines stay on screen for as long as they take to read.
+else was only ever text. The builder records them with a voice studio on your own
+computer (Qwen3-TTS), each with a voice that fits them, in the order of the story.
+That takes a night for each game. It can be stopped at any time and goes on where
+it was. Without the studio those lines stay on screen for as long as they take to
+read.
 
 ## When something is wrong
 

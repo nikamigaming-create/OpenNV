@@ -4,13 +4,15 @@ The conversations come from ``speech``. This is what the old maps' scripts did a
 the man who comes for Killian, the bug and the tape, the raid on the casino, and the price on Killian's head.
 """
 from ..crosscountry.records import sub,rec,ref,P
-from .speech import OWN
+from . import cast
 from .towns import Towns
 
 TOWN='fallout-1'
 MAPS=('junkkill','junkcsno','junkent')
 CASINO={'gizmo','izo','gizguard','gengambl','hdealer','saul','boxguard','shark'}
 SKULZ={'vinnie','sherry','genskulz','victor'}
+# Whom the scripts below move, and the maps that only the old raid needs. Everybody else does what the old scripts say.
+MOVED={'kenji','killian','gizmo','izo','lars','gizguard','jtgengrd','junkent','junkkill','junkcas'}
 STILL={'crashrm','hslots','brahmin'}
 FOLLOW=0x119230
 # What the shop always has besides what stood on the old shelves.
@@ -18,7 +20,7 @@ STOCK=(('Stimpak',8),('Ammo10mm',120),('Ammo12Ga',40),('Ammo44magnum',24),('Weap
 SHOP=0x47f
 
 class Junktown(Towns):
-    STILL,SHOP,ROOMS,LOOPS=STILL,SHOP,False,(('Junk',20,1),)
+    STILL,MOVED,SHOP,ROOMS,LOOPS=STILL,MOVED,SHOP,False,(('Junk',20,1),)
     def __init__(self,speech,folk,own):
         super().__init__(speech);self.folk,self.own=folk,own;self.k=speech.key;self.people=[];self.chest=own|0x380060;self.box=own|0x380061;self.quest=own|0x380062;self.where={}
         self.sides={n:own|0x380050+i for i,n in enumerate(('Town','Casino','Skulz'))};self.stock=[];self.shop=None;self.voices={'kenji':[(0x2d,0,'any')]};self.next=own|0x380800;self.serials={}
@@ -26,17 +28,17 @@ class Junktown(Towns):
     def ranks(self,script):
         """The factions somebody with this script belongs to."""
         return [self.s.faction(script),self.sides[self.side(script)]]
-    def stand(self,form,script,xyz,yaw,kind):
-        """A reference that keeps its name, so that events can find it."""
+    def stand(self,form,script,xyz,yaw,kind,flags=0):
+        """A reference that keeps its name, so that events can find it. Answers its number."""
         n=self.serials.get(script,0);self.serials[script]=n+1;name=f'{self.k}Who_{script}'+(str(n+1) if n else '');i=self.next;self.next+=1
         extra=sub('XMRC',self.chest) if script=='killian' else b''
-        self.people.append(ref(i,form,xyz,yaw,name=name,persist=True,kind=kind,extra=extra));self.where[name]=(i,xyz,yaw,script);return name
+        self.people.append(ref(i,form,xyz,yaw,name=name,persist=True,kind=kind,extra=extra,flags=flags));self.where[name]=(i,xyz,yaw,script);return i
     def names(self,script):return [n for n,w in self.where.items() if w[3]==script]
     def extra(self):
         """The assassin, the chest behind the counter and the places things happen."""
         k=self.k;(_,(x,y,z),_yaw,_s)=self.where[k+'Who_killian'];folk=self.folk
         thug=dict(art='art/critters/hmlthraa.frm',inventory=[dict(pid=10,quantity=1),dict(pid=40,quantity=1)],serial=0)
-        form,_=folk.person(thug,'Kenji',k+'_kenji',False,folk.cast['fallout-1','kenji'],[self.s.faction('kenji')])
+        form,_=folk.person(thug,'Kenji',k+'_kenji',False,cast.everybody()['fallout-1','kenji'][0],[self.s.faction('kenji')])
         door=self.where[k+'Who_jtgengrd4'][1] if k+'Who_jtgengrd4' in self.where else (x,y-700,z)
         self.people.append(ref(self.next,form,(door[0]+90,door[1]+60,door[2]),180,name=k+'Who_kenji',persist=True,kind='ACHR',flags=0x800));self.where[k+'Who_kenji']=(self.next,door,180,'kenji');self.next+=1
         goods=dict(self.stock)
@@ -50,17 +52,10 @@ class Junktown(Towns):
         for n,(a,b) in enumerate(((-150,-260),(0,-300),(150,-260),(300,-300))):
             self.people.append(ref(self.next,0x34,(gx+a,gy+b,gz+10),0,name=f'{k}Raid{n}',persist=True));self.next+=1
         return box
-    def models(self):
-        """The pictures of the stock things that the bug, the tape and the tags borrow."""
-        from .target import sources
-        want={'dogtag':0x123054,'bug':0x22109,'tape':0x6ca30};stock={i:dict(row)[b'MODL'].strip(b'\0').decode('cp1252') for i,row in next(sources()).named(b'MISC') if i in want.values()}
-        return {name:stock[i] for name,i in want.items()}
     def story(self,save):
         """The scripts around the conversations, and the records they need: items, sides, the journal page and the shop's stock."""
         if self.shop is None:self.shop=self.extra()
-        self.functions(save);k,s,model,misc=self.k,self.s,self.models(),b''
-        for pid,(form,ed,title) in s.own_items.items():
-            misc+=rec('MISC',form,sub('EDID',ed)+sub('OBND',P('<6h',-4,-4,-1,4,4,1))+sub('FULL',title)+sub('MODL',model[{56:'dogtag',57:'bug',104:'tape'}[pid]])+sub('DATA',P('<if',5,.2)))
+        self.functions(save);k,s=self.k,self.s
         facts=b''
         for name,i in self.sides.items():
             facts+=rec('FACT',i,sub('EDID',f'{k}Side{name}')+sub('FULL','Junktown' if name=='Town' else 'Gizmo\'s casino' if name=='Casino' else 'The Skulz')+sub('XNAM',P('<IiI',i,0,2))+sub('DATA',bytes([1,1,0,0])))
@@ -68,7 +63,7 @@ class Junktown(Towns):
         for n,words,who in GOALS:
             page+=sub('QOBJ',n)+sub('NNAM',words)
             if k+'Who_'+who in self.where:page+=sub('QSTA',P('<IB3x',self.where[k+'Who_'+who][0],0))
-        return dict(MISC=misc,FACT=facts,QUST=rec('QUST',self.quest,page),CONT=self.shop)
+        return dict(FACT=facts,QUST=rec('QUST',self.quest,page),CONT=self.shop)
     def functions(self,save):
         """The town's running script and what it calls."""
         k,s=self.k,self.s;v=lambda n,start=0:(s.var(n,start),k+n)[1];L=lambda script,n:v(f'L_{script}_{n}');M=lambda where,n:(s.place(where,n),f'{k}M_{where}_{n}')[1];G=lambda n:(s.world(n),f'{k}G{n}')[1];X=lambda n:v('X_'+n)
@@ -249,20 +244,6 @@ begin function {{}}
     if fcNight
         set GameHour to GameHour + 12
         MessageEx "You spend the night in Junktown's cell. Killian's men let you out in the morning."
-    endif
-    if {v('X_join_tycho')} == 1
-        set {k}X_join_tycho to 3
-        {k}Who_tycho.SetPlayerTeammate 1
-        {k}Who_tycho.AddScriptPackage DefaultFollowPlayerClose
-    elseif {k}X_join_tycho == 2
-        set {k}X_join_tycho to 0
-        {k}Who_tycho.SetPlayerTeammate 0
-        {k}Who_tycho.RemoveScriptPackage
-    endif
-    if {v('X_join_junkdog')} == 1
-        set {k}X_join_junkdog to 3
-        {k}Who_junkdog.SetPlayerTeammate 1
-        {k}Who_junkdog.AddScriptPackage DefaultFollowPlayerClose
     endif
 end''')
 GOALS=((10,'Look for Killian Darkwater in his store at the north end of Junktown.','killian'),(20,'Stop the man who came to kill Killian.','kenji'),(30,'Talk to Killian.','killian'),

@@ -214,12 +214,12 @@ def dds(a):
 
 def shown():
     """Who has a portrait, by campaign: {name: script}"""
-    from . import core
+    from .cast import everybody
     from .portraits import MARKS
     out={}
-    for (campaign,script),p in core.cast().items():
-        if script in MARKS and 'Shape' in p:
-            out.setdefault(campaign,{})[p['Name']]=script
+    for (campaign,script),people in everybody().items():
+        if script in MARKS:
+            out.setdefault(campaign,{})[people[0].name]=script
     return out
 
 

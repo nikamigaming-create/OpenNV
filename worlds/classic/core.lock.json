@@ -2,11 +2,11 @@
  "files": {
   "clothes": {
    "path": "runtime/config/classic-humanoids-v1.json",
-   "sha256": "afe2e55e951ef017d73c199ee1013ac530ea39c1218da880a04c6324c366087e"
+   "sha256": "543a940ca6deb10932228bf66bb57fbc2fb5821592b962c5c86c47a50ad1d34e"
   },
   "cast": {
    "path": "runtime/config/classic-cast-v1.json",
-   "sha256": "01e600ff6d5f836e7bc27b2665df65f7a898aabba0fcb2766d760c587721bd76"
+   "sha256": "19f170c3b96a403e5fecbf972662c4b52a41b10ea17bbae69ab5b4d944ca9000"
   },
   "voices": {
    "path": "art/voices/cast.json",
@@ -16,7 +16,7 @@
  "assets": {
   "gizmo_desk": {
    "path": "runtime/assets/classic/props/gizmo_desk.glb",
-   "sha256": "447246252b53aed108d75346abaad0d5a4ef65e7f5d2fc8eb3a97964e331dfd3"
+   "sha256": "3a76ade032b1094dca5173b00e5550acc37bda529c6d8e38365eb1cef4e11b60"
   }
  }
 }

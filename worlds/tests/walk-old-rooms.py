@@ -145,7 +145,7 @@ def main():
     a=argparse.ArgumentParser(description=__doc__.splitlines()[0]);a.add_argument('built',type=Path);a.add_argument('--world',choices=[v.key for v in WORLDS],default='FCF1');a.add_argument('--place',required=True)
     a.add_argument('--minutes',type=float,default=12);a.add_argument('--pictures',type=Path);a=a.parse_args()
     campaign={'FCF1':'fallout-1','FCF2':'fallout-2'}[a.world];world=next(v for v in WORLDS if v.key==a.world);data=(a.built/campaign/'Data').resolve()
-    ways=Ways(campaign);floors=belonging(campaign,Land(campaign).said['places'],ways)[a.place];leading,moving=doors(data/world.plugin,{ways.numbers[f] for f in floors});lifts=[*rides(data/world.plugin,a.world,ways,floors)]
+    ways=Ways(campaign);floors=belonging(Land(campaign).said['places'],ways)[a.place];leading,moving=doors(data/world.plugin,{ways.numbers[f] for f in floors});lifts=[*rides(data/world.plugin,a.world,ways,floors)]
     steps,looks,seconds=plan(world.plugin,leading,moving,lifts);print(f'{len(leading)} doors that lead somewhere, {len(moving)} that open, {len(lifts)} stops of lifts, {seconds/60:.1f} minutes',flush=True)
     try:
         begin,starts=flat.beginning('Walk',TICKS,(Path(world.plugin).stem,));flat.organizer('new-vegas',{world.title:data},[world.plugin],{'Walk':script(steps),'Say':SAY,**begin},starts)

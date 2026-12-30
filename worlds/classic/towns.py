@@ -7,6 +7,8 @@ import json,pickle,re,struct,textwrap
 from types import SimpleNamespace
 from . import intcode,owned,quests
 from .deaths import Deaths
+from .handling import MACHINE,Handling
+from .happening import Happening
 from .speech import TITLES
 
 class Towns:
@@ -24,7 +26,7 @@ class Towns:
         here=self.maps.setdefault(self.map,[]);self.voices.setdefault(script,[])
         if script not in here:here.append(script)
         if voice not in self.voices[script]:self.voices[script].append(voice)
-    def stand(self,form,script,xyz,yaw,kind):
+    def stand(self,form,script,xyz,yaw,kind,flags=0):
         """The name events know somebody by, or nothing when they are placed like everybody else."""
     def story(self,save):
         """What happens around the conversations, as scripts, and the records that needs."""
@@ -89,8 +91,8 @@ def recordings(talk,script):
     sounds={n.replace('/','\\').rsplit('\\',1)[-1][:-4]:n for a in owned.archives(talk.campaign) for n in a.files if 'speech' in n and n.endswith('.acm')};raw=owned.read(talk.campaign,f'text\\english\\dialog\\{script}.msg')
     rows=re.findall(r'\{(\d+)\}\s*\{([^}]*)\}\s*\{[^}]*\}',raw.decode('cp1252')) if raw else [];return {(talk.files.index(script)+1,int(n)):sounds[s.strip().lower()] for n,s in rows if s.strip().lower() in sounds}
 
-def register(k,esp,loops,save):
-    """Start the loops with the game, and listen for deaths."""
+def register(k,esp,loops,listens,save):
+    """Start the loops with the game, and listen for deaths and for what the player handles."""
     starts='\n'.join(f'''
     ref fc{name} = CompileScript "FCWorlds/{k}{name}.txt"
     if eval IsFormValid fc{name}
@@ -98,12 +100,13 @@ def register(k,esp,loops,save):
     else
         PrintToConsole "{k} {name} did not compile"
     endif''' for name,frames,when in loops)
-    save(f'ln_{esp[:-4]}Town',f'if IsModLoaded "{esp}"{starts}\n    ref fcDead = CompileScript "FCWorlds/{k}Dead.txt"\n    SetEventHandler "OnDeath" fcDead\nendif')
+    save(f'ln_{esp[:-4]}Town',f'if IsModLoaded "{esp}"{starts}\n    ref fcDead = CompileScript "FCWorlds/{k}Dead.txt"\n    SetEventHandler "OnDeath" fcDead\n    ref fcHit = CompileScript "FCWorlds/{k}Hit.txt"\n    SetEventHandler "OnHit" fcHit "second"::PlayerRef\n{listens}\nendif')
 
-def speak(talk,places,data,esp):
+def speak(talk,places,data,esp,handling,stage):
     """Run every conversation of all ``places`` and write the scripts around them. Answers the records to add to the plugin."""
     from .target import greeting
-    voices={}
+    voices={};things=handling.speakers();talk.speakers={script:forms for script,(_,forms) in things.items() if forms}
+    for script in talk.speakers:places[-1].map=things[script][0];places[-1].heard(script,MACHINE)
     for place in places:
         for where,scripts in place.maps.items():
             for script in scripts:
@@ -118,9 +121,10 @@ def speak(talk,places,data,esp):
     stories=[place.story(function) for place in places];first={}
     for place in places:
         for where,scripts in place.maps.items():
-            for script in scripts:first.setdefault(script,where)
-    Deaths(talk).write(first.items(),function);mind(talk,function,'G155' if talk.campaign=='fallout-1' else None)
-    register(talk.key,esp,[('Mind',15,3),*(l for place in places for l in place.LOOPS)],lambda name,text:save('NVSE/Plugins/Scripts',name,text))
+            for script in scripts:
+                if script not in talk.speakers:first.setdefault(script,where)
+    listens=handling.write(function,esp,stage);loops=Happening(talk,stage,{script for place in places for script in getattr(place,'MOVED',())}).write(function);Deaths(talk).write(first.items(),function);mind(talk,function,'G155' if talk.campaign=='fallout-1' else None)
+    register(talk.key,esp,[('Mind',15,3),*loops,*(l for place in places for l in place.LOOPS)],listens,lambda name,text:save('NVSE/Plugins/Scripts',name,text))
     out=talk.records(greeting())
     for story in stories:
         for tag,raw in story.items():out[tag]=out.get(tag,b'')+raw
@@ -128,10 +132,10 @@ def speak(talk,places,data,esp):
     print('  talk:',dict(talk.count),len(talk.vars),'remembered,',len({(a[1],a[2]) for a in talk.lines}),'different lines; not carried over:',dict(talk.lost.most_common(14)),flush=True)
     return out
 
-def keep(talk,places,folder,items,before):
+def keep(talk,places,handling,stage,folder,items,before):
     """Remember who stands where, so that the words can be changed without building the country again."""
     state=[(type(place),{n:v for n,v in vars(place).items() if n not in ('s','folk')}) for place in places]
-    (folder/'talk.pickle').write_bytes(pickle.dumps(dict(places=state,ranks=dict(talk.factions),items=items,before=before,own=talk.own)))
+    (folder/'talk.pickle').write_bytes(pickle.dumps(dict(places=state,ranks=dict(talk.factions),items=items,before=before,own=talk.own,handled=(handling.known,handling.forms),stage=stage)))
 
 def again(campaign):
     """Only the conversations and the towns' scripts, put into the world that is already built."""
@@ -144,7 +148,7 @@ def again(campaign):
     esp,key=BOOKS[campaign][:2];data=output(campaign);was=pickle.loads((notes(campaign)/'talk.pickle').read_bytes());talk=Speech(campaign,key,was['own'],was['items'],THINGS);talk.factions.update(was['ranks']);places=[]
     for kind,state in was['places']:
         place=kind.__new__(kind);place.__dict__.update(state,s=talk,folk=SimpleNamespace(items=was['items']));places.append(place)
-    out=speak(talk,places,data,esp);raw=(data/esp).read_bytes();p=24+struct.unpack_from('<I',raw,4)[0];head=raw[:p];parts=[];seen=set()
+    handling=Handling(talk,None);handling.known,handling.forms=was['handled'];out=speak(talk,places,data,esp,handling,was['stage']);raw=(data/esp).read_bytes();p=24+struct.unpack_from('<I',raw,4)[0];head=raw[:p];parts=[];seen=set()
     while p<len(raw):
         size,=struct.unpack_from('<I',raw,p+4);tag=raw[p+8:p+12].decode();body=raw[p+24:p+size];p+=size;seen.add(tag)
         if tag in out:body=was['before'].get(tag,b'')+out[tag]

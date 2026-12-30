@@ -14,16 +14,11 @@ sys.path.insert(0,str(TOOLS/'py'))
 import numpy as np
 import onnxruntime as rt
 from kokoro_onnx import Kokoro
-from .lips import lip
+from .lips import MOUTH,cues_for,lip
 from .stories import JOBS,REGIONS
 from .identity import sound
 
 RATE=24000
-MOUTH={
-  2:'pbm',3:'fv',4:'θð',5:'ɹrɚɝ',6:'wʊuoʷ',7:'ldnt',8:'szʒʃtʃʤ',
-  9:'ŋkgxh',10:'æɑɐaʌ',11:'ɛeə',12:'iɪjɨ',13:'ɔɒ',14:'ɑɡ'
-}
-
 def actor():
     model=TOOLS/'kokoro-v1.0.onnx'
     voices=TOOLS/'voices-v1.0.bin'
@@ -38,18 +33,6 @@ def actor():
     o.add_session_config_entry('session.intra_op.allow_spinning','0')
     session=rt.InferenceSession(str(model),o,providers=['CPUExecutionProvider'])
     return Kokoro.from_session(session,str(voices))
-
-def cues_for(engine,phonemes,samples,timing):
-    if timing:
-        return [(x.phoneme,x.start,x.end) for x in timing]
-    # Older exports lack token durations. Distribute phonetic weights over
-    # integrated vocal activity and let lip() gate the jaw during pauses.
-    sizes=[(1.6 if c in 'oəɛʊɐɒaeiouɪɑæʌɹ' else .3 if c in ' ˈːˌ,' else .8) for c in phonemes]
-    grid=np.linspace(0,len(samples)/RATE,len(samples)//240+1)
-    energy=np.array([np.mean(abs(b)) for b in np.array_split(samples,len(grid)-1)])
-    time=np.cumsum([0,*np.clip(np.sqrt(energy)*5,.065,1)])
-    steps=np.interp(np.cumsum([0,*sizes])/sum(sizes),time/time[-1],grid)
-    return list(zip(phonemes,steps,steps[1:]))
 
 # Local low-latency cast for playtesting dialogue before the directed takes
 # are conformed. Keep one voice per role across all branches.
@@ -82,7 +65,7 @@ def perform(engine,r,j,i,sentence,save=True,*,mix=None):
                                       sentence_pause=.18,clause_pause=.087)
     if rate!=RATE or not RATE*.75<len(raw)<RATE*17 or not np.isfinite(raw).all():raise ValueError(sentence)
     cues=[]
-    for phon,start,stop in cues_for(engine,phonemes,raw,timing):
+    for phon,start,stop in cues_for(phonemes,raw,timing):
         index=next((idx for idx,letters in MOUTH.items() if phon in letters),0)
         if index and phon.strip():cues.append((.065+start,.065+stop,index,1. if index==2 else .84))
     waves=np.pad(raw.astype(float),(1560,5520))

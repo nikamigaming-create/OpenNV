@@ -13,7 +13,7 @@ from .doors import PASSAGE
 from .nif import Skin
 from .paths import Paths,Level
 from .shape import Pile
-from .source import M,TURN,FRAME
+from .source import M,TURN,FRAME,beside
 from .town import yaw_of
 from .ways import ROOM,Spot
 CHUNK=1024                                           # joined things stay this small, because only a few lamps can light one shape
@@ -44,10 +44,6 @@ def heading(way):
     """The way somebody looks who looks along ``way`` in the scene."""
     v=TURN@way;return math.degrees(math.atan2(v[0],v[1]))%360
 
-def beside(tile):
-    """The six tiles round a tile."""
-    down=-200 if tile%2 else 200;return tile+1,tile-1,tile+200,tile-200,tile+1+down,tile-1+down
-
 def reach(x,starts,stop=()):
     """The tiles that somebody gets to from ``starts``, through doors but not past ``stop``."""
     open_=set(x.walkable)|{o['tile'] for o in x.objects if o['door']}|set(starts);seen=set(starts)-set(stop);todo=list(seen)
@@ -56,13 +52,19 @@ def reach(x,starts,stop=()):
             if n in open_ and n not in seen and n not in stop:seen.add(n);todo.append(n)
     return seen
 
-def numbers(x,first):
-    """A fixed form number for every door, stair, ladder, person and item of a floor, by its number in the old map."""
+def numbers(x,first,*others):
+    """A fixed form number for every door, stair, ladder, person and item of a floor, by its number in the old map. ``others``: more sorts of things
+    with a use. They come after the doors, sort by sort, so that those before keep the numbers they always had."""
     out={}
     for kept,wanted in ((DOORS,lambda o:o['type']==2 and (o['door'] or o['subtype'] in (1,3,4))),(PEOPLE,lambda o:o['type']==1),(ITEMS,lambda o:o['type']==0)):
         serials=sorted(o['serial'] for o in x.objects if wanted(o))
         if len(serials)>len(kept):raise ValueError((x.name,'more than there are numbers for',len(serials)))
         out.update((s,first+k) for s,k in zip(serials,kept))
+        if kept is not DOORS:continue
+        for more in others:
+            more=sorted(set(more)-set(serials));serials+=more
+            if len(serials)>len(kept):raise ValueError((x.name,'more than there are numbers for',len(serials)))
+            out.update((s,first+k) for s,k in zip(more,kept[len(serials)-len(more):]))
     return out
 
 def shut(x):
@@ -146,14 +148,14 @@ def around(at):
     column=round(-at[0]/.8660254);line=round(at[2]);return [b*200+a for a in range(max(0,column-1),min(200,column+2)) for b in range(max(0,line-1),min(200,line+3))]
 
 class Rooms:
-    def __init__(self,campaign,key,ways,stand,folk,lamps):
-        self.campaign,self.key,self.ways,self.stand,self.folk,self.lamps=campaign,key,ways,stand,folk,lamps;self.floors={};self.rooms=[];self.shut_off=[];self.leads={}
+    def __init__(self,campaign,key,ways,stand,folk,lamps,handling):
+        self.campaign,self.key,self.ways,self.stand,self.folk,self.lamps,self.handling=campaign,key,ways,stand,folk,lamps,handling;self.floors={};self.rooms=[];self.shut_off=[];self.leads={}
     def outdoors(self,x,origin,middle):
         """A floor that lies on the land. Its doors and stairs count here too."""
         name=x.name.rsplit('-',1);name=name[0],int(name[1]);self.floors[name]=Floor(name,self.ways.numbers[name],np.asarray(origin,'f8'),np.asarray(middle,'f8'),x);return self.floors[name]
     def put(self,floor,side):
         """Everything that stands on a floor. What people use ends with its form number."""
-        x=floor.x;first=len(self.stand.refs);known=numbers(x,floor.first);special={s:(*use,s) for s,use in self.folk.cupboards(x).items()}
+        x=floor.x;first=len(self.stand.refs);handled=self.handling.things(x,floor.name[0]);known=numbers(x,floor.first,self.climbs(floor.name),handled);special={s:(*use,s) for s,use in {**self.folk.cupboards(x),**handled}.items()}
         self.stand.put(x,lambda t:(floor.origin,floor.middle),special,shut(x),self.climbs(floor.name),side)
         self.stand.refs[first:]=[(*r[:4],(*r[4][:-1],known[r[4][-1]])) if r[4] else r for r in self.stand.refs[first:]]
     def climbs(self,name):
@@ -199,7 +201,7 @@ class Rooms:
         return name
     def leave(self,floor):
         """The doors where a floor is left."""
-        x=floor.x;known=numbers(x,floor.first);starts=self.arrivals(floor.name) or {x.entering[0]}
+        x=floor.x;known=numbers(x,floor.first,self.climbs(floor.name));starts=self.arrivals(floor.name) or {x.entering[0]}
         for w in self.ways.leaving[floor.name]:
             if w.kind=='climb' and w.to and w.serial in known:floor.exits.append(Exit(known[w.serial],floor.spot(place(w.here.tile)),w.to))
         rows=[]
@@ -220,26 +222,36 @@ class Rooms:
     def arrivals(self,name):
         """The tiles where one comes into a floor from another."""
         return {w.to.tile for rows in self.ways.leaving.values() for w in rows if w.to and w.to.floor==name!=w.here.floor}|{a for stops in self.ways.lines.values() for f,_,a in stops if f==name}
-    def join(self,mouth):
-        """Give each door the one it leads to. ``mouth``: the door on the land above a floor, the spot before it and which way one faces."""
+    def join(self,mouth,above):
+        """Give each door the one it leads to. ``mouth``: the door on the land above a floor, the spot before it and which way one faces.
+        ``above``: the town's own ground, for floors without such a door."""
         for floor in self.floors.values():self.leave(floor)
         for floor in self.floors.values():
             for way in floor.exits:
                 if way.to is None:
                     door=mouth(floor.name)
-                    if door:self.leads[way.door]=door
+                    if door or above.get(floor.name) in self.floors:self.leads[way.door]=door or self.entered(self.floors[above[floor.name]])
                     continue
                 other=self.floors.get(way.to.floor)
                 if not other:self.shut_off.append((floor.name,None,way.to));continue
                 at=other.spot(place(way.to.tile))+[0,0,EYE];back=[e for e in other.exits if e.to and e.to.floor==floor.name]
                 if back:door=min(back,key=lambda e:np.linalg.norm(e.at-at)).door
-                else:door=other.first+HIDDEN+len(other.hidden);self.pane(BLANK);other.hidden.append((door,tuple(at)))
+                else:door=self.unseen(other,tuple(at))
                 self.leads[way.door]=door,tuple(at),heading(np.array([STEP[way.to.rotation%6][0],0,STEP[way.to.rotation%6][1]]))
+    def entered(self,floor):
+        """The spot where the old game sets one down on a town's own ground, and an unseen door there."""
+        at,yaw=self.start(floor);return self.unseen(floor,at),at,yaw
+    def start(self,floor):
+        """Where the old game sets one down on a floor, and which way one looks."""
+        tile,turn=floor.x.entering[:2];x,z=STEP[turn%6];return tuple(floor.spot(place(tile))+[0,0,EYE]),heading(np.array([x,0,z]))
+    def unseen(self,floor,at):
+        """A door that nobody sees, for a way that leads in only one direction."""
+        door=floor.first+HIDDEN+len(floor.hidden);self.pane(BLANK);floor.hidden.append((door,at));return door
     def entrance(self,name):
         """Where somebody stands who comes into a floor from the land above, and the door behind them."""
         floor=self.floors[name];out=next((e for e in floor.exits if e.to is None),None)
         if not out:return None
-        start=floor.x.entering;return out.door,tuple(floor.spot(place(start[0]))+[0,0,EYE]),heading(np.array([STEP[start[1]%6][0],0,STEP[start[1]%6][1]]))
+        return out.door,*self.start(floor)
     def lead(self,door,gate=None):
         """What a door's reference says about the other side, and the triangle of the paths before it."""
         if door not in self.leads:return b''
@@ -265,7 +277,7 @@ class Rooms:
                 else:loose+=one
             for form,name,at,yaw in floor.panes:fixed+=ref(form,ids[name],at,yaw,persist=True,extra=self.lead(form,gate(form)))
             for form,at in floor.hidden:fixed+=ref(form,ids[self.pane(BLANK)],at,persist=True,flags=AWAY)
-            for form,at,yaw,kind,_ in floor.people:loose+=ref(serial,form,at,yaw,kind=kind);serial+=1
+            for form,at,yaw,kind,_ in floor.people:loose+=ref(serial,form,at,yaw,kind=kind,flags=self.folk.away(form));self.folk.refs[form]=serial;serial+=1
             for form,at in floor.lamps:loose+=ref(serial,form,at);serial+=1
             if serial>floor.first+ROOM:raise ValueError((floor.name,'too much stands there',serial-floor.first))
             made[cell]=rec('CELL',cell,sub('EDID',f'{self.key}{floor.x.name.replace("-","L")}')+sub('FULL',self.ways.names[floor.name])+sub('DATA',b'\1')+sub('XCLL',light(self.cave(floor))))+group(cell,6,group(cell,8,bytes(fixed))+group(cell,9,nav+bytes(loose)))

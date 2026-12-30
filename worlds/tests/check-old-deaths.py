@@ -88,6 +88,9 @@ def old_value(deaths, what, memory):
         return what
     if what[0] == 'not':
         return int(not old_value(deaths, what[1], memory))
+    if what[0] == '&' and isinstance(what[1], tuple) and what[1][0] == 'global_var' and isinstance(what[2], int):
+        # In the plugin this flag lives in a separate global. Read it without asking the translator.
+        return memory[f'{deaths.s.key}G{what[1][1]}_{what[2]}']
     if what[0] in intcode.DO and len(what) == 3:
         a, b = (old_value(deaths, part, memory) for part in what[1:])
         return intcode.DO[what[0]](a, b)

@@ -73,10 +73,11 @@ class Land(Game):
         self.world = world
         flat.HOME = home.WORK/'old-worlds-game'
 
-    def begin(self):
-        """Into the Mojave, with the land's own scripts running."""
+    def begin(self, unhurt=True):
+        """Into the Mojave, with the land's own scripts running. ``unhurt``: nothing can hurt the player."""
         self.enter(*flat.GOODSPRINGS)
-        self.console('tgm')                                # some towns shoot at sight, and this test is about talking
+        if unhurt:
+            self.console('tgm')                            # some towns shoot at sight, and this test is about talking
         stem = Path(self.world.plugin).stem
         for part in STARTERS:
             self.run(f'RunBatchScript "Data/NVSE/plugins/scripts/ln_{stem}{part}.txt"')

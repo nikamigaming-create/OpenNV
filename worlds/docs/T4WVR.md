@@ -114,7 +114,7 @@ loads in the headset simulator, saves there, and loads flat again.
 | `by_number.py`, `alive.py`, `worlds/options.py` | Scripts that find things by number, because the plain game forgets names; the check for xNVSE and JIP LN at the start; the page in the Mod Configuration Menu |
 | `intcode.py`, `speech.py` | Read the old game's own scripts and turn conversations into topics, conditions and results |
 | `junktown.py` | Junktown's quest, shop, raid, law and companions |
-| `voices.py`, `archive.py` | The old recordings where there are any, our own made voices for everyone else, packed in one archive |
+| `voices.py`, `archive.py` | The old recordings where there are any, the studio's voices for everyone else, packed in one archive |
 | `gates.py` | Road gates between The Long Haul and a world, on foot or by car |
 | `chart.py`, `pipboy.py`, `eyebot/classic_*.hpp` | World map and the old Pip-Boy on the wrist |
 | `trailer.py`, `america.py`, `opening*.py` | Trailer, map and opening film |
@@ -143,9 +143,9 @@ Faces: `likeness.py` shapes New Vegas's own head to an original talking portrait
 using the points in `portraits.py`. Seven people have one so far.
 
 Voices: original recordings are used wherever they exist. For everybody else,
-`python -m worlds.classic.studio fallout-1` records the line with OpenNV's voices,
-and `python -m worlds.classic.voices fallout-1` packs it. Lines without a studio
-recording keep a quick stand-in with the same casting.
+`python -m worlds.classic.studio fallout-1` records the line in the voice studio,
+in the order of the story, and `python -m worlds.classic.voices fallout-1` packs it.
+A line without a recording is silent for as long as it takes to read.
 
 ## Not there yet
 

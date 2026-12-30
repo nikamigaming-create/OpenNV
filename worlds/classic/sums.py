@@ -2,6 +2,7 @@
 for a slaver. Every one of them is a question of its own, so the same words come up on hundreds of ways that differ in one
 number only. Here those numbers become one sum that asks the questions itself."""
 from fractions import Fraction
+import numpy as np
 from .intcode import holds
 
 SETS=('set_local_var','set_map_var','set_global_var')
@@ -16,8 +17,18 @@ def split(value):
     return (value,),0
 
 def fit(rows,wanted):
-    """What to add for every yes, and to begin with, so that each row of yes and no comes to its number. Nothing if it cannot be."""
-    width=len(rows[0])+1;table=[[Fraction(1),*map(Fraction,row),Fraction(n)] for row,n in zip(rows,wanted)];pivots=[]
+    """What to add for every yes, and to begin with, so that each row of yes and no comes to its number. Nothing if it cannot be.
+    A few rows settle it. Each that they do not explain joins them, until all are explained."""
+    told=np.array([(1,*row) for row in rows],'f8');goal=np.array(wanted,'f8');picked=[0]
+    while (found:=solve([(1,*rows[n]) for n in picked],[wanted[n] for n in picked])) is not None:
+        wrong=np.flatnonzero(abs(told@np.array(found,'f8')-goal)>1e-6)
+        if not len(wrong):return [int(x) for x in found] if all(x.denominator==1 for x in found) else None
+        picked.append(int(wrong[0]))
+    return None
+
+def solve(rows,wanted):
+    """The numbers by which every row comes to what is wanted, or nothing. Those that the rows leave open are 0."""
+    width=len(rows[0]);table=[[*map(Fraction,row),Fraction(n)] for row,n in zip(rows,wanted)];pivots=[]
     for column in range(width):
         at=next((n for n in range(len(pivots),len(table)) if table[n][column]),None)
         if at is None:continue
@@ -27,10 +38,8 @@ def fit(rows,wanted):
                 by=row[column];table[n]=[x-by*y for x,y in zip(row,lead)]
         pivots.append(column)
     if any(row[-1] for row in table[len(pivots):]):return None
-    out=[0]*width
-    for column,row in zip(pivots,table):
-        if row[-1].denominator!=1:return None
-        out[column]=int(row[-1])
+    out=[Fraction(0)]*width
+    for column,row in zip(pivots,table):out[column]=row[-1]
     return out
 
 def even_out(paths,worth):

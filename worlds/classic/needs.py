@@ -71,13 +71,12 @@ def shape_library():
     return Need('Shape library','built when needed' if ready else '','thin.dll belongs beside thin.cpp. Unpack the whole builder again, or install the Visual Studio C++ tools')
 
 def speech(campaigns):
-    """Only Fallout 1 has people who talk so far."""
-    if 'fallout-1' not in campaigns:return
-    from .voices import able
+    """What gives the people of the old towns their voices. Everything else works without it."""
+    from .studio import able
     program=shutil.which('ffmpeg')
     said=subprocess.run([program,'-v','error','-demuxers'],capture_output=True,text=True).stdout if program else ''
     yield Need('ffmpeg',program if ' acm ' in said else '','Without it nobody has a voice. Install a full build of ffmpeg and put it on the PATH',must=False)
-    yield Need('Voice model','kokoro' if able() else '','People without an old recording stay silent. See the guide',must=False)
+    yield Need('Voice studio','ready' if able() else '','People without an old recording stay silent. See the guide',must=False)
 
 def space():
     room=target.EXPORT

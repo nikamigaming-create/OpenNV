@@ -1,6 +1,6 @@
 """The one shared description of the Fallout 1 and 2 people, which OpenNV and the New Vegas worlds both read.
 
-Clothes by picture (classic-humanoids-v1.json), named people (classic-cast-v1.json) and the voices (art/voices) belong to
+Clothes by picture (classic-humanoids-v1.json), described people (classic-cast-v1.json) and the voices (art/voices) belong to
 OpenNV's runtime, which goes on changing them. ``core.lock.json`` holds the exact version the worlds were last built from,
 so nothing here moves until somebody moves it on purpose: python -m worlds.classic.core --update
 
@@ -50,32 +50,25 @@ def asset(name):
     raise SystemExit(f'The shared {path} has changed or is missing. Run: python -m worlds.classic.core --update')
 def clothes():
     data=read('clothes');assert data['Schema']=='opennv-classic-humanoids/v1';return {a:b for b in data['Bindings'] for a in b['ArtBases']}
-@lru_cache(None)
-def cast():
-    """The named people. A face that was fitted to an old portrait is fitted again here, from the player's own games."""
-    from .likeness import fitted
-    from .portraits import MARKS
-    data=read('cast');assert data['Schema']=='opennv-classic-cast/v1';people={(p['Campaign'],p['Script']):p for p in data['People']}
-    for (_,script),p in people.items():
-        if script in MARKS and 'Shape' not in p:p['Shape']=fitted(script,p['Race'])
-    return people
 def voices():return {v['id']:v for v in read('voices')['references']}
 def voice(campaign,script,female):
-    """Whose voice somebody has: a named person's own, one cast for the part, or one that hangs on the part's name."""
-    p=cast().get((campaign,script));sex='f' if female else 'm';v=voices();known=p['Voice'] if p else read('cast').get('Voices',{}).get(campaign,{}).get(script)
-    if known and v[known]['sex']==sex:return known
+    """The voice in our own collection that somebody described comes nearest to, or one that hangs on the part's name."""
+    from .cast import everybody
+    sex='f' if female else 'm';v=voices()
+    for person in everybody().get((campaign,script),()):
+        if person.female==bool(female) and person.voice and v[person.voice['Like']]['sex']==sex:return person.voice['Like']
     pool=sorted(k for k,r in v.items() if r['sex']==sex and r['register'] not in ('system','weathered'));return pool[int(hashlib.sha1(script.encode()).hexdigest(),16)%len(pool)]
 def check():
     """Everything one part says about another must exist."""
-    v=voices();c=clothes();faults=[]
-    for key,p in cast().items():
-        if p['Voice'] not in v:faults.append((key,'no such voice',p['Voice']))
-        elif v[p['Voice']]['sex']!=('f' if p['Female'] else 'm'):faults.append((key,'voice of the other sex',p['Voice']))
-        s=p.get('Shape')
-        if s and (len(s['Even']),len(s['Uneven']))!=(50,30):faults.append((key,'bad face'))
-    faults+=[(s,'no such voice',i) for c in read('cast').get('Voices',{}).values() for s,i in c.items() if i not in v]
-    used=[(p['Campaign'],p['Voice']) for p in cast().values()];faults+=[(k,'one voice for two people') for k in set(used) if used.count(k)>1]
-    print(len(c),'pictures clothed,',len(cast()),'named people,',sum('Shape' in p for p in cast().values()),'with a face of their own,',len(v),'voices, faults:',faults or 'none');return not faults
+    from .cast import everybody
+    from .features import EVEN,WORDS
+    v=voices();c=clothes();people=[p for row in everybody().values() for p in row];faults=[]
+    for p in people:
+        who=(p.campaign,p.key)
+        if p.voice and p.voice['Like'] not in v:faults.append((who,'no such voice',p.voice['Like']))
+        faults+=[(who,'no such word for a face',w) for w in p.features or () if w!=EVEN and w not in WORDS]
+    keys=[(p.campaign,p.key) for p in people];faults+=[(k,'described twice') for k in set(keys) if keys.count(k)>1]
+    print(len(c),'pictures clothed,',len(people),'described people,',sum(p.face is not None for p in people),'with a face of their own,',len(v),'voices, faults:',faults or 'none');return not faults
 def update():
     files={}
     for name,path in FILES.items():

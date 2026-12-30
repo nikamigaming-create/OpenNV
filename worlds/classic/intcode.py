@@ -30,7 +30,7 @@ OPS={0x80a1:('give_exp',1,0),0x80a2:('script_returns',1,0),0x80a3:('play_sfx',1,
  0x8124:('party_add',1,0),0x8125:('party_remove',1,0),0x8126:('reg_anim_forever',2,0),0x8127:('critter_injure',2,0),0x8128:('in_combat',0,1),0x8129:('barter',1,0),0x812a:('difficulty',0,1),
  0x812b:('burning_guy',0,1),0x812c:('inven_unwield',0,0),0x812d:('is_locked',1,1),0x812e:('lock',1,0),0x812f:('unlock',1,0),0x8130:('is_open',1,1),0x8131:('open',1,0),0x8132:('close',1,0),
  0x8133:('ui_disable',0,0),0x8134:('ui_enable',0,0),0x8135:('ui_is_disabled',0,1),0x8136:('fade_out',1,0),0x8137:('fade_in',1,0),0x8138:('caps_total',1,1),0x8139:('caps_adjust',2,1),
- 0x813a:('anim_action_frame',2,1),0x813b:('reg_anim_sfx',3,0),0x813c:('mod_skill',3,1),0x813d:('sfx_char_name',3,1),0x8143:('attack_setup',2,0),0x8144:('destroy_mult',2,1),0x8145:('use_obj_on_obj',2,0),
+ 0x813a:('anim_action_frame',2,1),0x813b:('reg_anim_sfx',3,0),0x813c:('mod_skill',3,1),0x813d:('sfx_char_name',3,1),0x8143:('attack_setup',2,0),0x8144:('destroy_mult',2,1),0x8145:('use_obj_on_obj',2,0),0x8146:('endgame_slideshow',0,0),0x8148:('endgame_movie',0,0),
  0x8141:('sfx_weapon_name',4,1),0x8147:('move_inven_to',2,0),0x8149:('obj_art',1,1),0x814a:('art_anim',1,1),0x814b:('party_member',1,1),0x814c:('rotation_to_tile',2,1),0x814d:('jam_lock',1,0),0x814e:('set_barter_mod',1,0),
  0x814f:('combat_difficulty',0,1),0x8150:('on_screen',1,1),0x8151:('is_fleeing',1,1),0x8152:('set_flee',2,0),0x8153:('terminate_combat',0,0),0x8154:('debug_msg',1,0),0x8155:('stop_attacking',1,0),
  0x806b:('print',1,0),0x804e:('say_start',0,0),0x804d:('say_end',0,0),0x8052:('say_reply',2,0),0x8053:('say_option',2,0),0x8054:('say_message',2,0)}
@@ -79,7 +79,11 @@ def fold(op,a,b):
         if b==0 and isinstance(b,int):return a
         if isinstance(a,int) or isinstance(b,int):return 1
     if op in ('+','-') and b==0 and isinstance(b,int):return a
+    if op in ('==','!=') and isinstance(b,int) and b in (0,1) and answers_yes_or_no(a):return a if (op=='==')==(b==1) else no(a)
     return (op,a,b)
+def answers_yes_or_no(e):
+    """Whether something is a question itself, whose answer the scripts like to compare with nothing or one."""
+    return isinstance(e,tuple) and e[0] in ('not','and','or',*OPPOSITE)
 def no(e):
     if isinstance(e,(int,float)):return int(not e)
     if e[0]=='not':return e[1]

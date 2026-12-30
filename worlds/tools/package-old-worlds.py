@@ -47,13 +47,10 @@ def modules():
     return sorted(found)
 
 def shared():
-    """OpenNV's own descriptions, without the faces that were fitted to a portrait: those are fitted again on the player's PC."""
+    """OpenNV's own descriptions. A face that is fitted to a portrait is fitted on the player's PC."""
     lock=json.loads((ROOT/LOCK).read_text(encoding='utf8'))
     for name,path in core.FILES.items():
-        data=json.loads(json.dumps(core.read(name)))
-        if name=='cast':
-            for person in data['People']:person.pop('Shape',None)
-        raw=(json.dumps(data,indent=1,ensure_ascii=False)+'\n').encode('utf8')
+        raw=(json.dumps(core.read(name),indent=1,ensure_ascii=False)+'\n').encode('utf8')
         lock['files'][name]['sha256']=core.mark(raw)
         yield 'core/'+path,raw
     for name,path in core.ASSETS.items():yield 'core/'+path,core.asset(name)

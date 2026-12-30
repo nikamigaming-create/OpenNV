@@ -10,7 +10,7 @@ from pathlib import Path
 SOURCE=Path(__file__).resolve().parents[1]
 KINDS=('.py','.ps1','.cmd','.md','.txt','.json')
 # What a build, a film or a voice take needs from outside. Everything else has to be here or in Python itself.
-PACKAGES={'numpy','PIL','pyffi','cv2','bpy','bmesh','bpy_extras','mathutils','io_scene_nifly','kokoro_onnx','onnxruntime','soundfile','torch','voxcpm'}
+PACKAGES={'numpy','PIL','pyffi','cv2','bpy','bmesh','bpy_extras','mathutils','io_scene_nifly','kokoro_onnx','onnxruntime','soundfile','torch','voxcpm','qwen_tts','phonemizer','espeakng_loader'}
 PRIVATE=re.compile(r'(?i)[a-z]:[\\/]+(?:users[\\/]|steamlibrary|ttwvr|code[\\/])|ttwvr-seated')
 
 def strangers(path,ours):

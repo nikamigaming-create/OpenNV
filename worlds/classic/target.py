@@ -29,7 +29,8 @@ def named(variable,default):
 GAME=named('FC_NEW_VEGAS',R.GAME.parent)
 DATA=GAME/'Data'
 ROOM=named('FC_WORKROOM',home.HOME)                  # a player's own workroom holds everything the tool makes on the way
-EXPORT,BUILT,CACHE=ROOM/'exports',ROOM/'built',ROOM/'cache'
+EXPORT,CACHE=ROOM/'exports',ROOM/'cache'
+BUILT=named('FC_BUILT',ROOM/'built')                 # where a build in the making goes
 
 def notes(campaign):
     """What a build remembers about itself, beside the export it read."""

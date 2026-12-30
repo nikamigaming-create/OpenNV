@@ -33,9 +33,9 @@ class Lifts:
         """What happens when a button is pushed, and when a floor is chosen. ``names``: what each floor is called."""
         there=self.key+'Lift';said=''
         for n,(line,stops) in enumerate(sorted(self.lines.items())):
-            names='|'.join(names[floor] for floor,_,_ in stops)
+            choices='|'.join(names[floor] for floor,_,_ in stops)
             said+=f'''    {'if' if n==0 else 'elseif'} {there} == {n+1}
-        MessageBoxExAlt (CompileScript "FCWorlds/{there}{line}.txt") "Lift|{names}|Stay here"
+        MessageBoxExAlt (CompileScript "FCWorlds/{there}{line}.txt") "Lift|{choices}|Stay here"
 '''
             goes=''.join(f"    {'if' if m==0 else 'elseif'} fcButton == {m}\n        player.MoveTo {self.landing(line,floor)}\n" for m,(floor,_,_) in enumerate(stops))
             save(data,UDF,f'{there}{line}','int fcButton\nbegin function {fcButton}\n'+goes+'    endif\nend')

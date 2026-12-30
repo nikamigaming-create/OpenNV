@@ -11,6 +11,7 @@ from ..crosscountry.records import sub,rec,P
 # given and two means done. The titles of a town follow the town's own name, which is the next round number below them.
 FIRST=((701,238),(702,309),(703,308),(704,101),(705,188),(721,239),(722,240),(723,103),(724,43),(731,144),(733,143),(734,145),(736,555),
  (751,29),(752,31),(761,100),(762,112),(763,111),(764,106),(765,107),(771,108),(772,109),(791,140),(792,139),(801,135),(802,127),(803,129),(804,133),(805,138),(806,130),(807,128))
+NUMBERS=0x380080                                     # of the quests. They lie before those of the factions, which grow with every town.
 # Killing Killian (732) and stopping Gizmo (735) are Junktown's own quest, which junktown.py tells step by step.
 
 def tasks(campaign):
@@ -41,7 +42,7 @@ def write(speech,save):
     if eval {number} >= {done} && !(GetObjectiveCompleted {name} {at*10})
         SetObjectiveCompleted {name} {at*10} 1
     endif''')
-        pages+=rec('QUST',speech.own|0x380200+n,page)
+        pages+=rec('QUST',speech.own|NUMBERS+n,page)
     # One town at a time: nobody notices a second's delay, and no single run gets long.
     for n,rows in enumerate(steps):save(f'{key}Quests{n:02}','begin function {}'+''.join(rows)+'\nend')
     turns='\n'.join(f'    {"if" if not n else "elseif"} fcTown == {n}\n        Call (CompileScript "FCWorlds/{key}Quests{n:02}.txt")' for n in range(len(steps)))

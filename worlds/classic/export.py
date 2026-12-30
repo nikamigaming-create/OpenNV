@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 from . import core,owned,target
-from .source import QUARTERS,page,stem
+from .source import page
 from .ways import FILE as WAYS,Ways,belonging
 
 IMPORTED='runtime/.godot/imported'
@@ -28,16 +28,13 @@ def task(way):
 def places(campaign):return json.loads((target.EXPORT/campaign/'land.json').read_text(encoding='utf8'))['places']
 
 def towns(campaign):
-    """The ways into the old maps that a world shows."""
-    for place in places(campaign):
-        if place['under'] or not place['ways']:continue
-        yield place['ways'][0]
-        yield from (w for w in place['ways'] if stem(w['map']) in QUARTERS[campaign].get(place['name'],()))
+    """The first way into each old town."""
+    return [place['ways'][0] for place in places(campaign) if place['ways']]
 
 def floors(campaign):
-    """The floors under the ground that a world shows, as the exporter and the disk call them."""
+    """Every floor of every place, as the exporter and the disk call them."""
     ways=Ways(campaign)
-    for name,level in dict.fromkeys(f for home in belonging(campaign,places(campaign),ways).values() for f in home):yield f'{ways.paths[name]}@{level}',f'{name}-{level}.json'
+    for name,level in dict.fromkeys(f for home in belonging(places(campaign),ways).values() for f in home):yield f'{ways.paths[name]}@{level}',f'{name}-{level}.json'
 
 def written(campaign,pattern):
     """Whether one map is there, whole. The shapes are written before the page that tells of them."""
@@ -90,13 +87,14 @@ def run(campaign,tasks):
             elif faults:faults.append(line.rstrip())
     if game.returncode:raise SystemExit("OpenNV's exporter stopped:\n"+'\n'.join(faults[:20]))
 
-def make(campaign):
-    """Everything that is not there yet. The land comes first, because it says which towns there are."""
+def make(campaign,most=None):
+    """Everything that is not there yet. The land comes first, because it says which towns there are. ``most``: stop after about so many maps."""
     (target.EXPORT/campaign).mkdir(parents=True,exist_ok=True)
     while tasks:=left(campaign):
         print(f'{campaign}: {len(tasks)} maps to export',flush=True)
-        run(campaign,tasks)
+        run(campaign,tasks[:most])
         if left(campaign)==tasks:raise SystemExit(f"OpenNV's exporter wrote nothing for {campaign}")
+        if most and tasks not in (['land'],['ways']):return
     print(f'{campaign}: export complete',flush=True)
 
-if __name__=='__main__':make(sys.argv[1])
+if __name__=='__main__':make(sys.argv[1],*map(int,sys.argv[2:]))

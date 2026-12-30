@@ -4,6 +4,24 @@ import struct
 import numpy as np
 
 rate=24000
+# Which of the game's mouth shapes a spoken sound makes.
+MOUTH={
+  2:'pbm',3:'fv',4:'θð',5:'ɹrɚɝ',6:'wʊuoʷ',7:'ldnt',8:'szʒʃtʃʤ',
+  9:'ŋkgxh',10:'æɑɐaʌ',11:'ɛeə',12:'iɪjɨ',13:'ɔɒ',14:'ɑɡ'
+}
+
+def cues_for(phonemes,samples,timing=()):
+    """When each sound of a line is said: as the voice model tells, or guessed from how loud the line is."""
+    if timing:
+        return [(x.phoneme,x.start,x.end) for x in timing]
+    # Older exports lack token durations. Distribute phonetic weights over
+    # integrated vocal activity and let lip() gate the jaw during pauses.
+    sizes=[(1.6 if c in 'oəɛʊɐɒaeiouɪɑæʌɹ' else .3 if c in ' ˈːˌ,' else .8) for c in phonemes]
+    grid=np.linspace(0,len(samples)/rate,len(samples)//240+1)
+    energy=np.array([np.mean(abs(b)) for b in np.array_split(samples,len(grid)-1)])
+    time=np.cumsum([0,*np.clip(np.sqrt(energy)*5,.065,1)])
+    steps=np.interp(np.cumsum([0,*sizes])/sum(sizes),time/time[-1],grid)
+    return list(zip(phonemes,steps,steps[1:]))
 
 def lip(samples,cues):
     # Calibrated from the actual native jaw and the matching WASAPI waveforms.

@@ -3,9 +3,9 @@
 Every script has its own answer to its owner's death. Here each becomes a small New Vegas script, and one event finds the
 right one by the faction that the dead belong to.
 """
-from collections import Counter
 from . import intcode as I
-from .speech import DAYS,GLOBAL,TITLES
+from .asking import Asking
+from .speech import TITLES
 
 DUDE=('==',('source',),('dude',))
 # Nearly every death counts for what the player is known as. These are the numbers of that count, which has nothing to do
@@ -21,43 +21,11 @@ def about(e,numbers):
     """Whether a question or a value has to do with one of these numbers of the whole game."""
     return isinstance(e,tuple) and (e[0]=='global_var' and e[1] in numbers or any(about(x,numbers) for x in e[1:]))
 
-class Deaths:
+class Deaths(Asking):
     def __init__(self,speech):
-        self.s=speech;self.texts={};self.lost=Counter();self.skipped=[]
-    def name(self,i):
-        """What scripts call a variable, given its number."""
-        return next((name for name,(n,_) in self.s.vars.items() if n==i),'GameDaysPassed' if i==DAYS else None)
-    # ---- old values and questions as New Vegas writes them
-    def value(self,e):
-        """An old value as text, or nothing."""
-        known=self.s.measure(e)
-        if isinstance(known,(int,float)):return self.number(known)
-        if known and known[0]==GLOBAL:return f'({self.name(known[1])} + {self.number(known[3])})' if known[3] else self.name(known[1])
-        if isinstance(e,tuple) and e[0] in ('+','-','*','/','%'):
-            a,b=self.value(e[1]),self.value(e[2]);return None if a is None or b is None else f'({a} {e[0]} {b})'
-        made=self.s.worth(e);return None if made is None else self.formula(made)
-    def number(self,n):return str(n) if n>=0 else f'(0 - {-n})'
-    def formula(self,e):
-        if isinstance(e,(int,float)):return self.number(e)
-        if e[0]=='form':return self.name(e[1])
-        return f'({self.formula(e[1])} {e[0]} {self.formula(e[2])})'
-    def asked(self,e,yes):
-        """One question as text, or True or False when its answer is settled."""
+        super().__init__(speech);self.texts={};self.skipped=[]
+    def known(self,e,yes):
         if e==DUDE:return 'rKiller == player' if yes else 'rKiller != player'
-        if isinstance(e,(int,float)):return bool(e)==yes
-        if e[0]=='not':return self.asked(e[1],not yes)
-        if e[0] in ('and','or'):
-            both=(e[0]=='and')==yes;parts=[self.asked(x,yes) for x in e[1:]]
-            if (not both) in parts:return not both
-            parts=[x for x in parts if x is not both];return '('+(' && ' if both else ' || ').join(parts)+')' if parts else both
-        op,a,b=e if e[0] in I.OPPOSITE else ('!=',e,0);fixed=[self.s.measure(x) for x in (a,b)]
-        if all(isinstance(x,(int,float)) for x in fixed):return bool(I.DO[op](*fixed))==yes
-        a,b=self.value(a),self.value(b)
-        if a is None or b is None:self.lost['ask '+I.show(e)[:60]]+=1;return not yes
-        return f'{a} {op if yes else I.OPPOSITE[op]} {b}'
-    def settled(self,e):
-        """The answer that nothing in New Vegas can change, or nothing."""
-        got=self.asked(e,True);return got if isinstance(got,bool) else None
     # ---- what follows
     def gift(self,pid):
         """Something the dead turn out to carry."""
@@ -123,7 +91,8 @@ class Deaths:
         name=part(counts,lambda e:e==DUDE or about(e,fame));rest=part(lambda t:not counts(t),lambda e:e==DUDE or not about(e,fame))
         # The two have nothing to do with each other when, for the same killer, every one of the first goes with every one of the second.
         pairs={}
-        for (does,when),(others,also) in zip(name,rest):pairs.setdefault(when.get(DUDE),set()).add(((does,frozenset(when.items())),(others,frozenset(also.items()))))
+        for (does,when),(others,also) in zip(name,rest):
+            for killer in {when.get(DUDE,True),when.get(DUDE,False)}:pairs.setdefault(killer,set()).add(((does,frozenset(when.items())-{(DUDE,killer)}),(others,frozenset(also.items())-{(DUDE,killer)})))
         apart=all(len(both)==len({x for x,_ in both})*len({y for _,y in both}) for both in pairs.values())
         return (name,rest) if apart else (part(lambda t:True,lambda e:True),)
     def write(self,people,save):

@@ -21,7 +21,6 @@ from ..names import MAKER,NEW,ROAD,ROAD_PLUGIN,SOUTH,mod
 
 WORLDS={'fallout-1':(mod(SOUTH),'FCFallout1'),'fallout-2':(mod(NEW),'FCFallout2')}
 EXTRA=f' to {ROAD}'                                # what the name of the extra ends with
-TALKING=('fallout-1',)                              # the worlds whose people talk so far
 GAMES=('falloutnv.exe','fallout3.exe','master.dat','falloutw.exe','fallout2.exe','falloutnv.esm','fallout3.esm')
 MARK='old-world.json'                               # says that this builder made a folder, so it may replace it
 PACKED=('meshes','textures')                        # lies in the archives of the finished mod
@@ -79,13 +78,15 @@ def build(choices,campaigns,output,workers=4,voices=True,only_look=False):
     said=environment(choices);room=Path(choices['work'])/'built'
     step('Looking for what the build needs',said,'worlds.classic.needs',*campaigns)
     if only_look:return
+    from . import studio                                 # only now is it known that the packages are there
     output.mkdir(parents=True,exist_ok=True)
     for campaign in campaigns:
         title,stem=WORLDS[campaign];built=room/campaign;joined=room/(campaign+'-waste')
         if built.exists():shutil.rmtree(built)
         step(f'{title}: reading the old maps',said,'worlds.classic.export',campaign)
         step(f'{title}: building',said,'worlds.classic.build',campaign,'--workers',str(workers))
-        if voices and campaign in TALKING:step(f'{title}: voices',said,'worlds.classic.voices',campaign,'--workers',str(workers))
+        if voices and studio.able():step(f'{title}: recording',said,'worlds.classic.studio',campaign)
+        if voices:step(f'{title}: voices',said,'worlds.classic.voices',campaign,'--workers',str(workers))
         step(f'{title}: skin',said,'worlds.classic.skin',campaign)
         step(f'{title}: checking',said,'worlds.classic.check',campaign)
         if 'long_haul' in choices:step(f'{title}: the way to {ROAD}',said,'worlds.classic.waste_link',campaign)

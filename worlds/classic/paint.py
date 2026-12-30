@@ -5,7 +5,9 @@ those are worked out here once, on the player's computer.
 """
 from pathlib import Path
 import hashlib,io,struct
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
+from threading import BoundedSemaphore
 import numpy as np
 from PIL import Image
 from .nif import Skin
@@ -16,16 +18,16 @@ def gamma(c):c=np.clip(np.asarray(c,'f4'),0,1);return np.where(c<=.0031308,c*12.
 
 def lift(im):
     """The old games' props are painted for a flat bright map, and most come out near black in the sun here. Raise those, highlights least."""
-    a=np.asarray(im.convert('RGBA'),'f4')/255;seen=a[...,3]>.4;rgb=a[...,:3]
-    if not seen.any():return im
-    m=float(rgb[seen].mean())*255
-    if m>=78 or (rgb[seen].max(1)<.02).mean()>.4:return im  # Light enough, or mostly black on purpose, like a glow.
+    a=np.asarray(im.convert('RGBA'));colours=a[a[...,3]>.4*255][:,:3]
+    if not len(colours):return im
+    many=np.bincount(colours.ravel(),minlength=256)/colours.size;level=np.arange(256)/255;m=many@level*255
+    if m>=78 or (colours.max(1)<.02*255).mean()>.4:return im  # Light enough, or mostly black on purpose, like a glow.
     want=(41+.52*m)/255;lo,hi=.2,1.
     for _ in range(18):
         g=(lo+hi)/2
-        if float((rgb[seen]**g).mean())>want:lo=g
+        if many@level**g>want:lo=g
         else:hi=g
-    out=np.dstack((rgb**g,a[...,3]));return Image.fromarray((out*255+.5).astype('u1')).convert(im.mode)
+    raised=(level**g*255+.5).astype('u1');return Image.fromarray(np.dstack((raised[a[...,:3]],a[...,3]))).convert(im.mode)
 
 def dds(im,path,cutout=False):
     im=lift(im);stream=bytearray();n=0
@@ -34,7 +36,7 @@ def dds(im,path,cutout=False):
         if im.width==1 and im.height==1:break
         im=im.resize((max(1,im.width//2),max(1,im.height//2)),Image.Resampling.BOX)
     for pos,bits in ((8,0x20000),(108,0x400008)):struct.pack_into('<I',stream,pos,struct.unpack_from('<I',stream,pos)[0]|bits)
-    struct.pack_into('<I',stream,28,n);path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(stream)
+    struct.pack_into('<I',stream,28,n);path.parent.mkdir(parents=True,exist_ok=True);fresh=path.with_suffix('.new');fresh.write_bytes(stream);fresh.replace(path)
 
 class Look:
     """How one material is drawn: its skin, how it is laid on, and what colour lies over it."""
@@ -42,17 +44,26 @@ class Look:
         self.skin,self.lay,self.scale,self.tint,self.shade,self.both,self.skip,self.turned=skin,lay,scale,tint,shade,both,skip,turned
 
 class Painter:
-    def __init__(self,data):self.data=data;self.made={};self.folder=FOLDER[:-1]+Path(data).parent.name[-1]
+    def __init__(self,data,hands=0):
+        """``hands``: how many pictures are painted side by side. Then ``finish`` has to be called in the end."""
+        self.data=data;self.made={};self.folder=FOLDER[:-1]+Path(data).parent.name[-1];self.pool=ThreadPoolExecutor(hands) if hands else None;self.painting=[];self.room=BoundedSemaphore(4*hands or 1)
     def _name(self,*key):return hashlib.sha1(repr(key).encode()).hexdigest()[:16]
     def _put(self,key,make,cutout=False):
         """Write a texture once and answer its path as a mesh wants it."""
         name=self._name(*key)
         if name not in self.made:
             path=self.data/self.folder/(name+'.dds')
-            if not path.is_file():
-                a=make();dds(Image.fromarray(np.clip(a*255+.5,0,255).astype('u1')),path,cutout)
+            if not path.is_file():self._start(make,path,cutout)
             self.made[name]=f'{self.folder}/{name}.dds'.replace('/','\\')
         return self.made[name]
+    def _start(self,make,path,cutout):
+        def paint():dds(Image.fromarray(np.clip(make()*255+.5,0,255).astype('u1')),path,cutout)
+        if not self.pool:return paint()
+        self.room.acquire();one=self.pool.submit(paint);one.add_done_callback(lambda _:self.room.release());self.painting.append(one)
+    def finish(self):
+        """Wait for the last picture. Whatever went wrong with one is raised here."""
+        for one in self.painting:one.result()
+        self.pool.shutdown();self.pool=None                  # a late one is painted at once
     @lru_cache(256)
     def _pixels(self,folder,file):
         with Image.open(folder/file) as im:return np.asarray(im.convert('RGBA'),'f4')/255

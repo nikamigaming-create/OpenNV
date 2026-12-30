@@ -220,16 +220,17 @@ def suit_file(who,model):
     return bytes(raw)
 
 
-def dress(folk,who,star,folder):
+def dress(folk,looks,outfit,folder):
     """A race of one with that head, and that suit, as records of the world being built. Gives both form numbers."""
     from ..crosscountry import records as R
     from ..crosscountry.records import sub,rec
     from .target import sources
+    who=looks.person.script
     if who in folk.heavy:
         return folk.heavy[who]
     source=next(sources())
-    race=next((i,r) for i,r in source.named(b'RACE') if R.text(dict(r)[b'EDID'])==star['Race'])
-    suit=next((i,r) for i,r in source.named(b'ARMO') if R.text(dict(r).get(b'EDID',b'')).lower()==star['Outfit'].lower())
+    race=next((i,r) for i,r in source.named(b'RACE') if R.text(dict(r)[b'EDID'])==looks.race)
+    suit=next((i,r) for i,r in source.named(b'ARMO') if R.text(dict(r).get(b'EDID',b'')).lower()==outfit.lower())
     name=f'{folk.key}_{who}_'
     folder.mkdir(parents=True,exist_ok=True)
     n=len(folk.heavy)*2
@@ -250,7 +251,7 @@ def dress(folk,who,star,folder):
         if k in kept and sex==b'MNAM':
             kept[k]=np.frombuffer(v,'<f4').astype(float)
         if k==b'EDID':
-            out+=sub('EDID',name+star['Race'])
+            out+=sub('EDID',name+looks.race)
             continue
         if k==b'MODL' and zone and sex==b'MNAM' and part==0:
             assert R.text(v).lower().replace('\\','/')==HEAD[7:]+'.nif',R.text(v)
@@ -262,16 +263,16 @@ def dress(folk,who,star,folder):
             continue
         out+=sub(k.decode(),v)
     folk.own_records['RACE']+=rec('RACE',ids[0],out)
-    total=np.concatenate([kept[b'FGGS']+star['Shape']['Even'],kept[b'FGGA']+star['Shape']['Uneven']])
+    total=np.concatenate([kept[b'FGGS']+looks.face.even,kept[b'FGGA']+looks.face.uneven])
     for end,data in head_files(who,total).items():
         (folder/f'{who}_head{end}').write_bytes(data)
     out=b''
     swap=False
     for k,v in suit[1]:
         if k==b'EDID':
-            v=(name+star['Outfit']).encode()+b'\0'
+            v=(name+outfit).encode()+b'\0'
         if k==b'FULL':
-            v=(star['Name']+"'s Suit").encode()+b'\0'
+            v=(looks.person.name+"'s Suit").encode()+b'\0'
         if swap and k==b'MODT':
             swap=False
             continue
