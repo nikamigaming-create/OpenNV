@@ -189,6 +189,7 @@ public sealed partial class ClassicLandExport : Node3D
             ["blocked"] = preview.Navigation.Blocked.ToArray(),
             ["sprites"] = preview.SpriteFallbackObjects,
             ["unresolved"] = preview.MissingModels,
+            ["left_out"] = book.Left,
             ["floors"] = tiles.Select(row => { var id = (uint)row & 0xfff; var floor = Tile(id); return id == 1 ? -1 : (int)id; }).ToArray(),
             ["roofs"] = tiles.Select(row => { var id = ((uint)row >> 16) & 0xfff; return id == 1 ? -1 : (int)id; }).ToArray(),
             ["tile_names"] = tiles.SelectMany(row => new[] { (uint)row & 0xfff, ((uint)row >> 16) & 0xfff }).Distinct().ToDictionary(id => id.ToString(), Tile),
@@ -198,6 +199,7 @@ public sealed partial class ClassicLandExport : Node3D
             ["lights"] = preview.FindChildren("*", "OmniLight3D", true, false).OfType<OmniLight3D>().Select(light => { var at = Book.Within(preview, light); return new { at = new[] { at.Origin.X, at.Origin.Y, at.Origin.Z }, colour = new[] { light.LightColor.R, light.LightColor.G, light.LightColor.B }, energy = light.LightEnergy, range = light.OmniRange }; }).ToArray(),
         });
         GD.Print($"OPENNV_CLASSIC_EXPORT_MAP {path}@{elevation} shapes={book.Shapes} things={book.Things} surfaces={book.Surfaces} corners={book.Corners} pictures={book.Pictures} instanced={book.Many}");
+        foreach (var piece in book.Left) GD.Print($"OPENNV_CLASSIC_EXPORT left out of {path}@{elevation}: {piece}");
         RemoveChild(preview); preview.Free();
     }
 
@@ -212,6 +214,10 @@ public sealed partial class ClassicLandExport : Node3D
         private readonly List<GodotObject> _held = [];
         internal int Shapes => _shapes.Count; internal int Things => _things.Count; internal int Surfaces => _materials.Count; internal int Pictures => _pictures.Count; internal int Corners { get; private set; }
         internal int Many { get; private set; }
+        // One bad piece is left out and named, so that the rest of the land can still be built.
+        private const int Broken = -2;
+        internal List<string> Left { get; } = [];
+        private void Leave(string why, Dictionary<string, object?> said) => Left.Add($"{why}: {string.Join(", ", said.Where(row => row.Key is not "at").Select(row => row.Key + " " + row.Value))}");
 
         internal static Transform3D Within(Node3D root, Node3D node) { var at = Transform3D.Identity; for (Node? step = node; step is not null && step != root; step = step.GetParent()) if (step is Node3D placed) at = placed.Transform * at; return at; }
         private static float[] Row(Transform3D at) => [at.Basis.X.X, at.Basis.X.Y, at.Basis.X.Z, at.Basis.Y.X, at.Basis.Y.Y, at.Basis.Y.Z, at.Basis.Z.X, at.Basis.Z.Y, at.Basis.Z.Z, at.Origin.X, at.Origin.Y, at.Origin.Z];
@@ -225,35 +231,74 @@ public sealed partial class ClassicLandExport : Node3D
             void Walk(Node node, Transform3D at)
             {
                 if (node is ClassicCreatureBody || node is Node3D { Visible: false }) return;
+                if (!at.IsFinite() || !(root.Transform * at).IsFinite())
+                {
+                    Leave($"Non-finite transform on {node.Name}", said);
+                    return;
+                }
                 if (node is MeshInstance3D { Mesh: not null, Skin: null } mesh && (mesh.Layers & Shown) != 0)
                     for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++) Part(mesh.Mesh, surface, mesh.MaterialOverride ?? mesh.GetActiveMaterial(surface), Row(at), null);
                 if (node is MultiMeshInstance3D { Multimesh: { Mesh: not null } many } drawn && (drawn.Layers & Shown) != 0)
                 {
-                    var count = many.VisibleInstanceCount < 0 ? many.InstanceCount : many.VisibleInstanceCount; var rows = new float[count * 12]; float[]? extra = many.UseCustomData || many.UseColors ? new float[count * 4] : null; Many += count;
-                    for (var index = 0; index < count; index++)
+                    var visible = many.VisibleInstanceCount < 0 ? many.InstanceCount : many.VisibleInstanceCount;
+                    var rows = new float[visible * 12];
+                    float[]? extra = many.UseCustomData || many.UseColors ? new float[visible * 4] : null;
+                    var count = 0;
+                    for (var index = 0; index < visible; index++)
                     {
-                        Row(at * many.GetInstanceTransform(index)).CopyTo(rows, index * 12);
-                        if (extra is not null) { var tone = many.UseCustomData ? many.GetInstanceCustomData(index) : many.GetInstanceColor(index); (extra[index * 4], extra[index * 4 + 1], extra[index * 4 + 2], extra[index * 4 + 3]) = (tone.R, tone.G, tone.B, tone.A); }
+                        var transform = at * many.GetInstanceTransform(index);
+                        if (!transform.IsFinite() || !(root.Transform * transform).IsFinite())
+                        {
+                            Leave($"Non-finite transform on {node.Name} instance {index}", said);
+                            continue;
+                        }
+                        Row(transform).CopyTo(rows, count * 12);
+                        if (extra is not null)
+                        {
+                            var tone = many.UseCustomData ? many.GetInstanceCustomData(index) : many.GetInstanceColor(index);
+                            (extra[count * 4], extra[count * 4 + 1], extra[count * 4 + 2], extra[count * 4 + 3]) = (tone.R, tone.G, tone.B, tone.A);
+                        }
+                        count++;
                     }
-                    var place = Write(rows); var tones = extra is null ? null : Write(extra);
-                    for (var surface = 0; surface < many.Mesh.GetSurfaceCount(); surface++) Part(many.Mesh, surface, drawn.MaterialOverride ?? many.Mesh.SurfaceGetMaterial(surface), null, new { count, rows = place, tones, custom = many.UseCustomData });
+                    if (count > 0)
+                    {
+                        Many += count;
+                        var place = Write(rows, count * 12);
+                        var tones = extra is null ? null : Write(extra, count * 4);
+                        for (var surface = 0; surface < many.Mesh.GetSurfaceCount(); surface++)
+                            Part(many.Mesh, surface, drawn.MaterialOverride ?? many.Mesh.SurfaceGetMaterial(surface), null, new { count, rows = place, tones, custom = many.UseCustomData });
+                    }
                 }
                 foreach (var child in node.GetChildren()) Walk(child, child is Node3D placed ? at * placed.Transform : at);
             }
             void Part(Mesh mesh, int surface, Material? material, float[]? at, object? many)
             {
-                var piece = Piece(mesh, surface); if (piece < 0) return; var look = material is null ? -1 : Material(material);
+                var piece = Piece(mesh, surface);
+                if (piece == Broken) Leave($"Invalid mesh data on surface {surface}", said);
+                if (piece < 0) return;
+                var look = material is null ? -1 : Material(material);
                 parts.Add(new { piece, material = look, at, many }); key.Append(piece).Append(':').Append(look).Append(':').Append(at is null ? $"many{_things.Count}" : string.Join(',', at.Select(value => MathF.Round(value, 4)))).Append(';');
             }
         }
 
-        private long[] Write<T>(T[] values) where T : unmanaged { var from = _data.Position; _data.Write(MemoryMarshal.AsBytes(values.AsSpan())); return [from, values.Length]; }
+        private long[] Write<T>(T[] values, int? count = null) where T : unmanaged
+        {
+            var from = _data.Position;
+            var span = values.AsSpan(0, count ?? values.Length);
+            _data.Write(MemoryMarshal.AsBytes(span));
+            return [from, span.Length];
+        }
 
         private int Piece(Mesh mesh, int surface)
         {
             if (_pieceOf.TryGetValue((mesh.GetInstanceId(), surface), out var known)) return known; _held.Add(mesh);
-            using var arrays = mesh.SurfaceGetArrays(surface); var points = arrays.Count == 0 ? [] : arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(); if (points.Length < 3) return _pieceOf[(mesh.GetInstanceId(), surface)] = -1;
+            using var arrays = mesh.SurfaceGetArrays(surface);
+            var points = arrays.Count == 0 ? [] : arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            if (points.Length == 0) return _pieceOf[(mesh.GetInstanceId(), surface)] = -1;
             var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array(); var uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array(); var tones = arrays[(int)Mesh.ArrayType.Color].AsColorArray(); var order = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            if (points.Length < 3 || points.Any(point => !point.IsFinite()) || normals.Any(normal => !normal.IsFinite())
+                || uvs.Any(uv => !uv.IsFinite()) || order.Any(index => (uint)index >= points.Length))
+                return _pieceOf[(mesh.GetInstanceId(), surface)] = Broken;
             if (order.Length == 0) order = [.. Enumerable.Range(0, points.Length)];
             using var sum = IncrementalHash.CreateHash(HashAlgorithmName.SHA1); foreach (var bytes in new[] { MemoryMarshal.AsBytes(points.AsSpan()).ToArray(), MemoryMarshal.AsBytes(uvs.AsSpan()).ToArray(), MemoryMarshal.AsBytes(tones.AsSpan()).ToArray(), MemoryMarshal.AsBytes(order.AsSpan()).ToArray() }) sum.AppendData(bytes);
             var name = Convert.ToHexString(sum.GetHashAndReset()); if (_pieceSame.TryGetValue(name, out var same)) return _pieceOf[(mesh.GetInstanceId(), surface)] = same;

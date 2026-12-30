@@ -104,7 +104,7 @@ internal static class ClassicMudBrickWall
             return plan.Line.Point(along, up, side * away);
         }
         // Laid by hand: no stretch is quite flat. Corners are, so that both walls meet there; a short stretch is back to its full sway where the next one goes on.
-        var calm = Math.Min(.8f, plan.To - plan.From);
+        var calm = Math.Clamp(plan.To - plan.From, .001f, .8f);
         float Hand(Upright upright, float up)
         {
             var near = Math.Min(plan.Left == ClassicWallEnd.Straight ? 1 : (upright.Along - plan.From) / calm, plan.Right == ClassicWallEnd.Straight ? 1 : (plan.To - upright.Along) / calm);

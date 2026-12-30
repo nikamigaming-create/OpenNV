@@ -10,7 +10,7 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 /// </summary>
 internal static class ClassicWallClosure
 {
-    private const float Touching = .06f, Beside = .16f, Reach = 1.75f, Slender = .5f, Inset = .45f;
+    private const float Touching = .06f, Beside = .16f, Reach = 1.75f, Slender = .5f, Inset = .45f, Slight = .01f;
     private static readonly float[] Heights = [.7f, 1.1f, .3f, 1.22f, 2.3f];
 
     /// <summary>One straight stretch of wall from above: its axis, where it begins and ends, and the line it stands on.</summary>
@@ -113,6 +113,7 @@ internal static class ClassicWallClosure
             }
             if (shape.Low) continue; // Nobody looks past a kerb.
             float width = box.X1 - box.X0, depth = box.Z1 - box.Z0;
+            if (Math.Max(width, depth) < Slight) continue; // An edge without any length has nothing to repeat.
             var alongX = width >= depth;
             var leg = new Leg(root, alongX, alongX ? box.X0 : box.Z0, alongX ? box.X1 : box.Z1, (alongX ? box.Z0 + box.Z1 : box.X0 + box.X1) / 2, (alongX ? depth : width) / 2,
                 Math.Min(width, depth) > Slender, ClassicSceneryPlacement.Bounds(root).End.Y);
@@ -362,8 +363,14 @@ internal static class ClassicWallClosure
             foreach (var (mesh, placed) in parts)
             {
                 var faces = mesh.GetFaces();
-                for (var index = 0; index < faces.Length; index++) faces[index] = placed * faces[index];
+                for (var index = 0; index < faces.Length; index++)
+                {
+                    faces[index] = placed * faces[index];
+                    if (!faces[index].IsFinite())
+                        throw new InvalidOperationException($"Wall {root.Name} has a non-finite vertex at index {index}.");
+                }
                 for (var index = 0; index + 2 < faces.Length; index += 3)
+                {
                     foreach (var height in Heights)
                     {
                         var count = 0;
@@ -384,6 +391,7 @@ internal static class ClassicWallClosure
                         var line = (alongX, Mathf.RoundToInt(at * 1000));
                         sides[line] = sides.TryGetValue(line, out var old) ? old with { From = Math.Min(old.From, low), To = Math.Max(old.To, high) } : new(alongX, at, low, high);
                     }
+                }
             }
             var low_ = box is null;
             if (low_ && sides.Count > 0) box = (sides.Values.Min(side => side.AlongX ? side.From : side.At), sides.Values.Max(side => side.AlongX ? side.To : side.At), sides.Values.Min(side => side.AlongX ? side.At : side.From), sides.Values.Max(side => side.AlongX ? side.At : side.To));

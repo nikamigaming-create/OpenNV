@@ -1,4 +1,5 @@
 """Read a finished add-on back: python -m worlds.classic.check fallout-1"""
+import json
 import re
 import sys
 from collections import Counter,defaultdict
@@ -6,7 +7,7 @@ from ..names import ROAD,ROAD_PLUGIN
 from ..cinematic.crossing_assets import BSA
 from ..crosscountry.records import records,fields,body,text,ui
 from .build import payload
-from .target import MASTERS,OWN as SELF,archives,sources
+from .target import EXPORT,MASTERS,OWN as SELF,archives,sources
 
 GREETING=(b'DIAL',0xc8)
 SHARED=(b'TES4',b'WRLD',b'CELL',b'NAVI')                        # what every plugin with a map of its own repeats
@@ -50,6 +51,14 @@ def unknown(files,known,key):
         miss|={w for w in re.findall(r'\b[A-Za-z]\w+',said) if w[:3]!='fcW' and w.lower().startswith((key,'fcw')) and w.lower() not in known}
     return miss
 
+def left_out(campaign):
+    """Keep the export's geometry omissions visible in the add-on check."""
+    pages = sorted((EXPORT / campaign / 'maps').glob('*.json'))
+    if not pages:
+        raise FileNotFoundError(f'No exported maps to check for {campaign}')
+    return [(page.stem, piece) for page in pages
+            for piece in json.loads(page.read_text(encoding='utf8')).get('left_out', ())]
+
 def check(campaign):
     esp,files=payload(campaign,True)
     raw=next(p for r,p in files.items() if r.name==esp).read_bytes()
@@ -81,6 +90,8 @@ def check(campaign):
     print('names not found',sorted(miss)[:9])
     bare=pictures(files)
     print('pictures not found',bare[:9],len(bare))
-    return not(lost or bad or miss or bare)
+    out = left_out(campaign)
+    print('pieces of the old maps left out', out[:9], len(out))
+    return not(lost or bad or miss or bare or out)
 
 if __name__=='__main__':sys.exit(0 if check(sys.argv[1]) else 1)
