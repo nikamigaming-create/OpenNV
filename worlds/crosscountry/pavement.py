@@ -20,7 +20,40 @@ NAMES = {
     atlas.RAMP: 'GradedAsphalt',
 }
 STATIONS = np.arange(-1536., 1537., atlas.GAP)
-GRADE = 8 * np.rint(np.array(atlas.GRADE, dtype=float) / 8)
+# The low side always has a full straight before the 3-tile ramp.
+# Extend the transition over it. Both crests and both abutments stay
+# at their old height. Values are whole LAND increments per sample.
+LEAD = {atlas.WHOLE: -3, atlas.PATCHED: -4}
+DONORS = {value: key for key, value in LEAD.items()}
+NAMES.update({LEAD[atlas.WHOLE]: 'WornApproach', LEAD[atlas.PATCHED]: 'PatchedApproach'})
+HALF = (0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3)
+CONTOUR = 256. - np.cumsum((0, *HALF, *HALF[::-1])) * 8.
+GRADE = CONTOUR[:25]
+FOOT = CONTOUR[24:] + 256
+FOOT_STATIONS = np.arange(-512., 513., atlas.GAP)
+
+
+def approaches(surface):
+    """Return the paired low approach and ramp for each grade change."""
+    for i, ramp in enumerate(surface.parts):
+        if ramp.base != atlas.RAMP:
+            continue
+        sign = 1 if ramp.start < ramp.end else -1
+        flat = surface.parts[i-sign]
+        if (flat.base not in LEAD or flat.x != ramp.x or flat.z != ramp.z - 256
+                or flat.y != ramp.y + 2048 * sign
+                or (surface.r.bridge is not None and abs(flat.y - surface.r.bridge) <= 2048)):
+            raise ValueError(f'Missing approach to ramp at {ramp.y}')
+        yield flat, ramp, sign
+
+
+def regrade(surface):
+    """The road script and the collision surface use the same samples."""
+    for _, ramp, sign in approaches(surface):
+        local = (surface.axis - ramp.y) * sign
+        mask = (local >= -1536) & (local <= 2560)
+        stations = np.arange(-1536, 2561, atlas.GAP)
+        surface.level[mask] = ramp.z + np.interp(local[mask], stations, CONTOUR)
 
 
 def on_grade(source):
@@ -81,14 +114,26 @@ def grade(base, source):
     """Seat the original crown and edge wear on the same near and far grade."""
     if base not in NAMES or source.get('n') is None or source.get('uv') is None:
         raise ValueError('Unrecognized road material')
-    part = on_grade(source) if base == atlas.RAMP else dict(source)
+    graded = base == atlas.RAMP or base in DONORS
+    part = on_grade(source) if graded else dict(source)
     v = part['v'].copy()
-    bed = np.interp(v[:, 0], STATIONS, GRADE) if base == atlas.RAMP else 0.
+    old = bed = 0.
+    if graded:
+        stations, profile = (STATIONS, GRADE) if base == atlas.RAMP else (FOOT_STATIONS, FOOT)
+        previous = np.array(atlas.GRADE) if base == atlas.RAMP else np.zeros_like(profile)
+        old = np.interp(v[:, 0], stations, previous)
+        bed = np.interp(v[:, 0], stations, profile)
+        # Rotate the surface normals by the change in slope, preserving
+        # the donor's small-scale edge detail and normal map.
+        delta = np.interp(v[:, 0], stations, np.gradient(profile - previous, atlas.GAP))
+        n = part['n']
+        n[:, 0] -= n[:, 2] * delta
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-10)
     cross = abs(np.linalg.norm(v[:, :2], axis=1) - 2048) if base == atlas.ARC else abs(v[:, 1])
     # Keep the wheel lane within a few centimetres of its physical support.
     # The ragged skirt still cuts into the shoulder. The pitting uses an
     # independent cutout surface which must stay clear of its parent.
-    crown = np.clip(1.56 + .036 * (v[:, 2] - bed), .82, 2.16)
+    crown = np.clip(1.56 + .036 * (v[:, 2] - old), .82, 2.16)
     if part['name'].lower().startswith('pitteddecal'):
         crown += .38
     v[:, 2] = bed + crown - np.maximum(0., cross - 263.) * .105

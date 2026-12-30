@@ -20,6 +20,24 @@ GAP=128
 TOWN=11264
 TIP=21504
 RAMP=0x87254
+# The broken pier projects 126.5 units of invisible collision through
+# a deck at its intended height. Seat the complete, full-height pier
+# under the underside. Its highest rendered and rigid points are 1912.3
+# and 1856.3. The deck crown rises 5.4 units at the outer wheel paths.
+PIER = 0x395a
+PIER_Z = -1920
+DECK = 0x2c9b3
+DECK_Z = -5
+
+
+def bridge_supports(region):
+    if region.bridge is None:
+        return
+    # Both lower freeway lanes remain open through the Fairfax approach.
+    for delta in ((-1792, 1792) if region.number == 8 else (-1536, 0, 1536)):
+        yield PIER, 0, region.bridge + delta, region.ridge + PIER_Z, 90
+
+
 WHOLE=0x1dd45
 PATCHED=0x1ee8f
 # Layout opcodes only. The actual road kit has shallow, level circular

@@ -41,19 +41,18 @@ class Scene:
     def pavement(self):
         r=self.r
         from .switches import hardtop
-        from .atlas import road_models
+        from .atlas import DECK,DECK_Z,bridge_supports,road_models
         for p,condition in hardtop(self):
             if r.bridge is not None and abs(p.y-r.bridge)<=2*M:
                 assert p.x==0 and p.base in (WHOLE,PATCHED)
                 for tag in (-256,256):
-                    self.stat(0x2c9b3,0,p.y+tag,p.z,90)
+                    self.stat(DECK,0,p.y+tag,p.z+DECK_Z,90)
                 continue
             for base,x,y,z,yaw,scale in road_models(p):
                 self.stat(base,x,y,z,yaw,scale=scale,extra=condition)
         if r.bridge is not None:
-            # Leave both lanes of the lower freeway clear at Fairfax.
-            for delta in ((-1792,1792) if r.number==8 else (-1536,0,1536)):
-                self.stat(0x395b,0,r.bridge+delta,r.ridge-1290,90)
+            for support in bridge_supports(r):
+                self.stat(*support)
             for k in (1,-1):
                 for j in (-1,1):
                     self.stat(0x23829,k*332,r.bridge+j*2688,r.ridge+42,0 if k>0 else 180)

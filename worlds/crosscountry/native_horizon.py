@@ -17,7 +17,7 @@ from . import airfield, atlas, distance, pavement
 from .records import Source, body, fields, text
 
 PAVING = frozenset(pavement.NAMES)
-BRIDGE = frozenset((0x395b, 0x23829, 0x2c9b3))
+BRIDGE = frozenset((atlas.PIER, 0x23829, atlas.DECK))
 SIZE = 2048
 GUTTER = 16
 PALETTE = 256
@@ -93,13 +93,17 @@ class Mesh:
 
 def models(data, wanted):
     source = Source('FalloutNV.esm', data / 'FalloutNV.esm', (0,))
-    remaining = set(wanted)
+    remaining = {pavement.DONORS.get(key, key) for key in wanted}
     for _, fid, flags, _, raw, pos, size in source.scan((b'STAT', b'MSTT', b'TREE')):
         if fid not in remaining or flags & 0x20:
             continue
         record = dict(fields(body(raw, flags, pos, size)))
         path = norm(text(record[b'MODL']))
-        yield fid, path if path.startswith('meshes/') else 'meshes/' + path
+        path = path if path.startswith('meshes/') else 'meshes/' + path
+        if fid in wanted:
+            yield fid, path
+        if pavement.LEAD.get(fid) in wanted:
+            yield pavement.LEAD[fid], path
         remaining.remove(fid)
     if remaining:
         raise ValueError(f'Unresolved horizon models {sorted(remaining)}')
@@ -119,7 +123,7 @@ def select(base, shapes):
             continue
         if base in PAVING and shape['name'].lower().startswith('pitteddecal'):
             continue
-        if base == 0x2c9b3:
+        if base == atlas.DECK:
             # The perforated rail, drips and grime use cutout shaders on
             # the near bridge. Keep the opaque wall, curb and pavement.
             if shape['name'].split(':')[-1] not in ('0', '2', '3', '4'):

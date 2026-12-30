@@ -11,6 +11,74 @@ from worlds.crosscountry.native_horizon import PAVING
 from worlds.crosscountry.records import DATA
 
 
+def bridge_faces(raw):
+    """Expand only the packed, unrotated rigid bodies used by this kit."""
+    from worlds.crosscountry.measure import N, read_nif
+    data = read_nif(raw)
+    body, = (b for b in data.blocks if isinstance(b, N.bhkRigidBody))
+    if (body.havok_col_filter.layer != 1
+            or any(abs(a) > .00001 for a in (body.rotation.x, body.rotation.y, body.rotation.z))
+            or not isinstance(body.shape, N.bhkMoppBvTreeShape)
+            or not isinstance(body.shape.shape, N.bhkPackedNiTriStripsShape)):
+        raise ValueError('Unverified bridge collision transform or shape')
+    packed = body.shape.shape.data
+    offset = np.array(body.translation.as_list()[:3])
+    vertices = 7. * (np.asarray([v.as_list() for v in packed.vertices]) + offset)
+    faces = [(t.triangle.v_1, t.triangle.v_2, t.triangle.v_3) for t in packed.triangles]
+    return vertices[np.asarray(faces)]
+
+
+def deck_height(faces, xy):
+    """Highest triangle under a vertical probe, in the deck's local space."""
+    a, b, c = faces.transpose(1, 0, 2)
+    u, v = b - a, c - a
+    x, y = (np.asarray(xy) - a[:, :2]).T
+    det = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
+    inv = np.divide(1., det, out=np.zeros_like(det), where=abs(det) > 1.e-8)
+    s = (x * v[:, 1] - y * v[:, 0]) * inv
+    t = (y * u[:, 0] - x * u[:, 1]) * inv
+    inside = (inv != 0) & (s >= -1.e-6) & (t >= -1.e-6) & (s+t <= 1.000001)
+    if not inside.any():
+        raise ValueError(f'Missing bridge surface at {xy}')
+    return (a[:, 2] + s * u[:, 2] + t * v[:, 2])[inside].max()
+
+
+def verify_bridges(placements):
+    """Reject a submerged road, high seam or hidden pier before a drive."""
+    from worlds.cinematic.crossing_assets import BSA
+    from worlds.crosscountry import native_horizon
+    from worlds.crosscountry.records import GAME
+    library = BSA(GAME / 'Fallout - Meshes.bsa')
+    records = {key: bridge_faces(library.read(path))
+               for key, path in native_horizon.models(GAME, {atlas.PIER, atlas.DECK})}
+    deck = records[atlas.DECK]
+    pier = records[atlas.PIER]
+    low = deck[:, :, 2].min() + atlas.DECK_Z
+    high = pier[:, :, 2].max() + atlas.PIER_Z
+    if high >= low:
+        raise ValueError(f'Pier projects into deck collision by {high-low:.2f}')
+    # Cross the crown at the spindle centre and both sides of each wheel path.
+    tread = [deck_height(deck, (x, y)) + atlas.DECK_Z
+             for x in range(-255, 256, 15) for y in (0, -120, -105, -80, 80, 105, 120)]
+    if not min(tread) >= -5 or not max(tread) <= 5.:
+        raise ValueError(f'Bridge tyre paths out of grade {min(tread):.2f}..{max(tread):.2f}')
+    built = {tuple(p) for p in placements if p[0] in records}
+    expected = set()
+    for stretch in highway.layout():
+        region = stretch.region
+        if region.bridge is None:
+            continue
+        for form, x, y, z, yaw in atlas.bridge_supports(region):
+            expected.add((form, x, y + stretch.middle, z, yaw, 1))
+        for delta in range(-2304, 2305, 512):
+            expected.add((atlas.DECK, 0, region.bridge + stretch.middle + delta,
+                          region.ridge + atlas.DECK_Z, 90, 1))
+    if not expected or expected != built:
+        raise ValueError(f'Divergent bridge layout, missing {len(expected-built)}, other {len(built-expected)}')
+    print(f'{len(built)} bridge pieces, {low-high:.2f} units clearance below deck collision, '
+          f'crown and wheel paths {min(tread):.2f}..{max(tread):.2f} from grade')
+
+
 def surface_z(terrain, x, y):
     """Maximum interpolated elevation under either legal LAND diagonal."""
     u = (x - terrain.x0) / atlas.GAP + 1

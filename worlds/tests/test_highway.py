@@ -15,6 +15,32 @@ from worlds.crosscountry import industry
 
 
 class Highway(unittest.TestCase):
+    def test_supports_clear_the_river_and_lower_freeway(self):
+        from worlds.crosscountry import atlas
+        self.assertNotEqual(atlas.PIER, 0x395b)  # Broken pillar intrudes into the road
+        for region in road.REGIONS:
+            placed = list(atlas.bridge_supports(region))
+            if region.bridge is None:
+                self.assertEqual(placed, [])
+                continue
+            self.assertEqual(len(placed), 2 if region.number == 8 else 3)
+            self.assertEqual(sum(p[2] - region.bridge for p in placed), 0)
+            for form, x, y, z, yaw in placed:
+                self.assertEqual((form, x, yaw), (atlas.PIER, 0, 90))
+                self.assertLess(z + 1856.3, region.ridge + atlas.DECK_Z - 45)
+                self.assertLess(z + 1912.3, region.ridge + atlas.DECK_Z)
+                if region.number == 8:
+                    self.assertGreater(abs(y-region.bridge) - 320, 1024)
+
+    def test_deck_probe_uses_the_highest_facet_and_fails_in_the_void(self):
+        import numpy as np
+        from worlds.tests.road_clearance import deck_height
+        tri = np.array([[0., 0., 1.], [2., 0., 2.], [0., 2., 3.]])
+        faces = np.stack([tri, tri[::-1] - (0, 0, 4)])
+        self.assertAlmostEqual(deck_height(faces, (.5, .5)), 1.75)
+        with self.assertRaisesRegex(ValueError, 'Missing bridge'):
+            deck_height(faces, (2., 2.))
+
     def test_airfield_joins_the_road_and_clears_the_entire_paved_span(self):
         import numpy as np
         field = road.airfield

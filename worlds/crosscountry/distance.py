@@ -11,7 +11,7 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image
 from .records import DATA,P
-from .atlas import CELL
+from .atlas import CELL, DECK, DECK_Z, PIER, PIER_Z
 from .horizon import N,nodes,write,savev,lighting,dds
 
 def destination(r,x,y):
@@ -185,8 +185,8 @@ def catalog():
     objects[0x14da1]=('pole',0,26,25,423)
     from .flyovers import SPAN,CURVE,RAMP,FREEWAY,BREACH
     objects.update({SPAN:('ruin',0,2450,793,2048),CURVE:('curve',0,3460,800,2048),
-                    RAMP:('ramp',0,3360,792,2250),0x395b:('bridge',-1290,312,501,0),
-                    0x2c9b3:('deck',0,256,417,0),FREEWAY:('belt',0,512,1010,0),
+                    RAMP:('ramp',0,3360,792,2250),PIER:('bridge',PIER_Z,320,512,0),
+                    DECK:('deck',DECK_Z,256,417,0),FREEWAY:('belt',0,512,1010,0),
                     BREACH:('breach',0,512,1010,0),0x172563:('gantry',0,37,716,490)})
     return objects
 

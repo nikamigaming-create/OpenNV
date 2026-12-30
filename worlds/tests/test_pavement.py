@@ -7,6 +7,20 @@ from worlds.crosscountry import atlas, pavement
 
 
 class PavementTests(unittest.TestCase):
+    def test_long_grade_joins_two_flat_sockets_in_both_directions(self):
+        self.assertEqual(len(pavement.CONTOUR), 33)
+        self.assertEqual(pavement.GRADE[-1], pavement.FOOT[0] - 256)
+        self.assertEqual(pavement.GRADE[0], 256)
+        self.assertEqual(pavement.FOOT[-1], 0)
+        for sign in (1, -1):
+            grade = pavement.CONTOUR[::sign]
+            delta = np.diff(grade)
+            self.assertEqual((delta[0], delta[-1]), (0, 0))
+            self.assertTrue(np.all(delta * sign <= 0))
+            self.assertLessEqual(abs(delta).max(), 24)
+            self.assertLessEqual(abs(np.diff(delta)).max(), 8)
+            self.assertEqual(sum(delta) * sign, -512)
+
     def test_road_seam_supports_the_centre_lane(self):
         x = np.arange(-384, 385, 128)
         np.testing.assert_array_equal(atlas.highway_joint(x), np.zeros_like(x))

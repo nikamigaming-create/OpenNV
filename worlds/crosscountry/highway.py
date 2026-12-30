@@ -13,7 +13,8 @@ import random
 
 import numpy as np
 
-from .atlas import CELL, M, REGIONS, Surface, THREE, FULL, WHOLE, highway_joint, road_models
+from .atlas import (CELL, DECK, DECK_Z, M, REGIONS, Surface, THREE, FULL, WHOLE,
+                    bridge_supports, highway_joint, road_models)
 from .landforms import FOLIAGE, fade
 from .records import P, children, group, rec, ref, sub
 from .roadside import STYLE
@@ -29,6 +30,8 @@ START, FINISH = SELF + 0x805, SELF + 0x806
 PIER = SELF + 0x807
 DEPOT = SELF + 0x808
 THRESHOLD = SELF + 0x809
+PARKING = SELF + 0x80a
+FOOT = SELF + 0x80b
 BAY = 2 * CELL
 BAY_BASE = 0x4000
 BAY_STRIDE = 16
@@ -106,6 +109,7 @@ def join(surface):
     if surface.r.bridge is not None:
         span = np.abs(surface.axis[:, None] - surface.r.bridge)
         blend *= fade((span - 2048) / 512)
+    pavement.regrade(surface)
     grade = np.rint(surface.level[:, None] / 8)
     surface.heights[:] = np.rint(surface.heights + blend * (grade - surface.heights))
     surface.color[:] = np.rint(weight[..., None] * surface.color + (1 - weight[..., None]) * 183)
@@ -117,20 +121,24 @@ def join(surface):
 def hardtop(t, last):
     # Adjacent surveys own one copy of each shared end socket. Side junctions
     # are plain pavement until the corresponding branches are connected.
+    lead = {flat.y: ramp.yaw for flat, ramp, _ in pavement.approaches(t)}
     for p in t.parts:
         if p.y == -t.r.bound and not last:
             continue
+        if p.y in lead:
+            yield pavement.LEAD[p.base], p.x, p.y, p.z, lead[p.y], 1.
+            continue
         if t.r.bridge is not None and abs(p.y - t.r.bridge) <= 2 * M:
             for offset in (-256, 256):
-                yield 0x2c9b3, 0, p.y + offset, p.z, 90, 1
+                yield DECK, 0, p.y + offset, p.z + DECK_Z, 90, 1
         else:
             for model, x, y, z, yaw, scale in road_models(p):
                 if model in (*THREE.values(), FULL):
                     model, yaw = WHOLE, 90
                 yield model, x, y, z, yaw, scale
     if t.r.bridge is not None:
-        for delta in (-1536, 0, 1536):
-            yield 0x395b, 0, t.r.bridge + delta, t.r.ridge - 1290, 90, 1
+        for pier in bridge_supports(t.r):
+            yield (*pier, 1.)
         for side in (-1, 1):
             for end in (-1, 1):
                 yield 0x23829, side * 332, t.r.bridge + end * 2688, t.r.ridge + 42, (0 if side > 0 else 180), 1
@@ -231,6 +239,11 @@ def compile_road(folder, regions=REGIONS):
     objects = route_shop.ids(SELF)
     stats, water = route_shop.build(folder, SELF)
     fixed = ref(START, 0x10, (-500, start, 100), 180, name='FCWesternApron', persist=True)
+    # The player arrival has fall clearance. A native parked pose needs
+    # an independent ground datum on the level apron.
+    fixed += ref(PARKING, 0x10, (0, start, 0), 180, name='FCWesternParking', persist=True)
+    # Face the driver door. The rear bumper is the provider's service point.
+    fixed += ref(FOOT, 0x10, (355, start - 620, 40), 270, name='FCWesternWalkUp', persist=True)
     fixed += ref(FINISH, 0x10, (-500, finish, 100), 0, name='FCEasternApron', persist=True)
     pier = float(seaway.channel(seaway.PIER)), east - seaway.PIER, seaway.SEA + 80
     fixed += ref(PIER, 0x10, pier, 180, name='FCCapitalPier', persist=True)
