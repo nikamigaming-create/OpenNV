@@ -22,10 +22,11 @@ def number(expr, variables, queries, saved):
     expr = re.sub(r'player\.AuxVarGetFlt "([^"]+)"', lambda m: str(saved.get(m[1], 0)), expr)
     expr = re.sub(r'\b(?:IsReference|IsFormValid) (r\w+)', lambda m: str(int(bool(variables[m[1]]))), expr)
     expr = re.sub(r'\b[firs]\w+', lambda m: str(variables[m[0]]), expr)
-    if not re.fullmatch(r'[0-9 ()!=<>+&|-]+', expr):
+    if not re.fullmatch(r'[0-9. ()!=<>+*&|-]+', expr):
         raise AssertionError(expr)
     expr = re.sub(r'!(?!=)', ' not ', expr).replace('&&', ' and ').replace('||', ' or ')
-    return int(eval(expr, {'__builtins__': {}}))
+    result = eval(expr, {'__builtins__': {}})
+    return result if isinstance(result, float) else int(result)
 
 
 class Trip:
@@ -34,6 +35,7 @@ class Trip:
         self.actions = []
         self.saved = {'_FCTripTo': 1, '_FCLIssued': 1, '*FCKit': 1}
         self.query = {
+            'GetSecondsPassed': 1 / 60,
             'player.GetParentCell': 1, 'rDoor.GetParentCell': 2,
             'rFloor.GetParentCell': 2, 'rBag.GetParentCell': 3,
             'player.GetItemCount rCard': 1, 'player.GetRace': 20,

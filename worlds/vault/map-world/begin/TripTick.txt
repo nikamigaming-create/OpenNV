@@ -15,9 +15,14 @@ ref rRoad
 ref rDesk
 ref rCard
 ref rBegin
+float fWait
 begin function {}
     let iPhase := player.AuxVarGetFlt "_FCTripPhase"
-    if iPhase <= 0
+    if iPhase < 0
+        let rCall := CompileScript "FCVault/TripRescue.txt"
+        Call rCall
+        return
+    elseif iPhase == 0
         return
     endif
     let iDest := player.AuxVarGetFlt "_FCTripTo"
@@ -162,6 +167,7 @@ begin function {}
                     return
                 endif
             endif
+            player.AuxVarErase "*FCTripRefused"
             player.AuxVarSetFlt "_FCTripPhase" 8
             return
         endif
@@ -191,12 +197,19 @@ begin function {}
         endif
     endif
     if iDone < 0
+        ; Another mod may hold the controls for a moment. Only eight seconds of refusals in a row count. This runs on every tenth frame.
+        let fWait := (player.AuxVarGetFlt "*FCTripRefused") + 10 * GetSecondsPassed
+        player.AuxVarSetFlt "*FCTripRefused" fWait
+        if fWait < 8
+            return
+        endif
         player.AuxVarSetFlt "_FCTripPhase" (0 - iPhase)
         player.AuxVarSetFlt "*FCRoadLoop" 0
         ; The native Capital scene now owns its own movement lock.
         if iDest != 2 || player.AuxVarGetFlt "_FCEastStep" < 2
             EnablePlayerControls 1 0 0 0 0 1 1
         endif
-        MessageEx "Dispatch lost the link. The signed card is still yours."
+    elseif iPhase >= 7
+        player.AuxVarErase "*FCTripRefused"
     endif
 end

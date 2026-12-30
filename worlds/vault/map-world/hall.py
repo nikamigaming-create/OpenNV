@@ -218,10 +218,10 @@ if __name__ == '__main__':
                  'License', 'LicenseShow', 'LicensePick', 'LicenseSign', 'LicenseStats', 'LicenseName',
                  'LicenseGate', 'LicenseHold', 'LicenseUsed', 'LicensePaint', 'LicenseMachine',
                  'LicenseDesk', 'LicenseNative', 'LicenseFeed', 'LicenseScreen', 'Family', 'Hazard', 'Crossing', 'Cast', 'DialPaint', 'DialStep', 'TripPages', 'TripPick', 'TripMap', 'TruckBody',
-                 'Dispatch', 'DeskVoice', 'TripTick', 'TripSound', 'TripDrive', 'TripScene',
+                 'Dispatch', 'DeskVoice', 'TripTick', 'TripRescue', 'Fresh', 'ln_FCVault', 'TripSound', 'TripDrive', 'TripScene',
                  'Recover', 'TruckInspect', 'TruckPick', 'ArrivalWest', 'ArrivalEast', 'Ambush', 'TruckReturn', 'DriverQuests',
                  'Clinic', 'ClinicStage', 'Opening', 'FirstLight', 'Revise', 'RevisePick', 'ClinicPick', 'ClinicPaper', 'ClinicEnvelope', 'ClinicChart', 'CapitalChart', 'CourierCopy'):
-        place = 'nvse/plugins/scripts' if name == 'gr_FCVault' else 'nvse/user_defined_functions/FCVault'
+        place = 'nvse/plugins/scripts' if name[:3] in ('gr_', 'ln_') else 'nvse/user_defined_functions/FCVault'
         (out / place).mkdir(parents=True, exist_ok=True); shutil.copy2(Path(__file__).with_name('begin') / f'{name}.txt', out / place)
     shutil.rmtree(out / 'sound', ignore_errors=True); shutil.copytree(Path(__file__).with_name('voices'), out / 'sound/voice' / b.PLUGIN, ignore=shutil.ignore_patterns('*.json'))
     (out / 'nvse/plugins/scripts/gr_FCVaultRides.txt').write_text(folk.rides()); (out / 'nvse/user_defined_functions/FCVault/ShopOpen.txt').write_text(folk.shops()); (out / 'nvse/user_defined_functions/FCVault/Places.txt').write_text(places.script()); (out / 'nvse/user_defined_functions/FCVault/OwnRoom.txt').write_text(room_of_ones_own.script())

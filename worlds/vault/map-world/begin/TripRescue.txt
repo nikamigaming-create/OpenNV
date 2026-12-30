@@ -1,0 +1,96 @@
+; An arrival that failed for good. A trip that is still on the road goes back to the map and can be taken again. Whoever is already in the
+; land stays there: its own beginning goes on, and the driver's own story starts beside it. Old saves that got stuck here come free too.
+int iDest
+int iStep
+ref rHere
+ref rRoad
+ref rCall
+ref rClinic
+ref rBirth
+ref rDoor
+int iBegun
+begin function {}
+    if MenuMode || player.AuxVarGetFlt "*FCLMode"
+        return
+    endif
+    let iDest := player.AuxVarGetFlt "_FCTripTo"
+    let rHere := player.GetParentCell
+    let rRoad := GetFormFromMod "OpenNV.esp" "000A00"
+    let rClinic := GetFormFromMod "FalloutNV.esm" "104C1C"
+    if iDest == 1
+        let iBegun := GetStageDone rClinic 0 || GetStage rClinic
+    endif
+    player.AuxVarSetFlt "*FCRoadLoop" 0
+    player.AuxVarErase "*FCTripPage"
+    player.AuxVarErase "*FCTripRefused"
+    player.AuxVarErase "_FCRevision"
+    if player.AuxVarSize "_FCTripHour"
+        set GameHour to player.AuxVarGetFlt "_FCTripHour"
+        player.AuxVarErase "_FCTripHour"
+    endif
+    if iBegun == 0 && player.AuxVarGetFlt "_FCDPacked" == 0 && (rHere == rRoad || rHere == (GetFormFromMod "OpenNV.esp" "000800"))
+        let rCall := CompileScript "FCVault/TripScene.txt"
+        Call rCall 0 0 0 0
+        player.AuxVarErase "_FCWestArrival"
+        player.AuxVarErase "_FCEastStep"
+        player.AuxVarErase "_FCEastRecord"
+        player.AuxVarErase "_FCClinicStep"
+        player.AuxVarErase "_FCReaderDone"
+        player.AuxVarErase "_FCReviewedAt"
+        player.AuxVarErase "*FCKitPlace"
+        player.AuxVarSetFlt "_FCTripPhase" 0
+        EnablePlayerControls 1 1 1 1 1 1 1
+        if rHere == rRoad
+            let rDoor := GetFormFromMod "OpenNV.esp" "000801"
+            player.MoveTo rDoor
+        endif
+        MessageEx "Dispatch lost the link. You are back at the board, and the load is still there."
+        return
+    endif
+    if iDest == 1
+        let rDoor := GetFormFromMod "FalloutNV.esm" "103E61"
+        if eval rHere != (rDoor.GetParentCell)
+            player.MoveTo rDoor -452 16 4
+            return
+        endif
+        ; What the doctor would have asked. One menu at a time.
+        let iStep := player.AuxVarGetFlt "_FCWestArrival"
+        if iStep < 1
+            player.AuxVarSetFlt "_FCWestArrival" 1
+            SetTagSkills 3 1
+            return
+        elseif iStep < 3
+            player.AuxVarSetFlt "_FCWestArrival" 3
+            ShowTraitMenu
+            return
+        endif
+        if player.AuxVarGetFlt "_FCDPacked" == 0
+            ; The bag packs the driver's papers only for a trip that has arrived.
+            player.AuxVarSetFlt "_FCTripPhase" 8
+            let rCall := CompileScript "FCVault/Kit.txt"
+            Call rCall 1
+        endif
+        player.RemoveScriptPackage
+        if GetQuestCompleted rClinic == 0
+            if GetQuestRunning rClinic == 0
+                StartQuest rClinic
+            endif
+            if GetStage rClinic < 110
+                SetStage rClinic 110
+            endif
+        endif
+        EnablePlayerControls 1 1 1 1 1 1 1
+    elseif player.AuxVarGetFlt "_FCEastStep" < 2
+        let rDoor := GetFormFromMod "Fallout3.esm" "039562"
+        if eval rHere != (rDoor.GetParentCell)
+            player.MoveTo rDoor
+            return
+        endif
+        let rBirth := GetFormFromMod "FalloutNV.esm" "01F388"
+        StartQuest rBirth
+        SetStage rBirth 80
+        player.AuxVarSetFlt "_FCEastStep" 2
+    endif
+    player.AuxVarSetFlt "_FCTripOrigin" iDest
+    player.AuxVarSetFlt "_FCTripPhase" 0
+end

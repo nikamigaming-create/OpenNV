@@ -63,7 +63,7 @@ begin function {}
             player.AuxVarErase "*FCFirstStand"
             player.AuxVarSetFlt "*FCScoreCue" 2
         endif
-        if player.AuxVarGetFlt "_FCTripPhase" > 0
+        if player.AuxVarGetFlt "_FCTripPhase"
             let rThing := CompileScript "FCVault/TripTick.txt"
             Call rThing
         endif
@@ -231,6 +231,9 @@ begin function {}
 	endif
 	if GetQuestRunning rBegin
 		let rStand := GetFormFromMod "OpenNV.esp" "000A62"
+		; A second New in the same run of the program knows nothing of the life before it.
+		let rThing := CompileScript "FCVault/Fresh.txt"
+		Call rThing
 		player.AuxiliaryVariableSetFloat "*FCVaultEntered" 1
 		player.AuxiliaryVariableSetFloat "*FCVaultSeen" 0
 		player.AuxVarSetFlt "*FCLNew" 1

@@ -4,7 +4,8 @@
 ; This function never edits the license, starts a film or answers a dialogue.
 int iAction
 int iStep
-int iWait
+; Counted in tens of frames at 60 a second, so that a fast computer does not wait less.
+float iWait
 int iMatch
 int iStage
 ref rRise
@@ -48,7 +49,7 @@ begin function {iAction}
             if iWait >= 120
                 return
             endif
-            player.AuxVarSetFlt "*FCWestWait" (iWait + 1)
+            player.AuxVarSetFlt "*FCWestWait" (iWait + 60 * GetSecondsPassed)
         endif
         SetFunctionValue 0
         return
@@ -91,7 +92,7 @@ begin function {iAction}
             if iWait >= 120
                 return
             endif
-            player.AuxVarSetFlt "*FCWestWait" (iWait + 1)
+            player.AuxVarSetFlt "*FCWestWait" (iWait + 60 * GetSecondsPassed)
             SetFunctionValue 0
             return
         endif
@@ -151,7 +152,7 @@ begin function {iAction}
             return
         endif
         if iWait < 18 || iStage == 105
-            player.AuxVarSetFlt "*FCWestWait" (iWait + 1)
+            player.AuxVarSetFlt "*FCWestWait" (iWait + 60 * GetSecondsPassed)
             SetFunctionValue 0
             return
         endif

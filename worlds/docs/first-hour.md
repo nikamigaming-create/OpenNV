@@ -1,0 +1,166 @@
+# The first hour, second draft
+
+29 December 2026, for the owner to change. Nine critics looked at the first hour as it is today, each with one job: player, drama, lines, lore, film,
+game, headset, sound, scope. This page is what came out of it. The whole story stays in `story.md`. Nothing here is built yet unless it says so.
+
+## What was wrong
+
+- The marks were 4, 4, 5, 6, 4, 3, 4, 3 and 4 out of 10.
+- Both deaths, and the choice before them, are text boxes over a dark windshield.
+- In eight minutes one steers for about thirty seconds, and the truck brakes and steers for itself.
+- The driver wants nothing, so losing everything costs nothing.
+- The hour has no end. The drive home is a few seconds long and pays with a line in the corner of the screen.
+
+## Four rules
+
+1. **Nothing important happens in a box.** It is seen, heard or done.
+2. **Every choice is a thing.** A door handle, a horn, a key on the radio, a bill on a clip. One object, one event: the flat game points and presses, the headset
+   takes hold. So the hour is built once and works in both.
+3. **Nobody turns the player's head.** A change of place is half a second of black, and the sound goes on through it.
+4. **The secret is felt, not told.** Nobody says "two hundred years" in the first hour.
+
+## What the driver wants
+
+Two cups hang on the dash. One is chipped. One is spotless.
+
+> **Wren:** Yours is the chipped one. Leave mine. I'll have it when you're home.
+
+That is all one has to know. Bring back Wren's cup.
+
+## The ten pieces
+
+"Rough" has run in the game, played by a test script. No piece has been passed by a person at the controls yet.
+
+| | Piece | Today | A person passes it when |
+| --- | --- | --- | --- |
+| 1 | The map, 75 seconds | Rough | It is watched once and skipped once, and both ways reach the machine |
+| 2 | The license | Rough | Name, face, points, lever and card are all done by hand |
+| 3 | The load | Rough | A bill is taken off the clip, Wren reads it, and one is driving |
+| 4 | The road, three minutes | Missing | Braking stops the truck, swerving saves the slate, and somebody else can say what they carried |
+| 5 | The last hill | Missing | Somebody told nothing beforehand can say what happened to them |
+| 6 | Doc, four minutes | Rough | Bed to porch, with the card, one paper and his goodbye |
+| 7 | The bag | Rough | One leaves dressed, with the key and the cup, and knows where 77 is |
+| 8 | Finding 77 | Written, never seen running | The engine starts, and the truck has the damage it was given |
+| 9 | The drive home, three minutes | Missing | Steered, braked and arrived, with somebody behind |
+| 10 | Home | Missing | Save, quit and load: the truck, the lamp on the map and the cup are still there |
+
+### 1. The map
+
+It loses forty seconds. The war at both coasts goes: nobody invaded them. Instead, American soldiers face an American bread line. Under the bombs one hears truckers on the
+radio, going off the air one by one in the middle of ordinary sentences. The last voice left is Wren's, asking for 77.
+
+### 2. The license
+
+The best thing we have. It stays. "Same face. Same name. Two hundred years late" is saved for later. The question about changing one's scores goes from Doc's
+bedside and from the bridge. Scores are changed at the machine, by whoever walks back to it.
+
+### 3. The load
+
+Two bills on one clip. One pool table for a room under Goodsprings. One small parcel for the Strip, north gate, by way of the Mojave Express. Goodsprings
+is only where the pool table goes. The parcel was never meant to stop there.
+
+### 4. The road
+
+Wheel, brake, horn, high beam and radio knob all work, and nothing drives for you.
+
+- **Three slabs of slate** lie in the back. "Three slabs back there. I'd like three to arrive." Brake late or swerve hard and one cracks, loudly. "That's two."
+- **Lights.** A truck comes the other way. Dip the beam and he answers with three blasts of his horn. That means trouble ahead. Blind him and he takes your mirror.
+- **The knob.** Wren fades. Turn it, and for a moment there is a man: "Lamp up, kid. Wait till he's out of the cab." Miss it and you arrive knowing nothing.
+
+One carries out of it: how many slabs are whole, which is what Miss Odile pays and how level her table is; the marks on 77; and a trucker who remembers your lights.
+
+### 5. The last hill
+
+It cannot be won. What it does to the boy is up to you.
+
+**On the road.** One amber light swings, far off. Headlights find boots, an open hood, a lamp, a small hand.
+
+> **Wren:** That's a kid. Who sends a kid out at this hour?
+
+*Drive on,* and he jumps clear. The cable comes up out of the dust, the post comes down, the fan dies. Behind you somebody makes him pay for it. You hear that.
+
+*Stop,* and he comes under your window. He looks at the empty seat.
+
+> **Boy:** You alone in there?
+>
+> **Wren,** from the radio: No.
+
+Your hand is on the door, with his lamp shining between the fingers.
+
+> **Boy:** You don't have to get out, mister.
+
+If you get out, he asks you to hold the lamp. He does not quite let go. Now you are the only thing on that hill with a light on it.
+
+Red glass. Black.
+
+**On the other hill.** You are on your knees among crosses. Your wrists are tied and one thumb is free. Below lie the lights of Goodsprings. 77 is idling somewhere behind you with its door open.
+The boy holds the lamp, and it shakes. A checked sleeve reaches into the light and takes the parcel. There is no face and no name.
+
+| Second | What one hears |
+| --- | --- |
+| 0 | The engine. A dog, up the hill |
+| 2 | Wren, cheerful, in your coat: "Seventy-seven, you're idling. You stop for pie?" |
+| 5 | Nothing. The key on the radio is lit, under your thumb. Press it: a click |
+| 6 | "I heard that. Use your words." If you did not press: "Fine. Sulk." |
+| 9 | The boy, to the sleeve: "You said just the truck." |
+| 11 | Wren, quietly: "Okay. You don't have to talk. I'll" |
+| 12 | One shot, close and dry. It takes the rest of the sentence |
+| 13 | Earth. All the treble goes. Earth again, duller. The dog, through soil |
+| 17 | One whole second of nothing |
+| 18 | A shovel, coming the other way, brighter with each stroke. It touches cloth and stops |
+| 20 | One huge breath, and it is yours. A clock ticks. A chair creaks. Doc |
+
+There is no music. Wren does not finish that sentence until the last chapter of the whole story: "I'll stay on."
+
+### 6. Doc
+
+Four minutes at most. He holds out the real card and you take it. One paper, one envelope: "Red glass in coat. No parcel." Everything he says is his own, from the player's
+own game. Skills and traits stay the game's menus. Wren is not heard once.
+
+### 7. The bag
+
+By the door: your clothes, the key to 77, and Wren's cup with a dent in it. The radio comes on outside. The note no longer explains anything:
+
+> I pulled your file so I could be angry at you properly. It's your signature. The date is wrong. I've read it four times. Don't ask me yet. Wren
+
+### 8. Finding 77
+
+It stands where they left it, with the marks you gave it. The boy's lamp is lying in the footwell. If he got hurt, it is broken.
+
+### 9. The drive home
+
+The same wheel as before, three minutes, with whatever is left of the truck. Halfway, headlights come up behind: the white car, clean as a plate. It brakes when you brake. There is
+nobody in it.
+
+### 10. Home
+
+Your own headlights find a dark sign. It stutters on, one letter late. Skillet puts down a waffle. You put the dented cup on the counter. Mags fills it and stands it by
+the radio, at the end of a row of cold ones.
+
+> **You:** Whose are those?
+>
+> **Mags:** Wren's. Eleven years I've poured. Never had one come back empty.
+>
+> **Wren,** thinner than before: Smells good.
+
+Nobody turns round. Down at the map a lamp the size of a pea is burning under Goodsprings.
+
+## Right after that
+
+- **Primm.** Johnson Nash already tells, in his own voice, that another courier read your name on the list and walked away from the job. When he has said it the radio clicks. "Ask him how it's
+  spelled." A pause. "No. Don't. I've got it here." Then Wren's old bill turns up, with the same parcel on it and the same signature. That is the first time anybody says 2077.
+- **The Capital Wasteland,** second, by the same four rules. You push her door open with your own hand. Water, black, a heartbeat, and then the father's voice, as in the game. The surrogate and the birth
+  certificate go. The mother in that story is Catherine, and she dies there. We do not write over that.
+- **The last chapter.** House's people searched Sunnyvale for the parcel. So the truck at the end of the road has already been found once. There is a clean square in the dust on
+  the seat, and a salvage tag: ONE CHIP, RECOVERED. DRIVER LEFT IN PLACE.
+
+## Order of building
+
+1. The last hill, first of all, flat. If it does not hurt, nothing after it matters.
+2. The road before it and the drive home, which are the same machine.
+3. Home, then the bag and 77, then Doc made shorter, then the map made shorter.
+4. All ten in one sitting, by a person with a keyboard. Then the same ten in a headset. Then in OpenNV.
+
+Until those ten pass, nothing new is begun at the stop: no Funhouse, ring, crew rooms, wedding or Florida. What stands, stays.
+
+**To be tried first, because it may fail:** the hands tied in front of one's own eyes, a lamp that somebody hands over, and earth falling over the picture.

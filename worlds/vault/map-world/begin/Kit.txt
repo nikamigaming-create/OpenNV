@@ -16,7 +16,7 @@ begin function {iPlace}
 		let iPiece := 0
 		while iPiece < 3
 			let rThing := GetFormFromMod "OpenNV.esp" ("000B1" + $iPiece)
-			if player.AuxVarGetFlt "*FCKit" == 0
+			if player.AuxVarGetFlt "*FCKit" == 0 && player.AuxVarGetFlt "_FCKitGiven" == 0
 				player.AddItem rThing 1 1
 			endif
 			if player.GetEquipped rThing == 0 && player.GetItemCount rThing
@@ -26,6 +26,7 @@ begin function {iPlace}
 		loop
 		if player.AuxVarGetFlt "*FCKit" == 0
 			player.AuxVarSetFlt "*FCKit" 1
+			player.AuxVarSetFlt "_FCKitGiven" 1
 		endif
 		return
 	endif

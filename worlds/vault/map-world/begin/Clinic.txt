@@ -13,7 +13,8 @@ ref rSeat
 ref rListen
 ref rWord
 int iStep
-int iWait
+; Counted in tens of frames at 60 a second, so that a fast computer does not wait less.
+float iWait
 int iMark
 string_var sName
 begin function {}
@@ -78,7 +79,7 @@ begin function {}
     endif
     if iStep == 1
         let iWait := player.AuxVarGetFlt "*FCClinicWait"
-        player.AuxVarSetFlt "*FCClinicWait" (iWait + 1)
+        player.AuxVarSetFlt "*FCClinicWait" (iWait + 60 * GetSecondsPassed)
         player.SetAngle Z 180
         player.SetAngle X 0
         if GetQuestRunning rClinic == 0

@@ -22,6 +22,7 @@ MOVE, LOOK = 'GetPlayerControlsDisabled 1 0 0 0 0 0 0', 'GetPlayerControlsDisabl
 STEP = '_FCEastStep'
 WAIT = '*FCEastWait'
 GATE = '*FCEastGate'
+REFUSED = '*FCTripRefused'
 POLL = ('*FCEastBirth', '*FCEastBirthRun', '*FCEastChild', '*FCEastChildRun', '*FCEastMenu')
 FORMS = {'GetFormFromMod "TaleOfTwoWastelands.esm" "001E0F"': 1,
          'GetFormFromMod "FalloutNV.esm" "01F388"': 2,
@@ -37,7 +38,7 @@ class Driver:
         self.aux = {'_FCLIssued': 1, '_FCLName': 'Southpaw', '_FCLRace': 7,
                     '_FCLPhotoData': ['picture'], '_FCLScores': scores, '*FCKit': 1}
         self.game = {**FORMS, BIRTH: 0, NURSERY: 0, CG00: 0, CG01: 0, BOOK: 0,
-                     'MenuMode': 0, 'player.GetParentCell': 8, 'rCradle.GetParentCell': 9,
+                     'GetSecondsPassed': 1 / 60, 'MenuMode': 0, 'player.GetParentCell': 8, 'rCradle.GetParentCell': 9,
                      'player.GetItemCount rCard': 1, 'player.GetRace': 7,
                      'player.GetName': 'Southpaw', MOVE: 0, LOOK: 0}
         self.game.update({f'player.GetBaseAV {k}': v for k, v in zip(STATS, scores)})
@@ -59,6 +60,11 @@ class Driver:
                 if f' {op} ' in expr:
                     left, right = expr.split(f' {op} ')
                     return compare(read(left), read(right))
+            if ' + ' in expr:
+                return sum(read(part) for part in expr.split(' + '))
+            if ' * ' in expr:
+                left, right = expr.split(' * ')
+                return read(left) * read(right)
             if expr.startswith('(') and expr.endswith(')'):
                 return read(expr[1:-1])
             if expr.startswith('!'):
@@ -130,12 +136,10 @@ class Driver:
                     self.aux['*FCRoadLoop'] = 0
                 elif rejected_trip and line == 'EnablePlayerControls 1 0 0 0 0 1 1':
                     self.events.append('unlock')
-                elif rejected_trip and cmd == 'MessageEx':
-                    self.events.append('notice')
                 elif cmd == 'player.AuxVarSetFlt':
                     key, value = arg.split()
                     key = read(key)
-                    if key not in (STEP, WAIT, GATE, *POLL):
+                    if key not in (STEP, WAIT, GATE, REFUSED, *POLL):
                         raise ValueError(line)
                     self.aux[key] = read(value)
                 elif line == 'player.AuxVarErase "*FCEastWait"':
@@ -353,10 +357,13 @@ class Capital(unittest.TestCase):
                                        (2, 2, False), (2, 3, False), (2, 4, False)]:
             driver = Driver()
             driver.aux.update({STEP: step, '_FCTripPhase': 8, '*FCRoadLoop': 1})
+            for _ in range(47):
+                driver.tick(rejected_trip=dest)
+                self.assertEqual(driver.aux['_FCTripPhase'], 8)  # Another mod may hold the controls for a moment.
             driver.tick(rejected_trip=dest)
             self.assertEqual(driver.aux['_FCTripPhase'], -8)
             self.assertEqual(driver.aux['*FCRoadLoop'], 0)
-            self.assertEqual(driver.events, ['unlock', 'notice'] if can_unlock else ['notice'])
+            self.assertEqual(driver.events, ['unlock'] if can_unlock else [])
 
     def test_one_native_choice_and_one_credit_with_no_escort_skip(self):
         driver = self.playroom()

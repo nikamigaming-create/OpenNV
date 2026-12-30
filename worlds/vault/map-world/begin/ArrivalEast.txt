@@ -21,7 +21,8 @@ int iChildRun
 int iBook
 int iMenu
 int iHold
-int iWait
+; Counted in tens of frames at 60 a second, so that a fast computer does not wait less.
+float fWait
 int iIndex
 int iWhole
 float fScore
@@ -114,18 +115,18 @@ begin function {iAction}
                 let iHold := 24
             endif
         endif
-        let iWait := player.AuxVarGetFlt "*FCEastWait"
+        let fWait := player.AuxVarGetFlt "*FCEastWait"
         if iHold
             player.AuxVarSetFlt "*FCEastGate" iHold
-            if iWait >= 120
+            if fWait >= 120
                 return
             endif
-            let iWait += 1
-            player.AuxVarSetFlt "*FCEastWait" iWait
+            let fWait := fWait + 60 * GetSecondsPassed
+            player.AuxVarSetFlt "*FCEastWait" fWait
             SetFunctionValue 0
             return
         endif
-        if iWait
+        if fWait
             player.AuxVarErase "*FCEastWait"
         endif
         if iStage < 100 || iChild < 10

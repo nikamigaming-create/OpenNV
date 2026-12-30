@@ -13,7 +13,7 @@ from test_arrival_west import ACTIONS, RELEASE, RISE, SCORES, Trip, number
 ROOT = Path(__file__).with_name('begin')
 SCRIPTS = {name: [s for row in (ROOT / (name + '.txt')).read_text('ascii').splitlines()
                   if (s := row.partition(';')[0].strip())]
-           for name in ('TripTick', 'Clinic', 'ClinicStage', 'ClinicPick', 'Revise', 'RevisePick',
+           for name in ('TripTick', 'TripRescue', 'Clinic', 'ClinicStage', 'ClinicPick', 'Revise', 'RevisePick',
                         'License', 'LicenseStats', 'LicenseShow', 'LicensePick')}
 QUEST = 0x104C1C
 HOUSE = 2
@@ -60,6 +60,9 @@ class Visit(Trip):
             return self.call(*args, menu=menu)
         if script == 'TripSound':
             return self.sound_ready
+        if script == 'Kit':
+            self.saved.update({'_FCDPacked': 1, '*FCKit': 2, '*FCKitPlace': args[0]})
+            return 0
         if script in ('TripScene', 'ClinicPaper'):
             return 1
         lines = SCRIPTS[script]
@@ -173,13 +176,13 @@ class Visit(Trip):
                         if rest.split()[i] == '1':
                             self.query[key] = int(op == 'DisablePlayerControls')
                 elif op == 'player.MoveTo':
-                    self.query['player.GetParentCell'] = {0x103E6B: HOUSE, 0xA62: 0x800}[local[rest]]
+                    self.query['player.GetParentCell'] = {0x103E6B: HOUSE, 0x103E61: HOUSE, 0xA62: 0x800, 0x801: 0x800}[local[rest.split()[0]]]
                 elif line == 'rBag.MoveTo rDoor -320 -4 1':
                     self.query['rBag.GetParentCell'] = HOUSE
                 elif line == 'rDoc.SayTo player rWord':
                     if local['rWord'] != 0xC8:
                         raise AssertionError(line)
-                elif op not in ('player.SetAngle', 'ToggleFirstPerson', 'SetObjectiveCompleted',
+                elif op not in ('player.SetAngle', 'SetTagSkills', 'ShowTraitMenu', 'ToggleFirstPerson', 'SetObjectiveCompleted',
                                  'player.RemoveScriptPackage', 'player.AddScriptPackage'):
                     raise AssertionError(line)
         raise AssertionError(f'{script} did not return')
@@ -398,6 +401,8 @@ class Bedside(unittest.TestCase):
         self.assertNotIn(('ArrivalWest', 0), visit.calls)
         visit.sound_ready = 1
         visit.query['GetStage rClinic'] = 115
+        visit.tick(count=47)
+        self.assertEqual(visit.saved['_FCTripPhase'], 7)
         visit.tick()
         self.assertEqual(visit.saved['_FCTripPhase'], -7)
         self.assertNotIn('StopQuest rBegin', visit.events)
@@ -416,6 +421,76 @@ class Bedside(unittest.TestCase):
         self.assertNotIn('_FCTripOrigin', visit.saved)
         self.assertFalse(visit.watch)
         self.assertFalse(visit.actions)
+
+
+class Rescue(unittest.TestCase):
+    """No refused arrival may lock the map, the license machine or the cab for good."""
+
+    def test_refusal_on_the_road_returns_to_the_board(self):
+        visit = Visit()
+        visit.query['GetStage rClinic'] = 0
+        visit.saved.update({'_FCTripPhase': -7, '_FCReaderDone': 1, '*FCKitPlace': 1})
+        visit.tick()
+        self.assertEqual(visit.saved['_FCTripPhase'], 0)
+        self.assertEqual(visit.query['player.GetParentCell'], 0x800)
+        self.assertEqual(visit.hour, 11)
+        self.assertEqual(visit.query[MOVE], 0)
+        for gone in ('_FCTripHour', '_FCReaderDone', '*FCKitPlace', '_FCTripOrigin'):
+            self.assertNotIn(gone, visit.saved)
+
+    def test_refusal_at_the_doctor_finishes_his_beginning(self):
+        for packed in (0, 1):
+            with self.subTest(packed=packed):
+                visit = Visit()
+                visit.query.update({'player.GetParentCell': HOUSE, 'GetStage rClinic': 98,
+                                    'GetStageDone rClinic 0': 1, 'GetQuestRunning rClinic': 1})
+                visit.saved.update({'_FCTripPhase': -8, '_FCDPacked': packed})
+                visit.tick(menu=1)
+                self.assertEqual(visit.saved['_FCTripPhase'], -8)  # A menu is never closed or covered.
+                visit.tick(count=3)
+                self.assertEqual(visit.saved['_FCTripPhase'], 0)
+                self.assertEqual(visit.saved['_FCTripOrigin'], 1)
+                self.assertEqual(visit.query['GetStage rClinic'], 110)
+                self.assertEqual(visit.calls.count(('Kit', 1)), 1 - packed)
+                self.assertEqual([e for e in visit.events if e in ('SetTagSkills 3 1', 'ShowTraitMenu')],
+                                 ['SetTagSkills 3 1', 'ShowTraitMenu'])
+
+    def test_a_stage_already_reached_is_never_set_back(self):
+        visit = Visit()
+        visit.query.update({'player.GetParentCell': HOUSE, 'GetStage rClinic': 115, 'GetStageDone rClinic 0': 1})
+        visit.query['GetQuestRunning rClinic'] = 1
+        visit.saved.update({'_FCTripPhase': -8, '_FCDPacked': 1, '_FCWestArrival': 5})
+        visit.tick()
+        self.assertEqual(visit.saved['_FCTripPhase'], 0)
+        self.assertFalse([e for e in visit.events if e.startswith('SetStage')])
+
+    def test_in_the_cab_with_a_packed_bag_goes_on_to_the_doctor(self):
+        visit = Visit()
+        visit.saved.update({'_FCTripPhase': -8, '_FCDPacked': 1, '_FCWestArrival': 5})
+        visit.tick()
+        self.assertEqual(visit.query['player.GetParentCell'], HOUSE)
+        visit.tick()
+        self.assertEqual(visit.saved['_FCTripPhase'], 0)
+
+
+class Marks(unittest.TestCase):
+    """The game keeps the unsaved marks (*FC...) when a save is loaded. The script after each load drops them."""
+    KEPT = set(('*FCVaultReach *FCNoRadio *FCRoadCount *FCRoadPieces *FCHazard *FCCrossing *FCPlay *FCRoadTrial *FCClinicWatch '
+                '*FCDeskFX *FCRoadLoop *FCScoreCue *FCScoreVoice *FCScoreFrames *FCWrenSay *FCWrenVoice').split())
+
+    def test_every_mark_is_dropped_or_kept_on_purpose(self):
+        dropped = re.findall(r'^\s+player\.AuxVarErase "([^"]+)"', (ROOT / 'Fresh.txt').read_text('ascii'), re.M)
+        self.assertEqual(len(dropped), len(set(dropped)))
+        self.assertFalse(self.KEPT & set(dropped))
+        used = set()
+        for file in (*ROOT.glob('*.txt'), *(f for f in ROOT.parent.glob('*.py') if not f.name.startswith('test_'))):
+            used |= set(re.findall(r'"(\*FC\w+)"', file.read_text('utf-8')))
+        self.assertEqual(used - self.KEPT - set(dropped), set())
+
+    def test_load_and_new_both_drop_them(self):
+        self.assertIn('FCVault/Fresh.txt', (ROOT / 'ln_FCVault.txt').read_text('ascii'))
+        enter = (ROOT / 'Enter.txt').read_text('ascii')
+        self.assertLess(enter.index('Fresh.txt'), enter.index('"*FCVaultEntered" 1\n\t\tplayer.AuxiliaryVariableSetFloat "*FCVaultSeen" 0'))
 
 
 if __name__ == '__main__':
