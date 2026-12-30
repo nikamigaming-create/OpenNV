@@ -53,6 +53,16 @@ class Walk(Paths):
         at = np.clip(np.floor(np.asarray(places)[..., :2] / STEP).astype(int) + self.half, 0, 2 * self.half - 1)
         return at[..., 1], at[..., 0]
 
+    def facing(self, spot, heading, far=10 * M):
+        """The heading nearest to the wished one in which nothing stands in front of the eyes for some way."""
+        away = np.arange(STEP, far, STEP / 2)[:, None]
+        def seen(way):
+            fan = np.radians(way + np.arange(-20, 21, 5))
+            row, column = self.square(np.stack((spot[0] + away * np.sin(fan), spot[1] + away * np.cos(fan)), -1))
+            return self.open[row, column].mean()
+        ways = [(heading + turn * side) % 360 for turn in range(0, 181, 15) for side in (1, -1)]
+        return next((way for way in ways if seen(way) > .86), max(ways, key=seen))
+
     def clear(self, spot, around=4):
         """The nearest place to a spot with open ground all round it."""
         roomy = np.min([np.roll(self.open, (down, right), (0, 1)) for down in range(-around, around + 1) for right in range(-around, around + 1)], axis=0)

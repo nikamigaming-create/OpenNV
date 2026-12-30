@@ -10,7 +10,7 @@ from ..classic.ground import CELL, field, smooth
 from ..classic.source import M, PX
 from ..crosscountry.records import P, sub
 from .rasters import blur, distance, lowest, nearest
-from .stuffs import BRIGHTEST, GAMMA
+from .stuffs import BRIGHTEST, GAMMA, held_back
 
 FINE = 2                                  # squares to a metre of the board on which the original ground is gathered
 STEP = 128                                # units between two points of New Vegas terrain
@@ -21,6 +21,8 @@ POND, SHORE = .9, .12                      # metres of water in a pond, and how 
 NEAR_ROCK = 8                             # metres within which a hole in the ground belongs to a wall of rock
 SOIL, TRACK = 'dirt', 'sand'              # what lies everywhere, and what the tracks are made of
 ROAD_ENDS = 150                           # metres beyond the map after which a road is lost
+LANE, SIDES = 4, 2.2                      # metres beside a road that stay level, and how much longer than high the slopes beyond are
+WANDER = 38                               # metres by which a road, or a strip of soil, may leave its straight line out there
 
 
 class Board:
@@ -99,21 +101,25 @@ class Land:
 class Ground(classic.Ground):
     """The terrain, one row wider than its cells on every side, as the writer of the older lands wants it."""
 
-    def __init__(self, mission, key, forms):
-        """``forms``: the ground materials in the order of the document, as records."""
+    def __init__(self, mission, key, forms, tone=(1, 1, 1)):
+        """``forms``: the ground materials in the order of the document, as records. ``tone``: the tint of this country."""
         self.key, self.land, self.hx, self.hy = key, Land(), CELLS, CELLS
+        self.tone, self.away = np.array(tone), mission.number * 500      # each mission has hills of its own
         self.x0 = self.y0 = -CELLS * CELL
         self.x = self.y = self.x0 + (np.arange(2 * CELLS * 32 + 3) - 1.) * STEP
         X, Y = np.meshgrid(self.x, self.y)
         self.board = board = Board(mission)
-        inside = np.dstack((np.clip(X / M, *(board.low[0], board.high[0])), np.clip(Y / M, *(board.low[1], board.high[1]))))
+        straight = np.maximum(np.maximum(board.low[0] - X / M, X / M - board.high[0]), np.maximum(board.low[1] - Y / M, Y / M - board.high[1]))
+        bend = smooth(8, 130, straight) * WANDER * 2
+        X_, Y_ = (axis / M + bend * (field(X / M / 80 + self.away, Y / M / 80, seed) - .5) * 2 for axis, seed in ((X, 21), (Y, 22)))
+        inside = np.dstack((np.clip(X_, *(board.low[0], board.high[0])), np.clip(Y_, *(board.low[1], board.high[1]))))
         rows = board.square(inside)
-        out = np.hypot(X / M - inside[..., 0], Y / M - inside[..., 1])
+        out = np.hypot(*(axis - np.clip(axis, low, high) for axis, low, high in zip((X / M, Y / M), board.low, board.high)))
         self.town = np.where(out > 0, out, -1.)
         soft = lambda values: blur(values, FINE * .6)
         paved = [i for i, name in enumerate(mission.scenery['Ground']) if name in ('asphalt', 'pavement', 'pale_concrete', 'herringbone')]
         way = [*paved, mission.scenery['Ground'].index(TRACK)]
-        self.heights = np.rint((self._country(X, Y, out, soft(board.stuffs[..., way].sum(-1))[rows]) + self._original(mission, rows, out)) * M / 8).astype('i4')
+        self.heights = np.rint((self._country(X, Y, out, (soft(board.stuffs[..., way].sum(-1))[rows] > .5) & (out < ROAD_ENDS)) + self._original(mission, rows, out)) * M / 8).astype('i4')
         self._climb()
         gy, gx = np.gradient(self.heights * 8., STEP)
         up = 1 / np.sqrt(gx * gx + gy * gy + 1)
@@ -133,18 +139,21 @@ class Ground(classic.Ground):
         self.under = np.isfinite(lowest(floors, 1))
         return height[rows] * smooth(40, 0, out)
 
-    @staticmethod
-    def _country(X, Y, out, way):
-        """Hills outside the map. A road gets a cutting for as long as it lasts."""
-        x, y = X / M, Y / M
+    def _country(self, X, Y, out, way):
+        """Hills outside the map. They stand back from a road for as long as it lasts, the farther the higher they are."""
+        x, y = X / M + self.away * 100, Y / M
         rolling = (field(x / 21, y / 21, 5) - .5) * 1.6 * smooth(4, 40, out)
-        hills = smooth(VALLEY, RIDGE, out) * (24 + 34 * field(x / 95, y / 95, 3)) * (1 - .82 * way * smooth(ROAD_ENDS, ROAD_ENDS * .4, out))
-        return rolling + hills + smooth(WALL, WALL + 45, out) * 75
+        foot = 46 * (field(x / 55, y / 55, 17) - .5)
+        hills = smooth(VALLEY + foot, RIDGE + foot, out) * (24 + 34 * field(x / 95, y / 95, 3))
+        beside = blur(np.minimum(distance(way) * STEP / M, 200), 2)
+        hills *= .06 + .94 * smooth(LANE, LANE + SIDES * np.maximum(hills, 1), beside)
+        wall = WALL + 70 * (field(x / 60, y / 60, 9) - .5)
+        return rolling + hills + smooth(wall, wall + 75, out) * (50 + 60 * field(x / 120, y / 120, 13))
 
     def _cover(self, mission, X, Y, out, rows, up, soft, forms):
         """Materials and colours: the map's own inside, soil, scrub and rock farther out."""
         names = mission.scenery['Ground']
-        x, y = X / M, Y / M
+        x, y = X / M + self.away * 100, Y / M
         patches, fine = field(x * .021, y * .021, 11), field(x * .17, y * .17, 12)
         shares = np.dstack([soft(self.board.stuffs[..., i])[rows] for i in range(len(names))])
         far = smooth(ROAD_ENDS * .25, ROAD_ENDS, out + (fine - .5) * 60)
@@ -160,7 +169,7 @@ class Ground(classic.Ground):
         plain = plain * (.86 + .28 * patches + .16 * (fine - .5))[..., None]
         light = np.dstack([soft(self.board.colour[..., i])[rows] for i in range(3)])
         light += (plain - light) * far[..., None]
-        self.color = np.clip((np.clip(light / BRIGHTEST, 0, 1) ** (1 / GAMMA)) * 255, 12, 255).astype('u1')
+        self.color = np.clip((np.clip(held_back(light * self.tone) / BRIGHTEST, 0, 1) ** (1 / GAMMA)) * 255, 12, 255).astype('u1')
         self.base = forms[names.index(SOIL)]
         self.layers = [(form, share) for form, share in ((form, shares[..., i]) for i, form in enumerate(forms)) if form != self.base and share.max() > .03]
 

@@ -3,22 +3,28 @@
     python worlds/tests/check-tactics-land.py D:/.../built-tactics
 """
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
+import soundfile
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from worlds import home
 from worlds.classic.far import nif_rows
 from worlds.classic.target import MASTERS, OWN, sources
 from worlds.crosscountry.records import text, ui
 from worlds.plugin_records import body, fields, records
+from worlds.tactics import squad
 from worlds.tactics.build import PLUGIN
 from worlds.tactics.stuffs import archives, norm
 
 CELL = 4096
+SPEECH = 'begin function end if elseif else endif while loop let set to eval return call ref int float'.split()   # the script language itself
 BUILT_IN = 0x800                          # numbers below this belong to the game's program
 
 
@@ -39,6 +45,13 @@ def heights(row):
     return np.cumsum(steps, axis=1)
 
 
+def commands():
+    """Every word that the game, its script extender and JIP know, in small letters. No other plugin is asked of the player."""
+    game = Path(home.new_vegas())
+    programs = game / 'FalloutNV.exe', game / 'nvse_1_4.dll', home.place('organizer') / 'mods/JIP LN NVSE/NVSE/Plugins/jip_nvse.dll'
+    return {word.decode().lower() for path in programs for word in re.findall(rb'(?<=\0)[A-Za-z_]\w+(?=\0)', path.read_bytes())}
+
+
 def main(folder):
     data, faults = folder / 'Data', []
     rows = list(read(data / PLUGIN))
@@ -57,8 +70,40 @@ def main(folder):
             if tag in (b'REFR', b'ACHR', b'ACRE') and key == b'NAME' and not known(ui(value)): lost['base of a thing', hex(ui(value))] += 1
             if tag in (b'NPC_', b'CREA') and key in (b'RNAM', b'TPLT', b'SNAM', b'PKID', b'CNTO', b'HNAM', b'ENAM', b'VTCK', b'INAM') and len(value) >= 4 and not known(ui(value[:4])): lost[tag.decode() + ' ' + key.decode(), hex(ui(value[:4]))] += 1
             if tag == b'LAND' and key in (b'BTXT', b'ATXT') and not known(ui(value[:4])): lost['soil', hex(ui(value[:4]))] += 1
+            if tag in (b'INFO', b'DIAL') and key in (b'QSTI', b'ANAM', b'SCRO') and len(value) == 4 and not known(ui(value)): lost[tag.decode() + ' ' + key.decode(), hex(ui(value))] += 1
+            if tag == b'QUST' and key == b'QSTA' and not known(ui(value[:4])): lost['target of a goal', hex(ui(value[:4]))] += 1
+            if key == b'CTDA' and not known(ui(value[12:16])): lost['condition', hex(ui(value[12:16]))] += 1
     if lost: faults.append(('unknown forms', lost.most_common(9)))
 
+    voices = {path.stem.rsplit('_', 2)[-2] for path in (data / 'sound').rglob('*') if path.suffix in ('.ogg', '.wav')}
+    dumb = [hex(form) for tag, form, _, _ in rows if tag == b'INFO' and f'{form & 0xffffff:08x}' not in voices]
+    if dumb: faults.append(('lines without a sound', dumb[:9]))
+    spoken = [path for path in (data / 'sound/voice').rglob('*.ogg')]
+    mute = [path.name for path in spoken if not path.with_suffix('.lip').is_file() or np.abs(soundfile.read(path)[0]).max() < .05]
+    if mute: faults.append(('lines that nobody speaks, or with a still mouth', mute[:9]))
+    marked = {form: bool(flags & 0x2000) for tag, form, flags, *_ in records((data / PLUGIN).read_bytes()) if tag == b'INFO'}
+    idle = [hex(form) for tag, form, row, _ in rows if tag == b'INFO' and marked[form] != any(key == b'SCDA' and value for key, value in row)]
+    if idle: faults.append(('answers whose script never runs', idle[:9]))
+    shared, whole = Path(squad.orders.HERE) / 'data', (data / PLUGIN).read_bytes()
+    old = [path.name for path in shared.rglob('*') if path.is_file() and (not (copy := data / path.relative_to(shared)).is_file() or copy.read_bytes() != path.read_bytes())]
+    own_copy = data / 'NVSE/user_defined_functions/FCSquad'
+    old += [path.name for path in own_copy.glob('*') if not (shared / 'nvse/user_defined_functions/FCSquad' / path.name).is_file()]
+    old += [kind for kind, made in squad.orders.records(squad.ORDERS, 'Tac').items() if made not in whole]
+    if old: faults.append(('the squad is another one than in mods/squad', old))
+    names = {text(dict(row).get(b'EDID', b'')) for tag, _, row, _ in rows if tag == b'GLOB'}
+    can = commands()
+    for path in (*(data / 'NVSE/user_defined_functions/FCTactics').glob('*.txt'), data / 'NVSE/Plugins/Scripts/gr_FCTactics.txt'):
+        said = path.read_text(encoding='cp1252')
+        for number in set(re.findall(r'"FCTactics.esp" "([0-9a-f]{6})"', said)):
+            if OWN | int(number, 16) not in own: faults.append(('a script asks for nothing', path.name, number))
+        unknown = set(re.findall(r'\bset (FC\w+) to', said)) - names
+        if unknown: faults.append(('a script sets what is not there', path.name, sorted(unknown)))
+        plain = re.sub(r'"[^"]*"|;.*', '', said)
+        own_words = {word.lower() for word in (*names, *re.findall(r'(?m)^\s*(?:ref|int|float|string_var|array_var)\s+(\w+)', plain), *SPEECH)}
+        strange = {word for word in re.findall(r'[A-Za-z_]\w+', plain) if word.lower() not in can | own_words}
+        if strange: faults.append(('a script uses a command that nobody has', path.name, sorted(strange)))
+
+    plants = {form: text(dict(row)[b'EDID']) for source in sources() for form, row in source.named(b'STAT') if re.search(r'cactus|yucca[abc]nv|treejosh|creosotebush', text(dict(row).get(b'MODL', b'')), re.I)}
     held = lambda name: (data / name).is_file() or any(norm(name) in archive.index for archive in archives())
     pictures, triangles = set(), 0
     for tag, _, row, _ in rows:
@@ -74,6 +119,11 @@ def main(folder):
         if tag == b'TXST': pictures.update('textures\\' + text(value) for key, value in row if key in (b'TX00', b'TX01'))
     gone = sorted(name for name in pictures if name and not held(name))
     if gone: faults.append(('no such picture', gone[:9]))
+    sizes = {path.name: Image.open(path).size for path in (data / 'textures').rglob('*.dds')}
+    odd = [(name, size) for name, size in sizes.items() if any(side & side - 1 for side in size)]
+    if odd: faults.append(('pictures the game shows white, their sides are no powers of two', odd[:9]))
+    desert = Counter(name for tag, _, row, _ in rows if tag == b'REFR' if (name := plants.get(ui(dict(row)[b'NAME']))))
+    if desert: faults.append(('plants of the desert in the Midwest', desert.most_common(9)))
 
     land, square, wrong = {}, None, 0
     for tag, form, row, where in rows:

@@ -1,9 +1,11 @@
 """Houses, walls and everything that stands about in a mission, as models New Vegas can draw and collide with."""
+import io
 import math
 from collections import defaultdict
 from types import SimpleNamespace
 
 import numpy as np
+from PIL import Image
 
 from ..classic.nif import Skin
 from ..classic.paint import Look, Painter
@@ -11,7 +13,7 @@ from ..classic.shape import Pile, lay
 from ..classic.source import FRAME, M
 from ..classic.thin import thin
 from ..classic.town import yaw_of
-from .stuffs import BRIGHTEST, GAMMA, Stuff, archives, norm
+from .stuffs import BRIGHTEST, GAMMA, Stuff, archives, held_back, norm
 
 BLOCK = 16 * M                            # the side of the squares into which houses are cut
 LIKENESS = .05                            # how much the proportions of two copies may differ and still share one model
@@ -26,6 +28,13 @@ def owned(path):
     held = next((archive for archive in archives() if norm(path) in archive.index), None)
     if held is None: raise FileNotFoundError(f'{path} is in none of the game\'s archives')
     return held.read(path)
+
+
+def squared(source):
+    """A picture whose sides are no powers of two, as a PNG that the painter brings to such sides. The game shows the others white."""
+    made = io.BytesIO()
+    Image.open(source).convert('RGBA').save(made, 'PNG')
+    return source.stem + '.png', made.getvalue()
 
 
 def sparser(surface, most):
@@ -75,6 +84,7 @@ class Standing:
             else:
                 source = self.mission.scenery.folder / picture['File']
                 file, raw = source.name, source.read_bytes()
+                if any(side & side - 1 for side in (picture['Width'], picture['Height'])): file, raw = squared(source)
             (folder / file).write_bytes(raw)
             files.append({'file': file})
         return SimpleNamespace(pictures=folder, said={'pictures': files, 'materials': [self._material(surface) for surface in self.mission.scene['Surfaces']]})
@@ -112,7 +122,7 @@ class Standing:
             used = np.unique(order[kind == number])
             guide = (colours[used, :3] / 255.) ** GAMMA
             light = np.zeros((len(points), 3))
-            light[used] = (stuff.usual + (guide - stuff.usual) * stuff.said['Guided']) * stuffs[used, 1:]
+            light[used] = held_back((stuff.usual + (guide - stuff.usual) * stuff.said['Guided']) * stuffs[used, 1:])
             self.dull[names[number]] = round(float((light[used] > BRIGHTEST).mean()), 3)
             stuff.write(self.data)
             skin = Skin(stuff.skin.diffuse, stuff.skin.normal, gloss=stuff.skin.gloss, shine=stuff.skin.shine)

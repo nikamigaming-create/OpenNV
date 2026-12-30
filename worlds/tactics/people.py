@@ -13,12 +13,13 @@ from ..classic.target import sources
 from ..crosscountry.records import P, rec, sub, text, u, ui
 
 PLAYER = 0x1b2a4                          # the faction the player belongs to
+ESSENTIAL = 0x2                           # falls, but does not die
 NOTHING, ENEMY, ALLY, FRIEND = 0, 1, 2, 3
 # What the picture is called, and who of New Vegas looks like that. The first line that fits counts.
 LOOKS = (
     (r'Raider.*', r'VViperGangGun(AA|A|C|H)[MF][a-e]'),
     (r'Tribal.*', r'(NVDLC02)?Dead[Hh]orse(CM|CMF|AAM|AAMF)|(NVDLC02)DeadHorseType(Disciple|Stalker|Warrior)(Fem)?0[12]'),
-    (r'Citizen.*', r'MojaveCivilianAddict(AA|C|H)[MF]2?'),
+    (r'Citizen.*', r'WestsideCitizen(AA|C|H)[MF]'),
     (r'Leather.*', r'HVBrotherhoodInitiate(AA|A|C|H)[MF]'),
     (r'(Metal|Power|Environmental).*', r'HVBrotherhoodOfSteelPaladin(AA|A|C|H)[MF]2?'),
     (r'.*Dog.*', r'CrDog'),
@@ -48,14 +49,31 @@ def lookalikes():
 class People:
     """The sides, the records and the places of everybody in one mission."""
 
-    def __init__(self, mission, key, first):
+    def __init__(self, mission, key, first, names=(), needed=(), asleep=False):
+        """``names``: what somebody is called here, by number. ``needed``: numbers of those whom the story cannot lose by accident. ``asleep``: nobody
+        is the player's enemy before a script says so."""
+        self.asleep = asleep
         self.mission, self.key, self.first = mission, key, first
+        self.names, self.needed = dict(names), set(needed)
+        self.bases, self.voices = {}, {}
         self.sides = {team['Number']: first + team['Number'] for team in mission.story['Teams'] if team['Enabled']}
+        self.side_of = {}                 # whom somebody belongs to
         self.sides[1] = PLAYER            # the soldiers of the player's own squad
         self.next = first + 0x20
         self.records = {'NPC_': bytearray(), 'CREA': bytearray()}
         self.places, self.count, self.missing = [], Counter(), Counter()
         self.speakers = {name for speech in mission.story['Speeches'] for name in speech['Speakers']}
+
+    @property
+    def feuds(self):
+        """The sides that fight each other without the player. A script lets them begin when the player is there to see it."""
+        return [(self.sides[team['Number']], self.sides[other]) for team in self.mission.story['Teams'] for other, feeling in enumerate(team['Feelings'])
+                if feeling < 0 and 1 not in (team['Number'], other) and team['Number'] in self.sides and other in self.sides]
+
+    @property
+    def hostile(self):
+        """The sides that hate the player."""
+        return [self.sides[team['Number']] for team in self.mission.story['Teams'] if team['Number'] in self.sides and team['Number'] != 1 and team['Feelings'][1] < 0]
 
     def factions(self):
         """The feelings of the original's teams for each other, from -10 to 10, in New Vegas's four words."""
@@ -67,12 +85,14 @@ class People:
             for other, feeling in enumerate(team['Feelings']):
                 if other not in self.sides: continue
                 word = ENEMY if feeling < 0 else ALLY if feeling >= 10 else FRIEND if feeling else NOTHING
-                if word: said += sub('XNAM', P('<IiI', self.sides[other], 0, word))
+                if other == 1 and self.asleep and word == ENEMY: continue          # a script makes them enemies when the camp wakes
+                if word and (self.sides[number], self.sides[other]) not in self.feuds: said += sub('XNAM', P('<IiI', self.sides[other], 0, word))
             out += rec('FACT', self.sides[number], said + sub('DATA', bytes(4)) + sub('CNAM', P('<f', 1.)))
         return out
 
     def called(self, person):
         said = person['Is']
+        if (own := self.names.get(int(said['Id'].rsplit('/', 1)[-1]))): return own
         tag = said.get('Tag') or ''
         return tag if tag in self.speakers and tag.isalpha() and tag not in said['Shown'] else said['Shown']
 
@@ -95,7 +115,10 @@ class People:
             team = teams[said['Player']]
             quiet = 'noncom' in said['Entity'] or team not in angry
             name = f'{self.key}Person{serial}'
-            self.records[tag] += rec(tag, self.next, self._copy(tag, row, name, self.called(person), self.sides.get(team), quiet))
+            self.records[tag] += rec(tag, self.next, self._copy(tag, row, name, self.called(person), self.sides.get(team), quiet, int(serial) in self.needed))
+            self.bases[serial] = self.next
+            self.side_of[int(serial)] = self.sides.get(team)
+            if tag == 'NPC_': self.voices[serial] = ui(dict(row)[b'VTCK'])
             spot = self.mission.spot(said['Position'])
             spot[2] += ground.drop(spot)[0] + 4
             self.places.append((self.next, tuple(spot), self._yaw(said['Turn']), 'ACHR' if tag == 'NPC_' else 'ACRE', name + 'Ref'))
@@ -108,15 +131,17 @@ class People:
         return -math.degrees(2 * math.atan2(turn[1], turn[3])) % 360
 
     @staticmethod
-    def _copy(tag, row, name, called, side, quiet):
+    def _copy(tag, row, name, called, side, quiet, needed):
         out, done = sub('EDID', name), set()
         for key, value in row:
             if key in OURS: continue
             if key == b'ACBS':
                 flags = ui(value[22:24]) & ~OWN_WORD
-                value = u(ui(value[:4]) & ~0x8) + value[4:22] + P('<H', flags)
+                value = u(ui(value[:4]) & ~0x8 | ESSENTIAL * needed) + value[4:22] + P('<H', flags)
             if key == b'AIDT':
-                value = bytes([0 if quiet else 1, 1 if quiet else 3]) + value[2:]
+                # Whoever is only cautious runs from the first shot, and nobody can talk to them. Who has something to say stays, and stays out of it.
+                stays = quiet and needed
+                value = bytes([0 if quiet else 1, 4 if stays else 1 if quiet else 3]) + value[2:14] + bytes([0 if stays else value[14]]) + value[15:]
             if key in (b'CNAM', b'DATA') and 'day' not in done:
                 out += sub('PKID', SANDBOX)
                 done.add('day')

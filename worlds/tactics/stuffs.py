@@ -19,7 +19,13 @@ ARCHIVES = 'Fallout - Textures.bsa', 'Fallout - Textures2.bsa'
 PICTURES = 'opennv/tactics'               # our folder below the game's textures
 SIDE = 512                                # of a picture, or of the part that is folded back on itself
 GAMMA = 2.2
-BRIGHTEST = .6                            # the strongest light that any point asks of a material. All missions share the pictures
+SHOULDER = 1.6                            # how strongly bright colours are held back: the sun of New Vegas would burn them out
+BRIGHTEST = .6 / (1 + SHOULDER * .6)      # the strongest light that any point asks of a material. All missions share the pictures
+
+
+def held_back(light):
+    """Light of the original in the brightness New Vegas can take: dark stays as it is, bright comes down."""
+    return light / (1 + SHOULDER * light)
 
 
 @lru_cache(None)

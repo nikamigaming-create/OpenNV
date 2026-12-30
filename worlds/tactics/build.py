@@ -18,29 +18,42 @@ from .. import home
 from ..classic import chart, far
 from ..classic.build import described, plugin, worldspace
 from ..classic.ground import CELL, distant
-from ..classic.growth import plant
 from ..classic.source import M
-from ..classic.target import OWN
+from ..classic.target import OWN, sources
 from ..classic.town import write
 from ..crosscountry.navigation import index
-from ..crosscountry.records import P, group, marker, rec, ref, sub
-from . import export
+from ..crosscountry.records import P, group, marker, rec, ref, sub, text
+from ..classic.lamps import Lamps
+from . import export, play, squad
 from .export import document
 from .ground import CELLS, SHORE, Ground
 from .mission import Mission
+from .play import HEADING, Play
 from .people import People
 from .stuffs import PICTURES, Stuff
+from .tales import TALES, Kill
 from .things import Standing
 from .walk import Walk
+from .wild import grown
 
 PLUGIN, TITLE = 'FCTactics.esp', 'Fallout Tactics'
-HEADING = 0x34                            # the game's own marker that also says which way to look
 SHARED = OWN | 0x800                      # what every mission uses: the materials of the ground
 BLOCK = 0x40000                           # form numbers for each mission
-START, MARK, WORLD, ROOT, SQUARES, PATHS, FOLK, MODELS, PLACED = 0x10, 0x11, 0x20, 0x21, 0x100, 0x400, 0x1000, 0x2000, 0x4000
+START, MARK, WORLD, ROOT, SQUARES, PATHS, FOLK, LAMPS, MODELS, PLACED = 0x10, 0x11, 0x20, 0x21, 0x100, 0x400, 0x1000, 0x1c00, 0x2000, 0x4000
 TALL = 1.6 * 70                           # units from which something is worth seeing on the horizon
 WATER, POOL = 0x11b9c6, 512               # the game's own clean water, and how many units one sheet of it is wide
+PLAIN_SKY = 0x8809b                       # the climate of the Mojave, which the older lands have too
+RAIN, RAINING, DRY = OWN | 0x944, 0x1010c78, 0x100eeb1       # a climate of our own: Zion's, but only with its rain
+SKIES = {'mission01': 0x100eeb1, 'mission02': RAIN, 'mission03': 0x30044ba}      # Zion's clear valley, the rain on the river, the dust of the Divide
+TONES = {'mission01': (.60, .63, .68), 'mission02': (.74, .78, .80), 'mission03': (1.02, .80, .62)}      # forest floor, river silt, red quarry dust
 FAR = (4, CELLS, CELLS), (8, CELLS, CELLS), (16, 16, 16)
+
+
+def rain():
+    """Zion's climate with its rain as the only weather."""
+    zion = next(row for source in sources() for form, row in source.named(b'CLMT') if form == DRY)
+    given = {b'EDID': b'FCTacticsRain\0', b'WLST': P('<IiI', RAINING, 100, 0)}
+    return rec('CLMT', RAIN, b''.join(sub(key.decode(), given.get(key, value)) for key, value in zion))
 
 
 def soil(names, data):
@@ -83,7 +96,7 @@ def build(name, data, work, workers=5):
     tell = lambda words: print(f'  {time.time() - clock:4.0f}s {words}', flush=True)
     names = mission.scenery['Ground']
     forms, textures, lands = soil(names, data)
-    ground = Ground(mission, key, forms)
+    ground = Ground(mission, key, forms, TONES.get(name, (1, 1, 1)))
     tell('ground')
 
     standing = Standing(mission, ground, data, work)
@@ -101,7 +114,9 @@ def build(name, data, work, workers=5):
         statics += rec('STAT', ids[model], sub('EDID', f'{key}_{model}') + sub('OBND', P('<6h', *np.clip(box, -32000, 32000))) + sub('MODL', f'FCTactics\\{key}\\{model}.nif'))
     if base + MODELS + len(ids) > base + PLACED: raise ValueError('More models than there are numbers for')
 
-    people = People(mission, key, base + FOLK)
+    tale = TALES.get(name)
+    needed = {who for goal in tale.goals if isinstance(goal.how, Kill) for who in goal.how.people} | {speaker.person for speaker in tale.speakers} if tale else ()
+    people = People(mission, key, base + FOLK, tale.names if tale else (), needed, asleep=bool(tale and tale.quiet))
     people.settle(ground)
     sides = people.factions()
     tell(f'{sum(people.count.values())} people and animals')
@@ -112,36 +127,51 @@ def build(name, data, work, workers=5):
     for model, spot, yaw, scale in standing.places:
         loose[square(spot)] += ref(serial, ids[model], spot, yaw, scale=round(scale, 4))
         serial += 1
-    grown = list(plant(ground, lambda x, y, far: False))
-    for form, x, y, z, yaw, scale in grown:
-        loose[square((x, y))] += ref(serial, form, (x, y, z), yaw, scale=round(scale, 4))
+    wild = list(grown(name, ground, standing))
+    for thing, spot, yaw, scale in wild:
+        loose[square(spot)] += ref(serial, ids.get(thing, thing), spot, yaw, scale=round(scale, 4))
         serial += 1
     for spot in ponds(mission):
         loose[square(spot)] += ref(serial, WATER, spot)
         serial += 1
-    fixed = b''
+    lamps = Lamps(base + LAMPS)
+    for lamp, (x, y, z) in mission.lamps:
+        loose[square((x, y))] += ref(serial, lamps.form(lamp), (x, y, z + ground.drop((x, y, z))[0]), 0)
+        serial += 1
+    fixed, refs = b'', {}
     for form, spot, yaw, kind, called in people.places:
         fixed += ref(serial, form, spot, yaw, kind=kind, name=called, persist=True)
+        refs[called] = serial
         serial += 1
 
     x, y, z = walk.clear(mission.arrival)
     start = x, y, z + 8
-    look = math.degrees(math.atan2(-x, -y)) % 360
+    look = walk.facing((x, y), math.degrees(math.atan2(-x, -y)) % 360)
     fixed += ref(base + START, HEADING, start, look, name=f'{key}Start', persist=True) + marker(base + MARK, mission.title, (x, y, z + 40), icon=1, name=f'{key}Mark')
-    world = worldspace(key, mission.title, ground, base + WORLD, base + SQUARES, fixed, loose)
+    game, told = None, {}
+    if tale:
+        game = Play(name, mission.title, key, base, people, refs, {form: text(dict(row)[b'EDID']) for source in sources() for form, row in source.named(b'VTYP')})
+        told = game.records()
+        fixed += game.marks(walk.clear)
+        for n, recruit in enumerate(squad.SQUAD):
+            if recruit.joins != mission.number: continue
+            side = math.radians(look + 100 + 40 * n)
+            spot = walk.clear((x + 190 * math.sin(side), y + 190 * math.cos(side)), 1)
+            fixed += ref(squad.PLACED + n, squad.PEOPLE + n, (*spot[:2], spot[2] + 4), look, kind='ACHR', name=f'FCTacticsRecruit{n + 1}Ref', persist=True)
+    world = worldspace(key, mission.title, ground, base + WORLD, base + SQUARES, fixed, loose).replace(sub('CNAM', PLAIN_SKY), sub('CNAM', SKIES.get(name, PLAIN_SKY)), 1)
     chart.draw(ground, key, mission.title, data)
 
     tall = {model: folder / f'{model}.nif' for model, (_, _, box) in standing.models.items() if box[5] - box[2] > TALL}
     shapes = far.ours(tall, data)
-    tiles = far.write(key, data, [(shapes[model], *spot, yaw, scale) for model, spot, yaw, scale in standing.places if shapes.get(model)])
+    tiles = far.write(key, data, [(shapes[model], *spot, yaw, scale) for model, spot, yaw, scale in (*standing.places, *wild) if shapes.get(model)])
     tell(f'horizon: {distant(ground, data, FAR)} tiles of land, {tiles} of things')
     report = {'mission': name, 'title': mission.title, 'world': key, 'worldspace': f'{base + WORLD:08x}', 'start': {'form': f'{base + START:08x}', 'name': f'{key}Start', 'at': [round(v, 1) for v in start], 'yaw': round(look, 1)},
-              'models': len(ids), 'placed': len(standing.places), 'grown': len(grown), 'people': dict(people.count), 'people left out': dict(people.missing), 'triangles': sum(triangles.values()),
+              'models': len(ids), 'placed': len(standing.places), 'grown': len(wild), 'people': dict(people.count), 'people left out': dict(people.missing), 'triangles': sum(triangles.values()),
               'drawn': sum(triangles[model] for model, *_ in standing.places), 'without collision': faults, 'path triangles': sum(map(len, walk.sheets.values())), 'too bright': {name: share for name, share in standing.dull.items() if share > .01}, 'left out': dict(standing.left)}
-    return {'TXST': textures, 'LTEX': lands, 'FACT': sides, 'NPC_': bytes(people.records['NPC_']), 'CREA': bytes(people.records['CREA']), 'STAT': statics, 'WRLD': world, 'NAVI': listed}, serial, report
+    return {'TXST': textures, 'LTEX': lands, 'FACT': sides, 'NPC_': bytes(people.records['NPC_']), 'CREA': bytes(people.records['CREA']), 'STAT': statics, 'LIGH': bytes(lamps.records), 'WRLD': world, 'NAVI': listed} | told, serial, report, game
 
 
-ORDER = 'TXST', 'FACT', 'LTEX', 'STAT', 'NPC_', 'CREA', 'NAVI', 'WRLD'
+ORDER = 'TXST', 'GLOB', 'FACT', 'LTEX', 'STAT', 'LIGH', 'MISC', 'NPC_', 'CREA', 'CLMT', 'NAVI', 'WRLD', 'DIAL', 'QUST', 'PACK', 'FLST'
 
 
 def main():
@@ -149,21 +179,31 @@ def main():
     ask.add_argument('missions', nargs='*', default=['mission01'], help='as the export calls them')
     ask.add_argument('--export', type=Path, default=export.FOLDER, help='the folder "fallout-tactics" of the shared export')
     ask.add_argument('--to', type=Path, default=home.HOME / 'built-tactics', help='where the finished mod and the workroom go')
+    ask.add_argument('--voices', type=Path, default=home.HOME / 'built-tactics/voices', help='what the voice studio has recorded')
     ask = ask.parse_args()
     export.FOLDER = ask.export
     data, work = ask.to / 'Data', ask.to / 'work'
     if data.exists(): shutil.rmtree(data)
     data.mkdir(parents=True)
     parts, shared, last, reports = defaultdict(list), {'TXST': {}, 'LTEX': {}}, OWN, []
+    plays = []
     for name in ask.missions:
         print(name, flush=True)
-        made, serial, report = build(name, data, work)
+        made, serial, report, game = build(name, data, work)
+        if game: plays.append(game)
         for kind, records in made.items():
             if kind in shared: shared[kind].update(records)
             else: parts[kind].append(records)
         last = max(last, serial)
         reports.append(report)
     for kind, records in shared.items(): parts[kind] = list(records.values())
+    if plays:
+        voices = {text(dict(row)[b'EDID']): form for source in sources() for form, row in source.named(b'VTYP')}
+        for more in (play.shared(plays), squad.records(voices)):
+            for kind, records in more.items(): parts[kind].append(records)
+        (ask.to / 'lines.json').write_text(json.dumps(play.ship(plays, data, ask.voices), indent=0), encoding='utf8')
+    parts['CLMT'].append(rain())
+    if set(parts) - set(ORDER): raise ValueError(f'Records without a place in the plugin: {sorted(set(parts) - set(ORDER))}')
     whole = b''
     for kind in ORDER:
         records = index([row for rows in parts[kind] for row in rows]) if kind == 'NAVI' else b''.join(parts[kind])

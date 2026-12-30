@@ -3,9 +3,12 @@ from functools import cached_property
 
 import numpy as np
 
+from ..classic.lamps import FULL
 from ..classic.source import FRAME, M
 from .export import document
 
+LIT, SMALL = 2., 2.            # how much farther a lamp reaches seen from the ground than from above, and the metres of one without a radius
+GLOW = {'mission02': .7, 'mission03': .3}            # how strong the lamps are: by the quarry's bright day a strong one burns the picture out
 DATUM = 32.                               # the height, in metres, at which nearly every mission lays its ground
 
 
@@ -29,6 +32,15 @@ class Mission:
     def arrival(self):
         """Where the original puts somebody who comes alone."""
         return self.spot(next(thing['Is']['Position'] for thing in self.story['Fixtures'] if thing['Is'].get('Name') == 'SinglePlayerSpawn'))
+
+    @property
+    def lamps(self):
+        """The fires and lamps where the original hung them, in the words of the older lands' ``Lamps``, with their places in the game."""
+        for thing in self.story['Fixtures']:
+            if thing['Is']['Kind'] != 'Light': continue
+            lamp = thing['Lamp']
+            strongest = max(1., *lamp['First'])
+            yield {'range': LIT * lamp.get('Radius', SMALL), 'colour': [max(0., part) / strongest for part in lamp['First']], 'energy': FULL * GLOW.get(self.name, .5)}, self.spot(thing['Is']['Position'])
 
     def meshes(self, *kinds):
         """The surfaces of some kinds: points, normals, triangles, colours, materials, and whether they stop people."""
