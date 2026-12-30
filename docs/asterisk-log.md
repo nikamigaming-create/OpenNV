@@ -1,5 +1,10 @@
 # Local handoff
 
+## 30 December 2026 UTC - classic archive builds
+
+- The archive writer keeps a source path, size and digest and streams the content once per distinct file. It replaces the finished archive only after writing the directory. The four-file synthetic archive matched the original bytes. Missing and duplicate inputs preserved the prior output.
+- Local builds packed 17,497 files in the first main archive and 29,952 in the second. These counts address the packer alone. Fallout 2's new script build is in progress.
+
 ## 30 December 2026 UTC - Optional Capital start and private command reader
 
 - Resolved the childhood quest through its master at runtime. Only a TTW start now requests the radio extension from a separate batch. New Vegas precompiled both callbacks without the two earlier errors. All 275 map tests passed. The radio and quest outcomes still need a TTW run.
