@@ -114,6 +114,23 @@ class PavementTests(unittest.TestCase):
         for code in (atlas.WHOLE, atlas.RAMP):
             mesh = pavement.grade(code, dict(self.patches(slab), name='Wear'))
             self.assertEqual(set(mesh['v'][:, 0]) & {512.00035, 512.00024}, set())
+
+    def test_near_asphalt_covers_even_the_distant_stripe_during_handoff(self):
+        from worlds.tests.road_clearance import paint_clearance
+        bed = np.array([(0., 0., 1.), (512., 0., 1.), (0., 512., 1.)])
+        paint = bed + (0., 0., .48)
+        near = pavement.rendered_positions(bed, distant=False)
+        far = pavement.rendered_positions(paint, distant=True)
+        np.testing.assert_array_equal(near[:, :2], far[:, :2])
+        np.testing.assert_array_equal(bed[:, 2], 1.)
+        self.assertGreater(far[:, 2].min(), 0.)
+        n, gap, _ = paint_clearance([near, far], split=1)
+        self.assertEqual(n, 1)
+        self.assertGreater(gap, .20)
+        self.assertLess(paint_clearance([far, near], split=1)[1], 0.)
+        self.assertEqual(paint_clearance([near, near], split=1)[1], 0.)
+        with self.assertRaises(ValueError):
+            paint_clearance([near], split=1)
             self.assertTrue(np.isfinite(mesh['v']).all())
 
     def test_notches_survive_the_stored_precision(self):

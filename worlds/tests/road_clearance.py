@@ -110,7 +110,7 @@ def pavement_samples(base, v, faces, width):
     return points[abs(side) <= width]
 
 
-def paint_clearance(faces):
+def paint_clearance(faces, *, split=None):
     """Closest separation across each overlapping pair of upward faces.
 
     Compare at all corners of each projected intersection. The height
@@ -119,11 +119,13 @@ def paint_clearance(faces):
     """
     from worlds.crosscountry import road_layers
     faces = np.asarray(faces, dtype=float)
+    if split is not None and not 0 < split < len(faces):
+        raise ValueError('Expected nonempty near and distant surfaces')
     normals, pairs = road_layers.neighbours(faces, np.zeros(len(faces), dtype=int))
     count, smallest, where = 0, math.inf, None
     for i, others in pairs.items():
         for j in others:
-            if j <= i:
+            if j <= i or (split is not None and not i < split <= j):
                 continue
             points = faces[i]
             for a, b in zip(faces[j], faces[j, [1, 2, 0]], strict=True):
@@ -136,7 +138,9 @@ def paint_clearance(faces):
             if road_layers.area(points) <= .001:
                 continue
             gaps = (points - faces[j, 0]) @ normals[j]
-            clearance = max(0., gaps.min(), -gaps.max())
+            # When comparing levels the near model must win every depth
+            # test, even if the distant paint is well above the near road.
+            clearance = gaps.min() if split is not None else max(0., gaps.min(), -gaps.max())
             count += 1
             if clearance < smallest:
                 smallest = float(clearance)
@@ -150,8 +154,10 @@ def verify_layers(terrain, folder):
         path = folder / 'meshes' / route_shop.FOLDER / (name + '.nif')
         visible = [s['v'][s['t']] for s in nif_shapes.read(path) if not s['hidden']]
         far = terrain.atlas.meshes[base]
-        for level, faces in (('near', np.concatenate(visible)), ('far', far.v[far.t])):
-            n, gap, where = paint_clearance(faces)
+        close, remote = np.concatenate(visible), far.v[far.t]
+        for level, faces, split in (('near', close, None), ('far', remote, None),
+                                    ('handoff', np.concatenate([close, remote]), len(close))):
+            n, gap, where = paint_clearance(faces, split=split)
             if not n or gap < .20:
                 raise ValueError(f'{name} {level} has {n} overlays, minimum depth {gap:.4f} at {where}')
             print(f'{name} {level} {n} overlaps, minimum separation {gap:.3f}')

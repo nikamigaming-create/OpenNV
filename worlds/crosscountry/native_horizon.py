@@ -144,7 +144,7 @@ class NativeAtlas:
             lod = path[:-4] + '_lod.nif'
             if base not in PAVING and lod in archive.index:
                 path = lod
-            parts = (pavement.surfaces(base, archive, path) if base in PAVING
+            parts = (pavement.surfaces(base, archive, path, distant=True) if base in PAVING
                      else nif_shapes.read_stream(io.BytesIO(archive.read(path))))
             shapes = list(select(base, parts))
             if not shapes:

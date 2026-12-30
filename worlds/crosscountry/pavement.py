@@ -153,16 +153,29 @@ def grade(base, source):
     return road_layers.upper(part, marking)
 
 
-def surfaces(base, archive, path):
+def rendered_positions(vertices, *, distant):
+    """Keep the two visible surfaces apart during exterior cell handoff.
+
+    The engine can retain a segmented block over the newly attached
+    asphalt. Even a perfect geometric match then competes for depth with
+    its own low-resolution paint. Allow for that paint's height as well
+    as the asphalt. Use binary fractions before export so every socket
+    still agrees, independent of which way the tile was placed.
+    """
+    positions = np.asarray(vertices, dtype=float).copy()
+    positions[:, 2] += -.5 if distant else .25
+    return positions.astype('f4').astype(float)
+
+
+def surfaces(base, archive, path, *, distant=False):
     raw = nif_shapes.read_stream(io.BytesIO(archive.read(path)))
     visible = [grade(base, shape) for shape in raw if not shape['hidden']]
     if not visible:
         raise ValueError(f'Missing pavement in {path}')
-    # Share the actual stored coordinates with the distant mesh builder.
-    # Otherwise block rotation can recreate a seam that was already joined
-    # in the game-ready tile by the float32 conversion.
+    # Share the exact stored horizontal coordinates with the block builder.
+    # The heightfield remains the sole source of tire support.
     for part in visible:
-        part['v'] = part['v'].astype('f4').astype(float)
+        part['v'] = rendered_positions(part['v'], distant=distant)
     return visible
 
 
