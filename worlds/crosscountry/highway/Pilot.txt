@@ -30,6 +30,7 @@ float fFactor
 float fBank
 float fD
 float fAir
+float fWash
 int iRoute
 int iArea
 int iBayId
@@ -194,6 +195,15 @@ begin function {fPush, fSteer}
         rBody.SetNifBlockRotation "Fan" 0 fSpin 0 1
         rBody.SetNifBlockRotation "RudderL" 0 0 (fWheel * 33) 1
         rBody.SetNifBlockRotation "RudderR" 0 0 (fWheel * 33) 1
+        ; Drop the crests and spray below the tide as the boat stops.
+        ; The offsets are local to the hull and measured in game units.
+        let fWash := fSpeed / @SKIFF@
+        let fWash := (1 - fWash) * (1 - fWash)
+        rBody.SetNifBlockTranslation "Foam" 0 0 (0 - 94 * fWash + 1.5 * (sin (3 * fSpin))) 1
+        rBody.SetNifBlockTranslation "SprayPort" (0 - 79.1) 123.2 (0 - 8.4 - 70 * fWash) 1
+        rBody.SetNifBlockTranslation "SprayStarboard" 79.1 123.2 (0 - 8.4 - 70 * fWash) 1
+        rBody.SetNifBlockRotation "SprayPort" (4 * fSpin) 0 0 1
+        rBody.SetNifBlockRotation "SprayStarboard" (5 * fSpin) 0 0 1
     endif
     player.SetPosEx fX fY fSeat
     if abs (fTurn - fPrev) > 0.001

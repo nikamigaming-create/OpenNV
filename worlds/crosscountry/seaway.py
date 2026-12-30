@@ -7,6 +7,7 @@ feeds collision, the horizon, the buoys and the helm.
 from dataclasses import dataclass
 import numpy as np
 
+from . import tidewoods
 from .atlas import CELL, GAP, REGIONS, Surface
 from .coastworks import RECIPES
 from .landforms import fade
@@ -15,6 +16,9 @@ SEA = -260
 ROWS = 152
 CHANNEL = 900
 BEAM = 85
+# The shortest bow-to-quay gap must also cover the boat's full
+# fore-and-aft extent at maximum steering lock.
+END_CLEARANCE = 320
 PIER = 2 * CELL
 GANGWAY_X = 105
 GANGWAY_START = -128
@@ -39,6 +43,13 @@ def stations(north):
     return tuple((label, north - row * CELL) for label, row, _ in WAYPOINTS)
 
 
+def soundings(rows, sections):
+    """Join the artist's survey points without kinks at a county line."""
+    positions, heights = np.asarray(sections).T
+    return heights[0] + sum((b - a) * fade((rows - low) / (high - low))
+                            for low, high, a, b in zip(positions, positions[1:], heights, heights[1:]))
+
+
 def channel(distance):
     return 1250 * np.sin(distance * (2 * np.pi / 81920)) + 550 * np.sin(distance * (2 * np.pi / 32768))
 
@@ -58,16 +69,37 @@ class Atlantic:
         # The coast recedes over the broad sounds. South of Biscayne
         # the mainland breaks into a string of low coral islands.
         shoal = np.sin(d / 2217) + .43 * np.sin(d / 537) + .24 * np.cos(d / 303)
-        keys = fade((d / CELL - 121) / 14)
-        cut = -3100 - 550 * shoal - 1950 * (.5 + .5 * np.cos(d / 13480))
+        rows = d / CELL
+        keys = fade((rows - 121) / 14)
+        # Sheltered capital inlet, the dark headlands, long open sounds,
+        # winding Georgia marshes, steep river bank, Florida lagoons.
+        cliffs = soundings(rows, ((0, .4), (6, 2.), (17, 2.8), (26, 1.35), (34, .24),
+                                  (43, .57), (48, 1.), (54, .22), (69, .16), (76, 2.2),
+                                  (83, 1.), (90, .38), (105, .09), (114, .7), (123, .2), (151, .04)))
+        retreat = soundings(rows, ((0, 3100), (9, 2250), (21, 3500), (25, 5600),
+                                   (36, 7150), (43, 3250), (48, 3940), (56, 2400),
+                                   (63, 3560), (71, 2290), (77, 2810), (80, 4600),
+                                   (87, 2500), (94, 5400), (103, 7250), (111, 3070),
+                                   (116, 2200), (125, 4580), (133, 2400), (147, 3740), (152, 3820)))
+        cut = -retreat - 475 * shoal - 357 * np.cos(d / 7810)
         shelf = fade((cut - off + 600) / 1900)
         shelter = .5 + .5 * np.cos(d / 3960 - .3)
-        dune = np.exp(-((off - 4340 - 780 * shoal) / 1700) ** 2)
+        # One side opens onto the ocean. Broken dune chains lie across
+        # it, double at the shoals and absent off the launch range.
+        bar = soundings(rows, ((0, 1), (9, 1.37), (22, .65), (31, .48), (44, 1.45),
+                               (55, .89), (66, 1.03), (75, 1.1), (90, .23), (102, .34),
+                               (112, 1.02), (126, .68), (132, 1.13), (150, .89)))
+        dune = np.exp(-((off - 4560 - 987 * shoal) / (1210 + 421 * bar)) ** 2)
+        outer = np.exp(-((off - 7730 - 620 * np.sin(d / 3435)) / 1276) ** 2)
         hills = (2 + np.cos(d / 1374 + x / 1659) + np.sin(d / 2220 - x / 1431)) * 120
         bottom = SEA - 525 - 90 * np.cos(d / 970) + 50 * np.sin(x / 310)
-        dry = SEA + 120 + hills - keys * (hills + 465 * shelter)
+        ledge = fade(((-off - retreat) + .32 * hills) / 1410)
+        breaks = 42 * np.sin(x / 402 - d / 505) + 16 * np.sin(x / 139 + d / 320)
+        dry = SEA + 78 + cliffs * (hills + ledge * 215 + breaks)
+        dry -= keys * (333 * shelter - 63 * np.sin(x / 837 + d / 1296))
         h = bottom + shelf * (dry - bottom)
-        h += dune * (290 + 642 * shelter - 140 * keys)
+        h += dune * bar * (358 + 678 * shelter - 140 * keys)
+        h += outer * (855 * (1 - shelter) + 137) * np.minimum(1, bar * 1.22)
         # The waterline and its clear width are a navigation contract.
         h = np.minimum(h, SEA - 172 + 3 * np.maximum(0, np.abs(off) - 1300))
         end = np.minimum(d, LENGTH - d)
@@ -79,10 +111,14 @@ class Atlantic:
         self.dirt = .82 * sand
         self.asphalt = np.zeros_like(h)
         self.hills = np.clip((h - SEA - 60) / 340, 0, .9)
-        self.grass = shelf * (1 - sand) * .62
+        marsh = fade((rows - 45) / 10) * (1 - fade((rows - 85) / 12))
+        self.grass = shelf * ((1 - sand) * .57 + marsh * sand * .76)
         tint = np.clip(165 + 30 * np.sin(x / 1039 + d / 1146) + sand * 50, 125, 245)
         self.color = np.rint((183 + (tint - 183) * blend)[:, :, None] *
-                             np.stack((1 - .04 * blend, 1 + .05 * blend, 1 - .11 * blend), axis=-1)).astype('u1')
+                             np.stack((1 - (.04 + .21 * marsh) * blend,
+                                       1 + (.02 + .07 * keys) * blend,
+                                       1 - (.11 + .24 * marsh - .14 * keys) * blend), axis=-1)
+                             ).clip(0, 255).astype('u1')
 
     cell = Surface.cell
     ground = Surface.ground
@@ -106,7 +142,14 @@ class Atlantic:
         for n, (label, row, _) in enumerate(WAYPOINTS):
             y = self.north - row * CELL
             x = float(channel(row * CELL))
-            yield objects[f'Chart{n}'], x - 1530, y - 110, SEA + 32, 180, 1.8
+            if n == len(WAYPOINTS) - 1:
+                # The final boarding house is ahead of the bow. Keep the
+                # turning basin between the end buoy and the front boards.
+                for i in range(-2, 3):
+                    yield objects['Pier'], x - 150 + i * 700, y - 1500, SEA, 0, 1
+                yield objects[f'Chart{n}'], x - 150, y - 1440, SEA + 32, 180, 2.55
+            else:
+                yield objects[f'Chart{n}'], x - 1530, y - 110, SEA + 32, 180, 1.8
             yield objects['Pier'], x - 1530, y, SEA, 0, 1
             if n in (0, 4, 8):
                 base = max(SEA, self.ground(x + 2950, y - 530) - 32)
@@ -117,6 +160,7 @@ class Atlantic:
         yield (objects['Gangway'], GANGWAY_X, self.north - (GANGWAY_START + GANGWAY_END) / 2,
                (GANGWAY_TOP + GANGWAY_FOOT) / 2, 0, 1)
         yield from self.waterfront(objects)
+        yield from tidewoods.stands(self, objects)
 
     def waterfront(self, objects):
         """Approach views, measured from the line of buoys at each port."""
@@ -136,7 +180,8 @@ class Atlantic:
             ('Biscayne', 6, -.51, -2980, 44, 1.14),
             ('Biscayne', 6, -1.48, -2870, 66, .84),
             ('Trawler', 6, 1.28, 2210, -53, .89),
-            ('SouthPier', 8, -.19, -2320, 28, 1.3),
+            ('SouthPier', 8, -.55, -650, 0, 1.37),
+            ('PortCrane', 8, -.61, 920, -63, .81),
             ('Trawler', 8, .61, 2300, 30, 1),
         ]
         for station, rows, side in ((4, 1.1, -1), (4, 1.1, 1), (7, .63, 1)):
@@ -149,7 +194,10 @@ class Atlantic:
             # The channel centre can shift laterally by at most 0.202 per
             # longitudinal unit. Bound every vertex, including long spars.
             reach = RECIPES[name]().radius * 70 * scale
-            if abs(offset) - reach * 1.202 <= CHANNEL + BEAM:
+            if distance > LENGTH - PIER:
+                if distance - reach <= LENGTH - PIER + END_CLEARANCE:
+                    raise ValueError(f'{name} obstructs the turning basin')
+            elif abs(offset) - reach * 1.202 <= CHANNEL + BEAM:
                 raise ValueError(f'{name} obstructs the shipping lane at {WAYPOINTS[index][0]}')
             if abs(x) + reach >= self.width * CELL or not reach < distance < LENGTH - reach:
                 raise ValueError(f'{name} outside the surveyed coast')

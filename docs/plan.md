@@ -843,17 +843,17 @@ Distances measure the travel axis. Steering adds lateral travel.
 | Fleet 77 | Sandy Valley to Capital Terminal | 21.59 km | 13m 39s | 6h 50m | Reached the end in 819.8s. The full return after the clock fix is open. |
 | Kestrel | Sandy Valley to Capital Terminal | 21.59 km | 4m 10s | 2h 05m | Landed in 249.8s, all eight regions and the same gear. |
 | On foot | Capital Terminal to Capital Pier | 0.14 km | 30s observed | — | Reached the berth by walking the physical ramp and boarded. |
-| Atlantic skiff | Capital Pier to Keys landing | 8.66 km | 8m 16s | 4h 08m | Passed Hatteras at 74.69s and returned to the stop. Full coast open. |
+| Atlantic skiff | Capital Pier to Keys Landing | 8.66 km | 8m 16s | 4h 08m | Reached the Keys in 496.2s, all eight regions. A signed TTW driver continued to High Water and got home. |
 
 The flat diagnostic supplies a key and gear at the apron, selects the departure
 in the menu and holds the game's movement controls. The aircraft and skiff assist
-with altitude and channel following. One connected flight, walk and first sea leg
-kept the cockpit, boat and rider's floor loaded. Flight stability at high speed,
-the new connection into story travel and stereo still need repeat play checks.
+with altitude and channel following. One flight took 250.0 seconds followed by
+a 29.62 second walk to the berth. A separate TTW crossing kept the boat and rider's floor
+loaded to the Keys. The Miami trial staged the raft and shortened the road home. The full story and stereo still need play checks.
 
 One America that feels whole and is not one map. It is made of big places, each finished by hand or by its own game, and The Long Haul
 runs between them. Nobody fills every mile: the road, its stops and its dangers stand for the rest. This is the goal, not the
-state: today there are the separate lands and a first version of one road, about 22 km long.
+state. The connected road and sea legs total 30.26 km on their travel axes, with a walk between them. The separate game lands still need working connections.
 
 **Size.** 1 to 180. The country is then 25.5 km wide and 15.8 km deep, with 246 square kilometres of land: about 72,000 of
 New Vegas's own map cells. Towns keep nearly their real size; the empty miles shrink. A square of the grid is 400 real

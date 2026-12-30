@@ -43,7 +43,8 @@ def check(folder, data):
                  road.rolling_stock(port, south, water=True, first=(first - port) // road.BAY))
     stock = {int.from_bytes(r[12:16], 'little'): r[24:] for r in both}
     meshes = set()
-    landmarks = {fid for fid, name in own.items() if name in road.route_shop.coastworks.RECIPES}
+    landmarks = {fid for fid, name in own.items()
+                 if name in road.route_shop.coastworks.RECIPES or name in road.route_shop.tidewoods.TREES}
     placed_landmarks = set()
     with (folder / road.PLUGIN).open('rb') as src, mmap.mmap(src.fileno(), 0, access=mmap.ACCESS_READ) as raw:
         for tag, fid, flags, pos, size, parents in plugin.records(raw):
@@ -77,6 +78,9 @@ def check(folder, data):
                 require(fid in own and path == f'FCHighway\\{own[fid]}.nif', f'Wrong model for {fid:08X}')
                 raw_model = (folder / 'meshes' / path).read_bytes()
                 require(raw_model.startswith(b'Gamebryo File Format'), f'Bad NIF header {path}')
+                if own[fid] == 'Skiff':
+                    for node in (b'Foam', b'SprayPort', b'SprayStarboard', b'Fan', b'RudderL', b'RudderR'):
+                        require(node in raw_model, f'Missing moving skiff part {node!r}')
                 if fid in landmarks or own[fid] in ('Gangway', 'Pier'):
                     require(b'bhkMoppBvTreeShape' in raw_model and b'bhkCollisionObject' in raw_model,
                             f'Missing physical collision {path}')

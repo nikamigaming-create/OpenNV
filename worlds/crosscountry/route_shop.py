@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import coastworks, seaway
+from . import coastworks, seaway, tidewoods, wash
 from .atlas import REGIONS
 from .courier_plane import courier
 from .records import P, group, rec, sub
@@ -24,7 +24,7 @@ FOLDER = 'FCHighway'
 WATER = 0x850
 MODEL = 0x860
 BOARD = 0x900
-NAMES = ('Kestrel', 'Skiff', 'GreenCan', 'RedNun', 'Pier', 'Light', 'Gangway', *coastworks.RECIPES)
+NAMES = ('Kestrel', 'Skiff', 'GreenCan', 'RedNun', 'Pier', 'Light', 'Gangway', *coastworks.RECIPES, *tidewoods.TREES)
 
 
 @lru_cache
@@ -32,16 +32,17 @@ def workshop():
     source = Path(__file__).resolve().parents[2] / 'mods/high-water'
     sys.path.insert(0, str(source))
     try:
-        from kit import building, nights, nif, surfaces
+        from kit import building, leaves, nights, nif, surfaces
         from kit.painting import save
-        from things import airboat
-        for module in (nif, building, nights, surfaces, airboat):
+        from things import airboat, growth
+        for module in (nif, building, leaves, nights, surfaces, airboat, growth):
             if not Path(module.__file__).resolve().is_relative_to(source):
                 raise RuntimeError(f'Unexpected workshop module {module.__name__}')
     finally:
         sys.path.pop(0)
     return SimpleNamespace(Build=building.Build, turn=building.turn, skin=building.skin, save=save,
-                           surfaces=surfaces, nif=nif, airboat=airboat, water=nights.water)
+                           surfaces=surfaces, nif=nif, airboat=airboat, water=nights.water,
+                           leaves=leaves, growth=growth)
 
 
 def marker(kit, red):
@@ -137,7 +138,7 @@ def paint_stock(kit, folder, materials):
     stamp = folder / 'materials.json'
     def digest(path):
         return hashlib.sha256(path.read_bytes()).hexdigest()
-    recipe = {name: digest(source / name) for name in ('surfaces.py', 'sculpt.py', 'painting.py')}
+    recipe = {name: digest(source / name) for name in ('surfaces.py', 'sculpt.py', 'painting.py', 'leaves.py')}
     try:
         old = json.loads(stamp.read_text(encoding='ascii'))
     except (FileNotFoundError, ValueError):
@@ -147,7 +148,12 @@ def paint_stock(kit, folder, materials):
     for key in sorted(materials):
         paths = [folder / f'{key}{suffix}.dds' for suffix in ('', '_n')]
         if not all(p.is_file() and digest(p) == checks.get(p.name) for p in paths):
-            for path, pixels in zip(paths, kit.surfaces.picture(key), strict=True):
+            if key in kit.leaves.LEAVES:
+                normal = np.full((16, 16, 4), (128, 128, 255, 0), dtype='u1')
+                pair = kit.leaves.drawn(key), normal
+            else:
+                pair = kit.surfaces.picture(key)
+            for path, pixels in zip(paths, pair, strict=True):
                 kit.save(path, pixels)
         results.update({p.name: digest(p) for p in paths})
     stamp.write_text(json.dumps(dict(recipe=recipe, files=results), indent=2) + '\n', encoding='ascii')
@@ -171,13 +177,14 @@ def build(folder, own):
     materials = {}
     for name, (body, nodes) in {
         'Kestrel': courier(kit.Build, kit.turn),
-        'Skiff': kit.airboat.airboat(),
+        'Skiff': wash.skiff(kit),
         'GreenCan': (marker(kit, False), {}),
         'RedNun': (marker(kit, True), {}),
         'Pier': (pier(kit), {}),
         'Light': (light(kit), {}),
         'Gangway': (gangway(kit), {}),
         **{name: (make().build(kit), {}) for name, make in coastworks.RECIPES.items()},
+        **{name: (tree.build(kit), {}) for name, tree in tidewoods.TREES.items()},
     }.items():
         for b in [body] + [part for _, part in nodes.values()]:
             for key in b.pieces:
@@ -189,8 +196,11 @@ def build(folder, own):
         movable = [(label, np.array(at) * 70, part.meshes(materials))
                    for label, (at, part) in nodes.items()]
         vertices = np.concatenate([p.v for p in parts] + [u + p.v for _, u, items in movable for p in items])
+        if name in tidewoods.TREES:
+            if np.linalg.norm(vertices[:, :2], axis=1).max() > tidewoods.TREES[name].radius * 70:
+                raise ValueError(f'{name} outgrew the reserved footprint')
         bounds = (*np.floor(vertices.min(0)).astype(int), *np.ceil(vertices.max(0)).astype(int))
-        solid = body.solid() if name in ('Pier', 'Gangway', *coastworks.RECIPES) else None
+        solid = body.solid() if name in ('Pier', 'Gangway', *coastworks.RECIPES, *tidewoods.TREES) else None
         data = kit.nif.static('FCHR' + name, parts, solid, nodes=movable)
         (meshes / f'{name}.nif').write_bytes(data)
         models += model(numbers[name], name, bounds)

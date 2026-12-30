@@ -1,5 +1,10 @@
 # Local handoff
 
+## 30 December 2026 UTC - the full Atlantic route and coastal land
+
+- The signed TTW driver crossed Capital Pier to Keys Landing with the same gear in 496.2 seconds at the controls and 4.134 game hours. All eight areas appeared in order, with 143 sampled cells and zero missing vehicle or floor frames. The driver chose High Water, reached Miami, took all three parts by key, repaired 77 and got home with the licence. No tgm. The trial jumped to the raft, skipped story beats and used the short road home.
+- The native land and horizon now share 756 tide-line plantings, with a different mix for the inlets, marshes and keys. The skiff has a moving wake and spray. The joint audit checked 3,132 cells including shared edges. The flat Kestrel left Sandy Valley and landed at Capital in 250.0 seconds on this build. All eight areas registered. It kept the same gear and reported zero missing cab frames. The driver walked the ramp in 29.62 seconds and boarded the skiff, without a relocation during the walk.
+
 ## 30 December 2026 UTC - Freeport rescue and mission faces
 
 - The three rebuilt missions share the OpenNV cast settings. The current local Tactics test slot contains one plugin with 57, 47 and 62 distinct human heads in the three maps and five recruits. All 19 configured or recruited identities have distinct signatures and returning names keep theirs. The check includes every source person apart from the 19 dogs and brahmin, which are checked separately for placement.

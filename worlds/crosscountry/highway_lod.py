@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-from . import coastworks, distance, horizon, route_shop, seaway
+from . import coastworks, distance, horizon, route_shop, seaway, tidewoods
 from .atlas import CELL, Surface
 from .highway import SELF, SPACING, WIDTH, WORLD, hardtop, join, layout, verge
 from .records import DATA, P
@@ -31,7 +31,9 @@ def field():
     rgb = np.zeros(shape + (3,), np.uint8)
     objects = route_shop.ids(SELF)
     structures = {objects[name]: make() for name, make in coastworks.RECIPES.items()}
+    structures.update({objects[name]: tree for name, tree in tidewoods.TREES.items()})
     far = list(coast.waterfront(objects))
+    far.extend(tidewoods.stands(coast, objects))
     written = np.zeros(shape[0], dtype=bool)
     count = coast.heights.shape[0] - 2
     h[1:count + 1, 1:-1] = coast.heights[1:-1, 1:-1]

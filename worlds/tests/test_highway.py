@@ -86,6 +86,7 @@ class Highway(unittest.TestCase):
         things = road.route_shop.ids(road.SELF)
         radius = {'Pier': 350, 'Light': 280, 'GreenCan': 52, 'RedNun': 52}
         radius.update({key: make().radius * 70 * 1.202 for key, make in coastworks.RECIPES.items()})
+        radius.update({key: tree.radius * 70 * 1.202 for key, tree in road.route_shop.tidewoods.TREES.items()})
         for form, x, y, z, yaw, scale in coast.places(things):
             name = next(key for key, value in things.items() if value == form)
             if name == 'Gangway':
@@ -94,7 +95,27 @@ class Highway(unittest.TestCase):
                 continue
             dx = abs(x - seaway.channel(coast.north - y))
             reach = radius.get(name, 129) * scale
-            self.assertGreater(dx - reach, seaway.CHANNEL + seaway.BEAM, name)
+            if y < coast.y0 + seaway.PIER:
+                self.assertGreater(coast.y0 + seaway.PIER - y - reach, seaway.END_CLEARANCE, name)
+            else:
+                self.assertGreater(dx - reach, seaway.CHANNEL + seaway.BEAM, name)
+
+    def test_woods_take_root_on_land_and_keep_the_southern_banks_distinct(self):
+        woods = road.route_shop.tidewoods
+        coast = seaway.Atlantic(list(road.layout())[-1].east, road.WIDTH)
+        things = road.route_shop.ids(road.SELF)
+        rows = list(woods.stands(coast, things))
+        self.assertEqual(rows, list(woods.stands(coast, things)))
+        names = {things[name]: name for name in woods.TREES}
+        self.assertEqual({base for base, *_ in rows}, set(names))
+        for base, x, y, z, yaw, scale in rows:
+            self.assertGreater(z, seaway.SEA)
+            self.assertAlmostEqual(coast.ground(x, y) - z, 6)
+            self.assertLess(abs(x) + woods.TREES[names[base]].radius * 70 * scale, coast.width * road.CELL)
+            if names[base].endswith('Palm'):
+                self.assertGreater((coast.north - y) / road.CELL, 100)
+            if names[base].endswith('Fir'):
+                self.assertLess((coast.north - y) / road.CELL, 50)
 
     def test_landmarks_share_their_distant_silhouette_and_keep_the_channel_open(self):
         coast = seaway.Atlantic(list(road.layout())[-1].east, road.WIDTH)
@@ -117,7 +138,10 @@ class Highway(unittest.TestCase):
                         v = (part.y + j * part.depth) * scale * 70
                         px = x + u * math.cos(angle) + v * math.sin(angle)
                         py = y + v * math.cos(angle) - u * math.sin(angle)
-                        self.assertGreater(abs(px - seaway.channel(coast.north - py)), seaway.CHANNEL + seaway.BEAM)
+                        if y < coast.y0 + seaway.PIER:
+                            self.assertGreater(coast.y0 + seaway.PIER - py, seaway.END_CLEARANCE)
+                        else:
+                            self.assertGreater(abs(px - seaway.channel(coast.north - py)), seaway.CHANNEL + seaway.BEAM)
 
     def test_horizon_has_all_four_children_at_each_split(self):
         from worlds.crosscountry.highway_lod import tiles
