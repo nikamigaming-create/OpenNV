@@ -4,56 +4,112 @@ This is the only plan. It replaces every earlier plan, status page, audit note
 and checklist; those remain in Git history before this file appeared.
 Work stays local on `asterisk/next` under the owner's current handoff.
 
-## What comes first
+## The Long Haul scope
 
-The owner's order for the present handoff
+**30 December 2026.** One licensed driver goes out from the stop, loses a ride, wakes in the chosen story, gets their gear back, fixes Fleet 77 and comes home. The second trip is a fresh gamble. The driver remembers the place. The place remembers its own story.
 
-1. **Everything flat in New Vegas's own engine.** New Vegas, Fallout 3, Fallout, Fallout 2 and Tactics, and The Long Haul, which has to work as
-   well as the real ones. Plain New Vegas or Tale of Two Wastelands. This is what people get first.
-2. **The same in a headset**, through Tale of Two Wastelands in VR, at 100 percent.
-3. **OpenNV's own runtime, flat.** It plays every one of them straight from the player's game folders.
-4. **OpenNV in a headset.**
+**First milestone.** Finish one complete Mojave round trip with ordinary controls, including a save, a failure, a recovery and a different return visit. All six destinations remain in scope. The proposed sequence concentrates on this loop before expanding the fleet or the map. The air, rail and sea tests are useful prototypes. They do not make a complete trip.
 
-What each game still needs for step 1:
+[Where it works](#what-works-today) · [Build order](#delivery-order) · [Where the road begins](#campaign-boundaries) · [Travel and time](#america-square-by-square) · [Release tests](#acceptance) · [Decisions](#decisions-still-open)
 
-| Game | Flat in New Vegas today |
+### What works today
+
+A file check identifies a route that could work. An assisted run shows only the interactions it actually exercised. A complete quest needs an ordinary playthrough with its dialogue, consequences and reload. No destination has passed that full round trip yet.
+
+| Destination or system | Evidence in hand | Missing proof |
+| --- | --- | --- |
+| Opening and stop | The miniature, blast, surviving truck and a working license machine appeared in a private TTW session. The face screen, seven dials and lever produced a signed card. | Skip anywhere, continue after a cold reload and choose a run with that same character. No shortcut around the license. |
+| New Vegas | The bound hands appeared at the hill. The parcel and sleeve separated. A staged repair reached the yard. | The handoff, Doc's own opening, gear, parts, full drive home and second departure on one save. |
+| Fallout 3 via TTW | The arrival and selection scripts compile in plain New Vegas. | Verify the real TTW radio, childhood, Vault 101 exit, Megaton and return. Preserve Union Station power, ticket and train conditions. |
+| Fallout | The build has 40 objectives. Of 31 journal entries, 19 have possible start and finish paths. Twelve lack a complete original path. Junktown adds nine separate steps. The Water Chip reached the Overseer and the Pip-Boy marked it complete with 31 assists and mortality on. | Repeat unaided. The separate signed journey to Vault 13 crashed collecting parts. Prove the other entries, the Junktown branches and the endings individually. |
+| Fallout 2 | The build has 110 objectives on 118 floors. The file check found 77 possible starts, 67 possible finishes and 60 with both. Four gaps correspond to entries without a source finish. Another 46 need investigation. Native compilation accepted 4,682 of 4,697 functions. | Fix all 15 failures, including timed events and map entry. Verify Vortis in conversation, Temple to Arroyo and Klamath, and each quest. No full quest credited. |
+| Tactics | Three separate New Vegas missions have 17 goals. In Brahmin Wood the squad crossed the gorge and returned. Freeport showed goals 10, 20, 40 and 50 after staged approaches. The player died on the exit walk. Earlier Rock Falls checks included assistance. | Finish Horus and get out, bring Charon to safety, rescue Diesoon and leave Rock Falls. All three debriefings, later missions and the home drive remain open. |
+| High Water | A signed TTW test reached the Keys, continued to Miami, collected three parts by key and got 77 home. The test moved the boat to the raft, skipped scenes and shortened the return. | Play the storm, Glades and Miami with the squad, drive the boat by hand, recover the parts, take the whole road back and reload at the yard. |
+| Travel | The guided road has controls and a clock. A train reloaded with gear. The Kestrel landed and the driver walked to a boat. A separate boat reached the Keys. In a private test the optional Drivables controller ran a flatbed, pickup and two cut-down cars on the regraded road. | Connect departures to free driving and staged travel, then prove a full journey, attacks, damage, branching and returns. The cab needs input and sight-line checks. Boat spray, bridges, distant transitions and long flight remain open. |
+| OpenNV and VR | OpenNV is a separate C# and Godot runtime. It reads owned worlds, runs movement and camera tests and supplies survey data to the builders. The vehicle movies run in New Vegas. TTW stereo simulator checks are separate. | No live OpenNV handoff or verified campaign completion. No physical headset acceptance for these trips. The ordinary release inventory still rejects 732 project models. A local supplemental inventory passed an earlier gate only. |
+
+The current build counts are scoped to the selected private plugins. Test setups do not clear a quest, campaign, headset or visual review. The older feature tables below supply detail. This section governs conflicting status and sequencing.
+
+### Delivery order
+
+Work in the order below. Close the listed failure cases before claiming each milestone. An isolated test may unblock another destination without declaring either complete.
+
+| Order | Deliverable | Exit test and primary owner |
+| --- | --- | --- |
+| 1 | The complete Mojave loop | `worlds/vault/map-world` owns New, skip, license, dispatch, the last hill, wake-up, bag, parts, repair, return and revisit. Fix sleeve contact first. Drive the full road, fire a real weapon, lose a load, reload during travel and reload after parking. Prove another departure from that save. |
+| 2 | A full Florida loop with the same driver | `mods/high-water` owns water, boat, storm, hotel and landings. `mods/squad` owns orders, combat, takeover, injuries and reunion. Walk, board, steer, disembark, die and recover. Check passenger and inventory counts before and after every transition. |
+| 3 | Three Tactics missions in sequence | `worlds/tactics` uses the same squad. Complete all 17 goals across the appropriate branches. Save before the exits, earn the next briefing, take the crew home and return. Keep optional goals optional. |
+| 4 | Classic stories | `worlds/classic` owns records, quest translation and dialogue. Close the Fallout journal and Junktown tests, then the Fallout 2 compiler failures and play checks. Start each story independently. Keep a separate ledger for source entries with no original solution. |
+| 5 | Capital Wasteland and all six returns | Test the TTW start and original station round trip on a clean save. Check every destination from New and again as a known place. Log an ordinary return, failure, recovery and working reload for each. No dependency on an unowned optional game. |
+| 6 | First complete freight route | `worlds/crosscountry` owns the Mojave to St. Louis water delivery. Build one gang, one blockade, a costly bypass, two delivery outcomes and a lost load. D8 is the first full country square. Prove the remaining travel modes one at a time on the same save. |
+| 7 | Campaign coverage | Complete the remaining Tactics missions, five Florida districts, classic towns, quests, cast, voices, in-world scenes and grid reviews. Preserve local endings. After all six return loops work, add optional classic inheritance and separately chosen post-ending stories for New Vegas and Fallout 3. |
+| 8 | Flat and headset acceptance | Prove each supported combination in plain New Vegas or TTW flat, then the same content and save in VR. Design both inputs together. Repeat the critical path on a physical headset. |
+| 9 | OpenNV runtime | Resume the independent native campaign work in [the runtime backlog](#opennv-runtime-backlog) after the mod goals. Compare owned records, gameplay, saves, visuals and performance in flat and OpenXR separately. |
+
+### Campaign boundaries
+
+**Open integration risks.** The first test is a clean comparison of original play with the add-on ignored. Then trace the intended start and each fallback. The current `worlds/vault/map-world/begin` scripts can advance native quests. `Clinic.txt` and `ArrivalWest.txt` write Doc's stages. `ArrivalEast.txt` writes birth 80 and childhood 50. `LandArrive.txt` can move a later first visit past an opening and set a quest stage. `TripRescue.txt` can advance an opening after failure. `Gifts.txt` controls the starter pack quests. A source inspection establishes reach into the original stories. It cannot say that a particular save was changed. Compare the actual sequence with a clean baseline and keep any bypass out of ordinary play. Verify the existing Goodsprings roadside setup separately from these starts.
+
+**The danger lives on the road.** The campaign and the road have different jobs. A map overlap grants no permission to alter a mission.
+
+| Where the driver stands | What belongs there | What stays out |
+| --- | --- | --- |
+| Original campaign, including original Tactics objectives | Its own opening, actors, AI, dialogue, rewards, clocks, allies, combat, quest flags and endings. A first visit starts the original story. | Our ambushes, chase AI, cargo timers, pursuit damage, road deaths, forced companions and new prerequisites. |
+| Outer edge | An optional turnoff, distant lights, dust, a dispatch signal or a siding. A deliberate action hands the player to the road. Declining leaves the original way through intact. | Forced travel, hidden costs, station overrides, a pursuit crossing a mission line or changing the quest on approach. |
+| Our new Tactics countryside and Florida | New side jobs, crews, docks, farms and supply routes can share the road. Reserve quiet mission entrances. A custom encounter may touch the objective only where the new story explicitly calls for it. | Changing a source briefing, rescuing its target automatically or changing a source faction to make an ambush work. |
+| The Long Haul | Armed convoys, boarders, weather, wrong turns, bad ground, scarce fuel and repairs. The driver can run, fight, bargain, retreat or abandon the load. | An unavoidable random loss without a readable warning, an invisible rescue or an automatic win by holding forward. |
+
+Let the player finish the pursuit, escape it or give up the load on our approach. Resolve road actors, projectiles, pursuers, timers and route effects there. Returning across the line must never drag a firefight into town. Persist the outcome once. A retreat before accepting a job has no penalty. On load, resume the same threat, damage and switch settings without a second payment or another forced beginning.
+
+The same driver keeps the license, unlocked destinations, home, relationships, repairs and recorded consequences. The run owns the manifest, cargo condition, fuel, crew state, route choices and damage. Keep campaign quest state, local clocks and saved gear separate from road losses. A first arrival may temporarily hold the driver's gear for the original opening. Restore the correct bag once. A lost rig returns crew and recovery to the last safe hub and loses the delivery. A known destination skips the origin and rolls a new road. A true campaign failure follows its own rules.
+
+**Proposed implementation.** Keep the original way to play available. The license and opening below belong to New in The Long Haul. A road encounter needs both an accepted departure and a position inside an authored road area. A quest site, its approach and its exits take precedence where borders overlap. A place without a classification cannot start a road encounter. New authored countryside may explicitly allow a crossover. Proximity to a briefing, map marker or station never activates one.
+
+**Boundary tests before sign-off**
+
+| Test | Pass condition |
 | --- | --- |
-| New Vegas, Fallout 3 | Both arrival functions and the two-region selector compile in plain New Vegas. Verify the radio switch and childhood sequence in TTW, then check for changes to the original quests |
-| Fallout, Fallout 2 | In the first game a mortal driver returned the water chip and the Pip-Boy marked it complete. The check used 31 assisted steps, including transport, armor, skills, money and scripted doors. Play the routes unaided. Fallout 2 built with compacted timers and six dry offshore links. Check the scripts in the game and play the Vortis conversation. |
-| Tactics | In Brahmin Wood the walk across the gorge and back worked. The leader still took no damage. In Freeport the player talked with three people, rescued Charon and saw the squad defeat its target, then died on the walk out. Test the escape and Rock Falls |
-| Florida | A mortal driver woke in Miami, took all three parts by key, repaired 77 and got home without losing the truck. The trial positioned the boat at the raft, shortened the road and skipped story beats. Play those sections and check the squad on the whole route |
-| The Long Haul | The current travel prototype runs inside New Vegas. A 21.59 km road, rail and flight corridor feeds an 8.66 km skiff channel by a pier walk. The Night Mail reloaded in motion and retained speed and cargo. The skiff connected to High Water in a signed TTW test. The first exterior car view lost the driver. Reconcile the near and distant scenery, use the owned vehicles, and add playable junctions, dead ends, ambushes and recovery. The existing TTW stations and their power and travel quests remain separate. Check all of this in motion before claiming support. |
+| Decline the trip | On separate copies of the same starting save, compare the original game with our add-on installed and ignored. Repeat the first visit, an active quest, ordinary TTW travel, a return and the ending. No unexplained change in actors, factions, dialogue, rewards, time, health, inventory or objectives. |
+| Bring a chase home | Drive, reverse, walk, dock and land at the edge while enemies pursue. Include a shot already in the air and a crew member still outside. The road resolves each threat on its side. The mission stays usable and no pursuit, hit, companion order, bounty or cargo timer crosses the line. |
+| Take the wrong route | Try a siding, a dead-end pool and an emergency landing. Retreat, abandon cargo or recover on foot. No paid passage bypass, soft lock, ruined mission, free delivery or stolen quest vehicle. |
+| Cross a Tactics boundary | Approach a protected mission with and without freight, including from a new shared outpost. Verify the same briefing, enemy alert state, hostages, goals, exits and debrief. No road loot or casualty counts as a mission outcome. |
+| Interrupt the transition | Save before commitment, during pursuit, after a loss, on both sides of the boundary and on return. Test fast travel, death, a missed connection and cold reload. Preserve the accepted job and its outcome exactly once. Never replay an opening or charge twice. |
 
-One rule holds for every game: our tool reads the player's own copy and builds on the player's PC. We share the tool and
-what we made ourselves, free of charge, and nothing taken from a game or built out of one.
+These are required checks. The private vehicle tests have not passed them. If a connection fails, the player must still be able to decline and use the original route.
 
-The public name is "OpenNV by Filthy Casuals". Names of games only say which games a player has to own. The land between
-the games is ours and is called "The Long Haul".
+### Acceptance
 
-## Current test order
+- **A trip** needs ordinary controls from New to the next departure. Test skip and full intro, first arrival and revisit, one successful delivery and one costly failure. Check a cold reload while moving, while switching, after arrival, after a death and back in the yard. Record expected versus actual gear, cargo, crew, quests and elapsed time. No moved actors, shortened road, supplied parts, invincibility or direct stage edits in an acceptance run.
+- **A quest** needs its source identity, giver, dialogue, conditions, choices, failure and recovery where applicable, reward, journal, changed world and reload. Play mutually exclusive endings on different saves. Every expected line must be audible. Use the owner's original audio where supplied and the approved local studio for missing voices. Verify faces, clothing, animation and voices at conversation distance. Stage major scenes in the running world.
+- **A location** needs a stable country, district and smaller square identifier, adjacent exits, one distinctive story and physical checks at the seams. Review on paper and in play. Nine independent reviews cover identity, story, navigation, movement, craft, lighting, distance, immersion and the overall player experience. Include overhead, street, reverse travel, night, vehicle interior, chase, side and first-person views where applicable. Fix findings and repeat. Screen tiles alone cannot sign off world squares. Apply the same two passes to the map intro, Doc and Vault 101.
+- **A ride** needs reliable collision and braking, a dressed driver and crew, grounded wheels or hull, believable sound, weather and damage, and close and distant silhouettes that agree. Check inside and outside on the same run. Record cold and warm frame times, p95, p99, worst stall, missing ground below and ahead, late scenery and memory. Measure flat at 1080p and headset frames at the device's actual refresh separately. A run with missing ground, a visible pop, a crash or a broken save stays open regardless of average speed.
+- **A release** needs the unchanged project gate and selected owned-data audits, clean installation without bundling game assets, ordinary play in the supported combinations and matched evidence for every parity claim. No headset credit for simulation. No public release, upload or push under this handoff.
 
-The owner wants a measured path to continuous travel in flat and VR. Run the same route in New Vegas, TTW and OpenNV, check which parts of the land actually arrive and make the worst stalls smaller. Test walking, mounts, cars, buses, trains and planes separately. Carry one driver's position, belongings, passengers, elapsed time and save through a stop, a reversal and a landing before treating a crossing as playable.
+### Decisions still open
 
-The bound hands appear at the last hill. The sleeve and parcel still separate during the transfer. Resolve that, play the missing Miami scenes, walk the Tactics missions and play the first two classic games in order. One squad serves both Florida and Tactics. One driver continues from the first classic story to the second.
+1. Keep source journal behavior by default. The optional list for deeds the original never ticks needs the owner's decision.
+2. Keep the four proposed High Water endings in design until the owner settles Full Service, Last Number, Open Port and High Water.
+3. Hold mass recording for the owner's verdict on the twelve local samples. No alternative voice service.
+4. The exact Florida orientation, regional distribution and vehicle examples below are working proposals. Equal squad play area, dangerous crossings and protected campaigns are requirements. Fallout 4 and 76 stay outside scope. The Fallout 4 VR measurement is a scale reference only.
 
-**One trip.** Skip or watch the map introduction, sign a license, pick a destination and face its first setback. Wake at its own beginning, recover the gear, find the parts for 77 and drive home. A known place gets fresh road hazards. Check weapons, death, saves and revisits before the second quests for New Vegas and Fallout 3. Keep scripted setups separate from ordinary play.
+### Other systems
 
-**One folder for what is finished.** Films, pictures and packages go to `outputs/`, one folder a project, with a gallery on top. It holds the newest version only and never goes to GitHub.
+Keep the ring, arcade, collector features and optional packages separate. They cannot delay the first playable trip. Keep current deliverables in the private local gallery and clean temporary captures after inspection.
 
-**Everybody cleans up.** Test pictures, clips, logs, builds and saves go as soon as they were looked at, after a failed run too.
+The player needs New Vegas for the first release. The classics and Tactics use the player's own copies and Fallout 3 requires TTW. Keep public tools and original work separate from private files. The public project name is **OpenNV by Filthy Casuals**. The land between games is **The Long Haul**.
 
 | Work | Current evidence | Next |
 | --- | --- | --- |
-| The vault, the story map, the stop, the accidents on the way, the backpack | Vault, stop, the player's own room, road, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order. Of *House Rules* the movements are staged, the game has not shown them | The ten seconds of *House Rules* in the game, then the first hour, as in `worlds/docs/story.md` |
+| The vault, the story map, the stop and the backpack | The map, license, driver, room, road and bag have appeared in private flat runs. The full opening and House Rules still need play checks. | Check the license-to-departure sequence with and without the intro |
 | The fighting ring | Four fighters, six endings, bets, announcer and voices run in the game. The last 32 lines and louder voices were not heard there yet. No person has played it | The last build in the game, then real keys and the door from the vault |
 | Pinball and the arcade | Two pinball tables and two boxing robots play flat; five more machines are designed | The Funhouse's room, then its broken machines |
 | Filthy Casuals' own features | Races, bottles, recipes, Easy Pete and passengers pass flat in both games. In the simulated headset most pass on an older package | One package from today's source, then its whole test sheet |
 | High Water | The seat now carries the driver without fatal damage in the six second run. The three companions stayed behind and rejoined in the staged raft test | Verify the full boat story, the Glades transition and the return road |
 | The lands of Fallout and Fallout 2 in New Vegas | Vault 13's floors, doors and ways out were seen; its lift asks nothing. Arroyo and Klamath are built, not seen | The walk to Shady Sands, then town by town |
-| The people, talk and quests of the same lands | Thirteen places load; in the few that were asked, people answer with the original's words. Quest lists and deaths are written, not seen | Everybody's words in the built land, then the quests |
-| Tactics in New Vegas | The first three missions and recruits have 171 checked human faces, unique within each group. Freeport registered objectives 10, 20, 40 and 50 from staged approaches, dialogue and combat with mortality on | Clear the sight line to Charon, keep the squad together on the exit walk, finish the other two missions and check the return |
+| Classic characters, dialogue and quests | The Water Chip advanced through the Overseer with assistance. Other quests remain open. | Check faces and voice at conversation distance during the quest playthroughs |
+| Tactics in New Vegas | The first three missions and recruits have 171 checked human faces, unique within each group. | Finish the rescue and extraction using ordinary input |
 | The inspector | Its rays work and found faults at the stop, in the vault, the own room and Miami. Its pictures were never taken | The first pictures, then the faults |
-| Fallout 3 and New Vegas in OpenNV | Played on by ordinary input, not through yet | Rests at a clean end until step 3 |
+| Fallout 3 and New Vegas in OpenNV | Some ordinary play and controlled traversal. No complete campaign. | Keep the engine independent while the mod takes priority |
 
 Whoever needs New Vegas waits in one line for it; everything else heavy has a line of its own.
 
@@ -75,12 +131,7 @@ hold up in three places:
 | New Vegas or Tale of Two Wastelands, flat | Mods for Mod Organizer 2, built on the player's PC from their own games |
 | Tale of Two Wastelands in VR | The same mods |
 
-The builder for the last two lives in the T4WVR repository. It reads what
-`runtime/tools/ClassicLandExport` or the shared export writes out here. Built
-worlds hold the original games' words, voices and maps, so they stay on the
-player's PC. Fallout and Fallout 2 are built for Tale of Two Wastelands only so
-far; the builder for plain New Vegas is being tested. Tactics still has separate
-missions.
+The current New Vegas builders live under `worlds/` and `mods/`. They read locally exported worlds and the player's game data. Built worlds contain private content and stay on that PC. TTW and plain New Vegas get separate checks. Tactics currently loads separate missions in New Vegas.
 
 The work ends with a film: one montage of real play showing the start, the
 middle and the ending of every game, in every view that game offers, including
@@ -94,7 +145,7 @@ has shown it working. Earlier notes describe longer play sessions; they are
 leads to reproduce, not proof, because their captures are gone and the source
 has moved.
 
-## Checked through 27 December 2026
+## Earlier component evidence through 27 December 2026
 
 | Check | Result |
 | --- | --- |
@@ -178,7 +229,7 @@ Checked on 19 to 21 December, on source that has since moved, and due again:
 
 None of this shows that a campaign can be finished by playing it.
 
-## Games
+## OpenNV runtime coverage
 
 | Area | Fallout | Fallout 2 | Tactics | Fallout 3 | New Vegas | TTW |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -200,9 +251,7 @@ real place, crossed on foot or by car in real time. It is on by default, and the
 old travel map stays as an option. The look follows Fallout 3 and New Vegas.
 Nothing moves when the view changes.
 
-The owner asked for landmarks and small stories placed by hand across both
-lands. That overrides the usual rule against placing props by hand, for these
-lands only. People and creatures still come from records and encounters.
+Design original landmarks and small stories for the connected land through authored content records. Keep the runtime free of manually inserted actors and props. Resolve people, creatures and scenery from records and encounters.
 
 - Travel must stay smooth beside towns, and saving afield must be proven.
 - Every town needs the street tour that Shady Sands and Klamath had: roofs from
@@ -282,7 +331,7 @@ judged by somebody who did not build it.
 
 ## The worlds of the three older games
 
-First work of all since 26 December 2026, by the owner's order. The original
+The original
 decides layout, places, colours and mood. The finish is that of Fallout 3 and New
 Vegas. For Fallout, Fallout 2 and Tactics alike:
 
@@ -583,7 +632,7 @@ Each combination has to work flat and in the headset, and each gets its own chec
 | --- | --- | --- |
 | New Vegas | The vault, The Long Haul, High Water and the features, on the base game | To be proven: our headset tests so far all ran on Tale of Two Wastelands |
 | New Vegas and Fallout 1, 2 or Tactics | Those lands are built on the player's own PC and run in New Vegas | To be proven, each by itself |
-| New Vegas and Fallout 3 | Through Tale of Two Wastelands, for now | Works in our tests |
+| New Vegas and Fallout 3 | Through Tale of Two Wastelands, for now | Selected private flat and stereo simulator tests only. Full journeys and headset acceptance remain open |
 | Fallout 3 alone | Later. Fallout 3 is a close relative of New Vegas but another program, so the hooks of the headset mod have to be found and tested there again | First a small test: do the picture and the hands work there at all? |
 
 People ask for Fallout 3 alone in VR, so the last row is meant seriously. It comes after the others. The headset mod is Kupo's: what we change or
@@ -641,12 +690,9 @@ controller profiles, panels beside the speaker, reload switch and reload lessons
 
 ## Where a character comes from
 
-**The story is in `worlds/docs/story.md`,** first draft of 28 December 2026: why the player wakes in each land, the way there, the missions, the scenes on
-the road, the stop with its four roads, and how the pool sharks begin. Where this section says something else, the story page is the newer one: it picks one
-way in for each land out of the ideas below.
+[The story](../worlds/docs/story.md) describes the stop, roads and first arrivals. Follow the campaign boundaries and the first-hour decisions for the playable sequence.
 
-The owner's decision of 27 December 2026. A new game first asks for an **origin story**. It decides where the character
-comes from, and nothing else begins until it is chosen.
+The driver can skip the opening and must sign a license before picking a first destination. The [first-hour decisions](../worlds/docs/first-hour.md#the-order-of-it-as-the-owner-wants-it) govern the sequence. The origin determines the first arrival only.
 
 | Origin | Beginning | Offered when |
 | --- | --- | --- |
@@ -655,17 +701,11 @@ comes from, and nothing else begins until it is chosen.
 | Vault 13 | Fallout's own: sent out for a water chip | That world is installed |
 | Arroyo | Fallout 2's own: the Temple of Trials | That world is installed |
 | The Brotherhood of the Midwest | Tactics' own first missions | That world is installed |
+| High Water | A storm takes the truck and the driver wakes with a squad in Florida | New Vegas and High Water |
 
-**Who starts with the Brotherhood of the Midwest has a squad in every land.** The owner's decision of 27 December 2026. The same soldiers
-come along over The Long Haul, into the Mojave, the Capital Wasteland and the lands of Fallout and Fallout 2, under the same orders, with
-their gear, health and state kept in the one save. To be proven for each land: crossing with all six, doors and small rooms, fast
-travel, waiting outside where a story wants the player alone, and companions of that land beside them.
+The same squad travels through Tactics, High Water and our roads. Keep its equipment, health and state in the save. In solo campaigns the crew waits outside the protected story. Any later cross-campaign companion option requires separate checks for six people, doorways, small rooms, fast travel and local companions.
 
-**A new game starts in a place: our own vault under a roadside stop.** It is the first thing seen after New, and then it is lost: it has to be reached
-again on the road. Above
-lies a small worn stop on The Long Haul, made by hand down to the last bolt: a tall rusted pole with THE LONG HAUL in failing neon, seen from far
-down the road, a truck out front, a counter, junk with stories behind it. Below it, behind a way down that has to be found, lies the big vault. It needs the
-base game alone, so it works in New Vegas with or without Tale of Two Wastelands, flat and in the headset.
+**New in The Long Haul** starts with the skippable map intro at the vault under a roadside stop. The license machine comes next. Once the driver sets out, the way back has to be earned. The stop has a rusted pole with THE LONG HAUL in failing neon, a truck out front, a counter and junk with stories behind it. The vault is below. The design needs the base game alone and must work with and without Tale of Two Wastelands, flat and in the headset.
 
 - **The map room.** In the middle our map of America as real land in miniature, and it lives: trucks crawl along the ways, lamps burn
   where people hold out. Over it burns the sign "OpenNV by Filthy Casuals". The great gear
@@ -822,7 +862,7 @@ are marked as such; a trial replaces them.
 | Part | In New Vegas | In OpenNV's own program |
 | --- | --- | --- |
 | Lands of Fallout and Fallout 2 | Seen loading with Tale of Two Wastelands; plain New Vegas under test | Play in part |
-| Tactics as one land | Expected; not yet built for it. Played in person like the other lands, with the squad under orders through the Troop command page that Filthy Casuals already adapted to VR for the mod Enclave Commander (J3X, New Vegas version by RickerHK; needed, never shipped). It has follow, wait, guard, go to a marker and orders for one soldier, and Brotherhood soldiers. To add: attack that, hold fire, crouch, our own soldiers, and a flat check | A squad walks the first of it |
+| Tactics as one land | Three separate New Vegas missions use the shared squad. The continuous country remains open. | Two districts have surveyed ground and roads. Campaign traversal remains open. |
 | America as many lands with the road between | Shown small: gates and a first road work | Expected |
 | Origin stories | Expected; the start itself is unproven | Expected, without limits |
 | Map that picks the origin | The vault with the living map, first thing after New: being built. A picture with places to pick is the fallback | Living map |
@@ -833,6 +873,70 @@ are marked as such; a trial replaces them.
 
 ## America, square by square
 
+### Dangerous crossings
+
+**Player promise.** The road is an original wasteland survival game. A driver takes a job with a visible risk, sees danger early enough to act and has to live with the cost of the way home. No vehicle buys safe passage. Only the origin and its first wake-up are fixed. A trip can go wrong without taking away control or rewriting a campaign.
+
+**Proposed first job.** Carry drinking water from the Mojave toward the stop outside St. Louis. At dispatch choose a heavy full tank or space for spares. A lookout's abandoned vehicle faces the wrong way. Farther on, the water tower is lit but the approach has no queue. A crew has closed the straight road and is following the tanker. The driver can force the gate at the risk of a leak, give up part of the water for passage or turn into a wash and find the service road on foot. A return to the fork costs fuel and gives the crew time to catch up. Measure the surviving water at the hub. A full load restores the pump. A short load keeps the clinic open for the night. Losing the tanker fails the contract and leaves the next departure possible. These outcomes affect our hub only.
+
+| Crossing | What warns the player | What can go wrong | Recovery and lasting cost |
+| --- | --- | --- | --- |
+| Truck, car, bus | An idle tow rig, cut guardrail, fresh tracks leaving the road, a second set of lights in the mirror | A pursuing vehicle overtakes, a crew tries to board, a bridge deck fails or a misleading detour ends in a quarry. A loaded bus needs more room to brake. | Lose weight, brake, reverse, put an ally at the wheel, defend from cover or walk a bypass. Keep the fuel used, cargo lost, puncture, injuries and elapsed time. |
+| Rail | The points face the wrong way, a lamp signal disagrees with the board, another engine sounds beyond the cut | A competing consist takes the main line, a boarding crew uncouples a car, a siding runs to a buffer or the track is out. | Stop short, throw the switch by hand, defend the cab, reverse clear of the junction or leave a wagon. Reconnect only to stock physically present. Save switch, block occupancy and consist order. |
+| Water | A missing channel mark, wake behind the reeds, a slack patch in the current, a drawbridge left down | A fast skiff herds the driver toward a net while a larger boat blocks the deep draft route. An inviting fork ends in a pond. A shoal or submerged car can strand the hull. | Read depth, swing wide, back down the channel, beach and scout, take a dock route or surrender the tow. Water depth, draft, motor damage and pursuers govern the escape. |
+| Air | A fuel gauge falls too fast, the wind shifts, smoke covers a strip, another patched aircraft climbs out of the valley | A lightly loaded salvage aircraft can barely clear a ridge. A hit causes a power loss. An occupied strip, cable or interception can close the direct route. | Choose fuel versus payload, turn back, divert, drop the load or glide to a rough landing. Continue on foot or arrange recovery. Test takeoff, low-speed loss of lift, damage, controllable descent, touchdown, dismount and reload. |
+| Foot and mount | Spoor, distant gunfire, waterlines, scavenger signs | A gully cuts off a shortcut. Armed scouts patrol the verge. Deep water or a steep bank blocks an animal. | Scout from cover, retreat, lead the animal, use another crossing or wait. Keep fatigue, supplies, injuries and time. No walking on water. |
+
+Build a physical fork, a wrong way with a visible end and an exit under player control before adding another stretch. Keep the route, the crew's intent, the warning, the pursuit and the outcome in the save. Use the same incident when reloading a fork. Vary the next contract by region, time, load and earlier choices. A warning is not a compulsory firefight. A visible alternative can be risky. There must always be a way to retreat, abandon the job or return with less.
+
+**Test every crossing twice.** On one run take the warning and get through. On another miss it, get trapped, save, reload, back out and return at a real cost. Holding forward alone must fail at a closed crossing. Require an actual opponent with position, a vehicle or a place to stand, sight, damage and an escape path. Test a successful hijack and a thwarted one. A parked blockade cannot count as an oncoming train or a moving pursuit.
+
+### What to drive
+
+**Project-wide art direction.** For every common object, building, piece of equipment and vehicle, look first in the player's New Vegas and Fallout 3 files. Match the original gameplay function, scale, silhouette, surface, detail, wear, collision, sound and distant view. Use a complete suitable record when available. Otherwise reuse identifiable parts with their native UVs, textures and materials. Keep optional packs optional, with provenance and a base-game alternative. No extracted game or mod assets go into source control, public packages or a required cache.
+
+**Where the original is 2D.** Preserve the identity, layout and silhouette of Fallout, Fallout 2 and Tactics locations, cast and story objects. A unique object with no faithful 3D equivalent is a reconstruction. Compare it with the original reference and look for appropriate New Vegas or Fallout 3 components within it. A familiar utility prop beside it still goes through the normal reuse check. Do not replace a distinctive classic scene with a convenient generic substitute.
+
+**Before making a new part.** Record the missing function or the visual mismatch, the closest owned alternatives and why they fail. Use Blender last, for the missing geometry only, with appropriate native materials. Recheck the result in the game beside its sources at arm's length and across the road, at noon and night, close and distant, flat and in the headset. Generated studies communicate an idea. The installed world decides whether it belongs.
+
+**The parts catalog.** Keep a searchable inventory of archive paths, record identities, material paths and measured part bounds. The recipe names each component, its owner, coordinate system, scale, anchor and moving joint. Build private assemblies from the installed data. The engine places the finished assembly at its reference and animates its named joints. A visual join cannot stand in for weight, suspension travel, clearance, camera, collision, steering or seat tests. A stock wreck is evidence for how the vehicle looks. It still needs every working component.
+
+
+| Family | First comparison | Before the driver can take it |
+| --- | --- | --- |
+| Road | The installed Uhmatt Drivable Cars 8b pack includes a Corvega, pickup, Roadster, van and trucks. Compare native New Vegas vehicles, the complete project Fleet 77 and the pack. | Confirm actual rig, controls and license to use locally. The pack is outside this driving test profile. Fit the complete body, suspension and seated driver. Compare contact at all four wheels, slopes, turns and braking. Test a second distinct vehicle and a working bus. |
+| Rail | New Vegas has locomotive and boxcar records. TTW has Union A&P Station, the Capital terminal, engines, passenger cars and power and travel quests. | Keep the original train working. Offer a clearly separate optional freight departure at the perimeter when eligible. No free unlock, replaced train or bypass of an unpaid fare. Verify ordinary TTW travel before and after. Test visible trailing cars on curves, coupling, reversing and switching. |
+| Sea | Keep the working High Water airboat as the hull reference. Inspect the owned small boat, larger boat and barge records. | Distinguish a fast shallow skiff, a hauler and pursuing craft. Match the waterline, crew stance, fan and rudder. Anchor foam to the water, fade it with distance and speed and compare turns and stopping against native water. |
+| Air | Inspect the small prop plane, B-29 parts, wrecks, motorcycle chassis and working engine parts. Keep quest aircraft, including Vertibirds, intact. | Start with an original open-frame gyroplane. Exposed seat, a rear propeller, unpowered overhead rotor and landing wheels. Needs forward travel and clear ground. Trade range for a second seat or cargo. The complete Kestrel measures the old route only. |
+
+### Matching the squad campaigns
+
+Use two independent measurements. The campaign frame sets the room for travel. The connected ground, water routes, elevations and objectives determine what a squad can actually do. Match the amount of usable play as well as the outer extent. Counting ocean, background terrain, repeated trips or a second camera angle cannot close the gap.
+
+| Level | Tactics | High Water |
+| --- | --- | --- |
+| Country | The war room locates the Midwest and the road to D8. The arch is an oversized marker. | F9 Panhandle, F10 Jacksonville and the launch pads, G9 Tampa and the Gulf, G10 Glades and Miami, H10 Keys. The Keys on the through route and their own story district are separate deliverables. |
+| Campaign | The exported province spans 4,875 × 2,550 chart units at 3 m each. Its 14.625 × 7.650 km bounds contain 111.88125 km². A chart is not continuous playable ground. | Proposed 7.650 × 14.625 km, the same frame turned north to south. The inland fork, Atlantic route, docks and Keys must link without requiring a single loaded world. |
+| District | St. Louis and Brahmin Wood each have a 1.536 km square OpenNV survey. Mission 09 measures about 196 × 261 m inside the St. Louis district. The truck stop has a reserved 117 m lot on the fringe. | Use one comparably detailed district as the first target. Keep the Glades and Miami. Expand dry routes through the pump works, waterfront and connected hotel interiors with flooded ways around them. Count the wet and dry routes separately. |
+| Measured floor | The three New Vegas maps contain about 34,314 m², 39,527 m² and 66,228 m² of projected navigation floor. Combined 140,069 m². | The Glades have 51,773 m² and Miami has 788 m². Combined 52,561 m², about 37.5% of the current Tactics sample. Add about 87,508 m² to match that sample, then recalculate as both grow. |
+
+Run `python -B -m worlds.tests.compare_squad_maps <FCTactics.esp> <HighWater.esp> <world/province.json>` on the selected private builds. The measure counts stacked floors separately and verifies reciprocal navigation links. Record the largest connected area, routes from entry to objectives and extraction, time on foot and by boat, optional spaces, retreats and squad path failures. Play both directions with the same squad and comparable equipment. Only traversed, useful ground earns approval. Keep new Tactics content outside original mission triggers even where the national map overlaps.
+
+### Route times and evidence
+
+**Driving the salvage fleet.** New Vegas Drivables 1.1.1 is the only vehicle controller in the optional car add-on. The departure board checks for the add-on before calling its scripts. The private flat test disables provider traffic and world placements and supplies a key, caps and a weapon. The player selected the Jackrabbit, walked to the door, boarded with an NVSE Activate tap, changed to the cab and drove three cells on the provider's controls. A roadside save and reload restored the same parked pickup, inventory, fuel, condition and trip clock. Saving while mounted, physical controls and headset play still need proof.
+
+At the board, the paid medicine trip reduced the driver's balance from 117 to 77 caps, loaded three doses, kept the interceptor disabled and stopped beyond the gate. This is a separate private test with a supplied key, weapon and funds. The unpaid run stopped at a telemetry compile error before moving. Verify the live pursuit and the single 80-cap payment at the tire stop before treating this as a working delivery. The same driver must still be able to decline the job.
+
+The Needleback operator stages the start, then follows the road with steering, throttle and brake input. It crossed Rustwater on a run through eight cells in 34.38 seconds at up to 20.48 m/s and stopped at full condition. The test averaged 58.4 fps with recording off and 52.6 fps while filming. All wheels passed a separate bridge test across 1,219 ticks. Static mount and tire sweeps cover 384 stripped recipes and 18,900 pickup recipes. The revised camera positions clear the static sweep. Check the wheel in motion after pulling the seat back and setting the private flat near plane to 12. Some command-spawned cold vehicles can still lose their parked pose.
+
+**Terrain and water.** Use the isolated `road-stage` road and matching horizon with `FC_ROAD_STAGE=1`. The 3,174 cells include 936 wet exteriors and 11,356 fixed references. Shared edges match. All 1,842 water-bearing terrain meshes among 4,074 tiles matched the generated geometry at levels 4, 8 and 16. The road clears 6,688,190 sampled pavement points. Fixed cameras still show soft terrain bands, and the moving shoulder shows brightness reversals. Do not sign off foliage, road surfaces or all draw distances.
+
+The highway water uses a Fresnel value of 0.95 with native depth and displacement enabled. On the same 738 × 218 Hatteras crop, the submitted dashed line supported 226 of 738 columns at a six-level bright threshold. The rebuilt capture has zero bright or dark hits there. A private launch at Canaveral turned and braked after 249.5 m across five cells with damage enabled and visible wake. After the southern seabed change, four stationary views show water past the Keys pier. The landing gap, mirror-like surface and angular distant trees need work. Recheck the whole trip in motion, including the south end. No headset claim.
+
+**Film coverage.** The local 67-second film labels 19 shots across builds, including diagnostic Tactics flyovers and separate OpenNV views. The eight-plugin inspection has 22,032 LAND records, 128 rooms and four other exterior overrides with 42,467 shared edges. Those counts include earlier regional builds and omit most retail cells. The offline guide shows 51 fixed views across 33 camera cells, a local reel index and eight motion overlays. Its two sheets precede the last seabed and cab adjustments. The independent Hatteras and south-facing Keys images are from the rebuilt coast. No reel census or static grid is a playthrough. The timetable below measures guided travel only.
+
+
 The optional New Vegas through road joins eight surveys on one continuous grade,
 then follows the Atlantic to the Keys. At the south apron press Use for departures,
 elapsed times to each waypoint and the expected time on the driver's clock.
@@ -841,8 +945,8 @@ Distances measure the travel axis. Steering adds lateral travel.
 | Service | Route | Axis | At full power | At 30x | Private flat evidence |
 | --- | --- | ---: | ---: | ---: | --- |
 | Fleet 77 | Sandy Valley to Capital Terminal | 21.59 km | 13m 39s | 6h 50m | Reached the end in 819.8s. The full return after the clock fix is open. |
-| Jackrabbit | Sandy Valley to Capital Terminal | 21.59 km | 9m 28s | 4h 44m | Crossed the Colorado line in 65.35s. Full trip pending. |
-| Pioneer coach | Sandy Valley to Capital Terminal | 21.59 km | 17m 40s | 8h 50m | Timetable estimate. Play check pending. |
+| Jackrabbit | Sandy Valley to Capital Terminal | 21.59 km | 9m 28s | 4h 44m | Crossed the Colorado line in 65.35s. The exterior view lost the driver. Full trip pending. |
+| Pioneer coach | Sandy Valley to Capital Terminal | 21.59 km | 17m 40s | 8h 50m | A short drive crossed 15 sampled cells and braked. Full time is an estimate. |
 | Night Mail | Sandy Valley to Capital Terminal | 21.59 km | 7m 14s | 3h 37m | All eight regions in 433.8s. Observed 332 distinct cells and a return with gear. |
 | Kestrel | Sandy Valley to Capital Terminal | 21.59 km | 4m 10s | 2h 05m | Landed in 249.8s, all eight regions and the same gear. |
 | On foot | Capital Terminal to Capital Pier | 0.14 km | 30s observed | — | Reached the berth by walking the physical ramp and boarded. |
@@ -858,7 +962,7 @@ One America that feels whole and is not one map. It is made of big places, each 
 runs between them. Nobody fills every mile: the road, its stops and its dangers stand for the rest. This is the goal, not the
 state. The connected road and sea legs total 30.26 km on their travel axes, with a walk between them. The separate game lands still need working connections.
 
-**Size.** 1 to 180. The country is then 25.5 km wide and 15.8 km deep, with 246 square kilometres of land: about 72,000 of
+**Scale.** The war room uses a national design scale of 1 to 180. The named waypoints on the current 21.59 km west-to-east drive total about 3,550 real km, an average near 1 to 164. The corridor is about 351 m wide including its terrain. Only the Amarillo crossing represents the Texas Panhandle. There is no Texas campaign. At the design scale the lower 48 span roughly 25.5 km by 16 km, with about 246 square kilometres of land, or
 New Vegas's own map cells. Towns keep nearly their real size; the empty miles shrink. A square of the grid is 400 real
 km, 2.2 km here, or 38 by 38 cells. Rows run A to H from north to south, columns 1 to 12 from west to east. 57 squares are at
 least a quarter land.
@@ -872,10 +976,10 @@ place worth going to; all others belong to the road.
 | --- | --- | --- | --- |
 | Fallout | 2161 | D1, E1 | One land of 4.2 by 4.5 km. Needs its square-by-square review |
 | Fallout 2 | 2241 | B1 to D1 | The same. It shares ground with Fallout, 80 years later |
-| Fallout Tactics | 2197 | C8 to D4 | Separate missions. One land is being laid out, St. Louis first |
+| Fallout Tactics | 2197 | C8 to D4 | The New Vegas build has three missions. The separate OpenNV district survey includes St. Louis and Mardin. |
 | New Vegas | 2281 | D2, with Zion in D3 | Finished by its makers. Used as it is |
 | Fallout 3 | 2277 | D10, with C10 and D11 | Finished by its makers. Used through Tale of Two Wastelands |
-| None: ours, High Water | after 2281 | F9, F10, G10, H10 | All of Florida, not only the beach: Miami, the Everglades and the coasts in G10, the Keys in H10, the north in F9 and F10. One street of Miami is begun. The whole peninsula is kept free for this story. The Keys are still missing on the map in the vault |
+| Our High Water story | after 2281 | F9, F10, G9, G10, H10 | Miami and the Glades have local builds. The Gulf, northern districts and Keys campaign still need playable connections. |
 | None: ours | after 2281 | The East Coast (B11, B12 and its neighbours), D9 and the rest | The East Coast beyond the Capital Wasteland, the mountain country around D9 and every square not named here. Our own names, places, people and stories, nothing taken from a game |
 
 Two facts shape the joining:
@@ -931,11 +1035,10 @@ To be proven: driving flat, a tank that empties, and one save that carries the s
 
 **One opening for all, then a departure of its own for each.** The owner's rule of 28 December 2026. A new life always runs in this order:
 
-1. **The opening:** how The Long Haul began, told grandly and the same for everybody.
-2. **The map in the vault:** the character picks where the load goes.
-3. **The departure:** the drive out, and what goes wrong. Every origin has its own, and its own way of arriving at the screen where
-   that game lets one make the character: the doctor's question in the Mojave, the birth in the Capital Wasteland.
-4. **That game's own beginning,** unchanged.
+1. Start the table introduction and allow an immediate skip.
+2. Sign the license and return control at the map.
+3. Choose an available scenario. A known destination has a dangerous drive without another origin.
+4. A new destination has its own setback and its own beginning. Follow the destination's original rules.
 
 **The map tells the story.** The owner's rule of 28 December 2026: the opening is played on the handmade map in the vault, in miniature
 from beginning to end, like a tabletop war set beside a model railway. Nothing in it is full size. Later the same map goes on
@@ -1018,8 +1121,7 @@ before the next. Shown to somebody who was told nothing: if they feel nothing, i
 **Why one person can begin again and again.** First draft of 27 December 2026, for the owner to change. The Long Haul is not quite real.
 It lies on no other map, it has no year, and nobody at the stop will say how long they have been there. What is known:
 
-- **Nobody arrives alive.** Whatever happens on the way kills the character. The vault under the stop keeps the pattern of
-  everyone who ever slept there, and makes them again. The road puts that new body where a life is just beginning.
+- **A first arrival starts with a loss.** A robbery, knockout or death fits the destination. The vault under the stop keeps the pattern of everyone who ever slept there. A drive to a known place never forces another origin.
 - **Every game's own beginning is that waking.** In the Mojave one is dug out of a grave. In the Capital Wasteland one is born. At Vault 13 a
   door shuts behind one, beside the bones of whoever was sent before. Arroyo and the Brotherhood take in somebody who has to prove
   they are fit. No beginning is changed for this; only what comes before it is ours.
@@ -1031,9 +1133,7 @@ It lies on no other map, it has no year, and nobody at the stop will say how lon
 - **What it really is, nobody tells.** Signs add up instead: the same waitress at every stop, a radio with tomorrow's news, one's own name in an old
   guest book, a grave with today's date. Different finds support different answers, and none is confirmed.
 
-To be proven, one by one: giving a grown character Vault 101's birth and childhood in Tale of Two Wastelands without harm to its quests; taking
-goods and skills away and giving them back whole; starting the Mojave's own beginning in a running game; a clock for each land. Where a
-beginning cannot be entered from a running game, the character wakes just after it.
+Prove Vault 101's birth and childhood in Tale of Two Wastelands, returning goods and skills, entering the Mojave's own beginning and keeping a clock for each land. If a running game cannot enter its beginning safely, report the gap. Starting later is a diagnostic shortcut and cannot pass the first visit.
 
 **The Long Haul, a new way each time.** Hubs, kennel, dogs, friends and what was unlocked stay. The road between them is dealt anew on
 each run: which squares, which stops, who is on them, what lies there, what weather.
@@ -1056,10 +1156,7 @@ own; nothing is copied from any film or game.
 - **The end of a run.** Whatever arrives is paid and changes the hub it was for. A lost rig ends the run, not the game: rig and
   crew are brought back to the last hub, the load is gone.
 
-What there is: the vehicle add-on of T4WVR has cars and a truck that drive in the headset, on top of a separate driving mod that players
-install themselves. Whether they drive flat with it is still to be checked. **Open:** a rig with a trailer, people shooting from a moving truck, and enemies that drive.
-None of the three has been shown in New Vegas. If driving enemies fail there, chases become blockades, beasts, riders and
-flyers, which the game can already move.
+The local vehicle pack has a separate history in the T4WVR work. Its use on this road, moving opponents, a trailer and combat from a moving truck remain unverified. A blockade is a useful encounter on its own. The moving pursuit still needs its own proof.
 
 First haul: water from the Mojave to St. Louis along the main road, with one gang, one blockade, one way round and two endings.
 
@@ -1070,11 +1167,9 @@ First haul: water from the Mojave to St. Louis along the main road, with one gan
 | Mexico | D2, E3, south from E3 | Raul's home, the rangers from Baja, the Legion's Arizona |
 | Bayou | F6, F8, E8, D8 | Nothing found in the text of Fallout 3 and New Vegas: our own story |
 
-**Order.** D8, St. Louis, comes first and is finished completely: main road, Tactics and the kennel meet there with a
-Brotherhood bunker. It sets the standard and tells how long a square takes. Then D7 to D4 with Tactics, the rest of
-the main road, the north, the bayou, Mexico. Which further squares become places is decided one by one.
+**Country production order.** Once the first trips work, D8 sets the standard. Its new roads connect the stop, kennel and the approach to the Brotherhood bunker. Keep the Tactics mission boundary intact. Measure the time to finish that square before scheduling D7 through D4, the rest of the main road, the north, bayou and Mexico.
 
-## One map without cells
+## Streaming and engine ownership
 
 **Through road.** The optional local `FCHighway.esp` and its horizon share the same surveys as the generated `Path` and `Grade` functions. Fleet 77 requires its key and a working engine. Movement or the left stick sets throttle, brake and line. Use while moving gives the time left at the present speed. Use at rest gives the exit, with a pedestrian transfer to the Atlantic at the Capital terminus. The existing towns and scenario drives still run in their own spaces. The road across the original story scenes moves around a stationary seat.
 
@@ -1083,17 +1178,11 @@ with ours in runtime". Measure the near ground separately from distant scenery, 
 
 **Measured in flight.** The private test moves the player above the Mojave in New Vegas and TTW. OpenNV moves its own camera over the same coordinates with the player at takeoff. At 411 km/h the worst New Vegas main-loop interval was 103 ms on the straight and 20 ms on a small loop. TTW flat measured 178 and 20 ms respectively. Reaching new ground adds work. Different scenes and native clocks leave the share due to drawing, physics, streaming and scripts open. These are scripted runs with no vehicle or ground contact.
 
-OpenNV at 1920 by 1080 measured 29.5 ms median and 119.9 ms worst on that straight. After retaining covered grids and staggering cleanup the same run measured 24.8 and 78.7 ms. A ground ray found a surface below every time at this speed, with ten misses one cell ahead. At the 823 km/h setting it missed below 119 times in 223 checks. This build cannot guarantee a landing. Neither engine hands a running trip to the other today.
+**OpenNV camera, 1920 × 1080.** At the 411.5 km/h setting the latest nine-second straight measured 25.82 ms median, 48.97 ms p95, 65.91 ms p99 and 110.37 ms worst. The surface check missed 0 of 324 times below and 21 times one cell ahead. At 823 km/h it missed 145 of 194 below and 169 ahead. The longest gap below was 1.97 seconds. The earlier experimental run missed 11 ahead at 411.5 and 119 of 223 below at 823. These runs vary. They do not establish a speed gain, safe landing, working flight controls or a handoff to New Vegas.
 
-**First choice: our land inside New Vegas's picture.** Above a certain speed New Vegas's own world stays parked and our streamed land is drawn in its place, by a plugin
-in the same picture. Near the end New Vegas loads only the spot where the player slows down or lands, and our land gives way to it. One program, one save, one headset
-session.
+**Current architecture.** New Vegas renders and owns the mod's gameplay and saves. Reuse the survey, spatial indexing, asset preparation and timing lessons that fit this engine. Keep the C# and Godot runtime a separate product path. A renderer inside New Vegas or a live handoff between engines remains an unapproved experiment. Neither is a dependency of this release.
 
-**Second choice: hand over to OpenNV.** New Vegas hides behind a cloud bank or a tunnel, OpenNV flies the long stretch, and New Vegas takes the player back. Two programs
-then share one graphics card and one headset, and only one of them can own its picture at a time.
-
-New Vegas stays the place where everything is decided and saved in both. Nothing is built before these have answered, in this order. Each is run three times: New Vegas
-flat, Tale of Two Wastelands flat, and Tale of Two Wastelands in the headset. The headset decides, by its worst pictures and not by its average.
+Use the same route at the same settings in New Vegas flat, TTW flat and on a physical headset. Repeat on cold and warm terrain. Match the OpenNV diagnostic separately. Compare the worst stalls and landing safety alongside the average.
 
 | Test | What is measured | What it decides |
 | --- | --- | --- |
@@ -1107,7 +1196,7 @@ flat, Tale of Two Wastelands flat, and Tale of Two Wastelands in the headset. Th
 Our story in Florida, played like Tactics: a squad in a flooded Miami. The name, the place, the squad and
 everything under "Decided" are the owner's words of 27 and 28 December 2026. The city, the swamp, the boat and the
 three animals stand in the game; a test script plays the opening from the dark water to the title; no person has yet. It is ours from the story to the animals. Nothing comes from the
-later games, from a cancelled sequel or from another mod about Miami. It works with New Vegas alone, flat and in VR.
+later games, from a cancelled sequel or from another mod about Miami. The target is New Vegas alone, flat and in VR. Headset acceptance is open.
 
 **Decided**
 
@@ -1189,10 +1278,9 @@ the hotel; hotel robots, ghoul retirees and smugglers are the groups; the pumps 
 flamingos keep away from places marked with plastic ones. On the map in the vault the peninsula says FLORIDA, and HIGH WATER goes up when
 there is something to play.
 
-## Work order
+## OpenNV runtime backlog
 
-Take the first item that is not checked. Fix the general behavior at its owner,
-add a check that fails without the fix, then update this file.
+This order applies to the standalone runtime only. The mod follows [the delivery order](#delivery-order). For each failure, fix the general behavior at its owner, add a check that fails without the fix, then update this file.
 
 ### 1. Fallout 3: Vault 101 to Megaton
 
