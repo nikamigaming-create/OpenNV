@@ -4,6 +4,7 @@ The conversations come from ``speech``. A town whose old scripts have been writt
 as ``junktown`` does. In all others people talk, trade insults and remember, and the quest list follows.
 """
 import json,pickle,re,struct,textwrap
+import time
 from types import SimpleNamespace
 from . import intcode,owned,quests
 from .deaths import Deaths
@@ -39,6 +40,8 @@ def mind(s,save,charm=None):
     # Every title holds from its own mark up to the next higher one.
     karma=v('G0') if s.campaign=='fallout-2' else None;marks=[*TITLES.items()] if karma else [];titles='\n'.join(f'    let {v(f"G{n}")} := '+' && '.join(([f'{karma} >= {low}' if low>=0 else f'{karma} >= (0 - {-low})'] if low is not None else [])+([f'{karma} < {above}' if above>=0 else f'{karma} < (0 - {-above})'] if above is not None else [])) for (n,low),above in zip(marks,[None]+[m for _,m in marks]))
     stats='\n'.join(f'    set {k}Stat{n} to player.GetAV {name}' for n,name in enumerate(('Strength','Perception','Endurance','Charisma','Intelligence','Agility','Luck')) if f'{k}Stat{n}' in s.vars)
+    if k + 'NegativeIntelligence' in s.vars:
+        stats += f'\n    let {k}NegativeIntelligence := 0 - (player.GetAV Intelligence)'
     save(k+'Mind',f'''
 float fcShare
 int fcRoll
@@ -107,23 +110,40 @@ def speak(talk,places,data,esp,handling,stage):
     from .target import greeting
     voices={};things=handling.speakers();talk.speakers={script:forms for script,(_,forms) in things.items() if forms}
     for script in talk.speakers:places[-1].map=things[script][0];places[-1].heard(script,MACHINE)
+    started=last=time.monotonic()
     for place in places:
         for where,scripts in place.maps.items():
             for script in scripts:
-                if script not in voices:talk.talk(script,where,recorded=recordings(talk,script))
-                voices.setdefault(script,[])
+                if script in voices:continue
+                before=time.monotonic()
+                talk.talk(script,where,recorded=recordings(talk,script))
+                voices[script]=[]
+                now=time.monotonic()
+                if now-last>20 or now-before>5:
+                    print(f'  dialogue: {len(voices)} scripts, {len(talk.lines)} lines in {now-started:.1f}s, last {where}/{script} {now-before:.1f}s', flush=True)
+                    last=now
         for script,heard in place.voices.items():voices[script]=list(dict.fromkeys(voices.get(script,[])+heard))
     def save(folder,name,text):
         path=data/folder/(name+'.txt');path.parent.mkdir(parents=True,exist_ok=True);made=textwrap.dedent(text).strip()
-        if len(made)>24000 or any(len(l)>440 for l in made.splitlines()):raise ValueError(name)
+        width = max(map(len, made.splitlines()), default=0)
+        if len(made) > 24000 or width > 440:
+            raise ValueError(f'{name} exceeds native limits ({len(made)} characters, longest line {width})')
         path.write_bytes((made+'\n').replace('\n','\r\n').encode('cp1252'))
-    function=lambda name,text:save('NVSE/user_defined_functions/FCWorlds',name,text)
+    from . import timers
+    timed = {}
+
+    def function(name, text):
+        save('NVSE/user_defined_functions/FCWorlds', name, text)
+        if name.startswith(talk.key + 'On_') and name.endswith('_timed_event'):
+            script = name.removeprefix(talk.key + 'On_').removesuffix('_timed_event')
+            timed[talk.files.index(script) + 1] = name
     stories=[place.story(function) for place in places];first={}
     for place in places:
         for where,scripts in place.maps.items():
             for script in scripts:
                 if script not in talk.speakers:first.setdefault(script,where)
     listens=handling.write(function,esp,stage);loops=Happening(talk,stage,{script for place in places for script in getattr(place,'MOVED',())}).write(function);Deaths(talk).write(first.items(),function);mind(talk,function,'G155' if talk.campaign=='fallout-1' else None)
+    timers.write(talk, function, timed)
     register(talk.key,esp,[('Mind',15,3),*loops,*(l for place in places for l in place.LOOPS)],listens,lambda name,text:save('NVSE/Plugins/Scripts',name,text))
     out=talk.records(greeting())
     for story in stories:
@@ -145,7 +165,11 @@ def again(campaign):
     from .people import THINGS
     from .speech import Speech
     from .target import notes
-    esp,key=BOOKS[campaign][:2];data=output(campaign);was=pickle.loads((notes(campaign)/'talk.pickle').read_bytes());talk=Speech(campaign,key,was['own'],was['items'],THINGS);talk.factions.update(was['ranks']);places=[]
+    esp,key=BOOKS[campaign][:2];data=output(campaign)
+    was=pickle.loads((notes(campaign)/'talk.pickle').read_bytes())
+    if not hasattr(was['stage'], 'brought'):
+        raise ValueError(f'{campaign} predates actor creation. Rebuild the land before refreshing quest scripts.')
+    talk=Speech(campaign,key,was['own'],was['items'],THINGS);talk.factions.update(was['ranks']);places=[]
     for kind,state in was['places']:
         place=kind.__new__(kind);place.__dict__.update(state,s=talk,folk=SimpleNamespace(items=was['items']));places.append(place)
     handling=Handling(talk,None);handling.known,handling.forms=was['handled'];out=speak(talk,places,data,esp,handling,was['stage']);raw=(data/esp).read_bytes();p=24+struct.unpack_from('<I',raw,4)[0];head=raw[:p];parts=[];seen=set()

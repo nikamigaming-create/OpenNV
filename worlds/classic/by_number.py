@@ -8,8 +8,11 @@ import re
 from ..crosscountry.records import records,fields,body,text
 
 KEPT=(b'GLOB',b'WRLD',b'CELL',b'DIAL',b'INFO')          # the game still knows these by name
-GAME=(b'MISC',b'AMMO',b'WEAP',b'ALCH',b'BOOK',b'ARMO',b'KEYM',b'FACT',b'PACK',b'SOUN')   # what a script takes from the game
-WORD=re.compile(r'"[^"]*"|;.*|\b[A-Za-z_]\w*')
+GAME=(b'MISC',b'AMMO',b'WEAP',b'ALCH',b'BOOK',b'ARMO',b'KEYM',b'FACT',b'PACK',b'SOUN',b'EXPL',b'STAT')
+# The argument in GetActorValue Lockpick means the skill, even though the item
+# with that editor ID is a valid form in the very same line.
+ACTOR_VALUE = r'\b(?:Get(?:Base|Permanent)?|Set|Mod|Damage|Restore|Force)(?:ActorValue|AV)\b[ \t]+[A-Za-z_]\w*'
+WORD=re.compile(r'"[^"]*"|;.*|' + ACTOR_VALUE + r'|\b[A-Za-z_]\w*', re.I)
 BEGIN=re.compile(r'^\s*begin function\b.*$',re.I|re.M)
 
 def names(plugins,kinds=()):

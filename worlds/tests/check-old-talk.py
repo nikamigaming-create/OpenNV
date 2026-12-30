@@ -17,7 +17,7 @@ from worlds.classic.speech import Speech
 
 STILL_LOST = {
     'fallout-1': set(),
-    'fallout-2': {'scvortis'},
+    'fallout-2': set(),
 }
 SECONDS = 240                                              # for both games together, on five processes
 ITEMS = {thing: 0x1000+n for n, thing in enumerate(sorted(set(THINGS.values())))}

@@ -1,5 +1,11 @@
 # Local handoff
 
+## 30 December 2026 UTC - Classic scripts and the offshore crossings
+
+- The second game's rebuilt plugin is 199,628,217 bytes. The local record audit found no unresolved names, missing pictures or missing map pieces. This does not test game script execution. Recheck the remaining unconverted expressions in the game.
+- Preserve shared conditions in dialogue, timer actions and death consequences. Vortis now compiles without duplicating the long response tail. The two source death audits checked 17,337 and 26,206 cases.
+- Six links in the offshore terrain now have dry connector ground. Read the built height fields with worlds/tests/check_classic_coast.py. The combined classic and highway suite passed 39 checks. No game ran in this build check.
+
 ## 30 December 2026 UTC - the chip at Vault 13
 
 - In the private flat New Vegas trial, the driver bought water. The Pip-Boy displayed Find the Water Chip. A bound Use key took the electronics, the pump ran, and the vault computer released the chip. The inventory contained it. Conversation with the Overseer changed G101 from 1 to 2. The Pip-Boy then reported the quest complete.

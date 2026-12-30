@@ -5,7 +5,7 @@ right one by the faction that the dead belong to.
 """
 from . import intcode as I
 from .asking import Asking
-from .speech import TITLES
+from .speech import MOST, TITLES
 
 DUDE=('==',('source',),('dude',))
 # Nearly every death counts for what the player is known as. These are the numbers of that count, which has nothing to do
@@ -16,6 +16,7 @@ SETS=('set_global_var','set_map_var','set_local_var','set_extern')
 ASIDE={'critter_add_trait','terminate_combat','debug_msg','fade_in','fade_out','rm_timer_event','script_overrides','create_object','critter_injure','set_visibility'}
 # As many people as one script asks about.
 ROW=30
+BRANCH_SIZE = 7200
 
 def about(e,numbers):
     """Whether a question or a value has to do with one of these numbers of the whole game."""
@@ -63,8 +64,21 @@ class Deaths(Asking):
         """The lines for all ways through: one question after another, as the old script asked them."""
         does,first=ways[0]
         if not first:return self.steps(does)
-        e=next(iter(first));sides=[self.choose([(then,{k:v for k,v in when.items() if k!=e}) for then,when in ways if when.get(e,yes)==yes] or [((),{})]) for yes in (True,False)]
-        good,bad=sides;deep=lambda lines:['\t'+l for l in lines]
+        e = next(iter(first))
+
+        def child(yes):
+            options = [(then, {k: v for k, v in when.items() if k != e})
+                       for then, when in ways if when.get(e, yes) == yes]
+            body = self.choose(options or [((), {})])
+            # A subtree is a complete decision. Every temporary belongs
+            # to one leaf, so the only shared inputs are victim and killer.
+            if sum(len(line) + 3 for line in body) > BRANCH_SIZE:
+                name = self.store(body)
+                return [f'Call (CompileScript "FCWorlds/{self.s.key}{name}.txt") rDead rKiller']
+            return body
+
+        good, bad = child(True), child(False)
+        deep = lambda lines: ['\t' + line for line in lines]
         if good==bad:return good
         if not good:return [f'if eval {self.asked(e,False)}',*deep(bad),'endif']
         lines=[f'if eval {self.asked(e,True)}',*deep(good)]
@@ -73,7 +87,9 @@ class Deaths(Asking):
         return lines+(['else'+bad[0],*bad[1:]] if bad[0].startswith('if ') and bad.index('endif')==len(bad)-1 else ['else',*deep(bad),'endif'])
     def script(self,ways):
         """The name of the script for all ways through, or nothing when they change nothing. Equal ones are written once."""
-        lines=self.choose(ways)
+        return self.store(self.choose(ways))
+
+    def store(self, lines):
         if not lines:return None
         news=sorted({l.split()[1] for l in lines if l.lstrip().startswith('let fNew')},key=lambda name:int(name[4:]))
         text='\n'.join([*(f'float {name}' for name in news),'ref rDead','ref rKiller','ref rThing','begin function {rDead, rKiller}',*('\t'+l for l in lines),'end'])
@@ -82,7 +98,8 @@ class Deaths(Asking):
         """The ways through one death: what they do to the player's name, and all the rest."""
         way=I.way_in(self.s.enter(script,where),'destroy_p_proc') if I.program(self.s.campaign,script) else None
         if not way:return ()
-        fame=FAME[self.s.campaign];ways=I.paths(self.s.program,*way,settled=self.settled)
+        fame = FAME[self.s.campaign]
+        ways = I.paths(self.s.program, *way, settled=self.settled, most=MOST)
         # The loop that keeps Fallout 2's titles sees to them.
         titles=TITLES if self.s.campaign=='fallout-2' else ();counts=lambda t:t[0]=='set_global_var' and t[1] in fame
         def part(does,asks):

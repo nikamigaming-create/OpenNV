@@ -46,7 +46,7 @@ SECONDS_IN_HOUR = 3600
 TALK = {'start_gdialog', 'gsay_start', 'gsay_reply', 'gsay_option', 'gsay_message', 'giq_option'}
 UNSEEN = {'script_overrides', 'debug_msg', 'fade_in', 'fade_out', 'anim', 'anim_stand', 'anim_stand_reverse', 'reg_anim_func', 'reg_anim_animate', 'reg_anim_reverse',
           'reg_anim_sfx', 'reg_anim_forever', 'play_sfx', 'terminate_combat', 'critter_add_trait', 'critter_rm_trait', 'set_light_level', 'obj_set_light',
-          'ui_disable', 'ui_enable', 'rm_timer_event', 'jam_lock', 'inven_unwield', 'wield', 'print', 'set_map_music', 'override_map_start', 'set_exit_grids', 'critter_injure', 'play_movie', 'set_barter_mod'}
+          'ui_disable', 'ui_enable', 'jam_lock', 'inven_unwield', 'wield', 'print', 'set_map_music', 'override_map_start', 'set_exit_grids', 'critter_injure', 'play_movie', 'set_barter_mod'}
 
 
 def of_the_moment(e):
@@ -146,10 +146,17 @@ class Telling(Asking):
         lines = writer.told(steps)
         if not lines:
             return None
+        # A procedure used solely for its effects needs no shared return
+        # slot. Keep the slot whenever even one path reads it.
+        result = re.compile(r'^(\t*)let fAnswer := (Call .+)$')
+        actions = [result.sub(r'\1\2', line) for line in lines]
+        if not any(re.search(r'\bfAnswer\b', line) for line in actions):
+            lines = actions
+            writer.more.remove('float fAnswer')
         own = [f'fOwn{n}' for n in range(given)]
         kinds = [*(f'{KINDS[one[0]]} {one}' for one in (*GIVEN, *own)), *(f'float fOwn{n}' for n in sorted(writer.own) if n >= given), *writer.more]
         begins = [f'let fOwn{n} := {text}' for n, text in sorted(writer.begins.items())] + [f'let {ours} := {text}' for ours, text in writer.names.items()]
-        ours = [kind.split()[1] for kind in kinds[len(GIVEN):]]
+        ours = {kind.split()[1]: kind for kind in kinds[len(GIVEN):]}
         lines = self.shortened(name, [*begins, *lines], ours, len('\n'.join(kinds)))
         body = '\n'.join('\t' + line for line in lines)
         self.save(self.title(name), '\n'.join(kinds) + f'\nbegin function {{{", ".join((*GIVEN, *own))}}}\n{body}\nend')
@@ -158,22 +165,30 @@ class Telling(Asking):
     def shortened(self, name, lines, ours, head):
         """New Vegas compiles only so much in one script, so the longest turns of a long one become functions of their own.
         ``ours``: the variables of this function. A turn that uses one of them, or that answers something, has to stay."""
-        stays = re.compile(r'\b(SetFunctionValue|' + '|'.join(map(re.escape, ours)) + r')\b')
+        # Generated transaction temporaries are assigned afresh immediately
+        # before use. A cut may enclose both operations but never separate
+        # them. Procedure arguments, script locals and return values stay.
+        scratch = {key for key in ours if key in {'iMuch', 'fWait', 'iNext', 'iChecked', 'iGlobal'}
+                   or key.startswith('fOperand')}
+        stays = re.compile(r'\b(' + '|'.join(map(re.escape, ['SetFunctionValue', *(k for k in ours if k not in scratch)])) + r')\b')
         part = 0
         while head + len('\n\t'.join(lines)) > MOST:
-            turns = [(len('\n'.join(lines[a:b])), a, b) for a, b in whole_turns(lines) if not stays.search('\n'.join(lines[a:b]))]
-            size, a, b = max((turn for turn in turns if turn[0] < MOST - 500), default=(0, 0, 0))
+            cuts = safe_cuts(lines, scratch)
+            turns = complete_ranges(lines, cuts, stays)
+            size, a, b = max(turns, default=(0, 0, 0))
             if size < WORTH_IT:
                 raise ValueError(f'{name} is too long and cannot be cut')
-            call = self.part(f'{name}_part{part}', lines[a:b])
+            body = '\n'.join(lines[a:b])
+            needed = [kind for key, kind in ours.items() if key in scratch and re.search(rf'\b{key}\b', body)]
+            call = self.part(f'{name}_part{part}', lines[a:b], needed)
             lines = [*lines[:a], *(indent(lines[a]) + line for line in call), *lines[b:]]
             part += 1
         return lines
 
-    def part(self, name, lines):
+    def part(self, name, lines, needed=()):
         """Saves one turn as a function. Answers the lines that call it: when the turn ends the event, the caller ends too."""
         title, deep = self.title(name), len(indent(lines[0]))
-        kinds = '\n'.join(f'{KINDS[one[0]]} {one}' for one in GIVEN)
+        kinds = '\n'.join([*(f'{KINDS[one[0]]} {one}' for one in GIVEN), *needed])
         own = [line[deep:] for line in lines]
         call = f'Call (CompileScript "FCWorlds/{title}.txt") {" ".join(GIVEN)}'
         ends = any(line.strip() == 'return' for line in own)
@@ -185,6 +200,50 @@ class Telling(Asking):
 
 def indent(line):
     return line[:len(line) - len(line.lstrip('\t'))]
+
+
+def safe_cuts(lines, scratch):
+    """Never cut a calculated count, delay or arithmetic operand off from its consumer."""
+    cuts = set(range(len(lines) + 1))
+    for key in scratch:
+        use = re.compile(rf'\b{key}\b')
+        define = re.compile(rf'\s*let {key} :=')
+        start = None
+        for i, line in enumerate(lines):
+            if define.match(line):
+                start = i
+            elif use.search(line):
+                if start is None:
+                    raise ValueError(f'Uninitialised event temporary {key}')
+                cuts.difference_update(range(start + 1, i + 1))
+    return cuts
+
+
+def complete_ranges(lines, cuts, stays):
+    """An independent sequence of sibling if statements, including intervening assignments.
+
+    Restocking a shop can require hundreds of small transactions. No one
+    branch is large enough to extract, and all must keep their original order.
+    """
+    starts = {}
+    blocked = [0]
+    lengths = [0]
+    for i, line in enumerate(lines):
+        word = line.lstrip().split(None, 1)[0]
+        blocked.append(blocked[-1] + bool(stays.search(line)))
+        lengths.append(lengths[-1] + len(line) + 2 + 28 * (word == 'return'))
+        if word in ('else', 'elseif', 'endif', 'loop'):
+            for depth in list(starts):
+                if depth > len(indent(line)):
+                    del starts[depth]
+        if word == 'if' and i in cuts:
+            starts.setdefault(len(indent(line)), []).append(i)
+        if word == 'endif' and i + 1 in cuts:
+            for a in starts.get(len(indent(line)), ()):
+                length = lengths[-1] - lengths[a]
+                if length < MOST - 512 and blocked[-1] == blocked[a]:
+                    yield length, a, i + 1
+                    break
 
 
 def whole_turns(lines):
@@ -430,7 +489,12 @@ class Writer:
             (a, first), (b, then) = self.text(e[1]), self.text(e[2])
             return a + b, first + then
         if isinstance(e, tuple) and e[0] in ('msg', 'str', 'name'):
-            return self.s.words(e)[0][1].replace('"', "'").replace('%', '%%'), []
+            # xNVSE can treat a literal semicolon inside MessageEx as a
+            # comment. Keep it as an ASCII argument at this point in the
+            # expression, before values concatenated on the right.
+            line = self.s.words(e)[0][1].replace('%', '%%').replace('"', '%q')
+            line = line.replace('\r\n', '\n').replace('\r', '\n').replace('\n', '%r')
+            return line.replace(';', '%a'), [str(ord(';'))] * line.count(';')
         return '%.0f', [self.value(e)]
 
     # ---- steps
@@ -446,18 +510,48 @@ class Writer:
                 break
         return lines[:-1] if lines and lines[-1] == 'return' and 'return' not in lines[:-1] and len(lines) == 1 else lines
 
+    def condition(self, question, asked):
+        """Split oversized predicates without evaluating a short-circuited call."""
+        if len(asked) <= 340:
+            return [], asked
+        if 'int iChecked' not in self.more:
+            self.more.append('int iChecked')
+
+        def evaluate(test):
+            if isinstance(test, tuple) and test[0] in ('or', 'and'):
+                rows = evaluate(test[1])
+                for right in test[2:]:
+                    rows.append(f'if iChecked == {int(test[0] == "and")}')
+                    rows.extend('\t' + line for line in evaluate(right))
+                    rows.append('endif')
+                return rows
+            if isinstance(test, tuple) and test[0] == 'not':
+                return [*evaluate(test[1]), 'let iChecked := 1 - iChecked']
+            value = self.asked(test)
+            if isinstance(value, bool):
+                value = int(value)
+            return [f'let iChecked := ({value})']
+
+        return evaluate(question), 'iChecked'
+
     def tell_if(self, question, yes, no):
         asked = self.asked(question)
         if isinstance(asked, bool):
             return self.told(yes if asked else no)
+        prefix, asked = self.condition(question, asked)
         kept = dict(self.things)
         good = self.told(yes)
         self.things = kept
         bad = self.told(no)
         inner = lambda lines: ['\t' + line for line in lines]
         if not good:
-            return [f'if eval {self.asked(question, False)}', *inner(bad), 'endif'] if bad else []
-        return [f'if eval {asked}', *inner(good), *(['else', *inner(bad)] if bad else []), 'endif']
+            opposite = 'iChecked == 0' if prefix else self.asked(question, False)
+            return [*prefix, f'if eval {opposite}', *inner(bad), 'endif'] if bad else []
+        # A single conditional on the false branch is a chain. Expressing
+        # every arm as a nested block exhausts the native compiler's stack.
+        if bad and bad[0].startswith('if eval ') and (0, len(bad)) in whole_turns(bad):
+            return [*prefix, f'if eval {asked}', *inner(good), 'else' + bad[0], *bad[1:]]
+        return [*prefix, f'if eval {asked}', *inner(good), *(['else', *inner(bad)] if bad else []), 'endif']
 
     def tell_while(self, question, steps):
         asked = self.asked(question)
@@ -486,11 +580,31 @@ class Writer:
             self.things[what] = value
             return self.brings(what, value) if is_somebody(value) else []
         self.things.pop(what, None)
-        text = self.value(value)
         if what[0] == 'own':
             self.own.add(what[1])
-            return [f'let fOwn{what[1]} := {text}']
-        return [f'let {self.t.name(self.s.memory(what))} := {text}']
+            return self.assign(f'fOwn{what[1]}', value)
+        return self.assign(self.t.name(self.s.memory(what)), value)
+
+    def assign(self, target, value):
+        """Type independent arithmetic operands before combining function results."""
+        lines = []
+
+        def numeric(e):
+            if isinstance(e, tuple) and e[0] in ('+', '-', '*', '/', '%'):
+                return f'({numeric(e[1])} {e[0]} {numeric(e[2])})'
+            text = self.value(e)
+            if text.startswith('(Call '):
+                name = f'fOperand{len(lines)}'
+                if 'float ' + name not in self.more:
+                    self.more.append('float ' + name)
+                lines.append(f'let {name} := {text}')
+                return name
+            return text
+
+        text = self.value(value)
+        if text.count('(Call ') > 1 and isinstance(value, tuple) and value[0] in ('+', '-', '*', '/', '%'):
+            text = numeric(value)
+        return [*lines, f'let {target} := {text}']
 
     def tell_do(self, name, *values):
         if name in UNSEEN:
@@ -528,11 +642,24 @@ class Writer:
         if flags:                                       # many yes-or-no answers in one number, each a variable of its own here
             yes = value[0] == '|'
             before = self.remember(kind, number, value[1]) if value[1] != (kind, number) else []
-            return [*before, f'let {self.t.name(self.s.var(f"G{number}_{value[2] if yes else ~value[2]}"))} := {int(yes)}']
+            bits = value[2] if yes else ~value[2]
+            if isinstance(number, int):
+                return [*before, f'let {self.t.name(self.s.var(f"G{number}_{bits}"))} := {int(yes)}']
+            # A script may address a family of globals by adding a local
+            # offset to the first index. Evaluate it once, at event time.
+            index = self.value(number)
+            count = self.s.indexed_flags(bits)
+            if 'int iGlobal' not in self.more:
+                self.more.append('int iGlobal')
+            return [*before, f'let iGlobal := {index}',
+                    f'if iGlobal < 0 || iGlobal >= {count}',
+                    f'\tPrintToConsole "{self.s.key} invalid global index %.0f" iGlobal',
+                    '\treturn', 'endif',
+                    f'SetGlobalValue (sv_Construct "{self.s.key}G%.0f_{bits}" iGlobal) {int(yes)}']
         memory = self.s.memory((kind, number))
         if not memory:
             raise Untold(I.show((kind, number)))
-        return [f'let {self.t.name(memory)} := {self.value(value)}']
+        return self.assign(self.t.name(memory), value)
 
     def do_set_global_var(self, number, value):
         return self.remember('global_var', number, value)
@@ -601,7 +728,7 @@ class Writer:
             lines, many = [*lines, f'let iMuch := {many}'], 'iMuch'
         line = f'{who}.{"RemoveItem" if away else "AddItem"} {"rThing" if form.startswith("(") else form} {many}'
         if who == 'rSelf':
-            return [*lines, 'if eval (rSelf.IsActor) || (rSelf.IsContainer)', '\t' + line, 'endif']
+            return [*lines, 'if eval (rSelf.IsActor) || (GetType (rSelf.GetBaseObject)) == 27', '\t' + line, 'endif']
         return [*lines, line]
 
     def do_game_time_advance(self, ticks):
@@ -753,7 +880,14 @@ class Writer:
         if not name:
             return []
         self.more += [] if 'float fWait' in self.more else ['float fWait', 'int iNext']
-        return [f'let fWait := {self.value(ticks)} / {TICKS}', f'let iNext := {self.value(number)}', f'CallAfterSeconds fWait (CompileScript "FCWorlds/{name}.txt") 0 rSelf rWho iThing iSkill iNext']
+        index = self.s.files.index(self.s.script) + 1
+        return [f'let fWait := ({self.value(ticks)}) / {TICKS}', f'let iNext := {self.value(number)}',
+                f'Call (CompileScript "FCWorlds/{self.s.key}Alarm.txt") rSelf rWho iThing iSkill iNext {index} fWait']
+
+    def do_rm_timer_event(self, who):
+        if who != SELF:
+            raise Untold(I.show(who))
+        return [f'Call (CompileScript "FCWorlds/{self.s.key}Cancel.txt") rSelf']
 
 
 def converses(program):

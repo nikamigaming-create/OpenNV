@@ -44,9 +44,13 @@ class Ground:
         calm=smooth(3,14,self.road)*smooth(2,24,self.town)*smooth(-3.6,-1,z)
         z=z+calm*((field(X/900,Y/900,5)-.5)*1.1+(field(X/310,Y/310,6)-.5)*.45)
         for place in land.said['places']:
-            if 'of' not in place:continue
-            wx,wy=land.world(place['at']);out=np.hypot(np.maximum(np.abs(X-wx)/M-land.said['half'][0]-3,0),np.maximum(np.abs(Y-wy)/M-land.said['half'][1]-3,0));k=smooth(46,0,out);z=z*(1-k)+place['level']*k
+            if 'of' in place or place.get('sea'):
+                self._platform(X, Y, z, place)
         if getattr(land,'joined',None):z=self._bed(X,Y,z)
+        parents = {p['name']: p for p in land.said['places'] if p.get('sea') and 'of' not in p}
+        for place in land.said['places']:
+            if place.get('of') in parents:
+                self._causeway(X, Y, z, parents[place['of']], place)
         self.heights=np.rint(z*M/8).astype('i4')
         for place in land.said['places']:
             if place['under']:continue
@@ -63,6 +67,36 @@ class Ground:
                 d=b-a;l=max(1e-6,float(d@d));t=np.clip(((X[j,i]-a[0])*d[0]+(Y[j,i]-a[1])*d[1])/l,0,1)
                 far[j,i]=np.minimum(far[j,i],np.hypot(X[j,i]-a[0]-t*d[0],Y[j,i]-a[1]-t*d[1])/M)
         return far
+    def _platform(self, X, Y, z, place):
+        """Keep the water between offshore platforms outside the causeways."""
+        wx, wy = self.land.world(place['at'])
+        hx, hy = self.land.said['half']
+        # The normal 46 m fringe joins adjacent decks into a single island.
+        # The offshore plots leave a 21 m slot for water between deck edges.
+        shoulder = 5 if place.get('sea') else 46
+        rx, ry = (hx + 3 + shoulder)*M, (hy + 3 + shoulder)*M
+        cols = slice(*np.searchsorted(self.x, (wx - rx, wx + rx)))
+        rows = slice(*np.searchsorted(self.y, (wy - ry, wy + ry)))
+        dx = np.maximum(np.abs(X[rows, cols] - wx)/M - hx - 3, 0)
+        dy = np.maximum(np.abs(Y[rows, cols] - wy)/M - hy - 3, 0)
+        weight = smooth(shoulder, 0, np.hypot(dx, dy))
+        patch = z[rows, cols]
+        patch[:] = patch*(1 - weight) + place['level']*weight
+
+    def _causeway(self, X, Y, z, parent, district):
+        """Carry a short walk over the seabed at the height of both decks."""
+        if parent['level'] * M <= SEA or district['level'] != parent['level']:
+            raise ValueError(f"Invalid offshore deck height at {district['name']}")
+        a, b = (np.array(self.land.world(p['at'])) for p in (parent, district))
+        d = b - a
+        low, high = np.minimum(a, b) - 16*M, np.maximum(a, b) + 16*M
+        i = slice(*np.searchsorted(self.x, (low[0], high[0])))
+        j = slice(*np.searchsorted(self.y, (low[1], high[1])))
+        x, y = X[j, i] - a[0], Y[j, i] - a[1]
+        t = np.clip((x*d[0] + y*d[1]) / float(d@d), 0, 1)
+        weight = smooth(16, 5, np.hypot(x - t*d[0], y - t*d[1]) / M)
+        z[j, i] = np.maximum(z[j, i], z[j, i]*(1 - weight) + parent['level']*weight)
+
     def _bed(self,X,Y,z):
         """Cut and fill under the new stretch between the gate and the old roads."""
         pts,level=self.land.joined;pts=np.array([self.land.world(p) for p in pts]);far=np.full(X.shape,40.,'f4');at=np.zeros(X.shape,'f4')

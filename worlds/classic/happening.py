@@ -22,7 +22,7 @@ WHERE, TURNS = 30, 90                                   # frames between two loo
 PART = 40                                               # how many calls stand in one function
 SHOWN = 16                                              # kinds of steps that are named because they are not carried over
 # Lines that change something. A script in which none of them comes up is only for show.
-MATTERS = re.compile(r'let FCF|AddItem|RemoveItem|RewardXP|Disable|Enable|Kill|StartCombat|StartConversation|MoveTo|SetPos|Unlock|Lock|TravelTo|CallAfter|ActorValue|GameHour')
+MATTERS = re.compile(r'let FCF|AddItem|RemoveItem|RewardXP|Disable|Enable|Kill|StartCombat|StartConversation|MoveTo|SetPos|Unlock|Lock|TravelTo|CallAfter|Alarm\.txt|Cancel\.txt|ActorValue|GameHour')
 
 HELPERS = {
     'Random': '''int iLow
@@ -189,7 +189,7 @@ class Happening:
         save(self.key + 'Now', self.now())
         save(self.key + 'Hit', f'ref rSelf\nref rWho\nbegin function {{rSelf, rWho}}\n\tCall (CompileScript "FCWorlds/{self.key}Hurt.txt") rSelf\nend')
         print('  events of maps and people:', len(self.run), 'not carried over:', dict(sorted(self.lost.items(), key=lambda row: -row[1])[:SHOWN]), flush=True)
-        return (('Where', WHERE, 1), ('Now', TURNS, 1), ('Later', SOON, 3))
+        return (('Clock', 1, 1), ('Where', WHERE, 1), ('Now', TURNS, 1), ('Later', SOON, 3))
 
     def map_script(self, stem):
         """A map has a script of its own, by its own name in most cases."""
@@ -263,7 +263,7 @@ begin function {{}}
 		player.AuxVarSetFlt "*{after}" {after} -1
 		let {after} := 0
 	endif
-	if MenuMode || (player.AuxVarGetSize "*{after}") < 1
+	if MenuMode || (player.AuxVarSize "*{after}") < 1
 		return
 	endif
 	let iNext := player.AuxVarGetFlt "*{after}" 0
@@ -327,6 +327,9 @@ begin function {{}}
 	endif
 	let {days} := ({first} > 0) * (GameDaysPassed + 1 - {first})
 	if iNow == iOld
+		if iNow && {self.key}Pending && MenuMode == 0
+			{call("Due", "").rstrip()}
+		endif
 		return
 	endif
 	let iMap := Call (CompileScript "FCWorlds/{self.key}MapOf.txt") iNow

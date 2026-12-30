@@ -14,7 +14,7 @@ from worlds.classic import intcode, owned
 from worlds.classic.deaths import DUDE, SETS, Deaths
 from worlds.classic.people import THINGS
 from worlds.classic.source import EXPORT
-from worlds.classic.speech import TITLES, Speech
+from worlds.classic.speech import MOST, TITLES, Speech
 
 WORLDS, SEED = 60, 7
 NAME = re.compile(r'\b(TEST\w+|GameDaysPassed|fNew\d+)\b')
@@ -52,7 +52,7 @@ def worked_out(text, memory):
     return int(eval(NAME.sub(lambda name: f'memory[{name[0]!r}]', text), {}, {'memory': memory, 'rKiller': memory['killer'], 'player': 1}))
 
 
-def run(text, memory):
+def run(text, memory, scripts):
     """Runs one converted script on what the world remembers."""
     blocks = []                                             # for each open question: is this part running, was one of its parts taken
     for line in map(str.strip, text.split('\n')):
@@ -71,6 +71,11 @@ def run(text, memory):
             blocks.pop()
         elif not all(running for running, _ in blocks):
             continue
+        elif word == 'Call':
+            call = re.fullmatch(r'Call \(CompileScript "FCWorlds/TEST(Death\d+)\.txt"\) rDead rKiller', line)
+            if not call:
+                raise ValueError(f'Unknown death callback: {line}')
+            run(scripts[call[1]], memory, scripts)
         elif line.startswith('let fNew'):
             name, value = line[4:].split(' := ')
             memory[name] = worked_out(value, memory)
@@ -108,7 +113,7 @@ def compare(deaths, script, where):
         return 0
     by_name = {name: text for text, name in deaths.texts.items()}
     enter = intcode.way_in(speech.program, 'destroy_p_proc')
-    ways = intcode.paths(speech.program, *enter, settled=deaths.settled)
+    ways = intcode.paths(speech.program, *enter, settled=deaths.settled, most=MOST)
     compared = 0
     for _ in range(WORLDS):
         memory = Memory({name: random.choice((0, 0, 1, 1, 2, 3, 5, 12, 13, 26, 40)) for name in speech.vars})
@@ -129,7 +134,7 @@ def compare(deaths, script, where):
         except (Unknown, StopIteration):
             continue
         for text in filter(None, texts):
-            run(by_name[text], after)
+            run(by_name[text], after, by_name)
         for name, value in expected.items():
             if after[name] != value:
                 raise SystemExit(f'{speech.campaign} {script}: {name} is {after[name]} and should be {value}')
@@ -159,6 +164,8 @@ def main():
             people += bool(same)
         if people < 100:
             raise SystemExit(f'{campaign}: only {people} deaths could be compared')
+        if deaths.skipped or any(len(text) > 24000 for text in deaths.texts):
+            raise SystemExit(f'{campaign}: too branched {deaths.skipped}, longest {max(map(len, deaths.texts))}')
         print(campaign, people, 'deaths,', compared, 'made-up worlds,', len(deaths.texts), 'scripts, too branched:', deaths.skipped,
               'longest', max(map(len, deaths.texts)), 'deepest', max(map(depth, deaths.texts)))
 

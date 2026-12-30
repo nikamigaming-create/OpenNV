@@ -132,7 +132,11 @@ def mercury(s):
     _,x,y,*_=s.g.places[1];d=-s.road.side;f=0 if d>0 else 180
     def at(u,v):return x+u*d,y+v*d
     s.put('architecture/novac/novac_gasstationanv',*at(-1500,-150),f);s.put('architecture/generic/poseidongasstationsign',*at(-700,-820),f+90);s.put('architecture/novac/novac_motel02',*at(1500,-300),f+90)
-    s.put('architecture/diner/dinersign',*at(300,-760),f+90,scale=2.7);s.put('architecture/wasteland/watertower01',*at(-2700,1400),f,960);s.put('clutter/farm/windmill01_nv',*at(2700,1500),f+35)
+    # The freestanding soda sign has a footing. The casino diner plaque
+    # needs a wall and the old diner sign has no STAT in New Vegas.
+    s.put('architecture/sunsets/sssign', *at(300, -760), f + 90)
+    s.put('architecture/wasteland/watertower01', *at(-2700, 1400), f, 960)
+    s.put('clutter/farm/windmill01_nv', *at(2700, 1500), f + 35)
     for u,v,a in ((300,900,12),(950,1150,-30),(-400,1250,80)):s.put(CAMPER,*at(u,v),f+a)
     for n,(u,v,a) in enumerate(((-300,-300,20),(350,-150,95),(-2350,-500,-8),(2300,-900,40))):s.put(CAR%(n%3+1),*at(u,v),f+a,54)
     s.put(TRUCK,*at(-2500,-950),f+4);s.put(FIRE,*at(330,520),0,6);s.put('clutter/junk/tirepile01',*at(-2200,250),20,58)

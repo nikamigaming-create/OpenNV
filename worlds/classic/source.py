@@ -58,17 +58,28 @@ class Land:
         name=quarter if quarter.startswith(town) else f'{town} {quarter}';taken={p['name'] for p in self.said['places']}
         return next(n for n in (name,*(f'{name} {k}' for k in range(2,99))) if n not in taken)
     def _plot(self,town,stem):
-        """The flattest free plot beside a town, off the old roads, and its height."""
+        """Keep land districts dry and keep offshore decks in the parent sea."""
         hx,hy=(v/3 for v in self.said['half']);places=self.said['places'];sx,sy=2*hx+7,2*hy+7;x,y=town['at'];found=[]
+        offshore = town.get('sea', False)
         near=[n/2 for n in range(-2*FAR,2*FAR+1)]
         for a in near:
             for b in near:
                 if max(abs(a),abs(b))<1:continue
                 u,v=round(x+a*sx),round(y+b*sy);box=np.s_[int(v-hy-4):int(v+hy+5),int(u-hx-4):int(u+hx+5)]
-                if u-hx<45 or v-hy<45 or u+hx>self.width-45 or v+hy>self.height-45 or self.water[box].any():continue
+                if u-hx<45 or v-hy<45 or u+hx>self.width-45 or v+hy>self.height-45:continue
+                if offshore:
+                    if not self.water[box].all():continue
+                    # A straight link to the parent must not cross the coast.
+                    t = np.linspace(0, 1, 1 + math.ceil(max(abs(u - x), abs(v - y))))
+                    if not self.water[np.rint(y + (v-y)*t).astype(int), np.rint(x + (u-x)*t).astype(int)].all():
+                        continue
+                elif self.water[box].any():continue
                 if any(abs(u-q['at'][0])<sx-1 and abs(v-q['at'][1])<sy-1 for q in places):continue
                 if any(abs(u-q['at'][0])<hx+q['clear']/3+4 and abs(v-q['at'][1])<hy+q['clear']/3+4 for q in self.said['sites']):continue
-                h=self.heights[box];found.append((float(np.ptp(h))*.6+float((self.road[box]>.3).mean())*160+11*math.hypot(a,b)**1.5,u,v,float(np.median(h))))
+                if offshore:
+                    found.append((math.hypot(a,b),u,v,town['level']))
+                else:
+                    h=self.heights[box];found.append((float(np.ptp(h))*.6+float((self.road[box]>.3).mean())*160+11*math.hypot(a,b)**1.5,u,v,float(np.median(h))))
         if not found:raise ValueError(('No room beside the town for',stem))
         _,u,v,level=min(found);return (u,v),level
     def world(self,at):

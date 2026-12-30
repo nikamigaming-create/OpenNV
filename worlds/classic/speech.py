@@ -26,7 +26,7 @@ FEELING={'upreact':10,'downreact':-10,'bigupreact':25,'bigdownreact':-25,'toprea
 STEPS={*FEELING,'get_reaction','reacttolevel','leveltoreact','upreactlevel','downreactlevel'}
 # What a result script cannot do. It waits until the talk is over.
 PARTY_ADD=next(P('>H',op) for op,(name,*_) in I.OPS.items() if name=='party_add')
-LATER={'load_map','move_to','attempt_placement','set_visibility','add_timer_event','kill_critter','kill_critter_type','destroy_object','lock','unlock','open','close','attack_setup','critter_dmg','party_add','party_remove','walk_to_tile','reg_walk_to_tile','reg_run_to_tile','reg_walk_to_obj'}
+LATER={'load_map','move_to','attempt_placement','set_visibility','add_timer_event','rm_timer_event','kill_critter','kill_critter_type','destroy_object','lock','unlock','open','close','attack_setup','critter_dmg','party_add','party_remove','walk_to_tile','reg_walk_to_tile','reg_run_to_tile','reg_walk_to_obj'}
 ASIDE={'get_stuff_from_safe','put_stuff_in_safe','sleeping'}
 
 # The old games note how each answer is taken: 49 pleased, 50 even, 51 annoyed. New Vegas has faces and body language for
@@ -72,7 +72,7 @@ class Code:
 # The memory loop does that here.
 TITLES={37:1000,38:750,39:500,40:250,41:-249,42:-499,43:-749,44:-999,45:None}
 
-MOST=36200                                           # ways through one step of a conversation. Two in San Francisco come close to it. The slaver's in NCR has more, and its sums never end.
+MOST = 65536  # Guard runaway paths. The largest observed finite dialogue step has 36,347 endings.
 
 def held(numbers,n):
     """One of the numbers a game or a map begins with. Those it does not name are 0."""
@@ -83,15 +83,32 @@ SUM='$the sum'                                       # stands in a line for a nu
 class Speech:
     def __init__(self,campaign,key,own,items,things):
         self.campaign,self.key,self.own=campaign,key,own;self.items,self.things=items,things
-        self.vars={};self.dials={};self.moods={};self.queue=[];self.hello=bytearray();self.rest=bytearray();self.others=bytearray();self.lost=Counter();self.lines=[];self.count=Counter();self.notes={};self.sources=defaultdict(set)
+        self.vars, self.var_names, self.indexed_bits = {}, {}, set()
+        self.dials={};self.moods={};self.queue=[];self.hello=bytearray();self.rest=bytearray();self.others=bytearray();self.lost=Counter();self.lines=[];self.count=Counter();self.notes={};self.sources=defaultdict(set)
         self.info=own|0x3b0000;self.topic=own|0x3a0000;self.quest=own|0x380000;self.name=key+'Talk01';assert len(self.name)==10;self.factions={};self.own_items=wares.own(campaign,key,own);self.barks={}
         self.later={};self.speakers={};self.files=owned.programs(campaign);self.dice=self.var('Dice',50);self.ten=self.var('Ten',5);self.shifts={}
         self.armed,self.sneaking=self.var('Armed'),self.var('Sneaking')
     # ---- what the old scripts remember
     def var(self,name,start=0):
         ed=self.key+name
-        if ed not in self.vars:self.vars[ed]=(self.own|0x381000+len(self.vars),start)
+        if ed not in self.vars:
+            number = 0x381000 + len(self.vars)
+            if number >= 0x3a0000:
+                raise ValueError('Script variable range overlaps dialogue topics')
+            self.vars[ed] = self.own | number, start
+            self.var_names[self.own | number] = ed
         return self.vars[ed][0]
+
+    def indexed_flags(self, bits):
+        """Reserve the actual .gam index range for a mask written by computed index."""
+        defaults = owned.beginnings(self.campaign)
+        if not defaults or bits <= 0:
+            raise ValueError('Unknown global flag table')
+        if bits not in self.indexed_bits:
+            for index, default in enumerate(defaults):
+                self.var(f'G{index}_{bits}', int(bool(default & bits)))
+            self.indexed_bits.add(bits)
+        return len(defaults)
     def world(self,n):
         """The variable for something the whole old game knows by number."""
         return self.var(f'G{n}',held(owned.beginnings(self.campaign),n))
@@ -348,7 +365,9 @@ class Speech:
             k=t[0]
             if k in ('set_global_var','set_map_var','set_local_var','set_extern'):
                 m=self.memory((k[4:],t[1]));v=self.worth(t[2])
-                if k=='set_global_var' and isinstance(t[2],tuple) and t[2][0]=='|' and isinstance(t[2][2],int):m,v=self.var(f'G{t[1]}_{t[2][2]}'),1
+                if (k == 'set_global_var' and isinstance(t[1], int) and isinstance(t[2], tuple)
+                        and t[2][0] == '|' and isinstance(t[2][2], int)):
+                    m, v = self.var(f'G{t[1]}_{t[2][2]}'), 1
                 if m is None or v is None:later.append(t)           # a sum that only a script can work out
                 else:now.put(m,v)
             elif k=='call' and t[1].lower() in STEPS:self.feel(t[1],now)
@@ -373,7 +392,7 @@ class Speech:
             elif k=='poison':pass
             elif k=='attack' and ('dude',) in t[1:3]:left.append('fight')
             elif is_somebody(t) or k in LATER and not any(isinstance(x,tuple) and x[0] in ('carried_obj','create_object') and not is_somebody(x) for x in t[1:]):later.append(t)
-            elif k not in ('gsay_start','gsay_end','start_gdialog','end_dialogue','create_object','script_overrides','call','dialogue_system_enter','critter_add_trait','anim','rm_timer_event','fade_in','fade_out','display_msg','play_sfx','debug_msg','dialogue_reaction','reg_anim_func','inven_unwield','gsay_reply','gsay_message','gsay_option','giq_option','float_msg','add_to_inven','move_inven_to','attempt_placement'):left.append(k)
+            elif k not in ('gsay_start','gsay_end','start_gdialog','end_dialogue','create_object','script_overrides','call','dialogue_system_enter','critter_add_trait','anim','fade_in','fade_out','display_msg','play_sfx','debug_msg','dialogue_reaction','reg_anim_func','inven_unwield','gsay_reply','gsay_message','gsay_option','giq_option','float_msg','add_to_inven','move_inven_to','attempt_placement'):left.append(k)
         for k in self.kept:
             v=path.globals.get(k)
             if v!=self.kept[k] and self.worth(v) is not None and not (isinstance(v,tuple) and v[0] in ('self','create_object')):now.put(self.memory(('script_var',k)),self.worth(v))
@@ -432,24 +451,38 @@ class Speech:
         found=[p for p in found if self.when(p.when) is not None];rows={}
         if self.campaign=='fallout-2':
             for p in found:p.then=[t for t in p.then if not (t[0]=='set_global_var' and t[1] in TITLES)]
-            even_out(found,self.worth)
+            even_out(found, self.worth, self.kept)
+        messages = {}
         for p in found:
-            spoken=[[([],'',None)]];options=[];mood=self.moods.get(topic,50);rage=any(t[0]=='attack' and ('dude',) in t[1:3] for t in p.then)
+            spoken=[];options=[];mood=self.moods.get(topic,50);rage=any(t[0]=='attack' and ('dude',) in t[1:3] for t in p.then)
             for t in p.then:
-                if t[0] in ('gsay_reply','gsay_message'):spoken.append(self.words(t[2] if isinstance(t[2],tuple) else ('msg',t[1],t[2])))
+                if t[0] in ('gsay_reply','gsay_message'):spoken.append(t[2] if isinstance(t[2],tuple) else ('msg',t[1],t[2]))
                 if t[0]=='gsay_message' and len(t)>3 and t[3] in (49,51):mood=t[3]
-                if t[0]=='float_msg' and t[1]==('self',):spoken.append(self.words(t[2]))
+                if t[0]=='float_msg' and t[1]==('self',):spoken.append(t[2])
                 elif t[0]=='giq_option':options+=self.choice(t[3],t[2],t[4],t[1],t[5])
                 elif t[0]=='gsay_option':options+=self.choice(t[2],t[1],t[3],0,t[4])
-            if topic=='GREETING' and not options and not any(w[1] for s in spoken for w in s):continue
+            for expression in spoken:
+                if expression not in messages:
+                    messages[expression] = self.words(expression)
+            if topic=='GREETING' and not options and not any(w[1] for e in spoken for w in messages[e]):continue
             now,after=self.follow(p.then,p)
-            for extra,parts in several(spoken):
-                same=(tuple(extra),tuple(parts),tuple(options),*now.key(),*after.key(),mood,rage);rows.setdefault(same,(extra,parts,options,now,after,mood,rage,[]))[-1].append(dict(p.when))
-        out=b''
-        for extra,parts,options,now,after,mood,rage,ways in rows.values():
-            for conditions in dict.fromkeys(tuple(self.when(w)) for w in joined(ways)):
-                out+=self.response(topic,list(first)+list(conditions)+extra,parts,options+(self.asks(options) if parts else []),now,after,not options,mood,rage)
-        return out
+            # Reduce equivalent paths before expanding the possible lines.
+            # Choices, script bytes and references, mood and aggression all
+            # participate in identity. Keep the original branch order.
+            same = (tuple(spoken), tuple(options), *now.key(), *after.key(), mood, rage)
+            # Paths already failed or passed the constant predicates in
+            # when(). A folded sum may have changed their source spelling
+            # even though neither predicate produces a native condition.
+            # Merge on the questions the game still has to ask.
+            live = {e: answer for e, answer in p.when if self.settled(e) is None}
+            rows.setdefault(same, (spoken, options, now, after, mood, rage, []))[-1].append(live)
+        out=bytearray()
+        for spoken, options, now, after, mood, rage, ways in rows.values():
+            tests = dict.fromkeys(tuple(self.when(w)) for w in joined(ways))
+            for extra, parts in several(spoken, messages):
+                for conditions in tests:
+                    out+=self.response(topic,list(first)+list(conditions)+extra,parts,options+(self.asks(options) if parts else []),now,after,not options,mood,rage)
+        return bytes(out)
     def bark(self,script,file,n):
         """One line somebody says without being spoken to. Answers the topic's name."""
         k=(script,file,n)
@@ -481,6 +514,26 @@ class Speech:
         """What the script's own variables hold once it has run for the first time."""
         try:return I.set_up(self.program,proc,known,inline=self.inline,given=self.kept,settled=self.settled)
         except (I.TooMany,ValueError,IndexError):return {}
+    def intelligence(self, threshold):
+        """Positive thresholds are minimum intelligence, negative ones are maxima."""
+        if isinstance(threshold, (int, float)):
+            if not threshold:
+                return []
+            return [self.test(VALUE, 9, '>=' if threshold > 0 else '<=', float(abs(threshold)), 1)]
+        measured = self.measure(threshold)
+        if isinstance(measured, (int, float)):
+            return self.intelligence(measured)
+        if not measured or measured[0] != GLOBAL or measured[3]:
+            raise ValueError(f'Unresolved intelligence requirement in {self.script}: {I.show(threshold)}')
+        # The script can change this bound between visits. Read it when
+        # the topic is tested. Each pair forms a native OR group.
+        bound = measured[1]
+        negative = self.var('NegativeIntelligence', -5)
+        return [self.test(GLOBAL, bound, '<=', 0., 0, either=True),
+                self.test(VALUE, 9, '>=', bound, 1, shared=True),
+                self.test(GLOBAL, bound, '>=', 0., 0, either=True),
+                self.test(GLOBAL, negative, '>=', bound, 0, shared=True)]
+
     def talk(self,script,where,recorded=()):
         """Everything one script has to say."""
         begin=I.way_in(self.program,'talk_p_proc') if I.program(self.campaign,script) and self.enter(script,where) else None
@@ -493,7 +546,7 @@ class Speech:
         before=len(self.lines);self.queue=[];self.hello+=self.ways('GREETING',begin[0],stop=('end_dialogue',),known=begin[1])
         while self.queue:
             k=self.queue.pop(0);_,said,target,iq=k;i,name,_=self.dials[k]
-            smart=[] if iq==0 else [self.test(VALUE,9,'>=' if iq>0 else '<=',float(abs(iq)),1)]
+            smart = self.intelligence(iq)
             if target=='*ask':body=self.about(name)
             elif target=='*bye':body=self.response(name,[],[],[],Code(),Code(),True)
             elif target[0]=='*':
@@ -515,22 +568,55 @@ class Speech:
 
 def joined(ways):
     """The same outcome's ways with every question left out that does not matter: asked, and answered both ways."""
-    order={e:n for n,e in enumerate(dict.fromkeys(e for w in ways for e in w))};known=lambda w:sorted(w,key=lambda row:order[row[0]])
-    ways=dict.fromkeys(frozenset(w.items()) for w in ways);todo=list(ways)
+    order, positions = {}, {}
+    for n, way in enumerate(ways):
+        for expression in way:
+            order.setdefault(expression, len(order))
+        positions.setdefault(frozenset(way.items()), n)
+
+    def known(way):
+        return sorted(way, key=lambda row: order[row[0]])
+
+    todo = list(positions)
     while todo:
-        w=todo.pop()
-        if w not in ways:continue
-        for e,yes in known(w):
-            rest=w-{(e,yes)};other=rest|{(e,not yes)}
-            if other in ways:
-                # It takes the place of the earlier one, because the game takes the first response that fits.
-                ways=dict.fromkeys(rest if x in (w,other) else x for x in ways);todo.append(rest);break
-    return [known(w) for w in ways]
-def several(spoken):
-    """Lines with a random choice in them, as one row for each outcome."""
-    rows=[([],[])]
-    for s in spoken:rows=[(c+list(e),w+([(t,k)] if t else [])) for c,w in rows for e,t,k in s]
-    return rows
+        w = todo.pop()
+        if w not in positions:
+            continue
+        for e, yes in known(w):
+            rest = w - {(e, yes)}
+            other = rest | {(e, not yes)}
+            if other in positions:
+                # The first matching response wins. The merged row inherits
+                # the earliest position, including an existing shorter row.
+                first = min(positions.pop(w), positions.pop(other))
+                positions[rest] = min(first, positions.get(rest, first))
+                todo.append(rest)
+                break
+    return [known(w) for w in sorted(positions, key=positions.get)]
+def several(spoken, messages):
+    """Combine lines in source order, retaining one value per shared counter.
+
+    If the next line uses the same counter plus one, only consecutive
+    message IDs can occur. Separate random draws remain independent.
+    """
+    rows = [([], [], {})]
+    for expression in spoken:
+        variable, base = (I.apart(expression[2]) if isinstance(expression, tuple) and expression[0] == 'msg'
+                          else (None, 0))
+        linked = variable and variable[0] in ('global_var', 'map_var', 'local_var', 'script_var')
+        expanded = []
+        for tests, parts, selected in rows:
+            for extra, text, key in messages[expression]:
+                chosen = selected
+                if linked and key is not None:
+                    value = key[1] - base
+                    if selected.get(variable, value) != value:
+                        continue
+                    chosen = {**selected, variable: value}
+                expanded.append((tests + list(extra), parts + ([(text, key)] if text else []), chosen))
+        rows = expanded
+    for tests, parts, _ in rows:
+        yield tests, parts
 ROUND_ABOUT={**dict.fromkeys(('minutes','hours','days'),'a few'),**dict.fromkeys(('caps','bucks','dollars','gold'),'the agreed'),'percent':'so many'}
 
 def in_words(text):

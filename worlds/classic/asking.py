@@ -18,7 +18,7 @@ class Asking:
 
     def name(self, form):
         """What scripts call a variable, given its number."""
-        return next((name for name, (number, _) in self.s.vars.items() if number == form), None)
+        return self.s.var_names.get(form)
 
     def item(self, form):
         """What scripts call something one can carry, given its number."""

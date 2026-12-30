@@ -2,10 +2,11 @@
 for a slaver. Every one of them is a question of its own, so the same words come up on hundreds of ways that differ in one
 number only. Here those numbers become one sum that asks the questions itself."""
 from fractions import Fraction
+from functools import lru_cache
 import numpy as np
 from .intcode import holds
 
-SETS=('set_local_var','set_map_var','set_global_var')
+SETS=('set_local_var','set_map_var','set_global_var','set_script_var')
 
 def split(value):
     """A sum as its parts that are not plain numbers, and the plain numbers added up."""
@@ -42,9 +43,78 @@ def solve(rows,wanted):
     for column,row in zip(pivots,table):out[column]=row[-1]
     return out
 
-def even_out(paths,worth):
+@lru_cache(maxsize=256)
+def partitions(answers, wanted):
+    """Exact affine sums, splitting once on a question if a step is conditional.
+
+    A question skipped by the source is unknown on that path. It may only
+    contribute within a branch where every selected path knows its answer.
+    Return no rewrite unless every row is explained, with integer weights.
+    """
+    def explain(indices):
+        columns = [j for j, column in enumerate(answers)
+                   if {column[i] for i in indices} == {True, False}]
+        unique = {}
+        for i in indices:
+            key = tuple(answers[j][i] for j in columns)
+            if unique.setdefault(key, wanted[i]) != wanted[i]:
+                return None
+        if len(unique) == 1:
+            return indices, wanted[indices[0]], ()
+        by = fit(list(unique), list(unique.values()))
+        if by is None:
+            return None
+        weights = tuple((j, add) for j, add in zip(columns, by[1:]) if add)
+        if any(by[0] + sum(answers[j][i] * add for j, add in weights) != wanted[i] for i in indices):
+            return None
+        return indices, by[0], weights
+
+    whole = explain(tuple(range(len(wanted))))
+    if whole is not None:
+        return (whole,)
+    if len(wanted) < 4:
+        return ()
+    for column in answers:
+        groups = {}
+        for i, answer in enumerate(column):
+            groups.setdefault(answer, []).append(i)
+        results = []
+        for group in groups.values():
+            result = explain(tuple(group))
+            if result is None:
+                break
+            results.append(result)
+        else:
+            if len(results) < len(wanted):
+                return tuple(results)
+    return ()
+
+
+def even_out(paths, worth, kept=()):
     """Give ways that differ only in the numbers of their sums the same sums, where the questions asked on them explain the
     numbers. ``worth`` tells whether a script can work out a value."""
+    # The result script writes its shared script slots after its ordinary
+    # assignments. Include those sums in the same proof. Otherwise a copy
+    # of the old numeric expression still gives each response its own key.
+    suffixes = []
+    for path in paths:
+        start = len(path.then)
+        for slot in kept:
+            value = path.globals.get(slot)
+            if isinstance(value, tuple) and value[0] in ('+', '-'):
+                path.then.append(('set_script_var', slot, value))
+        suffixes.append(start)
+    try:
+        _fold(paths, worth)
+        for path, start in zip(paths, suffixes):
+            for _, slot, value in path.then[start:]:
+                path.globals[slot] = value
+    finally:
+        for path, start in zip(paths, suffixes):
+            del path.then[start:]
+
+
+def _fold(paths, worth):
     families={}
     for path in paths:
         key,numbers=[],[]
@@ -57,22 +127,32 @@ def even_out(paths,worth):
     for family in families.values():
         if len(family)<2 or len({tuple(number for _,number in numbers) for _,numbers in family})<2:continue
         asked=dict.fromkeys(e for path,_ in family for e,_ in path.when)
-        # Only what is known on every one of the ways can explain them all.
-        known={e:row for e in asked if None not in (row:=[holds(path,e) for path,_ in family]) and len(set(row))>1 and worth(truth(e)) is not None}
+        known = {}
+        for e in asked:
+            row = tuple(holds(path, e) for path, _ in family)
+            if len(set(row)) > 1 and worth(truth(e)) is not None:
+                known[e] = row
+        keys = tuple(known)
         for place in range(len(family[0][1])):
-            wanted=[numbers[place][1] for _,numbers in family]
+            wanted = tuple(numbers[place][1] for _, numbers in family)
             if len(set(wanted))<2:continue
-            rows=list(dict.fromkeys(zip(zip(*known.values()),wanted))) if known else []
-            by=fit(*zip(*rows)) if rows else None
-            if by is None:continue
-            questions=[(e,add) for e,add in zip(known,by[1:]) if add]
-            for path,numbers in family:
-                n=numbers[place][0];step=path.then[n]
-                if changed_before(path.then[:n],questions):continue
-                parts,_=split(step[2]);total=parts[0]
-                for part in parts[1:]:total=('+',total,part)
-                for e,add in questions:total=('+',total,('*',add,truth(e)))
-                path.then[n]=(step[0],step[1],('+',total,by[0]),*step[3:])
+            for group, base, weights in partitions(tuple(known.values()), wanted):
+                if not weights:
+                    continue
+                questions = [(keys[j], add) for j, add in weights]
+                for i in group:
+                    path, numbers = family[i]
+                    n = numbers[place][0]
+                    step = path.then[n]
+                    if changed_before(path.then[:n], questions):
+                        continue
+                    parts, _ = split(step[2])
+                    total = parts[0]
+                    for part in parts[1:]:
+                        total = ('+', total, part)
+                    for e, add in questions:
+                        total = ('+', total, ('*', add, truth(e)))
+                    path.then[n] = (step[0], step[1], ('+', total, base), *step[3:])
 
 def truth(e):
     """A question as the number 1 or 0."""
