@@ -69,6 +69,9 @@ class PrivateStory(private_keys.Controls, story.Story):
         say('OK' if true else 'FAILED', words)
         if not true:
             self.faults.append(words)
+            if self.ask('player.GetDead') != '0':
+                self.shot('death')
+                raise RuntimeError(f'Player died during {words}')
         return true
 
     def help(self, words):
@@ -76,10 +79,40 @@ class PrivateStory(private_keys.Controls, story.Story):
         self.helped.append(words)
 
     def shot(self, name):
-        say(name, 'cell', self.state()['cell'], 'health', self.ask('player.GetAV Health'))
+        say(name, 'cell', self.state()['cell'], 'health', self.ask('player.GetAV Health'),
+            'floor', self.value('Floor'), 'pending', self.value('Pending'), 'timer clock', self.value('Seconds'))
         if os.environ.get('FC_DIAGNOSTICS') == 'current-classic' and self.shots < 10:
             self.shots += 1
             desk.diagnostic_frame(f'classic-{self.shots}-{name}')
+
+    def awake(self):
+        """Take earned levels before crossing a cell boundary. Preserve and report unknown menus."""
+        end = time.monotonic() + 30
+        completed = set()
+        while time.monotonic() < end:
+            if self.ask('player.GetDead') != '0':
+                self.shot('death')
+                raise RuntimeError('Player died before the next action')
+            if self.state()['any_menu'] == '0':
+                return
+            menu = self.ask('GetActiveMenuMode')
+            say('blocked by menu', menu)
+            if menu == '1027':
+                self.level_up(say)
+                level = int(self.number('player.GetLevel'))
+                if level in completed:
+                    raise RuntimeError(f'Level {level} reopened after spending its skill points')
+                completed.add(level)
+                # One award can span several levels. Each verified level
+                # starts its own wait for the next screen to settle.
+                end = time.monotonic() + 30
+                time.sleep(.8)
+            elif menu == '1001':
+                self.close_messages(quiet=1)
+            else:
+                time.sleep(.5)
+        self.shot('blocking-menu')
+        raise RuntimeError(f'Unexpected menu {self.ask("GetActiveMenuMode")} in {self.state()}')
 
     def begin(self):
         say(CAMPAIGN, SCENARIO, 'private start, tgm off, collision on, keys', self.keys)
@@ -92,6 +125,16 @@ class PrivateStory(private_keys.Controls, story.Story):
             if self.run(f'RunBatchScript "Data/NVSE/plugins/scripts/{script}"') != '1':
                 raise RuntimeError('Starter failed ' + script)
         if SCENARIO != 'scripts':
+            # COC skips all starting equipment. Use the actual armour item
+            # and normal damage calculation, including its condition.
+            worn = self.answer('''let rSuit := GetFormFromMod "FalloutNV.esm" "020420"
+player.AddItem rSuit 1 1
+player.EquipItem rSuit 0 1
+SetFunctionValue (player.GetItemCount rSuit)''', 'ref rSuit')
+            if worn != '1' or not self.until(lambda: self.ask(
+                    'player.GetEquipped (GetFormFromMod "FalloutNV.esm" "020420")') == '1', 3):
+                raise RuntimeError('No verified starting armour')
+            self.help('the player equipped one suit of combat armour for the quest test')
             before = self.state()
             self.press(FORWARD, .9)
             after = self.state()

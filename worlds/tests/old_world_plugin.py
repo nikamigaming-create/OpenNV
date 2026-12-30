@@ -54,6 +54,7 @@ class Plugin:
         self.names, self.start, self.titles = {}, {}, {}
         self.sides, self.carried, self.topics = {}, defaultdict(set), {}
         self.placed, self.doors, self.cells = [], {}, {}
+        self.positions = {}
         self.goals, self.operators = {}, []
         self._read(self.file.read_bytes())
         self.numbers = {name: form for form, name in self.names.items()}
@@ -90,6 +91,8 @@ class Plugin:
     def _placed(self, form, flags, row, said, where):
         cell = R.ui(where[-1][1])
         self.placed.append((form, R.ui(said[b'NAME']), cell, flags))
+        if b'DATA' in said:
+            self.positions[form] = struct.unpack_from('<3f', said[b'DATA'])
         if b'XTEL' in said:
             self.doors[form] = cell, R.ui(said[b'XTEL'][:4])
 

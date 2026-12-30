@@ -1,5 +1,10 @@
 # Local handoff
 
+## 30 December 2026 UTC - the chip at Vault 13
+
+- In the private flat New Vegas trial, the driver bought water. The Pip-Boy displayed Find the Water Chip. A bound Use key took the electronics, the pump ran, and the vault computer released the chip. The inventory contained it. Conversation with the Overseer changed G101 from 1 to 2. The Pip-Boy then reported the quest complete.
+- Mortality and collision stayed on. This was a dialogue and quest check with 31 assisted steps. They include the combat armor, skills, caps, approaches, doors and a lift activation. Several real level screens were completed through their menus. No direct quest stage writes. The next test needs fewer assists, particularly walking between cells.
+
 ## 30 December 2026 UTC - classic archive builds
 
 - The archive writer keeps a source path, size and digest and streams the content once per distinct file. It replaces the finished archive only after writing the directory. The four-file synthetic archive matched the original bytes. Missing and duplicate inputs preserved the prior output.

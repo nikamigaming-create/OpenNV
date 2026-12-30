@@ -1,6 +1,7 @@
 """One scan code in this worker's own disposable FCTestPicture keyboard adapter."""
 from contextlib import contextmanager
 from pathlib import Path
+import re
 import time
 
 import wire
@@ -108,3 +109,82 @@ class Controls:
         finally:
             self.hold(0)
         time.sleep(.35)
+
+    def level_up(self, say, pictures=False):
+        """Allocate earned points on the real level-up page of this disposable save."""
+        root = 'LevelUpMenu/NOGLOW_BRANCH/LUM_MainRect'
+
+        def caption(child):
+            return self.ask(f'GetUIString "{root}/{child}/string"').strip()
+
+        def click(child):
+            if self.run(f'ClickMenuButton "{root}/{child}"') != '1':
+                raise RuntimeError(f'No response from {child}')
+
+        def counter():
+            message = caption('LUM_SelectionInfoRect/LUM_PointCounter')
+            value = re.search(r'\d+', message)
+            if not value:
+                raise RuntimeError(f'No remaining skill count on level-up page {message!r}')
+            return int(value[0])
+
+        time.sleep(.5)
+        remaining = counter()
+        say('level up', remaining, 'points')
+        if not 1 <= remaining <= 45:
+            raise RuntimeError(f'Unexpected point count {remaining}')
+        skills = ('Speech', 'Guns', 'Medicine')
+        def invested():
+            return sum(self.number('player.GetBaseActorValue ' + key) for key in skills)
+
+        expected = invested() + remaining
+        for row in range(13):
+            skill = f'LUM_SkillList/*:{row}'
+            if caption(skill + '/ListItemText').lower() not in ('guns', 'medicine', 'speech'):
+                continue
+            say('spend', caption(skill + '/ListItemText'))
+            while remaining:
+                click(skill + '/LUM_Template_RightArrow')
+                time.sleep(.16)
+                count = counter()
+                if count == remaining:
+                    # At zero the label is hidden but retains the previous
+                    # text. Check the actual skill total after the screen closes.
+                    break
+                if count != remaining - 1:
+                    raise RuntimeError(f'Unexpected skill total {count}')
+                remaining = count
+            if not remaining:
+                break
+        if pictures:
+            self.shot('spent')
+        done = 'LUM_ButtonRect/LUM_ContinueButton'
+        click(done)
+        time.sleep(.7)
+        if self.ask('MenuMode 1027') == '1':
+            if pictures:
+                self.shot('perk')
+            say('after Continue', caption('LUM_SelectionInfoRect/LUM_PointCounter'))
+            choices = []
+            for row in range(160):
+                perk = f'LUM_PerkList/*:{row}'
+                title = caption(perk + '/ListItemText')
+                if title.lower() not in ('swift learner', 'lady killer', 'confirmed bachelor', 'black widow',
+                                         'cherchez la femme'):
+                    continue
+                if title.lower() == 'swift learner' and self.number('player.GetAV Intelligence') < 4:
+                    continue
+                choices.append(title)
+                click(perk)
+                click(done)
+                time.sleep(.6)
+                if self.ask('MenuMode 1027') == '0':
+                    say('perk', title)
+                    break
+            else:
+                raise RuntimeError(f'No selectable perk from {choices}')
+        if self.ask('MenuMode 1027') != '0':
+            raise RuntimeError('Level-up screen did not close')
+        if not self.until(lambda: invested() == expected, 3):
+            raise RuntimeError(f'Expected skill total {expected}, found {invested()}')
+        say('returned after level', self.ask('player.GetLevel'))
