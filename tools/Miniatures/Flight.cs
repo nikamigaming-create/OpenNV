@@ -12,27 +12,56 @@ public partial class Atlas
 
     private void PaintGround(Landscape world, MorrowindArt art, (float X, float Y) point)
     {
-        var surfaces = new Dictionary<int, SurfaceTool>();
+        var surfaces = new Dictionary<(int, int, int, int), SurfaceTool>();
+        var shader = new Shader { Code = """
+            shader_type spatial;
+            uniform sampler2D sw : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+            uniform sampler2D se : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+            uniform sampler2D nw : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+            uniform sampler2D ne : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+            void fragment() {
+                vec2 w = smoothstep(vec2(0.12),vec2(0.88),UV2);
+                ALBEDO = mix(mix(texture(sw,UV).rgb,texture(se,UV).rgb,w.x),
+                             mix(texture(nw,UV).rgb,texture(ne,UV).rgb,w.x), w.y);
+                ROUGHNESS = 1.0;
+            }
+            """ };
+        Texture2D Resolve(int id) => art.Texture(id == 0 ? "_land_default.dds" : world.Ground[id]) ?? throw new InvalidDataException($"Missing terrain texture {id}");
         foreach (var ((x, y), ids) in world.Paint)
         {
-            int stride = Math.Abs(x + .5f - point.X) <= 3 && Math.Abs(y + .5f - point.Y) <= 3 ? 1 : 4;
+            int stride = stops.Any(stop => Math.Abs(x + .5f - stop.Value.X) <= 3 && Math.Abs(y + .5f - stop.Value.Y) <= 3) ? 1 : 4;
             var heights = world.Tiles[(x, y)];
             painted.Add((x, y));
             for (int j = 0; j < 64; j += stride)
                 for (int i = 0; i < 64; i += stride)
                 {
                     // VTEX groups 16x16 samples into sixteen 4x4 blocks.
-                    int id = ids[(j / 16 * 4 + i / 16) * 16 + j / 4 % 4 * 4 + i / 4 % 4];
+                    int Sample(int a, int b)
+                    {
+                        if (!world.Paint.TryGetValue((x + (a >> 4), y + (b >> 4)), out var tile)) return 0;
+                        a &= 15;
+                        b &= 15;
+                        return tile[(b / 4 * 4 + a / 4) * 16 + b % 4 * 4 + a % 4];
+                    }
+                    int left = (i - 2) >> 2, bottom = (j - 2) >> 2;
+                    int first = Sample(i / 4, j / 4);
+                    var id = stride == 1 ? (Sample(left, bottom), Sample(left + 1, bottom), Sample(left, bottom + 1), Sample(left + 1, bottom + 1))
+                        : (first, first, first, first);
                     if (!surfaces.TryGetValue(id, out var surface))
                     {
                         surfaces[id] = surface = new SurfaceTool();
                         surface.Begin(Mesh.PrimitiveType.Triangles);
-                        var path = id == 0 ? "_land_default.dds" : world.Ground[id];
-                        surface.SetMaterial(new StandardMaterial3D { AlbedoTexture = art.Texture(path), AlbedoColor = new Color("e6e2de"), Roughness = 1 });
+                        var material = new ShaderMaterial { Shader = shader };
+                        material.SetShaderParameter("sw", Resolve(id.Item1));
+                        material.SetShaderParameter("se", Resolve(id.Item2));
+                        material.SetShaderParameter("nw", Resolve(id.Item3));
+                        material.SetShaderParameter("ne", Resolve(id.Item4));
+                        surface.SetMaterial(material);
                     }
                     void Vertex(int u, int v)
                     {
                         surface.SetUV(new Vector2(u, -v) / 4);
+                        surface.SetUV2(new Vector2(u - 2 - left * 4, v - 2 - bottom * 4) / 4);
                         surface.AddVertex(new(x + u / 64f, heights[v * 65 + u], -y - v / 64f));
                     }
                     Vertex(i, j);
@@ -128,17 +157,27 @@ public partial class Atlas
             {
                 Position = center + Vector3.Up * (world.Water ?? 0),
                 Mesh = new PlaneMesh { Size = new(right - left, north - south) },
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("356375"), Roughness = .45f }
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("284e61"), Roughness = .6f }
             });
         AddChild(new WorldEnvironment
         {
             Environment = new Godot.Environment
             {
-                BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color("18262b"),
+                BackgroundMode = Godot.Environment.BGMode.Sky,
+                Sky = new Sky
+                {
+                    SkyMaterial = new ProceduralSkyMaterial
+                    {
+                        SkyTopColor = new Color("527698"),
+                        SkyHorizonColor = new Color("ded3ba"),
+                        GroundHorizonColor = new Color("ded3ba"),
+                        GroundBottomColor = new Color("b7a993"),
+                        SunAngleMax = 0
+                    }
+                },
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
                 AmbientLightColor = new Color("e0edff"),
-                AmbientLightEnergy = .46f
+                AmbientLightEnergy = .58f
             }
         });
         AddChild(new DirectionalLight3D
@@ -147,7 +186,7 @@ public partial class Atlas
             LightColor = new Color("ffedcc"),
             LightEnergy = .89f,
             ShadowEnabled = true,
-            DirectionalShadowMaxDistance = 12,
+            DirectionalShadowMaxDistance = 12 * mapScale,
             ShadowBias = .12f,
             ShadowNormalBias = 1.3f
         });
@@ -172,15 +211,18 @@ public partial class Atlas
         float distance = Mathf.Exp(Mathf.Lerp(Mathf.Log(extent * 4.4f), Mathf.Log(4.7f), u)) * zoom;
         var aim = center.Lerp(focus, 1 - (1 - u) * (1 - u) * (1 - u));
         var direction = new Vector3(Mathf.Sin(angle), 0, Mathf.Cos(angle)) * Mathf.Cos(pitch) + Vector3.Up * Mathf.Sin(pitch);
-        camera.Near = distance * .1f;
-        camera.Far = distance + extent * 2 + 10;
-        camera.LookAtFromPosition(aim + distance * direction, aim);
+        camera.Near = distance * .1f * mapScale;
+        camera.Far = (distance + Mathf.Lerp(extent * 2, 20, u) + 10) * mapScale;
+        camera.LookAtFromPosition((aim + distance * direction) * mapScale, aim * mapScale);
         caption.Modulate = new Color(1, 1, 1, Mathf.SmoothStep(6, 9, seconds));
     }
 
     public override void _Process(double delta)
     {
-        if (!ready || menu.Visible) return;
+        if (!ready || menu.Visible || testing) return;
+        if (observing) { Observe((float)delta); return; }
+        UpdateStatus(delta);
+        if (subject != null || watchingIsland >= 0) { Follow(); return; }
         if (roaming) { Fly(delta); return; }
         if (!paused) seconds += (float)Math.Min(delta, .1);
         Frame();
@@ -191,6 +233,13 @@ public partial class Atlas
         if (!ready || menu.Visible) return;
         if (e is InputEventKey { Pressed: true, Echo: false } key)
         {
+
+            if (key.Keycode == Key.T && clock != null) { clock.AdvanceFastTravel(1); return; }
+            if (key.Keycode == Key.O) { BeginObservation([]); return; }
+            if (observing) { observing = false; camera.Attributes = null; caption.Visible = true; EndFollow(); }
+            if (key.Keycode == Key.N) { CycleResident(); return; }
+            if ((subject != null || watchingIsland >= 0) && key.Keycode == Key.Escape) { EndFollow(); return; }
+            if (key.Keycode is Key.F or Key.R or Key.End) EndFollow();
             if (key.Keycode == Key.F) SetRoaming(!roaming);
             if (key.Keycode is Key.End or Key.R) SetRoaming(false);
             if (key.Keycode == Key.Escape && roaming) { SetRoaming(false); return; }

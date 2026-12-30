@@ -3,6 +3,8 @@ param(
     [string]$Steam = 'D:\SteamLibrary\steamapps\common',
     [ValidateRange(0,6)][int]$Game = 0,
     [string]$Place,
+    [string[]]$Stops = @(),
+    [switch]$Observe,
     [switch]$Check
 )
 $ErrorActionPreference = 'Stop'
@@ -24,5 +26,5 @@ if (!$Game) {
 }
 $pick = $games[$Game-1]
 if (!$Place) { $Place = $pick.Start }
-Write-Host 'M  Destinations    F  Free flight    WASD  Move    Q/E  Height    End  Town    R  Replay'
-& "$PSScriptRoot\Fly.ps1" -Master (Join-Path $Steam $pick.Path) -Place $Place -Check:$Check
+Write-Host 'O  Observe    N  Resident    T  Hour    M  Destinations    F  Free flight    WASD  Move    Q/E  Height    End  Town    R  Replay'
+& "$PSScriptRoot\Fly.ps1" -Master (Join-Path $Steam $pick.Path) -Place $Place -Stops $Stops -Observe:$Observe -Check:$Check

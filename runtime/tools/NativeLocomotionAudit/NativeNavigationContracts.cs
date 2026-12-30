@@ -7,6 +7,19 @@ using OpenNV.Runtime.World.Cells;
 
 internal static partial class NativeNavigationContracts
 {
+    private static void CheckFootPhase()
+    {
+        var source = PackageFootPhase.Read([new(.25f, "m:L"), new(.75f, "Enum: Right\nm:R")], 0, 1, 1)
+            ?? throw new InvalidOperationException("No paired foot clock.");
+        var target = new PackageFootPhase(1.5, .25, 2);
+        if (source.Map(.25, target) != 1.5 || source.Map(.75, target) != .25 ||
+            source.Map(2.5, target) != 1.875 || source.Map(1, target) != .875)
+            throw new InvalidOperationException("Foot contact or wrap interval changed.");
+        try { PackageFootPhase.Read([new(.5f, "m:R")], 0, 1, 1); }
+        catch (NotSupportedException) { return; }
+        throw new InvalidOperationException("Unpaired foot clock admitted.");
+    }
+
     private static void CheckElevatedPackageMarker()
     {
         var marker = new Vector3(0, 3, 0);
@@ -63,6 +76,7 @@ internal static partial class NativeNavigationContracts
         CheckVerticalTriangleIndex();
         CheckSourceCharacterEnvelopes();
         CheckWanderSelection();
+        CheckFootPhase();
         CheckElevatedPackageMarker();
         CheckProjectionBounds();
         CheckRefinementIntent();

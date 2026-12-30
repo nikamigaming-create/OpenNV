@@ -66,19 +66,23 @@ internal sealed class MorrowindArt : IDisposable
         return textures[key] = null;
     }
 
-    private sealed class Block
+    internal sealed class Block
     {
         public Transform3D Local = Transform3D.Identity;
         public int[] Children = [], Properties = [];
         public int Data = -1, Source = -1;
-        public string File = "";
+        public string File = "", Name = "", Kind = "";
+        public int Controller = -1, Skin = -1, Extra = -1;
+        public List<(Transform3D Bind, (ushort Vertex, float Weight)[] Weights)>? Bones;
+        public List<(float Time, string Key)>? Events;
+        public IslandTrack? Track;
         public bool Hidden, Alpha;
         public Vector3[] Points = [], Normals = [];
         public Vector2[] UV = [];
         public int[] Indices = [];
     }
 
-    public ArrayMesh Load(string model)
+    internal (Block[] Blocks, int[] Roots) Parse(string model)
     {
         using var r = new BinaryReader(new MemoryStream(Read(@"meshes\" + model)));
         int Int() => r.ReadInt32();
@@ -108,7 +112,7 @@ internal sealed class MorrowindArt : IDisposable
         for (int i = 0; i < count; i++)
         {
             string type = Str();
-            var b = blocks[i] = new();
+            var b = blocks[i] = new() { Kind = type };
             if (type == "NiTriShapeData")
             {
                 int n = r.ReadUInt16();
@@ -130,19 +134,25 @@ internal sealed class MorrowindArt : IDisposable
                 for (int j = 0; j < groups; j++) Skip(2 * r.ReadUInt16());
                 continue;
             }
-            if (type == "NiStringExtraData") { Skip(8); Str(); continue; }
+            if (type == "NiStringExtraData") { b.Extra = Int(); Skip(4); b.Name = Str(); continue; }
             if (type == "NiVertWeightsExtraData") { Skip(8); Skip(4 * r.ReadUInt16()); continue; }
             // The atlas shows the stored bind pose, without advancing animation.
-            if (type == "NiSkinInstance") { Skip(8); Links(); continue; }
+            if (type == "NiSkinInstance") { b.Data = Int(); Skip(4); b.Children = Links(); continue; }
             if (type == "NiSkinData")
             {
                 Skip(52);
                 int bones = Int();
+                b.Bones = [];
                 Skip(4);
                 for (int bone = 0; bone < bones; bone++)
                 {
-                    Skip(68);
-                    Skip(6 * r.ReadUInt16());
+                    var rotation = new Basis(Vec(), Vec(), Vec()).Transposed();
+                    var translation = Vec();
+                    var bind = new Transform3D(rotation.Scaled(Vector3.One * r.ReadSingle()), translation);
+                    Skip(16);
+                    var weights = new (ushort, float)[r.ReadUInt16()];
+                    for (int w = 0; w < weights.Length; w++) weights[w] = (r.ReadUInt16(), r.ReadSingle());
+                    b.Bones.Add((bind, weights));
                 }
                 continue;
             }
@@ -150,40 +160,32 @@ internal sealed class MorrowindArt : IDisposable
             {
                 Skip(8);
                 int keys = Int();
-                for (int k = 0; k < keys; k++) { Skip(4); Str(); }
+                b.Events = [];
+                for (int k = 0; k < keys; k++) b.Events.Add((r.ReadSingle(), Str()));
                 continue;
             }
-            if (type == "NiKeyframeController") { Skip(30); continue; }
+            if (type == "NiKeyframeController") { Skip(26); b.Data = Int(); continue; }
             if (type == "NiKeyframeData")
             {
-                void Keys(int size)
+                b.Track = new IslandTrack(r);
+                continue;
+            }
+            if (type == "NiGeomMorpherController") { Skip(31); continue; }
+            if (type == "NiMorphData")
+            {
+                int morphs = Int(), vertices = Int();
+                Skip(1);
+                for (int m = 0; m < morphs; m++)
                 {
-                    int n = Int();
-                    if (n == 0) return;
-                    int mode = Int();
-                    if (mode == 4 && size == 16)
-                    {
-                        Skip(4);
-                        for (int a = 0; a < 3; a++) Keys(4);
-                        return;
-                    }
-                    int extra = mode switch
-                    {
-                        1 => 0,
-                        2 => size == 16 ? 0 : size * 2,
-                        3 => 12,
-                        _ => throw new InvalidDataException($"Keyframe mode {mode}")
-                    };
-                    Skip(checked(n * (4 + size + extra)));
+                    int n = Int(), mode = Int();
+                    Skip(checked(n * (mode == 2 ? 16 : mode == 3 ? 20 : 8) + 12 * vertices));
                 }
-                Keys(16);
-                Keys(12);
-                Keys(4);
                 continue;
             }
             if (type.EndsWith("Controller") || type.EndsWith("Data")) throw new InvalidDataException(type);
-            string name = Str();
-            Skip(8); // extra data and controller
+            b.Name = Str();
+            b.Extra = Int();
+            b.Controller = Int();
             switch (type)
             {
                 case "NiNode":
@@ -202,7 +204,7 @@ internal sealed class MorrowindArt : IDisposable
                         if (Int() != 1) throw new InvalidDataException("Bounding volume");
                         Skip(60);
                     }
-                    if (type == "NiTriShape") { b.Data = Int(); Skip(4); }
+                    if (type == "NiTriShape") { b.Data = Int(); b.Skin = Int(); }
                     else { b.Children = Links(); Links(); }
                     break;
                 case "NiTexturingProperty":
@@ -232,25 +234,38 @@ internal sealed class MorrowindArt : IDisposable
                 default: throw new InvalidDataException(type);
             }
         }
+        return (blocks, Links());
+    }
+
+    public ArrayMesh Load(string model)
+    {
+        var (blocks, roots) = Parse(model);
         var mesh = new ArrayMesh();
         var seen = new HashSet<int>();
-        void Visit(int index, Transform3D parent)
+        void Visit(int index, Transform3D parent, int source = -1, bool alpha = false)
         {
             if (index == -1) return;
             if (!seen.Add(index) || seen.Count > 4096) throw new InvalidDataException("Invalid node tree");
             var b = blocks[index];
             if (b.Hidden) return;
-            var transform = parent * b.Local;
-            foreach (int child in b.Children) Visit(child, transform);
-            if (b.Data < 0) return;
-            var d = blocks[b.Data];
-            var material = new StandardMaterial3D { CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+            if (b.Extra >= 0 && blocks[b.Extra].Name.TrimEnd('\0') == "MRK") return;
             foreach (int prop in b.Properties)
             {
                 var value = blocks[prop];
-                if (value.Source >= 0) material.AlbedoTexture = Texture(blocks[value.Source].File);
-                if (value.Alpha) material.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
+                if (value.Source >= 0) source = value.Source;
+                if (value.Alpha) alpha = true;
             }
+            var transform = parent * b.Local;
+            foreach (int child in b.Children) Visit(child, transform, source, alpha);
+            if (b.Data < 0) return;
+            var d = blocks[b.Data];
+            var material = new StandardMaterial3D
+            {
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
+            };
+            if (source >= 0) material.AlbedoTexture = Texture(blocks[source].File);
+            if (alpha) material.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
             if (material.AlbedoTexture == null) material.AlbedoColor = new Color("ac9776");
             var arrays = new Godot.Collections.Array();
             arrays.Resize((int)Mesh.ArrayType.Max);
@@ -262,7 +277,7 @@ internal sealed class MorrowindArt : IDisposable
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
         }
-        foreach (int root in Links()) Visit(root, Transform3D.Identity);
+        foreach (int root in roots) Visit(root, Transform3D.Identity);
         if (mesh.GetSurfaceCount() == 0) throw new InvalidDataException("No visible shapes");
         return mesh;
     }

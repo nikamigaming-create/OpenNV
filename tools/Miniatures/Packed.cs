@@ -18,13 +18,21 @@ internal sealed partial class Scenery
         return new(basis.Scaled(Vector3.One * r.ReadSingle()), p);
     }
 
-    private string Material(string name)
+    private sealed record Finish(string Diffuse, Vector2 Offset, Vector2 Scale, bool TwoSided,
+        bool Cutout, float Threshold, bool Blend, float Opacity, bool Write, bool Test, bool Decal);
+
+    internal static string Material(Archives archive, string name) => ReadFinish(archive, name).Diffuse;
+
+    private static Finish ReadFinish(Archives archive, string name)
     {
         var bytes = archive.Read(Archives.Key("materials", name));
-        if (Encoding.ASCII.GetString(bytes, 0, 4) != "BGSM") return "";
+        if (bytes.Length < 67 || !bytes.AsSpan(0, 4).SequenceEqual("BGSM"u8) || BitConverter.ToInt32(bytes, 4) != 2)
+            throw new InvalidDataException("Unsupported BGSM layout");
+        float Value(int index) => BitConverter.ToSingle(bytes, index);
         using var reader = new BinaryReader(new MemoryStream(bytes));
         reader.BaseStream.Position = 63;
-        return Text(reader);
+        return new(Text(reader), new(Value(12), Value(16)), new(Value(20), Value(24)),
+            bytes[48] != 0, bytes[42] != 0, bytes[41] / 255f, bytes[32] != 0, Value(28), bytes[43] != 0, bytes[44] != 0, bytes[47] != 0);
     }
 
     private void Modern(byte[] bytes)
@@ -60,13 +68,14 @@ internal sealed partial class Scenery
             return Enumerable.Range(0, n).Select(_ => r.ReadInt32()).ToArray();
         }
         int[] roots = Links();
-        string Texture(int shader)
+        string Texture(int shader, out Finish? finish)
         {
+            finish = null;
             if (shader < 0 || types[shader] != "BSLightingShaderProperty") return "";
             r.BaseStream.Position = offsets[shader] + 4;
             int name = r.ReadInt32();
             if (name >= 0 && strings[name].EndsWith(".bgsm", StringComparison.OrdinalIgnoreCase))
-                return Material(strings[name]);
+                return (finish = ReadFinish(archive, strings[name])).Diffuse;
             Links();
             r.BaseStream.Position += 28;
             int set = r.ReadInt32();
@@ -103,6 +112,9 @@ internal sealed partial class Scenery
                 r.BaseStream.Position + size > offsets[i] + sizes[i]) throw new InvalidDataException("Packed size");
             var points = new Vector3[vertices];
             var uv = new Vector2[vertices];
+            int rgba = (int)(layout >> 24 & 15) * 4;
+            var colors = (layout & (1UL << 49)) != 0 ? new Color[vertices] : null;
+            if (colors != null && (rgba == 0 || rgba + 4 > stride)) throw new InvalidDataException("Vertex RGBA offset");
             int uvOffset = (int)((layout >> 8) & 15) * 4;
             for (int k = 0; k < vertices; k++)
             {
@@ -114,10 +126,24 @@ internal sealed partial class Scenery
                     r.BaseStream.Position = start + uvOffset;
                     uv[k] = new((float)r.ReadHalf(), (float)r.ReadHalf());
                 }
+                if (colors != null)
+                {
+                    r.BaseStream.Position = start + rgba;
+                    colors[k] = Color.Color8(r.ReadByte(), r.ReadByte(), r.ReadByte(), r.ReadByte());
+                }
                 r.BaseStream.Position = start + stride;
             }
             int[] indices = Enumerable.Range(0, triangles * 3).Select(_ => (int)r.ReadUInt16()).ToArray();
-            Surface(pose, points, uv, indices, Texture(shader), alpha >= 0);
+
+            if (type == "BSMeshLODTriShape")
+            {
+                int a = r.ReadInt32(), b = r.ReadInt32(), c = r.ReadInt32();
+                if (a < 0 || b < 0 || c < 0 || a + (long)b + c != triangles)
+                    throw new InvalidDataException("Invalid mesh LOD triangle ranges");
+                // These ranges are cumulative detail. The close mesh includes all three.
+            }
+            var tex = Texture(shader, out var finish);
+            Surface(pose, points, uv, indices, tex, alpha >= 0, colors, finish);
         }
         foreach (int root in roots) Visit(root, Transform3D.Identity);
         if (mesh.GetSurfaceCount() == 0) throw new InvalidDataException(string.Join("/", types.Distinct().Take(7)));

@@ -41,7 +41,7 @@ public partial class Atlas : Node3D
     {
         var maps = catalog ??= Landscape.Read(args[0]);
         if (nextPlace != null) args[1] = nextPlace;
-        var world = nextWorld >= 0 ? maps[nextWorld] : args.Length > 2 && args[2] != "--check-travel" ? maps.Single(m => m.Name.Equals(args[2], StringComparison.OrdinalIgnoreCase)) :
+        var world = nextWorld >= 0 ? maps[nextWorld] : args.Length > 2 && !args[2].StartsWith("--") ? maps.Single(m => m.Name.Equals(args[2], StringComparison.OrdinalIgnoreCase)) :
             maps.FirstOrDefault(m => m.Name.Equals(args[1], StringComparison.OrdinalIgnoreCase)) ?? maps[0];
         var matches = world.Places.Where(p => p.Key.Contains(args[1], StringComparison.OrdinalIgnoreCase)).OrderBy(p => p.Key.Length).ToList();
         if (args[1] == "*" || matches.Count == 0)
@@ -51,6 +51,10 @@ public partial class Atlas : Node3D
             return;
         }
         var place = matches.First();
+        country = world;
+        stops.Add(place);
+        foreach (string name in args.Where(s => s.StartsWith("--stop=")).Select(s => s[7..]))
+            stops.Add(world.Places.Single(p => p.Key.Equals(name, StringComparison.OrdinalIgnoreCase)));
         GD.Print($"World placements {world.Objects.Count + world.References.Count}, missing transforms {world.MissingTransforms}");
         GD.Print($"{world.Name} {place} tiles={world.Tiles.Count} missing={world.Missing}");
         if (world.Side != 65)
@@ -60,13 +64,14 @@ public partial class Atlas : Node3D
         if (world.Side == 65)
         {
             using var art = new MorrowindArt(Path.ChangeExtension(args[0], ".bsa"));
+            LoadIsland(world, art, place.Value);
             int shown = 0, failed = 0, distant = 0, distantFailed = 0;
             var axis = new Basis(Vector3.Right, -Mathf.Pi / 2).Scaled(Vector3.One / 8192);
-            bool Near(float[] p) => Math.Abs(p[0] / 8192 - place.Value.X) < 2 && Math.Abs(p[1] / 8192 - place.Value.Y) < 2;
+            bool Near(float[] p) => stops.Any(stop => Math.Abs(p[0] / 8192 - stop.Value.X) < 2 && Math.Abs(p[1] / 8192 - stop.Value.Y) < 2);
             var nearby = world.Objects.Where(o => Near(o.Pose)).ToList();
             foreach (var kind in nearby.GroupBy(o => world.Kinds.GetValueOrDefault(o.Id, "unknown")))
                 GD.Print($"{kind.Key} {kind.Count()} models={kind.Count(o => world.Models.ContainsKey(o.Id))}");
-            var selected = world.Objects.Where(o => world.Models.ContainsKey(o.Id) &&
+            var selected = world.Objects.Where(o => world.Models.ContainsKey(o.Id) && !Path.GetFileName(world.Models[o.Id]).StartsWith("marker_", StringComparison.OrdinalIgnoreCase) &&
                 (Near(o.Pose) || world.Kinds.GetValueOrDefault(o.Id) == "STAT"));
             foreach (var group in selected.GroupBy(o => world.Models[o.Id], StringComparer.OrdinalIgnoreCase))
             {
@@ -87,7 +92,9 @@ public partial class Atlas : Node3D
                 {
                     var p = o.Pose;
                     var rotation = Basis.FromEuler(new(-p[3], -p[4], -p[5]), EulerOrder.Zyx);
-                    batch.SetInstanceTransform(i++, new(axis * rotation.Scaled(Vector3.One * o.Scale), axis * new Vector3(p[0], p[1], p[2])));
+                    var transform = new Transform3D(axis * rotation.Scaled(Vector3.One * o.Scale), axis * new Vector3(p[0], p[1], p[2]));
+                    batch.SetInstanceTransform(i++, transform);
+                    if (Near(p)) RegisterScreen(mesh, transform);
                 }
                 shown += instances.Count(o => Near(o.Pose));
                 distant += instances.Count(o => !Near(o.Pose));
@@ -99,7 +106,9 @@ public partial class Atlas : Node3D
         }
         MakeMenu();
         Build(world, place.Key, place.Value);
-        if (DisplayServer.GetName() == "headless")
+        testing = args.Contains("--residents") && (clock != null || island.Count > 0);
+        if (args.Contains("--observe") || stops.Count > 1) BeginObservation(args);
+        if (DisplayServer.GetName() == "headless" && !testing)
         {
             VerifyControls(world);
             if (args.Contains("--check-travel") && nextWorld < 0)

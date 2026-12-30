@@ -34,7 +34,7 @@ public partial class Atlas
             if (world.Tiles.ContainsKey(nearby))
             {
                 Page(new Vector2(nearby.X + .5f, nearby.Y + .5f));
-                if (chunks.Count != 16) throw new InvalidDataException("Cell paging");
+                if (chunks.Count < 36) throw new InvalidDataException("Cell paging");
             }
         }
         _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.R });
@@ -106,7 +106,8 @@ public partial class Atlas
         roaming = value;
         if (value)
         {
-            camera.Near = .0004f;
+            camera.Near = .001f * mapScale;
+            camera.Far = 48 * mapScale;
             camera.Fov = 65;
         }
         else
@@ -131,10 +132,14 @@ public partial class Atlas
     {
         camera.Position += movement.Normalized() * (float)Math.Min(delta, .1) * rate * speed;
         var point = new Vector2(camera.Position.X, -camera.Position.Z);
-        if (movement.LengthSquared() > 0 && point.DistanceTo(loadedCenter) > 1 && current != null &&
-            current.Tiles.TryGetValue((Mathf.FloorToInt(point.X), Mathf.FloorToInt(point.Y)), out var heights) &&
-            camera.Position.Y < heights[heights.Length / 2] + 1.6f)
-            Page(point);
+        var cell = (Mathf.FloorToInt(point.X), Mathf.FloorToInt(point.Y));
+        if (current != null && current.Tiles.TryGetValue(cell, out var heights))
+        {
+            float altitude = Mathf.Max(0, camera.Position.Y - heights[heights.Length / 2]);
+            camera.Near = Mathf.Clamp(altitude * .025f, .001f, .1f) * mapScale;
+            camera.Far = (48 + altitude * 3) * mapScale;
+            if (point.DistanceTo(loadedCenter) > .6f && altitude < 2.5f) Page(point);
+        }
     }
 
     public override void _Input(InputEvent e)

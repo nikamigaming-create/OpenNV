@@ -1,9 +1,11 @@
+extern alias Native;
 using Godot;
-using OpenNV.Runtime.Formats.Gamebryo;
+using Native::OpenNV.Runtime.Formats.Gamebryo;
 
 internal sealed partial class Scenery(Archives archive)
 {
     private readonly ArrayMesh mesh = new();
+    internal readonly List<(FalloutNifFile File, FalloutNifCollisionObject Source, Transform3D Local)> Contacts = [];
 
     internal ArrayMesh Load(string path)
     {
@@ -17,7 +19,7 @@ internal sealed partial class Scenery(Archives archive)
         return mesh;
     }
 
-    private void Surface(Transform3D transform, Vector3[] points, Vector2[] uv, int[] indices, string texture, bool alpha)
+    private void Surface(Transform3D transform, Vector3[] points, Vector2[] uv, int[] indices, string texture, bool alpha, Color[]? colors = null, Finish? finish = null)
     {
         if (string.IsNullOrWhiteSpace(texture)) return;
         if (indices.Length == 0 || indices.Length % 3 != 0 || indices.Any(i => (uint)i >= points.Length))
@@ -42,7 +44,28 @@ internal sealed partial class Scenery(Archives archive)
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         arrays[(int)Mesh.ArrayType.Index] = indices;
         if (uv.Length == points.Length) arrays[(int)Mesh.ArrayType.TexUV] = uv;
-        var material = new StandardMaterial3D { CullMode = BaseMaterial3D.CullModeEnum.Disabled, Roughness = 1 };
+        var material = new StandardMaterial3D { CullMode = BaseMaterial3D.CullModeEnum.Disabled, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic, Roughness = 1 };
+        if (colors != null)
+        {
+            arrays[(int)Mesh.ArrayType.Color] = colors;
+            material.VertexColorUseAsAlbedo = true;
+        }
+        if (finish != null)
+        {
+            material.Uv1Offset = new(finish.Offset.X, finish.Offset.Y, 0);
+            material.Uv1Scale = new(finish.Scale.X, finish.Scale.Y, 1);
+            if (!finish.TwoSided) material.CullMode = BaseMaterial3D.CullModeEnum.Back;
+            if (!finish.Write) material.DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled;
+            material.NoDepthTest = !finish.Test;
+            alpha |= finish.Cutout;
+            if (finish.Cutout) material.AlphaScissorThreshold = finish.Threshold;
+            if (finish.Blend || finish.Decal)
+            {
+                material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+                material.AlbedoColor = new Color(1, 1, 1, finish.Opacity);
+                if (finish.Decal) material.RenderPriority = 1;
+            }
+        }
         if (texture.Length > 0) material.AlbedoTexture = archive.Texture(texture);
         if (material.AlbedoTexture == null) material.AlbedoColor = new Color("948978");
         else if (alpha) material.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
@@ -61,18 +84,25 @@ internal sealed partial class Scenery(Archives archive)
                 .Scaled(Vector3.One * t.Scale), Point(t.Translation));
         }
         var seen = new HashSet<int>();
+        void Contact(int id, Transform3D local)
+        {
+            if (id >= 0 && file.ReadObject(id) is FalloutNifCollisionObject shape && shape.Body >= 0)
+                Contacts.Add((file, shape, local));
+        }
         void Visit(int i, Transform3D parent)
         {
             if (i < 0 || !seen.Add(i)) return;
             if (file.Blocks[i].TypeName.EndsWith("Node"))
             {
                 var node = file.ReadNode(i);
+                Contact(node.CollisionObject, parent * Local(node.Transform));
                 if ((node.Flags & 1) != 0) return;
                 foreach (int child in node.Children) Visit(child, parent * Local(node.Transform));
                 return;
             }
             if (file.Blocks[i].TypeName is not ("NiTriShape" or "NiTriStrips" or "BSLODTriShape" or "BSSegmentedTriShape")) return;
             var shape = file.ReadGeometry(i);
+            Contact(shape.CollisionObject, parent * Local(shape.Transform));
             if ((shape.Flags & 1) != 0 || shape.Data < 0) return;
             var data = file.ReadMeshData(shape.Data);
             string texture = "";
@@ -98,59 +128,7 @@ internal sealed partial class Scenery(Archives archive)
 
 public partial class Atlas
 {
-    private void PaintTown(Landscape world, Archives archive, (float X, float Y) target)
-    {
-        var surfaces = new Dictionary<uint, SurfaceTool>();
-        var terrain = new Dictionary<(int X, int Y), float[]>(world.Tiles);
-        if (world.Surroundings != null)
-            foreach (var (key, value) in world.Surroundings.Tiles)
-                if (Math.Abs(key.X - target.X) < 5 && Math.Abs(key.Y - target.Y) < 5) terrain.TryAdd(key, value);
-        foreach (var ((x, y), heights) in terrain)
-        {
-            if (Math.Abs(x + .5f - target.X) > 4 || Math.Abs(y + .5f - target.Y) > 4 ||
-                (!world.BaseLayers.TryGetValue((x, y), out var layers) &&
-                 world.Surroundings?.BaseLayers.TryGetValue((x, y), out layers) != true)) continue;
-            painted.Add((x, y));
-            for (int v = 0; v < 32; v++)
-                for (int u = 0; u < 32; u++)
-                {
-                    uint layer = layers![v / 16 * 2 + u / 16];
-                    uint set = world.LandSets.GetValueOrDefault(layer, layer);
-                    if (!surfaces.TryGetValue(set, out var surface))
-                    {
-                        surfaces[set] = surface = new SurfaceTool();
-                        surface.Begin(Mesh.PrimitiveType.Triangles);
-                        var texture = world.Diffuse.TryGetValue(set, out var path) ? archive.Texture(path) : null;
-                        surface.SetMaterial(new StandardMaterial3D
-                        {
-                            AlbedoTexture = texture,
-                            Roughness = 1,
-                            AlbedoColor = texture == null ? new Color("84775c") : new Color("cccccc")
-                        });
-                    }
-                    void Point(int a, int b)
-                    {
-                        surface.SetUV(new Vector2(a, -b) / 4);
-                        surface.AddVertex(new(x + a / 32f, heights[b * 33 + a], -y - b / 32f));
-                    }
-                    Point(u, v);
-                    Point(u, v + 1);
-                    Point(u + 1, v);
-                    Point(u + 1, v);
-                    Point(u, v + 1);
-                    Point(u + 1, v + 1);
-                }
-        }
-        foreach (var surface in surfaces.Values)
-        {
-            surface.GenerateNormals();
-            surface.Index();
-            AddChild(new MeshInstance3D { Mesh = surface.Commit() });
-            surface.Dispose();
-        }
-        GD.Print($"Ground tiles {painted.Count}, layer ids {surfaces.Count}, water {world.Water}");
-    }
-
+    private readonly Dictionary<string, Scenery> physics = new(StringComparer.OrdinalIgnoreCase);
     private Archives? library;
     private Landscape? current;
     private Vector2 loadedCenter;
@@ -160,6 +138,8 @@ public partial class Atlas
 
     public override void _ExitTree()
     {
+        CloseFilm();
+        EndResidents();
         library?.Dispose();
         Input.MouseMode = Input.MouseModeEnum.Visible;
     }
@@ -168,8 +148,9 @@ public partial class Atlas
     {
         library = new Archives(master);
         current = world;
+        BeginResidents(master);
         cells = world.References.ToLookup(o => new Vector2I(Mathf.FloorToInt(o.Position.X / 4096), Mathf.FloorToInt(o.Position.Y / 4096)));
-        PaintTown(world, library, center);
+        foreach (var stop in stops) PaintTown(world, library, stop.Value);
         Page(new Vector2(center.X, center.Y));
     }
 
@@ -179,14 +160,24 @@ public partial class Atlas
         var archive = library;
         var world = current;
         loadedCenter = point;
-        var first = new Vector2I(Mathf.RoundToInt(point.X) - 2, Mathf.RoundToInt(point.Y) - 2);
         var wanted = new HashSet<Vector2I>();
-        for (int x = 0; x < 4; x++)
-            for (int y = 0; y < 4; y++) wanted.Add(first + new Vector2I(x, y));
+        void Include(Vector2 center)
+        {
+            var first = new Vector2I(Mathf.RoundToInt(center.X) - 3, Mathf.RoundToInt(center.Y) - 3);
+            for (int x = 0; x < 6; x++)
+                for (int y = 0; y < 6; y++) wanted.Add(first + new Vector2I(x, y));
+        }
+        Include(point);
+        if (stops.Count > 1)
+            foreach (var stop in stops) Include(new(stop.Value.X, stop.Value.Y));
+        foreach (var key in chunks.Keys)
+            if (Math.Abs(point.X - key.X - .5f) < 4 && Math.Abs(point.Y - key.Y - .5f) < 4) wanted.Add(key);
         foreach (var key in chunks.Keys.Except(wanted).ToArray())
         {
+            chunks[key].Visible = false;
             chunks[key].QueueFree();
             chunks.Remove(key);
+            screens.Remove(key);
         }
         var nearby = new List<Landscape.Placement>();
         foreach (var key in wanted.Except(chunks.Keys).ToArray())
@@ -197,9 +188,18 @@ public partial class Atlas
         if (models.Count > 2500)
         {
             models.Clear();
+            physics.Clear();
             archive.ReleaseTextures();
         }
-        var actors = nearby.Where(o => world.Actors.Contains(o.Reference)).ToArray();
+        var actors = nearby.Where(o => world.Actors.Contains(o.Reference) && painted.Contains((Mathf.FloorToInt(o.Position.X / 4096), Mathf.FloorToInt(o.Position.Y / 4096)))).ToArray();
+        foreach (var actor in actors) Admit(actor);
+        foreach (var person in residents.Values)
+        {
+            var pos = person.GlobalPosition / mapScale;
+            bool active = wanted.Contains(new(Mathf.FloorToInt(pos.X), Mathf.FloorToInt(-pos.Z)));
+            person.Visible = active;
+            person.ProcessMode = active ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+        }
         GD.Print($"Actor references {actors.Length}, explicit package lists {actors.Count(o => world.Packages.ContainsKey(o.Base))}, unresolved enable chains {nearby.Count(o => world.Enabled(o.Reference) == null)}");
         var selected = nearby.Where(o => world.Enabled(o.Reference) == true && world.Paths.TryGetValue(o.Base, out var path) &&
             !Path.GetFileName(path).Contains("Marker", StringComparison.OrdinalIgnoreCase));
@@ -211,7 +211,12 @@ public partial class Atlas
                 ArrayMesh? mesh;
                 try
                 {
-                    if (!models.TryGetValue(group.Key, out mesh)) models[group.Key] = mesh = new Scenery(archive).Load(group.Key);
+                    if (!models.TryGetValue(group.Key, out mesh))
+                    {
+                        var model = new Scenery(archive);
+                        models[group.Key] = mesh = model.Load(group.Key);
+                        if (population != null && model.Contacts.Count > 0) physics[group.Key] = model;
+                    }
                     if (mesh == null) { failed += group.Count(); continue; }
                 }
                 catch (Exception ex) when (ex is IOException or InvalidDataException or KeyNotFoundException or
@@ -228,8 +233,31 @@ public partial class Atlas
                 {
                     var r = o.Rotation;
                     var p = o.Position;
-                    var rotation = Basis.FromEuler(new(-r.X, -r.Y, -r.Z), EulerOrder.Zyx);
-                    batch.SetInstanceTransform(i++, new(axis * rotation.Scaled(Vector3.One * o.Scale), axis * new Vector3(p.X, p.Y, p.Z)));
+                    var rotation = Basis.FromEuler(new(-r.X, -r.Y, -r.Z), EulerOrder.Xyz);
+                    if (physics.TryGetValue(group.Key, out var model))
+                    {
+                        var pose = new Transform3D(GamebryoCoordinate.ConvertReferenceEuler(new(r.X, r.Y, r.Z), o.Scale),
+                            GamebryoCoordinate.ConvertVector(new(p.X, p.Y, p.Z)) * Units);
+                        foreach (var (file, source, local) in model.Contacts)
+                        {
+                            try
+                            {
+                                var body = NativeNifCollisionBuilder.Build(file, source, Units).Body;
+                                if (body is RigidBody3D rigid) rigid.Freeze = true;
+                                body.TopLevel = true;
+                                body.Transform = pose * new Transform3D(axis.Orthonormalized() * local.Basis * axis.Orthonormalized().Inverse(),
+                                    GamebryoCoordinate.ConvertVector(local.Origin) * Units) * body.Transform;
+                                chunks[cell.Key].AddChild(body);
+                            }
+                            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException)
+                            {
+                                GD.Print($"Unsupported collision {o.Reference:X8}: {ex.Message}");
+                            }
+                        }
+                    }
+                    var transform = new Transform3D(axis * rotation.Scaled(Vector3.One * o.Scale), axis * new Vector3(p.X, p.Y, p.Z));
+                    batch.SetInstanceTransform(i++, transform);
+                    if (population != null) RegisterScreen(mesh, transform, cell.Key);
                 }
                 shown += i;
                 chunks[cell.Key].AddChild(new MultiMeshInstance3D { Multimesh = batch });

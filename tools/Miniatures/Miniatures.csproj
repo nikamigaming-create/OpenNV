@@ -4,9 +4,14 @@
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <FlightSource Condition="'$(FlightSource)' == ''">$(MSBuildThisFileDirectory)../../runtime/tools/FlightAudit</FlightSource>
+    <FlightSource Condition="!Exists('$(FlightSource)/WildlifeLens.cs') and Exists('$(MSBuildThisFileDirectory)../../../../runtime/tools/FlightAudit/WildlifeLens.cs')">$(MSBuildThisFileDirectory)../../../../runtime/tools/FlightAudit</FlightSource>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile*.cs;../../runtime/src/Formats/Gamebryo/FalloutNifSkinContract.cs;../../runtime/src/Formats/Gamebryo/FalloutNifMorphAnimation.cs" Link="Readers/%(Filename).cs" />
+    <Compile Include="$(FlightSource)/WildlifeLens.cs;$(FlightSource)/WildlifeWatch.cs;$(FlightSource)/WildlifeHide.cs" Link="FlightAudit/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../runtime/OpenNV.csproj" Aliases="Native" />
     <PackageReference Include="K4os.Compression.LZ4.Streams" Version="1.3.8" />
   </ItemGroup>
 </Project>

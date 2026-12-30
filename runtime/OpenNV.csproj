@@ -15,6 +15,7 @@
     <PublishReadyToRun Condition="'$(Configuration)' == 'ExportRelease' and '$(RuntimeIdentifier)' == 'win-x64'">true</PublishReadyToRun>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Miniatures" />
     <Compile Remove="tools\OpenNV.ResourceProbe\**\*.cs" />
     <Compile Remove="tools\NativeStackStartupAudit\**\*.cs" />
     <Compile Remove="tools\ParityRetailPublisher\**\*.cs" />

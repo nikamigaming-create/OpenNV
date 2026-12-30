@@ -4,6 +4,8 @@ param(
     [string]$Master = 'D:\SteamLibrary\steamapps\common\Morrowind\Data Files\Morrowind.esm',
     [string]$World,
     [string]$Godot = 'D:\code\gd\Godot_v4.8-dev7_mono_win64\Godot_v4.8-dev7_mono_win64_console.exe',
+    [string[]]$Stops = @(),
+    [switch]$Observe,
     [switch]$Check
 )
 $ErrorActionPreference = 'Stop'
@@ -22,6 +24,8 @@ try {
         if ($Check -or $Place -eq '*') { $options += '--headless' }
         $options += @('--', $source, $Place)
         if ($World) { $options += $World }
+        foreach ($stop in $Stops) { $options += "--stop=$stop" }
+        if ($Observe) { $options += '--observe' }
         & $Godot @options
         if ($LASTEXITCODE) { throw 'Cannot load this master or destination. Use -Place "*" to list places.' }
     }

@@ -9,6 +9,8 @@ internal sealed class Landscape
     public Dictionary<uint, string> Diffuse = new();
     public Dictionary<uint, uint> LandSets = new();
     public readonly Dictionary<(int, int), uint[]> BaseLayers = new();
+    internal sealed record PaintLayer(uint Id, byte Quarter, short Order, float[] Alpha);
+    public readonly Dictionary<(int, int), List<PaintLayer>> Overlays = new();
     public uint Parent;
     public Landscape? Surroundings;
     private Dictionary<uint, (bool Disabled, uint Parent, bool Opposite)> enable = new();
@@ -28,6 +30,7 @@ internal sealed class Landscape
         return null;
     }
     public float? Water;
+    public readonly IslandRecords Island = new();
     public int Side;
     public string Name = "";
     public int Missing;
@@ -82,7 +85,7 @@ internal sealed class Landscape
                         Scan(next, id == 1 ? label : world, id == 6 ? label : cell, depth + 1);
                 }
                 else if ((old || (label & 32) == 0) && tag is "WRLD" or "NPC_" or "CREA" or "CELL" or "LAND" or "REFR" or "ACHR" or "ACRE" or "LTEX" or "TXST" or "STAT" or "MSTT" or "ACTI" or "DOOR" or "FURN" or "CONT" or "TREE" or "FLOR" or "SCOL" ||
-                         old && tag is "STAT" or "DOOR" or "CONT" or "ACTI" or "LIGH" or "MISC" or "WEAP" or "BOOK" or "ALCH" or "APPA" or "INGR" or "ARMO" or "CLOT" or "REPA" or "LOCK" or "PROB" or "NPC_" or "CREA" or "LEVC" or "LEVI")
+                         old && tag is "BODY" or "RACE" or "PGRD" or "CLOT" or "STAT" or "DOOR" or "CONT" or "ACTI" or "LIGH" or "MISC" or "WEAP" or "BOOK" or "ALCH" or "APPA" or "INGR" or "ARMO" or "REPA" or "LOCK" or "PROB" or "NPC_" or "CREA" or "LEVC" or "LEVI")
                 {
                     if (size > 64000000) throw new InvalidDataException(tag);
                     byte[] data = r.ReadBytes((int)size);
@@ -98,12 +101,15 @@ internal sealed class Landscape
                         if (z.ReadByte() != -1) throw new InvalidDataException($"Size mismatch at {start}");
                     }
                     var map = Map(tag == "WRLD" ? id : world ?? 0);
+                    if (old && tag is "BODY" or "CLOT" or "ARMO" or "NPC_" or "PGRD" or "RACE")
+                        map.Island.Read(tag, data);
                     (int X, int Y)? xy = null;
                     string title = "", editor = "";
                     byte[]? heights = null;
                     ushort[]? paint = null;
                     int texture = -1;
                     uint[]? baseLayers = null;
+                    List<PaintLayer>? overlays = null;
                     bool marker = false;
                     (float, float)? point = null;
                     string? reference = null;
@@ -144,15 +150,31 @@ internal sealed class Landscape
                             baseLayers ??= new uint[4];
                             baseLayers[field[4]] = BitConverter.ToUInt32(field);
                         }
+                        if (!old && tag == "LAND" && key == "ATXT" && n == 8)
+                        {
+                            overlays ??= [];
+                            overlays.Add(new(BitConverter.ToUInt32(field), field[4], BitConverter.ToInt16(field[6..]), new float[289]));
+                        }
+                        if (!old && tag == "LAND" && key == "VTXT")
+                        {
+                            if (overlays == null || n % 8 != 0) throw new InvalidDataException("LAND VTXT");
+                            for (int i = 0; i < n; i += 8)
+                            {
+                                int vertex = BitConverter.ToUInt16(field[i..]);
+                                float alpha = BitConverter.ToSingle(field[(i + 4)..]);
+                                if (vertex >= 289 || !float.IsFinite(alpha)) throw new InvalidDataException("LAND vertex");
+                                overlays[^1].Alpha[vertex] = Math.Clamp(alpha, 0, 1);
+                            }
+                        }
                         if (!old && tag == "LTEX" && key == "TNAM" && n == 4) landSets[id] = BitConverter.ToUInt32(field);
-                        if (!old && ((tag == "TXST" && key == "TX00") || (tag == "LTEX" && key == "ICON")))
+                        if (!old && ((tag == "TXST" && key is "TX00" or "MNAM") || (tag == "LTEX" && key == "ICON")))
                             diffuse[id] = Encoding.Latin1.GetString(field).TrimEnd('\0');
                         if (!old && key == "MODL" && n > 1 && !placed && tag is not ("WRLD" or "CELL" or "NPC_" or "CREA"))
                         {
                             string model = Encoding.Latin1.GetString(field).TrimEnd('\0');
                             if (model.EndsWith(".nif", StringComparison.OrdinalIgnoreCase)) paths[id] = Archives.Key("meshes", model);
                         }
-                        if (old && key == "MODL" && n > 1 && tag is not ("NPC_" or "CREA"))
+                        if (old && key == "MODL" && n > 1 && tag is not ("NPC_" or "CREA" or "BODY" or "CLOT" or "RACE"))
                             map.Models[title] = Encoding.Latin1.GetString(field).TrimEnd('\0');
                         if (key == "EDID") editor = Encoding.Latin1.GetString(field).TrimEnd('\0');
                         if ((old && key == "NAME") || (key == "FULL" && n != 4)) title = Encoding.Latin1.GetString(field).TrimEnd('\0');
@@ -214,6 +236,7 @@ internal sealed class Landscape
                         else
                         {
                             map.Tiles.Add(xy.Value, Decode(heights, map.Side));
+                            if (overlays != null) map.Overlays[xy.Value] = overlays;
                             if (baseLayers != null) map.BaseLayers[xy.Value] = baseLayers;
                             if (paint != null) map.Paint.Add(xy.Value, paint);
                         }
@@ -236,6 +259,7 @@ internal sealed class Landscape
                     {
                         m.Tiles.Add(c, heights);
                         if (parent.BaseLayers.TryGetValue(c, out var layers)) m.BaseLayers[c] = layers;
+                        if (parent.Overlays.TryGetValue(c, out var overlay)) m.Overlays[c] = overlay;
                     }
                 }
             }

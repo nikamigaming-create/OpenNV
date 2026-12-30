@@ -115,7 +115,7 @@ internal sealed class Archives : IDisposable
                     r.ReadUInt16();
                     r.ReadUInt32();
                     // Prefer an authored lower mip for miniature surfaces.
-                    if (records[i].Width == 0 || records[i].Width > 512 && (width >> first) >= 128)
+                    if (records[i].Width == 0 || records[i].Width > 1024 && (width >> first) >= 512)
                         records[i] = new(r, offset, packed == 0 ? full : packed, packed == 0 ? 0 : full,
                             false, false, width >> first, height >> first, format);
                 }
@@ -160,6 +160,21 @@ internal sealed class Archives : IDisposable
 
     public Texture2D? Texture(string path)
     {
+        if (path.EndsWith(".bgsm", StringComparison.OrdinalIgnoreCase))
+        {
+            if (textures.TryGetValue(path, out var known)) return known;
+            try
+            {
+                string diffuse = Scenery.Material(this, path);
+                if (diffuse.EndsWith(".dds", StringComparison.OrdinalIgnoreCase)) return textures[path] = Texture(diffuse);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or KeyNotFoundException or ArgumentException)
+            {
+                GD.Print($"Unsupported terrain material {path}: {ex.Message}");
+            }
+            MissingTextures++;
+            return textures[path] = null;
+        }
         var key = Path.ChangeExtension(Key("textures", path), "dds");
         if (textures.TryGetValue(key, out var existing)) return existing;
         if (!entries.ContainsKey(key) && entries.ContainsKey(@"textures\landscape\" + path))
@@ -170,10 +185,14 @@ internal sealed class Archives : IDisposable
             using var image = Decode(e, data);
             if (image != null && !image.IsEmpty())
             {
-                if (!image.HasMipmaps() || image.GetWidth() > 512 || image.GetHeight() > 512)
+                if (!image.HasMipmaps() || image.GetWidth() > 1024 || image.GetHeight() > 1024)
                 {
-                    if (image.IsCompressed()) image.Decompress();
-                    while (image.GetWidth() > 512 || image.GetHeight() > 512)
+                    if (image.IsCompressed() && image.Decompress() != Error.Ok)
+                    {
+                        MissingTextures++;
+                        return textures[key] = null;
+                    }
+                    while (image.GetWidth() > 1024 || image.GetHeight() > 1024)
                         image.Resize(Math.Max(1, image.GetWidth() / 2), Math.Max(1, image.GetHeight() / 2));
                     image.GenerateMipmaps();
                 }

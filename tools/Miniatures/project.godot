@@ -5,8 +5,14 @@ run/main_scene="res://Atlas.tscn"
 [dotnet]
 project/assembly_name="Miniatures"
 [rendering]
+anti_aliasing/quality/msaa_3d=2
+textures/default_filters/anisotropic_filtering_level=4
 renderer/rendering_method="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.035,0.054,0.063,1)
 
 [debug]
 file_logging/enable_file_logging=false
+
+[physics]
+3d/physics_engine="Jolt Physics"
+jolt_physics_3d/queries/enable_ray_cast_face_index=true
