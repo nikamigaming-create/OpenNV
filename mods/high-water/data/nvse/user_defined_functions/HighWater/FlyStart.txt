@@ -1,5 +1,5 @@
 ; Sends a pelican through the air to a marker. Fly.txt then moves it on every frame.
-; What it needs is kept on the bird: *HWLeave, *HWFly and *HWArrive are its movements.
+; What it needs is kept on the bird: _HWLeave, _HWFly and _HWArrive are its movements.
 ref rBird
 ref rGoal
 ref rIdle
@@ -13,7 +13,7 @@ begin function { rBird, rGoal }
     ; Nothing it wants of its own may pull at it while it is in the air.
     rBird.SetRestrained 1
     rBird.StopCombat
-    let rIdle := rBird.AuxVarGetRef "*HWLeave"
+    let rIdle := rBird.AuxVarGetRef "_HWLeave"
     rBird.PlayIdleEx rIdle
     player.AuxVarSetRef "*HWBird" rBird
 end

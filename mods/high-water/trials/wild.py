@@ -45,7 +45,7 @@ class Wild(Camera):
     def arrive(self, world, x, y, z):
         """In units. The one who holds the camera is not seen, not hurt, and in the way of nobody."""
         # The way leads through Miami. There the story would set the player into the boat, and the last film would pull the eye back.
-        self.do('player.AuxVarSetFlt "*HWBeat" 8\nplayer.AuxVarSetFlt "*HWEyeLasts" 0')
+        self.do('player.AuxVarSetFlt "_HWBeat" 8\nplayer.AuxVarSetFlt "*HWEyeLasts" 0')
         self.leave_boat()
         said('there', self.game.move(world, x, y, z))
         self.take()

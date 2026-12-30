@@ -1,0 +1,53 @@
+; The gators of the swamp. Four times in a second each of them looks who is near. The mother lies beside her nest, and now and then she goes
+; into the channel for a while.
+ref rLand
+ref rCall
+ref rMother
+ref rGator
+ref rBath
+float fTime
+float fClock
+int iAway
+begin function {}
+    let rLand := GetFormFromMod "HighWater.esp" "001400"
+    if (IsFormValid rLand) == 0 || MenuMode
+        return
+    elseif (player.GetInWorldspace rLand) == 0
+        return
+    endif
+    let fTime := (player.AuxVarGetFlt "*HWNestTime") + GetSecondsPassed
+    if fTime < 0.25
+        player.AuxVarSetFlt "*HWNestTime" fTime
+        return
+    endif
+    player.AuxVarSetFlt "*HWNestTime" 0
+
+    let rCall := CompileScript "HighWater/Guard.txt"
+    let rMother := GetFormFromMod "HighWater.esp" "001427"
+    Call rCall rMother 460
+    let rGator := GetFormFromMod "HighWater.esp" "001428"
+    Call rCall rGator 330
+    let rGator := GetFormFromMod "HighWater.esp" "001429"
+    Call rCall rGator 330
+    let rGator := GetFormFromMod "HighWater.esp" "00142A"
+    Call rCall rGator 330
+    let rGator := GetFormFromMod "HighWater.esp" "00142B"
+    Call rCall rGator 330
+
+    if rMother.GetDead || rMother.IsInCombat || (player.GetDistance rMother) > 2800
+        return
+    endif
+    let iAway := player.AuxVarGetFlt "*HWNestAway"
+    let fClock := (player.AuxVarGetFlt "*HWNestClock") + fTime
+    if iAway && fClock > 60
+        rMother.RemoveScriptPackage
+        player.AuxVarErase "*HWNestAway"
+        let fClock := 0
+    elseif iAway == 0 && fClock > 35
+        let rBath := GetFormFromMod "HighWater.esp" "002633"
+        rMother.AddScriptPackage rBath
+        player.AuxVarSetFlt "*HWNestAway" 1
+        let fClock := 0
+    endif
+    player.AuxVarSetFlt "*HWNestClock" fClock
+end

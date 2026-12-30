@@ -22,7 +22,7 @@ class Boat:
     """The real airboat on the real sea, while the story counts as told: then it only sees to the boat."""
     def __init__(self, game):
         self.game = game
-        self.do(f'player.AuxVarSetFlt "*HWBeat" {TOLD}\nb.SetPosEx {START[0]} {START[1]} 4\nb.SetAngleEx 0 0 180\nplayer.AuxVarSetRef "*HWBoat" b\nplayer.SyncPos b 0 0 "{SEAT}"\nToggleFirstPerson 1')
+        self.do(f'player.AuxVarSetFlt "_HWBeat" {TOLD}\nb.SetPosEx {START[0]} {START[1]} 4\nb.SetAngleEx 0 0 180\nplayer.AuxVarSetRef "*HWBoat" b\nplayer.SyncPos b 0 0 "{SEAT}"\nToggleFirstPerson 1')
 
     def do(self, body): return self.game.run(f'let b := GetFormFromMod "{LAND}" "{BOAT}"\n{body}', 'ref b')
     def places(self):
@@ -46,7 +46,7 @@ class Boat:
 def main():
     game = Game([], [], 0)
     game.console('tgm')
-    game.run(f'player.AuxVarSetFlt "*HWBeat" {TOLD}')
+    game.run(f'player.AuxVarSetFlt "_HWBeat" {TOLD}')
     said('arrived', game.move('HWMiami', *START, 60))
     boat = Boat(game)
     time.sleep(1.5)

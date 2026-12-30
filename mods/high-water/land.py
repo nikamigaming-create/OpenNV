@@ -3,13 +3,14 @@
 python land.py <mod folder> [morning]        with the early morning instead of the night of the story
 Animals are written into the same folder by animals/write.py, sounds by kit/sounds.py, materials by kit/surfaces.py.
 """
+import shutil
 import sys
 from pathlib import Path
 
 import numpy as np
 
 HERE = Path(__file__).parent
-sys.path[:0] = [str(HERE), str(HERE / 'things'), str(HERE / 'animals')]
+sys.path[:0] = [str(HERE), str(HERE / 'things'), str(HERE / 'animals'), str(HERE.parent / 'squad')]
 import airboat
 import company
 import deco
@@ -18,6 +19,7 @@ import records as animals
 import street
 import doors
 import row
+import squad
 import swampland
 import talk
 from kit import nif, nights, theirs
@@ -46,6 +48,7 @@ MARKER = 0x3b                             # the game's own point that nobody see
 REFS = OWN | 0xa00
 CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1000, 0x1100, 0x1200))
 OPEN_SEA = OWN | 0x1c00
+ORDERS = OWN | 0x2720                                # what squad.py writes; Land.txt asks for it
 TOWN, STANDING, SHINING = OWN | 0x2440, OWN | 0x2480, OWN | 0x2570            # the models of the town, where each of them stands, its lights
 
 TOWN_GLOWS = {'lamplight': nif.Skin(f'{FOLDER}lamplight.dds', f'{FOLDER}lamplight_n.dds', glow=(1., .58, .24)), 'rooms': nif.Skin(f'{FOLDER}rooms.dds', f'{FOLDER}rooms_n.dds', glow=(1., .86, .70))}
@@ -238,7 +241,8 @@ def places(forms, lamps):
         # Two at the foot of each fallen slab, under water.
         *((f'Gator{n + 1}', YOUNG, at, way, 'ACRE', True) for n, (at, way) in enumerate((((-2.6, 41.4, -2.4), 270), ((5.6, 30.8, -2.5), 0), ((-1.4, 42.6, -2.6), 270), ((4.8, 29.4, -2.7), 0)))),
         *((f'Eyes{n + 1}', lamps['Eyes'], (x, y, 1.5), 0, 'REFR', True) for n, (x, y, _) in enumerate(flock()[:6])),
-        *((f'Flock{n + 1}', ANIMALS['flamingo'], (x, y, -.22), way, 'ACRE', True) for n, (x, y, way) in enumerate(flock()))]
+        *((f'Flock{n + 1}', ANIMALS['flamingo'], (x, y, -.22), way, 'ACRE', True) for n, (x, y, way) in enumerate(flock())),
+        ('PartRoof', swampland.HEADING, (-17.4, 24.6, street.TOP), 45, 'REFR', False)]          # a part of the truck among the luggage. New places go to the end
 
 
 HERD, ELBOW_ROOM = 30, 2.6                # flamingos, and metres between two of them
@@ -322,6 +326,11 @@ def build(out, morning=False):
     # The first fight is against the young ones: three soldiers can win it while the player's hands are empty.
     alive += animals.gator(YOUNG, KEY + 'YoungGator', ANIMALS['gator'] + 1, 'Young Gator', size=.78, health=130, harm=11, sounds=VOICES['gator'], factions=(FAMILIES['gator'],))
 
+    # Those of the swamp attack nobody by themselves: Guard.txt lets them warn first. On land they are slower than somebody who runs.
+    swamp_gator = dict(sounds=VOICES['gator'], factions=(FAMILIES['gator'],), speed=75, aggression=1)
+    alive += animals.gator(swampland.MOTHER, KEY + 'MotherGator', ANIMALS['gator'] + 1, 'Mother Gator', harm=20, packages=(swampland.TO_THE_NEST,), **swamp_gator)
+    alive += animals.gator(swampland.STRAY, KEY + 'SwampGator', ANIMALS['gator'] + 1, health=200, harm=16, **swamp_gator)
+
     floors, holes = street.ways()
     paths, listed = walkable(slopes([tuple(v * UNIT for v in f) for f in floors], [tuple(v * UNIT for v in h) for h in holes]), WORLD, cell_form, mesh_form)
     cells = {}
@@ -335,14 +344,18 @@ def build(out, morning=False):
     following = linked([name for name, *_ in spots])
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0, more=field('XLKR', REFS + following[n]) if n in following else b'') for n, (name, base, at, way, kind, away) in enumerate(spots)) + doors.at_the_hotel()
     miami = world(WORLD, PERSISTENT, KEY + 'Miami', 'High Water', (CLIMATE, WATER, TONE), (SEABED, SEA_LEVEL), REACH, cells, stays)
-    glades = swampland.build(out, still, ANIMALS, SOUND['swamp'])
+    glades = swampland.build(out, still, SOUND['swamp'])
     looks, room, words = light(morning), doors.room(out, still, WATER), talk.records()
+    for kind, rows in squad.records(ORDERS, KEY).items(): words[kind] = words.get(kind, b'') + rows
+    words['PACK'] += swampland.packages()
 
     kin = b''.join(family(form, f'{KEY}{name.capitalize()}s') for name, form in FAMILIES.items())
     data = group('FACT', 0, kin) + group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('NPC_', 0, company.records(KEY)) + group('LIGH', 0, lights + glades.lights + doors.lights()) + group('DOOR', 0, doors.records(out))
     data += b''.join(group(kind, 0, rows) for kind, rows in {k: looks.get(k, b'') + glades.looks.get(k, b'') for k in (*looks, *glades.looks)}.items()) + group('CELL', 0, room) + group('NAVI', 0, listing(listed, glades.listed)) + group('WRLD', 0, miami + glades.world)
     data += group('IDLE', 0, acts) + group('BPTD', 0, bodies) + b''.join(group(kind, 0, rows + (row.quest() if kind == 'QUST' else b'')) for kind, rows in words.items()) + group('MISC', 0, row.page(out))
     write_skins(out, PLUGIN, company.EVERYBODY)
+    shutil.copytree(HERE / 'data', out, dirs_exist_ok=True)
+    squad.ship(out)
     (out / PLUGIN).write_bytes(plugin(data, doors.NEXT, 'High Water by Filthy Casuals'))
     print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths) + glades.paths} walkable meshes')
 

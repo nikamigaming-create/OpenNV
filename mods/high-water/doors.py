@@ -14,7 +14,7 @@ KEY, UNIT = 'HW', 70
 BOAT, RUSTY = OWN | 0x2602, OWN | 0x2603                                              # the two kinds of door
 AT_DOCK, AT_RAFT, ON_ROOF, IN_ROOM = (OWN | n for n in range(0x2604, 0x2608))         # and where they are
 ROOM, DESK, DESK_LIGHT, WELL_LIGHT = (OWN | n for n in range(0x2608, 0x260c))
-INSIDE, NEXT = OWN | 0x2610, 0x2720                                                   # what stands in the room; talk.py and row.py have the numbers from 0x2620
+INSIDE, NEXT = OWN | 0x2610, 0x2740                                                   # what stands in the room; talk.py and row.py have the numbers from 0x2620, the squad's orders those from 0x2720
 CREAKS = 0x1cc23                                                                      # the game's sound of a metal door
 
 RAFT = (-6.6, 18.5, .02)                                                              # Nell's boat, south of the hotel's raft

@@ -21,7 +21,7 @@ def main(names=PLACES):
     camera = Camera()
     game, picture = camera.game, SCRATCH / 'look/direction.jpg'
     camera.take()
-    camera.do('player.AuxVarErase "*HWEyeAt"\nplayer.AuxVarSetFlt "*HWEyeLasts" 0\nplayer.AuxVarSetFlt "*HWBeat" 8')       # the story keeps still
+    camera.do('player.AuxVarErase "*HWEyeAt"\nplayer.AuxVarSetFlt "*HWEyeLasts" 0\nplayer.AuxVarSetFlt "_HWBeat" 8')       # the story keeps still
     for name in names:
         world, *at = PLACES[name]
         x, y, z = (v * UNIT for v in at)

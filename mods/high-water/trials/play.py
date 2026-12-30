@@ -100,7 +100,7 @@ SetFunctionValue ("" + $fX + " " + $fY + " " + $fZ)''', 'float fX\nfloat fY\nflo
 def squad(player):
     """Where the three stand, in metres, and whom they fight."""
     for n in range(3):
-        said(f'mate {n + 1}', player.game.answer(f'''let rMate := player.AuxVarGetRef "*HWMate" {n}
+        said(f'mate {n + 1}', player.game.answer(f'''let rMate := player.AuxVarGetRef "_HWMate" {n}
 let rFoe := rMate.GetCombatTarget
 SetFunctionValue ("" + $((rMate.GetPos X) / {UNIT}) + " " + $((rMate.GetPos Y) / {UNIT}) + " " + $((rMate.GetPos Z) / {UNIT}) + " fights " + $rFoe)''', 'ref rMate\nref rFoe'))
 
@@ -135,7 +135,7 @@ def terrace(player):
     player.wait(lambda: player.kept('Act') >= 3, 6)
     time.sleep(1.2)
     player.look_at(player.of(THIEF, 'GetPos X') / UNIT, player.of(THIEF, 'GetPos Y') / UNIT), player.picture('flight')
-    said('the pelican came', came), said('stolen', player.game.answer('let rGear := player.AuxVarGetRef "*HWGear"\nSetFunctionValue rGear', 'ref rGear'))
+    said('the pelican came', came), said('stolen', player.game.answer('let rGear := player.AuxVarGetRef "_HWGear"\nSetFunctionValue rGear', 'ref rGear'))
     player.wait(lambda: player.beat >= 6, 40)
 
 
@@ -153,7 +153,7 @@ def walkway(player):
         for g in GATORS: player.game.run(f'let rIt := GetFormFromMod "{player.LAND}" "{g:06X}"\nrIt.Kill', 'ref rIt')
     said('walked up to the roof', player.walk(TO_THE_ROOF[3:]))
     time.sleep(1.5), player.look(0, 10), player.picture('dropped')
-    player.game.run('let rGear := player.AuxVarGetRef "*HWGear"\nif (player.GetItemCount rGear) == 0\nplayer.AddItem rGear 1 1\nendif', 'ref rGear')      # picking up is a key press that needs an eye
+    player.game.run('let rGear := player.AuxVarGetRef "_HWGear"\nif (player.GetItemCount rGear) == 0\nplayer.AddItem rGear 1 1\nendif', 'ref rGear')      # picking up is a key press that needs an eye
     player.wait(lambda: player.beat >= 7, 10)
 
 
@@ -171,13 +171,18 @@ def opening(player):
     said('ended with beat', int(player.kept('Beat')))
 
 
+def anew(game, x=210, y=-7000):
+    """The story from its beginning, with the boat at a place. Another trial may have used the boat, or told the story to keep still."""
+    for n in range(3): game.run(f'let rBoat := player.AuxVarGetRef "_HWMate" {n}\nif eval IsReference rBoat\nlet rCall := CompileScript "FCSquad/Leave.txt"\nCall rCall rBoat\nrBoat.Disable 0\nendif', 'ref rBoat\nref rCall')
+    game.run(f'let rCall := CompileScript "HighWater/Loose.txt"\nCall rCall\nlet rBoat := GetFormFromMod "{Player.LAND}" "{BOAT:06X}"\nrBoat.SetPosEx {x} {y} 4\nrBoat.SetAngleEx 0 0 0\nrBoat.AuxVarSetFlt "*HWSpeed" 0\nplayer.AuxVarSetFlt "_HWCrew" 0\nplayer.AuxVarSetFlt "_HWAboard" 0\nplayer.AuxVarSetFlt "_HWBeat" 0', 'ref rBoat\nref rCall')
+
+
 def main():
     game = Game([], [], 0)
     game.console('tgm')
     # Dressed, and with their own eyes: two minutes without a key and the game would show the player from outside.
     game.run(f'SetNumericGameSetting fVanityModeAutoDelay {10 ** 6}\nToggleFirstPerson 1\nlet rArmour := GetFormFromMod "FalloutNV.esm" "{ARMOUR}"\nplayer.AddItem rArmour 1 1\nplayer.EquipItem rArmour 0 1', 'ref rArmour')
-    # Another trial may have used the boat and told the story to keep still.
-    game.run(f'let rBoat := GetFormFromMod "{Player.LAND}" "{BOAT:06X}"\nrBoat.SetPosEx 210 -7000 4\nrBoat.SetAngleEx 0 0 0\nrBoat.AuxVarSetFlt "*HWSpeed" 0\nplayer.AuxVarSetFlt "*HWClock" 0\nplayer.AuxVarSetFlt "*HWCrew" 0\nplayer.AuxVarSetFlt "*HWAboard" 0\nplayer.AuxVarSetFlt "*HWBeat" 0', 'ref rBoat')
+    anew(game)
     said('arrived', game.move('HWMiami', 210, -7000, 60))
     opening(Player(game))
 

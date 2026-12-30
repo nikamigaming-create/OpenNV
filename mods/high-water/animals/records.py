@@ -26,8 +26,8 @@ def acts(animal, first, key):
     return b''.join(said), forms
 
 
-def gator(form, name, parts, title='Gator', size=1., health=340, harm=36, model='gator.nif', **more):
-    return creature(form, Creature(name, title, FOLDER + 'gator', (model,), parts, WALKS | SWIMS, health, harm, reach=165, weight=300., turning=130., size=size, aggression=2, confidence=4, level=10, box=((-60, -230, 0), (60, 170, 110)), **more))
+def gator(form, name, parts, title='Gator', size=1., health=340, harm=36, model='gator.nif', aggression=2, **more):
+    return creature(form, Creature(name, title, FOLDER + 'gator', (model,), parts, WALKS | SWIMS, health, harm, reach=165, weight=300., turning=130., size=size, aggression=aggression, confidence=4, level=10, box=((-60, -230, 0), (60, 170, 110)), **more))
 
 
 def pelican(form, name, parts, title='Pelican', **more):

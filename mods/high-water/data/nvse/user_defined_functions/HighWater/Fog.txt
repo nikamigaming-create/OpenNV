@@ -1,5 +1,5 @@
 ; Pink lights in the fog north of the street: one, then five, then thirty. Then the title. Says 1 when it has faded.
-; Places A20 to A3D are the flamingos, A1A to A1F the lights of the nearest ones. *HWHerd: how many have come.
+; Places A20 to A3D are the flamingos, A1A to A1F the lights of the nearest ones. _HWHerd: how many have come.
 float fClock
 int iWanted
 int iCome
@@ -10,7 +10,7 @@ ref rLamp
 ref rSound
 ref rNight
 begin function { fClock }
-    let iCome := player.AuxVarGetFlt "*HWHerd"
+    let iCome := player.AuxVarGetFlt "_HWHerd"
     if fClock > 11
         let iWanted := 30
     elseif fClock > 7
@@ -20,11 +20,11 @@ begin function { fClock }
     endif
     if iCome < iWanted
         ; One on each frame, so that no frame has to bring many.
-        let rBird := player.AuxVarGetRef "*HWFlock" iCome
+        let rBird := player.AuxVarGetRef "_HWFlock" iCome
         rBird.Enable 1
         rBird.SetRestrained 1
         if iCome < 6
-            let rLamp := player.AuxVarGetRef "*HWLamp" iCome
+            let rLamp := player.AuxVarGetRef "_HWLamp" iCome
             rLamp.Enable 1
         endif
         if iCome == 0 || iCome == 4 || iCome == 17
@@ -36,12 +36,12 @@ begin function { fClock }
             endif
             rBird.PlaySound3D rSound
         endif
-        player.AuxVarSetFlt "*HWHerd" (iCome + 1)
+        player.AuxVarSetFlt "_HWHerd" (iCome + 1)
     endif
 
     if fClock > 15
-        if (player.AuxVarGetFlt "*HWTitle") == 0
-            player.AuxVarSetFlt "*HWTitle" 1
+        if (player.AuxVarGetFlt "_HWTitle") == 0
+            player.AuxVarSetFlt "_HWTitle" 1
             InjectUIXML "HUDMainMenu" "menus\prefabs\HighWater\title.xml"
             let rSound := GetFormFromMod "HighWater.esp" "000896"
             player.PlaySound3D rSound

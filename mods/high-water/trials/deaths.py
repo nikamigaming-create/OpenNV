@@ -64,9 +64,9 @@ def main(animals):
     game, do = c.game, lambda lines: c.game.run(FIND + lines, DECLARED)
     # An ordinary player stands there and looks. The flying camera has no collisions, and without them the game lets nobody fall, not
     # even its own gecko: a dead body stops half way, and its skin is pulled long.
-    c.do('player.AuxVarSetFlt "*HWBeat" 8')
+    c.do('player.AuxVarSetFlt "_HWBeat" 8')
     said('there', game.move('HWMiami', (PLACE[0] - 4.2) * UNIT, (PLACE[1] - 1.5) * UNIT, 120))
-    c.do('player.AuxVarSetFlt "*HWBeat" 8\nSetNumericGameSetting fVanityModeAutoDelay 1000000')
+    c.do('player.AuxVarSetFlt "_HWBeat" 8\nSetNumericGameSetting fVanityModeAutoDelay 1000000')
     Player(game).look(70, 22)
     do(c.find('000806', 'rMod') + 'ForceWeather rMod 1')
     x, y = (v * UNIT for v in PLACE)

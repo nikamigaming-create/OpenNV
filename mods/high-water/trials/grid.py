@@ -37,7 +37,7 @@ def main(land, names):
     camera = Camera()
     game, one, (world, half) = camera.game, SCRATCH / 'look/one.jpg', LANDS[land]
     camera.take()
-    camera.do('player.AuxVarErase "*HWEyeAt"\nplayer.AuxVarSetFlt "*HWEyeLasts" 0\nplayer.AuxVarSetFlt "*HWBeat" 8')
+    camera.do('player.AuxVarErase "*HWEyeAt"\nplayer.AuxVarSetFlt "*HWEyeLasts" 0\nplayer.AuxVarSetFlt "_HWBeat" 8')
     if not game.move(world, 0, 0, 5 * UNIT): raise SystemExit('Never arrived')
     at = 0., 0.
     for name in names or squares():

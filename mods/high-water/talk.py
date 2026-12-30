@@ -14,6 +14,7 @@ VOICES, QUEST, ROW, BANTER = OWN | 0x2620, OWN | 0x2626, OWN | 0x2627, OWN | 0x2
 LINES, TOPICS, ROOM = OWN | 0x2660, OWN | 0x26c0, 16             # everybody has room for so many lines
 GREETING, GET_IS_ID, GET_STAGE = 0xc8, 72, 58
 IS, BELOW = 0, 0x80
+HAS_SCRIPT = 0x2000                                     # without it the game never looks for the script of an answer
 
 Line = namedtuple('Line', 'asked answer when goes_to', defaults=(None, None))
 """``asked``: what the player says; nothing for the greeting. ``when``: (IS or BELOW, stage of the row) for lines that have their time.
@@ -72,8 +73,9 @@ def records():
     for number, speaker, topic, line in spoken():
         said = field('DATA', bytes(4)) + field('QSTI', QUEST) + field('TRDT', P('<IIIB3xIB3x', 0, 50, 0, 1, 0, 1)) + field('NAM1', line.answer) + field('NAM2', '') + field('NAM3', '')
         said += only(IS, 1., GET_IS_ID, speaker.form) + (only(line.when[0], float(line.when[1]), GET_STAGE, ROW) if line.when else b'')
-        said += NOTHING + field('NEXT', b'') + (script(('SetStage', ROW, line.goes_to)) if line.goes_to else NOTHING) + field('ANAM', speaker.form)
-        info, form = record('INFO', LINES + number, said), TOPICS + number
+        # The stage begins with the answer and not after it, so that nobody misses it by walking away.
+        said += (script(('SetStage', ROW, line.goes_to)) if line.goes_to else NOTHING) + field('NEXT', b'') + NOTHING + field('ANAM', speaker.form)
+        info, form = record('INFO', LINES + number, said, HAS_SCRIPT if line.goes_to else 0), TOPICS + number
         if topic == 'GREETING': greetings += info; continue
         if speaker.theirs: banter.append((number % ROOM, number, form))
         topics += record('DIAL', form, field('EDID', topic) + field('QSTI', QUEST) + field('FULL', line.asked or topic) + field('PNAM', P('<f', 60. + 40 * bool(line.when) - number % ROOM)) + field('DATA', b'\0\0' if speaker.theirs else b'\0\2')) + group(form, 7, info)

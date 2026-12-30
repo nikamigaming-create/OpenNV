@@ -77,7 +77,11 @@ pump, her hut and a boat at its rope. The ladder in the middle has a chain acros
 | What the trip's scripts can ask for | Where |
 |---|---|
 | `HWGladesLowRoadPlace` | on the road where one arrives, looking south |
-| `HWGladesTruckPlace` | beside Ardith's pump, where the truck stops |
+| `HWGladesTruckPlace` | beside Ardith's pump, for a person: a truck does not fit between the pump and the counter |
+| `HWGladesWakePlace` | the dry end of the Low Road, looking at the station |
+| `HWGladesTruckStandPlace` | the middle of 900 by 420 units on the road, for the truck |
+| `HWGladesRoadOutPlace` | where the road out begins |
+| `HWGladesPartNestPlace`, `HWGladesPartCampPlace`, `HWPartRoofPlace` | a part of the truck each: beside the dead man at the nest, in the skinners' camp, among the luggage on the hotel's terrace |
 | `HWGladesDockPlace` | on Nell's dock, where the boat leaves |
 | `HWGladesArdithPlace`, `HWGladesNellPlace` | the sisters |
 
@@ -96,5 +100,14 @@ They do not make up. They get a reason to shout, which is better. `mods/high-wat
 
 The squad speaks up by itself in the first night, nine lines in three places: on the dark water, on the way to the landing, and when it is over
 (`Banter.txt`). `hear.py` checks every recording for length, loudness and holes, and for whether a machine understands the words.
+
+### The squad
+
+Brill, Pardo and Sato take orders from the raft on. `mods/squad` is the part that does it, the same one in Florida and in Brahmin Wood, and it
+needs no other mod: `squad.py` says at its top how a land calls it. Use a soldier to give them an order, or press G, or Back and the left
+shoulder of a controller, for all of them. In the headset one uses a soldier. The pages are the game's own message boxes.
+
+Follow, wait, go where one looks, guard, attack, hold fire, crouch, their things, and take over their body. Whoever falls stays down until
+somebody uses them. `trials/squad_orders.py` gives every order through the pages and measures in the game what comes of it.
 
 Still open there: the price of fuel, mouths that move with the voices, and the truck itself, which belongs to the trip and not to the land.

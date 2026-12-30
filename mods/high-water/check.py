@@ -11,18 +11,18 @@ import sys
 import zlib
 from pathlib import Path
 
-sys.path[:0] = [str(Path(__file__).parent / 'things'), str(Path(__file__).parent / 'animals')]
+sys.path[:0] = [str(Path(__file__).parent / 'things'), str(Path(__file__).parent / 'animals'), str(Path(__file__).parents[1] / 'squad')]
 from kit.people import fields
 from kit.records import OWN
 from row import GOALS, STAGES
-from talk import file, spoken
+from talk import HAS_SCRIPT, file, spoken
 
 OWN_BYTE, PLACED = OWN >> 24, ('REFR', 'ACHR', 'ACRE')
-SQUARE, PERSISTENT = 4096, 0x400
+SQUARE, PERSISTENT, NO_FAST_TRAVEL = 4096, 0x400, 2
 
 
 def read(raw):
-    """Every record: (kind, form, its fields by name)."""
+    """Every record: (kind, form, its flags and fields by name)."""
     at = 0
     while at < len(raw):
         size, = struct.unpack_from('<I', raw, at + 4)
@@ -30,7 +30,7 @@ def read(raw):
         flags, form = struct.unpack_from('<2I', raw, at + 8)
         data = raw[at + 24:at + 24 + size]
         if flags & 0x40000: data = zlib.decompress(data[4:])
-        kept = {}
+        kept = {'FLAGS': flags}
         for tag, value in fields(data): kept.setdefault(tag, value)
         yield raw[at:at + 4].decode(), form, kept
         at += 24 + size
@@ -54,7 +54,21 @@ def outside(raw):
         at += 24 + size
 
 
+def installation(mod):
+    """Look for stale copies as well as absent functions after a partial land build."""
+    here = Path(__file__).resolve().parent
+    for source in (here / 'data', here.parent / 'squad/data'):
+        for path in (source / 'nvse').rglob('*.txt'):
+            relative = path.relative_to(source)
+            installed = mod / relative
+            if not installed.is_file():
+                yield f'Missing script {relative}'
+            elif path.read_bytes() != installed.read_bytes():
+                yield f'Stale script {relative}'
+
+
 def faults(mod):
+    yield from installation(mod)
     rows = list(read((mod / 'HighWater.esp').read_bytes()))
     forms = collections.Counter(form for _, form, _ in rows)
     yield from (f'form {form:x} is used {many} times' for form, many in forms.items() if many > 1)
@@ -69,6 +83,8 @@ def faults(mod):
         elif 'MODL' in kept:
             model = kept['MODL'][:-1].decode('latin1').replace('\\', '/')
             if model.lower().startswith('highwater/') and not (mod / 'meshes' / model).exists(): yield f'{model} is missing'
+    # Whoever sits in the boat would be pulled back out of every other land, so nobody may leave by the map.
+    yield from (f'world {form:x} lets the player travel by the map' for kind, form, kept in rows if kind == 'WRLD' and not kept['DATA'][0] & NO_FAST_TRAVEL)
     yield from (f'door {form:x} does not lead back' for form, other in doors.items() if doors.get(other) != form)
     for path in (mod / 'meshes/HighWater').glob('*.nif'):
         for picture in {name.decode('latin1').replace('\\', '/') for name in re.findall(rb'(?i)textures[\\/]highwater[\w\\/ .]*?\.dds', path.read_bytes())}:
@@ -76,6 +92,7 @@ def faults(mod):
     astray = collections.Counter(world for world, *_ in outside((mod / 'HighWater.esp').read_bytes()) if world == 'HWGlades')
     yield from (f'{many} things in {world} lie outside the square they are filed under' for world, many in astray.items())
     yield from (f'the goal "{words}" points at {who:x}, which is nowhere' for _, words, who in GOALS if who not in forms)
+    yield from (f'answer {form:x} has a script that the game never looks for, or none and says it has' for kind, form, kept in rows if kind == 'INFO' and bool(kept.get('SCDA')) != bool(kept['FLAGS'] & HAS_SCRIPT))
     begun = {line.goes_to for *_, line in spoken()}
     yield from (f'nobody can bring about stage {stage}' for stage, *_ in STAGES if stage not in begun)
     yield from (f'{speaker.name} has no recording of "{line.answer}"' for number, speaker, topic, line in spoken() if not (mod / f'{file(number, speaker, topic)}.wav').exists())

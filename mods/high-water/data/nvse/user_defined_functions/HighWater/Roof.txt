@@ -1,5 +1,5 @@
 ; The pelican on the terrace looks at the player, hops over, takes what they hold in their hands, and flies to the roof across the street.
-; *HWAct: 0 it looks   1 it comes   2 it snatches   3 it flies away. Says 1 when it has landed over there.
+; _HWAct: 0 it looks   1 it comes   2 it snatches   3 it flies away. Says 1 when it has landed over there.
 float fClock
 int iAct
 int iNext
@@ -16,12 +16,12 @@ ref rStart
 string_var sModel
 begin function { fClock }
     let rBird := GetFormFromMod "HighWater.esp" "000A12"
-    let iAct := player.AuxVarGetFlt "*HWAct"
+    let iAct := player.AuxVarGetFlt "_HWAct"
     let iNext := iAct
     let rStart := CompileScript "HighWater/FlyStart.txt"
     if rBird.GetDead
         ; Shot before it could do it: then nothing is stolen, and the story goes on.
-        player.AuxVarSetFlt "*HWAct" 0
+        player.AuxVarSetFlt "_HWAct" 0
         SetFunctionValue 1
         return
     endif
@@ -33,11 +33,11 @@ begin function { fClock }
         ; Only somebody who stands on the terrace, not on the raft below it.
         if (player.GetPos Z) > 95 && fClock > 5 && ((rBird.GetDistance player) < 560 || fClock > 30)
             let rIdle := GetFormFromMod "HighWater.esp" "000918"
-            rBird.AuxVarSetRef "*HWLeave" rIdle
+            rBird.AuxVarSetRef "_HWLeave" rIdle
             let rIdle := GetFormFromMod "HighWater.esp" "000919"
-            rBird.AuxVarSetRef "*HWArrive" rIdle
+            rBird.AuxVarSetRef "_HWArrive" rIdle
             let rIdle := GetFormFromMod "HighWater.esp" "00091A"
-            rBird.AuxVarSetRef "*HWFly" rIdle
+            rBird.AuxVarSetRef "_HWFly" rIdle
             ; It lands an arm's length before the player.
             let rSpot := GetFormFromMod "HighWater.esp" "000A13"
             let fSide := (rBird.GetPos X) - (player.GetPos X)
@@ -57,14 +57,14 @@ begin function { fClock }
             let iNext := 2
         endif
     elseif iAct == 2
-        if fClock > 0.45 && (player.AuxVarGetFlt "*HWStolen") == 0
-            player.AuxVarSetFlt "*HWStolen" 1
+        if fClock > 0.45 && (player.AuxVarGetFlt "_HWStolen") == 0
+            player.AuxVarSetFlt "_HWStolen" 1
             let rSound := GetFormFromMod "HighWater.esp" "000888"
             rBird.PlaySound3D rSound
             let rItem := player.GetEquippedItemRef 5
             if eval (IsReference rItem)
                 let rGear := rItem.GetBaseObject
-                player.AuxVarSetRef "*HWGear" rGear
+                player.AuxVarSetRef "_HWGear" rGear
                 ; Never rItem.MoveToContainer: that closes the game.
                 player.UnequipItem rGear 0 1
                 player.RemoveItemTarget rGear rBird 1 1
@@ -83,6 +83,9 @@ begin function { fClock }
             let iNext := 3
         endif
     elseif (rBird.AuxVarGetFlt "*HWPhase") == 0
+        ; Whoever saved while it flew finds it over there all the same.
+        let rSpot := GetFormFromMod "HighWater.esp" "000A14"
+        rBird.SetPosEx (rSpot.GetPos X) (rSpot.GetPos Y) (rSpot.GetPos Z)
         rBird.SetRestrained 1
         let iNext := 0
         SetFunctionValue 1
@@ -90,7 +93,7 @@ begin function { fClock }
 
     sv_Destruct sModel
     if iNext != iAct
-        player.AuxVarSetFlt "*HWAct" iNext
+        player.AuxVarSetFlt "_HWAct" iNext
         player.AuxVarSetFlt "*HWClock" 0
     endif
 end

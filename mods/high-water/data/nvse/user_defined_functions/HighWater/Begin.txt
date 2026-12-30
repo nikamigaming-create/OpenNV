@@ -1,22 +1,44 @@
-; The player sits in the boat, and the engine runs. Crew.txt brings the knights.
+; The player sits down in the boat, and the engine runs. One thing at a time, a quarter of a second apart: all of them in the first frames
+; after a journey end the game. Gives 1 when everything is done. Crew.txt brings the soldiers afterwards.
 ; It is night here at every hour, so the clock is left alone: setting it in a game that has just begun stops the game.
 ref rBoat
 ref rGun
 ref rCells
-begin function { rBoat }
-    SetGlobalValue TimeScale 1
-    player.AuxVarSetRef "*HWBoat" rBoat
-    player.SyncPos rBoat 0 0 "Seat"
-    ToggleFirstPerson 1
-    ; Nobody of a squad goes out at night with empty hands.
-    let rGun := player.GetEquippedObject 5
-    if (IsFormValid rGun) == 0
-        let rGun := GetFormFromMod "FalloutNV.esm" "004336"
-        let rCells := GetFormFromMod "FalloutNV.esm" "004485"
-        player.AddItem rCells 240 1
-        player.AddItem rGun 1 1
-        player.EquipItem rGun 0 1
+ref rGather
+float fClock
+float fScale
+int iStep
+begin function { rBoat, fClock }
+    SetFunctionValue 0
+    let iStep := player.AuxVarGetFlt "*HWBegun"
+    if fClock < 1.5 + 0.25 * iStep
+        return
     endif
-    let rGun := CompileScript "HighWater/Gather.txt"
-    Call rGun
+    player.AuxVarSetFlt "*HWBegun" (iStep + 1)
+    if iStep == 0
+        if (player.AuxVarGetFlt "_HWTimeScale") == 0
+            let fScale := GetGlobalValue TimeScale
+            player.AuxVarSetFlt "_HWTimeScale" fScale
+        endif
+        SetGlobalValue TimeScale 1
+        let rGather := CompileScript "HighWater/Gather.txt"
+        Call rGather
+    elseif iStep == 1
+        player.AuxVarSetRef "*HWBoat" rBoat
+        player.SyncPos rBoat 0 0 "Seat"
+    elseif iStep == 2
+        ToggleFirstPerson 1
+    else
+        ; Nobody of a squad goes out at night with empty hands.
+        let rGun := player.GetEquippedObject 5
+        if (IsFormValid rGun) == 0
+            let rGun := GetFormFromMod "FalloutNV.esm" "004336"
+            let rCells := GetFormFromMod "FalloutNV.esm" "004485"
+            player.AddItem rCells 240 1
+            player.AddItem rGun 1 1
+            player.EquipItem rGun 0 1
+        endif
+        player.AuxVarErase "*HWBegun"
+        SetFunctionValue 1
+    endif
 end

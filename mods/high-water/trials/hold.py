@@ -11,10 +11,9 @@ from pathlib import Path
 
 from game import SCRATCH, WATER, WIRE, Game
 
-SQUAD_MOD = Path('D:/TTWVR/Filthy Flashlight/mods/Enclave Commander - Optional Original')
-FUNCTIONS = Path(__file__).parents[1] / 'data'                          # what the finished mod runs too
-MODS = {'Trial helm': Path(__file__).parent / 'helm', 'Trial world': SCRATCH / 'world', 'High Water': SCRATCH / 'mod', 'Functions': FUNCTIONS, 'Squad orders': SQUAD_MOD}
-PLUGINS = ['EnclaveCommanderNV.esm', 'HWTrial.esp', 'HighWater.esp']
+MODS_HERE = Path(__file__).parents[2]                                   # their scripts win over the copies in the finished mod
+MODS = {'Trial helm': Path(__file__).parent / 'helm', 'Trial world': SCRATCH / 'world', 'Squad': MODS_HERE / 'squad/data', 'Functions': MODS_HERE / 'high-water/data', 'High Water': SCRATCH / 'mod'}
+PLUGINS = ['HWTrial.esp', 'HighWater.esp']
 ON_DECK = (-6144, 0, 140)
 
 TRIALS = ('lines', 'water_look', 'crossings', 'boat', 'feet', 'play', 'street_look', 'squad_orders')       # the look comes after the story, or the story would begin during it
@@ -23,11 +22,17 @@ PAUSE = 20                                                              # second
 
 
 def attempt(name):
-    """A trial that breaks says so and leaves the turn to the next one."""
+    """One trial, or only some parts of it: trial:part+part. If it breaks, it says so and leaves the turn to the next one."""
     start = time.time()
-    try: importlib.import_module(name).main()
-    except (Exception, SystemExit): traceback.print_exc()
-    print(f'---- {name}: {time.time() - start:.0f} s', flush=True)
+    trial, _, parts = name.partition(':')
+    try:
+        importlib.import_module(trial).main(*filter(None, [parts]))
+    except (Exception, SystemExit):
+        traceback.print_exc()
+        return False
+    finally:
+        print(f'---- {name}: {time.time() - start:.0f} s', flush=True)
+    return True
 
 
 def turn(names, end):
@@ -39,11 +44,17 @@ def turn(names, end):
         if not isinstance(seen := game.picture(SCRATCH / 'look/first.jpg'), Path):
             print(f'The game does not draw: {seen}', flush=True)
             return False
+        failed = []
         for name in names:
-            if time.time() < end - CLOSING and game.until(game.alive, PAUSE): attempt(name)
+            if time.time() >= end - CLOSING or not game.until(game.alive, PAUSE):
+                failed.append(f'{name} did not start')
+            elif not attempt(name):
+                failed.append(name)
         while time.time() < end - CLOSING and game.until(game.alive, PAUSE) and not (WIRE / 'end').exists(): time.sleep(1)
         faults = WIRE / 'faults.txt'
         print('closing', faults.read_text() if faults.exists() else 'no faults', flush=True)
+        if failed:
+            raise RuntimeError('Incomplete trials: ' + ', '.join(failed))
         return True
 
 

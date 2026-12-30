@@ -4,21 +4,21 @@ int iThing
 begin function {}
     let rThing := GetFormFromMod "HighWater.esp" "000A16"
     while iThing < 4
-        player.AuxVarSetRef "*HWGator" rThing iThing
+        player.AuxVarSetRef "_HWGator" rThing iThing
         let rThing := rThing.GetLinkedRef
         let iThing += 1
     loop
     let iThing := 0
     let rThing := GetFormFromMod "HighWater.esp" "000A1A"
     while iThing < 6
-        player.AuxVarSetRef "*HWLamp" rThing iThing
+        player.AuxVarSetRef "_HWLamp" rThing iThing
         let rThing := rThing.GetLinkedRef
         let iThing += 1
     loop
     let iThing := 0
     let rThing := GetFormFromMod "HighWater.esp" "000A20"
     while iThing < 30
-        player.AuxVarSetRef "*HWFlock" rThing iThing
+        player.AuxVarSetRef "_HWFlock" rThing iThing
         let rThing := rThing.GetLinkedRef
         let iThing += 1
     loop

@@ -15,17 +15,17 @@ ref rFog
 string_var sModel
 begin function { fClock }
     let rBird := GetFormFromMod "HighWater.esp" "000A12"
-    if (player.AuxVarGetFlt "*HWGators") == 0
+    if (player.AuxVarGetFlt "_HWGators") == 0
         if (player.GetPos X) > -420 && (player.GetPos X) < 700 && (player.GetPos Y) > 2450
-            player.AuxVarSetFlt "*HWGators" 1
-            player.AuxVarSetFlt "*HWSince" fClock
+            player.AuxVarSetFlt "_HWGators" 1
+            player.AuxVarSetFlt "_HWSince" fClock
             while iGator < 4
-                let rGator := player.AuxVarGetRef "*HWGator" iGator
+                let rGator := player.AuxVarGetRef "_HWGator" iGator
                 rGator.Enable 0
                 ; The first two go for the player, the others for the squad.
                 let rPrey := player
                 if iGator > 1
-                    let rPrey := player.AuxVarGetRef "*HWMate" (iGator - 2)
+                    let rPrey := player.AuxVarGetRef "_HWMate" (iGator - 2)
                     if eval !(IsReference rPrey)
                         let rPrey := player
                     endif
@@ -33,7 +33,7 @@ begin function { fClock }
                 rGator.StartCombat rPrey
                 let iGator += 1
             loop
-            let rGator := player.AuxVarGetRef "*HWGator" 0
+            let rGator := player.AuxVarGetRef "_HWGator" 0
             let rSound := GetFormFromMod "HighWater.esp" "000891"
             rGator.PlaySound3D rSound
             let rSound := GetFormFromMod "HighWater.esp" "000880"
@@ -41,31 +41,31 @@ begin function { fClock }
         endif
     endif
     while iGator < 4
-        let rGator := player.AuxVarGetRef "*HWGator" iGator
+        let rGator := player.AuxVarGetRef "_HWGator" iGator
         ; After a minute whoever still lurks in the water, away from the player, has had enough and dives. The story never waits for it.
-        if fClock > (player.AuxVarGetFlt "*HWSince") + 60 && rGator.GetDead == 0 && (rGator.GetPos Z) < 40 && (rGator.GetDistance player) > 450
+        if fClock > (player.AuxVarGetFlt "_HWSince") + 60 && rGator.GetDead == 0 && (rGator.GetPos Z) < 40 && (rGator.GetDistance player) > 450
             rGator.Disable 1
         endif
         let iDead += (rGator.GetDead || rGator.GetDisabled)
         let iGator += 1
     loop
-    if (player.AuxVarGetFlt "*HWGators") == 0
+    if (player.AuxVarGetFlt "_HWGators") == 0
         let iDead := 0
     endif
 
     ; The last one is dead, and the fog rolls in while the player climbs up to the pelican.
-    if iDead > 3 && (player.AuxVarGetFlt "*HWFoggy") == 0
-        player.AuxVarSetFlt "*HWFoggy" 1
+    if iDead > 3 && (player.AuxVarGetFlt "_HWFoggy") == 0
+        player.AuxVarSetFlt "_HWFoggy" 1
         let rFog := GetFormFromMod "HighWater.esp" "000807"
         SetWeather rFog 1
     endif
 
-    let rGear := player.AuxVarGetRef "*HWGear"
+    let rGear := player.AuxVarGetRef "_HWGear"
     if (IsFormValid rGear) == 0
         ; It got nothing, because the player's hands were empty or because it was shot.
         let iFree := 1
-    elseif rBird.GetDead == 0 && (rBird.GetDistance player) < 330 && (player.AuxVarGetFlt "*HWDropped") == 0
-        player.AuxVarSetFlt "*HWDropped" 1
+    elseif rBird.GetDead == 0 && (rBird.GetDistance player) < 330 && (player.AuxVarGetFlt "_HWDropped") == 0
+        player.AuxVarSetFlt "_HWDropped" 1
         let sModel := "Load|" + (GetModelPath rGear)
         AttachModel rBird 0 sModel
         sv_Destruct sModel
@@ -78,7 +78,7 @@ begin function { fClock }
     elseif (player.GetItemCount rGear) > 0
         let iFree := 1
     endif
-    if (player.AuxVarGetFlt "*HWGators") == 0
+    if (player.AuxVarGetFlt "_HWGators") == 0
         let iFree := 0
     endif
     SetFunctionValue (iFree && iDead > 3)

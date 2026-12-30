@@ -15,7 +15,7 @@ ROOF = -26.6 * UNIT, 39.55 * UNIT, 1.6 * UNIT
 def main():
     c = Wild('doors')
     game = c.game
-    c.do('player.AuxVarSetFlt "*HWBeat" 8')                    # the story of the first night is not what is tried here
+    c.do('player.AuxVarSetFlt "_HWBeat" 8')                    # the story of the first night is not what is tried here
     def seen(name): said(name, game.picture(SCRATCH / f'look/doors-{name}.jpg'))
     def through(name, door):
         c.do(c.find(door) + 'rIt.Activate player 1')

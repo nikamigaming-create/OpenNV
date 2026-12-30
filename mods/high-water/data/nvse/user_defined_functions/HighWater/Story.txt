@@ -1,4 +1,5 @@
-; The opening of High Water, beat by beat. *HWBeat on the player says which one runs, *HWClock how many seconds it has run.
+; The opening of High Water, beat by beat. _HWBeat on the player says which one runs, *HWClock how many seconds it has run.
+; What begins with _HW is kept in the save. A beat begins again after loading, and whoever has not been at the raft sits down again first.
 ;   0 not begun   1 dark water   2 the sign comes on   3 Old Glory   4 to the landing   5 the pelican   6 the walkway   7 the fog   8 done
 ref rLand
 ref rBoat
@@ -14,19 +15,37 @@ ref rTalk
 int iBeat
 int iNext
 int iDone
+int iStands
 float fClock
 float fNorth
 begin function {}
     let rLand := GetFormFromMod "HighWater.esp" "000800"
     if (IsFormValid rLand) == 0
         return
-    elseif (player.GetInWorldspace rLand) == 0 || MenuMode
+    endif
+    if GetGameLoaded
+        let rScene := CompileScript "HighWater/Loose.txt"
+        Call rScene
+    endif
+    if MenuMode
+        return
+    elseif (player.GetInWorldspace rLand) == 0
+        if player.AuxVarGetFlt "*HWHere"
+            let rScene := CompileScript "HighWater/Away.txt"
+            Call rScene
+        endif
         return
     endif
+    player.AuxVarSetFlt "*HWHere" 1
     let rBoat := GetFormFromMod "HighWater.esp" "000A0B"
-    let iBeat := player.AuxVarGetFlt "*HWBeat"
+    let iBeat := player.AuxVarGetFlt "_HWBeat"
     let iNext := iBeat
     let fClock := (player.AuxVarGetFlt "*HWClock") + GetSecondsPassed
+    ; Whoever comes by truck is let go by the truck first, and the boat has to be there before anybody sits down in it.
+    let iStands := iBeat < 5 && (player.AuxVarGetFlt "*HWSeated") == 0
+    if iStands && ((player.AuxVarGetFlt "_FCTripPhase") || (rBoat.GetNifBlockScale "Seat") <= 0)
+        let fClock := 0
+    endif
     player.AuxVarSetFlt "*HWClock" fClock
 
     let rHelm := CompileScript "HighWater/Helm.txt"
@@ -39,10 +58,16 @@ begin function {}
     Call rTalk iBeat
     let fNorth := player.GetPos Y
 
-    if iBeat == 0
-        let rSound := CompileScript "HighWater/Begin.txt"
-        Call rSound rBoat
-        let iNext := 1
+    if iStands
+        let rScene := CompileScript "HighWater/Begin.txt"
+        let iDone := Call rScene rBoat fClock
+        if iDone
+            player.AuxVarSetFlt "*HWSeated" 1
+            player.AuxVarSetFlt "*HWClock" 0
+            if iBeat == 0
+                let iNext := 1
+            endif
+        endif
     elseif iBeat == 1
         let rCrew := CompileScript "HighWater/Crew.txt"
         Call rCrew fClock
@@ -88,7 +113,7 @@ begin function {}
     endif
 
     if iNext != iBeat
-        player.AuxVarSetFlt "*HWBeat" iNext
+        player.AuxVarSetFlt "_HWBeat" iNext
         player.AuxVarSetFlt "*HWClock" 0
     endif
 end

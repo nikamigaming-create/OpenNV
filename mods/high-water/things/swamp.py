@@ -12,6 +12,7 @@ import station
 from carpentry import boards, lantern
 from growth import drape, floats, stem
 from kit.building import Build, lattice, turn
+from kit.surfaces import MATERIALS
 
 HALF = 117.                               # from the middle to the edge of what is built
 NEST, HUT, HUT_TURN = np.array((0., 14.)), np.array((25., -13.)), 24.
@@ -326,6 +327,53 @@ def nest():
     b.solids.append((np.concatenate([np.c_[r * np.cos(angle[:-1:4]), r * np.sin(angle[:-1:4]), np.full(12, z)] for r, z in ((2.6, -.2), (1.5, .55), (.4, .8))]),
                      np.array([f for k in range(2) for n in range(12) for f in ((k * 12 + n, k * 12 + (n + 1) % 12, k * 12 + 12 + n), (k * 12 + (n + 1) % 12, k * 12 + 12 + (n + 1) % 12, k * 12 + 12 + n))] + [(24, 24 + n, 25 + n) for n in range(1, 11)])))
     return b, eggs
+
+
+DRAGGED = (-18.6, 33.), (-17.2, 28.6), (-14., 24.), (-9.6, 18.2), (-3.6, 16.2)       # out of the shallow water on the side of the road, and up to the nest
+
+
+def walked_on(x, y):
+    """Height of the ground as the game draws it: straight between points that are 128 units apart, in steps of 8."""
+    apart = 128 / 70
+    left, low = np.floor(np.asarray(x) / apart), np.floor(np.asarray(y) / apart)
+    east, north = np.asarray(x) / apart - left, np.asarray(y) / apart - low
+    corner = lambda a, b: np.round(ground((left + a) * apart, (low + b) * apart) * 70 / 8) * 8 / 70
+    return (corner(0, 0) * (1 - east) + corner(1, 0) * east) * (1 - north) + (corner(0, 1) * (1 - east) + corner(1, 1) * east) * north
+
+
+def drag():
+    """What the mother brings home she pulls through the mud: a wet groove with high edges, wide enough to be seen from the road, a smear of
+    what she was pulling, the marks of her claws, and what fell off on the way."""
+    b, chance = Build(12), np.random.default_rng(12)
+    t = np.linspace(0, len(DRAGGED) - 1, 110)
+    line = np.c_[[np.interp(t, range(len(DRAGGED)), [p[k] for p in DRAGGED]) for k in (0, 1)]].T
+    for _ in range(12): line[1:-1] = (line[:-2] + 2 * line[1:-1] + line[2:]) / 4
+    line += .25 * np.c_[np.sin(t * 5), np.cos(t * 4)]
+    along = np.gradient(line, axis=0)
+    along /= np.linalg.norm(along, axis=1)[:, None]
+    aside = np.c_[-along[:, 1], along[:, 0]]
+
+    def strip(what, across, rise, shade, rough=0.):
+        """A band over the ground beside the line, from its left to its right, so that it is seen from above."""
+        rows = np.stack([np.c_[line - a * aside, walked_on(*(line - a * aside).T) + up + chance.normal(0, rough, len(t))] for a, up in zip(across, rise)], 1)
+        up = np.cross(np.gradient(rows, axis=1), np.gradient(rows, axis=0))
+        up /= np.linalg.norm(up, axis=2, keepdims=True)
+        b.points(what, rows.reshape(-1, 3), up.reshape(-1, 3), rows[..., :2].reshape(-1, 2) / MATERIALS[what][1], lattice(*rows.shape[:2]), np.full(rows[..., 0].size, shade))
+
+    strip('mud', (-.95, -.6, 0, .6, .95), (.10, .05, .04, .05, .10), .28)
+    for side in (-1, 1): strip('mud', [side * a for a in (.80, .95, 1.15, 1.40, 1.65)][::side], [.05, .20, .27, .16, -.10][::side], .62, .025)
+    strip('rust', (-.30, 0, .26), (.062, .065, .062), .42)
+    for n in range(4, len(t) - 2, 4):
+        side = 1 if n % 8 else -1
+        for claw in (-.14, 0, .14):
+            x, y = line[n] + side * 2. * aside[n] + claw * along[n]
+            way = aside[n] * side * .26
+            places = [(x + k * way[0], y + k * way[1]) for k in (-1, 0, 1)]
+            b.rod('mud', np.array([(*at, float(walked_on(*at)) + .03) for at in places]), (.012, .032, .008), 5, .34)
+    for n, way, size in ((30, 70, 1.5), (60, 200, 1.2), (92, 120, 1.4)):
+        x, y = line[n] + 2. * aside[n] * (1 if n % 4 else -1)
+        ribs(b, (x, y, float(walked_on(x, y))), way, chance, size)
+    return b
 
 
 def ribs(b, at, way, chance, size=1.):

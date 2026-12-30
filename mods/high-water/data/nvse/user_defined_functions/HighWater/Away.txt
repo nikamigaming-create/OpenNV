@@ -1,0 +1,19 @@
+; The player leaves Miami. Whatever held them there lets go: the seat of the boat, the hour, and the weather.
+; Whoever moves the player away with a script calls this before that. The seat would pull them back to the boat in the next moment.
+ref rLoose
+float fScale
+begin function {}
+    ; This hook is also installed on trips between other lands. Leave their time and weather alone.
+    if (player.AuxVarGetFlt "*HWHere") == 0 && (player.AuxVarGetFlt "_HWTimeScale") == 0 && (player.AuxVarSize "*HWBoat") == 0
+        return
+    endif
+    player.AuxVarErase "*HWHere"
+    let rLoose := CompileScript "HighWater/Loose.txt"
+    Call rLoose
+    let fScale := player.AuxVarGetFlt "_HWTimeScale"
+    if fScale > 0
+        SetGlobalValue TimeScale fScale
+        player.AuxVarErase "_HWTimeScale"
+    endif
+    ReleaseWeatherOverride
+end

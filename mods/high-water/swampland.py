@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import numpy as np
 
 import doors
+import squad
 import station
 import swamp
 from company import SISTERS, SKINNERS
@@ -25,6 +26,7 @@ ARDITH_AT, NELL_AT = REFS + 22, REFS + 23           # where the sisters stand in
 CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1600, 0x1620, 0x1640))
 SCATTERED = OWN | 0x2000
 ROAD_LIGHT, PUMP_LIGHT = OWN | 0x2600, OWN | 0x2601
+MOTHER, STRAY, TO_THE_NEST, INTO_THE_WATER = (OWN | n for n in range(0x2630, 0x2634))
 LOW, LOGS, LANDMARKS = 400, 700, 740       # rows of SCATTERED: trees come first, then undergrowth, logs, and what stands once
 LYING = OWN | 0x1900
 HAZE = 2 * CELL - 100.                    # where it hides everything: two cells are what the game always keeps, so nothing is seen to come or go
@@ -61,7 +63,7 @@ def things(out):
     mound, eggs = swamp.nest()
     made = {**{f'Cypress{n}': tree for n, tree in enumerate(swamp.kinds())}, 'Nest': mound, 'Eggs': eggs, 'Stand': swamp.stand(), 'Log': swamp.log(), 'SunkBoat': swamp.boat(), 'Lots': swamp.lots(), 'Walk': swamp.boardwalk(),
             **{f'Giant{n}': swamp.growth.fallen_giant(320 + n) for n in range(len(swamp.GIANTS))},
-            'LowRoad': station.low_road()[0], 'Pumps': station.pumps(), 'Dock': station.dock()}
+            'LowRoad': station.low_road()[0], 'Pumps': station.pumps(), 'Dock': station.dock(), 'Drag': swamp.drag()}
     return {name: write(out, KEY, name, build, skins=GLOWS) for name, build in made.items()}
 
 
@@ -93,7 +95,13 @@ def belongings():
     return [(name, here(at), way - swamp.HUT_TURN) for name, at, way in shop] + [(name, camp(*at), way) for name, at, way in fire] + lost + [(name, of_station(*at), way) for name, at, way in station.belongings()]
 
 
-def places(forms, gator, frogs):
+def packages():
+    """The mother lies beside her nest. Nest.txt sends her into the channel for a while, and lets her come back."""
+    names = [name for name, *_ in places(dict.fromkeys(('Nest', 'Eggs', 'Stand', 'Log', 'SunkBoat')), 0)]
+    return b''.join(squad.package(form, KEY + name, squad.TRAVEL, 90, squad.SWIM, REFS + names.index(name)) for form, name in ((TO_THE_NEST, 'MotherHome'), (INTO_THE_WATER, 'MotherBath')))
+
+
+def places(forms, frogs):
     """What scripts and other records can ask for: (name, base, place in metres, way it looks, kind, size)."""
     lantern = of_hut(-3.6, -2.3, swamp.DECK + 2.6)
     _, street_lights = station.low_road()
@@ -101,14 +109,18 @@ def places(forms, gator, frogs):
         ('Nest', forms['Nest'], on(*swamp.NEST, .02), 0, 'REFR', 1.), ('Eggs', forms['Eggs'], on(*swamp.NEST, .02), 0, 'REFR', 1.), ('EggLight', SHINE, on(*swamp.NEST, 1.3), 0, 'REFR', 1.),
         ('Stand', forms['Stand'], (*swamp.HUT, 0), -swamp.HUT_TURN, 'REFR', 1.), ('Lantern', LANTERN, lantern, 0, 'REFR', 1.),
         ('Log', forms['Log'], on(-6.5, 6.6), -25, 'REFR', 1.), ('SunkBoat', forms['SunkBoat'], (*swamp.SUNK, -.42), 160, 'REFR', 1.),
-        ('Mother', gator, on(3.9, 9.6, .1), 200, 'ACRE', 1.3), ('Gator1', gator, on(-7.6, 12.6, .1), 130, 'ACRE', 1.), ('Gator2', gator, on(-3.4, 3.4, .1), 260, 'ACRE', .85), ('Gator3', gator, on(-15.5, -4.5, .1), 60, 'ACRE', 1.05), ('Gator4', gator, on(13.5, -8.5, .1), 300, 'ACRE', .9),
+        ('Mother', MOTHER, on(3.9, 9.6, .1), 200, 'ACRE', 1.3), ('Gator1', STRAY, on(14.5, 22.5, .1), 130, 'ACRE', 1.), ('Gator2', STRAY, on(13.5, 3.4, .1), 260, 'ACRE', .85), ('Gator3', STRAY, on(-15.5, -4.5, .1), 60, 'ACRE', 1.05), ('Gator4', STRAY, on(13.5, -8.5, .1), 300, 'ACRE', .9),
         ('Frogs', frogs, (0, 0, 2.), 0, 'REFR', 1.), ('CampLight', LANTERN, on(*swamp.CAMP, .6), 0, 'REFR', 1.),
         *((f'Skinner{n + 1}', SKINNERS + n, at, way, 'ACHR', 1.) for n, (at, way) in enumerate(((on(25.6, -35.6, .1), 40), (on(28.6, -31.6, .1), 220), (on(30., -35., .1), 290), (of_hut(-3.4, -2.6, swamp.DECK + .05), 200)))),
         ('Lost', theirs.DEAD, on(-2.6, 8.2, .3), 120, 'ACHR', 1.),
         ('LowRoad', HEADING, tuple(station.spot(112, over=.1)), 180, 'REFR', 1.), ('Truck', HEADING, of_station(-.6, 3.4, station.DECK), 180, 'REFR', 1.), ('Dock', HEADING, of_station(.2, -8.4, station.DOCK), 180, 'REFR', 1.),
         ('Ardith', SISTERS, of_station(-1.6, .4, station.DECK + .05), 40, 'ACHR', 1.), ('Nell', SISTERS + 1, of_station(-.2, -8.6, station.DOCK + .05), 200, 'ACHR', 1.),
         *((f'StreetLight{n + 1}', ROAD_LIGHT, tuple(at - (0, 0, .5) if at[2] > 2 else at + (0, 0, .7)), 0, 'REFR', 1.) for n, at in enumerate(street_lights)),
-        ('PumpLight', PUMP_LIGHT, of_station(-1.7, .8, station.DECK + 3.7), 0, 'REFR', 1.), ('DockLight', LANTERN, of_station(.7, -7.9, station.DOCK + 1.5), 0, 'REFR', 1.), ('HouseLight', LANTERN, of_station(4.8, -.8, station.DECK + 2.), 0, 'REFR', 1.)]
+        ('PumpLight', PUMP_LIGHT, of_station(-1.7, .8, station.DECK + 3.7), 0, 'REFR', 1.), ('DockLight', PUMP_LIGHT, of_station(.7, -7.9, station.DOCK + 1.5), 0, 'REFR', 1.), ('HouseLight', LANTERN, of_station(4.8, -.8, station.DECK + 2.), 0, 'REFR', 1.),
+        # For the truck of the other lands. New places go to the end, so that the numbers of the old ones stay.
+        ('Wake', HEADING, tuple(station.spot(98, over=.1)), 194, 'REFR', 1.), ('TruckStand', HEADING, tuple(station.spot(108.5)), 198, 'REFR', 1.), ('RoadOut', HEADING, tuple(station.spot(114, over=.1)), 20, 'REFR', 1.),
+        ('PartNest', HEADING, on(-4.6, 8.4, .1), 30, 'REFR', 1.), ('PartCamp', HEADING, on(30.6, -32.4, .1), 230, 'REFR', 1.),
+        ('MotherHome', HEADING, on(3.9, 9.6, .1), 200, 'REFR', 1.), ('MotherBath', HEADING, on(5., -9.5, .1), 180, 'REFR', 1.), ('Drag', forms.get('Drag', 0), (0, 0, 0), 0, 'REFR', 1.)]
 
 
 def grounds():
@@ -140,7 +152,7 @@ def blocked(x, y, stands):
     return closed
 
 
-def build(out, still, animals, frogs):
+def build(out, still, frogs):
     """Writes the models, adds the things to ``still``, and gives the rest."""
     forms = {}
     for n, (name, bounds) in enumerate(things(out).items()):
@@ -185,8 +197,8 @@ def build(out, still, animals, frogs):
     for cell, here in rows.items(): lying[cell] = lying.get(cell, b'') + here
     cells = {cell: (form, inside + lying.pop(cell, b'')) for cell, (form, inside) in cells.items()}
     if lying: raise ValueError(f'Things lie outside of every cell: {sorted(lying)}')
-    stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, size=size) for n, (name, base, at, way, kind, size) in enumerate(places(forms, animals['gator'], frogs))) + doors.at_the_dock()
+    stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, size=size) for n, (name, base, at, way, kind, size) in enumerate(places(forms, frogs))) + doors.at_the_dock()
     return Land(world(WORLD, PERSISTENT, 'HWGlades', 'The Glades', (CLIMATE, WATER, TONE), (float(steps.min() * 8), SEA_LEVEL), REACH, cells, stays), looks(),
                 nights.lamp(LANTERN, KEY + 'LanternLight', (255, 168, 78), 620, flickers=True, strength=1.4) + nights.lamp(SHINE, KEY + 'EggLight', (170, 215, 40), 380, strength=1.3)
-                + nights.lamp(ROAD_LIGHT, KEY + 'RoadLight', (255, 196, 120), 720, strength=1.4) + nights.lamp(PUMP_LIGHT, KEY + 'PumpLight', (255, 206, 140), 780, strength=.5),
+                + nights.lamp(ROAD_LIGHT, KEY + 'RoadLight', (255, 196, 120), 720, strength=1.4) + nights.lamp(PUMP_LIGHT, KEY + 'PumpLight', (255, 206, 140), 780, strength=.2),
                 listed, len(paths))

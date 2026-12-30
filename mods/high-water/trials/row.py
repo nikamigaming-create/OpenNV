@@ -2,6 +2,7 @@
 
 python row.py        while hold.py holds the game
 """
+import sys
 import time
 from pathlib import Path
 
@@ -25,7 +26,7 @@ class Row(Wild):
         ask = lambda what, more='': self.game.answer(self.find(QUEST) + f'SetFunctionValue ({what} rIt{more})', 'ref rIt')
         page = self.game.answer(self.find(PAGE) + 'SetFunctionValue (player.GetItemCount rIt)', 'ref rIt')
         return {'stage': ask('GetStage'), 'shown': [n for n in (10, 20, 30) if float(ask('GetObjectiveDisplayed', f' {n}')) > 0], 'ticked': [n for n in (10, 20, 30) if float(ask('GetObjectiveCompleted', f' {n}')) > 0],
-                'over': ask('GetQuestCompleted'), 'pages': page, 'caps': self.game.ask('player.GetItemCount Caps001')}
+                'over': ask('GetQuestCompleted'), 'pages': page, 'caps': self.game.answer('let rIt := GetFormFromMod "FalloutNV.esm" "00000F"\nSetFunctionValue (player.GetItemCount rIt)', 'ref rIt')}
 
     def answers(self):
         """The rows of the talk that are open: words and tile."""
@@ -42,9 +43,9 @@ class Row(Wild):
         said(f'{name} can be asked', list(rows))
         if not found: raise ValueError(f'{name} has no row with "{words}"')
         self.game.run(f'ClickMenuButton "{found[0]}"')
-        time.sleep(2.5)
+        time.sleep(4)
         self.seen(f'{name}-answers')
-        self.game.until(lambda: self.answers() or self.game.state().get('any_menu') == '0', 12)
+        time.sleep(11)                                     # the longest answer is over
         self.game.run('CloseAllMenus')
         time.sleep(1.2)
         said(f'after {name}', self.goals())
@@ -56,19 +57,25 @@ class Row(Wild):
         time.sleep(1.5)
 
     def squad(self):
+        self.do('SetNumericINISetting "bGeneralSubtitles:GamePlay" 1')
         for n, form in enumerate(SQUAD):
-            self.do(self.find(form) + 'let rIt := player.PlaceAtMe rIt 1 120\nplayer.AuxVarSetRef "*HWTried" rIt')
+            self.do(self.find(form) + 'let rIt := player.PlaceAtMe rIt 1 120 0\nplayer.AuxVarSetRef "*HWTried" rIt')
             time.sleep(2)
             self.do(f'let rIt := player.AuxVarGetRef "*HWTried"\nrIt.SetRestrained 1\n' + self.find(BANTER, 'rMod') + f'let rTo := ListGetNthForm rMod {n}\nrIt.Say rTo')
             time.sleep(1.5)
+            said('speaks', self.game.answer('let rIt := player.AuxVarGetRef "*HWTried"\nSetFunctionValue (rIt.IsTalking)', 'ref rIt'))
             self.seen(f'squad-{n}')
             time.sleep(3)
 
 
-def main():
+def main(part=''):
     c = Row('row')
+    if part == 'squad':
+        c.do('player.AuxVarSetFlt "_HWBeat" 8')
+        c.game.move('HWGlades', *(v * UNIT for v in DECK))
+        return c.squad()
     for name in 'Banter', 'Story': said(f'{name} does not compile', lines.faults(c.game, next(path for path in lines.SCRIPTS if path.stem == name)))
-    c.do('player.AuxVarSetFlt "*HWBeat" 8')                    # the story of the first night is not what is tried here
+    c.do('player.AuxVarSetFlt "_HWBeat" 8')                    # the story of the first night is not what is tried here
     said('there', c.game.move('HWGlades', *(v * UNIT for v in DECK)))
     said('before', c.goals())
     c.asks('ardith', ARDITH, 'between you two')
@@ -90,4 +97,4 @@ def main():
     c.squad()
 
 
-if __name__ == '__main__': main()
+if __name__ == '__main__': main(*sys.argv[1:])

@@ -1,192 +1,265 @@
-"""Does the squad do what it is told, every time? Four orders, twenty times each, in the trial world.
+"""Does the squad do what it is told? Every order several times, on the trial deck, with the three soldiers of High Water.
 
-In each round the three squads get three of the four orders through the pages of the squad radio. The orders go round, so that every
-squad gets every order anew. Then the player is set down somewhere else on the deck, and after a while it is measured who did what.
-One soldier of each squad has an order of its own that differs from its squad's. At the end soldiers are sent at an animal.
+The orders are given through the pages, as a player gives them, and measured in the game: where everybody is, whom they shoot at, how they
+stand. One soldier has another order than the rest in every round.
 
-python squad_orders.py [times each order] [minutes]
+python squad_orders.py [part+part]     while hold.py holds the game; the parts are at the end of this file. hold.py takes them as squad_orders:part+part
 """
-import json
 import math
 import random
 import sys
 import time
 
-from game import SCRATCH, Game, the
-from hold import MODS, ON_DECK, PLUGINS
+from game import SCRATCH, Game, said
+from hold import ON_DECK
 from water_world import DECK
 
-ORDERS_MOD, WORLD_MOD = 'EnclaveCommanderNV.esm', 'HWTrial.esp'
-KNIGHT, SQUADS, FLAMINGO = '034EB6', ('Alpha Squad', 'Bravo Squad', 'Charlie Squad'), '000830'
-CHIEF, RADIO, FLAGS, RED_FLAG = '00F73B', '025C12', '01BF1F', '01BF3B'    # quests of the mod, and the flag to go to
+CREW = ('Brill', 'Pardo', 'Sato')
 BUTTONS = 'MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_ButtonList/MM_Button'
-SOLDIERS = 3                                                             # in each squad
-FOLLOW, WAIT, MARKER, GUARD = 'follow', 'wait', 'go to the flag', 'secure the area'
-ORDERS = (FOLLOW, WAIT, MARKER, GUARD)
-PRESSED = {FOLLOW: ('Follow.',), WAIT: ('Wait.',), GUARD: ('Secure my perimeter!',), MARKER: ('Move to marker.', 'Red.')}
-ON_A_PAGE = 9                                                            # buttons at most
-OWN_ORDER = {FOLLOW: 1, WAIT: 2, MARKER: 10, GUARD: 3}                    # what the mod writes on one soldier
-MEASURED_AFTER, ATTACK_LASTS = 14., 8.                                   # seconds
-# How far from the right place still counts, in units. The mod's own movements leave a soldier this much room (512, 1024, 1024 for one
-# and 2048 for a squad), and a tenth more is allowed. For following, its 256 are to the man in front, so three men in a row get 700.
-NEAR_PLAYER, STAYED, AT_FLAG, GUARDED, SQUAD_GUARDED = 700, 560, 1100, 1100, 2250
-EDGE, APART = 700, 2200                                                  # kept free along the rim; between two places in a round
+FOLLOW, WAIT, LOOK, GUARD = 'Follow me', 'Wait here', 'Go where I look', 'Guard this place'
+ORDERS = FOLLOW, WAIT, LOOK, GUARD
+WORLD_MOD = 'HWTrial.esp'
+FLAMINGO = f'GetFormFromMod "{WORLD_MOD}" "000830"'
+WALK, SHOOT = 16., 12.                                   # seconds for a way across the deck, and for a flamingo
+NEAR = {FOLLOW: 520, WAIT: 200, LOOK: 320, GUARD: 520}   # units from the right place that still count
+EYE = 118                                                # units over the feet, as in Look.txt
+DECLARED = 'ref rWho\nref rThing\nref rCall\nint iGot\nstring_var sText'
 
 
-class Squads:
-    """The soldiers, and the ways to give them orders."""
+class Squad:
     def __init__(self, game):
-        self.game, self.men = game, {}
-        for squad in range(1, 4):
-            self.set_quest(CHIEF, 'iActiveSquad', squad)
-            self.men[squad] = [self.spawn(KNIGHT) for _ in range(SOLDIERS)]
-        self.set_quest(FLAGS, 'iMarkerRedInGame', 1)
+        self.game = game
+        for n in range(5):                                 # whoever an earlier trial has left behind
+            game.answer(f'let rWho := player.AuxVarGetRef "_FCSquad" {n}\nif eval IsReference rWho\nlet rCall := CompileScript "FCSquad/Leave.txt"\nCall rCall rWho\nrWho.Disable\nendif\nSetFunctionValue 1', DECLARED)
+        self.men = [self.man(f'let rCall := GetFormFromMod "HighWater.esp" "00{0x1b10 + n:04X}"\nlet rWho := player.PlaceAtMe rCall 1 200', n) for n in range(3)]
         time.sleep(4)
+        for n in range(3):
+            place = self.ask(n, 'let rThing := GetFormFromMod "HighWater.esp" "002720"\nlet rCall := CompileScript "FCSquad/Join.txt"\nlet iGot := Call rCall rWho rThing', 'iGot')
+            if place != n + 1: raise ValueError(f'{CREW[n]} got place {place}')
 
-    def set_quest(self, quest, name, value):
-        self.game.run(f'let rQuest := GetFormFromMod "{ORDERS_MOD}" "{quest}"\nSetVariable "{name}" {value} rQuest', 'ref rQuest')
-
-    def spawn(self, kind, mod=ORDERS_MOD, far=250):
-        name = self.game.place(f'GetFormFromMod "{mod}" "{kind}"', far)
+    def man(self, made, n):
+        self.game.answer(f'{made}\nplayer.AuxVarSetRef "*Tried" rWho {n}\nSetFunctionValue 1', DECLARED)
         time.sleep(1.2)
-        return name
+        return n
 
-    def of(self, man, value):
-        """One value of somebody, such as GetAV Variable05."""
-        return self.game.answer(f'let rMan := {the(man)}\nSetFunctionValue (rMan.{value})', 'ref rMan')
+    def ask(self, n, lines, answer):
+        """Runs lines in which rWho is one of the soldiers, and gives a number."""
+        return float(self.game.answer(f'let rWho := player.AuxVarGetRef "*Tried" {n}\n{lines}\nSetFunctionValue ({answer})', DECLARED))
 
-    def tell(self, man, line): return self.game.run(f'let rMan := {the(man)}\nrMan.{line}', 'ref rMan')
-    def place(self, man): return tuple(float(self.of(man, f'GetPos {axis}')) for axis in 'XY')
+    def at(self, n): return tuple(self.ask(n, '', f'rWho.GetPos {axis}') for axis in 'XY')
+    def stand(self, x, y): self.game.run(f'player.SetPosEx {x} {y} {ON_DECK[2]}')
 
-    def press(self, words):
-        """Waits for a page of the radio and presses the button with these words. The game lists the buttons from the last to the first.
-        A box with nothing but OK is not from the radio."""
-        state = self.game.state
-        while True:
-            if not self.game.until(lambda: state().get('message') == '1', 6): return False
-            time.sleep(.35)
-            page = self.page()
-            if len(page) > 1: break
-            self.game.run(f'ClickMenuButton "{BUTTONS}:0" 1')
-            time.sleep(.5)
-        if words not in page: return False
-        self.game.run(f'ClickMenuButton "{BUTTONS}:{page.index(words)}" 1')
-        return self.game.until(lambda: state().get('message') == '0', 3) or True
+    def gather(self):
+        """Everybody stands before the player again, and follows."""
+        self.stand(*ON_DECK[:2])
+        self.radio('Everyone', FOLLOW)
+        for n in range(3): self.ask(n, f'rWho.MoveTo player {150 * n - 150} 250 0', '1')
+        time.sleep(2)
 
     def page(self):
-        """The words on the buttons of the open page."""
-        lines = '\n'.join(f'let sWord := GetUIString "{BUTTONS}:{n}/string"\nlet sPage := sPage + sWord + "|"' for n in range(ON_A_PAGE))
-        return [word for word in self.game.answer(f'let sPage := ""\n{lines}\nSetFunctionValue sPage', 'string_var sPage\nstring_var sWord').split('|') if word]
+        """The words on the buttons of the open page, from the first to the last."""
+        lines = '\n'.join(f'let sWord := GetUIString "{BUTTONS}:{n}/string"\nlet sText := sText + sWord + "|"' for n in range(10))
+        words = [word for word in self.game.answer(f'let sText := ""\n{lines}\nSetFunctionValue sText', DECLARED + '\nstring_var sWord').split('|') if word]
+        return words
 
-    def order(self, squad, order):
-        """Through the pages of the radio, as a player does it. Says whether the order has reached the soldiers."""
-        self.game.run(f'let rRadio := GetFormFromMod "{ORDERS_MOD}" "{RADIO}"\nResetQuest rRadio\nStartQuest rRadio', 'ref rRadio')
-        for words in ('Squad commands.', 'Choose Squad', SQUADS[squad - 1], *PRESSED[order]):
-            if not self.press(words): return False
-        time.sleep(.5)
-        return True
+    def press(self, *choices):
+        for words in choices:
+            if not self.game.until(lambda: any(words in word for word in self.page()), 5): raise ValueError(f'No button "{words}": {self.page()}')
+            time.sleep(.3)
+            row = next(n for n, word in enumerate(self.page()) if words in word)
+            self.game.run(f'ClickMenuButton "{BUTTONS}:{row}" 1')
+            time.sleep(.5)
 
-    def flag(self, x, y):
-        self.game.run(f'let rFlag := GetFormFromMod "{ORDERS_MOD}" "{RED_FLAG}"\nrFlag.Disable\nrFlag.MoveTo player\nrFlag.SetPos X {x}\nrFlag.SetPos Y {y}\nrFlag.SetPos Z {ON_DECK[2]}\nrFlag.Enable', 'ref rFlag')
+    def radio(self, *choices):
+        """Opens the pages. The game of the trial hears no keyboard, so this does what the squad's Tick.txt does when G is pressed."""
+        self.game.run('player.AuxVarSetFlt "*_FCSqNext" 1')
+        if not self.game.until(lambda: self.game.state().get('message') == '1', 4): raise ValueError('The orders do not open')
+        self.press(*choices)
 
-
-def spots(count, chance):
-    """Places on the deck that lie far from each other."""
-    found = []
-    while len(found) < count:
-        spot = chance.uniform(DECK.west + EDGE, DECK.east - EDGE), chance.uniform(DECK.south + EDGE, DECK.north - EDGE)
-        if all(math.dist(spot, other) > APART for other in found): found.append(spot)
-        elif chance.random() < .02: found.clear()
-    return found
-
-
-def obeyed(row):
-    """Whether a soldier is where the order puts it."""
-    if row['order'] == FOLLOW: return row['player'] < NEAR_PLAYER
-    if row['order'] == MARKER: return row['flag'] < AT_FLAG
-    if row['order'] == WAIT: return row['moved'] < STAYED
-    return row['moved'] < (GUARDED if row['alone'] else SQUAD_GUARDED)
+    def look(self, x, y):
+        """Turns the eye to a place on the deck."""
+        state = self.game.state()
+        east, north = x - float(state['x']), y - float(state['y'])
+        self.game.run(f'player.SetAngle Z {math.degrees(math.atan2(east, north)) % 360:.2f}\nplayer.SetAngle X {math.degrees(math.atan2(EYE, math.hypot(east, north))):.2f}')
+        time.sleep(.3)
 
 
-def one_round(squads, number, chance):
-    """Gives three orders, moves the player away and measures. One row for each soldier."""
-    game, (start, flag, goal) = squads.game, spots(3, chance)
-    for man in (m for men in squads.men.values() for m in men): squads.tell(man, 'SetAV Variable03 0')
-    squads.flag(*flag)
-    given = {}
-    for squad in squads.men:
-        order = ORDERS[(number + squad) % len(ORDERS)]
-        given[squad] = order, squads.order(squad, order)
-        loner = squads.men[squad][number % SOLDIERS]
-        squads.tell(loner, f'SetAV Variable03 {OWN_ORDER[ORDERS[(number + squad + 2) % len(ORDERS)]]}')
-    before = {man: squads.place(man) for men in squads.men.values() for man in men}
-    here = float(game.ask('player.GetPos X')), float(game.ask('player.GetPos Y'))
-    if math.dist(here, goal) < APART: goal = start
-    game.run(f'player.SetPos X {goal[0]}\nplayer.SetPos Y {goal[1]}\nplayer.SetPos Z {ON_DECK[2]}')
-    time.sleep(MEASURED_AFTER)
-    rows = []
-    for squad, men in squads.men.items():
-        for n, man in enumerate(men):
-            alone = n == number % SOLDIERS
-            order = ORDERS[(number + squad + 2) % len(ORDERS)] if alone else given[squad][0]
-            after = squads.place(man)
-            rows.append(dict(round=number, squad=squad, man=man, alone=alone, order=order, pages=given[squad][1],
-                             moved=round(math.dist(before[man], after)), player=round(math.dist(after, goal)), flag=round(math.dist(after, flag))))
-    return rows
+def spot(chance): return chance.uniform(DECK.west + 700, DECK.east - 700), chance.uniform(DECK.south + 700, DECK.north - 700)
 
 
-def attacks(squads, times, end):
-    """One soldier after the other is sent at an animal that stands somewhere on the deck. Gives how many did it, and of how many."""
-    good = tried = 0
-    men = [m for group in squads.men.values() for m in group]
-    for n in range(times):
-        if time.time() > end: break
-        tried += 1
-        prey, man = squads.spawn(FLAMINGO, WORLD_MOD, 500), men[n % len(men)]
-        squads.game.run(f'let rMan := {the(man)}\nlet rPrey := {the(prey)}\nrMan.StartCombat rPrey', 'ref rMan\nref rPrey')
-        good += squads.game.until(lambda: float(squads.of(prey, 'GetDead')) > 0, ATTACK_LASTS)
-        squads.tell(prey, 'Disable')
-    return good, tried
+def far_from(chance, others, much=1800):
+    while True:
+        found = spot(chance)
+        if all(math.dist(found, other) > much for other in others): return found
 
 
-def told(rows):
-    """Counts for each order: how many of how many did it."""
-    lines = []
-    for alone in (False, True):
-        for order in ORDERS:
-            did = [obeyed(r) for r in rows if r['order'] == order and r['alone'] == alone]
-            lines.append(f'{"one soldier" if alone else "squad":12} {order:16} {sum(did):3} of {len(did):3} soldiers')
-    return '\n'.join(lines)
+def one_round(squad, number, chance):
+    """Everybody gets one order and one soldier another. Then the player goes elsewhere, and it is measured who is where."""
+    home = spot(chance)
+    goal = far_from(chance, [home])
+    mark = next(m for m in iter(lambda: spot(chance), None) if 700 < math.dist(m, home) < 2000)
+    squad.stand(*home)
+    time.sleep(1)
+    alone, orders = number % 3, [ORDERS[number % 4]] * 3
+    orders[alone] = ORDERS[(number + 2) % 4]
+    squad.look(*mark)
+    squad.radio('Everyone', ORDERS[number % 4])
+    squad.look(*mark)
+    squad.radio(CREW[alone], orders[alone])
+    before = [squad.at(n) for n in range(3)]
+    squad.stand(*goal)
+    time.sleep(WALK)
+    right = {FOLLOW: lambda n: goal, WAIT: lambda n: before[n], LOOK: lambda n: mark, GUARD: lambda n: home}
+    return [(orders[n], n == alone, round(math.dist(squad.at(n), right[orders[n]](n)))) for n in range(3)]
 
 
-def trial(game, each, end):
-    """All rounds, or those that fit in before ``end``. Every round is kept at once, so that a second run can go on where the first one had to stop."""
-    kept, chance = SCRATCH / 'squad_orders.jsonl', random.Random(time.time())
-    rows = [json.loads(line) for line in kept.read_text().splitlines()] if kept.exists() else []
-    game.run('player.SetAV Health 100000')
-    squads = Squads(game)
-    for number in range(rows[-1]['round'] + 1 if rows else 0, math.ceil(each * len(ORDERS) / len(SQUADS))):
-        if time.time() > end: break
-        fresh = one_round(squads, number, chance)
-        if not game.alive(): return print('The game stopped answering')
-        rows += fresh
-        with kept.open('a') as file: file.writelines(json.dumps(row) + '\n' for row in fresh)
-        print(number, [(r['order'], r['pages'], obeyed(r), r['moved'], r['player'], r['flag']) for r in fresh], flush=True)
-    game.picture(SCRATCH / 'squad.jpg')
-    print(told(rows), flush=True)
-    print('sent at an animal: %d of %d' % attacks(squads, each, end))
+def standing(squad, times):
+    """Hold fire and crouch, weapons free and stand, for everybody."""
+    good = 0
+    for _ in range(times):
+        for low, words in ((1, ('Hold fire', 'Crouch')), (0, ('Weapons free', 'Stand'))):
+            for word in words: squad.radio('Everyone', 'Fire and stance', word)
+            time.sleep(1.5)
+            good += sum(squad.ask(n, '', 'rWho.IsSneaking') == low and squad.ask(n, '', 'rWho.GetCombatDisabled') == low for n in range(3))
+    said('hold, crouch, release and stand', f'{good} of {times * 6}')
 
 
-def main():
-    """What is still missing of the rounds, while hold.py holds the game."""
+def attacks(squad, times):
+    """A flamingo stands before the player, one soldier is told to shoot it, and the others hold their fire."""
+    good = 0
+    for number in range(times):
+        n = number % 3
+        squad.gather()
+        squad.radio('Everyone', 'Fire and stance', 'Hold fire')
+        prey = squad.game.place(FLAMINGO, 350)
+        time.sleep(1.5)
+        bird = f'let rThing := player.AuxVarGetRef "{prey}"\n'
+        x, y = (squad.ask(n, bird, f'rThing.GetPos {axis}') for axis in 'XY')
+        squad.look(x, y)
+        squad.radio(CREW[n], 'Attack that')
+        if not squad.ask(n, bird, '(rWho.AuxVarGetRef "_FCSqTarget") == rThing'):      # the bird did not stand under the crosshair: the order itself
+            said('the crosshair missed', CREW[n])
+            squad.ask(n, bird + 'let rCall := CompileScript "FCSquad/Order.txt"\nlet iGot := Call rCall rWho 5 rThing', 'iGot')
+        dead = squad.game.until(lambda: squad.ask(n, bird, 'rThing.GetDead') == 1, SHOOT)
+        held = all(squad.ask(other, '', 'rWho.GetCombatDisabled') == 1 for other in range(3) if other != n)
+        good += dead and held
+        said('attack', (CREW[n], 'dead' if dead else 'alive', 'the others held' if held else 'the others did not hold'))
+        squad.ask(n, bird + 'rThing.Disable', '1')
+    squad.radio('Everyone', 'Fire and stance', 'Weapons free')
+    said('attacks', f'{good} of {times}')
+
+
+def falls(squad, times):
+    """Somebody falls, stays down for longer than the game would let them, and stands up when the player uses them."""
+    good = 0
+    for number in range(times):
+        n = number % 3
+        squad.gather()
+        squad.ask(n, 'rWho.DamageAV Health 9999', '1')
+        time.sleep(14)
+        down = squad.ask(n, '', '(rWho.AuxVarGetFlt "_FCSqDown") == 1 && (rWho.GetDead) == 0 && (rWho.GetKnockedState)')
+        squad.game.picture(SCRATCH / f'look/squad-down-{n}.jpg')
+        squad.ask(n, 'rWho.Activate player 1', '1')
+        time.sleep(6)
+        squad.game.picture(SCRATCH / f'look/squad-up-{n}.jpg')
+        up = squad.ask(n, '', '(rWho.AuxVarGetFlt "_FCSqDown") == 0 && (rWho.GetKnockedState) == 0 && (rWho.GetPlayerTeammate)')
+        good += down and up
+        said('fall', (CREW[n], 'lies' if down else 'does not lie', 'stands again' if up else 'does not stand', squad.ask(n, '', 'rWho.GetAV Health')))
+        if squad.game.state().get('any_menu') != '0': said('a menu is open after the help', squad.page())
+    said('falls', f'{good} of {times}')
+
+
+def trades(squad, times):
+    """The player takes over a body and goes back to their own."""
+    good = 0
+    who = lambda n: (squad.at(n), squad.ask(n, '', 'rWho.GetHealthPercentage'), squad.game.answer(f'let rWho := player.AuxVarGetRef "*Tried" {n}\nlet rThing := rWho.GetEquippedObject 5\nSetFunctionValue rThing', DECLARED))
+    for number in range(times):
+        n = number % 3
+        squad.gather()
+        place, _, gun = who(n)
+        squad.radio(CREW[n], 'Take over')
+        time.sleep(2)
+        state = squad.game.state()
+        mine = squad.game.answer('let rThing := player.GetEquippedObject 5\nSetFunctionValue rThing', DECLARED)
+        there = math.dist((float(state['x']), float(state['y'])), place) < 250 and mine == gun
+        squad.game.picture(SCRATCH / f'look/squad-as-{n}.jpg')
+        squad.radio('Go back')
+        time.sleep(2)
+        back = who(n)[2] == gun and squad.ask(n, '', 'player.AuxVarSize "_FCSqBody"') == 0
+        good += there and back
+        said('trade', (CREW[n], 'in their body' if there else 'not in their body', 'back' if back else 'not back'))
+    said('trades', f'{good} of {times}')
+
+
+def going(squad, times):
+    """Everybody goes where the player looks. Also says how far the mark lay from the place that was looked at."""
+    chance, good = random.Random(41), 0
+    for _ in range(times):
+        squad.gather()
+        mark = next(m for m in iter(lambda: spot(chance), None) if 700 < math.dist(m, ON_DECK[:2]) < 1800)
+        squad.look(*mark)
+        squad.radio('Everyone', LOOK)
+        point = [squad.ask(0, 'let rThing := player.AuxVarGetRef "_FCSqPoint"', f'rThing.GetPos {axis}') for axis in 'XY']
+        time.sleep(WALK)
+        off = [round(math.dist(squad.at(n), mark)) for n in range(3)]
+        good += sum(d < NEAR[LOOK] for d in off)
+        for n in range(3):
+            if off[n] >= NEAR[LOOK]: said('strayed', (CREW[n], 'stands at', [round(v) for v in squad.at(n)], 'the mark', [round(v) for v in mark], 'the player', ON_DECK[:2], 'order', squad.ask(n, '', 'rWho.AuxVarGetFlt "_FCSqMove"'), 'fights', squad.ask(n, '', 'rWho.IsInCombat')))
+        said('go', (f'the mark is {math.dist(point, mark):.0f} off', off))
+    said(LOOK, f'{good} of {times * 3}')
+
+
+def places(squad, times):
+    """Every order that has a place, for everybody and for one."""
+    chance, rows = random.Random(1307), []
+    for number in range(times):
+        rows += one_round(squad, number, chance)
+        said(f'round {number}', rows[-3:])
+    for order in ORDERS:
+        far = [d for name, _, d in rows if name == order]
+        said(order, f'{sum(d < NEAR[order] for d in far)} of {len(far)}')
+
+
+def talks(squad, times):
+    """A soldier stands between the player and Ardith. Whoever uses the soldier wants to talk to her, and with nobody behind the orders open."""
+    good = 0
+    for number in range(times):
+        n = number % 3
+        squad.gather()
+        squad.game.run('player.SetAngle Z 0\nplayer.SetAngle X 0')
+        time.sleep(.3)
+        her = squad.game.place('GetFormFromMod "HighWater.esp" "001B08"', 230)
+        squad.ask(n, f'let rThing := player.AuxVarGetRef "{her}"\nrThing.MoveTo player 0 230 0', '1')
+        time.sleep(1.5)
+        for behind in (True, False):
+            if not behind: squad.ask(n, f'let rThing := player.AuxVarGetRef "{her}"\nrThing.Disable', '1')
+            squad.ask(n, 'rWho.MoveTo player 0 110 0', '1')
+            time.sleep(.6)
+            squad.ask(n, 'rWho.Activate player 1', '1')
+            time.sleep(1.5)
+            talk, page = (squad.ask(n, '', f'MenuMode {menu}') for menu in (1009, 1001))
+            good += (talk, page) == ((1, 0) if behind else (0, 1))
+            said('use', (CREW[n], 'she is behind' if behind else 'nobody behind', f'talk {talk:.0f}, orders {page:.0f}'))
+            squad.game.picture(SCRATCH / f'look/squad-use-{n}-{int(behind)}.jpg')
+            if page: squad.press('Never mind')
+            else: squad.game.run('CloseAllMenus')
+            time.sleep(1)
+    said('uses', f'{good} of {times * 2}')
+
+
+PARTS = {'stand': (standing, 2), 'places': (places, 4), 'go': (going, 2), 'attack': (attacks, 3), 'fall': (falls, 3), 'body': (trades, 3), 'talk': (talks, 2)}
+
+
+def main(names=''):
+    """``names``: parts with a plus between them, or nothing for all."""
     game = Game([], [], 0)
+    game.run('player.AuxVarSetFlt "_HWBeat" 8')
     game.move('HWTrial', *ON_DECK)
-    trial(game, 20, time.time() + 240)
+    squad = Squad(game)
+    said('joined', CREW)
+    for name in names.split('+') if names else PARTS:
+        part, times = PARTS[name]
+        part(squad, times)
 
 
-if __name__ == '__main__':
-    each, minutes = int(sys.argv[1]) if len(sys.argv) > 1 else 20, int(sys.argv[2]) if len(sys.argv) > 2 else 12
-    end = time.time() + minutes * 60 - 40                                # the game has to be closed before the turn is over
-    with Game(MODS, PLUGINS, minutes) as game:
-        game.enter('HWTrial', *ON_DECK)
-        trial(game, each, end)
+if __name__ == '__main__': main(*sys.argv[1:])

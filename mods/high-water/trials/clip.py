@@ -8,7 +8,6 @@ import time
 
 from boat import BOAT, LAND, SEAT, TOLD, steering
 from game import SCRATCH, WATER, WIRE, Game, said
-from squad_orders import CHIEF, KNIGHT, ORDERS_MOD
 from tape import Tape
 
 UNIT, HERE = 70, SCRATCH / 'clip'
@@ -67,9 +66,9 @@ def ready(camera):
     if not game.until(lambda: abs(float(game.state()['x']) - 4 * UNIT) < 5, 5): raise SystemExit('The camera does not move')
 
 
-def knight(c, drawer):
-    """A knight of the squad, kept under the name that the script of the boat looks for."""
-    c.do(f'let rMod := GetFormFromMod "{ORDERS_MOD}" "{CHIEF}"\nSetVariable "iActiveSquad" 1 rMod\nlet rMod := GetFormFromMod "{ORDERS_MOD}" "{KNIGHT}"\nlet rIt := player.PlaceAtMe rMod 1 100\nrIt.SetRestrained 1\nplayer.AuxVarSetRef {drawer}')
+def soldier(c, drawer):
+    """A soldier of the squad, kept under the name that the script of the boat looks for."""
+    c.do(f'let rMod := GetFormFromMod "HighWater.esp" "001B10"\nlet rIt := player.PlaceAtMe rMod 1 100\nrIt.SetRestrained 1\nplayer.AuxVarSetRef {drawer}')
     time.sleep(1)
 
 
@@ -77,7 +76,7 @@ def driver(c):
     """What the driver sees, from the open sea into the street."""
     c.boat(1, -100, 0)
     c.do('player.AuxVarSetFlt "*HWEyeLasts" 0\nplayer.AuxVarSetFlt "*HWAhead" 1\n' + of_land(BOAT, 'rBoat') + f'player.SyncPos rBoat 0 0 "{SEAT}"')
-    knight(c, '"*HWMate" rIt 0'), knight(c, '"*HWMate" rIt 1')
+    soldier(c, '"_HWMate" rIt 0'), soldier(c, '"_HWMate" rIt 1')
     time.sleep(1.5)
     c.film('driver', 12)
     steering(c.game, 1, 0), time.sleep(6)
@@ -91,7 +90,7 @@ def driver(c):
 def outside(c):
     """The boat passes the hotel. The camera stands on the water, a few metres beside its way."""
     c.leave_boat()
-    if c.game.answer('SetFunctionValue (IsReference (player.AuxVarGetRef "*HWRider"))') != '1': knight(c, '"*HWRider" rIt')
+    if c.game.answer('SetFunctionValue (IsReference (player.AuxVarGetRef "*HWRider"))') != '1': soldier(c, '"*HWRider" rIt')
     c.eye((2, -4.6, 1.9), (-1, -4.2, 1.7), 12, BOAT, 75)
     c.boat(46, 1, 270)
     time.sleep(1)
@@ -170,7 +169,7 @@ SHOTS = {f.__name__: f for f in (driver, outside, gator, mutant, pelican, flamin
 def hold(minutes, *names):
     from hold import MODS, PLUGINS
     with Game(MODS, PLUGINS, minutes, settings=WATER) as game:
-        game.enter('HWMiami', 210, -7000, 60, f'player.AuxVarSetFlt "*HWBeat" {TOLD}')
+        game.enter('HWMiami', 210, -7000, 60, f'player.AuxVarSetFlt "_HWBeat" {TOLD}')
         said('entered', game.state())
         ready(Camera())
         said('ready', game.picture(HERE / 'ready.jpg'))
