@@ -114,15 +114,17 @@ class GarageTests(unittest.TestCase):
     def test_driving_view_samples_follow_the_driver_and_column(self):
         left = matrix.seat_views(frames.LIFT)
         centre = matrix.seat_views(frames.LIFT, centre=True)
-        np.testing.assert_allclose(centre - left, np.tile([frames.X, 0., 0.], (5, 1)))
+        self.assertEqual(len(left), 10)
+        np.testing.assert_allclose(centre - left, np.tile([frames.X, 0., 0.], (10, 1)))
         self.assertGreaterEqual(left[:, 2].min(), 143.)
         self.assertLessEqual(left[:, 2].max(), 145.)
-        self.assertLessEqual(left[:, 1].min(), 20.)
+        self.assertLessEqual(left[:, 1].min(), 15.5)
         self.assertGreaterEqual(left[:, 1].max(), 24.)
         for name in ('runner', 'ram', 'relay', 'tug'):
             spec = addon.chassis(name, frames.RECIPES[name])
             settings = addon.definition(name, addon.CARS[name], spec, 12.)
             self.assertIn('bCamMountBehind=1\n', settings)
+            self.assertIn('fSeat1stFwd=10.5\n', settings)
             self.assertIn(f'fDriverSeatZ={53. + pickup.SEAT_RISE + spec.lift}\n', settings)
             self.assertEqual(spec.driver_side == 0., name == 'ram')
 

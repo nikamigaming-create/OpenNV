@@ -39,6 +39,9 @@ HUBS = {'FrontL': 'FL', 'FrontR': 'FR', 'RearL': 'RL', 'RearR': 'RR'}
 # 5.6 units forward and 53 below the wheel centre at the start of this idle.
 DRIVER_X = -5.6
 DRIVER_Z = 53. + pickup.SEAT_RISE
+# The provider adds its own forward camera offset. Leave the rim in
+# front of the near plane during seat idle and suspension travel.
+EYE_FORWARD = 10.5
 DRIVER_FOLDER = r'characters\_male\idleanims\drivables\car_pack\buggy'
 
 
@@ -297,7 +300,8 @@ def definition(name, local, spec, width):
                  fRideFrequencyHz=1.85, fRideDampingRatio=.58,
                  fSprungLoadAuthority=.35, fRollCentreDrop=.24,
                  fDriverSeatFwd=DRIVER_X, fDriverSeatSide=round(spec.driver_side, 3), fDriverSeatZ=DRIVER_Z + spec.lift,
-                 fSeat1stFwd=15, fSeat1stZ=138 + spec.lift + pickup.SEAT_RISE, fSeat1stCameraZOffset=-65, fExitSideOffset=151,
+                 fSeat1stFwd=EYE_FORWARD, fSeat1stZ=138 + spec.lift + pickup.SEAT_RISE, fSeat1stCameraZOffset=-65,
+                 fExitSideOffset=151,
                  fSeatFwdOffset=0, fSeatZOffset=220, camDistMin=520, camOffsetZ=-78,
                  fEngineTorque=315, fBrakeTorque=6700, bDirectDrive=0, iGears=4,
                  fFinalDrive=4.1, fGearRatio1=3.26, fGearRatio2=2.14, fGearRatio3=1.43,

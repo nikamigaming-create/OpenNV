@@ -128,13 +128,13 @@ def seat_views(lift, centre=False):
     """A parked driver's eye relative to the wheel, in rig coordinates.
 
     Measure the game camera, not the head joint behind it. Idle motion
-    and the two entry directions move the view slightly. Test the nominal
-    eye and the four lower corners in front of the driver's own column.
+    and the two entry directions move the view slightly. Also keep the
+    previous forward positions in the obstruction sweep.
     """
     x = frames.X if centre else 0.
     z = 121. + pickup.SEAT_RISE + lift
-    return np.array([(x + 1., 22., z), *((x + dx, y, z - 1.)
-                     for dx in (-1., 2.) for y in (20., 24.))])
+    return np.array([(x + 1., 18., z), (x + 1., 22., z), *((x + dx, y, z - 1.)
+                     for dx in (-1., 2.) for y in (15.5, 19.5, 20., 24.))])
 
 
 def obstruction(rig, lift, centre=False):

@@ -23,6 +23,9 @@ TAKES = {'jackrabbit': 100, 'night-mail': 115, 'pioneer': 110, 'fleet-77': 110,
          'drivables-jackrabbit': 62, 'drivables-flatbed': 52, 'drivables-launch': 64, 'drivables-twin': 86, 'drivables-runway': 86, 'drivables-horse': 52,
          'drivables-runner': 60, 'drivables-ram': 60, 'drivables-relay': 60, 'drivables-tug': 60,
          'drivables-bend': 70, 'drivables-span': 70, 'drivables-departure': 64, 'drivables-crossing': 65,
+         'drivables-toll': 62,
+         'drivables-canaveral': 44,
+         'survey-fct01': 22, 'survey-fct02': 22, 'survey-fct03': 22,
          'road-chase': 60, 'road-hauler': 60, 'road-launch': 60, 'road-twin': 86, 'road-train': 60,
          'salvage-pickup': 145, 'field-repair': 148,
          'skiff-chase': 168, 'kestrel-chase': 385,
@@ -53,6 +56,8 @@ class Reader(threading.Thread):
         self.count = self.missed = self.repeats = 0
         self.longest = self.worst_at = 0.
         self.stalls = 0
+        self.exposures = []
+        self.holds = []
         freq = ctypes.c_longlong()
         if not ctypes.windll.kernel32.QueryPerformanceFrequency(ctypes.byref(freq)) or freq.value < 1:
             raise RuntimeError('Missing frame clock')
@@ -107,9 +112,17 @@ class Reader(threading.Thread):
                 if gap > self.longest:
                     self.longest, self.worst_at = gap, (stamp - first) / self.freq
                 self.stalls += int(gap > .050)
+            second = (stamp - first) // self.freq
+            if second > self.limit:
+                raise TimeoutError('Reached the private recording limit')
+            while len(self.exposures) <= second:
+                self.exposures.append(0)
+                self.holds.append(0)
+            self.exposures[second] += 1
             for selected in nearest_frames(first, previous, stamp, self.count, self.freq, self.limit):
                 if selected == last_sent:
                     self.repeats += 1
+                    self.holds[self.count // FPS] += 1
                 else:
                     slot = start if selected == stamp else previous_slot
                     if slot is None:
@@ -139,7 +152,8 @@ def take(title):
     # Fast road detail needs more bits than a static inspection. Keep a
     # conservative peak below the per-take budget even on a long voyage.
     peak = min(26000, 7_000_000 // limit)
-    encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-n', '-f', 'rawvideo', '-pix_fmt', 'bgr0',
+    encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-n', '-threads', '2', '-filter_threads', '2',
+                                '-f', 'rawvideo', '-pix_fmt', 'bgr0',
                                 '-s', '1920x1080', '-r', str(FPS), '-i', 'pipe:0', '-an', '-c:v', 'h264_nvenc',
                                 '-preset', 'p4', '-rc', 'vbr', '-cq', '16', '-b:v', f'{peak * 2 // 3}k',
                                 '-maxrate', f'{peak}k', '-bufsize', f'{2 * peak}k', '-g', '60', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
@@ -184,8 +198,14 @@ def take(title):
               'at', round(reader.worst_at, 3), 's, gaps over 50 ms', reader.stalls, flush=True)
         if reader.error is not None:
             raise reader.error
+        print('Highway capture source frames / held frames by second',
+              *(f'{n}/{h}' for n, h in zip(reader.exposures, reader.holds, strict=True)), flush=True)
         if encoder.returncode or reader.count < FPS or reader.is_alive() or clip.stat().st_size > 910_000_000:
             raise RuntimeError('No valid gameplay recording')
+        # Reject a damaged ring or a severely stuttering export before
+        # it can replace an earlier, usable recording in the current slot.
+        if reader.missed or reader.repeats * 10 > reader.count:
+            raise RuntimeError('Review capture timing before replacing the film')
         clip.replace(output)
     finally:
         clip.unlink(missing_ok=True)
