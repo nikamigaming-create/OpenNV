@@ -11,7 +11,7 @@ import io
 import numpy as np
 
 from worlds import nif_shapes
-from . import atlas
+from . import atlas, road_layers
 
 NAMES = {
     atlas.WHOLE: 'WornAsphalt',
@@ -114,6 +114,14 @@ def grade(base, source):
     """Seat the original crown and edge wear on the same near and far grade."""
     if base not in NAMES or source.get('n') is None or source.get('uv') is None:
         raise ValueError('Unrecognized road material')
+    # Donor seams transformed into tile space can miss the same LAND
+    # station by a few float spacings. Join these before slicing the ramp,
+    # otherwise they create sub-millimetre overlapping slivers.
+    v = source['v'].copy()
+    sockets = np.rint(v[:, 0] / atlas.GAP) * atlas.GAP
+    close = abs(v[:, 0] - sockets) < .001
+    v[close, 0] = sockets[close]
+    source = dict(source, v=v)
     graded = base == atlas.RAMP or base in DONORS
     part = on_grade(source) if graded else dict(source)
     v = part['v'].copy()
@@ -134,11 +142,15 @@ def grade(base, source):
     # The ragged skirt still cuts into the shoulder. The pitting uses an
     # independent cutout surface which must stay clear of its parent.
     crown = np.clip(1.56 + .036 * (v[:, 2] - old), .82, 2.16)
+    marking = None
     if part['name'].lower().startswith('pitteddecal'):
-        crown += .38
+        crown += .78
+    elif part['name'].lower().startswith('wastelandroad'):
+        marking = road_layers.paint(v, part['t'])
+        crown[marking] += .38
     v[:, 2] = bed + crown - np.maximum(0., cross - 263.) * .105
     part['v'] = v
-    return part
+    return road_layers.upper(part, marking)
 
 
 def surfaces(base, archive, path):
@@ -146,6 +158,11 @@ def surfaces(base, archive, path):
     visible = [grade(base, shape) for shape in raw if not shape['hidden']]
     if not visible:
         raise ValueError(f'Missing pavement in {path}')
+    # Share the actual stored coordinates with the distant mesh builder.
+    # Otherwise block rotation can recreate a seam that was already joined
+    # in the game-ready tile by the float32 conversion.
+    for part in visible:
+        part['v'] = part['v'].astype('f4').astype(float)
     return visible
 
 

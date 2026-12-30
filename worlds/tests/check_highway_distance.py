@@ -40,6 +40,7 @@ def check(near, far):
     fixed = placements(near / highway.PLUGIN)
     terrain, _, models = highway_lod.field()
     road_clearance.verify_bridges(models)
+    road_clearance.verify_layers(terrain, near)
     scene = SimpleNamespace(r=terrain.r, terrain=terrain, distant=models)
     blocks = distance.sections(scene)
     require(bool(fixed) and bool(blocks), 'No through-road objects')

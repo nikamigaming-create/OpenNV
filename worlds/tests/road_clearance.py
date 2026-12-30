@@ -110,6 +110,53 @@ def pavement_samples(base, v, faces, width):
     return points[abs(side) <= width]
 
 
+def paint_clearance(faces):
+    """Closest separation across each overlapping pair of upward faces.
+
+    Compare at all corners of each projected intersection. The height
+    difference is affine there, so a sign change is a real crossing even
+    if no sample along the centre line would find it.
+    """
+    from worlds.crosscountry import road_layers
+    faces = np.asarray(faces, dtype=float)
+    normals, pairs = road_layers.neighbours(faces, np.zeros(len(faces), dtype=int))
+    count, smallest, where = 0, math.inf, None
+    for i, others in pairs.items():
+        for j in others:
+            if j <= i:
+                continue
+            points = faces[i]
+            for a, b in zip(faces[j], faces[j, [1, 2, 0]], strict=True):
+                distance = ((b[0]-a[0]) * (points[:, 1]-a[1]) - (b[1]-a[1]) * (points[:, 0]-a[0]))
+                if distance.min() < 0.:
+                    points, _ = road_layers.plane_split(points, distance)
+                if len(points) < 3:
+                    break
+            # Do not count microscopic slivers from single-precision export.
+            if road_layers.area(points) <= .001:
+                continue
+            gaps = (points - faces[j, 0]) @ normals[j]
+            clearance = max(0., gaps.min(), -gaps.max())
+            count += 1
+            if clearance < smallest:
+                smallest = float(clearance)
+                where = (i, j, points.mean(axis=0).round(3).tolist())
+    return count, smallest, where
+
+
+def verify_layers(terrain, folder):
+    """Inspect the game-ready meshes and the geometry used to build LOD."""
+    for base, name in pavement.NAMES.items():
+        path = folder / 'meshes' / route_shop.FOLDER / (name + '.nif')
+        visible = [s['v'][s['t']] for s in nif_shapes.read(path) if not s['hidden']]
+        far = terrain.atlas.meshes[base]
+        for level, faces in (('near', np.concatenate(visible)), ('far', far.v[far.t])):
+            n, gap, where = paint_clearance(faces)
+            if not n or gap < .20:
+                raise ValueError(f'{name} {level} has {n} overlays, minimum depth {gap:.4f} at {where}')
+            print(f'{name} {level} {n} overlaps, minimum separation {gap:.3f}')
+
+
 def gaps(terrain, placements, near_folder, width=230):
     objects = route_shop.ids(highway.SELF)
     donors = {objects[name]: base for base, name in pavement.NAMES.items()}
