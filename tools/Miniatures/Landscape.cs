@@ -5,6 +5,29 @@ internal sealed class Landscape
 {
     public readonly Dictionary<(int X, int Y), float[]> Tiles = new();
     public readonly Dictionary<string, (float X, float Y)> Places = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<uint, string> Paths = new();
+    public Dictionary<uint, string> Diffuse = new();
+    public Dictionary<uint, uint> LandSets = new();
+    public readonly Dictionary<(int, int), uint[]> BaseLayers = new();
+    public uint Parent;
+    public Landscape? Surroundings;
+    private Dictionary<uint, (bool Disabled, uint Parent, bool Opposite)> enable = new();
+    public readonly HashSet<uint> Actors = new();
+    public Dictionary<uint, List<uint>> Packages = new();
+
+    public bool? Enabled(uint reference)
+    {
+        bool invert = false;
+        var seen = new HashSet<uint>();
+        while (seen.Add(reference) && enable.TryGetValue(reference, out var state))
+        {
+            if (state.Parent == 0) return !state.Disabled ^ invert;
+            reference = state.Parent;
+            invert ^= state.Opposite;
+        }
+        return null;
+    }
+    public float? Water;
     public int Side;
     public string Name = "";
     public int Missing;
@@ -29,12 +52,16 @@ internal sealed class Landscape
         int header = old ? 16 : Path.GetFileName(path).Equals("Oblivion.esm", StringComparison.OrdinalIgnoreCase) ? 20 : 24;
         file.Position = 0;
         var centers = new Dictionary<string, List<(int X, int Y)>>();
+        Dictionary<uint, string> paths = new(), diffuse = new();
+        Dictionary<uint, uint> landSets = new();
+        Dictionary<uint, (bool, uint, bool)> enable = new();
+        Dictionary<uint, List<uint>> packages = new();
         Dictionary<uint, Landscape> maps = new();
         Dictionary<uint, (int, int)> cells = new();
         Landscape Map(uint id)
         {
             if (!maps.TryGetValue(id, out var map))
-                maps[id] = map = new() { Side = old ? 65 : 33, Name = old ? Path.GetFileNameWithoutExtension(path) : $"{id:X8}" };
+                maps[id] = map = new() { Paths = paths, enable = enable, Packages = packages, Diffuse = diffuse, LandSets = landSets, Side = old ? 65 : 33, Name = old ? Path.GetFileNameWithoutExtension(path) : $"{id:X8}" };
             return map;
         }
         void Scan(long end, uint? world, uint? cell, int depth)
@@ -51,10 +78,10 @@ internal sealed class Landscape
                 file.Position = start + header;
                 if (tag == "GRUP")
                 {
-                    if ((id == 0 && label == 0x444C5257) || id is 1 or 4 or 5 or 6 or 8 or 9 or 10)
+                    if ((id == 0 && Encoding.ASCII.GetString(BitConverter.GetBytes(label)) is "WRLD" or "NPC_" or "CREA" or "TXST" or "LTEX" or "STAT" or "MSTT" or "ACTI" or "DOOR" or "FURN" or "CONT" or "TREE" or "FLOR" or "SCOL") || id is 1 or 4 or 5 or 6 or 8 or 9 or 10)
                         Scan(next, id == 1 ? label : world, id == 6 ? label : cell, depth + 1);
                 }
-                else if ((old || (label & 32) == 0) && tag is "WRLD" or "CELL" or "LAND" or "REFR" or "ACHR" or "ACRE" or "LTEX" ||
+                else if ((old || (label & 32) == 0) && tag is "WRLD" or "NPC_" or "CREA" or "CELL" or "LAND" or "REFR" or "ACHR" or "ACRE" or "LTEX" or "TXST" or "STAT" or "MSTT" or "ACTI" or "DOOR" or "FURN" or "CONT" or "TREE" or "FLOR" or "SCOL" ||
                          old && tag is "STAT" or "DOOR" or "CONT" or "ACTI" or "LIGH" or "MISC" or "WEAP" or "BOOK" or "ALCH" or "APPA" or "INGR" or "ARMO" or "CLOT" or "REPA" or "LOCK" or "PROB" or "NPC_" or "CREA" or "LEVC" or "LEVI")
                 {
                     if (size > 64000000) throw new InvalidDataException(tag);
@@ -76,11 +103,13 @@ internal sealed class Landscape
                     byte[]? heights = null;
                     ushort[]? paint = null;
                     int texture = -1;
+                    uint[]? baseLayers = null;
                     bool marker = false;
                     (float, float)? point = null;
                     string? reference = null;
                     float scale = 1;
-                    uint baseId = 0;
+                    uint baseId = 0, enableParent = 0;
+                    bool opposite = false;
                     bool placed = !old && tag is "REFR" or "ACHR" or "ACRE";
                     int extended = 0;
                     for (int p = 0; p < data.Length;)
@@ -106,6 +135,23 @@ internal sealed class Landscape
                             p += n;
                             continue;
                         }
+                        if (!old && tag == "WRLD" && key == "WNAM") map.Parent = BitConverter.ToUInt32(field);
+                        if (!old && tag == "WRLD" && key == "NAM2" && header == 20) map.Water = 0;
+                        if (!old && tag == "WRLD" && key == "DNAM" && n == 8)
+                            map.Water = BitConverter.ToSingle(field[4..]) / 4096;
+                        if (!old && tag == "LAND" && key == "BTXT" && n == 8)
+                        {
+                            baseLayers ??= new uint[4];
+                            baseLayers[field[4]] = BitConverter.ToUInt32(field);
+                        }
+                        if (!old && tag == "LTEX" && key == "TNAM" && n == 4) landSets[id] = BitConverter.ToUInt32(field);
+                        if (!old && ((tag == "TXST" && key == "TX00") || (tag == "LTEX" && key == "ICON")))
+                            diffuse[id] = Encoding.Latin1.GetString(field).TrimEnd('\0');
+                        if (!old && key == "MODL" && n > 1 && !placed && tag is not ("WRLD" or "CELL" or "NPC_" or "CREA"))
+                        {
+                            string model = Encoding.Latin1.GetString(field).TrimEnd('\0');
+                            if (model.EndsWith(".nif", StringComparison.OrdinalIgnoreCase)) paths[id] = Archives.Key("meshes", model);
+                        }
                         if (old && key == "MODL" && n > 1 && tag is not ("NPC_" or "CREA"))
                             map.Models[title] = Encoding.Latin1.GetString(field).TrimEnd('\0');
                         if (key == "EDID") editor = Encoding.Latin1.GetString(field).TrimEnd('\0');
@@ -123,6 +169,16 @@ internal sealed class Landscape
                             paint = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, ushort>(field).ToArray();
                         if (key == "VHGT") heights = field.ToArray();
                         if (key == "XMRK") marker = true;
+                        if (!old && tag is "NPC_" or "CREA" && key == "PKID" && n == 4)
+                        {
+                            if (!packages.TryGetValue(id, out var entries)) packages[id] = entries = [];
+                            entries.Add(BitConverter.ToUInt32(field));
+                        }
+                        if (placed && key == "XESP" && n == 8)
+                        {
+                            enableParent = BitConverter.ToUInt32(field);
+                            opposite = (field[4] & 1) != 0;
+                        }
                         if (placed && key == "NAME") baseId = BitConverter.ToUInt32(field);
                         if (placed && key == "XSCL") scale = BitConverter.ToSingle(field);
                         if (placed && key == "DATA" && n == 24)
@@ -147,6 +203,8 @@ internal sealed class Landscape
                         }
                         if (title.Length > 0) map.Places.TryAdd(title, (c.X + .5f, c.Y + .5f));
                     }
+                    if (placed) enable[id] = ((label & 0x800) != 0, enableParent, opposite);
+                    if (tag is "ACRE" or "ACHR") map.Actors.Add(id);
                     if (placed && !point.HasValue) map.MissingTransforms++;
                     if (marker && point.HasValue && title.Length > 0) map.Places[title] = point.Value;
                     if (tag == "LAND")
@@ -156,6 +214,7 @@ internal sealed class Landscape
                         else
                         {
                             map.Tiles.Add(xy.Value, Decode(heights, map.Side));
+                            if (baseLayers != null) map.BaseLayers[xy.Value] = baseLayers;
                             if (paint != null) map.Paint.Add(xy.Value, paint);
                         }
                     }
@@ -166,6 +225,27 @@ internal sealed class Landscape
         Scan(file.Length, null, null, 0);
         foreach (var (name, list) in centers)
             Map(0).Places[name] = ((float)list.Average(c => c.X) + .5f, (float)list.Average(c => c.Y) + .5f);
+        foreach (var m in maps.Values)
+        {
+            if (m.Parent != 0 && maps.TryGetValue(m.Parent, out var parent))
+            {
+                m.Surroundings = parent;
+                foreach (var c in m.References.Select(p => ((int)Math.Floor(p.Position.X / 4096), (int)Math.Floor(p.Position.Y / 4096))).Distinct())
+                {
+                    if (!m.Tiles.ContainsKey(c) && parent.Tiles.TryGetValue(c, out var heights))
+                    {
+                        m.Tiles.Add(c, heights);
+                        if (parent.BaseLayers.TryGetValue(c, out var layers)) m.BaseLayers[c] = layers;
+                    }
+                }
+            }
+            if (!old && m.Tiles.Count > 0 && m.Name.Length > 0)
+            {
+                double x = m.Tiles.Keys.Average(p => p.X), y = m.Tiles.Keys.Average(p => p.Y);
+                var middle = m.Tiles.Keys.MinBy(p => Math.Pow(p.X - x, 2) + Math.Pow(p.Y - y, 2));
+                m.Places.TryAdd(m.Name, (middle.X + .5f, middle.Y + .5f));
+            }
+        }
         return maps.Values.Where(m => m.Tiles.Count > 0 || m.Missing > 0).OrderByDescending(m => m.Tiles.Count).ToList();
     }
 

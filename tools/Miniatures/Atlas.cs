@@ -39,8 +39,10 @@ public partial class Atlas : Node3D
     }
     private void Start(string[] args)
     {
-        var maps = Landscape.Read(args[0]);
-        var world = args.Length > 2 ? maps.Single(m => m.Name.Equals(args[2], StringComparison.OrdinalIgnoreCase)) : maps[0];
+        var maps = catalog ??= Landscape.Read(args[0]);
+        if (nextPlace != null) args[1] = nextPlace;
+        var world = nextWorld >= 0 ? maps[nextWorld] : args.Length > 2 && args[2] != "--check-travel" ? maps.Single(m => m.Name.Equals(args[2], StringComparison.OrdinalIgnoreCase)) :
+            maps.FirstOrDefault(m => m.Name.Equals(args[1], StringComparison.OrdinalIgnoreCase)) ?? maps[0];
         var matches = world.Places.Where(p => p.Key.Contains(args[1], StringComparison.OrdinalIgnoreCase)).OrderBy(p => p.Key.Length).ToList();
         if (args[1] == "*" || matches.Count == 0)
         {
@@ -53,9 +55,7 @@ public partial class Atlas : Node3D
         GD.Print($"{world.Name} {place} tiles={world.Tiles.Count} missing={world.Missing}");
         if (world.Side != 65)
         {
-            int nearby = world.References.Count(p => Math.Abs(p.Position.X / 4096 - place.Value.X) < 2 &&
-                Math.Abs(p.Position.Y / 4096 - place.Value.Y) < 2);
-            GD.Print($"Terrain only. {nearby} nearby references indexed, models unsupported.");
+            DrawTown(args[0], world, place.Value);
         }
         if (world.Side == 65)
         {
@@ -97,7 +97,23 @@ public partial class Atlas : Node3D
             PaintGround(world, art, place.Value);
             GD.Print($"Instanced {shown}, unsupported models {failed}, without model {nearby.Count() - shown - failed}, missing textures {art.MissingTextures}");
         }
+        MakeMenu();
         Build(world, place.Key, place.Value);
-        if (DisplayServer.GetName() == "headless") GetTree().Quit();
+        if (DisplayServer.GetName() == "headless")
+        {
+            VerifyControls(world);
+            if (args.Contains("--check-travel") && nextWorld < 0)
+            {
+                Filter("");
+                int other = choices.FindIndex(c => maps[c.Map] == world && c.Place != place.Key);
+                if (other < 0) throw new InvalidDataException("No second destination");
+                Callable.From(() => Travel(other)).CallDeferred();
+            }
+            else
+            {
+                if (nextPlace != null && nextPlace != place.Key) throw new InvalidDataException("Destination mismatch");
+                GetTree().Quit();
+            }
+        }
     }
 }

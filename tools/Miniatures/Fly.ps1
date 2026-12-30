@@ -16,7 +16,7 @@ try {
             $env:OPENNV_DOTNET = 'D:/code/gd/dotnet/dotnet.exe'
         }
         Initialize-OpenNVManagedToolchain
-        dotnet build -v:q
+        dotnet build --disable-build-servers -v:q
         if ($LASTEXITCODE) { throw 'Miniature build failed' }
         $options = @('--path', '.')
         if ($Check -or $Place -eq '*') { $options += '--headless' }

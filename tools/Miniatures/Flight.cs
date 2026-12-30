@@ -54,8 +54,12 @@ public partial class Atlas
 
     private void Build(Landscape world, string title, (float X, float Y) target)
     {
-        float left = world.Tiles.Keys.Min(p => p.X), right = world.Tiles.Keys.Max(p => p.X) + 1;
-        float south = world.Tiles.Keys.Min(p => p.Y), north = world.Tiles.Keys.Max(p => p.Y) + 1;
+        var terrain = world.Surroundings?.Tiles.Count > world.Tiles.Count
+            ? new Dictionary<(int X, int Y), float[]>(world.Surroundings.Tiles) : world.Tiles;
+        if (terrain != world.Tiles)
+            foreach (var (key, data) in world.Tiles) terrain[key] = data;
+        float left = terrain.Keys.Min(p => p.X), right = terrain.Keys.Max(p => p.X) + 1;
+        float south = terrain.Keys.Min(p => p.Y), north = terrain.Keys.Max(p => p.Y) + 1;
         extent = Math.Max(right - left, north - south);
         center = new((right + left) / 2, 0, -(north + south) / 2);
         focus = new(target.X, 0, -target.Y);
@@ -91,7 +95,7 @@ public partial class Atlas
         var sand = new Color("bfa67e");
         var grass = new Color("81805b");
         var rock = new Color("76665a");
-        foreach (var ((x, y), h) in world.Tiles)
+        foreach (var ((x, y), h) in terrain)
         {
             if (painted.Contains((x, y))) continue;
             int step = Math.Max(Math.Abs(x - tx), Math.Abs(y - ty)) <= 3 ? 1 : side == 65 ? 2 : 4;
@@ -107,7 +111,7 @@ public partial class Atlas
                     normals.Add(normal);
                     var color = sand.Lerp(grass, Mathf.SmoothStep(.01f, .16f, h[k]));
                     color = color.Lerp(rock, Mathf.Clamp(3 * (1 - normal.Y) + h[k] * .45f, 0, 1));
-                    colors.Add(color.Lerp(Colors.WhiteSmoke, Mathf.SmoothStep(1.3f, 2.4f, h[k])));
+                    colors.Add(color);
                     if (i == last || j == last) continue;
                     triangles.Add(a);
                     triangles.Add(a + width);
@@ -119,10 +123,10 @@ public partial class Atlas
             if (vertices.Count > 200000) Flush();
         }
         Flush();
-        if (side == 65)
+        if (side == 65 || world.Water.HasValue && world.Water > -10 && world.Water < 10)
             AddChild(new MeshInstance3D
             {
-                Position = center,
+                Position = center + Vector3.Up * (world.Water ?? 0),
                 Mesh = new PlaneMesh { Size = new(right - left, north - south) },
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("356375"), Roughness = .45f }
             });
@@ -150,7 +154,8 @@ public partial class Atlas
         camera = new() { Fov = 19, Near = .01f, Far = 3000 };
         caption = new() { Position = new(42, 30) };
         AddChild(camera);
-        caption.Text = title.ToUpperInvariant();
+        string display = System.Text.RegularExpressions.Regex.Replace(title, "(MapMarker(Ref)?|World|Ext)$", "");
+        caption.Text = System.Text.RegularExpressions.Regex.Replace(display, "(?<=[a-z])(?=[A-Z])", " ").ToUpperInvariant();
         caption.AddThemeFontSizeOverride("font_size", 28);
         caption.AddThemeColorOverride("font_shadow_color", Colors.Black);
         caption.AddThemeConstantOverride("shadow_offset_y", 2);
@@ -175,21 +180,40 @@ public partial class Atlas
 
     public override void _Process(double delta)
     {
-        if (!ready) return;
+        if (!ready || menu.Visible) return;
+        if (roaming) { Fly(delta); return; }
         if (!paused) seconds += (float)Math.Min(delta, .1);
         Frame();
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!ready) return;
+        if (!ready || menu.Visible) return;
         if (e is InputEventKey { Pressed: true, Echo: false } key)
         {
+            if (key.Keycode == Key.F) SetRoaming(!roaming);
+            if (key.Keycode is Key.End or Key.R) SetRoaming(false);
+            if (key.Keycode == Key.Escape && roaming) { SetRoaming(false); return; }
             if (key.Keycode == Key.Space) paused = !paused;
             if (key.Keycode == Key.R) { seconds = yaw = 0; zoom = 1; paused = false; }
             if (key.Keycode == Key.End) seconds = 10;
             if (key.Keycode == Key.H) caption.Visible = !caption.Visible;
             if (key.Keycode == Key.Escape) GetTree().Quit();
+        }
+        if (roaming)
+        {
+            if (e is InputEventMouseMotion motion)
+            {
+                var angles = camera.Rotation;
+                camera.Rotation = new(Mathf.Clamp(angles.X - motion.Relative.Y * .002f, -1.55f, 1.55f),
+                    angles.Y - motion.Relative.X * .002f, 0);
+            }
+            if (e is InputEventMouseButton { Pressed: true } wheel)
+            {
+                if (wheel.ButtonIndex == MouseButton.WheelUp) speed = Math.Min(16, speed * 1.25f);
+                if (wheel.ButtonIndex == MouseButton.WheelDown) speed = Math.Max(.04f, speed / 1.25f);
+            }
+            return;
         }
         if (e is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } move) yaw -= move.Relative.X * .005f;
         if (e is InputEventMouseButton { Pressed: true } mouse)
