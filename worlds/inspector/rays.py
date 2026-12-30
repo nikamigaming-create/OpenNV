@@ -34,12 +34,17 @@ def library(folder):
 class Rays:
     def __init__(self, folder, corners, things, kinds):
         """``corners``: three points for each triangle. ``things``: whose it is. ``kinds``: its marks."""
-        self.dll = ctypes.CDLL(str(library(folder).resolve()))
-        self.dll.rays_scene.restype = ctypes.c_void_p
-        self.dll.rays_forget.argtypes = [ctypes.c_void_p]
         self.corners = np.ascontiguousarray(corners, np.float32)
         self.things = np.ascontiguousarray(things, np.int32)
         self.kinds = np.ascontiguousarray(kinds, np.uint8)
+        if self.corners.shape[1:] != (3, 3):
+            raise ValueError('Each triangle needs three XYZ vertices')
+        count = len(self.corners)
+        if self.things.shape != (count,) or self.kinds.shape != (count,):
+            raise ValueError('Each triangle needs one owner and one set of marks')
+        self.dll = ctypes.CDLL(str(library(folder).resolve()))
+        self.dll.rays_scene.restype = ctypes.c_void_p
+        self.dll.rays_forget.argtypes = [ctypes.c_void_p]
         self.held = ctypes.c_void_p(self.dll.rays_scene(_at(self.corners), _at(self.things), _at(self.kinds), len(self.corners)))
 
     def __del__(self):
@@ -52,7 +57,8 @@ class Rays:
         ``way`` has the length 1. ``without``: a thing the ray goes through. ``wanted`` and ``passed``: marks of triangles that alone count, and that never do.
         ``drawn``: only sides that the game draws.
         """
-        start, way = np.broadcast_arrays(np.asarray(start, np.float32), np.asarray(way, np.float32))
+        # Native code reads three floats per ray. A single XYZ pair is one row.
+        start, way = np.broadcast_arrays(_vectors(start), _vectors(way))
         start, way = np.ascontiguousarray(start), np.ascontiguousarray(way)
         count = len(start)
         far = np.ascontiguousarray(np.broadcast_to(np.float32(far), count))
@@ -74,6 +80,13 @@ class Rays:
         a, b, c = np.moveaxis(self.corners[number].astype(float), 1, 0)
         across = np.cross(b - a, c - a)
         return across / np.maximum(np.linalg.norm(across, axis=1), 1e-9)[:, None]
+
+
+def _vectors(values):
+    rows = np.atleast_2d(np.asarray(values, np.float32))
+    if rows.shape[1:] != (3,):
+        raise ValueError('Expected one XYZ vector or a row of three coordinates per ray')
+    return rows
 
 
 def _at(array):
