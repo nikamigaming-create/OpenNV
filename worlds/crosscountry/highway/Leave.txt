@@ -1,0 +1,22 @@
+; One release path for death, a different world or the driver taking the exit.
+int iReturn
+ref rStand
+ref rStow
+begin function {iReturn}
+    let rStow := CompileScript "FCHighway/Stow.txt"
+    Call rStow
+    if player.AuxVarGetFlt "_FCHighway" == 2
+        player.ResetFallTime
+        EnablePlayerControls 1 0 0 1 0 0 1
+    endif
+    player.AuxVarErase "_FCHighway"
+    player.AuxVarErase "_FCHighwaySpeed"
+    player.AuxVarErase "*FCHighwayWait"
+    player.AuxVarErase "*FCHighwayAtStop"
+    if iReturn && player.GetDead == 0
+        let rStand := GetFormFromMod "OpenNV.esp" "000D01"
+        if eval IsReference rStand
+            player.MoveTo rStand
+        endif
+    endif
+end

@@ -2,11 +2,11 @@
 
 This is the only plan. It replaces every earlier plan, status page, audit note
 and checklist; those remain in Git history before this file appeared.
-All work is on one branch, `codex/opennv-unified`, since 27 December 2026.
+Work stays local on `asterisk/next` under the owner's current handoff.
 
 ## What comes first
 
-The owner's order since 28 December 2026. A step begins when the one before it is whole, not when it is nearly there:
+The owner's order for the present handoff
 
 1. **Everything flat in New Vegas's own engine.** New Vegas, Fallout 3, Fallout, Fallout 2 and Tactics, and The Long Haul, which has to work as
    well as the real ones. Plain New Vegas or Tale of Two Wastelands. This is what people get first.
@@ -20,8 +20,9 @@ What each game still needs for step 1:
 | --- | --- |
 | New Vegas, Fallout 3 | The original games play there. Ours beside them has to leave their quests alone, which is not checked yet |
 | Fallout, Fallout 2 | Load as lands. Not proven playable |
-| Tactics | Not built for New Vegas yet |
-| The Long Haul | Vault, stop, own room and rides work. Most of its story is still to be built. The story is in `worlds/docs/story.md` |
+| Tactics | Three missions in test. The first ending needed two assisted moves. Freeport dialogue and later orders need another run |
+| Florida | Death and recovery in Miami, boat release and a return with the truck succeeded. The test moved the boat to the raft, supplied one part and shortened the road. Check the whole journey without assistance |
+| The Long Haul | Earlier tests saw the license and separate story openings. A complete trip, save, reload and second visit remain open |
 
 One rule holds for every game: our tool reads the player's own copy and builds on the player's PC. We share the tool and
 what we made ourselves, free of charge, and nothing taken from a game or built out of one.
@@ -29,26 +30,28 @@ what we made ourselves, free of charge, and nothing taken from a game or built o
 The public name is "OpenNV by Filthy Casuals". Names of games only say which games a player has to own. The land between
 the games is ours and is called "The Long Haul".
 
-## Who is on what, 28 December 2026
+## Current test order
 
-One line of work each, so that no two build the same thing.
+The owner wants a measured path to continuous travel in flat and VR. Run the same route in New Vegas, TTW and OpenNV, check which parts of the land actually arrive and make the worst stalls smaller. Test walking, mounts, cars, buses, trains and planes separately. Carry one driver's position, belongings, passengers, elapsed time and save through a stop, a reversal and a landing before treating a crossing as playable.
 
-**One branch.** OpenNV, the worlds, the vault, High Water and our models are all on `codex/opennv-unified`; Filthy Casuals is on `ttwvr-1.3.1` of its own repository. A session works in a folder of its own, brings the one branch into it before it starts and whenever it moved, and says when a step is ready. The coordinating session checks it, puts it on the one branch and pushes. Nobody else pushes, and no other branch goes to GitHub.
+The bound hands appear at the last hill. The sleeve and parcel still separate during the transfer. Resolve that, collect all three parts in Florida by hand, walk the Tactics missions and play the first two classic games in order. One squad serves both Florida and Tactics. One driver continues from the first classic story to the second.
+
+**One trip.** Skip or watch the map introduction, sign a license, pick a destination and face its first setback. Wake at its own beginning, recover the gear, find the parts for 77 and drive home. A known place gets fresh road hazards. Check weapons, death, saves and revisits before the second quests for New Vegas and Fallout 3. Keep scripted setups separate from ordinary play.
 
 **One folder for what is finished.** Films, pictures and packages go to `outputs/`, one folder a project, with a gallery on top. It holds the newest version only and never goes to GitHub.
 
 **Everybody cleans up.** Test pictures, clips, logs, builds and saves go as soon as they were looked at, after a failed run too.
 
-| Work | Stands, evening of 28 December | Next |
+| Work | Current evidence | Next |
 | --- | --- | --- |
 | The vault, the story map, the stop, the accidents on the way, the backpack | Vault, stop, the player's own room, road, driver and backpack run flat in New Vegas. On the map the Mojave's and the Capital's stories rise and fall in the right order. Of *House Rules* the movements are staged, the game has not shown them | The ten seconds of *House Rules* in the game, then the first hour, as in `worlds/docs/story.md` |
 | The fighting ring | Four fighters, six endings, bets, announcer and voices run in the game. The last 32 lines and louder voices were not heard there yet. No person has played it | The last build in the game, then real keys and the door from the vault |
 | Pinball and the arcade | Two pinball tables and two boxing robots play flat; five more machines are designed | The Funhouse's room, then its broken machines |
 | Filthy Casuals' own features | Races, bottles, recipes, Easy Pete and passengers pass flat in both games. In the simulated headset most pass on an older package | One package from today's source, then its whole test sheet |
-| High Water | The opening played to its title before the last build, not since. Troopers can be taken over in a test. Orders still need Enclave Commander | Prove the last build, look at every square, then our own squad orders |
+| High Water | Earlier tests saw orders and takeover. The last return crashed | Test seat release, falling damage, departure and rejoining with the shared squad |
 | The lands of Fallout and Fallout 2 in New Vegas | Vault 13's floors, doors and ways out were seen; its lift asks nothing. Arroyo and Klamath are built, not seen | The walk to Shady Sands, then town by town |
 | The people, talk and quests of the same lands | Thirteen places load; in the few that were asked, people answer with the original's words. Quest lists and deaths are written, not seen | Everybody's words in the built land, then the quests |
-| Tactics in New Vegas | Its documents are read and its materials made. No ground yet | Brahmin Wood: ground, houses, people, mission |
+| Tactics in New Vegas | Assisted first mission and partial later goals | Walk Brahmin Wood, check both Freeport speakers, finish Rock Falls and return alone |
 | The inspector | Its rays work and found faults at the stop, in the vault, the own room and Miami. Its pictures were never taken | The first pictures, then the faults |
 | Fallout 3 and New Vegas in OpenNV | Played on by ordinary input, not through yet | Rests at a clean end until step 3 |
 
@@ -830,6 +833,16 @@ are marked as such; a trial replaces them.
 
 ## America, square by square
 
+The optional through road in New Vegas joins the eight regional surveys inside one exterior.
+Use the south apron at the stop with Fleet 77's key and a working engine. The departure
+card lists travel time from Sandy Valley, including the player's current clock rate.
+The 21.59 km axis takes an estimated 13m 39s at normal full throttle. This is a separate
+road from the scenario drives. The eight town branches and campaign entrances still
+belong to their own lands. A private flat test boarded through the menu, crossed into
+the Colorado, braked and returned with the same weapon and caps. In 42 sampled cells
+the cab, wheel and floor stayed loaded. The fixture supplied the key and starter gear.
+The entire distance, air and water links, and headset travel still need play checks.
+
 One America that feels whole and is not one map. It is made of big places, each finished by hand or by its own game, and The Long Haul
 runs between them. Nobody fills every mile: the road, its stops and its dangers stand for the rest. This is the goal, not the
 state: today there are the separate lands and a first version of one road, about 22 km long.
@@ -1052,12 +1065,14 @@ the main road, the north, the bayou, Mexico. Which further squares become places
 
 ## One map without cells
 
-The owner's idea, 29 December 2026: use the planes and cars to go all across the map at speed, in one piece, "almost like an LOD switch out", and "replace their map
-with ours in runtime". Today flying and fast driving break up because the land does not arrive in time; ordinary driving is about all right. It waits until the trips
-there and back work for all six lands.
+**Through road.** The optional local `FCHighway.esp` joins the eight hardtop surveys in a single exterior. Its generated `Path` and `Grade` functions come from the same survey as the road. From the stop, take the road south with the key to a working Fleet 77. Use boards the cab, movement or the left stick sets throttle, brake and line within the lanes. Stop and Use to leave. The route is a separate drive. It does not yet connect the quests, towns or the live encounters to the continuous exterior. The road across the original story scenes still moves around a stationary seat.
 
-**What we think, not measured yet.** Loading is the limit more than drawing. For every square New Vegas brings in the ground, what one can bump into, the people and
-their scripts, and at plane speed the traveller outruns that.
+The owner's idea, 29 December 2026: use the planes and cars to go all across the map at speed, in one piece, "almost like an LOD switch out", and "replace their map
+with ours in runtime". Measure the near ground separately from distant scenery, simulation, stereo submission and the time between pictures.
+
+**Measured in flight.** The private test moves the player above the Mojave in New Vegas and TTW. OpenNV moves its own camera over the same coordinates with the player at takeoff. At 411 km/h the worst New Vegas main-loop interval was 103 ms on the straight and 20 ms on a small loop. TTW flat measured 178 and 20 ms respectively. Reaching new ground adds work. Different scenes and native clocks leave the share due to drawing, physics, streaming and scripts open. These are scripted runs with no vehicle or ground contact.
+
+OpenNV at 1920 by 1080 measured 29.5 ms median and 119.9 ms worst on that straight. After retaining covered grids and staggering cleanup the same run measured 24.8 and 78.7 ms. A ground ray found a surface below every time at this speed, with ten misses one cell ahead. At the 823 km/h setting it missed below 119 times in 223 checks. This build cannot guarantee a landing. Neither engine hands a running trip to the other today.
 
 **First choice: our land inside New Vegas's picture.** Above a certain speed New Vegas's own world stays parked and our streamed land is drawn in its place, by a plugin
 in the same picture. Near the end New Vegas loads only the spot where the player slows down or lands, and our land gives way to it. One program, one save, one headset

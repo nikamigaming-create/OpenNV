@@ -1,0 +1,98 @@
+; Just the movement controls and the left stick. Use at rest takes the exit.
+int iOn
+int iUse
+int iPressed
+ref rCall
+ref rWorld
+float fPush
+float fSteer
+float fWait
+float fX
+float fY
+int iDriven
+begin function {}
+    if MenuMode
+        return
+    endif
+    let iOn := player.AuxVarGetFlt "_FCHighway"
+    if iOn == 0
+        if (player.GetParentCell) != (GetFormFromMod "OpenNV.esp" "000D00")
+            return
+        endif
+        let fX := player.GetPos X
+        let fY := player.GetPos Y
+        if abs (fX - 1950) > 340 || fY > (0 - 3300) || fY < (0 - 5300)
+            player.AuxVarErase "*FCHighwayAtStop"
+            return
+        endif
+        let iUse := IsControlPressed 5
+        let iPressed := iUse && (player.AuxVarGetFlt "*FCHighwayUse") == 0
+        player.AuxVarSetFlt "*FCHighwayUse" iUse
+        if player.AuxVarGetFlt "*FCHighwayAtStop" == 0
+            player.AuxVarSetFlt "*FCHighwayAtStop" 1
+            MessageEx "Departures   /   Use to see routes and travel times."
+        endif
+        if player.AuxVarGetFlt "*FCHighwayNext"
+            let iDriven := player.AuxVarGetFlt "*FCHighwayNext"
+            player.AuxVarErase "*FCHighwayNext"
+            if iDriven > 100
+                let rCall := CompileScript "FCHighway/Stops.txt"
+                Call rCall (iDriven - 100)
+            elseif iDriven > 0
+                let rCall := CompileScript "FCHighway/Schedule.txt"
+                Call rCall iDriven
+            else
+                let rCall := CompileScript "FCHighway/Board.txt"
+                Call rCall
+            endif
+        elseif iPressed
+            let rCall := CompileScript "FCHighway/Schedule.txt"
+            Call rCall 1
+        endif
+        return
+    endif
+    let rWorld := GetFormFromMod "FCHighway.esp" "000800"
+    if eval player.GetDead || (player.GetParentWorldspace) != rWorld
+        if iOn == 1 && player.GetDead == 0
+            let fWait := (player.AuxVarGetFlt "*FCHighwayWait") + GetSecondsPassed
+            player.AuxVarSetFlt "*FCHighwayWait" fWait
+            if fWait < 10
+                return
+            endif
+        endif
+        let rCall := CompileScript "FCHighway/Leave.txt"
+        Call rCall 0
+        return
+    endif
+    if iOn == 1
+        ToggleFirstPerson 1
+        DisablePlayerControls 1 0 0 1 0 0 1
+        player.SetAngle Z 180
+        player.SetAngle X 5
+        player.AuxVarSetFlt "_FCHighway" 2
+        MessageEx "Accelerate, brake and steer with movement. Use at rest to return."
+    endif
+    let iUse := IsControlPressed 5
+    let iPressed := iUse && (player.AuxVarGetFlt "*FCHighwayUse") == 0
+    player.AuxVarSetFlt "*FCHighwayUse" iUse
+    if iPressed && (player.AuxVarGetFlt "_FCHighwaySpeed") < 5
+        let rCall := CompileScript "FCHighway/Leave.txt"
+        Call rCall 1
+        return
+    endif
+    let fPush := GetLeftStickY
+    if (abs fPush) < 0.15
+        let fPush := (IsControlPressed 0) - (IsControlPressed 1)
+    endif
+    let fSteer := GetLeftStickX
+    if (abs fSteer) < 0.15
+        let fSteer := (IsControlPressed 3) - (IsControlPressed 2)
+    endif
+    let rCall := CompileScript "FCHighway/Drive.txt"
+    let iDriven := Call rCall fPush fSteer
+    if iDriven == 0
+        let rCall := CompileScript "FCHighway/Leave.txt"
+        Call rCall 0
+        MessageEx "Fleet 77 stopped. Check the road and cab."
+    endif
+end

@@ -63,7 +63,7 @@ def portal(i,dest,yaw=0):
     return sub('XTEL',P('<I6fI',i,*dest,0,0,math.radians(yaw),0))
 def children(i,kind,contents):
     return group(i,6,group(i,kind,contents))
-def plugin(data,next_id,*,description=f'{MAKER} | {ROAD}: eight crossings between the Mojave and the Capital'):
+def plugin(data,next_id,*,description=f'{MAKER} | {ROAD}: eight crossings between the Mojave and the Capital',masters=MASTERS):
     def count(start,end):
         total=0
         while start<end:
@@ -78,7 +78,7 @@ def plugin(data,next_id,*,description=f'{MAKER} | {ROAD}: eight crossings betwee
         return total
     header=sub('HEDR',P('<fII',1.34,count(0,len(data)),next_id))
     header+=sub('CNAM',MAKER)+sub('SNAM',description)
-    for m in MASTERS:header+=sub('MAST',m)+sub('DATA',bytes(8))
+    for m in masters:header+=sub('MAST',m)+sub('DATA',bytes(8))
     return rec('TES4',0,header)+data
 
 @dataclass(frozen=True)

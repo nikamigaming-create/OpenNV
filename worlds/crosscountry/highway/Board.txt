@@ -1,0 +1,53 @@
+; Enter from the south apron of the stop. Board the Fleet 77 that is waiting on the highway.
+ref rStop
+ref rStart
+ref rKey
+float fX
+float fY
+begin function {}
+    SetFunctionValue 0
+    if MenuMode || player.IsInCombat || player.GetDead || player.AuxVarGetFlt "_FCHighway"
+        return
+    endif
+    if player.AuxVarGetFlt "_FCTripPhase" || player.AuxVarGetFlt "_FCLiveOn" || player.AuxVarGetFlt "_FCTruckDrive"
+        return
+    endif
+    let rStop := GetFormFromMod "OpenNV.esp" "000D00"
+    if (player.GetParentCell) != rStop
+        return
+    endif
+    let fX := player.GetPos X
+    let fY := player.GetPos Y
+    if abs (fX - 1950) > 340 || fY > (0 - 3300) || fY < (0 - 5300)
+        return
+    endif
+    let rKey := GetFormFromMod "OpenNV.esp" "001902"
+    if player.GetItemCount rKey < 1 || player.AuxVarGetFlt "_FCLiveTruckLost" || player.AuxVarGetFlt "_FCTruckState"
+        MessageEx "Fleet 77 needs its key and a working engine."
+        return
+    endif
+    let rStart := GetFormFromMod "FCHighway.esp" "000805"
+    if eval !(IsReference rStart)
+        return
+    endif
+    player.AuxVarSetFlt "_FCHighwayY" (@WEST@)
+    player.AuxVarSetFlt "_FCHighwaySide" 150
+    player.AuxVarSetFlt "_FCHighwayHeading" 180
+    player.AuxVarSetFlt "_FCHighwaySpeed" 0
+    player.AuxVarSetFlt "_FCHighwayWheel" 0
+    player.AuxVarSetFlt "_FCHighwayRegion" 0
+    player.AuxVarSetFlt "_FCHighwayRoute" 1
+    player.AuxVarErase "_FCHighwayStarted"
+    player.AuxVarErase "_FCHighwayArrived"
+    player.AuxVarErase "_FCHighwaySplits"
+    player.AuxVarErase "_FCHighwayHours"
+    player.AuxVarSetFlt "_FCHighwaySeconds" 0
+    player.AuxVarSetFlt "_FCHighwayClock" 0
+    player.AuxVarSetFlt "_FCHighway" 1
+    player.AuxVarSetFlt "*FCHighwayUse" 1
+    player.AuxVarErase "*FCHighwayWait"
+    player.AuxVarErase "*FCHighwayMissing"
+    player.AuxVarSetFlt "*FCHighwayMissing" 0
+    player.MoveTo rStart
+    SetFunctionValue 1
+end

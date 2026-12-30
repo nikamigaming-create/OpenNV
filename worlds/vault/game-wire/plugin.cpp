@@ -38,7 +38,7 @@ struct Field { const char* name; const char* text; Script* script; };
 Field fields[] = {
     {"main_menu", "MenuMode 1013", nullptr}, {"loading", "MenuMode 1007", nullptr}, {"message", "MenuMode 1001", nullptr},
     {"any_menu", "MenuMode", nullptr}, {"race_menu", "MenuMode 1036", nullptr}, {"cell", "player.GetParentCell", nullptr},
-    {"world", "player.GetWorldspace", nullptr}, {"x", "player.GetPos X", nullptr}, {"y", "player.GetPos Y", nullptr},
+    {"world", "player.GetParentWorldspace", nullptr}, {"x", "player.GetPos X", nullptr}, {"y", "player.GetPos Y", nullptr},
     {"z", "player.GetPos Z", nullptr}, {"facing", "player.GetAngle Z", nullptr}, {"things", "GetNumRefs 32 0", nullptr},
 };
 

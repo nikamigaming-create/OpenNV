@@ -424,8 +424,9 @@ class Surface:
         if not math.isfinite(low):raise ValueError((x,y,'outside LAND'))
         return low
 
-    def cell(self,x,y):
+    def cell(self,x,y,*,brush=None):
         r=self.r
+        if brush is None:brush=landforms.BRUSH[r.number-1]
         from .records import sub,P
         x0,y0=(x*CELL-self.x0)//128,(y*CELL-self.y0)//128
         z=np.s_[y0+1:y0+34,x0+1:x0+34]
@@ -444,7 +445,7 @@ class Surface:
         for q in range(4):
             a=y0+1+16*(q//2)
             b=x0+1+16*(q%2)
-            for l,(form,v) in enumerate(((r.hill,self.hills),(landforms.BRUSH[r.number-1],self.grass),
+            for l,(form,v) in enumerate(((r.hill,self.hills),(brush,self.grass),
                                          (r.trail,self.dirt),(0x1f95c,self.asphalt))):
                 block=v[a:a+17,b:b+17].ravel()
                 ids=np.nonzero(block>.019)[0]

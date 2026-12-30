@@ -1,5 +1,64 @@
 # Local handoff
 
+## 30 December 2026 UTC - through road and departures
+
+- The optional FCHighway plugin uses the original surveys, a shared grade, seams checked at every LAND edge, and native distant terrain and objects. Rebuild with worlds.crosscountry.highway and worlds.crosscountry.highway_lod using separate local destinations. The latter requires FC_ROAD_BUILD to match its destination.
+- Moving a static in one world left its mesh registered to its original exterior row. Each pair of rows now streams a complete render and collision set. One player, one set of travel state, one active cab. No player transfer occurs in the moving loop.
+- The private New Vegas test used a scripted yard arrival with a key, a weapon and 117 caps, god mode off. It opened both route pages, boarded, accelerated across the first join, braked and returned to the yard with gear intact. Zero missing mesh ticks over 42 sampled cells. Five synthetic tests passed. The owned audit validated 2,220 exterior cells, 9,196 road and verge references and 59 owned forms. The clock estimates come from the same throttle and coordinates as the trip.
+- This proves a bounded diagnostic run. There are no through-road claims about the individual campaigns, encounters, VR or actual terminal times from this check.
+
+## 30 December 2026 UTC - roads and the return to the yard
+
+- The Florida driver died by script, woke in Miami with the arrival remembered, retook the seat and landed after the boat was moved to the raft. Health stayed at 220 with god mode off. Seat and boat links cleared. The first part was supplied when Use targeted a squad member, the other two went into inventory by key. Repair, cab and yard succeeded after a shortened drive. The driver had Fleet 77 at the yard six seconds after arrival. A separate staged Mojave return finished the repair quest at stage 50. Neither run proves a save reload in the yard.
+- At the last hill, bound hands and radio appeared. The wrist stayed put during the take and the parcel moved separately. The isolated test used scripted entry.
+- Nine reviewers inspected the screen thirds of overhead views of Brahmin Wood and Freeport. Repeated roofs, abrupt banks, bridge landings, night contrast, disconnected paths and a distant detail cutoff need work. The screen thirds grant no world coordinates, walk, eye-height or headset credit.
+- Private launches used the disposable profiles and stayed off the input desktop. The owner authorized reads through the two linked TTW inputs. No installed mods changed.
+- `cb393f27` adds the private timed drives. TTW flat and the stereo simulator each completed all fourteen high-altitude passes. No god mode. The simulator reported two views at 90 Hz with no recording. The straight at 411 km/h had a worst interval of 177.55 ms flat and 59.86 ms in the simulator. The corresponding loops reached 20.49 and 21.36 ms. Game-loop intervals include the test bridge. No physical headset result.
+- `b569a3d0`, `6bc5f103`, `fdd21576` brought the exterior shaders within the Vulkan varying limit, added the OpenNV free camera trace and reduced repeated grid work. The camera still missed near ground at the highest rate. The native navigation check passed.
+
+## 30 December 2026 UTC - travel and evidence
+
+- `a17d99ae` ships all arrival functions from source and tests hook order and save guards. The private return trial uses the game's Activate binding and records assistance per part. It refuses a missing yard and closes its process handle. The 275 map tests passed before the live launch.
+- Source mirrors updated under `local/map-world` and `local/game-wire`. The diagnostic terminal driver is local under `tmp/hill`. The isolated trial uses the signed driver fixture, direct setup and six frames. No claim of a road journey from this setup.
+- The owner requested a current overhead view and smooth high-speed travel across large lands, in flat and VR. The existing Glades diagnostic supplied a weapon with no clothes and used scripted steps. At the target the terrain lies approximately 41 cm below the surface. Actual foot contact remains unmeasured. A selected frame from the owner's earlier local footage is in `outputs/High Water/Glades-flamingos.png`.
+
+## 30 December 2026 UTC - hill script review
+
+- `9c575c6e` keeps the independent arms diagnostic and adds six timed observations of the actual crosses sequence. Waits have deadlines, compile failures stop the trial and diagnostic frames can be disabled or isolated in a named folder. Copied matching wire sources into `local/game-wire`. The private launcher preflight returned ready. The scene still needs to run.
+
+## 30 December 2026 UTC - cast authoring
+
+- `6812abfd` keeps the reviewed cast sources and scene notes. Syntax was checked. There is no new in-game proof of head skin, clothing, hair or back equipment and no new recording. The owner's existing takes remain local.
+
+## 30 December 2026 UTC - classic tool review
+
+- `382274be` brings in the script, town, cast and local voice workflows. The cast check now follows map serials and script identity, verifies clothing and all three head fields, and refuses missing people. On the previous local Fallout 1 build it read 768 NPC records. Of the 164 descriptions with faces, 162 were present. `dealer` and `fishrman` were missing. The check fails on that result.
+- The old worlds tool check passed. No recording started. No quest play or performance claim. The checks use the preserved exports and local build in the existing worktree.
+
+## 30 December 2026 UTC - Tactics mission review
+
+- `f454a6d7` connects the first three missions to squad orders and records scripted help. The land audit reported exactly three stale squad functions. Replaced only the shared functions in `local/worlds/built-tactics/Data` from the reviewed source. A repeat audit and the mission runs are still due. No new Tactics quest result.
+
+## 30 December 2026 UTC - High Water source
+
+- `defeb55c` removes the squad master dependency, ships the shared orders, separates boat release from weather and clock cleanup, and checks the installed scripts. A local comparison caught 16 differences in the earlier build, including missing `Loose.txt`. The stale build cannot prove the return or falling damage. The rebuild and private runs follow the hill. No game files changed.
+
+## 30 December 2026 UTC - export and gate
+
+- `fd6dedee` protects the short wall calculation, detects bad vertices and records rejected mesh data and transforms. A reported omission fails the add-on check. A synthetic missing piece was detected. Existing older export files do not all have this field, so a clean audit of those alone cannot certify the geometry.
+- `Test-GodotRuntime.ps1` reached `OPENNV_CSHARP_GODOT_GATE_PASS` with a temporary 732-model local supplement to the release inventory. Each project model matched its preserved worktree copy. The published list alone refuses the extra models. Kept all original inventory checks, restored the exact original list and removed the temporary pack. No upload. No new play evidence. Local gate runner and scratch under `tmp/hill`.
+
+## 30 December 2026 UTC - shared squad
+
+- `d1fd5f13` adds one set of scripts and packages for both lands. Joining requires a valid land and a post before taking a slot. Three tests read the orders back, check the form range and check script deployment. No new game run yet. In particular a full squad in one land followed by a squad in another needs a roster test. No installed mod or game folder changed.
+
+## 30 December 2026 UTC - local review resumed
+
+- `c2eda53d` gives the vault, road and land meshes the same tangent order and rejects missing or non-finite samples. The local mesh check examined 12 shapes in five families. Both supported interpreters read the shared core. No claim about the picture in the game follows from this.
+- The 275 map and road tests passed, including the new packaging check for the arrival save. The full gate stopped on 732 project Tactics models outside the published packs. All matched the preserved worktree. The repeat uses an additional local pack under a temporary manifest. The publisher and upload step stay off.
+- Work is local on `asterisk/next`. The owner's permission covers reading the two linked TTW filesets through the private test setup. Writes stay local. The three furniture imports stay out of commits.
+- Outside Git, matching sources are in `local/map-world` and `local/vault-model`. The plan graphic in `outputs/asterisk/route-status.pdf` and its PNG use `local/status/route_report.py`. The gallery was refreshed. No new game evidence yet.
+
 ## Work board · 29 December 17:11 UTC
 
 | Row | Work | Who | Current result | Next check |

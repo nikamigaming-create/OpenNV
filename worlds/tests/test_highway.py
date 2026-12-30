@@ -1,0 +1,102 @@
+"""Road generation contracts, independent of the private game and its saves."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from worlds.crosscountry import highway as road
+from worlds.crosscountry import timetable
+
+
+class Highway(unittest.TestCase):
+    def test_schedule_matches_throttle_and_both_endpoints(self):
+        spans = list(road.layout())
+        info = dict(west=spans[0].west - 2048, east=spans[-1].east + 2048,
+                    sections=[dict(name=s.region.name, west=s.west) for s in spans])
+        route = next(timetable.services(info))
+        card = route.card()
+        self.assertEqual(len(card['stations']), 9)
+        self.assertAlmostEqual(route.seconds(route.end), 0, places=8)
+        self.assertEqual(card['stations'][0]['metres'], 0)
+        self.assertEqual(card['stations'][-1]['metres'], 21594.47)
+        self.assertAlmostEqual(route.seconds(route.origin, route.speed),
+                               (route.origin - route.end) / route.speed)
+        for fps in (30, 60, 90):
+            import math
+            v, y, frame = 0., route.origin, 0
+            gain = 1 - math.exp(-route.response / fps)
+            for stop in card['stations']:
+                while y > stop['y']:
+                    v += (route.speed - v) * gain
+                    y -= v / fps
+                    frame += 1
+                self.assertAlmostEqual(frame / fps, stop['seconds'], delta=.006 + 1 / fps)
+        with self.assertRaises(ValueError):
+            route.seconds(route.end - 1)
+        with self.assertRaises(ValueError):
+            timetable.Service(1, 'LAND', 'bad', 500, .3, 90, 0,
+                              (('A', 90), ('B', 70), ('C', 71), ('D', 0)))
+
+    def test_streamed_vehicle_has_no_bay_gaps(self):
+        spans = list(road.layout())
+        first, last = spans[0].west, spans[-1].east
+        stock = list(road.rolling_stock(first, last))
+        self.assertEqual(len(stock), 3 * (first - last) // road.BAY)
+        for y in range(first - 1, last, -128):
+            home = first - (first - y) // road.BAY * road.BAY - 2048
+            self.assertLessEqual(abs(home // road.CELL - y // road.CELL), 1)
+
+    def test_one_owner_for_every_cell_and_shared_joint(self):
+        spans = list(road.layout())
+        self.assertEqual([s.region.number for s in spans], list(range(1, 9)))
+        self.assertEqual(spans[0].west, -spans[-1].east)
+        cells = []
+        for s in spans:
+            self.assertEqual(s.west % road.CELL, 0)
+            self.assertEqual(s.east % road.CELL, 0)
+            cells.extend(range(s.east // road.CELL, s.west // road.CELL))
+        self.assertEqual(sorted(cells), list(range(spans[-1].east // road.CELL, spans[0].west // road.CELL)))
+        from worlds.crosscountry.atlas import trunk
+        from types import SimpleNamespace
+        def survey(r):
+            return SimpleNamespace(r=r, parts=list(trunk(r)))
+
+        for a, b in zip(spans, spans[1:]):
+            self.assertEqual(a.east, b.west)
+            first = list(road.hardtop(survey(a.region), False))
+            second = list(road.hardtop(survey(b.region), True))
+            for base, _, _, _, turn, _ in first + second:
+                if base == road.WHOLE:
+                    self.assertEqual(turn, 90)
+            def centres(rows, s):
+                return [(x, z) for base, x, y, z, _, _ in rows if y + s.middle == a.east]
+            self.assertEqual(centres(first, a), [])
+            self.assertEqual(centres(second, b), [(0, 0)])
+
+    def test_grade_windows_have_a_shared_sample(self):
+        import numpy as np
+        samples = np.array([(i * 2, 7) for i in range(258)])
+        with TemporaryDirectory() as d:
+            folder = Path(d)
+            road.path_functions(folder, samples, list(road.layout()))
+            a = (folder / 'Grade0.txt').read_text()
+            b = (folder / 'Grade1.txt').read_text()
+            self.assertIn('fAt <= 32768', a)
+            self.assertIn('(0.015625000) * (fAt - 0)', a)
+            self.assertIn('fAt <= 128', b)
+            self.assertIn('((512) +', b)
+            self.assertIn('((7))', a)
+            self.assertIn('((7))', b)
+
+    def test_cab_loop_has_no_player_transfer_or_gear_edit(self):
+        code = (Path(road.__file__).with_name('highway') / 'Drive.txt').read_text().casefold()
+        self.assertNotIn('player.moveto', code)
+        self.assertEqual([line.split('.')[0].strip() for line in code.splitlines() if '.movetocell' in line],
+                         ['rdeck', 'rcab', 'rwheel'])
+        self.assertNotIn('additem', code)
+        self.assertNotIn('removeitem', code)
+        self.assertIn('player.setposex', code)
+        self.assertIn('rdeck.movetocell fchighway', code)
+
+
+if __name__ == '__main__':
+    unittest.main()

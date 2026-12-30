@@ -1,0 +1,137 @@
+; The player and truck advance through real exterior cells. The wheel changes
+; the line within the carriageway. The hardtop supplies the bends and grade.
+float fPush
+float fSteer
+float fStep
+float fSpeed
+float fAim
+float fWheel
+float fSide
+float fX
+float fY
+float fZ
+float fA
+float fB
+float fTurn
+float fBefore
+float fRise
+float fAhead
+float fSlope
+int iArea
+ref rCab
+ref rWheel
+ref rDeck
+ref rPath
+ref rRegion
+ref rSay
+ref rStow
+ref rTimer
+int iBayId
+int iPkg
+begin function {fPush, fSteer}
+    SetFunctionValue 0
+    if player.AuxVarGetFlt "_FCHighway" != 2
+        return
+    endif
+    let rPath := CompileScript "FCHighway/Path.txt"
+    let rRegion := CompileScript "FCHighway/Region.txt"
+    if eval !(IsFormValid rPath) || !(IsFormValid rRegion)
+        return
+    endif
+    let fStep := GetSecondsPassed
+    if fStep > 0.1
+        let fStep := 0.1
+    elseif fStep < 0
+        let fStep := 0
+    endif
+    let fSpeed := player.AuxVarGetFlt "_FCHighwaySpeed"
+    let fY := player.AuxVarGetFlt "_FCHighwayY"
+    if fY > (@WEST@) || fY < (@EAST@)
+        return
+    endif
+    if fPush < 0
+        let fSpeed += fPush * 1150 * fStep
+    else
+        let fAim := fPush * (@CRUISE@ + 1250 * (IsControlPressed 8))
+        let fSpeed += (fAim - fSpeed) * (1 - 2.7182818 ^ ((0 - @RESPONSE@) * fStep))
+    endif
+    if fSpeed < 1 && fPush <= 0
+        let fSpeed := 0
+    endif
+    let fWheel := player.AuxVarGetFlt "_FCHighwayWheel"
+    let fWheel += (fSteer - fWheel) * (1 - 2.718 ^ ((0 - 3.5) * fStep))
+    let fSide := (player.AuxVarGetFlt "_FCHighwaySide") + fWheel * fSpeed * 0.16 * fStep
+    if fSide > 212
+        let fSide := 212
+    elseif fSide < (0 - 212)
+        let fSide := 0 - 212
+    endif
+    let fY -= fSpeed * fStep
+    if fY <= (@EAST@)
+        let fY := (@EAST@)
+        if fSpeed > 0 && player.AuxVarGetFlt "_FCHighwayY" > (@EAST@)
+            MessageEx "Capital Fringe   |   End of the through road. Use to return."
+        endif
+        let fSpeed := 0
+    endif
+    let fX := Call rPath fY 0
+    let fZ := Call rPath fY 1
+    let fA := Call rPath (fY - 128) 0
+    let fB := Call rPath (fY + 128) 0
+    let fRise := Call rPath (fY - 128) 1
+    let fAhead := Call rPath (fY + 128) 1
+    let fTurn := 180 + 57.29578 * (ATan2 (fB - fA) 256)
+    let fSlope := 57.29578 * (ATan2 (fAhead - fRise) 256)
+    let fX += fSide * (cos fTurn)
+    let fBefore := player.AuxVarGetFlt "_FCHighwayHeading"
+    let iBayId := @BASE@ + @STRIDE@ * (Floor ((@ORIGIN@ - fY) / @BAY@))
+    let iPkg := GetModIndex "FCHighway.esp"
+    let rCab := BuildRef iPkg iBayId
+    let rWheel := BuildRef iPkg (iBayId + 1)
+    let rDeck := BuildRef iPkg (iBayId + 2)
+    if eval !(IsReference rCab) || !(IsReference rWheel) || !(IsReference rDeck)
+        return
+    endif
+    if iBayId != player.AuxVarGetFlt "_FCHighwayKit"
+        let rStow := CompileScript "FCHighway/Stow.txt"
+        Call rStow
+        player.AuxVarSetFlt "_FCHighwayKit" iBayId
+    endif
+    if eval !(rDeck.HasLoaded3D) || !(rWheel.HasLoaded3D) || !(rCab.HasLoaded3D)
+        player.AuxVarSetFlt "*FCHighwayMissing" ((player.AuxVarGetFlt "*FCHighwayMissing") + 1)
+        if rDeck.HasLoaded3D == 0
+            player.AuxVarSetFlt "*FCHighwayMissing" ((player.AuxVarGetFlt "*FCHighwayMissing" 1) + 1) 1
+        endif
+        if rWheel.HasLoaded3D == 0
+            player.AuxVarSetFlt "*FCHighwayMissing" ((player.AuxVarGetFlt "*FCHighwayMissing" 2) + 1) 2
+        endif
+        if rCab.HasLoaded3D == 0
+            player.AuxVarSetFlt "*FCHighwayMissing" ((player.AuxVarGetFlt "*FCHighwayMissing" 3) + 1) 3
+        endif
+    endif
+    rDeck.MoveToCell FCHighway fX fY (fZ + 44)
+    rDeck.SetAngle Z fTurn
+    rCab.MoveToCell FCHighway fX fY (fZ + 161.4)
+    rCab.SetAngleEx fSlope 0 fTurn
+    rWheel.MoveToCell FCHighway (fX + 35 * (sin fTurn)) (fY + 35 * (cos fTurn)) (fZ + 126.4 - 35 * (sin fSlope))
+    rWheel.SetAngleEx (fSlope - 62) 0 fTurn
+    rWheel.SetNifBlockRotation "Wheel" 0 0 (0 - fWheel * 85) 1
+    player.SetPosEx fX fY (fZ + 45)
+    if abs (fTurn - fBefore) > 0.001
+        player.SetAngle Z ((player.GetAngle Z) + fTurn - fBefore)
+    endif
+    player.AuxVarSetFlt "_FCHighwayY" fY
+    player.AuxVarSetFlt "_FCHighwaySide" fSide
+    player.AuxVarSetFlt "_FCHighwayWheel" fWheel
+    player.AuxVarSetFlt "_FCHighwaySpeed" fSpeed
+    player.AuxVarSetFlt "_FCHighwayHeading" fTurn
+    let iArea := Call rRegion fY
+    let rTimer := CompileScript "FCHighway/Timer.txt"
+    Call rTimer fPush iArea (fY <= (@EAST@))
+    if iArea != player.AuxVarGetFlt "_FCHighwayRegion"
+        player.AuxVarSetFlt "_FCHighwayRegion" iArea
+        let rSay := CompileScript "FCHighway/Sign.txt"
+        Call rSay iArea
+    endif
+    SetFunctionValue 1
+end

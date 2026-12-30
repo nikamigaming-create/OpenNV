@@ -1,0 +1,44 @@
+; Record actual elapsed play and world time. Stopping costs time, reading
+; the departure board does not. Keep the result through saves and arrival.
+float fPush
+int iArea
+int iEnd
+float fSeconds
+float fHours
+float fNow
+int iMinutes
+int iRemainder
+int iHours
+int iClock
+begin function {fPush, iArea, iEnd}
+    if player.AuxVarGetFlt "_FCHighwayArrived"
+        return
+    endif
+    let fNow := 24 * (Floor GameDaysPassed) + GameHour
+    if player.AuxVarGetFlt "_FCHighwayStarted" == 0
+        if fPush <= 0
+            return
+        endif
+        player.AuxVarSetFlt "_FCHighwayStarted" 1
+        player.AuxVarSetFlt "_FCHighwayStart" fNow
+    endif
+    let fSeconds := (player.AuxVarGetFlt "_FCHighwaySeconds") + GetSecondsPassed
+    let fHours := fNow - (player.AuxVarGetFlt "_FCHighwayStart")
+    player.AuxVarSetFlt "_FCHighwaySeconds" fSeconds
+    player.AuxVarSetFlt "_FCHighwayClock" fHours
+    if iArea != player.AuxVarGetFlt "_FCHighwayRegion" || iEnd
+        if iEnd
+            let iArea := 0
+        endif
+        player.AuxVarSetFlt "_FCHighwaySplits" fSeconds iArea
+        player.AuxVarSetFlt "_FCHighwayHours" fHours iArea
+    endif
+    if iEnd
+        player.AuxVarSetFlt "_FCHighwayArrived" 1
+        let iMinutes := Floor ((fSeconds + 0.5) / 60)
+        let iRemainder := Floor (fSeconds + 0.5 - 60 * iMinutes)
+        let iHours := Floor (fHours + 0.00833333)
+        let iClock := Floor (60 * (fHours - iHours) + 0.5)
+        MessageEx "Arrival   /   %.0fm %.0fs at the controls   /   %.0fh %.0fm in game" iMinutes iRemainder iHours iClock
+    endif
+end
