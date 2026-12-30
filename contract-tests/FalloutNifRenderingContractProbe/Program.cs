@@ -4,6 +4,26 @@ using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 
 Bc1AlphaContracts.Run();
+DistantCellContracts.Run();
+string[] expected = ["true", "a < 0.0", "a == 0.0", "a <= 0.0", "a > 0.0", "a != 0.0", "a >= 0.0", "false"];
+for (byte function = 0; function < 8; function++)
+{
+    var test = FalloutNifAlphaState.Read((ushort)(0x200 | function << 10), 0);
+    Require(test.TestEnabled && test.ShaderTest("a") == expected[function] &&
+        (test with { Threshold = 255 }).ShaderTest("a") == expected[function].Replace("0.0", "1.0"),
+        $"NIF alpha comparison {function} or shader literal type changed.");
+}
+byte[] packedCorners = [1, 20, 2, 21, 3, 22, 1, 20, 2, 21, 3, 22, 3, 23];
+int[] repeatedCorners = [0, 1, 2, 4, 5, 3, 3, 5, 4, 0, 1, 6];
+Require(FalloutPackedTriangles.DistinctOpaque(packedCorners, 2, repeatedCorners)
+    .SequenceEqual([0, 1, 2, 3, 5, 4, 0, 1, 6]) && repeatedCorners[3] == 4,
+    "An opposite winding or different vertex channel was merged, or the source indices changed.");
+ExpectException<InvalidDataException>(() => FalloutPackedTriangles.DistinctOpaque(packedCorners, 2, [0, 1, 7]));
+ExpectException<InvalidDataException>(() => FalloutPackedTriangles.DistinctOpaque(packedCorners, 0, [0, 1, 2]));
+byte[] sourceMask = [229, 0, 255, 127, 249, 255, 253, 31];
+Fallout4Material.ApplyPalette(sourceMask, [2, 8, 16, 0, 48, 64, 80, 0], 2, 1, .5f);
+Require(sourceMask.AsSpan().SequenceEqual(new byte[] { 2, 8, 16, 127, 48, 64, 80, 31 }), "Gradient lookup changed mask alpha.");
+ExpectException<InvalidDataException>(() => Fallout4Material.ApplyPalette(sourceMask, new byte[7], 2, 1, .5f));
 ExteriorNifContracts.Run();
 SurfaceInputsContracts.Run();
 LegacyNifLayoutContracts.Run();

@@ -26,6 +26,14 @@ internal static class FalloutLandscapeMaterialInputs
                 result[layer + 1][row.VertexIndex] = row.Opacity;
             }
         }
+        return NormalizeWeights(result);
+    }
+
+    internal static float[][] NormalizeWeights(float[][] result)
+    {
+        const int vertices = FalloutLandscapeTransportResolver.QuadrantVertexSide * FalloutLandscapeTransportResolver.QuadrantVertexSide;
+        if (result.Length == 0 || result.Any(row => row.Length != vertices))
+            throw new InvalidDataException("LAND weight grids have different dimensions.");
         for (var vertex = 0; vertex < vertices; vertex++)
         {
             var sum = 0f;

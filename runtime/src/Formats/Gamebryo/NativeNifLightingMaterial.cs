@@ -171,7 +171,7 @@ internal static class NativeNifLightingMaterial
                     }
                     base *= base_factor;
                     if (use_vertex_alpha) base.a *= COLOR.a;
-                    {{(state.TestEnabled ? $"if (!({TestExpression(state.TestFunction, state.Threshold)})) discard;" : "")}}
+                    {{(state.TestEnabled ? $"if (!({state.ShaderTest("base.a")})) discard;" : "")}}
                     source_specular_mask = 1.0;
                     if (use_normal_map) {
                         vec4 normal_sample = texture(normal_map, material_uv);
@@ -217,21 +217,5 @@ internal static class NativeNifLightingMaterial
         material.SetShaderParameter("use_" + slot + "_map", texture is not null);
     }
 
-    private static string TestExpression(byte function, byte threshold)
-    {
-        var value = (threshold / 255.0f).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        if (!value.Contains('.') && !value.Contains('E')) value += ".0";
-        return function switch
-        {
-            0 => "true",
-            1 => $"base.a < {value}",
-            2 => $"base.a == {value}",
-            3 => $"base.a <= {value}",
-            4 => $"base.a > {value}",
-            5 => $"base.a != {value}",
-            6 => $"base.a >= {value}",
-            7 => "false",
-            _ => throw new InvalidDataException("Invalid NIF alpha test function."),
-        };
-    }
+
 }

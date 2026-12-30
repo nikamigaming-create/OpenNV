@@ -23,6 +23,26 @@ internal readonly record struct FalloutNifFogBlend(bool Additive, bool Destinati
 internal readonly record struct FalloutNifAlphaState(
     FalloutNifBlendMode Blend, bool TestEnabled, byte TestFunction, byte Threshold, bool Sort)
 {
+    internal string ShaderTest(string alpha)
+    {
+        // NIF TestFunction (not the stencil enum) has ALWAYS=0, NEVER=7.
+        // Both extrema are floating-point comparisons in Godot shading language.
+        var value = (Threshold / 255f).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        if (!value.Contains('.') && !value.Contains('E')) value += ".0";
+        return TestFunction switch
+        {
+            0 => "true",
+            1 => $"{alpha} < {value}",
+            2 => $"{alpha} == {value}",
+            3 => $"{alpha} <= {value}",
+            4 => $"{alpha} > {value}",
+            5 => $"{alpha} != {value}",
+            6 => $"{alpha} >= {value}",
+            7 => "false",
+            _ => throw new InvalidDataException("Invalid NIF alpha test function."),
+        };
+    }
+
     internal static FalloutNifAlphaState ForLighting(FalloutNifShaderProperty shader, FalloutNifAlphaProperty? property)
     {
         var state = property is null ? new FalloutNifAlphaState(FalloutNifBlendMode.Opaque, false, 0, 0, true)

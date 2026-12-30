@@ -41,12 +41,12 @@ internal static class NativeDdsTexture
         if (FalloutDdsMipChain.ReadPartial(payload) is { } partial)
         {
             var partialTexture = NativePartialMipTexture.Create(payload, partial);
-            uploadedBytes = partial.Levels.Sum(level => (long)level.Bytes);
+            uploadedBytes = partialTexture.UploadSize;
             observer?.Invoke(source, normal, payload.Length, true, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             return partialTexture;
         }
         using var image = new Image();
-        var error = image.LoadDdsFromBuffer(payload);
+        var error = image.LoadDdsFromBuffer(FalloutDdsMipChain.ForImageDecoder(payload));
         if (error != Error.Ok || image.IsEmpty()) throw new InvalidDataException($"Owned DDS decoding failed: {source}, {error}.");
         if (normal && image.GetFormat() == Image.Format.L8)
             throw new NotSupportedException($"Normal texture has an unsupported single-channel format: {source}");
