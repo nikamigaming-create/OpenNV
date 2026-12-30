@@ -86,6 +86,10 @@ def load(profile):
     print(wire.order('console', 'load ' + TITLE, 12), flush=True)
     require(wire.wait('cell', '000800 kind 57', 45) and wire.wait('loading', '0', 18), True, 'private signed load')
     time.sleep(3)
+    verify_identity()
+
+
+def verify_identity():
     require(desk.card_count(), '1', 'restored one card')
     require(desk.current(), [6]*5 + [5]*2, 'preserved actor')
     require(wire.script('player.GetName'), 'Frankie West', 'preserved name')

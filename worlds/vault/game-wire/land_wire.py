@@ -12,6 +12,8 @@ import sys
 import time
 
 if __name__ != '__main__':
+    import boxes
+    import private_keys
     import hill_wire
     import machine_wire as desk
     import trip_wire
@@ -21,8 +23,17 @@ if __name__ != '__main__':
 
 LOCAL = next(parent / 'local' for parent in Path(__file__).resolve().parents if (parent / 'worlds/vault').is_dir())
 WORLDS = LOCAL / 'worlds/built'
-LANDS = {'vault13': (3, {'Southern California': WORLDS / 'OpenNV by Filthy Casuals - Southern California'}, ('FCFallout1.esp',)),
-         'arroyo': (4, {'New California': WORLDS / 'OpenNV by Filthy Casuals - New California'}, ('FCFallout2.esp',)),
+
+
+def classic_folder(game, name):
+    """Choose a specific raw build for a trial or use the normal installed package."""
+    if folder := os.environ.get('FC_BUILT'):
+        return Path(folder) / game / 'Data'
+    return WORLDS / ('OpenNV by Filthy Casuals - ' + name)
+
+
+LANDS = {'vault13': (3, {'Southern California': classic_folder('fallout-1', 'Southern California')}, ('FCFallout1.esp',)),
+         'arroyo': (4, {'New California': classic_folder('fallout-2', 'New California')}, ('FCFallout2.esp',)),
          'midwest': (5, {'The Midwest': LOCAL / 'worlds/built-tactics/Data'}, ('FCTactics.esp',)),
          'florida': (7, {'High Water': LOCAL / 'high-water/mod'}, ('HighWater.esp',))}
 TRIED = os.environ.get('FC_LAND', 'vault13').split()
@@ -40,10 +51,7 @@ def prepare(root):
         for plugin in plugins:
             if not any((folder / plugin).is_file() for folder in folders.values()):
                 raise FileNotFoundError(f'Missing local {plugin}')
-    keys = LOCAL.parents[1] / 'ttwvr-seated-controls/build/test-picture'
-    if not (keys / 'NVSE/Plugins/FCTestPicture.dll').is_file():
-        raise FileNotFoundError('Missing private key adapter')
-    return {**trip_wire.prepare(root), **MODS, 'Test keyboard': keys}
+    return {**trip_wire.prepare(root), **MODS, 'Test keyboard': private_keys.adapter()}
 
 
 def say(*words):
@@ -102,9 +110,15 @@ def board():
 
 def road():
     say('pick', pick(NUMBER))
+    after_map()
+
+
+def after_map():
+    """The map or a signed through-ticket has dispatched the same story."""
     if not wire.wait('cell', ROAD, 20):
         raise RuntimeError('No cab')
-    until('_FCTripPhase', 3, 8)
+    if not until('_FCTripPhase', 3, 8) or int(float(value('_FCTripTo'))) != NUMBER:
+        raise RuntimeError('Wrong destination or missing story drive')
     do('player.AuxVarSetFlt "*FCRoadTrial" 1', 'player.AuxVarSetFlt "*FCRoadTrial" .8 1')
     time.sleep(6)
     look(LAND + '-road')
@@ -112,7 +126,8 @@ def road():
     if NUMBER == 7:
         time.sleep(1.4)
         look(LAND + '-water')
-    until('_FCLandStep', 1, 25)
+    if not until('_FCLandStep', 1, 25):
+        raise RuntimeError('Missing destination scene')
 
 
 def vault13():
@@ -172,24 +187,24 @@ def florida():
 
 def press_use():
     """Use the binding seen by this private game, without sending any desktop input."""
-    from flat_desktop import guard
-    guard()
-    game = wire.WIRE.parent / 'game'
-    if game.parent.parent != LOCAL or not game.parent.name.startswith('private-wire-') or game.resolve() != game:
-        raise ValueError('Expected our own private game')
-    held = game / 'FCTestKeys.txt'
-    fresh = held.with_suffix('.new')
-    key = int(float(wire.script('GetControl 5')))
-    if not 0 < key < 255:
-        raise ValueError(f'No keyboard binding for Activate: {key}')
-    try:
-        fresh.write_text(f'{key} 0', encoding='ascii')
-        fresh.replace(held)
-        time.sleep(.3)
-    finally:
-        fresh.write_text('0 0', encoding='ascii')
-        fresh.replace(held)
-    time.sleep(.5)
+    private_keys.press(private_keys.binding(5))
+
+
+def squad_order(order, label):
+    """Use the shared G menu so followers stay clear of the truck parts."""
+    private_keys.press(34)
+    for choice in ('Everyone', label):
+        found = boxes.press(choice)
+        if found is not True:
+            raise RuntimeError(f'No squad order {choice}: {found}')
+    commands = [wire.script(f'''ref rMate
+begin function {{}}
+let rMate := player.AuxVarGetRef "_FCSquad" {n}
+SetFunctionValue (rMate.AuxVarGetFlt "_FCSqMove")
+end''') for n in range(3)]
+    say('squad', label, commands)
+    if commands != [str(order)] * 3:
+        raise RuntimeError('Squad did not take the order')
 
 
 def gather():
@@ -205,8 +220,12 @@ def gather():
             return int(float(wire.script(expression)))
 
         before = count()
-        second_wire.part(f'{0x1E90 + 3 * NUMBER + k:06X}', f'{LAND}-part-{k}')
-        press_use()
+        number = f'{0x1E90 + 3 * NUMBER + k:06X}'
+        for offset in ((-60, -60), (55, 40), (0, -55), (-40, 35)):
+            if second_wire.part(number, f'{LAND}-part-{k}', offset):
+                press_use()
+                break
+            say('reticle obstructed, change approach before pressing Use', k, offset)
         after = count()
         say('part', k, 'before', before, 'after', after, 'health', wire.script('player.GetAV Health'))
         if after == before + 1:
@@ -224,13 +243,44 @@ def gather():
 def killed():
     """The driver dies soon after the arrival. The game has to go on in the same land, not before the trip."""
     time.sleep(6)
-    do('player.Kill')
+    if do('player.Kill') != '1':
+        raise RuntimeError('Could not issue death diagnostic')
+    observed = False
     end = time.monotonic() + 40
-    while time.monotonic() < end and not (wire.alive() and wire.script('player.GetDead').startswith('0')):
-        time.sleep(1)
+    while time.monotonic() < end:
+        if wire.alive():
+            dead = wire.script('player.GetDead', 3)
+            if dead == '1':
+                observed = True
+            if observed and dead == '0' and wire.state().get('loading') == '0':
+                break
+        time.sleep(.2)
+    else:
+        raise RuntimeError(f'Death and recovery incomplete: {observed=}, {pulse()}')
     time.sleep(3)
     look(LAND + '-after-death')
     say('after a death', 'seen', desk.value('_FCLandSeen'), 'here', wire.state().get('cell'))
+    if int(float(desk.value('_FCLandSeen'))) & (1 << NUMBER) == 0:
+        raise RuntimeError('Arrival lost on death')
+
+
+def dock():
+    """Skip the story ride, not the landing. The real boat must release its own seat before the parts trial."""
+    if not until('*HWSeated', 1, 15):
+        raise RuntimeError('The driver did not retake the airboat seat after the load')
+    health = float(wire.script('player.GetAV Health'))
+    say('diagnostic boat at raft, story skipped', 'health', health, 'tgm off')
+    if do('let rBoat := player.AuxVarGetRef "*HWBoat"', 'player.AuxVarSetFlt "_HWBeat" 4',
+          'rBoat.SetPosEx -330 1610 4', refs='ref rBoat\n') != '1':
+        raise RuntimeError('Could not bring the boat to the raft')
+    if not until('_HWBeat', 5, 12):
+        raise RuntimeError('The boat did not land at the raft')
+    time.sleep(2)
+    after = float(wire.script('player.GetAV Health'))
+    bound = wire.script('player.AuxVarSize "*HWBoat"')
+    say('landed', 'health', after, 'seat', value('*HWSeated'), 'boat handles', bound, wire.state())
+    if after <= 0 or float(value('*HWSeated')) != 0 or bound != '0' or float(wire.state()['y']) < 1200:
+        raise RuntimeError('Driver did not disembark alive')
 
 
 def truck():
@@ -250,11 +300,19 @@ def truck():
     second_wire.at_door(LAND + '-truck-door')
     desk.take_action(second_wire.DOOR)
     say('without the parts', value('_FCLandTruck'))
+    if value('_FCLandTruck') != '1':
+        raise RuntimeError('Truck must start broken')
+    if LAND == 'florida':
+        squad_order(2, 'Wait here')
     gather()
     second_wire.at_door(LAND + '-truck-door')
+    if LAND == 'florida':
+        squad_order(1, 'Follow me')
     desk.take_action(second_wire.DOOR)
     time.sleep(2)
     say('with them', value('_FCLandTruck'))
+    if value('_FCLandTruck') != '2':
+        raise RuntimeError('Truck repair was not observed')
     look(LAND + '-truck-runs')
     desk.take_action(second_wire.DOOR)
     second_wire.cut_short()
@@ -268,6 +326,8 @@ def truck():
         raise RuntimeError('NOT at home, ' + pulse())
     look(LAND + '-home')
     say('at home', 'truck lost', value('_FCLiveTruckLost'), 'how', value('_FCLiveResult'))
+    if wire.script('player.GetDead') != '0' or value('_FCLiveTruckLost') != '0' or value('_FCLiveResult') != '1':
+        raise RuntimeError('The driver and Fleet 77 did not both get home')
 
 
 def back():
@@ -302,6 +362,7 @@ def signed(profile):
         do('CloseActiveMenu')
         time.sleep(3)
         say('name', wire.script('player.GetName'), 'cell', wire.state().get('cell'), 'menu', wire.script('GetActiveMenuMode'))
+        trip_wire.verify_identity()
 
 
 def run(profile):
@@ -418,8 +479,11 @@ def straight(ways):
         time.sleep(12)
 
 
-def trip():
-    road()
+def trip(*, dispatched=False):
+    if dispatched:
+        after_map()
+    else:
+        road()
     globals()[LAND]()
     end = time.monotonic() + 45
     while time.monotonic() < end and (value('_FCTripPhase') not in ('0', '0.0') or ROAD in str(wire.state().get('cell'))):
@@ -427,7 +491,12 @@ def trip():
     time.sleep(5)
     look(LAND + '-woken')
     say('seen', value('_FCLandSeen'))
+    if (int(float(value('_FCLandSeen'))) & (1 << NUMBER) == 0
+            or value('_FCTripPhase') not in ('0', '0.0') or wire.script('player.GetDead') != '0'):
+        raise RuntimeError('Arrival missing or driver dead')
     killed()
+    if LAND == 'florida':
+        dock()
     truck()
 
 

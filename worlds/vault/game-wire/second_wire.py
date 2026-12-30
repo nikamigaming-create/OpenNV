@@ -100,15 +100,16 @@ def at_door(label):
     beside(DOOR, label, (round(-120 * math.cos(yaw)), round(120 * math.sin(yaw))))
 
 
-def part(number, label):
+def part(number, label, offset=(-60, -60)):
     """Right before a part, with the eyes on it: does it lie there, and does the game give it to a hand?"""
-    beside(number, label, (-60, -60))
+    beside(number, label, offset)
     drop, away = (float(query(number, f'(player.GetPos {axis}) - (rThing.GetPos {axis})')) for axis in 'ZX')
     side = float(query(number, '(player.GetPos Y) - (rThing.GetPos Y)'))
     do(f'player.SetAngle X {math.degrees(math.atan2(drop + 117, math.hypot(away, side))):.1f}')
     time.sleep(.5)
     look(label)
     say(label, 'eyes over it', round(drop + 117), 'away', round(math.hypot(away, side)), 'crosshair', wire.script('GetCrosshairRef'), 'wanted', number)
+    return query(number, 'GetCrosshairRef == rThing') == '1'
 
 
 def parts(land, name):
