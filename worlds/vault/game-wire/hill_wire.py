@@ -287,6 +287,23 @@ def arms(profile):
     tried('alone-free', who, 'rIt.SetRestrained 0', 'rIt.SetGhost 0', f'let rMove := {form("1C61")}', 'rIt.PlayIdleEx rMove', held=False)
 
 
+def reach():
+    """One game tick for the scene clock, right wrist and parcel in a common space."""
+    fields = ['player.AuxVarGetFlt "_FCTripTime"', 'rIt.GetPos X', 'rIt.GetPos Y + 24000',
+              'rIt.GetPos Z', 'aAt[0]', 'aAt[1] + 24000', 'aAt[2]',
+              'rBox.GetPos X', 'rBox.GetPos Y + 24000', 'rBox.GetPos Z']
+    read = ''.join(f'let fA := {field}\nlet sAll := sAll + $fA + " "\n' for field in fields)
+    reply = wire.script('float fA\narray_var aAt\nstring_var sAll\nref rIt\nref rBox\nbegin function {}\n'
+                        'let rIt := GetFormFromMod "OpenNV.esp" "001C12"\n'
+                        'let rBox := GetFormFromMod "OpenNV.esp" "001C44"\n'
+                        'let aAt := rIt.GetNifBlockTranslation "Bip01 R Hand" 1 0\n'
+                        'let sAll := ""\n' + read + 'SetFunctionValue sAll\nend')
+    sample = [round(float(value), 2) for value in reply.split()]
+    if len(sample) != len(fields):
+        raise RuntimeError(f'Incomplete reach sample: {reply}')
+    return sample
+
+
 def tied(profile):
     """The crosses as they run by themselves: are everybody's arms where the movement has them?"""
     go()
@@ -295,12 +312,35 @@ def tied(profile):
     do('player.AuxVarSetFlt "_FCTripTime" 0', 'player.AuxVarSetFlt "_FCHillStep" 20', 'player.AuxVarSetFlt "_FCTripPhase" 5')
     deadline = time.monotonic() + 38
     for second in (1.7, 4.5, 7.7, 8.3, 9.2, 11.):
-        while float(desk.value('_FCTripTime')) < second:
+        while (when := float(desk.value('_FCTripTime'))) < second - .08:
             if time.monotonic() > deadline or not wire.alive():
                 raise RuntimeError(f'Crosses stalled before {second}s')
-            time.sleep(.02)
+            if when < second - .4:
+                time.sleep(.05)
         desk.diagnostic_frame(f'hill-tied-{second}')
-        say('tied', second, 'at', desk.value('_FCTripTime'), 'double', bones(who), 'boy', bones('18B0'), 'sleeve', bones('1C12'))
+        say('tied', second, 'clock before picture', when)
+        if second in (1.7, 4.5, 11.):
+            say('double', bones(who), 'boy', bones('18B0'), 'sleeve', bones('1C12'))
+        if when > second + .35:
+            raise RuntimeError(f'Late hill picture: wanted {second}, got {when}')
+
+
+def handoff(profile):
+    """Sample the movement independently of picture encoding and game pauses."""
+    go()
+    pedal(0)
+    do('player.AuxVarSetFlt "_FCTripTime" 0', 'player.AuxVarSetFlt "_FCHillStep" 20', 'player.AuxVarSetFlt "_FCTripPhase" 5')
+    end = time.monotonic() + 30
+    while time.monotonic() < end:
+        if float(desk.value('_FCTripTime')) >= 6.8:
+            break
+        time.sleep(.1)
+    while time.monotonic() < end:
+        sample = reach()
+        say('reach', sample[0], 'actor', *sample[1:4], 'hand', *sample[4:7], 'parcel', *sample[7:])
+        if sample[0] >= 10:
+            return
+    raise RuntimeError('The handoff never finished')
 
 
 def stop(profile):

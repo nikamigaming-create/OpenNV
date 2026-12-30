@@ -17,6 +17,17 @@ TRIANGLE = np.dtype([('corners', '<i2', 3), ('next', '<i2', 3), ('flags', '<u4')
 OUTSIDE = np.dtype([('kind', '<u4'), ('mesh', '<u4'), ('triangle', '<u2')])
 
 
+def passed(previous, current, portal, radius=68):
+    """Did the observed player segment pass near a linked triangle edge?"""
+    a, b = np.asarray(previous, float), np.asarray(current, float)
+    p = np.asarray(portal, float)
+    d = b - a
+    length = float(d[:2] @ d[:2])
+    t = min(1., max(0., float((p[:2] - a[:2]) @ d[:2]) / length)) if length else 1.
+    offset = a + t*d - p
+    return float(offset[:2] @ offset[:2]) < radius**2 and abs(offset[2]) < radius
+
+
 class Routes:
     """The path triangles of one land, and which one leads to which other."""
 
@@ -28,6 +39,11 @@ class Routes:
             row = dict(fields(body(blob, flags, at, size)))
             meshes[form] = np.frombuffer(row[b'NVVX'], '<f4').reshape(-1, 3), np.frombuffer(row[b'NVTR'], TRIANGLE), np.frombuffer(row.get(b'NVEX', b''), OUTSIDE)
         self.corners = {(form, n): points[triangle['corners']] for form, (points, triangles, _) in meshes.items() for n, triangle in enumerate(triangles)}
+        self._keys = tuple(self.corners)
+        self._vertices = np.array(list(self.corners.values()), dtype=np.float64)
+        if not self._keys:
+            raise ValueError(f'No navigation triangles in land {land}')
+        self._centres = self._vertices.mean(axis=1)
         self.ways = {}
         for form, (points, triangles, outside) in meshes.items():
             for n, triangle in enumerate(triangles):
@@ -40,22 +56,30 @@ class Routes:
 
     def under(self, spot):
         """The triangle somebody at this spot stands on, or else the nearest."""
-        def off(corners):
-            (ax, ay), (bx, by), (cx, cy) = corners[:, :2]
-            area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) or 1e-6
-            shares = [((x - spot[0]) * (v - spot[1]) - (y - spot[1]) * (u - spot[0])) / area for (x, y), (u, v) in (((ax, ay), (bx, by)), ((bx, by), (cx, cy)), ((cx, cy), (ax, ay)))]
-            height = abs(corners[:, 2].mean() - spot[2]) if len(spot) > 2 else 0
-            return (min(shares) < 0) * 1000 + (min(shares) < 0) * np.hypot(*(corners[:, :2].mean(0) - spot[:2])) + height
-        return min(self.corners, key=lambda name: off(self.corners[name]))
+        dx = self._vertices[:, :, 0] - spot[0]
+        dy = self._vertices[:, :, 1] - spot[1]
+        signed = dx * np.roll(dy, -1, axis=1) - dy * np.roll(dx, -1, axis=1)
+        area = signed.sum(axis=1)
+        inside = ((signed.min(axis=1) >= 0) | (signed.max(axis=1) <= 0)) & (area != 0)
+        distance = np.hypot(self._centres[:, 0] - spot[0], self._centres[:, 1] - spot[1])
+        cost = np.where(inside, 0., distance + 1000.)
+        if len(spot) > 2:
+            cost += abs(self._centres[:, 2] - spot[2])
+        cost[area == 0] = np.inf
+        if not np.isfinite(cost).any():
+            raise ValueError('No triangle with nonzero ground area')
+        return self._keys[int(np.argmin(cost))]
 
-    def way(self, start, goal):
+    def way(self, start, goal, blocked=()):
         """The spots one after the other from start to goal, or none if there is no way on foot."""
         first, last = self.under(start), self.under(goal)
         goal = np.array([*goal[:2], self.corners[last][:, 2].mean()])
         start = np.array([*start[:2], self.corners[first][:, 2].mean()])
-        best, came, heap, turn = {first: 0.}, {}, [(0., 0, first, start)], 0
+        best, came, heap, turn = {first: 0.}, {}, [(0., 0, first, start, 0.)], 0
         while heap:
-            _, _, here, spot = heapq.heappop(heap)
+            _, _, here, spot, cost = heapq.heappop(heap)
+            if cost > best[here]:
+                continue
             if here == last:
                 rows = [goal]
                 while here in came:
@@ -63,10 +87,12 @@ class Routes:
                     rows.append(middle)
                 return rows[::-1]
             for there, middle in self.ways[here]:
+                if blocked and tuple(middle) in blocked:
+                    continue
                 far = best[here] + float(np.linalg.norm(middle - spot))
                 if there in self.corners and far < best.get(there, 1e18):
                     best[there], came[there], turn = far, (here, middle), turn + 1
-                    heapq.heappush(heap, (far + float(np.linalg.norm(goal - middle)), turn, there, middle))
+                    heapq.heappush(heap, (far + float(np.linalg.norm(goal - middle)), turn, there, middle, far))
         return None
 
 

@@ -20,6 +20,7 @@ from survey_wire import BUILT, DISPLAY, LOCAL, PLUGINS, WISHES, arrived
 TESTS = LOCAL.parent / 'worlds/tests'
 sys.path.insert(0, str(TESTS))
 story = importlib.import_module('play-tactics-land')
+from tactics_route import passed
 from worlds.tactics.tales import POWDER, STIMPAK
 NAME = os.environ.get('FC_MISSION', 'bridge')
 NATIVE_SOUND = NAME != 'bridge'
@@ -37,7 +38,7 @@ def say(*words):
 class PrivateMission(private_keys.Controls, story.Missions):
     def __init__(self, land):
         self.bind_controls(story.FORWARD, story.USE)
-        self.read_mission(BUILT, land)
+        self.read_mission(BUILT, land, LOCAL / 'worlds/built-tactics/voices')
 
     def check(self, words, true):
         say('OK' if true else 'FAILED', words)
@@ -80,94 +81,28 @@ class PrivateMission(private_keys.Controls, story.Missions):
         self.check(f'{land} squad {members}', len(members) == land + 2)
         self.shot('start')
 
+    def dress(self):
+        """A direct mission entry skips the driver's normal change of clothes."""
+        if self.run('let rKit := CompileScript "FCVault/Kit.txt"\nCall rKit 0', 'ref rKit') != '1':
+            raise RuntimeError('Driver kit unavailable')
+        for number in ('000B10', '000B11', '000B12'):
+            if not self.until(lambda: self.ask(
+                    f'player.GetEquipped (GetFormFromMod "OpenNV.esp" "{number}")') == '1', 4):
+                raise RuntimeError(f'Missing driver equipment {number}')
+        say('scripted start, wearing the standard work clothes, cap and shades')
+
     def advance(self):
-        """Allocate earned points on the real level-up page of this disposable save."""
-        root = 'LevelUpMenu/NOGLOW_BRANCH/LUM_MainRect'
-
-        def caption(child):
-            return self.ask(f'GetUIString "{root}/{child}/string"').strip()
-
-        def click(child):
-            if self.run(f'ClickMenuButton "{root}/{child}"') != '1':
-                raise RuntimeError(f'No response from {child}')
-
-        def counter():
-            message = caption('LUM_SelectionInfoRect/LUM_PointCounter')
-            value = re.search(r'\d+', message)
-            if not value:
-                raise RuntimeError(f'No remaining skill count on level-up page {message!r}')
-            return int(value[0])
-
-        time.sleep(.5)
-        remaining = counter()
-        say('level up', remaining, 'points')
-        if not 1 <= remaining <= 45:
-            raise RuntimeError(f'Unexpected point count {remaining}')
-        skills = ('Speech', 'Guns', 'Medicine')
-        def invested():
-            return sum(self.number('player.GetBaseActorValue ' + key) for key in skills)
-
-        expected = invested() + remaining
-        for row in range(13):
-            skill = f'LUM_SkillList/*:{row}'
-            if caption(skill + '/ListItemText').lower() not in ('guns', 'medicine', 'speech'):
-                continue
-            say('spend', caption(skill + '/ListItemText'))
-            while remaining:
-                click(skill + '/LUM_Template_RightArrow')
-                time.sleep(.16)
-                count = counter()
-                if count == remaining:
-                    # At zero the label is hidden but retains the previous
-                    # text. Check the actual skill total after the screen closes.
-                    break
-                if count != remaining - 1:
-                    raise RuntimeError(f'Unexpected skill total {count}')
-                remaining = count
-            if not remaining:
-                break
-        if NAME == 'skills':
-            self.shot('spent')
-        done = 'LUM_ButtonRect/LUM_ContinueButton'
-        click(done)
-        time.sleep(.7)
-        if self.ask('MenuMode 1027') == '1':
-            if NAME == 'skills':
-                self.shot('perk')
-            say('after Continue', caption('LUM_SelectionInfoRect/LUM_PointCounter'))
-            choices = []
-            for row in range(160):
-                perk = f'LUM_PerkList/*:{row}'
-                title = caption(perk + '/ListItemText')
-                if title.lower() not in ('swift learner', 'lady killer', 'confirmed bachelor', 'black widow',
-                                         'cherchez la femme'):
-                    continue
-                if title.lower() == 'swift learner' and self.number('player.GetAV Intelligence') < 4:
-                    continue
-                choices.append(title)
-                click(perk)
-                click(done)
-                time.sleep(.6)
-                if self.ask('MenuMode 1027') == '0':
-                    say('perk', title)
-                    break
-            else:
-                raise RuntimeError(f'No selectable perk from {choices}')
-        if self.ask('MenuMode 1027') != '0':
-            raise RuntimeError('Level-up screen did not close')
-        if not self.until(lambda: invested() == expected, 3):
-            raise RuntimeError(f'Expected skill total {expected}, found {invested()}')
-        say('returned after level', self.ask('player.GetLevel'))
+        self.level_up(say, pictures=NAME == 'skills')
 
     def aid(self):
         """Consume only medicine the player has already acquired."""
         if time.monotonic() < getattr(self, '_next_aid', 0):
             return
-        self._next_aid = time.monotonic() + 5
+        self._next_aid = time.monotonic() + 2
         health = self.number('player.GetAV Health')
         if health <= 0:
             raise RuntimeError('Player fell during the mission')
-        if health >= self.number('player.GetBaseAV Health') * .75:
+        if health >= self.number('player.GetBaseActorValue Health') * .85:
             return
         for item in (story.play.THINGS[POWDER], STIMPAK):
             result = self.answer(f'''let rDose := GetFormFromMod "FalloutNV.esm" "{item:06x}"
@@ -193,11 +128,12 @@ SetFunctionValue iHad''', 'ref rDose\nint iHad')
         if not route:
             raise RuntimeError(f'No linked NAVM route {start} to {goal}')
         say('walk', land, 'from', here, 'to', goal, 'edges', len(route), 'cell', start['cell'])
-        last = here
-        moved, trace, tries = time.monotonic(), 0, 0
-        seen = set()
+        previous = here
+        progressed, trace, tries = time.monotonic(), 0, 0
+        blocked = set()
         try:
-            self.hold(story.FORWARD)
+            self.run('player.SetAngle X 0')
+            moving = False
             while time.monotonic() - began < 85:
                 state = self.state()
                 if state['world'] != start['world'] or state['loading'] != '0':
@@ -216,44 +152,51 @@ SetFunctionValue iHad''', 'ref rDose\nint iHad')
                         return True
                     if menu == '1027':
                         self.advance()
-                        moved = time.monotonic()
+                        progressed = time.monotonic()
                     if self.state()['any_menu'] != '0':
                         self.shot('menu')
                         raise RuntimeError(f'Unexpected menu {menu} while walking at {here}')
-                    self.hold(story.FORWARD)
+                    moving = False
+                    previous = here
                     continue
-                while len(route) > 1 and math.dist(route[0][:2], here[:2]) < 68:
+                while len(route) > 1 and passed(previous, here, route[0]):
                     route.pop(0)
+                    progressed = time.monotonic()
+                previous = here
                 spot = route[0]
                 angle = math.degrees(math.atan2(spot[0] - here[0], spot[1] - here[1])) % 360
-                if math.dist(last[:2], here[:2]) > 45:
-                    last, moved = here, time.monotonic()
-                if time.monotonic() - trace > 3:
+                if time.monotonic() - trace > 2:
                     trace = time.monotonic()
                     say('walk pose', here, 'cell', state['cell'], 'next', spot.round(), 'left', len(route))
-                    if self.ask('player.GetDead') != '0':
-                        raise RuntimeError('Player died on the route')
+                    # Do not walk blind while reading or using inventory.
+                    if moving:
+                        self.hold(0)
+                        moving = False
                     self.aid()
-                if time.monotonic() - moved > 2.5:
+                if time.monotonic() - progressed > 3.5:
                     self.hold(0)
-                    blocked = tuple(round(v / 55) for v in (*here, *spot[:2]))
                     say('blocked', here, 'facing', state['facing'], 'edge', spot, 'cell', state['cell'])
                     self.shot('blocked')
-                    if tries >= 5 or blocked in seen:
+                    if tries >= 5 or tuple(spot) in blocked:
                         raise RuntimeError('Repeated obstruction on the same edge')
                     tries += 1
-                    seen.add(blocked)
-                    self.run(f'player.SetAngle Z {(angle + (77 if tries % 2 else -77)) % 360:.2f}')
-                    self.press(story.FORWARD, .45)
-                    here = self.where()
-                    route = self.routes.way(here, goal)
+                    blocked.add(tuple(spot))
+                    # Avoid the blocked portal in either direction for
+                    # this walk only. A later trip can retry a moving NPC.
+                    self.run(f'player.SetAngle Z {(angle + (120 if tries % 2 else -120)) % 360:.2f}')
+                    self.press(story.FORWARD, .37)
+                    previous = self.where()
+                    route = self.routes.way(previous, goal, blocked)
                     if not route:
                         raise RuntimeError('No walkable detour')
-                    last, moved = here, time.monotonic()
-                    self.hold(story.FORWARD)
+                    progressed = time.monotonic()
+                    moving = False
                     continue
                 if self.run(f'player.SetAngle Z {angle:.2f}') != '1':
                     raise RuntimeError('Heading input failed')
+                if not moving:
+                    self.hold(story.FORWARD)
+                    moving = True
                 time.sleep(.05)
             raise RuntimeError('Timed out before reaching the goal')
         finally:
@@ -277,6 +220,8 @@ SetFunctionValue iHad''', 'ref rDose\nint iHad')
         say('squad wait for conversation', self.order(2))
         super().speak(land, person, *answers)
         self.handle_level()
+        # Change only movement. Preserve the mission's ceasefire.
+        say('regroup after dialogue', self.order(1))
 
     def goals(self, land, *numbers):
         self.handle_level()
@@ -284,6 +229,9 @@ SetFunctionValue iHad''', 'ref rDose\nint iHad')
         self.handle_level()
 
     def leave(self, land, button, to):
+        self.aid()
+        say('escort to exit, weapons free', self.order(7), 'follow', self.order(1),
+            'player health', self.ask('player.GetAV Health'))
         if not self.walk(*self.tale.out, exit_button=button):
             raise RuntimeError('Mission exit was not walked')
         for goal in self.tale.goals:
@@ -292,6 +240,21 @@ SetFunctionValue iHad''', 'ref rDose\nint iHad')
         self.box(f'{land}-end', button, 45)
         arrived(f'FCT{to:02}')
         say('transition', land, to, 'mortal', self.ask('player.GetDead') == '0')
+
+    def combatants(self, who):
+        """A single sample per soldier keeps the observation shorter than the fight."""
+        for index in range(self.land + 2):
+            result = self.answer(f'''let rActor := player.AuxVarGetRef "_FCSquad" {index}
+let rEnemy := GetFormFromMod "{PLUGINS[0]}" "{who.number}"
+if eval (IsReference rActor) && (IsReference rEnemy)
+    let rWeapon := rActor.GetEquippedObject 5
+    let rAmmo := rActor.GetCurrentAmmo
+    if eval IsFormValid rAmmo
+        let iRounds := rActor.GetItemCount rAmmo
+    endif
+    SetFunctionValue (sv_Construct "hp %g range %g sees %g target %g combat %g gun %g rounds %g" (rActor.GetAV Health) (rActor.GetDistance rEnemy) (rActor.GetLOS rEnemy) (rActor.GetCombatTarget == rEnemy) (rActor.IsInCombat) (IsFormValid rWeapon) iRounds)
+endif''', 'ref rActor\nref rEnemy\nref rWeapon\nref rAmmo\nint iRounds')
+            say('soldier', index, result)
 
     def finish(self, land, person):
         """Observe an actual squad attack. No scripted hits or kills."""
@@ -312,7 +275,7 @@ SetFunctionValue iHad''', 'ref rDose\nint iHad')
         if world == 'no form':
             raise RuntimeError('Missing mission world')
         status()
-        for radius in (2900, 1800, 1000):
+        for radius in (2900, 1800, 1000, 540):
             if target('rWho.GetDead'):
                 break
             if target('rWho.GetDistance player') > radius:
@@ -320,21 +283,34 @@ SetFunctionValue iHad''', 'ref rDose\nint iHad')
             status()
             if target('rWho.GetDead'):
                 break
-            given = self.order(5, f'GetFormFromMod "{PLUGINS[0]}" "{who.number}"')
+            target_form = f'GetFormFromMod "{PLUGINS[0]}" "{who.number}"'
+            if radius != 2900:
+                # Move before releasing the attack. A wait order retains its
+                # post and a weapons-free order alone never moves a soldier.
+                say('advance, move orders', self.order(3, target_form), 'weapons free', self.order(7))
+                self.aid()
+                time.sleep(2)
+                status()
+                if target('rWho.GetDead'):
+                    break
+            given = self.order(5, target_form)
             say('squad attack', person, 'orders accepted', given, 'range', target('rWho.GetDistance player'))
             if not int(float(given)):
                 say('no current order, checking squad', self.members())
-            until = time.monotonic() + 24
+            until = time.monotonic() + (7 if radius > 1000 else 22)
+            sample = 0
             while time.monotonic() < until:
                 self.handle_level()
                 status()
                 self.aid()
                 if target('rWho.GetDead'):
                     break
-                say('combat', person, 'health', target('rWho.GetAV Health'),
-                    'distance', target('rWho.GetDistance player'), 'squad in range', self.members(),
-                    'player', self.ask('player.GetAV Health'))
-                time.sleep(2)
+                if time.monotonic() > sample:
+                    self.combatants(who)
+                    say('combat', person, 'health', target('rWho.GetAV Health'),
+                        'distance', target('rWho.GetDistance player'), 'player', self.ask('player.GetAV Health'))
+                    sample = time.monotonic() + 5
+                time.sleep(.5)
         status()
         if not self.check(f'{person} fell in combat', target('rWho.GetDead') == 1):
             for index in range(land + 2):
@@ -366,6 +342,7 @@ def run(profile):
             return
         for name in ('FCSquad', 'FCTactics'):
             game.run(f'RunBatchScript "Data/NVSE/plugins/scripts/gr_{name}.txt"')
+        game.dress()
         start = game.places[land - 1]['start']
         xyz = ' '.join(str(round(v)) for v in start['at'])
         say(NAME, 'scripted mission entry, tgm off, collision on, bound keys', game.keys)
