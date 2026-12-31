@@ -6,15 +6,18 @@ and the installed VR edition is not touched. The hands and the head move by the 
 import json
 import math
 import os
+import shutil
 import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
 
+from PIL import Image, ImageChops, ImageStat
+
 import room
 import rt_trial
 import wire
-from graphics_wire import address_space, restored
+from graphics_wire import VIEW_APART, address_space, restored
 from stream_wire import WIRE_MOD, stereo                             # noqa: F401  (private_run reads the first)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -40,9 +43,17 @@ SUITCASE, BESIDE = (28245, -11491, 588), (28256, -11552, 580)
 UNIT = 70                                               # units in a metre
 
 
+def controls(root):
+    """Our own controls module. Without its copy of the finished picture the headset keeps showing the first one."""
+    plugins = root / 'controls/NVSE/Plugins'
+    plugins.mkdir(parents=True)
+    shutil.copyfile(KIT / 'build/SeatedControls.dll', plugins / 'SeatedControls.dll')
+    return root / 'controls'
+
+
 def prepare(root):
     OUT.mkdir(parents=True, exist_ok=True)
-    return {'Boston': Path(os.environ['FC_BOSTON']), **({'Hunt': Path(HUNT)} if HUNT else {}), **rt_trial.prepare(root)}
+    return {'Boston': Path(os.environ['FC_BOSTON']), **({'Hunt': Path(HUNT)} if HUNT else {}), 'Controls': controls(root), **rt_trial.prepare(root)}
 
 
 def say(what, **told):
@@ -145,10 +156,16 @@ def measure():
     say('vr walk', drawn=walked[0], headset=walked[1], metres=round(math.dist(a, here()) / UNIT, 1))
     memory('vr after')
     put(STREET)
+    seen = []
     for k in (0, 3):
         face(k * 45)
         time.sleep(1.5)
         say('picture', angle=k * 45, came=wire.eyes(OUT / f'{NAME}-{k}.png'))
+        seen.append(Image.open(OUT / f'{NAME}-{k}-left.png').convert('L').resize((64, 64)))
+    apart = ImageStat.Stat(ImageChops.difference(*seen)).mean[0]
+    say('view apart', apart=round(apart, 1))
+    if apart < VIEW_APART:
+        raise RuntimeError('The headset shows the same picture in two directions. These numbers do not count.')
 
 
 def takes():
@@ -195,10 +212,11 @@ def run(profile):
     rt_trial.settled_title(root)
     if rt_trial.TRACING:
         rt_trial.wait_for_renderer(root, root / 'renderer' / rt_trial.renderer.INI)
+        log = (root / 'game/SeatedControls.log').read_text(errors='replace')
+        if 'alternate DLSS output copy installed' not in log:
+            raise RuntimeError('The headset would show a still picture: ' + log[-400:])
     room.enter('FCVault')
     do('SetInCharGen 0', 'set GameHour to 13', 'player.SetGhost 1', player.NO_FALLS)
-    restored(profile, int(wire.state()['process']))                   # the VR edition draws only what a loaded game shows
-    do('player.SetGhost 1', player.NO_FALLS)
     headset(*LENS, f'head pose 0 {EYES} 0 0 -4 0')
     memory('vr before')
     begun = time.monotonic()
@@ -206,6 +224,11 @@ def run(profile):
     wire.order('console', f'cow FCBostonBlock {x} {y}')
     settled(STREET)
     say('vr load', tracing=rt_trial.TRACING, seconds=round(time.monotonic() - begun, 2))
+    put(STREET)
+    time.sleep(3)
+    restored(profile, int(wire.state()['process']))                   # the headset shows only the world that a save was loaded in
+    do('player.SetGhost 1', player.NO_FALLS, 'set GameHour to 13')
+    headset(*LENS, f'head pose 0 {EYES} 0 0 -4 0')
     measure()
     if FILM:
         takes()
