@@ -15,5 +15,7 @@ cl /nologo /std:c++17 /EHsc /W4 /WX /wd4191 /O2 /MT test_adapter.cpp /Fo:"%out%\
 if errorlevel 1 exit /b 1
 cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT present_test.cpp /Fo:"%out%\present_test.obj" /Fe:"%out%\present_test.exe" /link d3d9.lib user32.lib
 if errorlevel 1 exit /b 1
+cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT test_rays.cpp /Fo:"%out%\test_rays.obj" /Fe:"%out%\test_rays.exe" /link d3d9.lib user32.lib
+if errorlevel 1 exit /b 1
 popd
 exit /b 0

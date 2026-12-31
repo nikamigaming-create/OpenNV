@@ -26,6 +26,9 @@ import wire
 def stage(root, target, hall, trial):
     game = root / 'game'
     game.mkdir()
+    base = os.environ.get('FC_TTW_ONLY') == '1'
+    if base and (target != 'ttw' or trial.__name__ != 'graphics_wire' or trial.RENDERER or trial.FAR):
+        raise ValueError('The TTW comparison requires a separate flat New Vegas slot')
     wrappers = set() if getattr(trial, 'RENDERER', False) else {'dsound.dll', 'd3d9.dll'}
     if getattr(trial, 'DIRECT', False):
         wrappers.discard('d3d9.dll')
@@ -38,11 +41,17 @@ def stage(root, target, hall, trial):
         if source.is_file():
             shutil.copyfile(source, game / name)
     if native_sound:
-        if (game / 'dsound.dll').exists() or not (game / 'd3d9.dll').is_file():
-            raise RuntimeError('Expected only the flat display wrapper')
-        print('Private audio test with native sound and unchanged flat display', flush=True)
+        expect_wrapper = not getattr(trial, 'DIRECT', False)
+        if (game / 'dsound.dll').exists() or (game / 'd3d9.dll').is_file() != expect_wrapper:
+            raise RuntimeError('Unexpected audio or display wrapper')
+        print('Private audio test with native sound, display wrapper', expect_wrapper, flush=True)
     for source in (slot.game / 'Data').rglob('*'):
         if not source.is_file():
+            continue
+        # The bounded New Game check only needs the choices and first room.
+        # Omit the optional movie link from this disposable game only.
+        if (trial.__name__ == 'graphics_wire' and getattr(trial, 'TITLE', False)
+                and source.relative_to(slot.game).as_posix().lower() == 'data/video/fnvintro.bik'):
             continue
         destination = game / source.relative_to(slot.game)
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -53,11 +62,13 @@ def stage(root, target, hall, trial):
     flat.HOME = root / 'organizer'
     flat.REAL = LOCAL / 'route-2077/player'
     flat.QA = flat.REAL / 'profiles/Flat TTW'
-    mods = {'Wire': getattr(trial, 'WIRE_MOD', HERE / 'mod'), 'OpenNV': hall}
+    mods = {'Wire': getattr(trial, 'WIRE_MOD', HERE / 'mod')}
+    if not base:
+        mods['OpenNV'] = hall
     if target == 'new-vegas':
         for name in getattr(trial, 'EXTRA_MODS', ()):
             mods[name] = flat.REAL / 'mods' / name
-    plugins = ['OpenNV.esp']
+    plugins = [] if base else ['OpenNV.esp']
     if hasattr(trial, 'prepare'):
         prepared = trial.prepare(root)
         if isinstance(prepared, dict):
@@ -71,7 +82,11 @@ def stage(root, target, hall, trial):
             raise ValueError('Expected a private TTW flight or save test')
         import profile_trial
         return profile_trial.stage(root, hall, mods, trial)
-    start = f'{len(flat.MASTERS[target]):02X}000B00'
+    if base:
+        # No custom quest, hall or extra LOD on either arm.
+        if plugins or set(mods) - {'Wire', 'Stream', 'Smooth Land'}:
+            raise ValueError('Unexpected TTW comparison plugin')
+    start = '00000000' if base else f'{len(flat.MASTERS[target]):02X}000B00'
     wishes = [('SCharGenQuest', start), ('SLocalSavePath', '__MO_Saves\\\\'),
               ('bMusicEnabled', 0), ('fDefaultMusicVolume', 0), ('fMainMenuMusicVolume', 0),
               ('fDefaultRadioVolume', 0), *getattr(trial, 'WISHES', ())]
@@ -175,7 +190,7 @@ def main():
         with ExitStack() as resources:
             worker(args, resources)
         return 0
-    if not (args.hall / 'OpenNV.esp').is_file():
+    if os.environ.get('FC_TTW_ONLY') != '1' and not (args.hall / 'OpenNV.esp').is_file():
         parser.error('Missing hall build')
     with tempfile.TemporaryDirectory(dir=LOCAL, prefix='private-wire-') as scratch:
         root = Path(scratch)

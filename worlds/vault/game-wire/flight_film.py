@@ -8,6 +8,7 @@ and repeats the worst moment of the first one slowly.
 from contextlib import contextmanager
 import json
 import mmap
+import os
 from pathlib import Path
 import queue
 import struct
@@ -25,8 +26,12 @@ RING, SLOTS = 24, 8
 
 
 def encoder(size, path, *rate):
+    # Keep the 4K feed packed BGRA all the way into NVENC. Requesting
+    # YUV420P input would force CPU conversion of 500 million pixels/s.
+    pixel = 'bgr0' if size == (3840, 2160) else 'yuv420p'
     return subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr0', '-s', '%dx%d' % size, '-r', str(FPS), '-i', '-', '-an',
-                             '-c:v', 'h264_nvenc', '-preset', 'p5', *rate, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(path)],
+                             '-c:v', 'h264_nvenc', '-preset', 'p2' if pixel == 'bgr0' else 'p5',
+                             *rate, '-pix_fmt', pixel, '-movflags', '+faststart', str(path)],
                             stdin=subprocess.PIPE, **QUIET)
 
 
@@ -47,11 +52,42 @@ class FlatCamera(threading.Thread):
             self.shared = mmap.mmap(-1, RING + self.slots * self.slot, tagname=name)
             if struct.unpack_from('<3I', self.shared) != (width, height, self.slots):
                 raise ValueError('The camera ring does not match the wire')
-            self.out = encoder(self.size, clip, '-rc', 'vbr', '-cq', '17', '-b:v', '0')
+            self.uhd = capped and os.environ.get('FC_UHD_REEL') == '1'
+            if self.uhd:
+                if self.size != (3840, 2160) or self.slots != 8:
+                    raise ValueError('Unexpected UHD buffer size')
+                # A slow pipe write must not pin one of the game's eight
+                # 32-bit slots. Reuse ten buffers on the 64-bit worker.
+                if struct.calcsize('P') != 8:
+                    raise RuntimeError('The UHD film worker requires 64-bit Python')
+                self.spare = queue.Queue(10)
+                for _ in range(self.spare.maxsize):
+                    self.spare.put_nowait(bytearray(self.slot - 8))
+                self.peak = 0
+                self.clip, self.warm = clip, clip.with_suffix('.warm.mp4')
+                self.out = encoder(self.size, self.warm, '-rc', 'vbr', '-cq', '17', '-b:v', '44M',
+                                   '-maxrate', '58M', '-bufsize', '58M', '-tune', 'll', '-bf', '0',
+                                   '-forced-idr', '1', '-force_key_frames', 'expr:eq(n,6)')
+                # Initializing NVENC can take longer than the entire ring.
+                # Prime it before starting the clock. Frame 6 is an IDR.
+                zero = bytes(self.slot-8)
+                for _ in range(6):
+                    if self.out.stdin.write(zero) != len(zero):
+                        raise RuntimeError('Incomplete camera warmup')
+            elif capped and '1' in (os.environ.get('FC_CORNER_TEST'), os.environ.get('FC_DOOR_TEST')):
+                self.out = encoder(self.size, clip, '-rc', 'vbr', '-cq', '17', '-b:v', '8M',
+                                   '-maxrate', '10M', '-bufsize', '10M')
+            else:
+                self.out = encoder(self.size, clip, '-rc', 'vbr', '-cq', '17', '-b:v', '0')
         except BaseException:
             wire.order('end film', '', 5)
+            if hasattr(self, 'out') and self.out.poll() is None:
+                self.out.kill()
+                self.out.wait()
+            if hasattr(self, 'shared'):
+                self.shared.close()
             raise
-        self.waiting = queue.Queue(min(64, max(2, (256 << 20) // self.slot)))
+        self.waiting = queue.Queue(self.spare.maxsize if self.uhd else min(64, max(2, (256 << 20) // self.slot)))
         self.problem = None
         self.writer = threading.Thread(target=self.write, daemon=True)
         self.writer.start()
@@ -60,7 +96,10 @@ class FlatCamera(threading.Thread):
     def write(self):
         try:
             while (picture := self.waiting.get()) is not None:
-                self.out.stdin.write(picture)
+                if self.out.stdin.write(picture) != len(picture):
+                    raise OSError('Short frame write')
+                if self.uhd:
+                    self.spare.put_nowait(picture)
         except OSError as error:
             self.problem = error
 
@@ -76,9 +115,20 @@ class FlatCamera(threading.Thread):
             if newest - at > self.slots - 2:
                 self.lost += newest - at - (self.slots - 2)
                 at = newest - (self.slots - 2)
+            if self.uhd:
+                try:
+                    picture = self.spare.get(timeout=2)
+                except queue.Empty as error:
+                    self.problem = error
+                    return
             place = RING + at % self.slots * self.slot
             self.stamps.append(struct.unpack_from('<q', self.shared, place)[0] / 1e7)
-            picture = self.shared[place + 8:place + self.slot]
+            if self.uhd:
+                with memoryview(self.shared)[place + 8:place + self.slot] as frame:
+                    memoryview(picture)[:] = frame
+                self.peak = max(self.peak, self.spare.maxsize - self.spare.qsize())
+            else:
+                picture = self.shared[place + 8:place + self.slot]
             if struct.unpack_from('<q', self.shared, 16)[0] - at >= self.slots:
                 self.lost += 1
             try:
@@ -89,6 +139,8 @@ class FlatCamera(threading.Thread):
 
     def end(self):
         try:
+            if self.uhd:
+                time.sleep(.25)  # drain the last three asynchronous readbacks
             reply = self.wire.order('end film', '', 5)
             self.over.set()
             self.join(10)
@@ -101,15 +153,28 @@ class FlatCamera(threading.Thread):
             self.out.stdin.close()
             if self.out.wait(30) or reply != 'ended':
                 raise RuntimeError(f'Camera failed to finalize ({reply})')
-            self.lost += struct.unpack_from('<I', self.shared, 12)[0]
-            if self.lost:
-                raise RuntimeError(f'The camera lost {self.lost} pictures')
+            missed = struct.unpack_from('<I', self.shared, 12)[0]
+            if self.lost or missed:
+                raise RuntimeError(f'Camera lost {self.lost} ring pictures and {missed} device copies')
+            if self.uhd:
+                print('Filmed UHD peak buffer use', self.peak, 'of', self.spare.maxsize, flush=True)
+                # Discard exactly the six initialization frames. Every
+                # retained frame must have a distinct game-clock sample.
+                subprocess.run(['ffmpeg', '-v', 'error', '-ss', '0.1', '-i', self.warm,
+                                '-map', '0:v:0', '-c', 'copy', self.clip], check=True, timeout=25, **QUIET)
+                self.warm.unlink()
             return self.stamps
         finally:
             self.over.set()
             if self.out.poll() is None:
                 self.out.kill()
                 self.out.wait()
+            if self.writer.is_alive():
+                try:
+                    self.waiting.put_nowait(None)
+                except queue.Full:
+                    pass
+                self.writer.join(2)
             if not self.is_alive():
                 self.shared.close()
 

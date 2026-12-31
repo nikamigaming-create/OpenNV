@@ -32,6 +32,35 @@ class Graphics(unittest.TestCase):
     def resolve(self, path):
         return str(self.mod / path) if (self.mod / path).is_file() else ''
 
+    def test_atomic_lighting_pair_only_on_explicit_flat_request(self):
+        lighting = self.mod / 'optional'
+        lighting.mkdir()
+        for name in graphics.RAY_FILES:
+            (lighting / name).write_bytes(('lit ' + name).encode())
+        (lighting / 'ray.json').write_text(json.dumps({
+            key: graphics.digest(lighting / key) for key in graphics.RAY_FILES}))
+        self.assertEqual(self.launch.begin(self.game, self.resolve, lighting), 'flat')
+        for name in graphics.RAY_FILES:
+            self.assertTrue((self.game / name).samefile(lighting / name))
+        self.launch.finish()
+        peer = self.game / 'OpenNVRay.exe'
+        self.assertFalse(peer.exists())
+        self.assertFalse(self.target.exists())
+        peer.write_bytes(b'unrelated')
+        with self.assertRaises(FileExistsError):
+            self.launch.begin(self.game, self.resolve, lighting)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(peer.read_bytes(), b'unrelated')
+        peer.unlink()
+        self.vr.touch()
+        with self.assertRaises(RuntimeError):
+            self.launch.begin(self.game, self.resolve, lighting)
+        self.vr.unlink()
+        (lighting / peer.name).write_bytes(b'incompatible')
+        with self.assertRaises(RuntimeError):
+            self.launch.begin(self.game, self.resolve, lighting)
+        self.assertFalse(self.target.exists())
+
     def test_toggle_between_launches(self):
         for stereo in (False, True, False):
             if stereo:

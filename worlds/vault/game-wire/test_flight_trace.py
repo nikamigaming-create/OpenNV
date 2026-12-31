@@ -67,7 +67,8 @@ class Trace(unittest.TestCase):
         diag = report(self.folder, 100, [10, 30], land=False, dxvk=True)
         self.assertEqual(diag['counts'], {'Present': 1})
         self.assertEqual((diag['cpu_ms'], diag['read_ops'], diag['read_bytes']), (10., 8, 512))
-        self.assertEqual(diag['frames'], [dict(frame=2, ms=30, main=[['Present', 30, 9]], worker=[],
+        self.assertEqual(diag['late'], [[.01, 30]])
+        self.assertEqual(diag['frames'], [dict(frame=2, at_s=.01, ms=30, main=[['Present', 30, 9]], worker=[],
                                               work=dict(main_cpu_ms=5., process_cpu_ms=9., main_cycles=125000,
                                                         reads=7, read_bytes=512))])
         for pid, values in [(101, [10, 30]), (100, [20]), (100, [0, 40]), (100, [float('nan')])]:
@@ -102,6 +103,7 @@ class Trace(unittest.TestCase):
         self.log()
         result = report(self.folder, 100, [40], land=False, dxvk=True, host=samples)
         self.assertEqual(result['read_bytes'], 512)
+        self.assertEqual(result['frames'][0]['host'], result['host'])
         self.assertEqual(result['host'], dict(reads=3, read_bytes=800, page_ins=3, free_min_mib=5800,
                                               group_busy_pct=75., before_ms=10., after_ms=20., largest_gap_ms=50.))
         backwards = [*samples[:2], point(1.01, 1.02, 209, 3400, 15, 5800, 20, 150), samples[3]]
@@ -156,7 +158,8 @@ class Trace(unittest.TestCase):
         events = [Span(1, .9, 1.04, 'CellWait', 0), Span(2, 1.01, 1.032, 'Texture', 512),
                   Span(2, 1.012, 1.02, 'Allocate', 32)]
         diag = summary([30, 50], 1, 1, 1.08, events, dxvk=False)
-        self.assertEqual(diag['frames'][0], dict(frame=2, ms=50, main=[['CellWait', 10, 0]], worker=[['Texture', 2, 512]]))
+        self.assertEqual(diag['frames'][0], dict(frame=2, at_s=.03, ms=50, main=[['CellWait', 10, 0]], worker=[['Texture', 2, 512]]))
+        self.assertEqual(diag['late'], [[0, 30], [.03, 50]])
         self.assertEqual(diag['longest_ms'], {'main/CellWait': 40., 'worker/Texture': 22., 'worker/Allocate': 8.})
 
     def test_naps_belong_to_their_wait_and_thread(self):

@@ -33,6 +33,14 @@ class Film {
     }
 
 public:
+    std::string resolution() {
+        Surface back;
+        D3DSURFACE_DESC size{};
+        auto dev = device();
+        if (!dev || FAILED(dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back.it)) ||
+            FAILED(back.it->GetDesc(&size))) return "no backbuffer";
+        return std::to_string(size.Width) + " " + std::to_string(size.Height);
+    }
 #ifdef OPENNV_PRIVATE_KEYS
     HWND gameWindow() {
         auto dev = device();
@@ -49,11 +57,14 @@ public:
         if (!dev || FAILED(dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back.it)) || FAILED(back.it->GetDesc(&size))) return "no picture";
         for (auto& it : drawn) if (FAILED(dev->CreateRenderTarget(size.Width, size.Height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE, &it, nullptr))) return stop(), "no room on the card";
         for (auto& it : read) if (FAILED(dev->CreateOffscreenPlainSurface(size.Width, size.Height, D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &it, nullptr))) return stop(), "no room to read";
-        // Buffer brief encoder stalls without changing the pacing of a capped
-        // comparison. Only the bounded 720p recorder requests this larger ring.
-        if (capped && (size.Width != 1280 || size.Height != 720)) return stop(), "unexpected comparison size";
+        // The UHD camera is deliberately opt-in. Keep its transfer ring
+        // below 256 MiB in the game's 32-bit address space.
+        wchar_t option[2]{};
+        const bool uhd = capped && GetEnvironmentVariableW(L"FC_UHD_REEL", option, 2) == 1 && option[0] == L'1';
+        if (capped && (size.Width != (uhd ? 3840u : 1280u) || size.Height != (uhd ? 2160u : 720u)))
+            return stop(), "unexpected comparison size";
         pacedByRenderer = capped;
-        const unsigned slots = capped ? 24 : 8;
+        const unsigned slots = capped && !uhd ? 24 : 8;
         const DWORD whole = sizeof(Head) + slots * (8 + size.Width * size.Height * 4);
         mapping = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, whole, name.c_str());
         head = mapping ? static_cast<Head*>(MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, 0)) : nullptr;

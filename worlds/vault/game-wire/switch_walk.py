@@ -33,6 +33,14 @@ def supported():
 
 
 def control(verb, code):
+    if verb not in ('Hold', 'Release') or code not in (0, 1):
+        raise ValueError('Unexpected walk control')
+    if stream_wire.RENDERER:
+        # This lives under the current disposable wire, never the real headset.
+        y = 0 if verb == 'Release' else (1 if code == 0 else -1)
+        if wire.headset(f'stick l 0 {y}') is not True:
+            raise RuntimeError('Simulated headset did not acknowledge the movement control')
+        return
     result = wire.script(f'begin function {{}}\n{verb}Control {code}\nSetFunctionValue 1\nend', 3)
     if result not in ('1', '1.0'):
         raise RuntimeError(f'No response to {verb}Control {code}')
@@ -95,6 +103,10 @@ def run(pid, leg):
     world = wire.state().get('world', '')
     if stream_wire.RENDERER:
         _, before, hz = stream_wire.stereo()
+    else:
+        state = wire.state()
+        if state.get('course') != 'idle' or 'installed=1 guard=1 notified=1' not in state.get('keyboard', ''):
+            raise RuntimeError('Expected neutral private input devices after the save')
     first = segment(pid, world, 0, None)
     second = segment(pid, world, 1, first)
     if stream_wire.RENDERER:

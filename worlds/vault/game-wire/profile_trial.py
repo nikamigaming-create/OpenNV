@@ -34,13 +34,15 @@ def private_copy(source, destination):
     for item in source.iterdir():
         target = destination / item.name
         if item.is_dir() and item.name.casefold() in ('nvse', 'config', 'mcm', 'uio'):
-            shutil.copytree(item, target)
+            # These are private writable copies. Preserving a source's Windows
+            # read-only attribute also prevents cleanup after a failed launch.
+            shutil.copytree(item, target, copy_function=shutil.copyfile)
         elif item.is_dir():
             flat.link(target, item)
         elif item.suffix.casefold() in ('.esm', '.esp', '.bsa'):
             target.hardlink_to(item)
         else:
-            shutil.copy2(item, target)
+            shutil.copyfile(item, target)
 
 
 def stage(root, hall, mods, trial):
@@ -59,7 +61,7 @@ def stage(root, hall, mods, trial):
         if (source / 'NVSE/Plugins/TTWVR.dll').exists():
             raise ValueError('Another VR installation in the active profile')
         private_copy(source, safe_child(folder, name))
-    shutil.copytree(HOME / 'overwrite', flat.HOME / 'overwrite')
+    shutil.copytree(HOME / 'overwrite', flat.HOME / 'overwrite', copy_function=shutil.copyfile)
     if (flat.HOME / 'overwrite/NVSE/Plugins/TTWVR.dll').exists():
         raise ValueError('Unexpected extra renderer')
     # The controller and quest-greeting helper add no ESM/ESP. Retain all
@@ -76,7 +78,8 @@ def stage(root, hall, mods, trial):
         names.insert(0, headset_parts.FOLDER)
     if trial.SMOOTH:
         extra.append('Smooth Land')
-    if not os.environ.get('FC_ROUND_TRIP'):
+    opening = os.environ.get('FC_PLAYER_OPENING') == '1'
+    if not os.environ.get('FC_ROUND_TRIP') and not opening:
         extra.append('Stream')
     if trial.RENDERER:
         import hashlib
@@ -87,16 +90,31 @@ def stage(root, hall, mods, trial):
         extra.append(STEREO)
     for name in extra:
         flat.link(folder / name, mods[name])
-    script = Path('NVSE/user_defined_functions/FCVault/Gifts.txt')
-    (folder / 'Test' / script.parent).mkdir(parents=True)
-    shutil.copyfile(hall / script, folder / 'Test' / script)
-    (profile / 'modlist.txt').write_text(''.join('+' + name + '\n' for name in ['Test', *extra, *names]),
-                                         encoding='utf-8')
+    if not opening:
+        script = Path('NVSE/user_defined_functions/FCVault/Gifts.txt')
+        (folder / 'Test' / script.parent).mkdir(parents=True)
+        shutil.copyfile(hall / script, folder / 'Test' / script)
+        extra.insert(0, 'Test')
     for file in ('loadorder.txt', 'plugins.txt'):
         shutil.copyfile(PROFILE / file, profile / file)
+    import ordered_plugins
+    layers = [flat.HOME / 'overwrite', *(folder / n for n in [*extra, *names]), root / 'game/Data']
+    if ordered_plugins.stage(profile, layers, folder / ordered_plugins.FOLDER):
+        extra.insert(0, ordered_plugins.FOLDER)
+    (profile / 'modlist.txt').write_text(''.join('+' + name + '\n' for name in [*extra, *names]),
+                                         encoding='utf-8')
     wishes = [('SLocalSavePath', '__MO_Saves\\\\'), ('bMusicEnabled', 0), ('fDefaultMasterVolume', 0),
               ('fMainMenuMusicVolume', 0), ('fDefaultRadioVolume', 0), *trial.WISHES]
     flat.settings(PROFILE, profile, trial.DISPLAY, wishes)
+    if look := os.environ.get('FC_PLAYER_LOOK'):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'flat-dxvk'))
+        import flat_options
+        for file in flat.SETTINGS[:3]:
+            ini = profile / file
+            ini.write_text(flat_options.edit(ini.read_text(encoding='cp1252'), flat_options.wishes(look)),
+                           encoding='cp1252')
+        print('Fly picture preset', look, flush=True)
     print('Fly loadout OpenNV', len(names), 'enabled mods plus diagnostic hooks and renderer',
           len((profile / 'loadorder.txt').read_text(encoding='utf-8-sig').splitlines()), 'load-order lines', flush=True)
     return profile

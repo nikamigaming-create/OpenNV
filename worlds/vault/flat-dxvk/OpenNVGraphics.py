@@ -36,13 +36,24 @@ def package(resolve):
     return binary, bool(stereo)
 
 
+RAY_FILES = ('d3d9.dll', 'OpenNVRay.exe')
+
+
+def lighting_files(folder):
+    paths = [folder / name for name in RAY_FILES]
+    if (folder.is_symlink() or any(file.is_symlink() or not file.is_file() for file in paths)
+            or json.loads((folder / 'ray.json').read_text(encoding='utf-8')) != {p.name: digest(p) for p in paths}):
+        raise RuntimeError('Experimental renderer and lighting worker do not match')
+    return paths
+
+
 class Launch:
-    """Own at most one new directory entry, never an existing DLL."""
+    """Own only newly created links. The optional lighting pair is flat-only."""
     def __init__(self):
-        self.link = None
+        self.links = []
         self.running = False
 
-    def begin(self, game, resolve):
+    def begin(self, game, resolve, lighting=None):
         if self.running:
             raise RuntimeError('An OpenNV game is still active')
         selection = package(resolve)
@@ -55,29 +66,40 @@ class Launch:
         if os.path.lexists(target):
             raise RuntimeError('Existing game d3d9.dll left untouched. Resolve the conflict before launching.')
         if stereo:
+            if lighting is not None:
+                raise RuntimeError('Flat lighting cannot run in stereo')
             self.running = True
             return 'TTWVR'
         # The loader can import D3D9 before virtual game data is available.
         # link is exclusive, and requires the mod and the game on the same volume.
-        identity = binary.stat()
-        if not identity.st_ino or binary.is_symlink():
-            raise RuntimeError('Cannot verify the identity of the flat graphics DLL')
-        os.link(binary, target)
-        self.link = target, identity
+        files = lighting_files(lighting) if lighting is not None else [binary]
+        try:
+            for source in files:
+                identity = source.stat()
+                if not identity.st_ino or source.is_symlink():
+                    raise RuntimeError('Cannot verify the identity of ' + source.name)
+                target = game / source.name
+                os.link(source, target)
+                self.links.append((target, identity))
+        except BaseException:
+            self.finish()
+            raise
         self.running = True
         return 'flat'
 
     def finish(self):
-        if self.link is None:
-            self.running = False
-            return
-        target, identity = self.link
-        if os.path.lexists(target):
-            if not os.path.samestat(identity, target.lstat()):
-                raise RuntimeError('The staged DLL changed. Leaving it untouched.')
-            target.unlink()
-        self.link = None
+        changed = []
+        while self.links:
+            target, identity = self.links[-1]
+            if os.path.lexists(target):
+                if os.path.samestat(identity, target.lstat()):
+                    target.unlink()
+                else:
+                    changed.append(target.name)
+            self.links.pop()
         self.running = False
+        if changed:
+            raise RuntimeError('Staged files changed. Left untouched: ' + ', '.join(changed))
 
 
 def createPlugin():

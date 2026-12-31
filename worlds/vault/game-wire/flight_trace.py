@@ -132,11 +132,13 @@ def summary(values, main, start, finish, events, *, dxvk):
             def top(foreground):
                 return [[e.label, round(e.clipped(left, right), 2), e.detail] for e in spans
                         if (e.thread == main) == foreground][:6]
-            worst.append(dict(frame=i + 1, ms=round(ms, 2), main=top(True), worker=top(False)))
+            worst.append(dict(frame=i + 1, at_s=round(left - start, 6), ms=round(ms, 2),
+                              main=top(True), worker=top(False)))
         left = right
     return dict(counts=dict(counts), longest_ms=peaks, cell_waits=waits, texture_backing=backing,
                 worker_lock_ms=round(worker_ms, 3), worker_lock_during_pacing_ms=round(overlap, 3),
-                frames=sorted(worst, key=lambda row: -values[row['frame'] - 1])[:5])
+                frames=sorted(worst, key=lambda row: -values[row['frame'] - 1])[:5],
+                late=[[row['at_s'], row['ms']] for row in worst if values[row['frame'] - 1] > 25])
 
 
 def peak_work(rows, values, totals):
@@ -162,7 +164,7 @@ def peak_work(rows, values, totals):
     return result
 
 
-def report(wire, pid, values, *, land, dxvk, host=None):
+def report(wire, pid, values, *, land, dxvk, host=None, gpu=None):
     window, *peaks = (wire / 'flight.window').read_text().splitlines()
     owner, main, start, finish, cpu, reads, count = window.split()
     if int(owner) != pid:
@@ -175,6 +177,9 @@ def report(wire, pid, values, *, land, dxvk, host=None):
     if not all(value.isdecimal() for value in (cpu, reads, count)):
         raise ValueError('Invalid process counters')
     result = summary(values, int(main), start, finish, events, dxvk=dxvk)
+    if gpu is not None:
+        import gpu_trace
+        result['gpu'] = gpu_trace.select(gpu, start, finish)
     if land or dxvk:
         work = peak_work(peaks, values, (int(cpu), int(reads), int(count)))
         for frame in result['frames']:
@@ -184,6 +189,13 @@ def report(wire, pid, values, *, land, dxvk, host=None):
     if host is not None:
         import storage_trace
         result['host'] = storage_trace.select(host, start, finish)
+        for frame in result['frames']:
+            # Reconstruct the actual window before rounding elapsed times
+            # for output. Different renderers rarely share a frame number.
+            index = frame['frame'] - 1
+            left = start + sum(values[:index]) / 1000
+            right = min(finish, left + values[index] / 1000)
+            frame['host'] = storage_trace.select(host, left, right)
         measured = [e for e in events if e.thread == int(main) and e.label == 'CellWait']
         for wait, span in zip(result['cell_waits'], measured, strict=True):
             wait['host'] = storage_trace.select(host, max(start, span.begin), min(finish, span.end))

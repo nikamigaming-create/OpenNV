@@ -1,0 +1,119 @@
+import json
+import tempfile
+from pathlib import Path
+import unittest
+
+import flat_options
+import measure
+import playtest
+
+
+class PlayerTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.config = self.folder / 'Flat.ini'
+        self.original = (playtest.HERE / 'Flat.ini').read_text(encoding='utf-8')
+        self.config.write_text(self.original, encoding='utf-8')
+        self.options = flat_options.Options.load(self.config)
+
+    def test_native_target_and_scoped_options(self):
+        self.assertEqual(self.options.resolution, '2160p')
+        self.assertEqual(self.options.fps, 60)
+        self.assertEqual(self.options.renderer()['DXVK_CONFIG'], 'd3d9.maxFrameRate = 60')
+        for invalid in ('FPS=120', 'FPS=0', 'Look=unspecified', 'HUD=unrecognized',
+                        'VSync=unknown', 'Resolution=invalid', 'extra=1', 'RayStrength=151', 'RayStrength=-1'):
+            key = invalid.split('=')[0]
+            lines = [line for line in self.original.splitlines() if not line.startswith(key+'=')]
+            self.config.write_text('\n'.join([*lines, invalid]), encoding='utf-8')
+            with self.assertRaises(ValueError):
+                flat_options.Options.load(self.config)
+
+    def test_optional_ambient_occlusion_leaves_defaults_alone(self):
+        old = self.original.replace('RayStrength=0', '')
+        self.config.write_text(old, encoding='utf-8')
+        self.assertEqual(flat_options.Options.load(self.config), self.options)
+        self.config.write_text(old + '\nRayStrength=75\n', encoding='utf-8')
+        lit = flat_options.Options.load(self.config)
+        self.assertEqual(lit, self.options.with_rays(75))
+        self.assertIn('d3d9.openNvRayStrength = 75', lit.renderer()['DXVK_CONFIG'])
+        self.assertIn('d3d9.openNvRayQueries = True', lit.renderer()['DXVK_CONFIG'])
+        self.assertNotIn('RayTiming', lit.renderer()['DXVK_CONFIG'])
+        self.assertEqual(lit.display(), self.options.display())
+        self.config.write_text(old.replace('Look=quality', 'Look=profile') + '\nRayStrength=75\n')
+        with self.assertRaises(ValueError):
+            flat_options.Options.load(self.config)
+
+    def test_separate_lighting_install_preserves_saves_and_files(self):
+        source = self.folder / 'source'
+        source.mkdir()
+        (self.folder / playtest.MANIFEST).touch()
+        (self.folder / 'launcher').mkdir()
+        saves = self.folder / 'profile/saves'
+        saves.mkdir(parents=True)
+        (saves / 'example').write_bytes(b'test')
+        for name in playtest.graphics.RAY_FILES:
+            (source / name).write_bytes(name.encode())
+        def sign():
+            (source / 'ray.json').write_text(json.dumps({
+                name: playtest.graphics.digest(source / name) for name in playtest.graphics.RAY_FILES}))
+        sign()
+        playtest.install_lighting(self.folder, source)
+        playtest.install_lighting(self.folder, source)
+        self.assertTrue((self.folder / playtest.RAY_ENTRY).is_file())
+        self.assertEqual((saves / 'example').read_bytes(), b'test')
+        self.assertEqual(self.config.read_text(), self.original)
+        (source / 'OpenNVRay.exe').write_bytes(b'different')
+        with self.assertRaises(RuntimeError):
+            playtest.install_lighting(self.folder, source)
+        sign()
+        with self.assertRaises(RuntimeError):
+            playtest.install_lighting(self.folder, source)
+        self.assertEqual((self.folder / 'lighting/OpenNVRay.exe').read_bytes(), b'OpenNVRay.exe')
+
+    def test_ini_preserves_custom_values_and_save_isolation(self):
+        for name in ('profile', 'initial'):
+            directory = self.folder / name
+            directory.mkdir()
+            (directory / 'settings.ini').write_text('[General]\nLocalSettings=true\nLocalSaves=true\n')
+            (directory / 'main.ini').write_text('[General]\nSLocalSavePath=Saves\\\n[Display]\n'
+                'iSize W=1920\niSize H=1080\nbFull Screen=0\niPresentInterval=1\niShadowMapResolution=256\n'
+                'bBackground Keyboard=1\n[Controls]\nsensitivity=17\n')
+        target = self.folder / 'profile/main.ini'
+        playtest.configure(self.folder, self.options, ['main.ini'])
+        self.assertIn('iSize W=3840', target.read_text())
+        self.assertIn('iShadowMapResolution=2048', target.read_text())
+        self.assertIn('SLocalSavePath=__MO_Saves\\', target.read_text())
+        self.assertIn('bBackground Keyboard=0', target.read_text())
+        target.write_text(target.read_text().replace('sensitivity=17', 'sensitivity=2'))
+        self.config.write_text(self.original.replace('Look=quality', 'Look=profile'))
+        playtest.configure(self.folder, flat_options.Options.load(self.config), ['main.ini'])
+        self.assertIn('iShadowMapResolution=256', target.read_text())
+        self.assertIn('sensitivity=2', target.read_text())
+        (self.folder / 'profile/settings.ini').write_text('LocalSaves=false\n')
+        with self.assertRaises(RuntimeError):
+            playtest.configure(self.folder, self.options, ['main.ini'])
+
+    def test_no_unknown_plugin_order(self):
+        masters = ('FalloutNV.esm', 'TTW.esm')
+        for name in playtest.ORDERS:
+            (self.folder / name).write_text('# managed\n' + '\n'.join(masters) + '\nexample.esp\n')
+        self.assertEqual(playtest.check_orders(self.folder, masters), [*masters, 'example.esp'])
+        (self.folder / 'loadorder.txt').write_text('FalloutNV.esm\n')
+        with self.assertRaises(RuntimeError):
+            playtest.check_orders(self.folder, masters)
+
+    def test_opening_and_ray_tests_cannot_mix_with_recording_or_stereo(self):
+        check = ['--look', 'quality', '--profile', 'OpenNV', '--headset-parts', str(self.folder),
+                 '--uhd', '--totals', '--opening']
+        self.assertTrue(measure.arguments(['flat', *check]).opening)
+        import contextlib
+        import io
+        for flags in (['stereo', *check], ['flat', *check, '--ray-queries', '70'],
+                      ['flat', '--uhd', '--record-to', str(self.folder)],
+                      ['flat', '--totals', '--ray-queries', '151'], ['flat', '--opening']):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                measure.arguments(flags)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,5 +1,5 @@
 """What every test in the vault begins with: into the room, with the greetings of the add-ons put away."""
-import sys, time
+import os, sys, time
 from pathlib import Path
 from wire import order, script, state, up
 sys.path.insert(0, 'D:/code/ttwvr-seated-controls/tests')
@@ -9,7 +9,8 @@ def do(*lines, refs=''): return script(refs + 'begin function {}\n' + '\n'.join(
 
 def quiet():
     """The add-ons greet a player who starts in the middle: their quests stop, and their boxes close."""
-    print('quiet', do('let rGifts := CompileScript "FCVault/Gifts.txt"', 'Call rGifts 0', refs='ref rGifts\n'), flush=True)
+    if os.environ.get('FC_TTW_ONLY') != '1':
+        print('quiet', do('let rGifts := CompileScript "FCVault/Gifts.txt"', 'Call rGifts 0', refs='ref rGifts\n'), flush=True)
     for _ in range(12):
         if state().get('any_menu') == '0': time.sleep(1.5)
         if state().get('any_menu') == '0': return

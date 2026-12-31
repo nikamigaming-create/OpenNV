@@ -25,19 +25,30 @@ import heap_route
 import redirects
 import room
 import storage_trace
+import gpu_trace
 import stream_wire
 import wire
 
 FAR = os.environ.get('FC_FAR') == '1'
+TTW_ONLY = os.environ.get('FC_TTW_ONLY') == '1'
 FAR_LAND = Path('D:/TTWVR/Filthy Flashlight/mods/TTWVR LOD Medium')      # the player's own copy, only read
 PLUGINS, EXTRA_MODS = (('TTWVR LOD.esp',) if FAR else ()), ()
-DISPLAY = (1920, 1080)
+DISPLAY = (3840, 2160) if os.environ.get('FC_UHD') == '1' else (1920, 1080)
 LOW = int(os.environ.get('FC_LOW', '0'))
 SPLIT = os.environ.get('FC_SPLIT', '')
 CLEAR = '(GetFormFromMod "FalloutNV.esm" "176574")'
 GRID = int(os.environ.get('FC_GRID', '5'))      # squares of land in full detail along each side, with the player in the middle
 WISHES = (*stream_wire.WISHES, ('iPresentInterval', 0), ('uGridsToLoad', GRID), ('uExterior Cell Buffer', (GRID + 1) ** 2))
 WIRE_MOD = stream_wire.WIRE_MOD
+PRIVATE_CONTROLS = os.environ.get('FC_TURN_TEST') == '1'
+DOORS = os.environ.get('FC_DOOR_TEST') == '1'
+TITLE = os.environ.get('FC_PLAYER_OPENING') == '1'
+UHD_REEL = os.environ.get('FC_UHD_REEL') == '1'
+NATIVE_SOUND = TITLE
+TURNS = PRIVATE_CONTROLS and not TITLE and not os.environ.get('FC_ROUND_TRIP')
+if PRIVATE_CONTROLS:
+    driver = 'reel' if UHD_REEL else 'doors' if DOORS else 'turns'
+    WIRE_MOD = stream_wire.WIRE_MOD = Path(__file__).resolve().parent / 'obj' / driver
 HERE = Path(__file__).resolve()
 REPO = HERE.parents[3] if HERE.parents[1].name == 'vault' else HERE.parents[2]
 LAYER = REPO / 'local/flat-capture/build/d3d9.dll'
@@ -54,7 +65,10 @@ FILM = os.environ.get('FC_FILM')
 TIMED_FILM = bool(FILM) and stream_wire.WALL_CLOCK and TOTALS
 SYSTEM_PAIR = os.environ.get('FC_SYSTEM_PAIR') == '1'
 FILM_INPUTS = {}
-if FILM:
+if UHD_REEL and (not TIMED_FILM or not TURNS or stream_wire.RENDERER or DISPLAY != (3840, 2160)
+                 or not os.environ.get('FC_HEADSET_PARTS') or not os.environ.get('FC_PLAYER_LOOK')):
+    raise ValueError('UHD footage requires a private flat playtest with timing')
+if FILM and not UHD_REEL:
     DISPLAY = (1280, 720)                       # the camera copies every picture, and at full size that alone cost more than the game
 PLACES = (('Goodsprings', 'cow WastelandNV -18 0'), ('Primm', 'cow WastelandNV -17 -16'), ('Novac', 'cow WastelandNV 8 -11'),
           ('Boulder City', 'cow WastelandNV 17 -1'), ('Outer Vegas', 'cow WastelandNV 3 8'), ('North Vegas', 'cow WastelandNV 0 14'))
@@ -78,6 +92,12 @@ CONTROLS = next((up / 'ttwvr-seated-controls' for up in Path(__file__).resolve()
 if DIRECT and FILM and not (TIMED_FILM and CHOSEN):
     raise RuntimeError('Direct film requires the private elapsed-time comparison')
 SYSTEM_CONTROL = SYSTEM_PAIR and not CHOSEN
+if PRIVATE_CONTROLS and (RENDERER or os.environ.get('FC_PRIVATE_KEYS') != 'activate' or LOW
+                         or (TURNS and (QUICK != 1 or not stream_wire.WALL_CLOCK))
+                         or (not TURNS and not TITLE and os.environ.get('FC_SWITCH_WALK') != '1')):
+    raise ValueError('The private turn test requires its own disposable flat run')
+if PRIVATE_CONTROLS:
+    WISHES = (*WISHES, ('bBackground Mouse', 1), ('bBackground Keyboard', 1), ('bUseJoystick', 0))
 if SYSTEM_PAIR and (RENDERER or not TOTALS or not stream_wire.WALL_CLOCK or
                     (SYSTEM_CONTROL and (SMOOTH or DIRECT or any(k in os.environ for k in
                       ('FC_UNPACED', 'FC_DIRECT3D', 'DXVK_CONFIG', 'FC_PROJECTION_POOLS')))) or
@@ -209,7 +229,11 @@ def select_graphics(profile, resources):
 
     launch = OpenNVGraphics.Launch()
     resources.callback(launch.finish)
-    mode = launch.begin(game, resolve)
+    rays = os.environ.get('FC_RAY_CHECK') == '1'
+    lighting = Path(CHOSEN).parent if rays and CHOSEN and not RENDERER else None
+    if rays and lighting is None:
+        raise RuntimeError('The lighting worker requires the direct flat renderer')
+    mode = launch.begin(game, resolve, lighting)
     say('selected', mode)
     if mode != ('TTWVR' if RENDERER else 'flat'):
         raise RuntimeError('Unexpected renderer from enabled mods')
@@ -217,6 +241,8 @@ def select_graphics(profile, resources):
         checks = game.parent / 'checks'
         os.environ.update(DXVK_LOG_PATH=str(checks), DXVK_LOG_LEVEL='info', DXVK_SHADER_CACHE_PATH=str(checks))
         say('graphics sha256', OpenNVGraphics.digest(game / 'd3d9.dll'))
+        if rays:
+            say('worker sha256', OpenNVGraphics.digest(game / 'OpenNVRay.exe'))
 
 
 def comparison_inputs(profile):
@@ -238,22 +264,62 @@ def comparison_inputs(profile):
         files['companion'] = headset_parts.digest(profile.parents[1] / 'mods' / headset_parts.FOLDER)
     files['motion'] = hashlib.sha256(stream_wire.wall_script().encode('ascii')).hexdigest()
     files['route'] = [stream_wire.START, stream_wire.HIGH, stream_wire.SOUTH, LOW, DISPLAY, CLEAR, RENDERER, FAR]
+    if TURNS:
+        import turn_walk
+        files['motion'] = turn_walk.signature()
+        files['route'] = ['turns', turn_walk.destination(PLACES[0][1]), DISPLAY, CLEAR, FAR]
+        if os.environ.get('FC_CORNER_TEST') == '1':
+            import corner_walk
+            sites = json.loads(os.environ['FC_CORNER_SITES'])
+            files['route'] = ['corners', sites, DISPLAY, CLEAR, FAR]
+            files['motion'] = corner_walk.signature(sites)
+        if DOORS:
+            import door_walk
+            files['route'] = ['doors', os.environ['FC_DOOR_WORLD'], os.environ['FC_DOOR_RANGE'], DISPLAY, CLEAR, FAR]
+            files['motion'] = door_walk.signature()
     config = os.environ.get('DXVK_CONFIG', '')
     files['limit'] = 60 if SYSTEM_PAIR else [x.strip() for x in config.split(';') if 'maxFrameRate' in x]
     return hashlib.sha256(json.dumps(files, sort_keys=True).encode('utf-8')).hexdigest()
 
 
 def before_launch(profile):
+    global DOOR_PLAN
+    if DOORS:
+        import door_walk
+        DOOR_PLAN = door_walk.prepare(profile)
+    if TTW_ONLY:
+        import flat_game
+        for name in ('plugins.txt', 'loadorder.txt'):
+            if (profile / name).read_text(encoding='utf-8-sig').splitlines() != list(flat_game.MASTERS['ttw']):
+                raise RuntimeError('Expected only the TTW masters')
+        active = (profile / 'modlist.txt').read_text(encoding='utf-8-sig').splitlines()
+        if set(active) - {'+Test', '+Wire', '+Stream', '+Smooth Land'} != {'+' + mod for mod in flat_game.TTW}:
+            raise RuntimeError('Unexpected mod in TTW profile')
+        say('TTW files', active)
     if TOTALS and stream_wire.WALL_CLOCK:
         key = comparison_inputs(profile)
         say('inputs', key)
         if TIMED_FILM:
             renderer = Path(os.environ['SystemRoot']) / 'SysWOW64/d3d9.dll' if SYSTEM_CONTROL else Path(CHOSEN)
-            FILM_INPUTS.update(inputs=key, smooth=bool(SMOOTH), low=LOW, size=DISPLAY,
+            FILM_INPUTS.update(inputs=key, smooth=bool(SMOOTH), low=LOW, size=DISPLAY, base=TTW_ONLY,
                                renderer=hashlib.sha256(renderer.read_bytes()).hexdigest(),
                                control='windows' if SYSTEM_PAIR else 'dxvk',
                                metres=(stream_wire.START[1] - stream_wire.SOUTH) * stream_wire.METRES,
                                kmh=(3000 if LOW else 8000) * stream_wire.METRES * 3.6)
+            if UHD_REEL:
+                FILM_INPUTS.update(look=os.environ['FC_PLAYER_LOOK'], rays=os.environ.get('FC_RAY_CHECK') == '1')
+            if TURNS:
+                import turn_walk
+                for key in ('metres', 'kmh', 'low'):
+                    FILM_INPUTS.pop(key)
+                if DOORS:
+                    import door_walk
+                    FILM_INPUTS.update(course=door_walk.signature())
+                elif os.environ.get('FC_CORNER_TEST') == '1':
+                    import corner_walk
+                    FILM_INPUTS.update(course=corner_walk.signature(json.loads(os.environ['FC_CORNER_SITES'])))
+                else:
+                    FILM_INPUTS.update(course=turn_walk.signature())
         if SMOOTH:
             say('settings', hashlib.sha256((SMOOTH / 'NVSE/Plugins/OpenNVSmoothLand.ini').read_bytes()).hexdigest())
     if os.environ.get('FC_ROUND_TRIP'):
@@ -286,8 +352,21 @@ def report_worker(root):
     for log in (root / 'checks').glob('*d3d9.log'):
         lines = log.read_text(errors='replace').splitlines()
         for line in lines:
-            if any(word in line for word in ('DXVK:', 'Build:', 'Driver', 'NVIDIA', 'err:', 'warn:', 'd3d9.', 'dxvk.')):
+            if any(word in line for word in ('DXVK:', 'Build:', 'Driver', 'NVIDIA', 'err:', 'warn:', 'd3d9.', 'dxvk.', 'Buffer size', 'OpenNV')):
                 say('dxvk', line[:160])
+
+
+def check_lighting():
+    if os.environ.get('FC_RAY_CHECK') != '1':
+        return
+    files = list((wire.WIRE.parent / 'checks').glob('*d3d9.log'))
+    if len(files) != 1:
+        raise RuntimeError('Missing renderer log')
+    text = files[0].read_text(errors='replace')
+    if (f'd3d9.rays ready {DISPLAY[0]}x{DISPLAY[1]}' not in text or 'd3d9.rays disabled' in text
+            or 'err:' in text or 'GPU timestamp missing' in text or text.count('d3d9.rays gpu_ms ') < 3):
+        raise RuntimeError('The experimental ray pass or its GPU timestamps are missing')
+    say('ray samples', text.count('d3d9.rays gpu_ms '))
 
 
 def measure(pid, place):
@@ -348,6 +427,11 @@ def loaded_modules(pid):
         if session['mode'] != 'observe':
             raise RuntimeError('Expected a read-only Win32 observer')
         modules = observer.tool('process_modules', session_id=session['session_id'])
+        if os.environ.get('FC_HEADSET_PARTS'):
+            import headset_parts
+            parts = wire.WIRE.parent / 'organizer/mods' / headset_parts.FOLDER
+            say('companion active', headset_parts.verify_private(
+                parts, modules, wire.WIRE.parent / 'game', observer, session))
         if SMOOTH and os.environ.get('FC_FLIGHT_TRACE') == '1':
             targets = heap_route.inspect(observer, session, modules, wire.WIRE.parent / 'game')
             say('heap jumps', targets)
@@ -365,10 +449,6 @@ def loaded_modules(pid):
         native = Path(os.environ['SystemRoot']) / 'SysWOW64/d3d9.dll'
         say('system 9Ex', hashlib.sha256(native.read_bytes()).hexdigest(),
             'projector', hashlib.sha256(LAYER.read_bytes()).hexdigest())
-    if os.environ.get('FC_HEADSET_PARTS'):
-        import headset_parts
-        parts = wire.WIRE.parent / 'organizer/mods' / headset_parts.FOLDER
-        say('companion active', headset_parts.verify_loaded(parts, modules))
     log = wire.WIRE.parent / 'game/OpenNVSmoothLand.log'
     if SMOOTH and not log.is_file():
         raise RuntimeError('Smooth Land did not start')
@@ -399,6 +479,7 @@ def check_index(settings, notes, *, skipped=False, audit=False):
 
 
 def check_shared(*, traversal=True):
+    check_lighting()
     if not SMOOTH:
         return
     notes = (wire.WIRE.parent / 'game/OpenNVSmoothLand.log').read_text().splitlines()
@@ -544,14 +625,48 @@ def run(profile):
     say('profile', hashlib.sha256((profile / 'loadorder.txt').read_bytes()).hexdigest())
     if RENDERER:
         stream_wire.settle(profile)
-    room.enter('Goodsprings')
+    opening = os.environ.get('FC_PLAYER_OPENING') == '1'
+    if opening:
+        import player_start
+        shown = player_start.menu(profile)
+    else:
+        room.enter('Goodsprings')
     pid = int(wire.state()['process'])
+    if os.environ.get('FC_UHD') == '1':
+        actual = wire.order('resolution', '')
+        say('backbuffer', actual)
+        if actual != f'{DISPLAY[0]} {DISPLAY[1]}':
+            raise RuntimeError('The game did not render at the requested resolution')
+    if TTW_ONLY:
+        import flat_game
+        count = wire.script('GetNumLoadedMods')
+        if (not count.isdigit() or int(count) != len(flat_game.MASTERS['ttw']) or
+                any(wire.script(f'IsModLoaded "{name}"') != '1' for name in flat_game.MASTERS['ttw'])):
+            raise RuntimeError(f'Expected only TTW masters in the running game, got {count} files')
+        say('active files', count, 'TTW masters verified')
     say('graphics', 'TTWVR' if RENDERER else CHOSEN or 'Windows', 'direct' if DIRECT else 'wrapped' if not RENDERER else 'stereo', loaded_modules(pid))
+    if opening:
+        player_start.start(profile, pid, shown)
+        check_shared(traversal=False)
+        say('complete')
+        return
     if os.environ.get('FC_ROUND_TRIP'):
         import switch_save
         switch_save.run(profile, pid, JUMP)
         check_shared(traversal=False)
         say('complete')
+        return
+    if TURNS:
+        if DOORS:
+            import door_walk
+            door_walk.run(profile, pid, sys.modules[__name__])
+            return
+        if os.environ.get('FC_CORNER_TEST') == '1':
+            import corner_walk
+            corner_walk.run(profile, pid, sys.modules[__name__])
+            return
+        import turn_walk
+        turn_walk.run(profile, pid, sys.modules[__name__])
         return
     reload = RENDERER or os.environ.get('FC_RESTORE') == '1'
     if reload:
@@ -610,12 +725,13 @@ def run(profile):
         return
     for how, speed, origin in [(1, 3000 if LOW else 8000, stream_wire.START)] * QUICK or FLIGHTS:
         before = processor_ms(pid)
-        with storage_trace.collect(os.environ.get('FC_HOST_STORAGE') == '1') as host:
+        with (storage_trace.collect(os.environ.get('FC_HOST_STORAGE') == '1') as host,
+              gpu_trace.collect(pid, os.environ.get('FC_GPU_ENGINE') == '1') as gpu):
             values = stream_wire.fly(how, speed, *origin, low=LOW if QUICK else 0,
                                      finish_route=how == 1 and os.environ.get('FC_FINISH_ROUTE') == '1')
         if TOTALS or os.environ.get('FC_FLIGHT_TRACE') == '1':
             result = flight_trace.report(wire.WIRE, pid, values, land=bool(SMOOTH) and not TOTALS,
-                                         dxvk=bool(CHOSEN) and not TOTALS, host=host)
+                                         dxvk=bool(CHOSEN) and not TOTALS, host=host, gpu=gpu)
             say('trace', json.dumps(result, separators=(',', ':')))
         say('processor', how, speed, round((processor_ms(pid) - before) / 1000, 2), 'seconds with settling')
         measure(pid, f'after flight at {speed}')

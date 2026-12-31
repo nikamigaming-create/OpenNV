@@ -26,6 +26,11 @@
 #include <sstream>
 #include <vector>
 #include "flight_trace.hpp"
+#ifdef OPENNV_PRIVATE_TURNS
+#include "turn_course.hpp"
+#include "corner_course.hpp"
+#include "door_course.hpp"
+#endif
 #ifdef OPENNV_PRIVATE_KEYS
 #include "frame_sink.hpp"
 #include "key_probe.hpp"
@@ -163,8 +168,13 @@ struct Intervals {
             failed = true;
             return;
         }
+#ifdef OPENNV_PRIVATE_TURNS
+        if (!collecting) return;
+        const int status = privateKeys::turns::step(elapsed);
+#else
         const auto micros = static_cast<int>(elapsed * 1000000 + .5);
         const double status = flat::number(pilot, micros);
+#endif
         if (status == 2 && collecting) reached = true;
         else if (status != 1) failed = true;
     }
@@ -207,6 +217,17 @@ struct Intervals {
     std::string finish() {
         if (!collecting) return "timing was not active";
         collecting = false;
+#ifdef OPENNV_PRIVATE_TURNS
+        privateKeys::turns::cancel();
+        privateKeys::turns::report();
+        // A private scout can reject an obstructed approach and test a
+        // different start. Do not leave its timer or any key alive.
+        if (failed || (pilot && !frozen)) {
+            pilot = nullptr;
+            failed = false;
+            return "missing timed movement endpoint";
+        }
+#endif
         if (failed || (pilot && !frozen)) return "missing timed flight endpoint";
         if (count > values.size()) return "timing overflow";
         if (trace) {
@@ -226,6 +247,10 @@ struct Intervals {
         if (detail || pilot) report.precision(17);
         report << "intervals " << count;
         for (size_t i = 0; i < count; ++i) report << ' ' << values[i];
+#ifdef OPENNV_PRIVATE_TURNS
+        pilot = nullptr;
+        reached = frozen = false;
+#endif
         return report.str();
     }
 } intervals;
@@ -234,6 +259,24 @@ std::string obey(const std::string& order) {
     std::istringstream lines(order);
     std::string kind, line, said;
     std::getline(lines, kind);
+#ifdef OPENNV_PRIVATE_TURNS
+    if (kind == "door clock" && !intervals.pilot && !intervals.collecting) {
+        doorway::Link link{};
+        if (!link.read(lines)) return "invalid door";
+        intervals.pilot = privateKeys::turns::arm(nullptr, &link);
+        return intervals.pilot ? "door clock ready" : "private movement refused";
+    }
+    if (kind == "corner clock" && !intervals.pilot && !intervals.collecting) {
+        corner::Site site{};
+        if (!site.read(lines)) return "invalid site";
+        intervals.pilot = privateKeys::turns::arm(&site);
+        return intervals.pilot ? "corner clock ready" : "private movement refused";
+    }
+    if (kind == "turn clock" && !intervals.pilot && !intervals.collecting) {
+        intervals.pilot = privateKeys::turns::arm();
+        return intervals.pilot ? "turn clock ready" : "private movement refused";
+    }
+#else
     if (kind == "flight clock") {
         wchar_t flag[2] = {};
         if (intervals.pilot || intervals.collecting ||
@@ -243,11 +286,13 @@ std::string obey(const std::string& order) {
         intervals.pilot = flat::compile("private route", body.c_str());
         return intervals.pilot ? "flight clock ready" : "flight script did not compile";
     }
+#endif
     if (kind == "console") {
         while (std::getline(lines, line)) if (!line.empty()) said += (console->run(line.c_str(), nullptr) ? "done: " : "refused: ") + line + "\n";
         return said;
     }
     if (kind == "picture") { std::getline(lines, line); return picture(line); }
+    if (kind == "resolution") return film.resolution();
     if (kind == "film") { std::getline(lines, line); return film.start(line); }
     if (kind == "film capped" && intervals.pilot) { std::getline(lines, line); return film.start(line, true); }
     if (kind == "end film") { film.stop(); return "ended"; }
@@ -323,6 +368,10 @@ void frame() {
     }
 #ifdef OPENNV_PRIVATE_KEYS
     text << "keyboard " << privateKeys::report() << "\n";
+#ifdef OPENNV_PRIVATE_TURNS
+    text << "course " << (privateKeys::turns::failed ? "failed" : privateKeys::turns::done ? "done" :
+        privateKeys::turns::armed ? "active" : "idle") << "\n";
+#endif
 #endif
     put(wire / "state.txt", text.str());
     told = now, slowest = 0, since = 0;
@@ -330,12 +379,13 @@ void frame() {
     before = seconds();
 }
 
-// The game catches some faults itself. All are written down, the first eight of them, with the place in the program.
+// Keep the first eight C++ exceptions and eight hardware faults separately.
+// A handled startup exception must not exhaust the hardware-fault budget.
 LONG CALLBACK fault(EXCEPTION_POINTERS* what) {
-    static LONG count = 0;
+    static LONG cpp = 0, hardware = 0;
     const auto& e = *what->ExceptionRecord;
     if (e.ExceptionCode != EXCEPTION_ACCESS_VIOLATION && e.ExceptionCode != EXCEPTION_STACK_OVERFLOW && e.ExceptionCode != 0xE06D7363) return EXCEPTION_CONTINUE_SEARCH;
-    if (InterlockedIncrement(&count) > 8) return EXCEPTION_CONTINUE_SEARCH;
+    if (InterlockedIncrement(e.ExceptionCode == 0xE06D7363 ? &cpp : &hardware) > 8) return EXCEPTION_CONTINUE_SEARCH;
     HMODULE module = nullptr;
     char name[MAX_PATH] = "?", text[600];
     GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<char*>(e.ExceptionAddress), &module);
@@ -423,6 +473,9 @@ extern "C" bool __cdecl NVSEPlugin_Load(const NVSE* nvse) {
     wire = folder;
 #ifdef OPENNV_PRIVATE_KEYS
     if (!privateKeys::worker()) return true;
+#ifdef OPENNV_PRIVATE_TURNS
+    if (!privateKeys::turns::enabled() || GetModuleHandleW(L"FCTestPicture.dll") || !privateKeys::attach()) return true;
+#endif
 #endif
     console = static_cast<Console*>(nvse->queryInterface(1));
     AddVectoredExceptionHandler(1, fault);

@@ -24,9 +24,44 @@ class Run:
     binaries: tuple
     clock: str
     inputs: str
+    course: str = ''
+    origin: tuple = ()
 
 
-def parse(mode, output, flights, *, backend='flat'):
+def movement(row):
+    # Distances on foot are observations, not destinations. Match a real
+    # starting pose and the requests, and keep any travel difference visible.
+    sys.path.insert(0, str(measure.WIRE))
+    try:
+        import turn_walk
+    finally:
+        sys.path.pop(0)
+    length = turn_walk.course()[-1][0]
+    if (row.get('path') != 'turns' or row.get('clock') != 'wall' or
+            not 235 <= row['left'] <= 345 or not 235 <= row['right'] <= 345 or
+            not 0 < row['floor_pct'] <= 100 or not row['keyboard'] or not row['mouse'] or
+            row['transitions'] < row['cells_seen'] - 1 or
+            (row['returned'] and (row['cells_seen'] < 2 or row['transitions'] < row['cells_seen'])) or
+            len(row['origin']) != 6 or not all(row['origin'][:2]) or
+            not all(math.isfinite(v) for v in row['origin'][2:]) or
+            row['course'] != turn_walk.signature() or not length <= row['elapsed_s'] < length + 4 or
+            abs(row['achieved_kmh'] * row['elapsed_s'] - 3.6 * row['metres']) > .2):
+        raise ValueError('Unverified on-foot measurements')
+    parts = row['sections']
+    if (set(parts) != {'steady', 'turning'} or
+            any(sum(s[key] for s in parts.values()) != row[key]
+                for key in ('frames', 'over25', 'over50', 'over100')) or
+            abs(sum(s['elapsed_s'] for s in parts.values()) - row['elapsed_s']) > .002 or
+            max(s['worst'] for s in parts.values()) != row['worst'] or
+            any(not 0 < s['p99'] <= s['worst'] or not s['frames'] for s in parts.values())):
+        raise ValueError('Unaccounted movement intervals')
+    result = {k: row[k] for k in ('metres', 'left', 'right', 'floor_pct', 'keyboard', 'mouse', 'transitions', 'returned')}
+    result.update({name + '_' + k: part[k] for name, part in parts.items()
+                   for k in ('frames', 'p99', 'worst', 'over50')})
+    return result
+
+
+def parse(mode, output, flights, *, backend='flat', turns=False):
     def lines(prefix):
         return [line[len(prefix):] for line in output.splitlines() if line.startswith(prefix)]
 
@@ -35,7 +70,9 @@ def parse(mode, output, flights, *, backend='flat'):
     traces = [json.loads(line) for line in lines('Fly trace ')]
     if (len(profiles) != 1 or len(rows) != flights or len(traces) != flights
             or output.splitlines().count('Fly complete') != 1):
-        raise ValueError('Incomplete flight comparison')
+        raise ValueError('Incomplete route comparison')
+    if turns and (backend not in ('flat', 'system') or flights != 1):
+        raise ValueError('Use one flat input course')
     shared = lines('Fly shared ')
     graphics = lines('Fly graphics sha256 ')
     inputs = lines('Fly inputs ')
@@ -65,10 +102,12 @@ def parse(mode, output, flights, *, backend='flat'):
         raise ValueError('Expected direct DXVK')
     samples = []
     for row, trace in zip(rows, traces, strict=True):
-        if (row['path'] != 'straight' or row['metres'] != rows[0]['metres'] or row['kmh'] != rows[0]['kmh']
-                or row.get('clock') != rows[0].get('clock')
-                or trace['counts'] or row['cells_seen'] < 2 or row['frames'] < 2
-                or not row['metres'] > 0 or not row['kmh'] > 0 or not row['achieved_kmh'] > 0
+        if not turns and (row['path'] != 'straight' or row['metres'] != rows[0]['metres'] or
+                          row['kmh'] != rows[0]['kmh'] or not row['kmh'] > 0):
+            raise ValueError('Mismatched flight')
+        if (row.get('clock') != rows[0].get('clock')
+                or trace['counts'] or row['cells_seen'] < (1 if turns else 2) or row['frames'] < 2
+                or not row['metres'] > 0 or not row['achieved_kmh'] > 0
                 or not 0 < row['p50'] <= row['p95'] <= row['p99'] <= row['worst']
                 or not max(0., row['worst'] - 50) - .01 <= row['excess50_ms'] <= row['elapsed_s'] * 1000 + .5
                 or (backend == 'stereo') != ('layered' in row)
@@ -79,7 +118,9 @@ def parse(mode, output, flights, *, backend='flat'):
                                             'p99', 'worst', 'over25', 'over50', 'over100', 'excess50_ms')}
         if backend == 'stereo':
             sample.update(layered=row['layered'], refresh_hz=row['sim_refresh'])
-        if row.get('clock') == 'wall':
+        if turns:
+            sample.update(movement(row))
+        elif row.get('clock') == 'wall':
             if (not 0 < row['driven_s'] <= row['elapsed_s'] + .003 or not row['game_s'] > 0 or
                     abs(row['achieved_kmh'] * row['elapsed_s'] - 3.6 * row['metres']) > 1 + .06 * row['elapsed_s']):
                 raise ValueError('Inconsistent elapsed-time movement')
@@ -91,13 +132,19 @@ def parse(mode, output, flights, *, backend='flat'):
         if any(not math.isfinite(v) or v < 0 for v in sample.values()) or not sample['elapsed_s']:
             raise ValueError('Missing or invalid counts')
         samples.append(sample)
-    return Run(mode, profiles[0], rows[0]['metres'], rows[0]['kmh'], tuple(samples), backend,
-               tuple(graphics + shared + settings), rows[0].get('clock', 'game'), inputs[0] if inputs else '')
+    return Run(mode, profiles[0], rows[0]['metres'], rows[0]['achieved_kmh' if turns else 'kmh'], tuple(samples), backend,
+               tuple(graphics + shared + settings), rows[0].get('clock', 'game'), inputs[0] if inputs else '',
+               rows[0]['course'] if turns else '', tuple(rows[0]['origin']) if turns else ())
 
 
 def side_by_side(runs):
-    if not runs or len({(r.profile, r.distance, r.speed, r.backend, len(r.samples)) for r in runs}) != 1:
+    if not runs or len({(r.profile, r.course or (r.distance, r.speed), r.backend, len(r.samples)) for r in runs}) != 1:
         raise ValueError('Incompatible load orders, routes or pass counts')
+    if runs[0].course:
+        start = runs[0].origin
+        if any(r.origin[:2] != start[:2] or abs(math.remainder(r.origin[2] - start[2], 360.)) > 2 or
+               math.dist(r.origin[3:], start[3:]) > 20 for r in runs):
+            raise ValueError('On-foot starting position or heading changed')
     if any(run.clock != 'wall' for run in runs):
         raise ValueError('Comparison requires an elapsed-time pilot on both sides')
     if len({run.inputs for run in runs}) != 1 or not runs[0].inputs:
@@ -137,11 +184,22 @@ def main():
     parser.add_argument('--profile', choices=['OpenNV'])
     parser.add_argument('--headset-parts', type=Path)
     parser.add_argument('--rate', type=int, help='match a flat DXVK frame limit on both sides, default 90')
-    parser.add_argument('--ground', action='store_true')
-    parser.add_argument('--flights', type=int, default=3, choices=range(1, 6))
+    route = parser.add_mutually_exclusive_group()
+    route.add_argument('--ground', action='store_true')
+    route.add_argument('--turns', action='store_true', help='one 60 FPS on-foot course per process')
+    parser.add_argument('--turn-cell', nargs=2, type=int, metavar=('X', 'Y'))
+    parser.add_argument('--flights', type=int, choices=range(1, 6))
     args = parser.parse_args()
     if args.rate is not None and (not args.reference or args.rate < 0):
         parser.error('--rate requires --reference and a nonnegative limit')
+    if args.turn_cell and not args.turns:
+        parser.error('Use --turn-cell only with --turns')
+    if args.turns:
+        if not (args.reference or args.no_dxvk) or args.rate not in (None, 60) or args.flights not in (None, 1):
+            parser.error('Use --turns with one pass of --reference or --no-dxvk at 60 FPS')
+        if args.reference:
+            args.rate = 60
+    args.flights = args.flights or (1 if args.turns else 3)
     common = [sys.executable, '-B', '-u', str(measure.HERE / 'measure.py'), '--mod', str(args.mod.resolve(strict=True)),
               '--flights', str(args.flights), '--storage', '--totals']
     if args.profile:
@@ -150,6 +208,10 @@ def main():
         common.extend(['--headset-parts', str(args.headset_parts.resolve(strict=True))])
     if args.ground:
         common.append('--ground')
+    if args.turns:
+        common.append('--turns')
+        if args.turn_cell:
+            common.extend(['--turn-cell', *map(str, args.turn_cell)])
     if args.rate is not None:
         common.extend(['--rate', str(args.rate)])
     backend = 'flat' if args.reference else 'stereo' if args.stereo else 'windows'
@@ -175,7 +237,7 @@ def main():
                                 env={**os.environ, 'PYTHONUTF8': '1'})
         if result.returncode:
             raise RuntimeError((result.stdout + result.stderr)[-1600:])
-        run = parse(mode, result.stdout, args.flights, backend=backend)
+        run = parse(mode, result.stdout, args.flights, backend=backend, turns=args.turns)
         if args.reference or args.no_dxvk:
             expected = args.mod / OpenNVGraphics.FLAT if mode == 'OpenNV' else args.reference
             if not expected:

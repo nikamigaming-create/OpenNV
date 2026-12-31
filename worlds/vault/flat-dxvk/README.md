@@ -37,6 +37,14 @@ python -B worlds/vault/flat-dxvk/measure.py switch --profile OpenNV --headset-pa
 
 For a flight using the same profile, supply `--profile OpenNV --headset-parts $parts` to `measure.py` or `compare.py`. The check requires all six originals in the profile, rejects an overwrite conflict and verifies the actual loaded files. The build slot never includes the simulated headset host.
 
+## Flat playtest
+
+Use the separate local slot with the installed TTW content, the OpenNV profile and matching companion plugins. Start Steam, then run `Play TTW 4K.cmd` in the installed playtest directory. Keep its console open. This foreground launch has no game timer or recording. Edit `Flat.ini` with the game closed. The default Quality preset uses HDR, 16× filtering, 2048 shadow maps, water reflections and a 60 FPS cap. The HUD shows live frame times. Saves stay under `playtest/profile/saves`. The original organizer profile and retail files stay separate.
+
+From the project checkout, with the game closed, use `python -B worlds/vault/flat-dxvk/playtest.py --check` to check an existing installation. Use `--install` only for a fresh slot. The installer refuses an existing destination. The standard build is independent of the experimental lighting pair.
+
+The optional `build.cmd --rays` builds a separate x86 renderer and a 64-bit Vulkan helper for hardware ray queries on the same adapter. It reconstructs only visible geometry from the world depth buffer and applies ambient occlusion before the first-person and interface passes. Off-screen geometry, reflections and global illumination are outside this pass. Run `ray_check.py` with the lighting DLL, then check the private game with `measure.py flat --ray-queries 75`, the lighting mod and the same profile and route options. Keep `RayStrength=0` for the regular renderer. The optional `--install-lighting` argument takes the verified folder containing the DLL, worker and receipt. Stereo keeps its own renderer.
+
 ## Graphics changes
 
 - Match the upstream New Vegas compatibility profile by executable name in a portable game slot.
@@ -87,6 +95,9 @@ python -B worlds/vault/flat-dxvk/compare.py --reference 'D:\path\to\stock\x32\d3
 python -B worlds/vault/flat-dxvk/compare.py --stereo
 python -B worlds/vault/flat-dxvk/compare.py --windows
 python -B worlds/vault/flat-dxvk/compare.py --no-dxvk --ground --flights 1
+.\worlds\vault\game-wire\build.cmd turns
+python -B worlds/vault/flat-dxvk/measure.py flat --turns --flights 1 --rate 60 --trace --storage
+python -B worlds/vault/flat-dxvk/compare.py --no-dxvk --turns
 ```
 
 Each comparison starts four separate game processes in control, modified, modified, control order. It checks the load order, renderer, binary fingerprints, route and pass count. All controls retain the TTW files, xNVSE and the same private controller. The count above 50 ms and the total milliseconds beyond 50 ms include every pass.
@@ -110,7 +121,17 @@ The device test writes and verifies 160 MiB. The large test checks system memory
 
 The flight is scripted movement with collision disabled. Measurements are main-loop intervals. A save check uses three fresh game processes and temporary save/cosave pairs. It checks plugin order, shared binary and settings, world, cell, position, health, level, one quest stage and base-form inventory counts. A different persistent [JIP auxiliary variable](https://github.com/jazzisparis/JIP-LN-NVSE/blob/5a30ac4356ea0e93b9ff357b5031b1e420240a4d/internal/jip_core.h) value must survive each renderer change. The profile option reads the OpenNV mod list and settings without reading player saves. Physical headset behavior, all scripts, every inventory instance attribute and final pixels require separate evidence.
 
-Use `switch --walk` for a separate short control check after each checkpoint. The disposable character starts from the diagnostic exterior save. [JIP LN controls](https://github.com/jazzisparis/JIP-LN-NVSE/blob/5a30ac4356ea0e93b9ff357b5031b1e420240a4d/functions_jip/jip_fn_input.h#L60-L86) request forward and backward motion in the game, then release each control. The check requires grounded samples, matching actor movement flags, displacement in both directions and a stop after each release. It uses no desktop input, position commands or collision changes during the measurement. It does not test a physical controller or general collision coverage.
+Build the private `turns` wire before using `switch --walk` for a separate short control check after each checkpoint. The disposable character starts from the diagnostic exterior save. Flat uses [JIP LN controls](https://github.com/jazzisparis/JIP-LN-NVSE/blob/5a30ac4356ea0e93b9ff357b5031b1e420240a4d/functions_jip/jip_fn_input.h#L60-L86) with neutral test devices. Stereo uses the simulated headset's left stick. Each leg requests forward and backward motion, then releases each control. The check requires grounded samples, matching actor movement flags, displacement in both directions and a stop after each release. It uses no desktop input, position commands or collision changes during the measurement. It does not test a physical controller or general collision coverage.
+
+## Walking and turning
+
+Build the separate `turns` wire for this test only. Keep it out of the regular profile. It accepts one [fixed course](../game-wire/turns.inc) in an isolated flat worker with a private input adapter. The test loads its own exterior save, enables controls and checks first person, time and weather. During the course it requests relative mouse movement and the game's actual movement bindings. It never writes a camera angle or player position. Collision stays enabled. There is no input from or to the user's desktop.
+
+The 22 seconds include forward movement, a turn in each direction while moving, sidesteps, a stop, a stationary look back, backing up and a return to the initial heading. A run must show the expected heading changes, movement flags, travel in the requested direction, ground support and stops. Distances may differ because the game owns the movement. The test records both. It does not demonstrate manual play, headset tracking or all collision responses.
+
+`compare.py --no-dxvk --turns` starts four fresh processes with frame capture off. It checks that starting position, heading, course, controller and load order match. Each interval counts under the last requested action. `turning` covers segments with a changing heading target. `steady` includes the remaining movement, stops and two clock boundaries. The output also includes the complete route. For stock DXVK on the left, replace `--no-dxvk` with `--reference` and the DLL path.
+
+To test a different exterior, add `--turn-cell X Y` to an on-foot measurement or comparison. The game chooses the starting point in that cell. The test counts cell changes observed through the game heartbeat and reports a return to the starting cell separately. Terrain can obstruct a fixed course. The test rejects blocked movement.
 
 ## Private side-by-side video
 
@@ -119,6 +140,7 @@ Run this only for a requested visual check. The command needs Pillow, NumPy, the
 ```powershell
 python -B worlds/vault/flat-dxvk/video.py --reference 'D:\path\to\stock\x32\d3d9.dll' --output 'D:\code\OpenNV\local\dxvk\TTW-Flat-Comparison.mp4'
 python -B worlds/vault/flat-dxvk/video.py --no-dxvk --ground --output 'D:\code\OpenNV\local\dxvk\TTW-Windows-vs-OpenNV.mp4'
+python -B worlds/vault/flat-dxvk/video.py --no-dxvk --turns --output 'D:\code\OpenNV\local\dxvk\TTW-Windows-Turns-vs-OpenNV.mp4'
 ```
 
 The recorder reads the game's own 1280 × 720 backbuffers with a 60 FPS target on both sides. It captures no desktop pixels or audio. It checks the two renderer fingerprints, input hashes, weather, interval boundaries, picture times and encoded stream counts. Both panels follow the same elapsed clock. The first pass runs at normal speed. The replay shows the longest interval on either side at one quarter speed. The temporary takes are removed on exit. Keep the video private.

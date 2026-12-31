@@ -114,7 +114,7 @@ def fingerprint(text):
     return sha256(text.encode('utf-8')).hexdigest()
 
 
-def prepare(src):
+def prepare(src, rays=False):
     # The only writable source is this dedicated clone. Re-read the pinned originals,
     # never stack patches, and stop if any generated file has since been edited by hand.
     manifest = src.parent / 'overlay.json'
@@ -123,8 +123,13 @@ def prepare(src):
     files += ['version.h.in', 'src/d3d9/version.rc', 'src/util/config/config.cpp',
               'src/d3d9/d3d9_options.h', 'src/d3d9/d3d9_options.cpp', 'src/d3d9/d3d9_swapchain.h',
               'src/util/util_unmap.h', 'src/d3d9/d3d9_device.h']
+    if rays:
+        import lighting
+        files.extend(lighting.EXTRA)
     originals = {f: git(src, 'show', REVISION + ':' + f) for f in files}
     output = {f: overlay(f, value) for f, value in originals.items()}
+    if rays:
+        lighting.patch(output, replace_once)
     output.update(dxvk_spans.instrumentation())
     output['src/opennv_texture_chunks.hpp'] = (HERE / 'texture_chunks.hpp').read_text(encoding='utf-8')
     changes = set(git(src, 'diff', '--name-only', 'HEAD').splitlines())
@@ -205,7 +210,7 @@ def check_pool(src, obj):
     subprocess.run([test], env=env, check=True, timeout=30)
 
 
-def build(work, jobs):
+def build(work, jobs, rays=False):
     if os.environ.get('VSCMD_ARG_TGT_ARCH') != 'x86':
         raise ValueError('Use build.cmd with the x86 Visual C++ tools')
     for binary in ('git', 'cl', 'dumpbin', 'meson', 'ninja'):
@@ -219,7 +224,7 @@ def build(work, jobs):
         subprocess.run(['git', 'clone', '--branch', TAG, '--depth', '1', '--recurse-submodules',
                         '--shallow-submodules', '--jobs', '4', UPSTREAM, src], check=True)
     check_source(src)
-    prepare(src)
+    prepare(src, rays)
     command = ['meson', 'setup']
     if (obj / 'build.ninja').exists():
         command.append('--reconfigure')
@@ -230,6 +235,12 @@ def build(work, jobs):
     check_pool(src, obj)
     out = work / 'current'
     out.mkdir(exist_ok=True)
+    if rays:
+        subprocess.run([HERE / 'rays/build.cmd', work], check=True)
+        helper = obj / 'OpenNVRay.exe'
+        staged = out / 'OpenNVRay.new'
+        shutil.copyfile(helper, staged)
+        staged.replace(out / 'OpenNVRay.exe')
     notices = {'DXVK': 'LICENSE', 'dxbc-spirv': 'subprojects/dxbc-spirv/LICENSE',
                'libdisplay-info': 'subprojects/libdisplay-info/LICENSE',
                'SPIRV': 'include/spirv/LICENSE',
@@ -243,6 +254,13 @@ def build(work, jobs):
     shutil.copyfile(binary, staged)
     staged.replace(out / 'd3d9.dll')
     bundle(out)
+    if rays:
+        folder = (out / 'mods/OpenNV Smooth Land' / graphics.FLAT).parent
+        shutil.copyfile(out / 'OpenNVRay.exe', folder / 'OpenNVRay.exe')
+        for root in (folder, out):
+            receipt = {key: graphics.digest(root / key) for key in graphics.RAY_FILES}
+            (root / 'ray.json').write_text(json.dumps(receipt, indent=2), encoding='utf-8')
+            graphics.lighting_files(root)
     print(f'OpenNV flat x86 built from DXVK {REVISION}\n{out / "d3d9.dll"}\nSHA256 {digest}')
 
 
@@ -250,7 +268,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--work', type=Path, default=ROOT / 'local/dxvk')
     parser.add_argument('--jobs', type=int, default=8)
+    parser.add_argument('--rays', action='store_true', help='build the opt-in ray query prototype in a separate lighting directory')
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('Use a positive build job count')
-    build(args.work.resolve(), args.jobs)
+    work = args.work.resolve()
+    build(work / 'lighting' if args.rays else work, args.jobs, args.rays)

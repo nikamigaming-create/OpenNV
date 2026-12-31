@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import call, patch
 
 import switch_walk as walk
+import round_trip
 
 
 def samples(xs=(0, 40, 80, 120, 120)):
@@ -9,6 +10,29 @@ def samples(xs=(0, 40, 80, 120, 120)):
 
 
 class Walk(unittest.TestCase):
+    def test_input_devices_are_private_to_flat_walk_legs(self):
+        env = dict(FC_PRIVATE_KEYS='unexpected', FC_TURN_TEST='1')
+        for leg in ('flat-out', 'stereo', 'flat-in'):
+            self.assertEqual(round_trip.private_controls(env, leg), {})
+            actual = round_trip.private_controls(dict(env, FC_SWITCH_WALK='1'), leg)
+            self.assertEqual(actual.get('FC_PRIVATE_KEYS'), None if leg == 'stereo' else 'activate')
+            self.assertEqual(actual.get('FC_TURN_TEST'), None if leg == 'stereo' else '1')
+
+    def test_stereo_uses_simulator_and_requires_acknowledgement(self):
+        with patch.object(walk.stream_wire, 'RENDERER', True), patch.object(walk.wire, 'script') as script, \
+                patch.object(walk.wire, 'headset', return_value=True) as stick:
+            for code in (0, 1):
+                walk.control('Hold', code)
+                walk.control('Release', code)
+            self.assertEqual(stick.call_args_list, [call('stick l 0 1'), call('stick l 0 0'),
+                                                    call('stick l 0 -1'), call('stick l 0 0')])
+            stick.return_value = 'error'
+            with self.assertRaises(RuntimeError):
+                walk.control('Hold', 0)
+            with self.assertRaises(ValueError):
+                walk.control('Hold', 3)
+            script.assert_not_called()
+
     def test_forward_then_backward(self):
         delta = walk.validate(0, samples(), 0x241, 0x40, None)
         self.assertEqual(delta, (120, 0))

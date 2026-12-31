@@ -7,6 +7,14 @@ import sys
 import tempfile
 
 
+def private_controls(env, leg):
+    """Only the two isolated flat movement legs need the simulated input devices."""
+    isolated = {k: v for k, v in env.items() if k not in ('FC_PRIVATE_KEYS', 'FC_TURN_TEST')}
+    if isolated.get('FC_SWITCH_WALK') == '1' and leg in ('flat-out', 'flat-in'):
+        isolated.update(FC_PRIVATE_KEYS='activate', FC_TURN_TEST='1')
+    return isolated
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mod', type=Path)
@@ -25,7 +33,7 @@ def main():
             print('Round trip', leg, flush=True)
             env.update(FC_ROUND_TRIP=folder, FC_ROUND_LEG=leg, FC_TRAVERSAL_XR='1' if leg == 'stereo' else '0')
             subprocess.run([sys.executable, '-B', '-u', Path(__file__).with_name('private_run.py'),
-                            'graphics_wire', '--target', 'ttw'], env=env, check=True)
+                            'graphics_wire', '--target', 'ttw'], env=private_controls(env, leg), check=True)
     print('Round trip passed. Temporary saves removed.')
 
 

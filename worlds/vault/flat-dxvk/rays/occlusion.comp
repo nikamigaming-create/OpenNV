@@ -1,0 +1,50 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_ray_query : require
+#include "view.glsl"
+
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0, binding=2) uniform accelerationStructureEXT scene;
+layout(set=0, binding=3, std430) writeonly buffer Visibility { vec2 result[]; };
+
+vec3 derivative(ivec2 p, vec3 center, ivec2 offset) {
+    vec3 left = center-positionAt(p-offset);
+    vec3 right = positionAt(p+offset)-center;
+    return abs(left.z) < abs(right.z) ? left : right;
+}
+
+float occlusion(ivec2 p, vec3 origin) {
+    if (origin.z <= 0.0 || origin.z > 3500.) return 0.0;
+    vec3 dx = derivative(p,origin,ivec2(2,0));
+    vec3 dy = derivative(p,origin,ivec2(0,2));
+    vec3 crossValue = cross(dx,dy);
+    if (length(crossValue) < 1e-10 || max(abs(dx.z),abs(dy.z)) > origin.z*.05) return 0.0;
+    vec3 n = normalize(crossValue);
+    if (dot(n, origin) > 0.) n = -n;
+    vec3 tangent = normalize(cross(abs(n.y) < .97 ? vec3(0,1,0) : vec3(1,0,0),n));
+    vec3 bitangent = cross(n,tangent);
+    float radius = min(50., origin.z*.32);
+    float bias = max(.002, origin.z * 2.8 / float(view.size.y));
+    float weight = 0.;
+    for (int i=0;i<8;i++) {
+        float phi = float(i)*2.39996323;
+        float r = sqrt((float(i)+.5)/8.);
+        vec3 dir = tangent*(r*cos(phi))+bitangent*(r*sin(phi))+n*sqrt(1.-r*r);
+        rayQueryEXT q;
+        rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT,0xff,origin+n*bias,bias,dir,radius);
+        while (rayQueryProceedEXT(q)) {}
+        if (rayQueryGetIntersectionTypeEXT(q,true) == gl_RayQueryCommittedIntersectionTriangleEXT) {
+            weight += 1.0-smoothstep(.1,1.,rayQueryGetIntersectionTEXT(q,true)/radius);
+        }
+    }
+    return weight/8.;
+}
+
+void main() {
+    ivec2 block = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 count = grid(view.size,view.downsample);
+    if (any(greaterThanEqual(block,count))) return;
+    ivec2 p = min(block*view.downsample+view.downsample/2, view.size-1);
+    vec3 origin = positionAt(p);
+    result[block.y*count.x+block.x] = vec2(origin.z,occlusion(p,origin));
+}

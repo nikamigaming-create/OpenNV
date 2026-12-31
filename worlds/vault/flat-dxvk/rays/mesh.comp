@@ -1,0 +1,36 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "view.glsl"
+
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0, binding=1, std430) writeonly buffer Surface { vec4 points[]; };
+
+void triangle(int offset, vec3 a, vec3 b, vec3 c) {
+    // Leave a degenerate triangle in holes and across depth cliffs. Bridging
+    // disjoint foreground/background samples would create false occluders.
+    float nearZ = min(a.z,min(b.z,c.z));
+    float farZ = max(a.z,max(b.z,c.z));
+    bool valid = nearZ > 0.0 && farZ < nearZ * 1.10;
+    points[offset+0] = valid ? vec4(a,1) : vec4(0);
+    points[offset+1] = valid ? vec4(b,1) : vec4(0);
+    points[offset+2] = valid ? vec4(c,1) : vec4(0);
+}
+
+void main() {
+    ivec2 block = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 count = grid(view.size-1, view.stride);
+    if (any(greaterThanEqual(block,count))) return;
+    ivec2 p = block*view.stride;
+    vec3 a = positionAt(p);
+    vec3 b = positionAt(p+ivec2(view.stride,0));
+    vec3 c = positionAt(p+ivec2(0,view.stride));
+    vec3 d = positionAt(p+view.stride);
+    int offset = 6 * (block.y*count.x+block.x);
+    if (abs(a.z-d.z) < abs(b.z-c.z)) {
+        triangle(offset, a,b,d);
+        triangle(offset+3, d,c,a);
+    } else {
+        triangle(offset, a,b,c);
+        triangle(offset+3, c,b,d);
+    }
+}

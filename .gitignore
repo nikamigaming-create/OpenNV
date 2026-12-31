@@ -86,3 +86,5 @@ __pycache__/
 /worlds/vault/smooth-land/index-audit/bin/
 /worlds/vault/smooth-land/index-audit/obj/
 /worlds/vault/game-wire/obj/
+/worlds/vault/game-wire/door-index/bin/
+/worlds/vault/game-wire/door-index/obj/
