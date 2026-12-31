@@ -27,6 +27,7 @@ PLUGINS, EXTRA_MODS = (('TTWVR LOD.esp',) if FAR else ()), ()
 DISPLAY = (1920, 1080)
 LOW = int(os.environ.get('FC_LOW', '0'))
 SPLIT = os.environ.get('FC_SPLIT', '')
+CLEAR = '(GetFormFromMod "FalloutNV.esm" "176574")'
 GRID = int(os.environ.get('FC_GRID', '5'))      # squares of land in full detail along each side, with the player in the middle
 WISHES = (*stream_wire.WISHES, ('iPresentInterval', 0), ('uGridsToLoad', GRID), ('uExterior Cell Buffer', (GRID + 1) ** 2))
 WIRE_MOD = stream_wire.WIRE_MOD
@@ -275,6 +276,7 @@ def run(profile):
         restored(profile, pid)
     stream_wire.checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13', 'DisablePlayerControls 1 1 1 1 1 1 1',
                         f'let rFly := CompileScript "{stream_wire.FLY}"', 'SetGameMainLoopCallback rFly 1 1 1', refs='ref rFly\n')
+    stream_wire.checked(f'ForceWeather {CLEAR} 1')                     # the game would draw one, and two films would not compare
     if SPLIT:
         stream_wire.checked(f'SetNumericINISetting "fSplitDistanceMult:TerrainManager" {SPLIT}', 'SetFunctionValue 1')
         say('split', wire.script('GetNumericINISetting "fSplitDistanceMult:TerrainManager"'))
@@ -303,6 +305,7 @@ def run(profile):
     if FILM:
         with flight_film.film(Path(FILM), f"{'vr' if RENDERER else 'flat'}-{'after' if SMOOTH else 'before'}", stream_wire, eyes=RENDERER):
             noted('-film', fast_straight)
+        say('still our weather', wire.script(f'GetIsCurrentWeather {CLEAR}'))
         if RENDERER:
             check_view()
         say('complete')
