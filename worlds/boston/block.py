@@ -119,6 +119,8 @@ class Block:
                 self._skip('no model: ' + kinds.get(r.base, 'other'))
             elif any(word in base.model for word in UNSEEN) or base.model not in self.files:
                 self._skip('marker or effect')
+            elif base.model.startswith('meshes\\lod\\'):      # what a whole building looks like from another district
+                self._skip('distant stand-in')
             else:
                 kept.append(r)
         self.refs = kept

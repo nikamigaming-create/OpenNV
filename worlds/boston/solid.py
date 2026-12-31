@@ -21,14 +21,34 @@ def turn(q):
 
 
 def hull(points):
-    """The convex skin of a few points."""
-    from trimesh import Trimesh
-    from trimesh.convex import convex_hull
-    try:
-        skin = convex_hull(np.asarray(points, float))
-    except Exception:                           # flat or a single line: nothing to stand on
+    """The convex skin of a few points. It begins as a flat two-sided triangle and grows round every point that is still outside."""
+    p = np.unique(np.asarray(points, float), axis=0)
+    if len(p) < 3:
         return None
-    return (np.asarray(skin.vertices), np.asarray(skin.faces)) if isinstance(skin, Trimesh) else None
+    a = np.argmax(np.linalg.norm(p - p[0], axis=1))
+    b = np.argmax(np.linalg.norm(p - p[a], axis=1))
+    area = np.linalg.norm(np.cross(p - p[a], p[b] - p[a]), axis=1)
+    c, size = np.argmax(area), np.linalg.norm(p[b] - p[a])
+    if area[c] <= 1e-9 * size * size:
+        return None                             # a line: nothing to stand on
+    middle = np.cross(p[b] - p[a], p[c] - p[a])
+    height = (p - p[a]) @ middle
+    order = np.argsort(-np.abs(height))         # the point that stands out most makes it a solid
+    faces, slack = [(a, b, c), (a, c, b)], 1e-7 * size
+    for one in order:
+        t = np.array(faces)
+        way = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+        out = np.einsum('ij,ij->i', way, p[one] - p[t[:, 0]]) > slack * np.maximum(np.linalg.norm(way, axis=1), 1e-12)
+        if not out.any():
+            continue
+        seen = {(x, y) for f in t[out].tolist() for x, y in zip(f, f[1:] + f[:1])}
+        faces = [tuple(f) for f in t[~out].tolist()] + [(x, y, one) for x, y in seen if (y, x) not in seen]
+    if len(faces) == 2:                         # flat: a sheet with two sides, round its middle
+        across = p[b] - p[a]
+        flat = p - p.mean(0)
+        ring = np.argsort(np.arctan2(flat @ np.cross(middle, across) / np.linalg.norm(middle), flat @ across))
+        faces = [f for x, y in zip(ring[1:], ring[2:]) for f in ((ring[0], x, y), (ring[0], y, x))]
+    return p, np.array(faces)
 
 
 def ball(centre, radius):
@@ -81,8 +101,7 @@ class Package:
         if kind == 'hknpCompressedMeshShape':
             yield from self.mesh(self.links[shape + 0x60], self.read('<f', shape + 0x14)[0])
         elif kind in ('hknpConvexPolytopeShape', 'hknpConvexShape'):
-            count, offset = self.read('<HH', shape + 0x30)
-            yield hull(np.frombuffer(self.raw, '<f4', count * 4, self.base + shape + 0x30 + offset).reshape(-1, 4)[:, :3])
+            yield self.polytope(shape)
         elif kind in ('hknpSphereShape', 'hknpCapsuleShape'):
             radius, = self.read('<f', shape + 0x14)
             ends = [self.read('<3f', shape + 0x40)] if kind == 'hknpSphereShape' else [self.read('<3f', shape + a) for a in (0x50, 0x60)]
@@ -105,6 +124,37 @@ class Package:
         else:
             self.unread[kind or 'nothing'] += 1
 
+    def near(self, at, kind, width=1):
+        """A list that is stored close by: its length, and how far from here it begins."""
+        count, offset = self.read('<HH', at)
+        return np.frombuffer(self.raw, kind, count * width, self.base + at + offset).reshape(-1, width)
+
+    def polytope(self, shape):
+        points = self.near(shape + 0x30, '<f4', 4)[:, :3]
+        if self.kinds[shape] == 'hknpConvexShape':
+            return hull(points)
+        rings, corners = self.near(shape + 0x44, 'u1', 4).astype(int), self.near(shape + 0x48, 'u1')[:, 0].astype(int)
+        faces = []
+        for low, high, many, _ in rings:
+            ring = corners[low + 256 * high:][:many]
+            faces += [(ring[0], a, b) for a, b in zip(ring[1:], ring[2:])]
+        return points, np.array(faces)
+
+    def boxes(self, section):
+        """The box of every primitive in a section, out of its search tree. Each step takes a little off the box of the step before."""
+        nodes, found = self.rows(section, 'u1', 4).astype(int), {}
+        ahead = [(0, np.array(self.read('<3f', section + 0x10)), np.array(self.read('<3f', section + 0x20)))]
+        while ahead:
+            i, low, high = ahead.pop()
+            sides, more = nodes[i, :3], nodes[i, 3]
+            part = (high - low) / 226
+            low, high = low + (sides >> 4) ** 2 * part, high - (sides & 15) ** 2 * part
+            if more & 1:
+                ahead += [(i + 1, low, high), (i + (more & 0xfe), low, high)]
+            else:
+                found[more >> 1] = low, high
+        return found
+
     def mesh(self, data, radius):
         low, high = np.array(self.read('<3f', data + 0x20)), np.array(self.read('<3f', data + 0x30))
         fours, extra = self.rows(data + 0x60, 'u1', 4).astype(int), self.rows(data + 0x70, '<u2')[:, 0].astype(int)
@@ -119,9 +169,9 @@ class Package:
             links, prims, own = self.read('<I', s + 0x4c)[0] >> 8, self.read('<I', s + 0x50)[0], self.read('<B', s + 0x58)[0]
             points = cut(packed[first:first + own], (11, 11, 10)) * place[3:] + place[:3]
             rows = fours[prims >> 8:(prims >> 8) + (prims & 255)]
-            rows = rows[~(rows == (0xde, 0xad, 0xde, 0xad)).all(1)]
-            round_ = (rows[:, 1] == rows[:, 2]) & (rows[:, 2] == rows[:, 3])
-            flat = rows[~round_]
+            empty = (rows == (0xde, 0xad, 0xde, 0xad)).all(1)
+            round_ = (rows[:, 1] == rows[:, 2]) & (rows[:, 2] == rows[:, 3]) & ~empty
+            flat = rows[~round_ & ~empty]
             if len(flat):
                 far = np.unique(flat[flat >= own])
                 numbers = np.full(256, -1)
@@ -130,12 +180,13 @@ class Package:
                 v = np.concatenate([points, wide[extra[links + far - own]]]) if len(far) else points
                 q = numbers[flat]
                 yield v, np.concatenate([q[:, :3], q[flat[:, 2] != flat[:, 3]][:, [0, 2, 3]]])
-            box = np.array(self.read('<3f', s + 0x10)), np.array(self.read('<3f', s + 0x20))
-            for a in rows[round_][:, 0]:
+            boxes = self.boxes(s) if round_.any() else {}
+            for number, a in zip(np.flatnonzero(round_), rows[round_][:, 0]):
+                low_, high_ = boxes[number]
                 head = links + a - own
                 many, kind, start = extra[head] >> 8, extra[head] & 255, extra[head + 1]
                 thick = struct.unpack('<f', struct.pack('<I', int(extra[head + 2]) << 16))[0] if kind & 0x40 else radius
-                p = cut(halves[start * 2:start * 2 + many], (11, 11, 10)) / (2047, 2047, 1023) * (box[1] - box[0]) + box[0]
+                p = cut(halves[start * 2:start * 2 + many], (11, 11, 10)) / (2047, 2047, 1023) * (high_ - low_) + low_
                 yield hull(np.concatenate([ball(e, thick) for e in p]) if kind in (0x50, 0x51) else p)
 
     def triangles(self, body, own_place=False):
