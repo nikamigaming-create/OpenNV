@@ -19,6 +19,9 @@ TITLE = 'Dispatch Report - Plate 77'
 TRIP = 'player.AuxVarGetRef "_FCDReport"'
 CLINIC = 'form 00103DF9 kind 57'
 NOTES_TAB = '3'                             # after Local Map, World Map and Quests, before Radio
+# The flat game draws the menu on the screen of the Pip-Boy on the player's arm. Measured in a picture of 1280 by 720, from the tabs and
+# the rows of notes. A wrong place cannot pass for a right one, because the game itself has to highlight the expected note.
+SCREEN_SCALE, SCREEN_LEFT, SCREEN_TOP = .63, 406, 73
 
 
 def _private(profile):
@@ -139,7 +142,7 @@ SetFunctionValue 1''', label='opening Data')
             _wait(self.ready, 'Data tab 3 did not show Notes')
 
     def turn_to_notes(self):
-        """Click through the tabs until the notes show. A click counts the tabs in another order than a look at their traits does."""
+        """Click through the tabs until the notes show."""
         for path in _children(self, TABS, 16):
             if self.menu() != '1023' or _private(self.profile) != (self.wire, self.pid):
                 raise RuntimeError('The Data page closed')
@@ -169,7 +172,14 @@ end''')
                 matches.append(path)
         return matches
 
+    def measured(self, row):
+        """The same row for a look at its own traits. The menu counts one way round for a child and for a click, and the other way round
+        for a trait. The game has to confirm the choice: only the expected note may light up."""
+        base, number = row.rsplit(':', 1)
+        return f'{base}:{-int(number) % sum(1 for _ in _children(self, NOTES, 48))}'
+
     def point_or_read(self, row, click):
+        place = self.measured(row)
         # JIP SetCursorPos moves only the game's UI cursor. Use the live layout.
         # The title is only a way to locate a row. All routes share this title.
         if click:
@@ -181,7 +191,7 @@ SetFunctionValue (ClickMenuButton "{row}")'''
         else:
             # The menu and glow branch have no position traits. GetUIFloat
             # returns -999 for an absent trait, including an unset row X.
-            action = f'''let fX := GetUIFloat "{row}/x"
+            action = f'''let fX := GetUIFloat "{place}/x"
 if fX == (0 - 999)
     let fX := 0
 endif
@@ -189,15 +199,17 @@ let fX += GetUIFloat "{MAIN}/x"
 let fX += GetUIFloat "{NOTES}/x"
 let fY := GetUIFloat "{MAIN}/y"
 let fY += GetUIFloat "{NOTES}/y"
-let fY += GetUIFloat "{row}/y"
-if GetUIFloat "{row}/width" <= 0 || GetUIFloat "{row}/height" <= 0
+let fY += GetUIFloat "{place}/y"
+if GetUIFloat "{place}/width" <= 0 || GetUIFloat "{place}/height" <= 0
     return
 endif
-let fX += (GetUIFloat "{row}/width") * 0.5
-let fY += (GetUIFloat "{row}/height") * 0.5
+let fX += (GetUIFloat "{place}/width") * 0.5
+let fY += (GetUIFloat "{place}/height") * 0.5
 if fX <= 0 || fY <= 0
     return
 endif
+let fX := fX * {SCREEN_SCALE} + {SCREEN_LEFT}
+let fY := fY * {SCREEN_SCALE} + {SCREEN_TOP}
 SetCursorPos fX fY
 SetFunctionValue 1'''
         if not self.checked(f'''if GetActiveMenuMode != 1023 || GetUIFloat "{TABS}/_CurrentTab" != 3
@@ -206,7 +218,7 @@ endif
 if GetUIFloat "{MAIN}/visible" != 1 || GetUIFloat "{NOTES}/visible" != 1
     return
 endif
-if GetUIFloat "{row}/visible" != 1 || GetNoteRead rReport
+if GetUIFloat "{place}/visible" != 1 || GetNoteRead rReport
     return
 endif
 let sTitle := GetUIString "{row}/ListItemText/string"
@@ -239,7 +251,7 @@ if eval rSelected != rReport || !(GetNoteRead rReport)
     return
 endif
 let sTitle := GetUIString "{TEXT}/string"
-if eval (sv_Find "ACROSS AMERICA   /   PLATE 77" sTitle) == 0
+if eval (sv_Find "ACROSS AMERICA DISPATCH" sTitle) == 0 && (sv_Find "PLATE 77" sTitle) > 0
     SetFunctionValue 1
 endif
 sv_Destruct sTitle''', label='checking report text')

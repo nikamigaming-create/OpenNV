@@ -10,6 +10,9 @@ from unittest.mock import patch
 import report_reader as rr
 
 
+LINES = 3                                   # a list also has children that are not rows
+
+
 class Reader(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(TemporaryDirectory())).resolve() / 'private-wire-test'
@@ -29,7 +32,7 @@ class Reader(unittest.TestCase):
         self.tabs = ['4', '3', '2', '1', '0']
         self.rows = ['Other', rr.TITLE]
         self.selected = 'no form'
-        self.body = 'ACROSS AMERICA   /   PLATE 77\nSynthetic test dispatch'
+        self.body = 'ACROSS AMERICA DISPATCH\nPLATE 77\nSynthetic test dispatch'
         self.was_read = False
         self.read_on = 'click'
         self.hover = self.form
@@ -59,7 +62,7 @@ class Reader(unittest.TestCase):
         if code.startswith('string_var sRow'):
             self.assertIn('sRow == "' + rr.TITLE + '"', code)
             index = int(re.search(r'\*:(\d+)', code)[1])
-            return str(int(self.rows[index] == rr.TITLE))
+            return str(int(index < len(self.rows) and self.rows[index] == rr.TITLE))
         if code.startswith(('IsComponentLoaded ', 'GetUIFloat ')):
             path = code.split('"')[1]
             if path == rr.TABS + '/_CurrentTab':
@@ -71,7 +74,7 @@ class Reader(unittest.TestCase):
             index = int(re.search(r':(\d+)', path)[1])
             values = self.tabs if path.startswith(rr.TABS + '/*:') else self.rows
             if code.startswith('IsComponentLoaded'):
-                return str(int(index < len(values)))
+                return str(int(index < len(values) + (LINES if values is self.rows else 0)))
             return values[index]
 
         for guard in ('"103DF9"', '"104C1C"', 'GetStage rQuest != 200', 'rTrip != rReport',
@@ -83,9 +86,10 @@ class Reader(unittest.TestCase):
             return str(int(self.was_read))
         if 'sv_Find' in code:
             self.assertIn('rSelected != rReport || !(GetNoteRead rReport)', code)
+            self.assertIn('sv_Find "PLATE 77"', code)
             self.assertIn(f'GetUIString "{rr.TEXT}/string"', code)
             return str(int(self.selected == self.form and self.was_read and
-                           self.body.startswith('ACROSS AMERICA   /   PLATE 77')))
+                           self.body.startswith('ACROSS AMERICA DISPATCH') and 'PLATE 77' in self.body))
         tab = re.search(r'ClickMenuButton "' + re.escape(rr.TABS) + r'/\*:(\d+)"', code)
         if tab:
             self.turn(self.tabs[int(tab[1])])
@@ -98,7 +102,8 @@ class Reader(unittest.TestCase):
             self.assertIn('if GetActiveMenuMode != 1023', code)
             self.assertIn(f'sTitle != "{rr.TITLE}"', code)
             self.assertIn('GetNoteRead rReport', code)
-            self.assertIn(rr.NOTES + '/*:1/visible', code)
+            self.assertIn(rr.NOTES + f'/*:{len(self.rows) + LINES - 1}/visible', code)      # its traits, counted the other way round
+            self.assertIn(rr.NOTES + '/*:1/ListItemText/string', code)
             if 'SetCursorPos fX fY' in code:
                 self.inputs.append('point')
                 self.selected = self.hover

@@ -1,20 +1,30 @@
 ; Carries the player over every roof. *FCFly: 0 off, 1 straight south, 2 circle, 3 hold the start during settling.
+; *FCFlyLow keeps it that far above the ground instead, on a softened line like a car's.
 ; Called for every picture, so it times them too: *FCFlyCount, *FCFlySum, *FCFlyWorst, and how many took over 25 and over 50 ms.
 float fStep
 float fTurn
 float fX
 float fY
 float fNow
+float fZ
+float fLow
+float fGround
 int iHow
 begin function {}
     let iHow := player.AuxVarGetFlt "*FCFly"
     if iHow == 0 || MenuMode
         return
     endif
+    let fZ := 17000
+    let fLow := player.AuxVarGetFlt "*FCFlyLow"
     if iHow == 3
         let fX := player.AuxVarGetFlt "*FCFlyX"
         let fY := player.AuxVarGetFlt "*FCFlyY"
-        player.SetPosEx fX fY 17000
+        if fLow
+            let fZ := (GetTerrainHeight fX fY) + fLow
+            player.AuxVarSetFlt "*FCFlyZ" fZ
+        endif
+        player.SetPosEx fX fY fZ
         return
     endif
     let fNow := GetSecondsPassed
@@ -43,6 +53,12 @@ begin function {}
             let fY := 0 - 46000
         endif
         player.AuxVarSetFlt "*FCFlyY" fY
-        player.SetPosEx fX fY 17000
+        if fLow
+            let fGround := (GetTerrainHeight fX fY) + fLow
+            let fZ := player.AuxVarGetFlt "*FCFlyZ"
+            let fZ += (fGround - fZ) * 3 * fNow
+            player.AuxVarSetFlt "*FCFlyZ" fZ
+        endif
+        player.SetPosEx fX fY fZ
     endif
 end

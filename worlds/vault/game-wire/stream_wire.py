@@ -118,16 +118,16 @@ def check_motion(how, speed, travelled, simulated, ticks, loops, available):
         raise RuntimeError(f'Unverified move: {travelled=}, {simulated=}, {ticks=}, {loops=}, {target=}')
 
 
-def fly(how, speed, x, y):
-    """Capture intervals in memory between the two script orders. Status polling only reads a file."""
+def fly(how, speed, x, y, low=0):
+    """Capture intervals in memory between the two script orders. Status polling only reads a file. ``low`` follows the ground that far up."""
     begin_y = y if how == 1 else y + 2600
     checked('player.AuxVarSetFlt "*FCFly" 3', f'player.AuxVarSetFlt "*FCFlyX" {x}',
             f'player.AuxVarSetFlt "*FCFlyY" {begin_y}', 'player.AuxVarSetFlt "*FCFlyTurn" 0',
-            f'player.AuxVarSetFlt "*FCFlySpeed" {speed}', f'player.SetPosEx {x} {begin_y} {HIGH}',
-            'player.SetAngle Z 180', 'player.SetAngle X 18')
+            f'player.AuxVarSetFlt "*FCFlyLow" {low}', f'player.AuxVarSetFlt "*FCFlySpeed" {speed}', f'player.SetPosEx {x} {begin_y} {HIGH}',
+            'player.SetAngle Z 180', f'player.SetAngle X {3 if low else 18}')
     time.sleep(5)
     start = wire.state()
-    if start.get('any_menu') != '0' or math.dist(position(start), (x, begin_y, HIGH)) > 80:
+    if start.get('any_menu') != '0' or math.dist(position(start), (x, begin_y, float(start['z']) if low else HIGH)) > 80:
         raise RuntimeError(f'Flight did not settle at origin: {start}')
     reset = [f'player.AuxVarSetFlt "{name}" 0' for name in COUNTS]
     if wire.script('player.GetDead') != '0':
@@ -159,7 +159,7 @@ def fly(how, speed, x, y):
     last = wire.state()
     if not samples or not wire.alive() or any(s.get('any_menu') != '0' or s.get('loading') != '0' for s in samples):
         raise RuntimeError(f'Missing telemetry or menu interrupted traversal: {last}')
-    if any(abs(float(s['z']) - HIGH) > 100 for s in samples):
+    if not low and any(abs(float(s['z']) - HIGH) > 100 for s in samples):
         raise RuntimeError(f'Altitude changed during flight: {last}')
     simulated = float(wire.script('player.AuxVarGetFlt "*FCFlySum"'))
     ticks = int(float(wire.script('player.AuxVarGetFlt "*FCFlyCount"')))

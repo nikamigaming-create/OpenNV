@@ -26,7 +26,7 @@ PLUGINS, EXTRA_MODS, WISHES = trip_wire.PLUGINS, trip_wire.EXTRA_MODS, trip_wire
 NATIVE_SOUND = True                          # a spoken line only ends where the game's own sound plays it
 KEPT = Path(__file__).resolve().parents[1] / 'asterisk-build/mojave'
 VAULT, CAB, HOUSE, YARD = '000800 kind 57', '000A00 kind 57', '103DF9 kind 57', '000D00 kind 57'
-MOJAVE = '0DA726 kind 65'                    # out of doors the world is looked at, not the cell
+MOJAVE = 'out of doors'
 FORWARD, BACK, LEFT, RIGHT, USE = 0, 1, 2, 3, 5
 EYE = 118                                   # how high the eyes are over the feet
 BEGAN = time.monotonic()
@@ -76,7 +76,10 @@ def keep(profile, name):
 def load(name, cell):
     say('load', name, wire.order('console', f'load Mojave-{name}', 15))
     time.sleep(3)
-    require(wire.wait('world' if cell == MOJAVE else 'cell', cell, 60) and wire.wait('loading', '0', 30), True, 'loaded ' + name)
+    require(wire.wait('loading', '0', 90), True, 'loaded ' + name)
+    notices()
+    there = wire.script('player.IsInInterior') == '0' if cell == MOJAVE else wire.wait('cell', cell, 20)
+    require(there, True, 'place of ' + name)
     time.sleep(4)
 
 
@@ -259,6 +262,7 @@ def goodsprings(profile):
 
 
 def repair(profile):
+    notices(quiet=40, longest=150)                          # the last add-on speaks up some 35 seconds after the one before
     assist('set beside the truck, part after part')
     home_wire.repair('mojave')
     now('repaired')
