@@ -10,6 +10,9 @@ from unittest.mock import patch
 import report_reader as rr
 
 
+LINES = 3                                   # a list also has children that are not rows
+
+
 class Reader(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(TemporaryDirectory())).resolve() / 'private-wire-test'
@@ -29,7 +32,7 @@ class Reader(unittest.TestCase):
         self.tabs = ['4', '3', '2', '1', '0']
         self.rows = ['Other', rr.TITLE]
         self.selected = 'no form'
-        self.body = 'ACROSS AMERICA   /   PLATE 77\nSynthetic test dispatch'
+        self.body = 'ACROSS AMERICA DISPATCH\nPLATE 77\nSynthetic test dispatch'
         self.was_read = False
         self.read_on = 'click'
         self.hover = self.form
@@ -37,6 +40,7 @@ class Reader(unittest.TestCase):
         self.inputs = []
         self.eligible = True
         self.race = False
+        self.stuck = False
 
     def state(self):
         return self.status
@@ -57,8 +61,8 @@ class Reader(unittest.TestCase):
             return self.selected
         if code.startswith('string_var sRow'):
             self.assertIn('sRow == "' + rr.TITLE + '"', code)
-            index = int(re.search(r'MM_ListItem:(\d+)', code)[1])
-            return str(int(self.rows[index] == rr.TITLE))
+            index = int(re.search(r'\*:(\d+)', code)[1])
+            return str(int(index < len(self.rows) and self.rows[index] == rr.TITLE))
         if code.startswith(('IsComponentLoaded ', 'GetUIFloat ')):
             path = code.split('"')[1]
             if path == rr.TABS + '/_CurrentTab':
@@ -68,9 +72,9 @@ class Reader(unittest.TestCase):
             if path == rr.NOTES + '/visible':
                 return str(int(self.tab == '3'))
             index = int(re.search(r':(\d+)', path)[1])
-            values = self.tabs if path.startswith(rr.TABS + '/TabButton:') else self.rows
+            values = self.tabs if path.startswith(rr.TABS + '/*:') else self.rows
             if code.startswith('IsComponentLoaded'):
-                return str(int(index < len(values)))
+                return str(int(index < len(values) + (LINES if values is self.rows else 0)))
             return values[index]
 
         for guard in ('"103DF9"', '"104C1C"', 'GetStage rQuest != 200', 'rTrip != rReport',
@@ -82,30 +86,29 @@ class Reader(unittest.TestCase):
             return str(int(self.was_read))
         if 'sv_Find' in code:
             self.assertIn('rSelected != rReport || !(GetNoteRead rReport)', code)
+            self.assertIn('sv_Find "PLATE 77"', code)
             self.assertIn(f'GetUIString "{rr.TEXT}/string"', code)
             return str(int(self.selected == self.form and self.was_read and
-                           self.body.startswith('ACROSS AMERICA   /   PLATE 77')))
+                           self.body.startswith('ACROSS AMERICA DISPATCH') and 'PLATE 77' in self.body))
+        tab = re.search(r'ClickMenuButton "' + re.escape(rr.TABS) + r'/\*:(\d+)"', code)
+        if tab:
+            self.turn(self.tabs[int(tab[1])])
+            return '1'
         if 'TogglePipBoy 1023' in code:
             self.assertIn('if MenuMode || GetPlayerControlsDisabled', code)
             self.current = '1023'
             self.inputs.append('data')
-        elif rr.TABS + '/TabButton:' in code:
-            self.assertIn('GetActiveMenuMode != 1023', code)
-            self.assertIn(f'ClickMenuButton "{rr.TABS}/TabButton:1"', code)
-            self.tab = '3'
-            self.inputs.append('notes')
-            if self.read_on == 'notes':
-                self.selected = self.hover
         else:
             self.assertIn('if GetActiveMenuMode != 1023', code)
             self.assertIn(f'sTitle != "{rr.TITLE}"', code)
             self.assertIn('GetNoteRead rReport', code)
-            self.assertIn(rr.NOTES + '/MM_ListItem:1/visible', code)
+            self.assertIn(rr.NOTES + f'/*:{len(self.rows) + LINES - 1}/visible', code)      # its traits, counted the other way round
+            self.assertIn(rr.NOTES + '/*:1/ListItemText/string', code)
             if 'SetCursorPos fX fY' in code:
                 self.inputs.append('point')
                 self.selected = self.hover
             else:
-                self.assertIn(f'ClickMenuButton "{rr.NOTES}/MM_ListItem:1"', code)
+                self.assertIn(f'ClickMenuButton "{rr.NOTES}/*:1"', code)
                 self.assertLess(code.index('let rSelected := GetSelectedItemRef'), code.index('ClickMenuButton'))
                 self.assertLess(code.index('rSelected != rReport'), code.index('ClickMenuButton'))
                 if self.race or self.selected != self.form:
@@ -115,6 +118,17 @@ class Reader(unittest.TestCase):
             self.was_read = True
         return '1'
 
+    def turn(self, tab):
+        self.assertEqual(self.current, '1023')
+        if self.stuck:
+            return
+        self.tab = tab
+        if self.tab == rr.NOTES_TAB:
+            self.inputs.append('notes')
+            if self.read_on == 'notes':
+                self.selected = self.hover
+                self.was_read = True
+
     def test_exact_trip_uses_visible_menu_and_read_flag(self):
         self.assertEqual(rr.read_report(self.profile), self.form)
         self.assertEqual(self.inputs, ['data', 'notes', 'point', 'click'])
@@ -122,6 +136,13 @@ class Reader(unittest.TestCase):
         for command in self.commands:
             self.assertNotRegex(command, r'(?i)\b(AddItem|EquipItem|RemoveItem|SetNoteRead|SetStage|'
                                          r'AddNote|Activate|SetUI\w+|AuxVarSet\w+|CloseActiveMenu)\b')
+
+    def test_the_page_turns_from_either_side_and_a_dead_click_is_no_success(self):
+        self.tab = '4'
+        self.assertEqual(rr.read_report(self.profile), self.form)
+        self.was_read, self.current, self.tab, self.stuck = False, '0', '4', True
+        with self.assertRaisesRegex(RuntimeError, 'no Notes page'):
+            rr.read_report(self.profile)
 
     def test_probe_is_observational_and_does_not_dump_titles(self):
         self.current = '1023'
@@ -181,7 +202,7 @@ class Reader(unittest.TestCase):
     def test_no_guessing_when_tab_or_report_missing(self):
         self.current = '1023'
         self.tabs = ['4', '2', '1', '0']
-        with self.assertRaisesRegex(RuntimeError, 'fourth'):
+        with self.assertRaisesRegex(RuntimeError, 'no Notes page'):
             rr.read_report(self.profile)
         self.tab = '3'
         for titles in ([], ['Other'], [rr.TITLE, rr.TITLE], [rr.TITLE] + ['Other'] * 48):

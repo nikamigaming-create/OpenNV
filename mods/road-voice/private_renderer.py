@@ -26,7 +26,7 @@ CHECKS = {
     PLUGIN + '/ttwvr_dlss_host.exe': 'c9ee309282cf8a5da33999d11d493e24993e0cbeb6470e843ff52547224791e0',
 }
 RUNTIME = '7d62234b9d8752cdfd3006d42f8d6536bc758cfcd3d81f9b55674f6bec84c4c7'
-SIMULATOR = 'cfc48399d8b27d3f75d9e2a7a798140748efccbe9e28a10f79b6a1e6367ce2d5'
+SIMULATOR = '56b4416b7cba58c04dd948d5b85b2dbe9431962d471bcd799f47f94e807e7974'
 DISPLAY = (2944, 2208)
 WISHES = (('bMultiThreadAudio', 0), ('bFull Screen', 1), ('iPresentInterval', 0))
 

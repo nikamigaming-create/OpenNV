@@ -20,8 +20,6 @@ begin function {}
         if iFirst
             let rCall := CompileScript "FCVault/LicenseGate.txt"
             Call rCall
-            let rCall := CompileScript "FCVault/Hold.txt"
-            Call rCall
             player.SetAngle Z 0
             player.SetAngle X 15
             ClearMessageQueue

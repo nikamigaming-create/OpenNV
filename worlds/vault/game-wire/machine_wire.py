@@ -212,6 +212,24 @@ def checks():
         require(script(f'CompileScript "FCVault/{name}.txt"', 4).endswith('kind 17'), True, name)
 
 
+def through_opening():
+    """New plays the map and the first drive before the desk. No dialog of any plugin may open on the way."""
+    began, last = time.monotonic(), None
+    while time.monotonic() - began < 240:
+        now = state()
+        if now.get('message') == '1' and value('*FCLMode') != '1':
+            text = script('GetUIString "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_MessageText/string"', 4)
+            raise RuntimeError(f'A dialog opened over the opening: {text[:80]}')
+        here = now.get('cell'), value('*FCMapState'), value('*FCLMode')
+        if here != last:
+            print('Opening', round(time.monotonic() - began), *here, flush=True)
+            last = here
+        if value('*FCLMode') == '1' and value('*FCLSlide') == '1':
+            return
+        time.sleep(.5)
+    raise RuntimeError('The opening never reached the desk')
+
+
 def run(profile):
     diagnostic = os.environ.get('FC_MACHINE', 'desk') != 'new'
     if diagnostic:
@@ -222,12 +240,11 @@ def run(profile):
         checks()
         if diagnostic:
             require(do('player.AuxVarSetFlt "_FCLApplication" 1'), '1', 'diagnostic application')
+            require(state().get('message'), '0', 'no creation dialog')
         else:
+            through_opening()
             require(value('_FCLApplication'), '1', 'new application')
             require(script('player.GetEquippedObject 2 != 0'), '1', 'dressed')
-        require(state().get('message'), '0', 'no creation dialog')
-        if not diagnostic:
-            require(value('*FCLSlide'), '1', 'first page on the machine')
             diagnostic_frame('desk')
         require(card_count(), '0', 'no free card')
         take_action('000A6C')

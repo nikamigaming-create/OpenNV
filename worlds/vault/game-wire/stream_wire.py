@@ -29,6 +29,7 @@ SECONDS = 9
 METRES = .0142875
 FLY = 'FCStream/Fly.txt'
 SCRIPT = Path(__file__).with_name('fly.txt')
+INSTRUMENT = 'timing'                       # or 'hitches', which also notes what the long frames were doing
 COUNTS = '*FCFlyCount', '*FCFlySum', '*FCFlyWorst', '*FCFlyLate', '*FCFlyStuck'
 
 
@@ -58,7 +59,7 @@ def checked(*lines, refs=''):
 
 
 def timing(order, *lines):
-    return wire.order(order + ' timing', 'begin function {}\n' + '\n'.join(lines) + '\nSetFunctionValue 1\nend', 10)
+    return wire.order(f'{order} {INSTRUMENT}', 'begin function {}\n' + '\n'.join(lines) + '\nSetFunctionValue 1\nend', 10)
 
 
 def intervals(reply):
@@ -117,16 +118,16 @@ def check_motion(how, speed, travelled, simulated, ticks, loops, available):
         raise RuntimeError(f'Unverified move: {travelled=}, {simulated=}, {ticks=}, {loops=}, {target=}')
 
 
-def fly(how, speed, x, y):
-    """Capture intervals in memory between the two script orders. Status polling only reads a file."""
+def fly(how, speed, x, y, low=0):
+    """Capture intervals in memory between the two script orders. Status polling only reads a file. ``low`` follows the ground that far up."""
     begin_y = y if how == 1 else y + 2600
     checked('player.AuxVarSetFlt "*FCFly" 3', f'player.AuxVarSetFlt "*FCFlyX" {x}',
             f'player.AuxVarSetFlt "*FCFlyY" {begin_y}', 'player.AuxVarSetFlt "*FCFlyTurn" 0',
-            f'player.AuxVarSetFlt "*FCFlySpeed" {speed}', f'player.SetPosEx {x} {begin_y} {HIGH}',
-            'player.SetAngle Z 180', 'player.SetAngle X 18')
+            f'player.AuxVarSetFlt "*FCFlyLow" {low}', f'player.AuxVarSetFlt "*FCFlySpeed" {speed}', f'player.SetPosEx {x} {begin_y} {HIGH}',
+            'player.SetAngle Z 180', f'player.SetAngle X {3 if low else 18}')
     time.sleep(5)
     start = wire.state()
-    if start.get('any_menu') != '0' or math.dist(position(start), (x, begin_y, HIGH)) > 80:
+    if start.get('any_menu') != '0' or math.dist(position(start), (x, begin_y, float(start['z']) if low else HIGH)) > 80:
         raise RuntimeError(f'Flight did not settle at origin: {start}')
     reset = [f'player.AuxVarSetFlt "{name}" 0' for name in COUNTS]
     if wire.script('player.GetDead') != '0':
@@ -158,7 +159,7 @@ def fly(how, speed, x, y):
     last = wire.state()
     if not samples or not wire.alive() or any(s.get('any_menu') != '0' or s.get('loading') != '0' for s in samples):
         raise RuntimeError(f'Missing telemetry or menu interrupted traversal: {last}')
-    if any(abs(float(s['z']) - HIGH) > 100 for s in samples):
+    if not low and any(abs(float(s['z']) - HIGH) > 100 for s in samples):
         raise RuntimeError(f'Altitude changed during flight: {last}')
     simulated = float(wire.script('player.AuxVarGetFlt "*FCFlySum"'))
     ticks = int(float(wire.script('player.AuxVarGetFlt "*FCFlyCount"')))
@@ -188,15 +189,20 @@ def visits(selection):
     raise ValueError(f'Unknown traversal selection: {selection}')
 
 
+def settle(profile):
+    """Wait until the simulated headset and its renderer are ready."""
+    if profile.name != 'ttw':
+        raise RuntimeError('Expected a private TTW simulation')
+    rt_trial.settled_title(wire.WIRE.parent)
+    if rt_trial.TRACING:
+        rt_trial.wait_for_renderer(wire.WIRE.parent, wire.WIRE.parent / 'renderer' / rt_trial.renderer.INI)
+    say('simulator', rt_trial.snapshot(wire.WIRE.parent))
+
+
 def run(profile):
     blocks = visits(os.environ.get('FC_TRAVERSAL', 'all'))
     if RENDERER:
-        if profile.name != 'ttw':
-            raise RuntimeError('Expected a private TTW simulation')
-        rt_trial.settled_title(wire.WIRE.parent)
-        if rt_trial.TRACING:
-            rt_trial.wait_for_renderer(wire.WIRE.parent, wire.WIRE.parent / 'renderer' / rt_trial.renderer.INI)
-        say('simulator', rt_trial.snapshot(wire.WIRE.parent))
+        settle(profile)
     room.enter('Goodsprings')
     checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13',
             'DisablePlayerControls 1 1 1 1 1 1 1', f'let rFly := CompileScript "{FLY}"',

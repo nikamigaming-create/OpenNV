@@ -1,0 +1,308 @@
+// Smooth Land: New Vegas waits less while new land comes in. Works in flat and beside TTWVR, which keeps its own memory and drawing.
+//
+// Four waits of the game's main thread, all found by looking at what it did in its long frames (game-wire/hitches.hpp):
+//   the crossing   Into a cell whose files still load, the game waits for them in naps of 50 ms, even if they are done after one.
+//   the textures   Drawing takes the renderer's lock for every texture, and so waits while the loader makes another one. A texture gets
+//                  its graphics data as the last step of its making, so one that has it needs no lock.
+//   the clock      The game times each picture with a clock that moves about every 15.6 ms. If that has not moved, or by less than ten, the
+//                  game sleeps for the rest of ten. It now reads an exact clock and does not sleep.
+//   far blocks     Every block of far buildings and rocks that has loaded is copied to graphics memory in one picture, however many
+//                  there are. Now a picture takes one, or as many as fit in two ms, and the next picture goes on.
+// And one blink:
+//   land swaps     When far land changes to finer or coarser pieces, the game takes the old ones away in the picture in which it hangs in
+//                  the new ones. Those do not show until the next picture, so mountains vanish for one. The old ones now stay for two more.
+// Each hook looks at the game's own code first. If that is not what it knows, another mod was there before and the hook stays out.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <mmsystem.h>
+#include <cstddef>
+#include <cstdio>
+#include <cstring>
+#include "../map-world/stage/nvse_api.hpp"
+
+namespace {
+constexpr u32 Runtime = 0x040020D0;                       // 1.4.0.525
+constexpr const char* Settings = "Data\\NVSE\\Plugins\\OpenNVSmoothLand.ini";
+
+namespace crossing {
+constexpr DWORD Nap = 0xC3E105, Crossing = 0x943964, WaitForFiles = 0xC3DFA0;
+constexpr BYTE Known[] = {0x6A, 0x32, 0xFF, 0x15, 0x04, 0xF1, 0xFD, 0x00};      // Sleep(50)
+constexpr BYTE KnownCall[] = {0xE8, 0x37, 0xA6, 0x2F, 0x00};                    // WaitForFiles
+bool walking = false;                                     // only the main thread waits here
+
+// Loading screens keep the long naps: they draw their progress after each one.
+void __cdecl nap() { Sleep(walking ? 1 : 50); }
+
+void __fastcall wait(void* loader, void*, int priority) {
+    walking = true;
+    reinterpret_cast<void(__thiscall*)(void*, int)>(WaitForFiles)(loader, priority);
+    walking = false;
+}
+}
+
+namespace textures {
+constexpr DWORD Prepare = 0xE90B38, Precache = 0xE90C83;
+constexpr BYTE Known[] = {0xA1, 0x48, 0x47, 0x1F, 0x01};                        // mov eax, the renderer
+const DWORD prepareLocked = 0xE90B3D, prepareReady = 0xE90B80, precacheLocked = 0xE90C88, precacheReady = 0xE90CC4;
+
+// The texture is in ebp, in the other place in ebx. Its graphics data goes on in esi, as it does behind the lock.
+__declspec(naked) void prepare() {
+    __asm {
+        mov eax, [ebp + 0x24]
+        test eax, eax
+        jz making
+        push esi
+        push edi
+        mov esi, eax
+        jmp prepareReady
+    making:
+        mov eax, ds:[0x11F4748]
+        jmp prepareLocked
+    }
+}
+
+__declspec(naked) void precache() {
+    __asm {
+        mov eax, [ebx + 0x24]
+        test eax, eax
+        jz making
+        push esi
+        push edi
+        mov esi, eax
+        jmp precacheReady
+    making:
+        mov eax, ds:[0x11F4748]
+        jmp precacheLocked
+    }
+}
+}
+
+// The far land. Its manager only looks when the player has moved or something has loaded, so what is left over has to ask for the next look.
+namespace farLand {
+constexpr DWORD ActiveManager = 0x11D8670, LookAgain = 0x28;
+constexpr DWORD MenusShown = 0x11F308F, LoadingScreen = 1007;
+unsigned picture = 0;
+bool waiting = false;
+
+bool loading() { return reinterpret_cast<const char*>(MenusShown)[LoadingScreen] != 0; }      // nobody sees a pause or a blink there
+
+// Called whenever the game reads its clock, which is twice in every picture.
+void clockRead() {
+    static bool second = false;
+    second = !second;
+    if (second) return;
+    ++picture;
+    char* manager = *reinterpret_cast<char**>(ActiveManager);
+    if (waiting && manager) manager[LookAgain] = 1;
+    waiting = false;
+}
+}
+
+namespace blocks {
+constexpr DWORD Attach = 0x6FE0DD, AttachOne = 0x6F5CA0;                        // in BGSTerrainNode's look at its blocks
+constexpr BYTE Known[] = {0x8B, 0x55, 0xD4, 0x8B, 0x4A, 0x14, 0xE8, 0xB8, 0x7B, 0xFF, 0xFF};
+const DWORD attached = 0x6FE0E8, later = 0x6FE1FE;
+constexpr double Enough = 2;                              // ms in one picture
+double spent = 0;
+unsigned lastPicture = 0;
+
+double milliseconds() {
+    LARGE_INTEGER at, rate;
+    QueryPerformanceCounter(&at), QueryPerformanceFrequency(&rate);
+    return at.QuadPart * 1000. / rate.QuadPart;
+}
+
+bool __fastcall attach(void* block) {
+    if (lastPicture != farLand::picture) lastPicture = farLand::picture, spent = 0;
+    if (spent >= Enough && !farLand::loading()) return farLand::waiting = true, false;
+    const double before = milliseconds();
+    reinterpret_cast<void(__thiscall*)(void*)>(AttachOne)(block);
+    spent += milliseconds() - before;
+    return true;
+}
+
+__declspec(naked) void take() {
+    __asm {
+        mov edx, [ebp - 0x2C]
+        mov ecx, [edx + 0x14]
+        call attach
+        test al, al
+        jz notNow
+        jmp attached
+    notNow:
+        jmp later
+    }
+}
+}
+
+namespace swaps {
+constexpr DWORD ToFiner = 0x6FDC22, FinerReady = 0x6FE920;                      // may the coarse piece go?
+constexpr DWORD HideCoarse = 0x6FDC85, TakeAway = 0x6FD7B0;
+constexpr DWORD AfterReflections = 0x6FB6A2;                                    // the largest pieces are looked at again there, in every picture
+constexpr DWORD ToCoarser = 0x6FDE67;                                           // may the fine pieces go?
+constexpr BYTE KnownFiner[] = {0xE8, 0xF9, 0x0C, 0x00, 0x00}, KnownCoarser[] = {0xE8, 0x14, 0xBF, 0x05, 0x00},
+               KnownHide[] = {0xE8, 0x26, 0xFB, 0xFF, 0xFF}, KnownAfter[] = {0xE8, 0x79, 0x32, 0x00, 0x00};
+constexpr size_t Node = 0, Land = 4, Hung = 0x29;                               // of a piece of land
+constexpr size_t Piece = 0x10, FinerStillThere = 0xD;                           // of the node that holds one
+constexpr size_t Flags = 0x30;                                                  // of the land's model, the first says hidden
+constexpr unsigned Pictures = 2;
+
+struct Swap { const void* what; unsigned since; };
+Swap underWay[32];
+enum class Look { Begun, Waiting, Over, Unwatched };
+
+Swap* watched(const void* what) {
+    for (auto& swap : underWay) if (swap.what == what) return &swap;
+    return nullptr;
+}
+
+// Has the new land been hanging for two pictures? It is asked again in every picture until then.
+Look look(const void* what) {
+    if (farLand::loading()) return Look::Unwatched;
+    for (auto& swap : underWay) if (farLand::picture - swap.since > 600) swap.what = nullptr;      // given up long ago
+    if (Swap* swap = watched(what)) {
+        if (farLand::picture - swap->since < Pictures) return farLand::waiting = true, Look::Waiting;
+        swap->what = nullptr;
+        return Look::Over;
+    }
+    Swap* free = watched(nullptr);
+    if (!free) return Look::Unwatched;
+    *free = {what, farLand::picture};
+    farLand::waiting = true;
+    return Look::Begun;
+}
+
+void takeAway(char* node, DWORD what) { reinterpret_cast<void(__thiscall*)(void*, DWORD)>(TakeAway)(node, what); }
+
+// Yes lets the game start to fade the fine land in and take the coarse piece away. The fade starts at once, and the piece goes two pictures later.
+bool __fastcall finer(char* node, void*, bool deep) {
+    if (!reinterpret_cast<bool(__thiscall*)(void*, bool)>(FinerReady)(node, deep)) return false;
+    const char* coarse = *reinterpret_cast<char**>(node + Piece);
+    const char* land = *reinterpret_cast<char* const*>(coarse + Land);
+    if (!coarse[Hung] || !land || land[Flags] & 1) return true;                 // nobody sees it
+    const Look now = look(node);
+    if (now == Look::Over) takeAway(node, 1);
+    return now == Look::Begun || now == Look::Unwatched;
+}
+
+bool __fastcall largestMayGo(char* node, void*, bool deep) { return !watched(node) && reinterpret_cast<bool(__thiscall*)(void*, bool)>(FinerReady)(node, deep); }
+
+void __fastcall hideCoarse(char* node, void*, DWORD what) { if (!watched(node)) takeAway(node, what); }
+
+bool __fastcall coarser(const char* piece) {
+    if (!piece[Hung]) return false;
+    const char* node = *reinterpret_cast<char* const*>(piece + Node);
+    if (!node[FinerStillThere]) return true;
+    const Look now = look(piece);
+    return now == Look::Over || now == Look::Unwatched;
+}
+}
+
+namespace timing {
+constexpr DWORD Read = 0x771527;                          // GameTimerRecord::Update asks for the time
+constexpr BYTE KnownRead[] = {0xE8, 0xB4, 0x6A, 0xCE, 0xFF};
+constexpr DWORD Nap = 0xAA4FC7;                           // BSTimer::Update: a picture under ten ms sleeps, and counts as ten
+constexpr BYTE KnownNap[] = {0x83, 0x7D, 0xF4, 0x0A, 0x73, 0x1C, 0xB9, 0x0A, 0x00, 0x00, 0x00, 0x2B, 0x4D, 0xF4, 0x89, 0x4D, 0xF0,
+                             0x8B, 0x55, 0xF0, 0x52, 0xFF, 0x15, 0x04, 0xF1, 0xFD, 0x00, 0xC7, 0x45, 0xF4, 0x0A, 0x00, 0x00, 0x00};
+constexpr BYTE OverNap[] = {0xEB, 0x20};                  // to 0xAA4FE9. No time at all already counts as one ms before this
+static_assert(Nap + sizeof OverNap + OverNap[1] == 0xAA4FE9);
+LARGE_INTEGER rate, start;
+DWORD startTicks = 0;
+
+// Milliseconds on the game's own scale, so what it compares with other times still fits.
+DWORD __cdecl now() {
+    farLand::clockRead();
+    LARGE_INTEGER at;
+    QueryPerformanceCounter(&at);
+    return startTicks + static_cast<DWORD>((at.QuadPart - start.QuadPart) * 1000 / rate.QuadPart);
+}
+}
+
+bool same(DWORD address, const BYTE* known, size_t size) { return !std::memcmp(reinterpret_cast<void*>(address), known, size); }
+
+void put(DWORD address, const BYTE* code, size_t size) {
+    DWORD before;
+    VirtualProtect(reinterpret_cast<void*>(address), size, PAGE_EXECUTE_READWRITE, &before);
+    std::memcpy(reinterpret_cast<void*>(address), code, size);
+    VirtualProtect(reinterpret_cast<void*>(address), size, before, &before);
+    FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void*>(address), size);
+}
+
+// A call or a jump to ours, and nothing in the bytes left over.
+void lead(DWORD address, BYTE how, const void* ours, size_t size) {
+    BYTE code[16];
+    std::memset(code, 0x90, sizeof code);
+    code[0] = how;
+    const DWORD far_ = reinterpret_cast<DWORD>(ours) - address - 5;
+    std::memcpy(code + 1, &far_, 4);
+    put(address, code, size);
+}
+
+bool wanted(const char* key) { return GetPrivateProfileIntA("Smooth Land", key, 1, Settings) != 0; }
+
+const char* crossings() {
+    if (!wanted("bShortNaps")) return "off in the settings";
+    if (!same(crossing::Nap, crossing::Known, sizeof crossing::Known) || !same(crossing::Crossing, crossing::KnownCall, 5)) return "left to another mod";
+    timeBeginPeriod(1);                                   // or a nap of one takes up to sixteen
+    lead(crossing::Nap, 0xE8, crossing::nap, sizeof crossing::Known);
+    lead(crossing::Crossing, 0xE8, crossing::wait, 5);
+    return "on";
+}
+
+const char* readyTextures() {
+    if (!wanted("bReadyTextures")) return "off in the settings";
+    if (!same(textures::Prepare, textures::Known, 5) || !same(textures::Precache, textures::Known, 5)) return "left to another mod";
+    lead(textures::Prepare, 0xE9, textures::prepare, 5);
+    lead(textures::Precache, 0xE9, textures::precache, 5);
+    return "on";
+}
+
+const char* exactClock() {
+    if (!wanted("bExactClock")) return "off in the settings";
+    if (!same(timing::Read, timing::KnownRead, 5) || !same(timing::Nap, timing::KnownNap, sizeof timing::KnownNap)) return "left to another mod";
+    QueryPerformanceFrequency(&timing::rate);
+    QueryPerformanceCounter(&timing::start);
+    timing::startTicks = GetTickCount();
+    lead(timing::Read, 0xE8, timing::now, 5);
+    put(timing::Nap, timing::OverNap, sizeof timing::OverNap);
+    return "on";
+}
+
+const char* farBlocks(bool pictures) {
+    if (!wanted("bFarBlocksInTurn")) return "off in the settings";
+    if (!pictures) return "off, it needs the exact clock";
+    if (!same(blocks::Attach, blocks::Known, sizeof blocks::Known)) return "left to another mod";
+    lead(blocks::Attach, 0xE9, blocks::take, sizeof blocks::Known);
+    return "on";
+}
+
+const char* landSwaps(bool pictures) {
+    if (!wanted("bNoBlinkingLand")) return "off in the settings";
+    if (!pictures) return "off, it needs the exact clock";
+    if (!same(swaps::ToFiner, swaps::KnownFiner, 5) || !same(swaps::ToCoarser, swaps::KnownCoarser, 5) ||
+        !same(swaps::HideCoarse, swaps::KnownHide, 5) || !same(swaps::AfterReflections, swaps::KnownAfter, 5)) return "left to another mod";
+    lead(swaps::ToFiner, 0xE8, swaps::finer, 5);
+    lead(swaps::AfterReflections, 0xE8, swaps::largestMayGo, 5);
+    lead(swaps::HideCoarse, 0xE8, swaps::hideCoarse, 5);
+    lead(swaps::ToCoarser, 0xE8, swaps::coarser, 5);
+    return "on";
+}
+}
+
+extern "C" bool __cdecl NVSEPlugin_Query(const NVSE* nvse, PluginInfo* info) {
+    info->infoVersion = 1, info->name = "OpenNV Smooth Land", info->version = 1;
+    return !nvse->isEditor && nvse->runtime == Runtime && nvse->version >= 6;
+}
+
+extern "C" bool __cdecl NVSEPlugin_Load(const NVSE*) {
+    const char* naps = crossings();
+    const char* ready = readyTextures();
+    const char* exact = exactClock();
+    const bool pictures = !std::strcmp(exact, "on");
+    const char* far_ = farBlocks(pictures);
+    const char* land = landSwaps(pictures);
+    FILE* log = nullptr;
+    if (!fopen_s(&log, "OpenNVSmoothLand.log", "w") && log) std::fprintf(log, "short naps: %s\nready textures: %s\nexact clock: %s\nfar blocks in turn: %s\nno blinking land: %s\n", naps, ready, exact, far_, land), std::fclose(log);
+    return true;
+}

@@ -14,6 +14,13 @@ namespace {
 HMODULE library(){
     static HMODULE system=[](){
         wchar_t root[MAX_PATH]{};
+        // A comparison run may put another Direct3D 9 beside the disposable game. Its own folder is searched for nothing else.
+        const DWORD chosen=GetEnvironmentVariableW(L"FC_DIRECT3D",root,MAX_PATH);
+        std::wstring desktop;
+        if(chosen){
+            if(chosen>=MAX_PATH||!projection::privateDesktop(desktop))return HMODULE(nullptr);
+            return LoadLibraryExW(root,nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
+        }
         const UINT n=GetSystemDirectoryW(root,MAX_PATH);
         if(!n||n>MAX_PATH-15)return HMODULE(nullptr);
         wcscat_s(root,L"\\d3d9.dll");
@@ -111,6 +118,9 @@ struct Device final: Interface<IDirect3DDevice9> {
         lastFrame=0;
     }
     void pace(){
+        // A speed comparison lets the game draw as fast as it can.
+        static const bool free=GetEnvironmentVariableW(L"FC_UNPACED",nullptr,0)>0;
+        if(free)return;
         const auto t=projection::timestamp();
         // Ordinary frames target 60 Hz. Keep loading-screen work responsive.
         const std::uint64_t cadence=draws>18?166666ull:41666ull;

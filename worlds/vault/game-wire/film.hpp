@@ -2,11 +2,12 @@
 // Filthy Casuals (art/wire). Needs a "Surface" that lets go of itself, and "seconds()".
 #pragma once
 class Film {
-    static constexpr int Slots = 8, Turns = 3;
+    static constexpr int Slots = 8, Turns = 3;              // a picture is read two pictures later
     struct Head { unsigned width, height, slots, unused; long long written; };
     HANDLE mapping = nullptr;
     Head* head = nullptr;
-    IDirect3DSurface9 *drawn[Turns] = {}, *read = nullptr;
+    IDirect3DSurface9 *drawn[Turns] = {}, *read[Turns] = {};
+    bool asked[Turns] = {};
     long long stamps[Turns] = {}, frames = 0;
     double due = 0;
 
@@ -15,6 +16,17 @@ class Film {
         return renderer ? *reinterpret_cast<IDirect3DDevice9**>(renderer + 0x288) : nullptr;
     }
     char* slot(long long number) { return reinterpret_cast<char*>(head + 1) + size_t(number % Slots) * (8 + size_t(head->width) * head->height * 4); }
+
+    void hand(int turn) {
+        D3DLOCKED_RECT rows;
+        if (!asked[turn] || FAILED(read[turn]->LockRect(&rows, nullptr, D3DLOCK_READONLY))) return;
+        char* to = slot(head->written);
+        std::memcpy(to, &stamps[turn], 8);
+        for (unsigned y = 0; y < head->height; ++y) std::memcpy(to + 8 + size_t(y) * head->width * 4, static_cast<char*>(rows.pBits) + y * rows.Pitch, head->width * 4);
+        read[turn]->UnlockRect();
+        MemoryBarrier();
+        ++head->written;
+    }
 
 public:
 #ifdef OPENNV_PRIVATE_KEYS
@@ -32,7 +44,7 @@ public:
         D3DSURFACE_DESC size;
         if (!dev || FAILED(dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back.it)) || FAILED(back.it->GetDesc(&size))) return "no picture";
         for (auto& it : drawn) if (FAILED(dev->CreateRenderTarget(size.Width, size.Height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE, &it, nullptr))) return stop(), "no room on the card";
-        if (FAILED(dev->CreateOffscreenPlainSurface(size.Width, size.Height, D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &read, nullptr))) return stop(), "no room to read";
+        for (auto& it : read) if (FAILED(dev->CreateOffscreenPlainSurface(size.Width, size.Height, D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &it, nullptr))) return stop(), "no room to read";
         const DWORD whole = sizeof(Head) + Slots * (8 + size.Width * size.Height * 4);
         mapping = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, whole, name.c_str());
         head = mapping ? static_cast<Head*>(MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, 0)) : nullptr;
@@ -44,11 +56,12 @@ public:
     }
     void stop() {
         for (auto& it : drawn) if (it) it->Release(), it = nullptr;
-        if (read) read->Release(), read = nullptr;
+        for (auto& it : read) if (it) it->Release(), it = nullptr;
         if (head) UnmapViewOfFile(head), head = nullptr, timeEndPeriod(1);
         if (mapping) CloseHandle(mapping), mapping = nullptr;
     }
-    // Copies the picture just drawn, and hands over the one before it, which the card has finished by now.
+    // Asks the card to copy the picture just drawn, and hands over the oldest copy, which it has finished by now. To ask for a picture and
+    // read it at once would make the game wait until the card has drawn everything.
     void frame() {
         if (!head) return;
         auto dev = device();
@@ -57,24 +70,14 @@ public:
         LARGE_INTEGER now;
         QueryPerformanceCounter(&now);
         const int turn = int(frames % Turns);
+        if (frames >= Turns) hand(turn);
         dev->StretchRect(back.it, nullptr, drawn[turn], nullptr, D3DTEXF_NONE);
+        asked[turn] = SUCCEEDED(dev->GetRenderTargetData(drawn[turn], read[turn]));
         stamps[turn] = now.QuadPart;
-        if (frames > 0) {
-            const int last = int((frames - 1) % Turns);
-            D3DLOCKED_RECT rows;
-            if (SUCCEEDED(dev->GetRenderTargetData(drawn[last], read)) && SUCCEEDED(read->LockRect(&rows, nullptr, D3DLOCK_READONLY))) {
-                char* to = slot(head->written);
-                std::memcpy(to, &stamps[last], 8);
-                for (unsigned y = 0; y < head->height; ++y) std::memcpy(to + 8 + size_t(y) * head->width * 4, static_cast<char*>(rows.pBits) + y * rows.Pitch, head->width * 4);
-                read->UnlockRect();
-                MemoryBarrier();
-                ++head->written;
-            }
-        }
         ++frames;
         constexpr double Every = 1. / 60;
-        if (due < seconds() - Every) due = seconds();
         due += Every;
+        if (due < seconds()) due = seconds();             // late: go on at once, or one long frame makes two
         while (due - seconds() > .002) Sleep(1);
         while (seconds() < due) YieldProcessor();
     }
