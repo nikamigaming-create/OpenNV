@@ -138,26 +138,30 @@ class Shoulder:
                         if self.grounded(BILL[(r.number+int(low)+approach+d//1000)%4],x,y,yaw,470,152,82,413,115):break
 
     def feeder(self):
-        # Hang from pole to pole at the native socket, using equally tall
-        # posts. Break the circuit at a grade, junction, or missing pole.
-        r,t=self.r,self.t
+        """The strings of lights that people hung up again: whole near a tunnel, a piece here and there further out."""
+        r,t,rng=self.r,self.t,self.rng
         for low in (False,True):
+            x=(r.lane if low else 0)+r.side*(840 if low else -815)
             for sign in (1,-1):
-                previous=None
-                x=(r.lane if low else 0)+r.side*(840 if low else -815)
-                for k in range(75):
-                    y=sign*(r.mouths-2350-1008*k)
-                    if abs(y)<5400 or not self.safe(x,y,142,410):
-                        previous=None
-                        continue
-                    ground=t.ground(x,y)
-                    z=round(ground/8)*8-4
-                    if previous is not None and abs(z-previous)<6:
-                        z=previous
-                        self.s.stat(0x1cbee,x,y,z+406,-90*sign,scale=1008/1024)
-                    self.s.stat(0x14da1,x,y,z,-90*sign)
-                    self.extra.append((x,y,25,25))
-                    previous=z
+                for run in self.level_runs(x,sign):
+                    if run[0][0]>12 and rng.random()<.62:continue
+                    for n,(_,y,z) in enumerate(run):
+                        self.s.stat(0x14da1,x,y,z,-90*sign)
+                        self.extra.append((x,y,25,25))
+                        if n:self.s.stat(0x1cbee,x,y,run[0][2]+406,-90*sign,scale=1008/1024)
+
+    def level_runs(self,x,sign):
+        """Rows of poles that a string can hang between: equally high, 1008 apart, three at least and nine at most."""
+        run=[]
+        for k in range(75):
+            y=sign*(self.r.mouths-2350-1008*k)
+            fits=abs(y)>=5400 and self.safe(x,y,142,410)
+            z=round(self.t.ground(x,y)/8)*8-4 if fits else 0
+            if not fits or len(run)==9 or run and abs(z-run[0][2])>=6:
+                if len(run)>=3:yield run
+                run=[]
+            if fits:run.append((k,y,z))
+        if len(run)>=3:yield run
 
     def crop(self):
         r,t,rng=self.r,self.t,self.rng
@@ -209,7 +213,7 @@ class Shoulder:
             x=rng.uniform(xmin*CELL+720,xmax*CELL-720)
             y=rng.uniform(-r.bound+4220,r.bound-4220)
             if not self.safe(x,y,541,1073):continue
-            if rng.random()>.1+.95*t.thicket(x,y):continue
+            if rng.random()>.03+1.1*t.thicket(x,y):continue
             n=rng.choice(self.trees)
             if r.number>4 and (r.number<8 or rng.random()<.44):
                 # Grove edges follow the drainage. Leave the stony intervening

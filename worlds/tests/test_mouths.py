@@ -2,18 +2,13 @@
 import hashlib,math,sys,unittest
 from pathlib import Path
 import numpy as np
-ROOT=Path(__file__).resolve().parents[2];sys.path[:0]=[str(ROOT),str(ROOT/'worlds/vault/map-world')]
+ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from worlds.crosscountry import mouths
+from worlds.crosscountry.strewn import turned
 from worlds.crosscountry.atlas import REGIONS
 
 HALF,HIGH=300,450                        # half the width a truck needs, and how high it reaches with its load
 TUNNEL=230                               # the tunnel itself is as wide as the road and no wider
-
-def turned(v,yaw,pitch,roll):
-    """As the engine turns a thing: about its own x, then y, then z, each clockwise."""
-    for axis,a in ((0,pitch),(1,roll),(2,yaw)):
-        c,s=math.cos(math.radians(a)),math.sin(math.radians(a));i,j=[(1,2),(2,0),(0,1)][axis];v=v.copy();p,q=v[:,i].copy(),v[:,j].copy();v[:,i]=c*p+s*q;v[:,j]=c*q-s*p
-    return v
 
 class Mouths(unittest.TestCase):
     def test_no_two_alike(self):
@@ -39,13 +34,13 @@ class Mouths(unittest.TestCase):
         marks={path:hashlib.sha256(raw).hexdigest()[:16] for path,raw in got.items()};kept,unread={},set()
         for path,raw in got.items():
             try:kept.update(scene._models({path:raw},marks,ROOT/'local/inspector/models'))
-            except Exception:unread.add(path)
+            except Exception as why:unread.add(f'{path}: {why!r}')
+        self.assertFalse(unread,'\n'+'\n'.join(sorted(unread)))
         for name,(base,u,v,lift,turn,*more) in parts:
             scale,pitch,roll=(*more,*(1,0,0)[len(more):]);path='meshes\\'+models[base]
-            if path in unread:continue
             wide=TUNNEL if base==mouths.TUNNEL else HALF
-            w=turned(kept[path].corners.reshape(-1,3)*scale,turn,pitch,roll).reshape(-1,3,3)+(v,u,lift);low,high=w.min(1),w.max(1)
+            w=(kept[path].corners.reshape(-1,3)*scale@turned(turn,pitch,roll)).reshape(-1,3,3)+(v,u,lift);low,high=w.min(1),w.max(1)
             if ((high[:,0]>-wide)&(low[:,0]<wide)&(high[:,2]>25)&(low[:,2]<HIGH)).any() and base!=mouths.FALLEN:blocked.append(f'{name} {models[base]} at {u:.0f} {v:.0f} reaches {np.abs(w[...,0][(high[:,2]>25)&(low[:,2]<HIGH)]).min():.0f}')
-        print('not readable here:',sorted(unread));self.assertFalse(blocked,'\n'+'\n'.join(blocked))
+        self.assertFalse(blocked,'\n'+'\n'.join(blocked))
 
 if __name__=='__main__':unittest.main()

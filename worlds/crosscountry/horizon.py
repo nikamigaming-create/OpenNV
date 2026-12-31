@@ -10,6 +10,7 @@ import io
 import math
 import struct
 import argparse
+import time
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -358,4 +359,4 @@ if __name__=='__main__':
     p.add_argument('regions',nargs='*',type=int)
     a=p.parse_args()
     for r in REGIONS:
-        if not a.regions or r.number in a.regions:prepare(Surface(r))
+        if not a.regions or r.number in a.regions:began=time.time();prepare(Surface(r));print(round(time.time()-began),'s',flush=True)

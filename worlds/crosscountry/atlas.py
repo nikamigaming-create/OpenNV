@@ -352,7 +352,7 @@ class Surface:
             # Ease to a rock wall before reaching the separate haul road.
             wander=landforms.bands(height.shape,r.seed*83+7);far=ease((np.abs(x)-1300)/3600)
             channel=y-r.bridge-275*np.sin(x/1650)-2100*far*wander(5200,90000)
-            cut=ease((2432+900*far*wander(1500,1700)-np.abs(channel))/(1420+500*far*wander(2300,1100)))*ease((6800-relx)/2600)
+            cut=ease((2432+900*far*wander(1500,1700)-np.abs(channel))/(1420+500*far*wander(2300,1100)))*ease((6800+1500*wander(900,1100)-relx)/(2300+1300*wander(1300,700)))
             floor=r.water-270 if r.water>-4096 else r.ridge-830
             bed=bed*(1-cut)+(floor+64*np.sin(y/256+x/520))*cut
         flyovers.finish(self,bed,x,y)

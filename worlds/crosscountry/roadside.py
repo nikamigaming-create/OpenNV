@@ -129,7 +129,7 @@ def scenery(scene):
                 if abs(yy-r.town_y)<6800 and abs(x-r.lane)<3800:continue
                 if any(abs(x-a)<925 and abs(yy-b)<1950 for a,b in protected):continue
                 if t.clearance(x,yy)<395 or t.property(x,yy,260):continue
-                if rng.random()>.16+.95*t.thicket(x,yy):continue
+                if rng.random()>.05+1.1*t.thicket(x,yy):continue
                 n=rng.choice(veg)
                 scale=rng.uniform(.72,1.45)
                 if rng.random()<.62*t.stony(x,yy):n=rng.choice((0x119888,0x119889,0x11988a,0x11987b))
@@ -168,10 +168,13 @@ def scenery(scene):
             if t.property(x,y,880):continue
             n=rng.choice((0x22608,0x22609,0x2260a,0x2260b))
             scene.stat(n,x+side*560,y,yaw=0,roll=rng.uniform(-7,7),dz=-8)
-            if rng.random() < (.58 if low else .82):
-                x-=side*470
+            # Wrecks come in bunches, where people tried to get past each other, and hardly any between.
+            jam=math.sin(y/6100+r.seed+1.7*low)+.5*math.sin(y/2300-r.seed)
+            if rng.random() < (.9 if jam>.55 else .16):
+                y+=rng.uniform(-560,560)
+                x=t.route(y,low)[0]+(-side if rng.random()<.72 else side)*rng.uniform(440,820)
                 model=rng.choice(('tin','blue','tin','tires','shell'))
-                yaw=84+rng.uniform(-15,15) if model not in ('tires','shell') else rng.uniform(-19,19)
+                yaw=84+rng.uniform(-52,52) if model not in ('tires','shell') else rng.uniform(-50,50)
                 if any(t.clearance(x,yy)<284 for yy in (y-255,y,y+255)):continue
                 if abs(t.route(y+264,low)[1]-t.route(y-264,low)[1])>42:continue
                 rubble(scene,model,x,y,yaw)

@@ -26,17 +26,17 @@ class Blast:
 # For each stretch: (what, how wide, how deep, where along it from -1 to 1, which side of the high road, how far off it).
 # A minus side is the far one, away from the other road. The spot is then the best free one nearest to that.
 STORY = {
-    1: (('dud', 620, 170, .62, -1, 1500), ('hit', 2300, 760, -.35, 1, 3900)),
-    2: tuple(('stick', 620 + 50 * (n % 3), 280, .74 - .08 * n, 1, 1500 + 130 * n) for n in range(7)) + (('hit', 1900, 650, -.55, -1, 3200),),
-    3: (('silo', 1700, 640, .30, 1, 3200), ('silo', 1250, 480, .37, 1, 3600), ('silo', 1400, 540, .22, 1, 4200), ('hit', 1800, 600, -.62, -1, 3200)),
-    4: (('great', 4200, 1250, -.30, 1, 5500), ('hit', 1500, 480, .52, -1, 2700)),
-    5: (('air', 420, 60, .40, 1, 4400), ('hit', 1800, 600, -.62, -1, 3100)),
-    6: (('pond', 2500, 880, -.42, 1, 4600), ('pond', 1150, 470, -.33, 1, 2300), ('hit', 1700, 560, .55, -1, 3000)),
-    7: (('sink', 1400, 640, .33, 1, 2700), ('sink', 950, 470, .40, 1, 2000), ('sink', 1600, 700, .24, 1, 4300), ('hit', 1800, 620, -.5, -1, 3200)),
-    8: (('great', 3700, 1100, .42, 1, 5400), ('hit', 1800, 620, .60, -1, 3000), ('hit', 1500, 500, -.30, 1, 3100), ('hit', 2000, 680, -.62, 1, 4200)),
+    1: (('dud', 620, 170, .62, -1, 1500), ('hit', 2300, 800, -.35, 1, 3050), ('hit', 1500, 620, .16, -1, 2050)),
+    2: tuple(('stick', 480 + 95 * n, 250 + 45 * n, .74 - .08 * n, 1, 1150 + 60 * n) for n in range(7)) + (('hit', 1900, 700, -.55, -1, 2600),),
+    3: (('silo', 1700, 680, .30, 1, 2350), ('silo', 1250, 520, .37, 1, 2000), ('silo', 1400, 580, .22, 1, 2050), ('hit', 1800, 680, -.62, -1, 2500), ('hit', 1400, 580, -.12, -1, 1950)),
+    4: (('great', 4200, 1350, -.30, 1, 5000), ('hit', 1500, 560, .52, -1, 2100), ('hit', 1300, 540, .16, 1, 1850)),
+    5: (('air', 420, 60, .40, 1, 4400), ('hit', 1800, 680, -.62, -1, 2500)),
+    6: (('pond', 2500, 880, -.42, 1, 3200), ('pond', 1150, 470, -.33, 1, 1750), ('hit', 1700, 640, .55, -1, 2400), ('hit', 1600, 640, .74, 1, 2250)),
+    7: (('sink', 1500, 700, .33, 1, 2100), ('sink', 950, 520, .40, 1, 1450), ('sink', 1900, 820, .24, 1, 2600), ('sink', 1400, 680, -.2, -1, 1950), ('hit', 1800, 700, -.5, -1, 2500)),
+    8: (('great', 4300, 1350, .42, 1, 5100), ('hit', 1800, 700, .60, -1, 2500), ('hit', 1500, 580, -.30, 1, 2100), ('hit', 2000, 760, -.62, 1, 2700), ('hit', 1600, 640, .82, 1, 2250)),
 }
 STRAYS = 5, 9, 7, 8, 7, 9, 5, 12                # small ones that fell short or long, by the last stretch most of all
-REACH = dict(dud=1.6, hit=3.4, stick=2.6, stray=2.4, silo=3., great=3.2, air=9., pond=2.6, sink=1.8)
+REACH = dict(dud=1.6, hit=3.4, stick=2.6, stray=2.4, silo=3., great=3.2, air=16., pond=2.6, sink=1.8)
 ROOM = 260                                      # between a rim and the nearest road, yard or street
 
 
@@ -99,7 +99,7 @@ def press(surface, x, y, bed):
         aim = level + (min(level, tall - 24) - level) * near
         land = land + (aim - land) * fade((1.9 + 1.7 * near - off) / .8) * fade((surface.onroad[part] - 300) / 600)
         bowl = -blast.deep * np.clip(1 - off ** 2.2, 0, 1)
-        crest = .2 * blast.deep * np.exp(-((off - 1.08) / np.where(off < 1.08, .16, .42)) ** 2) * (1 - .92 * near + .8 * fade(-toward / .8))
+        crest = .2 * blast.deep * np.exp(-((off - 1.08) / np.where(off < 1.08, .16, .42)) ** 2) * (1 - .92 * near + 1.9 * fade(-toward / .8) * (blast.kind not in ('air', 'dud', 'pond', 'sink')))
         bed[part] = land + bowl + crest + 34 * rough[part] * fade((2.4 - off) / 1.2) * (blast.kind != 'air')
     # No step between two posts of the land may be more than the game can keep.
     for axis in (0, 1):

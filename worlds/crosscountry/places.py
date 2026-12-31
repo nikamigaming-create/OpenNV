@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from .records import ref
 from .identity import home,neighbor,resident,button,controls,follow
 from .episodes import PANELS
-from .printing import print_id
+from .notices import PRINTS
 
 # Wall kit bounds and row count. The second bay, where present, is narrower
 # or offsets the footprint. Gates share the centre line between the two kits.
@@ -137,6 +137,9 @@ class Plan:
     def one(self,obj,x,y,z,yaw=0,scale=1):
         self.counter+=1
         self.loose.extend(ref(self.i+0x100+self.counter,obj,(x,y,z),yaw,scale=scale))
+    def notice(self,number,x,y,z,size=1):
+        """A printed notice on the wall at the far side of the room. The game's plate is 50 units wide, ours are seen across a room."""
+        self.one(PRINTS+number,x,y+2.5,z,0,round(2.7*size,2))
     def named(self,idx,obj,name,x,y,z,yaw=0,*,flags=0,kind='REFR'):
         self.fixed.extend(ref(idx,obj,(x,y,z),yaw,persist=True,name=self.k+name,flags=flags,kind=kind))
     def light(self,base,x,y,z=180,fixture=True):
@@ -220,7 +223,7 @@ def electrical(p):
     p.signal(-34,458,166,0x3bf3)
     p.one(0x2399d,-490,218,98)
     p.spill((-279,378),(101,261))
-    p.one(print_id(1),-26,612,174,0,1.37)
+    p.notice(1,-26,612,174,1.37)
     p.one(0x89f7e,357,204,143,90)
     p.one(0x24478,-457,-101,150,180)
     p.light(0x3bf5,-20,421,163)
@@ -247,7 +250,7 @@ def motel(p):
     p.light(0x3bf5,268,411,134,False)
     p.light(0x20f73,-264,500)
     p.signal(-10,225,194,0x3bf5)
-    p.one(print_id(2),94,618,155)
+    p.notice(2,94,618,155)
     p.one(0x211bd,-362,281,160,270)
     p.one(0x63984,-254,619,139)
     p.light(0x3bf5,43,38,145,False)
@@ -264,7 +267,7 @@ def depot(p):
            ('coke',-375,361),('case',-570,131),('duffel',-566,316),
            ('vault',193,371),('bench',-208,8,90),('tape',-235,378),
            ('water',242,117,270),('file',-105,378))
-    p.one(print_id(3),-472,439,128)
+    p.notice(3,-472,439,128)
     p.light(0x3bf5,-170,74)
     p.light(0x15623,92,269)
     p.light(0x3bf5,-498,196)
@@ -293,7 +296,7 @@ def pantry(p):
     p.light(0x3bf3,150,314)
     p.light(0x3c73,347,387)
     p.light(0x2f50c,-61,914)
-    p.one(print_id(4),306,612,157)
+    p.notice(4,306,612,157)
     p.one(0x63984,612,185,153,90)
     p.light(0x3bf5,-200,291)
     p.light(0x15623,15,572,151,False)
@@ -317,9 +320,9 @@ def parish(p):
 
     p.one(0x96287,117,841,0)
     p.prop('mail',162,546,top=True)
-    p.one(print_id(5),0,618,215,0,.68)
-    p.one(print_id(9),-190,619,176,0,.72)
-    p.one(print_id(10),190,619,175,0,.72)
+    p.notice(5,0,618,215,.68)
+    p.notice(9,-190,619,176,.72)
+    p.notice(10,190,619,175,.72)
     p.light(0x3bf5,-173,377,155)
     p.signal(-26,462,184,0x3bf5)
     p.light(0x3c73,0,121,162,False)
@@ -346,7 +349,7 @@ def wharf(p):
     p.light(0x538d8,419,423)
     p.light(0x538d8,-420,442)
     p.light(0x2f50c,37,711)
-    p.one(print_id(6),0,868,192)
+    p.notice(6,0,868,192)
     p.one(0x89f82,-300,-100,125,180)
     p.one(0x89f84,300,-100,125,180)
     p.light(0x3995,-59,403,185)
@@ -371,7 +374,7 @@ def infirmary(p):
     p.light(0x3993,11,206)
     p.light(0x2f50c,-423,305)
     p.light(0x3bf5,73,900)
-    p.one(print_id(7),-193,612,168,0,1.07)
+    p.notice(7,-193,612,168,1.07)
     p.one(0x70160,356,225,143,90)
     p.one(0x63984,-365,-100,159,180)
     p.light(0x3995,-175,441)
@@ -399,7 +402,7 @@ def records(p):
     p.light(0x31d9,-118,813)
     p.light(0x3995,-342,1134)
     p.light(0x3bf5,172,1115)
-    p.one(print_id(8),192,618,184)
+    p.notice(8,192,618,184)
     p.one(0x1e5ed,-362,102,145,270)
     p.one(0x194b4,-174,609,143)
     p.light(0x3bf5,217,234,153,False)

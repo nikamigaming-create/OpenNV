@@ -72,7 +72,9 @@ def compile_land(files):
             doors[i+3]=[i+2]
         grid+=s.meshes
         from .distance import cook
+        from .horizon import prepare
         blocks=cook(s)
+        prepare(s.terrain)                             # without it the land ends in haze two squares from the driver
         info['roads'].append(dict(id=r.number,region=r.name,world=r.key,
           blocks=blocks,stalls=s.stalls,shops=s.shops,people=s.bystanders,
           crops=s.garden,workshops=s.workshops,
@@ -114,13 +116,10 @@ def main():
     files=tuple(sources())
     DATA.mkdir(parents=True,exist_ok=True)
     WORK.mkdir(parents=True,exist_ok=True)
-    from . import printing,shopfront,cellars
+    from . import notices
     if args.signs:
         signs.generate()
-        printing.generate()
-        shopfront.generate()
-        cellars.generate()
-        stencils.generate()
+        notices.generate()
     terrain=WORK/'terrain.dat'
     geography=WORK/'roads.json'
     if not args.reuse_land:
@@ -150,10 +149,9 @@ def main():
     add('ACTI',actions+items)
     from .headlamps import lamps
     add('LIGH',lamps())
-    boards,paints=signs.definitions()
+    boards,paints=(a+b for a,b in zip(signs.definitions(),notices.definitions(),strict=True))
     add('TXST',paints)
-    add('STAT',boards+details+printing.definitions()+shopfront.definitions()+
-               cellars.definitions()+stencils.definitions()+strewn.definitions())
+    add('STAT',boards+details+strewn.definitions())
     letters,lockers=interiors.objects()
     post,street=stalls.definitions(files)
     from . import effects

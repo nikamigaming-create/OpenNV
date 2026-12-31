@@ -14,10 +14,13 @@ from PIL import Image, ImageDraw, ImageFont
 from .records import P, rec, sub
 
 FACE = 'C:/Windows/Fonts/bahnschrift.ttf'                # the road lettering that comes with Windows
-GREEN, CREAM = 'green', 'cream'
-SHEETS = {GREEN: 'textures\\clutter\\signnv\\nvhighwaysigns\\nv_highway_signs04', CREAM: 'textures\\architecture\\wasteland\\nv_signs_state'}
+GREEN, CREAM, HOUSE, PLATE = 'green', 'cream', 'house', 'plate'       # the last two are painted by notices.py
+SHEETS = {GREEN: 'textures\\clutter\\signnv\\nvhighwaysigns\\nv_highway_signs04', CREAM: 'textures\\architecture\\wasteland\\nv_signs_state',
+          HOUSE: 'textures\\clutter\\campguardiansign\\campguardiansign', PLATE: 'textures\\clutter\\hooverdam\\hooverdamintsigns'}
 MODELS = {GREEN: ('clutter\\signnv\\nvhighwaysigns\\nvsignhighwayjct164.nif', b'NVSignHighwayJCT164:0', (-160, -7, -12, 160, 10, 234)),
-          CREAM: ('architecture\\wasteland\\nv_signstatenev.nif', b'NV_SignStateNev:0', (-112, -9, -12, 112, 8, 214))}
+          CREAM: ('architecture\\wasteland\\nv_signstatenev.nif', b'NV_SignStateNev:0', (-112, -9, -12, 112, 8, 214)),
+          HOUSE: ('clutter\\campguardiansign\\campguardiansign.nif', b'Box03:0', (-90, 4, 0, 90, 11, 170)),
+          PLATE: ('clutter\\hooverdam\\hdintsignelev01.nif', b'HDIntSignElev01:0', (-25, -1, -15, 25, 0, 15))}
 SIDE = 1024                                              # the sheets are 512 wide: twice that keeps our letters sharp
 # Where the plates lie on a sheet: left, top, right, bottom. The green board carries two, the left one first.
 PLATES = {GREEN: ((222, 40, 985, 470), (222, 548, 985, 975)), CREAM: ((36, 28, 760, 500),)}

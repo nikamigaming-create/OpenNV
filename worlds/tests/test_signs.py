@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from worlds.crosscountry import boards, signs
+from worlds.crosscountry import boards, notices, signs
 from worlds.crosscountry.records import GAME
 
 
@@ -37,6 +37,19 @@ class Signs(unittest.TestCase):
         numbers = [idx for idx, *_ in signs.catalog()]
         self.assertEqual(len(numbers), len(set(numbers)))
         self.assertFalse(set(numbers) & {idx + signs.PAINT for idx in numbers})
+
+    def test_notices_and_house_signs_have_numbers_of_their_own(self):
+        rows = [(number, name) for number, name, *_ in notices.catalog()]
+        self.assertEqual(len(rows), 47)
+        numbers = [number for number, _ in rows] + [number + notices.PAINT for number, _ in rows]
+        self.assertEqual(len(set(numbers)), 94)
+
+    @unittest.skipUnless(GAME.is_dir(), 'needs the game')
+    def test_nothing_of_the_old_words_is_left_on_a_house_sign(self):
+        import numpy as np
+        before = boards.picture(boards.SHEETS[boards.HOUSE] + '.dds')[50:465, 60:895].min(2)
+        after = notices.cleared()[50:465, 60:895].min(2)
+        self.assertLess(np.count_nonzero(after > 150), .1 * np.count_nonzero(before > 150))
 
     def test_capitals_become_road_sign_letters(self):
         self.assertEqual(boards.told('FOLLOW THE BARRELS'), 'Follow the Barrels')

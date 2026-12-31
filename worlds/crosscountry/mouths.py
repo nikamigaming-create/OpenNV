@@ -4,7 +4,7 @@ Every district has two such scenes and four mouths. A mouth never shows what the
 no two districts share a scene. One large thing says where this is before any sign does; the small things round it
 say who was here last. All of it is out of the game itself.
 """
-import math
+from .strewn import hang,lay
 
 RUBBLE,SAND,LOG,PINE,FIR,BARE=0x41384,0x11673d,0x5cba9,0x7df7a,0x7df7b,0x155a9
 CAR,CAR2,SMALL,BUS,LORRY,TANKER=0x225e8,0x225fe,0x25fdc,0x6014e79,0x17150c,0x104161
@@ -16,6 +16,8 @@ TRACKS,DRAGLINE,SHOVEL_TRACKS,SHOVEL,CONVEYOR,LEG=0xe5a5a,0xe5a5b,0xe67be,0xe67c
 SPIRE,LOOKOUT,CABIN,BOOTH,PYLON=0x200940d,0xad6c9,0x2009844,0x2009843,0x1758ce
 TOWER,BLOCK,TENEMENT,CORNER=0x4004627,0x400363b,0x400363a,0x665a8
 TUNNEL,FALLEN=0x55c1d,0x3154c
+
+ON_SOMETHING=CONVEYOR,SHOVEL,DRAGLINE           # they stand on their legs and tracks
 
 # Each is (model, into the district, to the right of the traveller, lift, turn, then optionally scale, pitch, roll).
 def dry_tower():
@@ -47,9 +49,9 @@ def arches():
 def intake():
     """An intake tower as tall as the water used to be deep."""
     yield 0x13492e,3700,1500,1180,30,1.15
-    yield 0x137fb6,2600,-1500,900,75
+    yield 0x137fb6,3000,-2300,320,75,1,83,0
     for n in range(4):yield DINGHY,1500+640*n,(-880,870)[n%2],-10,40+77*n,1,0,(18,-14)[n%2]
-    yield BARGE,2050,1330,170,150,1,0,-10
+    yield BARGE,2050,1530,40,150,1,5,-19
 
 def listening():
     """Four big ears on the mesa. Whoever they were pointed at has stopped calling."""
@@ -58,7 +60,7 @@ def listening():
     yield DISH,4900,2500,560,64,1,-20,0
     yield MAST,4900,2500,150,0,.32
     # The third one listened to the ground from then on.
-    yield DISH,3600,-1900,215,210,1,-118,0
+    yield DISH,3600,-1900,215,210,1,-76,0
     yield MAST,3300,-1350,1235,15,1
     yield CHAIR,2600,560,34,80
     yield 0xe5c6b,2660,640,0,250
@@ -66,7 +68,7 @@ def listening():
 def spires():
     """The road goes between two stones that were here before anybody had a road."""
     yield SPIRE,3100,-1350,-40,20,.52
-    yield SPIRE,3500,1450,-60,140,.6
+    yield SPIRE,3700,1900,120,140,.6,82,0
     yield SPIRE,5000,-2300,-60,250,.42
     yield CAR,2700,-640,54,30,1,0,6
     for n in range(3):yield RUBBLE,2700+330*n,(-820,860,-900)[n],-30,80*n,1.3
@@ -82,8 +84,7 @@ def elevators():
 
 def becalmed():
     """Wind pumps, all facing the way the wind was going that afternoon."""
-    for n in range(9):
-        fell=n in (2,5,6);yield MILL,1400+520*n,(-1,1)[n%2]*(1250 if fell else 720+70*(n%3)),8 if not fell else 70,75,1.35,84 if fell else 0,0
+    for n,(u,v,fell) in enumerate(((1700,1150,0),(2300,-1500,1),(3300,1900,1),(3700,-950,1),(4900,1300,0),(5500,-2100,1))):yield MILL,u,v,70 if fell else 8,75+(31*n if fell else 0),1.35,84 if fell else 0,0
     yield PYLON,2200,-1750,1500,20,1.6,0,9
     yield PYLON,4300,-1650,1500,24,1.6,0,-6
     yield BATH,2050,600,34,10
@@ -131,10 +132,10 @@ def dragline():
 
 def tipple():
     """The belt over the road ran for six days after the last shift. It was on a timer."""
-    yield CONVEYOR,2600,-1650,30,90,2,-24,0
-    for v,tall in ((-620,2),(640,5),(980,5)):
+    yield CONVEYOR,2600,-1650,30,90,2,0,24
+    for v,tall,down in ((-620,2,60),(640,4,20),(980,5,110)):
         for n in range(tall):
-            for u in (-150,150):yield LEG,2600+u,v,256*n,90,2
+            for u in (-150,150):yield LEG,2600+u,v,256*n-down,90,2
     yield PIT_SILO,2600,1500,-30,20,.42
     yield SHOVEL_TRACKS,4100,-900,70,30
     yield SHOVEL,4100,-900,95,30
@@ -154,8 +155,8 @@ def tenements():
     yield BLOCK,2300,-1950,1900,0,.9
     yield TENEMENT,4100,-1750,1420,90,.95
     yield TENEMENT,1500,1700,1300,180,.88
-    for n in range(8):yield (CAR,CAR2,SMALL,CAR)[n%4],1300+470*n,(-1,1)[n%2]*(590+20*(n%3)),54,(84,264)[n%2]+3*n
-    yield 0x9002d28,4600,900,-8,30,.8
+    for n in range(8):yield (CAR,CAR2,SMALL,CAR)[n%4],1300+470*n,(-1,1)[n%2]*(590+20*(n%3)),(54,54,-2,54)[n%4],(84,264)[n%2]+3*n
+    yield 0x9002d28,4600,1300,160,30,.8,80,0
 
 SCENES=((dry_tower,drowned_street),(arches,intake),(listening,spires),(elevators,becalmed),
         (woods,blowdown),(steamer,barges),(dragline,tipple),(evacuation,tenements))
@@ -182,7 +183,7 @@ def pieces(r):
 FLAG,WATCH,STACK,STACK_TOP,SIGN_IN=0x13764f,0xad6c9,0x7004061,0x70040b8,0xb9351
 def south_road():
     """To Los Angeles. Cars came out of here for three days, and then none did."""
-    for n,(u,v,yaw) in enumerate(((-250,520,95),(180,700,70),(330,-560,268),(700,560,84),(1050,-690,250))):yield (CAR,CAR2,SMALL)[n%3],u,v,54,yaw
+    for n,(u,v,yaw) in enumerate(((-250,520,95),(180,700,70),(330,-560,268),(700,560,84),(1050,-690,250))):yield (CAR,CAR2,SMALL)[n%3],u,v,(54,54,-2)[n%3],yaw          # the small one stands on its wheels, the others round their middle
     for n in range(3):yield BONES if n%2 else BONES2,420+330*n,560,4,80*n
     yield 0x104161,-120,-900,8,75
 def north_road():
@@ -206,5 +207,8 @@ def build(scene):
         # The tunnels stand at the height of the road, whatever the hill behind them does.
         z=t.route(end*(r.mouths-64),low)[1] if pass_ else t.ground(x,y)
         if not pass_ and abs(x-(r.lane if low else 0))>560 and t.property(x,y,120):gone.append(hex(base));continue
+        if not pass_ and max(abs(pitch),abs(roll))>60 and base not in ON_SOMETHING:lay(scene,base,x,y,yaw,pitch,roll,scale=scale,sunk=.75 if base==DISH else .2);continue
+        # On a slope a thing stands as deep as its lowest corner needs. What stands on a pier or a mast keeps its height.
+        if not pass_ and lift<120:z-=min(hang(t,base,x,y,yaw,pitch,roll,scale),260)
         scene.stat(base,x,y,z+lift,yaw,scale=scale,pitch=pitch,roll=roll)
     if gone:print('Mouths',r.key,'left out where somebody lives',gone,flush=True)

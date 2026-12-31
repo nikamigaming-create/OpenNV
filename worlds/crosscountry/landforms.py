@@ -82,7 +82,7 @@ def rained(r,land,shoulder):
 def thick(r,shape):
     """Where plants stand close together: 1 inside a thicket, 0 on the open ground between."""
     cloud=bands(shape,523*r.seed+19)
-    return np.clip(.42+1.5*cloud(3300,3900)+.8*cloud(1250,1400),0,1)
+    return np.clip(.3+2.3*cloud(3300,3900)+1.2*cloud(1250,1400),0,1)
 
 def swell(r,shape,shoulder):
     """Long low waves of the ground, that lead no straight line along with the road."""
@@ -125,7 +125,8 @@ def escarpment(r,x,y,shoulder):
         crest=.19+.68*erosion
         base=fade(shoulder/7600.)
     elif n==5:    # wooded hollows and rounded knobs
-        crest=.14+.9*erosion+.34*(1-np.abs(np.sin(x/1880+a+y/5390)))
+        # Knobs in no order: the ridges between them bend, end and have gaps to look through.
+        crest=.14+.9*erosion+.34*(1-np.abs(np.sin(x/2260+2.4*a+1.3*b+y/6900)))*fade(.62+1.1*b-.5*c)
     elif n==6:    # low, broad floodplain
         crest=.14+.73*erosion+.11*b
         base=fade(shoulder/7400.)
@@ -135,7 +136,8 @@ def escarpment(r,x,y,shoulder):
         crest=.14+.53*erosion+.36*(1-seams)+.22*hollows+.025*c
         base=fade(shoulder/np.clip(6940+2210*cuts-2210*run,4880,10340))
     else:         # subdued cuts before the city
-        crest=.22+.79*erosion+.09*c
+        # Rain has cut gullies into them since nothing grows there.
+        crest=.22+.79*erosion+.09*c-.24*np.exp(-(np.sin(x/3300+1.7*b+y/2900+a)/.3)**2)
         base=fade(shoulder/6300.)
     height=r.peak*base*np.clip(crest+.031*d,.06,1.39)
     # Cover is a separate, much smaller pattern so bushes don't map out

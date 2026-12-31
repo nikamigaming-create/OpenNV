@@ -150,11 +150,15 @@ def landmarks(scene,n):
                 scene.stat(0x11987b,xx,yy,dz=-48,yaw=rng.randrange(360),scale=1.18,extra=condition)
             else:
                 scene.stat(rng.choice(STYLE[r.number-1][0]),xx,yy,dz=-9,yaw=rng.randrange(360),extra=condition)
-        for gap,yy in wide[::7]:
-            if gap<100:continue
-            x,z=t.route(yy,False,v)
-            off=math.copysign(426,x)
-            scene.stat(0x1dd62,x+off,yy,dz=-1,extra=condition)
+        # Somebody lit fires where the two branches part, so that a driver sees which one is open. Further on
+        # there is only one now and then.
+        apart=sorted(yy for gap,yy in wide if gap>=100)
+        for from_end in range(0,len(apart)//2,5):
+            if from_end>16 and rng.random()<.86:continue
+            for yy in (apart[from_end],apart[-1-from_end]):
+                x,_=t.route(yy,False,v)
+                off=math.copysign(426+rng.uniform(0,70),x)
+                scene.stat(0x1dd62,x+off,yy+rng.uniform(-190,190),dz=-1,extra=condition)
     # The steep diagonal connectors have their own street furniture.
     a=link_points(t,s)
     x,y,z=a[0]

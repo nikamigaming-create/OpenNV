@@ -20,7 +20,7 @@ import clinic_chart
 import birth_record
 import license_machine
 import first_light
-import hazards, crossing, road_cast, license_dials, dispatch_hood, driver_quests, fleet_truck, ambush, last_hill, live_road, other_lands, birth_road, captions
+import hazards, crossing, road_cast, license_dials, driver_quests, fleet_truck, ambush, last_hill, live_road, other_lands, birth_road, captions
 import walk
 from wastes.crosscountry.records import group, rec, sub
 
@@ -138,10 +138,6 @@ def plugin(out, table, letters, land):
     kiosk, fixtures = license_machine.made(out / 'meshes' / b.FOLDER, begins.SCRIPT)
     counter, windows = license_dials.made(out / 'meshes' / b.FOLDER)
     stats += counter
-    with (out / 'meshes' / b.FOLDER / 'DispatchHood.nif').open('xb') as stream:
-        stream.write(dispatch_hood.finder())
-    with (out / 'meshes' / b.FOLDER / 'DispatchShade.nif').open('xb') as stream:
-        stream.write(dispatch_hood.shade())
     printed, tray = license_card.physical(out, begins.SCRIPT)
     acts += kiosk + printed
     lights += license_machine.lights()
