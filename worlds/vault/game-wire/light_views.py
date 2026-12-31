@@ -11,8 +11,9 @@ import steady
 import stream_wire
 import wire
 
-OFF, CONTACT, SHADOWS, SHARE, AGREEMENT = -1, 0, 2, 3, 4            # as in rays/exchange.hpp
-NAMES = {OFF: 'off', CONTACT: 'contact', SHADOWS: 'on', SHARE: 'share', AGREEMENT: 'found'}
+OFF, CONTACT, SHADOWS, SHARE, AGREEMENT, LIGHT, LIGHT_SHARE = -1, 0, 2, 3, 4, 5, 6            # as in rays/exchange.hpp
+NAMES = {OFF: 'off', CONTACT: 'contact', SHADOWS: 'on', SHARE: 'share', AGREEMENT: 'found',
+         LIGHT: 'full', LIGHT_SHARE: 'full-share'}
 SETTLE = 3.
 TURNS, TURN = 5, .2                                      # pictures, degrees between them
 
@@ -24,7 +25,7 @@ def views(text):
         raise ValueError('Expected up to 24 views, each with its own plain name')
     for row in rows:
         if not row['go'].startswith(('coc ', 'cow ')) or not {'yaw'} <= set(row) or not set(row) <= {
-                'name', 'go', 'yaw', 'pitch', 'hour', 'at'}:
+                'name', 'go', 'yaw', 'pitch', 'hour', 'at', 'lamp'}:
             raise ValueError(f'Unexpected view {row}')
     # The clock only goes forward, so the hours of one place have to rise.
     return rows
@@ -114,6 +115,8 @@ def run(pid, trial):
         if 'hour' in row:
             stream_wire.clock_to(row['hour'])
             stream_wire.checked(f'ForceWeather {trial.CLEAR} 1')
+        # The Pip-Boy light. With rays on it becomes a beam.
+        stream_wire.checked(f'TogglePipBoyLight {int(row.get("lamp", False))}')
         look(row)
         for mode in modes:
             show(mode)

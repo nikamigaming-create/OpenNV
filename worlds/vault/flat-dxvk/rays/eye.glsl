@@ -2,7 +2,7 @@
 // the game's own axes.
 struct Lamp {
     vec3 place; float radius;
-    vec3 colour; float spare;
+    vec3 colour; float own;
 };
 layout(set=0, binding=1, std430) readonly buffer Scene {
     vec3 origin; uint indoors;
@@ -12,7 +12,7 @@ layout(set=0, binding=1, std430) readonly buffer Scene {
     vec3 ambient; float width;
     vec3 sunColour; float top;
     vec3 sun; float height;
-    uint lamps; uint objects; float reach; float spare;
+    uint lamps; uint objects; float reach; float flashlight;
     Lamp lamp[64];
 } eye;
 layout(push_constant) uniform View {

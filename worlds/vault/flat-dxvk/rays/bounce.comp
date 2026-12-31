@@ -1,0 +1,90 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_ray_query : require
+#extension GL_EXT_ray_tracing_position_fetch : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+#include "eye.glsl"
+#include "share.glsl"
+#include "holes.glsl"
+#include "light.glsl"
+
+// Light that comes off other things. Each point looks around in a few fixed
+// directions. The sixteen points of a four by four tile look different ways,
+// and shadow.comp puts any sixteen neighbours together again. Nothing here is
+// drawn by lot, so a still picture stays still.
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0, binding=6, std430) writeonly buffer Glow { uvec2 glow[]; };
+
+const uint Looks = 6, Ways = 16*Looks;
+
+vec3 way(uint i, vec3 n) {
+    float a = (float(i)+.5)/float(Ways)*6.2831853, b = float(bitfieldReverse(i))/4294967296.;
+    float side = n.z >= 0. ? 1. : -1., k = -1./(side+n.z), m = n.x*n.y*k;
+    vec3 t = vec3(1.+side*n.x*n.x*k,side*m,-side*n.x), u = vec3(m,side+n.y*n.y*k,-n.y);
+    float r = sqrt(b);
+    return normalize(t*(r*cos(a))+u*(r*sin(a))+n*sqrt(max(.0004,1.-b)));
+}
+
+// The two strongest lamps of a place, each asked whether it can see it.
+vec3 lamps(vec3 from, vec3 n) {
+    vec3 best[2] = {vec3(0),vec3(0)}, ways[2] = {vec3(0),vec3(0)};
+    float power[2] = {.02,.02}, reach[2] = {0.,0.};
+    for (uint i=0; i<eye.lamps; ++i) {
+        if (eye.lamp[i].own > 0.) continue;
+        vec3 to;
+        float far;
+        vec3 lamp = lampAt(i,from,n,to,far);
+        float sum = dot(lamp,vec3(1));
+        int slot = sum > power[0] ? 0 : sum > power[1] ? 1 : 2;
+        if (slot == 2) continue;
+        if (slot == 0) { best[1] = best[0]; ways[1] = ways[0]; power[1] = power[0]; reach[1] = reach[0]; }
+        best[slot] = lamp; ways[slot] = to; power[slot] = sum; reach[slot] = far;
+    }
+    vec3 sum = vec3(0);
+    for (int k=0; k<2; ++k) if (reach[k] > 0. && !lampBlocked(from,ways[k],.5,reach[k])) sum += best[k];
+    return sum;
+}
+
+vec3 look(vec3 from, vec3 towards) {
+    float far = eye.indoors == 0 ? 4000. : 2000.;
+    rayQueryInitializeEXT(q,scene,gl_RayFlagsNoneEXT,Solid,from,.5,towards,far);
+    follow();
+    if (rayQueryGetIntersectionTypeEXT(q,true) == gl_RayQueryCommittedIntersectionNoneEXT) return eye.ambient;
+    float t = rayQueryGetIntersectionTEXT(q,true);
+    vec3 p[3];
+    rayQueryGetIntersectionTriangleVertexPositionsEXT(q,true,p);
+    mat4x3 to = rayQueryGetIntersectionObjectToWorldEXT(q,true);
+    vec3 tint = toneOf(rayQueryGetIntersectionInstanceCustomIndexEXT(q,true));
+    vec3 n = cross(mat3(to)*(p[1]-p[0]),mat3(to)*(p[2]-p[0]));
+    n = dot(n,n) > 0. ? normalize(n) : -towards;
+    if (dot(n,towards) > 0.) n = -n;
+    vec3 place = from+towards*t+n*.5, light = lamps(place,n)+flashlight(place,n,.5);
+    float sunny = dot(n,eye.sun);
+    // In a room the game's sun is only a fill light, which no wall casts back.
+    if (eye.indoors == 0 && sunny > 0. && dot(eye.sunColour,vec3(1)) > .01 && !blocked(place,eye.sun,.5,eye.reach))
+        light += eye.sunColour*sunny;
+    // The game's even light stands for all that comes from around. The closer
+    // the wall, the less of it gets in between.
+    float open = eye.indoors == 0 ? .4*min(1.,t/600.) : min(1.,.25+t/260.);
+    return eye.ambient*open+tint*light;
+}
+
+void main() {
+    ivec2 block = ivec2(gl_GlobalInvocationID.xy);
+    int step = view.downsample*2;
+    ivec2 count = (view.size+step-1)/step;
+    if (any(greaterThanEqual(block,count))) return;
+    ivec2 p = min(block*step+view.downsample/2,view.size-1);
+    float z = distanceAt(p);
+    vec3 sum = eye.ambient;
+    vec3 place = rayAt(p)*z, n = z > 0. ? facing(p,place) : vec3(0);
+    if (n != vec3(0)) {
+        sum = vec3(0);
+        vec3 from = place+n*(.4+z*.0015);
+        uint turn = uint((block.x&3)+4*(block.y&3));
+        for (uint i=0; i<Looks; ++i) sum += look(from,way(turn+16*i,n));
+        sum /= float(Looks);
+    }
+    glow[block.y*count.x+block.x] = uvec2(floatBitsToUint(z),pack(sum));
+}

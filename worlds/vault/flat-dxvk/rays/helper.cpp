@@ -17,7 +17,9 @@
 #include "opennv_mesh_spv.hpp"
 #include "opennv_query_spv.hpp"
 #include "opennv_shadow_spv.hpp"
+#include "opennv_bounce_spv.hpp"
 #include "opennv_strips_spv.hpp"
+#include "opennv_corner_spv.hpp"
 #include "opennv_skin_spv.hpp"
 
 namespace opennv_light {
@@ -160,16 +162,18 @@ struct Api {
     twelve.pNext = &thirteen;
     thirteen.pNext = &scene;
     scene.pNext = &queries;
+    VkPhysicalDeviceRayTracingPositionFetchFeaturesKHR corners = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_POSITION_FETCH_FEATURES_KHR};
+    queries.pNext = &corners;
     vkGetPhysicalDeviceFeatures2(gpu,&supported);
-    require(queries.rayQuery && scene.accelerationStructure && twelve.bufferDeviceAddress &&
+    require(queries.rayQuery && corners.rayTracingPositionFetch && scene.accelerationStructure && twelve.bufferDeviceAddress &&
             twelve.timelineSemaphore && thirteen.synchronization2, "unsupported 64-bit ray or sync features");
-    // Enable only the five features used below.
+    // Enable only the six features used below.
     twelve = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, &thirteen};
     thirteen = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, &scene};
     scene = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR, &queries};
     twelve.bufferDeviceAddress = twelve.timelineSemaphore = thirteen.synchronization2 = scene.accelerationStructure = VK_TRUE;
     const char* extensions[] = {VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME, VK_KHR_EXTERNAL_SEMAPHORE_WIN32_EXTENSION_NAME,
-      VK_KHR_RAY_QUERY_EXTENSION_NAME, VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME, VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME};
+      VK_KHR_RAY_QUERY_EXTENSION_NAME, VK_KHR_RAY_TRACING_POSITION_FETCH_EXTENSION_NAME, VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME, VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME};
     const float priority = 1.f;
     VkDeviceQueueCreateInfo queueInfo = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
     queueInfo.queueFamilyIndex = family;

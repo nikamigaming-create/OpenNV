@@ -11,11 +11,9 @@ struct Copy {
   VkDeviceSize target;
 };
 
-// What the game says about a mesh, to compare with what arrives.
-struct Claim {
-  float bound[4];
-  uint32_t base, strips, layout;
-  int start;
+struct Picture {
+  Rc<DxvkImage> image;
+  uint32_t level;
 };
 
 struct WorldFrame {
@@ -24,7 +22,8 @@ struct WorldFrame {
   std::vector<Lamp> lamps;
   std::vector<Upload> uploads;
   std::vector<Copy> vertices, indices;   // one of each per upload
-  std::vector<Claim> claims;
+  std::vector<Card> cards;
+  std::vector<Picture> pictures;         // one for each card
   std::vector<Piece> pieces;
   std::vector<uint32_t> retired;
   std::vector<Object> objects;
@@ -39,6 +38,8 @@ struct WorldFrame {
     std::copy(retired.begin(),retired.end(),w.retire);
     std::copy(objects.begin(),objects.end(),w.object);
     if (!bones.empty()) memcpy(w.bone,bones.data(),bones.size()*sizeof(game::Bone));
+    std::copy(cards.begin(),cards.end(),w.card);
+    w.cards = uint32_t(cards.size());
     w.bones = uint32_t(bones.size());
     w.uploads = uint32_t(uploads.size());
     w.pieces = uint32_t(pieces.size());
@@ -51,7 +52,13 @@ struct WorldFrame {
 class Mirror {
   static constexpr uint32_t Patience = 120;        // frames
   static constexpr uint32_t TrianglesAFrame = 200000;
-  struct Known { uint32_t slot, seen; bool refused; };
+  static constexpr uint32_t Unknown = UINT32_MAX;
+  static constexpr uint32_t CardSize = 512;        // the holes need no finer picture
+  struct Known { uint32_t slot, seen; bool refused; uint64_t picture, colour; uint32_t tone; };
+  struct Held { uint32_t slot, uses, seen; };
+  std::unordered_map<uint64_t,Held> cards;         // by the number DXVK gives each picture
+  std::vector<uint32_t> spareCards;
+  uint32_t cardSlots = 0;
   std::unordered_map<uint64_t,Known> meshes;
   std::vector<uint32_t> spare;
   uint32_t slots = 0, epoch = 0, frame = 0;
@@ -84,13 +91,71 @@ class Mirror {
     return shares && palette;
   }
 
-  bool send(const game::Mesh& mesh, bool body, uint32_t slot, WorldFrame& out, uint32_t& budget, bool& full) {
+  static int corner(const game::Mesh& mesh) {
+    if (!mesh.layout) return -1;
+    for (const auto& e : static_cast<D3D9VertexDecl*>(mesh.layout)->GetElements())
+      if (e.Usage == D3DDECLUSAGE_TEXCOORD && !e.UsageIndex && !e.Stream)
+        return e.Type == D3DDECLTYPE_FLOAT2 && e.Offset%4 == 0 ? e.Offset : -1;
+    return -1;
+  }
+
+  static uint32_t compression(VkFormat format) {
+    switch (format) {
+      case VK_FORMAT_BC1_RGB_UNORM_BLOCK: case VK_FORMAT_BC1_RGB_SRGB_BLOCK:
+      case VK_FORMAT_BC1_RGBA_UNORM_BLOCK: case VK_FORMAT_BC1_RGBA_SRGB_BLOCK: return 1;
+      case VK_FORMAT_BC2_UNORM_BLOCK: case VK_FORMAT_BC2_SRGB_BLOCK: return 2;
+      case VK_FORMAT_BC3_UNORM_BLOCK: case VK_FORMAT_BC3_SRGB_BLOCK: return 3;
+      default: return 0;
+    }
+  }
+
+  // Send a picture once, whole for its holes or the smallest size of it for
+  // its colour. Every mesh that wears it shares it.
+  bool show(IDirect3DTexture9* worn, bool whole, WorldFrame& out, bool& full, uint64_t& picture) {
+    auto* texture = static_cast<D3D9Texture2D*>(worn)->GetCommonTexture();
+    const auto& image = texture->GetImage();
+    if (image == nullptr) return false;
+    picture = image->cookie()*2+(whole ? 1 : 0);
+    if (cards.count(picture)) return true;
+    const auto& info = image->info();
+    const uint32_t kind = compression(info.format);
+    if (!kind) return false;
+    uint32_t level = 0, wide = info.extent.width, tall = info.extent.height;
+    for (; std::max(wide,tall) > (whole ? CardSize : 1u) && level+1 < info.mipLevels; ++level) {
+      wide = std::max(1u,wide/2);
+      tall = std::max(1u,tall/2);
+    }
+    const uint32_t bytes = divide(wide,4)*divide(tall,4)*(kind == 1 ? 8 : 16);
+    const VkDeviceSize first = (out.mail+15)&~15ull;
+    if (bytes+16 > mailBytes) return false;
+    full = out.cards.size() == maxCards || first+bytes > mailBytes;
+    if (full) return true;
+    // The game may not have drawn it yet, and then it is not on the card. The
+    // holes are worth asking for. A colour can wait.
+    if (texture->NeedsAnyUpload()) {
+      if (!whole) { picture = 0; return true; }
+      texture->PreLoadAll();
+    }
+    const uint32_t slot = spareCards.empty() ? cardSlots++ : spareCards.back();
+    if (!spareCards.empty()) spareCards.pop_back();
+    out.cards.push_back({slot,uint32_t(first),bytes,wide,tall,kind});
+    out.pictures.push_back({image,level});
+    out.mail = first+bytes;
+    cards.emplace(picture,Held{slot,0,frame});
+    return true;
+  }
+
+  bool send(const game::Mesh& mesh, bool body, uint32_t slot, WorldFrame& out, uint32_t& budget, bool& full, uint64_t& picture) {
     const int start = position(mesh);
     auto* vertices = static_cast<D3D9VertexBuffer*>(mesh.vertices)->GetCommonBuffer();
     auto* indices = static_cast<D3D9IndexBuffer*>(mesh.indices)->GetCommonBuffer();
     if (start < 0 || indices->Desc()->Format != D3D9Format::INDEX16
         || vertices->GetMapMode() == D3D9_COMMON_BUFFER_MAP_MODE_DIRECT
         || indices->GetMapMode() == D3D9_COMMON_BUFFER_MAP_MODE_DIRECT) return false;
+    if (mesh.cut) {
+      if (corner(mesh) < 0 || !show(mesh.cut,true,out,full,picture)) return false;
+      if (full) return true;
+    }
     const uint32_t strips = mesh.strip ? std::max(1u,mesh.strips) : 0;
     uint32_t count = mesh.triangles*3;
     if (mesh.strip) {
@@ -106,10 +171,15 @@ class Mirror {
     full = out.uploads.size() == maxUploads || second+order > mailBytes || out.pieces.size()+strips > maxPieces
       || (mesh.triangles > budget && budget != TrianglesAFrame);
     if (full) return true;
-    Upload item{slot,mesh.vertexCount,uint32_t(first)+start,mesh.stride,uint32_t(second),mesh.triangles,
+    Upload item{slot,mesh.vertexCount,uint32_t(first),mesh.stride,uint32_t(second),mesh.triangles,
                 uint32_t(out.pieces.size()),strips};
+    if (mesh.cut) {
+      item.card = cards.at(picture).slot;
+      item.corner = corner(mesh);
+      item.limit = mesh.limit;
+    }
     // A body's vertices are read again every frame, so its place in one is kept from the start.
-    if (body && (start || !bends(mesh,item))) return false;
+    if (start || (body && !bends(mesh,item))) return false;
     if (strips) {
       uint32_t at = 0;
       item.triangles = 0;
@@ -122,9 +192,6 @@ class Mirror {
       if (!item.triangles) { out.pieces.resize(item.firstPiece); return false; }
     }
     out.uploads.push_back(item);
-    Claim claim{{},mesh.base,strips,mesh.layout ? uint32_t(static_cast<D3D9VertexDecl*>(mesh.layout)->GetElements().size()) : 0,start};
-    memcpy(claim.bound,mesh.bound,sizeof(claim.bound));
-    out.claims.push_back(claim);
     out.vertices.push_back({vertices->GetBufferSlice<D3D9_COMMON_BUFFER_TYPE_MAPPING>(from,bytes),first});
     out.indices.push_back({indices->GetBufferSlice<D3D9_COMMON_BUFFER_TYPE_MAPPING>(0,order),second});
     out.mail = second+order;
@@ -139,6 +206,9 @@ public:
     if (epoch != now) {
       meshes.clear();
       spare.clear();
+      cards.clear();
+      spareCards.clear();
+      cardSlots = 0;
       slots = 0;
       epoch = now;
     }
@@ -156,17 +226,31 @@ public:
       if (found == meshes.end()) {
         if (full) { ++waiting; continue; }
         const uint32_t slot = spare.empty() ? slots : spare.back();
-        const bool ok = send(item.mesh,item.bones != 0,slot,out,budget,full);
+        uint64_t picture = 0;
+        const bool ok = send(item.mesh,item.bones != 0,slot,out,budget,full,picture);
         if (full) { ++waiting; continue; }
         if (ok) {
           if (spare.empty()) ++slots;
           else spare.pop_back();
         }
-        found = meshes.emplace(item.mesh.key,Known{slot,frame,!ok}).first;
+        if (ok && picture) ++cards.at(picture).uses;
+        found = meshes.emplace(item.mesh.key,Known{slot,frame,!ok,ok ? picture : 0,0,item.mesh.paint ? Unknown : NoTone}).first;
       }
       found->second.seen = frame;
       if (found->second.refused) { ++refused; continue; }
-      Object object{found->second.slot,item.flags,item.firstBone,item.bones,{}};
+      auto& known = found->second;
+      if (known.tone == Unknown && !full) {
+        uint64_t colour = 0;
+        bool later = false;
+        if (!show(item.mesh.paint,false,out,later,colour)) known.tone = NoTone;
+        else if (!later && colour) {
+          auto& held = cards.at(colour);
+          ++held.uses;
+          known.colour = colour;
+          known.tone = held.slot;
+        }
+      }
+      Object object{known.slot,item.flags | std::min(known.tone,NoTone) << 8,item.firstBone,item.bones,{}};
       if (item.bones) for (int r=0; r<3; ++r) object.place[5*r] = 1;
       else for (int r=0; r<3; ++r) {
         for (int c=0; c<3; ++c) object.place[4*r+c] = item.place.rotate[3*r+c]*item.place.scale;
@@ -181,11 +265,21 @@ public:
       if (!it->second.refused) {
         out.retired.push_back(it->second.slot);
         spare.push_back(it->second.slot);
+        for (const auto worn : {it->second.picture,it->second.colour}) if (auto card = cards.find(worn); card != cards.end()) {
+          --card->second.uses;
+          card->second.seen = frame;
+        }
       }
       it = meshes.erase(it);
+    }
+    for (auto it = cards.begin(); it != cards.end();) {
+      if (it->second.uses || frame-it->second.seen < Patience) { ++it; continue; }
+      spareCards.push_back(it->second.slot);
+      it = cards.erase(it);
     }
   }
 
   size_t size() const { return meshes.size(); }
+  size_t pictures() const { return cards.size(); }
 };
 } // namespace dxvk::flat_light

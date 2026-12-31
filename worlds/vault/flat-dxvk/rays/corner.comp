@@ -1,0 +1,26 @@
+#version 460
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+// Writes down, for each triangle of a surface with holes, where its three
+// corners lie in the picture.
+layout(local_size_x=64) in;
+layout(buffer_reference, std430, buffer_reference_align=8) writeonly buffer Corners { vec2 corner[]; };
+layout(set=0, binding=0, std430) readonly buffer Mail { uint mail[]; };
+layout(set=0, binding=1, std430) readonly buffer Order { uint order[]; };
+// from counts whole words of an unrolled strip, or halves of a word in a list.
+layout(push_constant) uniform Surface { uvec2 to; uint first, stride, from, triangles, unrolled; } surface;
+
+uint vertex(uint i) {
+    uint at = surface.from+i;
+    return surface.unrolled != 0 ? order[at] : (mail[at/2] >> (16*(at%2))) & 0xffffu;
+}
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= surface.triangles) return;
+    Corners target = Corners(surface.to);
+    for (uint k=0; k<3; ++k) {
+        uint at = surface.first+vertex(3*i+k)*surface.stride;
+        target.corner[3*i+k] = uintBitsToFloat(uvec2(mail[at],mail[at+1]));
+    }
+}

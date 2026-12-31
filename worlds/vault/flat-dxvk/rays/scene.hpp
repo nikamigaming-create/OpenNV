@@ -222,7 +222,7 @@ struct Scene : RcObject {
     blend.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT;
     blend.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
     blend.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-    if (data.world() && data.mode == Shadows) {
+    if (data.mode == Shadows || data.mode == Light) {
       blend.srcColorBlendFactor = VK_BLEND_FACTOR_ZERO;
       blend.dstColorBlendFactor = VK_BLEND_FACTOR_SRC_COLOR;
     } else if (data.world()) blend.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO;
@@ -259,6 +259,7 @@ struct Scene : RcObject {
   void deliver(VkCommandBuffer cmd, const Rc<DxvkCommandList>& list, const WorldFrame& frame) {
     auto& world = peer.packet->world;
     frame.write(world);
+    for (size_t i=0; i<frame.cards.size(); ++i) deliver(cmd,list,frame.pictures[i],world.card[i]);
     for (size_t i=0; i<frame.uploads.size(); ++i) {
       const auto& order = frame.indices[i].source;
       const auto* corner = static_cast<const uint16_t*>(order.mapPtr(0));
@@ -271,7 +272,6 @@ struct Scene : RcObject {
         ++crooked;
         world.upload[i].vertices = 0;
       }
-      inspect(frame,i,most);
       for (const auto* copy : {&frame.vertices[i],&frame.indices[i]}) {
         const auto source = copy->source.getSliceInfo();
         const VkBufferCopy region = {source.offset,copy->target,source.size};
@@ -280,28 +280,39 @@ struct Scene : RcObject {
       }
     }
   }
-  uint32_t crooked = 0, strays = 0;
+  uint32_t crooked = 0;
 
-  // A few points of each mesh have to lie inside the ball that the game keeps
-  // for it. If they do not, it was read from the wrong place.
-  void inspect(const WorldFrame& frame, size_t i, uint16_t most) {
-    const auto& item = frame.uploads[i];
-    const auto& claim = frame.claims[i];
-    const auto* from = static_cast<const uint8_t*>(frame.vertices[i].source.mapPtr(0));
-    float far2 = 0;
-    for (uint32_t k=0; k<16; ++k) {
-      float p[3];
-      memcpy(p,from+size_t(uint64_t(item.vertices-1)*k/15)*item.stride+claim.start,sizeof(p));
-      float d = 0;
-      for (int a=0; a<3; ++a) d += (p[a]-claim.bound[a])*(p[a]-claim.bound[a]);
-      far2 = std::max(far2,d);
-    }
-    const bool lost = !(std::sqrt(far2) <= claim.bound[3]*1.05f+2.f);
-    if (lost) ++strays;
-    if ((lost && strays <= 40) || i%97 == 5) Logger::info(str::format("d3d9.rays mesh ",lost ? "stray" : "fits",
-      " vertices ",item.vertices," triangles ",item.triangles," stride ",item.stride," base ",claim.base," strips ",claim.strips,
-      " fields ",claim.layout," at ",claim.start," most ",most," reach ",claim.bound[3]," found ",std::sqrt(far2),
-      " bones ",item.weights != Rigid));
+  // The blocks of a compressed picture go over as they are.
+  void deliver(VkCommandBuffer cmd, const Rc<DxvkCommandList>& list, const Picture& picture, Card& card) {
+    const auto& image = picture.image;
+    const auto whole = image->getAvailableSubresources();
+    const auto layout = image->queryLayout(whole);
+    if (layout == VK_IMAGE_LAYOUT_UNDEFINED) { card.bytes = 0; return; }
+    VkImageMemoryBarrier2 b = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
+    b.image = image->handle();
+    b.subresourceRange = whole;
+    b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    b.oldLayout = layout;
+    b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    b.srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+    b.srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT;
+    b.dstStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
+    b.dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
+    VkDependencyInfo dep = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+    dep.imageMemoryBarrierCount = 1;
+    dep.pImageMemoryBarriers = &b;
+    vk.fn->vkCmdPipelineBarrier2(cmd,&dep);
+    VkBufferImageCopy region = {};
+    region.bufferOffset = card.offset;
+    region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT,picture.level,0,1};
+    region.imageExtent = {card.wide,card.tall,1};
+    vk.fn->vkCmdCopyImageToBuffer(cmd,image->handle(),VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,mail,1,&region);
+    std::swap(b.oldLayout,b.newLayout);
+    std::swap(b.srcStageMask,b.dstStageMask);
+    b.srcAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
+    b.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT;
+    vk.fn->vkCmdPipelineBarrier2(cmd,&dep);
+    list->track(image,DxvkAccess::Read);
   }
 
   void record(DxvkContext* ctx, const Rc<DxvkDevice>& device, const Rc<DxvkImageView>& target,
@@ -434,13 +445,14 @@ struct Controller {
   Mirror mirror;
   void* vertexClass = nullptr;
   void* indexClass = nullptr;
+  void* textureClass = nullptr;
   uint32_t looks = 0;
   float lookMs = 0, worstLook = 0;
 
   explicit Controller(const Config& config) {
     timers = config.getOption<bool>("d3d9.openNvRayTiming", false);
     strength = .01f * float(std::clamp(config.getOption<int32_t>("d3d9.openNvRayStrength", 75), 0, 150));
-    mode = std::clamp(config.getOption<int32_t>("d3d9.openNvRayView", 0), int32_t(Contact), int32_t(Agreement));
+    mode = std::clamp(config.getOption<int32_t>("d3d9.openNvRayView", 0), int32_t(Contact), int32_t(LightView));
     Logger::info(str::format("d3d9.rays requested, strength ", strength, " mode ", mode));
     if (timers) {
       char path[MAX_PATH*4];
@@ -458,7 +470,7 @@ struct Controller {
     if (control.empty() || (asked++)%16) return mode;
     if (FILE* file = std::fopen(control.c_str(),"r")) {
       int wanted = mode;
-      if (std::fscanf(file,"%d",&wanted) == 1 && wanted >= Off && wanted <= Agreement
+      if (std::fscanf(file,"%d",&wanted) == 1 && wanted >= Off && wanted <= LightView
           && (wanted < Shadows || game::supported())) mode = wanted;
       std::fclose(file);
     }
@@ -478,16 +490,27 @@ struct Controller {
     if (game::guarded(&reader,&game::Reader::glimpse) > 0) camera = glance.eye;
   }
 
+  // The closest lamp, for the log.
+  static std::string nearest(const WorldFrame& frame) {
+    const Lamp* best = nullptr;
+    auto away = [](const Lamp& l) { return l.place[0]*l.place[0]+l.place[1]*l.place[1]+l.place[2]*l.place[2]; };
+    for (const auto& lamp : frame.lamps) if (!best || away(lamp) < away(*best)) best = &lamp;
+    return best ? str::format(std::sqrt(away(*best)), " radius ", best->radius, " own ", best->own) : "none";
+  }
+
   // Look at the game's scene on the thread that is drawing it.
-  std::shared_ptr<WorldFrame> look(IDirect3DVertexBuffer9* vertices, IDirect3DIndexBuffer9* indices) {
+  std::shared_ptr<WorldFrame> look(IDirect3DVertexBuffer9* vertices, IDirect3DIndexBuffer9* indices,
+                                   IDirect3DBaseTexture9* const* textures, size_t count) {
     if (mode < Shadows || disabled || !camera) return nullptr;
     if (vertices) vertexClass = game::at<void*>(vertices,0);
     if (indices) indexClass = game::at<void*>(indices,0);
+    for (size_t i=0; i<count && !textureClass; ++i)
+      if (textures[i] && textures[i]->GetType() == D3DRTYPE_TEXTURE) textureClass = game::at<void*>(textures[i],0);
     const auto began = high_resolution_clock::now();
     game::Snapshot snapshot;
     snapshot.items.reserve(8192);
     snapshot.eye = *std::exchange(camera,std::nullopt);
-    game::Reader reader{vertexClass,indexClass,snapshot};
+    game::Reader reader{vertexClass,indexClass,snapshot,textureClass};
     const int found = game::guarded(&reader,&game::Reader::run);
     if (found < 0) {
       Logger::warn("d3d9.rays disabled: the game's scene could not be read");
@@ -503,10 +526,10 @@ struct Controller {
       const auto& c = snapshot.counts;
       const auto& e = frame->eye;
       Logger::info(str::format("d3d9.rays scene nodes ", c.nodes, " shapes ", c.shapes, " placed ", frame->objects.size(),
-        " skinned ", c.skinned, " distant ", c.distant, " blended ", c.blended, " tested ", c.tested, " effects ", c.effects,
+        " skinned ", c.skinned, " distant ", c.distant, " blended ", c.blended, " tested ", c.tested, " cut ", c.cut, " effects ", c.effects,
         " unready ", c.unready, " foreign ", c.foreign, " hidden ", c.hidden, " refused ", mirror.refused,
-        " waiting ", mirror.waiting, " meshes ", mirror.size(), " lamps ", e.lamps, " look_ms ", lookMs, " worst ", worstLook));
-      Logger::info(str::format("d3d9.rays light indoors ", e.indoors, " sun ", e.sun[0], " ", e.sun[1], " ", e.sun[2],
+        " waiting ", mirror.waiting, " meshes ", mirror.size(), " pictures ", mirror.pictures(), " lamps ", e.lamps, " look_ms ", lookMs, " worst ", worstLook));
+      Logger::info(str::format("d3d9.rays light indoors ", e.indoors, " flashlight ", e.flashlight, " near ", nearest(*frame), " sun ", e.sun[0], " ", e.sun[1], " ", e.sun[2],
         " colour ", e.sunColour[0], " ", e.sunColour[1], " ", e.sunColour[2],
         " ambient ", e.ambient[0], " ", e.ambient[1], " ", e.ambient[2],
         " lens ", e.left, " ", e.width, " ", e.top, " ", e.height, " ", e.nearest, " ", e.farthest));
@@ -554,7 +577,7 @@ struct Controller {
         const auto& p = *scene->peer.packet;
         std::string notes = str::format(" mesh ", p.sample ? p.meshMs : -1.f, " queries ", p.sample ? p.queryMs : -1.f);
         if (world) notes += str::format(" agreed ", p.agreed, "/", p.seen, " meshes ", p.meshes,
-                                        " triangles ", p.triangles, " crooked ", scene->crooked, " strays ", scene->strays);
+                                        " triangles ", p.triangles, " crooked ", scene->crooked);
         stamp = new Stamp(scene->vk,frames,std::move(notes));
       }
       scene->record(ctx,device,target,depth,stamp,world.get());

@@ -1,4 +1,6 @@
 #version 460
+#extension GL_GOOGLE_include_directive : require
+#include "share.glsl"
 // Lays the traced shade over the lit picture. The blend multiplies, so black
 // stays black and a pixel with all its light is untouched.
 layout(push_constant) uniform View {
@@ -40,7 +42,7 @@ void main() {
         vec2 delta = vec2(k*view.downsample+view.downsample/2-p)/float(view.downsample);
         float weight = exp2(-1.6*dot(delta,delta)-60.*abs(uintBitsToFloat(v.x)-z)/z);
         total += weight;
-        sum += weight*unpackUnorm4x8(v.y).rgb;
+        sum += weight*unpack(v.y);
     }
     if (total > 1e-6) colour.rgb = mix(vec3(1),sum/total,min(1.,view.strength));
 }

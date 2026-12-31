@@ -53,8 +53,12 @@ The optional `build.cmd --rays` builds a separate x86 renderer and a 64-bit Vulk
 | 2 | Shadows from the sun or moon and the lamps of the room, traced through a copy of the game's own meshes. |
 | 3 | The share of light that view 2 leaves, without the picture. |
 | 4 | A check: green where a ray finds the surface that the game drew, blue where it meets something nearer, yellow farther, red nothing. |
+| 5 | View 2 with bounced light: the even light of a place is traced too, so corners darken and bright surfaces lend their colour to their neighbours. |
+| 6 | The share of light that view 5 leaves or adds, without the picture. |
 
-For views 2 to 4 the flat library reads the game's scene while the game draws it (`rays/game.hpp`). It only reads, and only in the 1.4.0.525 executable. The class layouts and the three singletons are the ones published with JIP LN NVSE and xNVSE. Each mesh is sent to the helper once (`rays/mirror.hpp`) and built once (`rays/world.hpp`). Places of doors and objects are sent every frame, and people are bent to their bones on the card. Fences and leaves with cut-out textures, glass, effects and distant land are not in the copy yet and cast no traced shadow. There is no bounced light.
+For views 2 to 6 the flat library reads the game's scene while the game draws it (`rays/game.hpp`). It only reads, and only in the 1.4.0.525 executable. The class layouts and the three singletons are the ones published with JIP LN NVSE and xNVSE. Each mesh is sent to the helper once (`rays/mirror.hpp`) and built once (`rays/world.hpp`). Places of doors and objects are sent every frame, and people are bent to their bones on the card. A fence or a leaf carries its picture along, still compressed, and a ray asks it whether it met wire or air (`rays/holes.glsl`). Grass, glass, effects and distant land are not in the copy and cast no traced shadow.
+
+The game lights a place around the player when the Pip-Boy light is on. With views 2 to 6 that glow becomes a flashlight: a beam from below the right eye that throws shadows (`rays/light.glsl`). It is made by the rays alone, so without them the game keeps its own glow.
 
 Run `ray_check.py` with the lighting DLL for view 0 on a made-up scene. The build itself runs `test_world.cpp`, which checks the scene reader on made-up objects. In the private game, `measure.py flat --ray-queries 100 --light <empty folder> --uhd --totals` visits the places in `light_views.json`, takes a picture with rays off and on, and notes the longest frame, the cost on the graphics card and how still the shade stays during a slow turn.
 

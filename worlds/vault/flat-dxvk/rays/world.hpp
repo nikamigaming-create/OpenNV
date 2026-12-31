@@ -62,6 +62,9 @@ struct Mesh {
   VkDeviceAddress address = 0;
   Shelf::Place place;
   uint32_t triangles = 0;
+  // A surface with holes keeps where its corners lie in the picture.
+  Shelf::Place corners;
+  uint32_t card = Rigid, limit = 0;
   // A body keeps its resting vertices and its corners, and is built again
   // from this frame's bones.
   Shelf::Place rest;
@@ -71,22 +74,27 @@ struct Mesh {
   bool body() const { return rest.block != UINT32_MAX; }
 };
 
+// The holes and the colour of one surface in this frame, as holes.glsl reads them.
+struct Cut { VkDeviceAddress corners, blocks, tone; uint32_t wide, tall, kind, limit, toneKind, spare; };
+static_assert(sizeof(Cut) == 48);
+
 struct Living {
   static constexpr uint32_t Frames = 3;
   static constexpr VkDeviceSize ScratchBytes = 64ull << 20, OrderBytes = 32ull << 20,
     BodyBytes = 32ull << 20;
   static constexpr VkShaderStageFlags stage = VK_SHADER_STAGE_COMPUTE_BIT;
   struct Turn {
-    Buffer places, eye, tally, bones;
+    Buffer places, eye, tally, bones, cuts;
     VkDescriptorSet set = VK_NULL_HANDLE;
     std::vector<VkDescriptorSet> skins;   // one for each block of resting bodies
     std::vector<Mesh> gone;       // freed once this turn comes round again
+    std::vector<Shelf::Place> goneCards;
   };
 
   const Api& vk;
   const View view;
   const VkBuffer shared, mail;
-  Buffer letters, order, scratch, top, bodies;
+  Buffer letters, order, scratch, top, bodies, cuts, glow;
   VkDeviceAddress scratchAt = 0;
   VkAccelerationStructureKHR scene = VK_NULL_HANDLE;
   std::array<Turn,Frames> turns;
@@ -94,13 +102,16 @@ struct Living {
   Shelf shelf{VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR};
   Shelf resting{VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT
     | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR};
+  Shelf cutting{VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+  struct Held { Shelf::Place place; Card card; };
+  std::vector<Held> cards;
   uint32_t standing = 0;
   uint64_t triangles = 0, now = 0;
   VkDescriptorSetLayout bindings = VK_NULL_HANDLE, stripBindings = VK_NULL_HANDLE, skinBindings = VK_NULL_HANDLE;
   VkPipelineLayout layout = VK_NULL_HANDLE, stripLayout = VK_NULL_HANDLE, skinLayout = VK_NULL_HANDLE;
   VkDescriptorPool pool = VK_NULL_HANDLE;
   VkDescriptorSet stripSet = VK_NULL_HANDLE;
-  VkPipeline trace = VK_NULL_HANDLE, unroll = VK_NULL_HANDLE, bend = VK_NULL_HANDLE;
+  VkPipeline trace = VK_NULL_HANDLE, bounce = VK_NULL_HANDLE, unroll = VK_NULL_HANDLE, note = VK_NULL_HANDLE, bend = VK_NULL_HANDLE;
 
   Living(const Api& api, const View& data, VkBuffer pictures, VkBuffer post)
   : vk(api), view(data), shared(pictures), mail(post) {}
@@ -120,6 +131,7 @@ struct Living {
     info.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
     info.flags = lasting ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR
                          : VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR;
+    if (type == VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR) info.flags |= VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_DATA_ACCESS_KHR;
     info.geometryCount = 1;
     info.pGeometries = geometry;
     return info;
@@ -150,6 +162,8 @@ struct Living {
     letters.allocate(vk,mailBytes,input | storage | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
     order.allocate(vk,OrderBytes,input | storage | VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
     bodies.allocate(vk,BodyBytes,input | storage);
+    cuts.allocate(vk,maxObjects*sizeof(Cut),storage | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    glow.allocate(vk,uint64_t(divide(view.w,2*view.step))*divide(view.h,2*view.step)*8,storage);
     scratch.allocate(vk,ScratchBytes,storage);
     scratchAt = (scratch.address+vk.alignment-1)&~VkDeviceAddress(vk.alignment-1);
     for (auto& turn : turns) {
@@ -157,6 +171,7 @@ struct Living {
       turn.eye.allocate(vk,sizeof(Eye)+sizeof(Lamp)*maxLamps,storage,true);
       turn.tally.allocate(vk,8,storage,true);
       turn.bones.allocate(vk,maxBones*48,storage,true);
+      turn.cuts.allocate(vk,cuts.bytes,VK_BUFFER_USAGE_TRANSFER_SRC_BIT,true);
       memset(turn.tally.host,0,8);
     }
     const auto geometry = instances(turns[0].places.address);
@@ -167,12 +182,14 @@ struct Living {
     scene = create(top.handle,0,bytes,VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR);
     prepareDescriptors();
     trace = pipeline(openNvShadow,layout);
+    if (view.mode >= Light) bounce = pipeline(openNvBounce,layout);
     unroll = pipeline(openNvStrips,stripLayout);
+    note = pipeline(openNvCorner,stripLayout);
     bend = pipeline(openNvSkin,skinLayout);
   }
 
   void prepareLayout(uint32_t count, bool scenes, uint32_t constants, VkDescriptorSetLayout& set, VkPipelineLayout& out) {
-    VkDescriptorSetLayoutBinding entries[5] = {};
+    VkDescriptorSetLayoutBinding entries[7] = {};
     for (uint32_t i=0; i<count; ++i)
       entries[i] = {i,scenes && i == 2 ? VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,1,stage,nullptr};
     VkDescriptorSetLayoutCreateInfo desc = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
@@ -189,10 +206,10 @@ struct Living {
   }
 
   void prepareDescriptors() {
-    prepareLayout(5,true,sizeof(View),bindings,layout);
-    prepareLayout(2,false,12,stripBindings,stripLayout);
+    prepareLayout(7,true,sizeof(View),bindings,layout);
+    prepareLayout(2,false,32,stripBindings,stripLayout);
     prepareLayout(3,false,36,skinBindings,skinLayout);
-    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,4*Frames+2+3*Frames*uint32_t(Shelf::Most)},
+    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,6*Frames+2+3*Frames*uint32_t(Shelf::Most)},
                                     {VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,Frames}};
     VkDescriptorPoolCreateInfo bank = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     bank.maxSets = Frames+1+Frames*uint32_t(Shelf::Most);
@@ -205,6 +222,8 @@ struct Living {
       write(turn.set,1,turn.eye.handle,0,turn.eye.bytes);
       write(turn.set,3,shared,view.offset(),view.probes());
       write(turn.set,4,turn.tally.handle,0,8);
+      write(turn.set,5,cuts.handle,0,cuts.bytes);
+      write(turn.set,6,glow.handle,0,glow.bytes);
       VkWriteDescriptorSetAccelerationStructureKHR item = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR};
       item.accelerationStructureCount = 1;
       item.pAccelerationStructures = &scene;
@@ -256,6 +275,7 @@ struct Living {
     if (mesh.handle) vk.destroy(vk.dev,mesh.handle,nullptr);
     shelf.give(mesh.place);
     resting.give(mesh.rest);
+    cutting.give(mesh.corners);
   }
 
   void retire(Turn& turn, uint32_t slot) {
@@ -313,8 +333,42 @@ struct Living {
       require(done == item.triangles,"incomplete mesh strips");
       used += item.triangles*12ull;
     }
-    if (any) barrier(cmd,Compute,VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,Build | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
+    if (any) barrier(cmd,Compute,VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,Compute | Build | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
                      VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_TRANSFER_READ_BIT);
+  }
+
+  // Keep the pictures that came with this mail.
+  void hang(VkCommandBuffer cmd, const World& w, Turn& turn) {
+    require(w.cards <= maxCards,"invalid picture list");
+    for (uint32_t i=0; i<w.cards; ++i) {
+      const auto& card = w.card[i];
+      if (!card.bytes) continue;
+      require(card.slot < maxObjects && card.kind >= 1 && card.kind <= 3 && card.wide && card.tall
+              && card.wide <= 8192 && card.tall <= 8192 && card.offset%4 == 0 && uint64_t(card.offset)+card.bytes <= w.mail
+              && card.bytes == divide(card.wide,4)*divide(card.tall,4)*(card.kind == 1 ? 8 : 16),"invalid picture");
+      if (card.slot >= cards.size()) cards.resize(card.slot+1);
+      auto& held = cards[card.slot];
+      turn.goneCards.push_back(held.place);
+      held = {cutting.take(vk,card.bytes),card};
+      const VkBufferCopy region = {card.offset,held.place.offset,card.bytes};
+      vk.vkCmdCopyBuffer(cmd,letters.handle,cutting.blocks[held.place.block].buffer.handle,1,&region);
+    }
+  }
+
+  // Note where the corners of a surface with holes lie in its picture.
+  void pin(VkCommandBuffer cmd, const Upload& item, VkDeviceSize unrolled, Mesh& mesh) {
+    require(item.corner%4 == 0 && item.corner+8 <= item.stride,"invalid surface with holes");
+    mesh.corners = cutting.take(vk,item.triangles*24ull);
+    mesh.card = item.card;
+    mesh.limit = item.limit;
+    struct { VkDeviceAddress to; uint32_t first, stride, from, triangles, unrolled, spare; } surface = {
+      cutting.blocks[mesh.corners.block].buffer.address+mesh.corners.offset,(item.vertexOffset+item.corner)/4,item.stride/4,
+      item.pieces ? uint32_t(unrolled/4) : item.indexOffset/2,item.triangles,item.pieces ? 1u : 0u,0};
+    static_assert(sizeof(surface) == 32);
+    vk.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,note);
+    vk.vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,stripLayout,0,1,&stripSet,0,nullptr);
+    vk.vkCmdPushConstants(cmd,stripLayout,stage,0,sizeof(surface),&surface);
+    vk.vkCmdDispatch(cmd,divide(item.triangles,64),1,1);
   }
 
   // Keep a body's resting vertices, then its corners.
@@ -393,7 +447,7 @@ struct Living {
   VkAccelerationStructureGeometryKHR triangle(const Upload& item, VkDeviceAddress places, uint32_t stride, VkDeviceAddress corners) const {
     VkAccelerationStructureGeometryKHR g = {VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR};
     g.geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR;
-    g.flags = VK_GEOMETRY_OPAQUE_BIT_KHR;
+    g.flags = item.card == Rigid ? VK_GEOMETRY_OPAQUE_BIT_KHR : 0;
     auto& t = g.geometry.triangles;
     t.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
     t.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT;
@@ -407,11 +461,12 @@ struct Living {
 
   void receive(VkCommandBuffer cmd, const World& w, Turn& turn) {
     require(w.uploads <= maxUploads && w.pieces <= maxPieces && w.mail <= mailBytes,"invalid mesh list");
-    if (!w.uploads) return;
+    if (!w.uploads && !w.cards) return;
     VkBufferCopy region = {0,0,w.mail};
     vk.vkCmdCopyBuffer(cmd,mail,letters.handle,1,&region);
     barrier(cmd,VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,VK_ACCESS_2_TRANSFER_WRITE_BIT,
             Compute | Build | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_TRANSFER_READ_BIT);
+    hang(cmd,w,turn);
     std::vector<VkDeviceSize> starts;
     unrollStrips(cmd,w,starts);
     std::vector<VkAccelerationStructureGeometryKHR> geometry(w.uploads);
@@ -453,6 +508,7 @@ struct Living {
       ask.accelerationStructure = mesh.handle;
       mesh.address = vk.address(vk.dev,&ask);
       mesh.room = need;
+      if (item.card != Rigid) pin(cmd,item,starts[i],mesh);
       if (body) keep(cmd,item,starts[i],mesh);
       else {
         info.dstAccelerationStructure = mesh.handle;
@@ -466,11 +522,38 @@ struct Living {
       triangles += mesh.triangles;
     }
     flush();
+    barrier(cmd,Compute | VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT,
+            Compute,VK_ACCESS_2_SHADER_READ_BIT);
   }
 
-  uint32_t arrange(const World& w, Turn& turn) const {
+  VkDeviceAddress at(const Shelf::Place& place) const { return cutting.blocks[place.block].buffer.address+place.offset; }
+  const Held* picture(uint32_t slot) const {
+    return slot < cards.size() && cards[slot].place.block != UINT32_MAX ? &cards[slot] : nullptr;
+  }
+
+  // What the rays find on one surface. False when the picture of its holes never came.
+  bool dress(const Mesh& mesh, uint32_t tone, Cut& cut) const {
+    cut = {};
+    if (const auto* paint = picture(tone)) {
+      cut.tone = at(paint->place);
+      cut.toneKind = paint->card.kind;
+    }
+    if (mesh.card == Rigid) return true;
+    const auto* held = picture(mesh.card);
+    if (!held) return false;
+    cut.corners = at(mesh.corners);
+    cut.blocks = at(held->place);
+    cut.wide = held->card.wide;
+    cut.tall = held->card.tall;
+    cut.kind = held->card.kind;
+    cut.limit = mesh.limit;
+    return true;
+  }
+
+  uint32_t arrange(VkCommandBuffer cmd, const World& w, Turn& turn) const {
     require(w.objects <= maxObjects && w.eye.lamps <= maxLamps,"invalid scene list");
     auto* target = static_cast<VkAccelerationStructureInstanceKHR*>(turn.places.host);
+    auto* holes = static_cast<Cut*>(turn.cuts.host);
     uint32_t count = 0;
     for (uint32_t i=0; i<w.objects; ++i) {
       const auto& item = w.object[i];
@@ -479,7 +562,8 @@ struct Living {
       if (meshes[item.slot].body() && meshes[item.slot].bent != now) continue;
       VkAccelerationStructureInstanceKHR entry = {};
       memcpy(&entry.transform,item.place,sizeof(item.place));
-      entry.instanceCustomIndex = item.slot & 0xffffff;
+      if (!dress(meshes[item.slot],item.flags >> 8,holes[count])) continue;
+      entry.instanceCustomIndex = count;
       entry.mask = item.flags & 0xff;
       entry.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
       entry.accelerationStructureReference = meshes[item.slot].address;
@@ -487,6 +571,11 @@ struct Living {
     }
     memcpy(turn.eye.host,&w.eye,sizeof(Eye));
     memcpy(static_cast<uint8_t*>(turn.eye.host)+sizeof(Eye),w.lamp,sizeof(w.lamp));
+    if (count) {
+      const VkBufferCopy region = {0,0,count*sizeof(Cut)};
+      vk.vkCmdCopyBuffer(cmd,turn.cuts.handle,cuts.handle,1,&region);
+      barrier(cmd,VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,VK_ACCESS_2_TRANSFER_WRITE_BIT,Compute,VK_ACCESS_2_SHADER_READ_BIT);
+    }
     return count;
   }
 
@@ -495,6 +584,8 @@ struct Living {
     auto& turn = turns[which];
     for (const auto& mesh : turn.gone) release(mesh);
     turn.gone.clear();
+    for (const auto& place : turn.goneCards) cutting.give(place);
+    turn.goneCards.clear();
     auto* counts = static_cast<uint32_t*>(turn.tally.host);
     data.seen = counts[0];
     data.agreed = counts[1];
@@ -523,14 +614,19 @@ struct Living {
     auto info = plan(VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR,&geometry,false);
     info.dstAccelerationStructure = scene;
     info.scratchData.deviceAddress = scratchAt;
-    VkAccelerationStructureBuildRangeInfoKHR range = {arrange(w,turn),0,0,0};
+    VkAccelerationStructureBuildRangeInfoKHR range = {arrange(cmd,w,turn),0,0,0};
     const auto* ranges = &range;
     vk.build(cmd,1,&info,&ranges);
     barrier(cmd,Build,Write,Compute,Read);
     stamp(1);
-    vk.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,trace);
     vk.vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,layout,0,1,&turn.set,0,nullptr);
     vk.vkCmdPushConstants(cmd,layout,stage,0,sizeof(view),&view);
+    if (bounce) {
+      vk.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,bounce);
+      vk.vkCmdDispatch(cmd,divide(divide(view.w,2*view.step),8),divide(divide(view.h,2*view.step),8),1);
+      barrier(cmd,Compute,VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,Compute,VK_ACCESS_2_SHADER_READ_BIT);
+    }
+    vk.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,trace);
     vk.vkCmdDispatch(cmd,divide(divide(view.w,view.step),8),divide(divide(view.h,view.step),8),1);
     barrier(cmd,Compute,VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,VK_PIPELINE_STAGE_2_HOST_BIT,VK_ACCESS_2_HOST_READ_BIT);
     stamp(2);
@@ -543,15 +639,16 @@ struct Living {
       turn.eye.release(vk);
       turn.tally.release(vk);
       turn.bones.release(vk);
+      turn.cuts.release(vk);
     }
     for (const auto& mesh : meshes) release(mesh);
-    for (auto* s : {&shelf,&resting}) for (auto& block : s->blocks) block.buffer.release(vk);
+    for (auto* s : {&shelf,&resting,&cutting}) for (auto& block : s->blocks) block.buffer.release(vk);
     if (scene) vk.destroy(vk.dev,scene,nullptr);
-    for (auto p : {trace,unroll,bend}) if (p) vk.vkDestroyPipeline(vk.dev,p,nullptr);
+    for (auto p : {trace,bounce,unroll,note,bend}) if (p) vk.vkDestroyPipeline(vk.dev,p,nullptr);
     for (auto l : {layout,stripLayout,skinLayout}) if (l) vk.vkDestroyPipelineLayout(vk.dev,l,nullptr);
     if (pool) vk.vkDestroyDescriptorPool(vk.dev,pool,nullptr);
     for (auto b : {bindings,stripBindings,skinBindings}) if (b) vk.vkDestroyDescriptorSetLayout(vk.dev,b,nullptr);
-    for (auto* b : {&letters,&order,&scratch,&top,&bodies}) b->release(vk);
+    for (auto* b : {&letters,&order,&scratch,&top,&bodies,&cuts,&glow}) b->release(vk);
   }
 };
 } // namespace opennv_light

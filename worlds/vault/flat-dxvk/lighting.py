@@ -9,7 +9,8 @@ HERE = Path(__file__).resolve().parent / 'rays'
 EXTRA = ('src/dxvk/dxvk_cmdlist.h', 'src/dxvk/dxvk_fence.h', 'src/dxvk/dxvk_fence.cpp')
 SHADERS = (('mesh.comp', 'Mesh'), ('occlusion.comp', 'Query'),
            ('compose.vert', 'Triangle'), ('compose.frag', 'Compose'),
-           ('shadow.comp', 'Shadow'), ('strips.comp', 'Strips'), ('skin.comp', 'Skin'), ('shade.frag', 'Shade'))
+           ('shadow.comp', 'Shadow'), ('bounce.comp', 'Bounce'), ('strips.comp', 'Strips'), ('skin.comp', 'Skin'),
+           ('corner.comp', 'Corner'), ('shade.frag', 'Shade'))
 
 
 def headers():
@@ -98,7 +99,8 @@ def patch(output, replace):
           if (target != nullptr && depth != nullptr) {
             m_openNvLight->shaded = true;
             const auto kind = m_openNvLight->choose();
-            auto world = m_openNvLight->look(m_state.vertexBuffers[0].vertexBuffer.ptr(),m_state.indices.ptr());
+            auto world = m_openNvLight->look(m_state.vertexBuffers[0].vertexBuffer.ptr(),m_state.indices.ptr(),
+                                             &m_state.textures[0],16);
             EmitCs([light=m_openNvLight, device=m_dxvkDevice, target, depth, kind, world] (DxvkContext* ctx) {
               light->run(ctx,device,target,depth,kind,world);
             });

@@ -18,8 +18,9 @@ template<typename T> T at(const void* base, size_t offset) {
   return value;
 }
 
-constexpr uintptr_t Tes = 0x11DEA10, WorldScene = 0x11DEB7C, ShadowScene = 0x11F91C8;
+constexpr uintptr_t Player = 0x11DEA3C, Tes = 0x11DEA10, WorldScene = 0x11DEB7C, ShadowScene = 0x11F91C8;
 constexpr uint32_t Hidden = 1, Blended = 1, Tested = 1 << 9;
+constexpr uint32_t Above = 4, AtLeast = 6;   // the two ways of testing that cut holes
 
 enum Surface : uint32_t { Lit = 1, Unlit = 2 };
 
@@ -37,7 +38,9 @@ struct Mesh {
   const uint16_t* stripLengths;
   bool strip;
   uint64_t key;
-  float bound[4];               // the middle and the reach the game keeps for it
+  IDirect3DTexture9* cut;       // the picture whose clear parts are holes
+  IDirect3DTexture9* paint;     // the picture that gives it its colour
+  uint32_t limit;               // the least alpha that counts as solid
 };
 
 struct Item {
@@ -50,7 +53,7 @@ struct Item {
 struct Bone { float row[12]; };
 
 struct Counts {
-  uint32_t nodes, shapes, hidden, blended, tested, skinned, distant, effects, unready, foreign;
+  uint32_t nodes, shapes, hidden, blended, tested, skinned, distant, cut, effects, unready, foreign;
 };
 
 struct Snapshot {
@@ -93,6 +96,8 @@ struct Reader {
   void* vertexClass = nullptr;
   void* indexClass = nullptr;
   Snapshot& out;
+  void* textureClass = nullptr;
+  void* self[2] = {};           // the player's body and the hands in view
 
   // The game's own type questions answer with the object itself or null.
   static void* ask(void* object, size_t slot) {
@@ -135,16 +140,34 @@ struct Reader {
     key = mix(key,(uint64_t(mesh.triangles) << 32) | at<uint16_t>(data,0x0A));
     key = mix(key,at<uint64_t>(data,0x10));
     mesh.key = mix(key,at<uint64_t>(data,0x18));
-    memcpy(mesh.bound,static_cast<const byte*>(data)+0x10,sizeof(mesh.bound));
     return true;
+  }
+
+  // The first picture of a lit surface, if it is one of ours.
+  IDirect3DTexture9* picture(void* shader, uint32_t type) const {
+    if (!textureClass || (type != 8 && type != 9 && type != 0xA && type != 0xC)) return nullptr;
+    auto** list = at<void**>(shader,0xAC);
+    void* first = list ? list[0] : nullptr;
+    void* held = first ? at<void*>(first,0x24) : nullptr;
+    void* texture = held ? at<void*>(held,0x64) : nullptr;
+    return texture && at<void*>(texture,0) == textureClass ? static_cast<IDirect3DTexture9*>(texture) : nullptr;
   }
 
   void shape(void* object) {
     ++out.counts.shapes;
+    uint32_t limit = 0;
     if (void* alpha = at<void*>(object,0x9C)) {
       const auto flags = at<uint16_t>(alpha,0x18);
-      if (flags & Blended) { ++out.counts.blended; return; }
-      if (flags & Tested) { ++out.counts.tested; return; }
+      const uint32_t way = (flags >> 10) & 7;
+      if (flags & Tested) {
+        if (way != Above && way != AtLeast) { ++out.counts.tested; return; }
+        limit = at<uint8_t>(alpha,0x1A)+(way == Above ? 1u : 0u);
+      }
+      // Glass and smoke have no holes to look for.
+      if (flags & Blended) {
+        if (!limit) { ++out.counts.blended; return; }
+        limit = std::max(limit,128u);
+      }
     }
     void* shader = at<void*>(object,0xA8);
     void* data = at<void*>(object,0xB8);
@@ -153,13 +176,26 @@ struct Reader {
     // Ordinary lit surfaces only. Refraction and decals have no body.
     const bool solid = type == 1 || type == 8 || type == 9 || type == 0xA || type == 0xC;
     if (!solid || (first & (0x8000u | 0x10000u | 0x4000000u | 0x8000000u))) { ++out.counts.effects; return; }
-    if (void* skin = at<void*>(object,0xBC)) { body(object,data,skin); return; }
+    auto* paint = picture(shader,type);
+    auto* cut = limit ? paint : nullptr;
+    if (limit && !cut) { ++out.counts.tested; return; }
+    out.counts.cut += cut != nullptr;
+    if (void* skin = at<void*>(object,0xBC)) { body(object,data,skin,paint,limit); return; }
     if (out.items.size() == maxObjects) return;
     Item item{};
     if (!describe(data,at<byte*>(data,0x34),item.mesh)) return;
+    dress(item.mesh,paint,limit);
     item.place = at<Transform>(object,0x68);
     item.flags = Lit;
     out.items.push_back(item);
+  }
+
+  // The same mesh may wear another picture elsewhere, with holes or without.
+  static void dress(Mesh& mesh, IDirect3DTexture9* paint, uint32_t limit) {
+    mesh.paint = paint;
+    mesh.cut = limit ? paint : nullptr;
+    mesh.limit = limit;
+    mesh.key = mix(mix(mesh.key,reinterpret_cast<uintptr_t>(paint)),limit);
   }
 
   // from: rest pose to bone. to: bone to world. The result is beside the camera.
@@ -179,7 +215,7 @@ struct Reader {
   }
 
   // People and creatures come in partitions, each with its own few bones.
-  void body(void* object, void* data, void* skin) {
+  void body(void* object, void* data, void* skin, IDirect3DTexture9* paint, uint32_t limit) {
     ++out.counts.skinned;
     const auto* rest = at<byte*>(skin,0x08);
     const auto* parts = at<byte*>(skin,0x0C);
@@ -200,6 +236,7 @@ struct Reader {
       Item item{};
       if (!describe(data,at<byte*>(part,0x28),item.mesh)) continue;
       item.mesh.key = mix(item.mesh.key,reinterpret_cast<uintptr_t>(object));     // each person bends alone
+      dress(item.mesh,paint,limit);
       item.flags = Lit;
       item.firstBone = uint32_t(out.bones.size());
       item.bones = used;
@@ -234,6 +271,14 @@ struct Reader {
     for (int i=0; i<3; ++i) target[i] = std::max(0.f,at<float>(light,offset+4*i))*scale;
   }
 
+  // Does this light hang on the player? Then it is the Pip-Boy's.
+  bool worn(void* source) const {
+    void* node = source;
+    for (int i=0; node && i<32; ++i, node = at<void*>(node,0x18))
+      if (node == self[0] || node == self[1]) return true;
+    return false;
+  }
+
   void light(void* scene, void* tes) {
     auto& eye = out.eye;
     if (void* sun = at<void*>(tes,0x1C)) {
@@ -255,6 +300,7 @@ struct Reader {
       const float away = std::sqrt(lamp.place[0]*lamp.place[0]+lamp.place[1]*lamp.place[1]+lamp.place[2]*lamp.place[2]);
       if (lamp.radius < 8 || lamp.radius > 8192 || away > lamp.radius+6000
           || lamp.colour[0]+lamp.colour[1]+lamp.colour[2] < .02f) continue;
+      if (worn(source)) lamp.own = out.eye.flashlight = 1;
       out.lamps.push_back(lamp);
     }
   }
@@ -290,6 +336,11 @@ struct Reader {
     if (!tes || !scene || !vertexClass || !indexClass) return false;
     out.indoors = at<void*>(tes,0x34) != nullptr;
     out.eye.indoors = out.indoors;
+    if (void* player = *reinterpret_cast<void**>(Player)) {
+      void* drawn = at<void*>(player,0x64);
+      self[0] = drawn ? at<void*>(drawn,0x14) : nullptr;
+      self[1] = at<void*>(player,0x694);
+    }
     light(scene,tes);
     walk(at<void*>(tes,0x0C),0);
     out.eye.lamps = uint32_t(out.lamps.size());

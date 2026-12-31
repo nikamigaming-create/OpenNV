@@ -11,12 +11,13 @@ inline void require(bool ok, const char* text) {
 
 constexpr auto gpuHandle = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT;
 constexpr auto fenceHandle = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_WIN32_BIT;
-constexpr uint32_t version = 2;
+constexpr uint32_t version = 4;
 constexpr uint32_t divide(uint32_t n, uint32_t d) { return (n+d-1)/d; }
 
 // The first two know only the depth picture. The others trace the game's own
 // meshes, and Agreement paints where those meshes and the picture differ.
-enum Mode : int32_t { Off = -1, Contact, ContactView, Shadows, ShadowView, Agreement };
+// Light adds what other surfaces cast back.
+enum Mode : int32_t { Off = -1, Contact, ContactView, Shadows, ShadowView, Agreement, Light, LightView };
 
 struct View {
   int32_t w, h, spacing, step, bits;
@@ -30,13 +31,14 @@ struct View {
   bool valid() const {
     return w >= 320 && h >= 180 && w <= 4096 && h <= 4096 && int64_t(w)*h <= 4096*2304
         && (bits == 24 || bits == 32) && spacing >= 4 && spacing <= 16 && step >= 2 && step <= 16
-        && slope > 0 && slope < 4 && strength >= 0 && strength <= 1.5f && mode >= Contact && mode <= Agreement;
+        && slope > 0 && slope < 4 && strength >= 0 && strength <= 1.5f && mode >= Contact && mode <= LightView;
   }
 };
 
 // The world the rays see. Places are relative to the camera, along the game's
 // own axes. Both processes and the shaders share these layouts.
 constexpr uint32_t maxObjects = 24576, maxUploads = 128, maxPieces = 4096, maxRetired = 1024, maxLamps = 64, maxBones = 8192, Rigid = UINT32_MAX;
+constexpr uint32_t maxCards = 256, NoTone = 0xffffff;
 constexpr VkDeviceSize mailBytes = 16ull << 20;
 
 struct Eye {
@@ -48,12 +50,12 @@ struct Eye {
   float sunColour[3];  float top;
   float sun[3];        float height;
   uint32_t lamps, objects;
-  float reach, spare;
+  float reach, flashlight;
 };
 
 struct Lamp {
   float place[3], radius;
-  float colour[3], spare;
+  float colour[3], own;         // own: the glow around the player
 };
 
 // Offsets are bytes into this frame's mail. Without pieces the indices are a
@@ -62,12 +64,17 @@ struct Upload {
   uint32_t slot, vertices, vertexOffset, stride;
   uint32_t indexOffset, triangles, firstPiece, pieces;
   // Only for bodies: where one vertex keeps its bone shares and bone numbers.
-  uint32_t weights = Rigid, shares = 0, palette = 0, spare = 0;
+  uint32_t weights = Rigid, shares = 0, palette = 0;
+  // Only for cut-out surfaces: the picture with the holes, where a vertex
+  // keeps its place in it, and the least cover that still stops light.
+  uint32_t card = Rigid, corner = 0, limit = 0, spare[2] = {};
 };
+// One picture as the game compressed it: BC1, BC2 or BC3.
+struct Card { uint32_t slot, offset, bytes, wide, tall, kind; };
 struct Piece { uint32_t first, count; };
 
 struct Object {
-  uint32_t slot, flags;
+  uint32_t slot, flags;        // kind of surface, and above it the slot of its colour
   uint32_t firstBone, bones;   // a body stands where its bones do
   float place[12];
 };
@@ -75,14 +82,15 @@ struct Object {
 struct World {
   Eye eye;
   Lamp lamp[maxLamps];
-  uint32_t uploads, pieces, retired, objects, mail, bones;
+  uint32_t uploads, pieces, retired, objects, mail, bones, cards;
   Upload upload[maxUploads];
   Piece piece[maxPieces];
   uint32_t retire[maxRetired];
+  Card card[maxCards];
   Object object[maxObjects];
   float bone[maxBones][12];
 };
-static_assert(sizeof(Eye) == 128 && sizeof(Lamp) == 32 && sizeof(Upload) == 48 && sizeof(Object) == 64);
+static_assert(sizeof(Eye) == 128 && sizeof(Lamp) == 32 && sizeof(Upload) == 64 && sizeof(Object) == 64);
 
 struct alignas(8) Packet {
   uint32_t revision;

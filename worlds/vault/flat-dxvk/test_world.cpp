@@ -30,7 +30,7 @@ struct Fake {
 };
 using Answer = void* (__fastcall*)(void*,void*);
 Answer nodeClass[64], shapeClass[64];
-void* vertexClass[1], * indexClass[1];
+void* vertexClass[1], * indexClass[1], * textureClass[1];
 
 Fake object(Answer* kind, float x, float y, float z) {
   Fake f;
@@ -46,7 +46,7 @@ int main() {
   shapeClass[0x1C/4] = self;
 
   Snapshot out;
-  Reader reader{vertexClass,indexClass,out};
+  Reader reader{vertexClass,indexClass,out,textureClass};
 
   // A camera looking along +X of its own axes, standing at 100, 200, 300.
   Fake world, view = object(nodeClass,100,200,300);
@@ -74,14 +74,25 @@ int main() {
   Fake shader, blended, tested;
   shader.put(0x1C,uint32_t(8));
   blended.put(0x18,uint16_t(Blended));
-  tested.put(0x18,uint16_t(Tested));
+  // Solid where the picture is more than 99 parts of 255 covered.
+  tested.put(0x18,uint16_t(Tested | Above << 10));
+  tested.put(0x1A,uint8_t(99));
+  void* texture = textureClass;
+  Fake held, picture, plainShader;
+  held.put(0x64,&texture);
+  picture.put(0x24,&held);
+  void* list[] = {&picture};
+  shader.put(0xAC,list);
+  plainShader.put(0x1C,uint32_t(8));
 
   Fake wall = object(shapeClass,110,220,330);
   wall.put(0xA8,&shader);
   wall.put(0xB8,&data);
-  Fake glass = wall, fence = wall, gone = wall, strange = wall;
+  Fake glass = wall, fence = wall, bare = wall, gone = wall, strange = wall;
   glass.put(0x9C,&blended);
   fence.put(0x9C,&tested);
+  bare.put(0x9C,&tested);
+  bare.put(0xA8,&plainShader);
   gone.put(0x30,uint32_t(Hidden));
   Fake otherBuffers = buffers, otherData;
   void* foreign[1] = {}, * alien = foreign;
@@ -111,15 +122,17 @@ int main() {
   skin.put(0x14,nodes);
   body.put(0xBC,&skin);
 
-  void* children[] = {&wall,&glass,nullptr,&fence,&gone,&strange,&body};
+  void* children[] = {&wall,&glass,nullptr,&fence,&gone,&strange,&body,&bare};
   Fake root = object(nodeClass,0,0,0);
   root.put(0xA0,children);
-  root.put(0xA6,uint16_t(7));
+  root.put(0xA6,uint16_t(8));
   reader.walk(&root,0);
   const auto& c = out.counts;
-  check(c.nodes == 1 && c.shapes == 5 && c.blended == 1 && c.tested == 1 && c.hidden == 1 && c.foreign == 1 && c.skinned == 1,"what is counted");
-  check(out.items.size() == 2 && out.items[0].place.move[2] == 330 && !out.items[0].bones,"the wall");
-  check(out.items.size() == 2 && out.items[1].bones == 2 && out.bones.size() == 2 && out.items[1].mesh.key != out.items[0].mesh.key,"the body");
+  check(c.nodes == 1 && c.shapes == 6 && c.blended == 1 && c.tested == 1 && c.cut == 1 && c.hidden == 1 && c.foreign == 1 && c.skinned == 1,"what is counted");
+  check(out.items.size() == 3 && out.items[0].place.move[2] == 330 && !out.items[0].bones && !out.items[0].mesh.cut,"the wall");
+  check(out.items.size() == 3 && out.items[1].mesh.limit == 100 && static_cast<void*>(out.items[1].mesh.cut) == &texture
+        && out.items[1].mesh.key != out.items[0].mesh.key,"the fence");
+  check(out.items.size() == 3 && out.items[2].bones == 2 && out.bones.size() == 2 && out.items[2].mesh.key != out.items[0].mesh.key,"the body");
   if (out.bones.size() == 2) {
     const auto& b = out.bones[0].row;         // the arm comes first in this partition
     check(close(b[0],0) && close(b[1],-1) && close(b[4],1) && close(b[11],10) && close(b[3],0),"the arm beside the camera");
@@ -146,6 +159,13 @@ int main() {
   farNode.put(8,&farEntry);
   scene.put(0xB4,&lampNode);
   reader.light(&scene,&tes);
+  check(!out.eye.flashlight,"a lamp of the room is not the player's");
+  Fake hand = object(nodeClass,0,0,0);
+  lamp.put(0x18,&hand);
+  Snapshot lit;
+  Reader again{vertexClass,indexClass,lit,textureClass,{nullptr,&hand}};
+  again.light(&scene,&tes);
+  check(lit.eye.flashlight == 1 && lit.lamps.size() == 1 && lit.lamps[0].own == 1,"the Pip-Boy light");
   check(close(out.eye.sun[2],1) && close(out.eye.ambient[1],.4f) && close(out.eye.sunColour[2],1.4f),"the sun");
   check(out.lamps.size() == 1 && out.lamps[0].place[0] == 10 && out.lamps[0].radius == 512 && close(out.lamps[0].colour[0],.8f),"the lamps");
 

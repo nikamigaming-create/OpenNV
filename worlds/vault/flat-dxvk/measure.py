@@ -41,8 +41,8 @@ def arguments(argv):
     parser.add_argument('--ray-queries', type=int, metavar='STRENGTH', help='measure experimental contact shading from 1 to 150 percent')
     parser.add_argument('--light', type=Path, help='fixed views with the game\'s own meshes traced, off and on, in an empty private folder')
     parser.add_argument('--light-plan', type=Path, help='which views, a JSON list. Default light_views.json')
-    parser.add_argument('--light-modes', type=int, nargs='+', choices=(-1, 0, 2, 3, 4), default=[-1, 2, 3, 4],
-                        help='off, contact shade, shadows, their share alone, and where rays and picture agree')
+    parser.add_argument('--light-modes', type=int, nargs='+', choices=(-1, 0, 2, 3, 4, 5, 6), default=[-1, 2, 3, 4],
+                        help='off, contact shade, shadows, their share alone, where rays and picture agree, shadows with bounced light, and its share')
     parser.add_argument('--turns', action='store_true', help='one grounded flat course with the private mouse and movement bindings')
     parser.add_argument('--turn-cell', nargs=2, type=int, metavar=('X', 'Y'), help='start a turn test in this Mojave cell')
     parser.add_argument('--corner', nargs=6, type=int, action='append',
