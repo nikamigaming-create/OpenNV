@@ -21,7 +21,7 @@ from stream_wire import WIRE_MOD                                     # noqa: F40
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from worlds.boston import person
 from worlds.boston.meter import Meter, summary
-from worlds.boston.person import do, follow, put, settled
+from worlds.boston.person import do, follow, here, put, settled
 
 BUILD = Path(os.environ['FC_BOSTON'])
 ROUTE = json.loads(Path(os.environ['FC_BOSTON_ROUTE']).read_text())
@@ -83,11 +83,25 @@ def walk(meter, way):
     return dict(walked_s=round(time.monotonic() - begun, 1), stuck=stuck, cpu=psutil.cpu_percent(), free_mb=psutil.virtual_memory().available >> 20, **told)
 
 
+def feel(what, drop=0):
+    """Whether his feet work here: how far a second of the forward key takes him, and whether he comes down after being lifted."""
+    at = here()
+    if drop:
+        do(f'player.SetPos Z {at[2] + drop}')
+        time.sleep(2)
+    down = here()
+    private_keys.press(private_keys.binding(person.FORWARD), 1)
+    after = here()
+    say('feet', where=what, lifted=drop, stands=round(down[2] - at[2]), walked=round(((after[0] - down[0]) ** 2 + (after[1] - down[1]) ** 2) ** .5),
+        controls=wire.script('GetPlayerControlsDisabled'), menu=wire.script('GetActiveMenuMode'))
+
+
 def run(profile):
     meter = Meter(BOARD)
     room.enter('FCVault')
     do('SetInCharGen 0', 'ToggleFirstPerson 1', 'set GameHour to 13', 'player.SetGhost 1')
     memory('memory before')
+    feel('hall')
     begun = time.monotonic()
     x, y = (int(a // 4096) for a in ROUTE[0][:2])
     wire.order('console', f'cow {WORLD} {x} {y}')
@@ -96,6 +110,8 @@ def run(profile):
     put(ROUTE[0])
     time.sleep(4)
     memory('memory there')
+    feel('block', 200)
+    put(ROUTE[0])
     say('walk', kind=BUILD.name, lap='first', **walk(meter, ROUTE))
     say('walk', kind=BUILD.name, lap='back', **walk(meter, ROUTE[::-1]))
     memory('memory after')

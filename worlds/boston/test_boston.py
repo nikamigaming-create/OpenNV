@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from worlds.boston import attached, meter, owned, pex, solid, stuff
+from worlds.boston import attached, bake, meter, owned, pex, solid, stuff
 from worlds.boston.attached import Thing
 from worlds.boston.certain import settled
 from worlds.boston.pex import Function, Name, Object, Property
@@ -150,6 +150,8 @@ class Reading(unittest.TestCase):
     def test_plain_pictures(self):
         row = owned.Picture(2, 1, 1, 87, False, ())
         self.assertEqual(stuff.pixels(row, bytes((1, 2, 3, 4, 5, 6, 7, 8))).getpixel((0, 0)), (3, 2, 1, 4))
+        row, raw = owned.loose(stuff.dds(owned.Picture(8, 4, 1, 71, False, ()), bytes(16)))
+        self.assertEqual((row.width, row.height, row.format, len(raw)), (8, 4, 71, 16))
         self.assertEqual(stuff.size(owned.Picture(8, 8, 2, 71, False, ())), 32 + 8)
         self.assertEqual(stuff.path('C:\\Work\\Data\\Materials\\a.BGSM'), 'materials\\a.bgsm')
 
@@ -181,6 +183,13 @@ class Solid(unittest.TestCase):
         got = package.boxes(0)
         np.testing.assert_allclose(got[5], ([0, 0, 0], [222, 226, 226]))
         np.testing.assert_allclose(got[6], ([25, 0, 0], [226, 226, 226]))
+
+    def test_too_many_triangles_become_several_bodies(self):
+        corners = np.random.default_rng(3).uniform(0, 100, (9000, 3))
+        faces = np.arange(9000 // 3 * 3).reshape(-1, 3).repeat(12, 0)
+        parts = bake.bodies(corners, faces)
+        self.assertEqual((len(parts), sum(len(t) for _, t in parts)), (2, len(faces)))
+        self.assertAlmostEqual(sum(v[t].sum() for v, t in parts), corners[faces].sum(), 3)
 
     def test_a_turn_is_a_turn(self):
         np.testing.assert_allclose(np.array([1, 0, 0]) @ solid.turn((0, 0, 2 ** -.5, 2 ** -.5)), (0, 1, 0), atol=1e-12)

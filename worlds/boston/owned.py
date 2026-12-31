@@ -66,6 +66,20 @@ class Archive(Mapped):
         return zlib.decompress(raw) if row.packed else raw
 
 
+def loose(raw):
+    """A picture that lies in an archive as an ordinary DDS file."""
+    height, width = struct.unpack_from('<II', raw, 12)
+    levels, code = max(1, struct.unpack_from('<I', raw, 28)[0]), raw[84:88]
+    if code == b'DX10':
+        return Picture(width, height, levels, struct.unpack_from('<I', raw, 128)[0], False, ()), raw[148:]
+    form = {b'DXT1': 71, b'DXT3': 74, b'DXT5': 77, b'ATI1': 80, b'BC4U': 80, b'ATI2': 83, b'BC5U': 83}.get(code)
+    if form is None and struct.unpack_from('<I', raw, 88)[0] == 32:
+        form = 87 if struct.unpack_from('<I', raw, 92)[0] == 0xFF0000 else 28
+    if form is None:
+        raise ValueError(f'Unknown picture {code}')
+    return Picture(width, height, levels, form, False, ()), raw[128:]
+
+
 class Files:
     """All archives of the game under one roof. Later ones win, as in the game."""
 
@@ -87,6 +101,8 @@ class Files:
     def picture(self, name):
         """The layout of a picture and its levels, largest first, as they are stored."""
         archive, row = self.names[name.replace('/', '\\').lower()]
+        if isinstance(row, Plain):
+            return loose(archive.unpack(row))
         return row, b''.join(archive.unpack(c) for c in row.chunks)
 
 

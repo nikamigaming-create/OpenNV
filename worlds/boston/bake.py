@@ -31,6 +31,7 @@ from .owned import Files, Shared, number, text
 NAME, WORLD = 'FCBoston', 'FCBostonBlock'
 MASTER = 'FalloutNV.esm'
 OWN = 1 << 24
+MOST_SOLID = 30000                              # triangles in one collision body: their corners are counted with 16 bits
 QUARTER = 2048                                  # units along a quarter of a cell
 STOPS = {1, 2, 3, 4, 10, 13, 35}                # the layers of Fallout 4 that stop a walker
 READERS = max(2, (os.cpu_count() or 4) // 4)     # three versions can be made side by side
@@ -172,6 +173,17 @@ def quarter_of(points):
     return tuple(np.floor(points / QUARTER).astype(int).tolist())
 
 
+def bodies(points, faces):
+    """Solid triangles in parts that one collision body of New Vegas can hold: halved across the longer side as often as it takes."""
+    if len(faces) <= MOST_SOLID:
+        used, again = np.unique(faces, return_inverse=True)
+        return [(points[used], again.reshape(-1, 3))]
+    middle = points[faces].mean(1)
+    side = np.argmax(np.ptp(middle, axis=0))
+    low = np.argsort(middle[:, side], kind='stable')
+    return [part for some in np.array_split(low, 2) for part in bodies(points, faces[some])]
+
+
 def merged(job):
     """The merged meshes of one cell, a model for each quarter of it."""
     cell, names, light, drop = job
@@ -207,17 +219,19 @@ def merged(job):
             v.append(points_[used] - middle)
             t.append(again.reshape(-1, 3) + base)
             base += len(used)
-        solid = np.concatenate(v), np.concatenate(t)
+        solid, *more = bodies(np.concatenate(v), np.concatenate(t))
         out = f'boston\\m\\{cell[0]}_{cell[1]}_{q[0]}_{q[1]}.nif'
-        meshes = [nv.mesh(k, r) for k, r in near.items()]
-        if not meshes:
-            meshes = [nv.mesh(nv.Finish(WHITE, FLAT, shiny=False), (np.zeros((3, 3), 'f4'), np.float32([[0, 0, 1]] * 3), np.zeros((3, 2), 'f4'), np.ones((3, 4), 'f4'), np.array([[0, 1, 2]])))]
+        nothing = nv.mesh(nv.Finish(WHITE, FLAT, shiny=False), (np.zeros((3, 3), 'f4'), np.float32([[0, 0, 1]] * 3), np.zeros((3, 2), 'f4'), np.ones((3, 4), 'f4'), np.array([[0, 1, 2]])))
+        meshes = [nv.mesh(k, r) for k, r in near.items()] or [nothing]
         raw = nv.model(out, meshes, solid, far, CHANGE)
         lo = np.min([m.v.min(0) for m in meshes], 0)
         hi = np.max([m.v.max(0) for m in meshes], 0)
         told = dict(triangles=sum(len(m.t) for m in meshes), shapes=sum(-(-len(m.t) // nv.TRIANGLES) for m in meshes), solid=len(solid[1]),
                     far_triangles=sum(len(m.t) for m in far or ()), far_shapes=len(far or ()), box=[*np.floor(lo).astype(int).tolist(), *np.ceil(hi).astype(int).tolist()])
         made.append((out, raw, middle.tolist(), told))
+        for n, (v, t) in enumerate(more):
+            box = [*np.floor(v.min(0)).astype(int).tolist(), *np.ceil(v.max(0)).astype(int).tolist()]
+            made.append((out[:-4] + f'_{n}.nif', nv.model(out, [nothing], (v, t)), middle.tolist(), dict(triangles=1, shapes=1, solid=len(t), box=box)))
     return made, wanted, missing, dict(before=before, unread=dict(unread))
 
 
