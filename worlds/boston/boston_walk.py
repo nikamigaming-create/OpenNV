@@ -10,6 +10,8 @@ from pathlib import Path
 import sys
 import time
 
+import psutil
+
 import private_keys
 import room
 import wire
@@ -28,7 +30,7 @@ EXTRA_MODS = ()
 DISPLAY = (1920, 1080)
 WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', 0), ('iPresentInterval', 0), ('iMultiSample', 4), ('iMaxAnisotropy', 16))
 WORLD = 'FCBostonBlock'
-FORWARD, NEAR = 0, 60
+FORWARD, NEAR = 0, 150                                    # the place is told four times a second: 80 units of running
 LOOKS = 8                                                            # ways to look from each place that is measured standing still
 REFERENCE = (('Goodsprings', 'cow WastelandNV -18 0'), ('Freeside', 'coc FreesideNorthGate'), ('The Strip', 'coc TheStripWorldNew01'))
 
@@ -37,6 +39,23 @@ def prepare(root):
     os.environ['OPENNV_DRAWS'] = BOARD
     OUT.mkdir(parents=True, exist_ok=True)
     return {'Boston': BUILD, 'Draws': Path(os.environ['FC_BOSTON_DRAWS']), 'Test keyboard': private_keys.adapter()}
+
+
+def patient(ask):
+    """Another program's heavy work can make Windows refuse a file for a moment (error 1450). The question is then asked once more."""
+    def asked(*args, **more):
+        for wait in (.1, .4, 1, 3, 6):
+            try:
+                return ask(*args, **more)
+            except OSError as why:
+                say('refused', error=repr(why)[:120])
+                time.sleep(wait)
+        return ask(*args, **more)
+    return asked
+
+
+wire.order, wire.state = patient(wire.order), patient(wire.state)
+private_keys.set_key = patient(private_keys.set_key)
 
 
 def say(what, **told):
@@ -71,7 +90,7 @@ def settled(near=None, seconds=120):
 
 def memory(what):
     space = address_space(int(wire.state()['process']))
-    say(what, video_mb=video_memory(), **{k: (v >> 20 if isinstance(v, int) else v) for k, v in space.items()})
+    say(what, video_mb=video_memory(), **{k: v for k, v in space.items()})
 
 
 def put(place):
@@ -89,7 +108,7 @@ def looks(meter, name, picture=None):
         rows.append(summary(meter.stop()))
         if picture is not None and k in picture:
             wire.sight(OUT / f'{name}-{k}.png')
-    say('looks', name=name, median=[r['median'] for r in rows], draws=[r['draws'] for r in rows], triangles=[r['triangles'] for r in rows])
+    say('looks', name=name, cpu=psutil.cpu_percent(), median=[r['median'] for r in rows], draws=[r['draws'] for r in rows], triangles=[r['triangles'] for r in rows])
     return rows
 
 
@@ -97,8 +116,9 @@ def walk(meter, way):
     """Holds the forward key along the way. Whoever stands still for four seconds is stuck, and that is an answer too."""
     put(way[0])
     time.sleep(2)
-    after, moved, stood, stuck = 1, time.monotonic(), here(), []
+    after, moved, stuck, best = 1, time.monotonic(), [], 1e9
     meter.start()
+    psutil.cpu_percent()
     begun = time.monotonic()
     private_keys.set_key(private_keys.binding(FORWARD))
     try:
@@ -110,8 +130,9 @@ def walk(meter, way):
                 break
             aim = way[after]
             do(f'player.SetAngle Z {math.degrees(math.atan2(aim[0] - at[0], aim[1] - at[1])) % 360:.2f}')
-            if math.dist(at, stood) > 30:
-                stood, moved = at, time.monotonic()
+            left = len(way) - after + math.dist(at[:2], aim[:2]) / 1e4
+            if left < best - .003:                                   # nearer to the end than ever before: walking in circles does not count
+                best, moved = left, time.monotonic()
             elif time.monotonic() - moved > 4:
                 stuck.append([round(a) for a in at])
                 put(aim)
@@ -121,7 +142,7 @@ def walk(meter, way):
             time.sleep(.05)
     finally:
         private_keys.set_key(0)
-    return dict(walked_s=round(time.monotonic() - begun, 1), stuck=stuck, **summary(meter.stop()))
+    return dict(walked_s=round(time.monotonic() - begun, 1), stuck=stuck, cpu=psutil.cpu_percent(), free_mb=psutil.virtual_memory().available >> 20, **summary(meter.stop()))
 
 
 def run(profile):
