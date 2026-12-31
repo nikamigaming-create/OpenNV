@@ -287,12 +287,23 @@ dialogue frame rates and record the remaining 26 performances. The
 [Explore.cmd](../tools/Miniatures/Explore.cmd) opens the [local flight viewer](../tools/Miniatures/README.md).
 It reads installed games and flies the wildlife camera over them, from Morrowind
 to Fallout 4. It has no player and no saves, so it proves nothing about a campaign.
-It builds against the current runtime. No flight has been looked at since it was
-joined with the rest on 30 December 2026.
+All eleven starting regions have been surveyed locally. The Imperial City
+waterfront has gaps in its scenery. Anvil Bay offers a separate coastal view.
+Single-stop flights can hold a steady bearing relative to the orbit. A tracking
+camera follows an exterior resident without steering the actor. Check the
+entire route for obstructions before using a shot.
 
-People who wander use the runtime's one sandbox owner, and the viewer has none of its own.
-Skyrim and Fallout 4 show scenery only. At Boston Common 797 placements were
-unsupported in the last recorded check.
+The Imperial Watch now follows the direction of the authored walk cycle.
+The skeleton's bind rotation was turning its stride across the path. In an
+18-second waterfront check, median horizontal toe drift during estimated
+contact was 1.2% of actor travel on the left and 3.5% on the right. Some
+individual steps still slip. Check turns, stairs and uneven surfaces
+separately. Four of nine residents in that schedule sample reported
+unsupported behaviour.
+
+Skyrim and Fallout 4 show scenery only. At Boston Common the viewer reported
+797 unsupported placements and two missing textures. The local films are
+camera studies. They do not verify gameplay or rendering parity.
 
 ## The cast and the films of Fallout and Fallout 2
 

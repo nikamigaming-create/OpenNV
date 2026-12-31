@@ -34,6 +34,8 @@ param(
     [switch]$Tabletop,
     [switch]$Expansions,
     [switch]$Survey,
+    [switch]$Glide,
+    [switch]$Track,
     [switch]$Tour,
     [switch]$List,
     [switch]$Observe,
@@ -118,7 +120,14 @@ try {
         if ($Interior) { $options += '--interior' }
         if ($Expansions) { $options += '--expansions' }
         if ($Tabletop) { $options += '--tabletop' }
-        if ($Survey) { $options += '--survey' }
+        if ($Survey -or $Glide) { $options += '--survey' }
+        if ($Track) {
+            if (!$Speaker -or $Reading -or $Survey -or $Close -or $Glide -or $Interior -or $Tabletop -or $Stops -or $Rise) {
+                throw 'Tracking needs one exterior speaker without a reading or other camera mode.'
+            }
+            $options += '--track'
+        }
+        if ($Glide) { $options += '--glide' }
         if ($Tour) { $options += '--tour' }
         if ($List) { $options += '--list' }
         if ($Observe -or $Speaker) { $options += '--observe' }

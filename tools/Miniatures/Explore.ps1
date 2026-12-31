@@ -36,6 +36,8 @@ param(
     [switch]$Tabletop,
     [switch]$Expansions,
     [switch]$Survey,
+    [switch]$Glide,
+    [switch]$Track,
     [switch]$Tour,
     [switch]$List,
     [switch]$Observe,
@@ -130,7 +132,7 @@ $options = @{
     Film=$Film; Rate=$Rate; Seconds=$Seconds; Itinerary=$Itinerary; Rise=$Rise; Cast=$Cast; Schedule=$Schedule
     Master=(Join-Path $Steam $pick.Path); Place=$Place; World=$World; Stops=$Stops; Observe=$Observe; Check=$Check
     Plugin=$Plugin; OnlyPlugin=$OnlyPlugin; Content=$Content; Speaker=$Speaker; Reading=$Reading; Offset=$Offset
-    Interior=$Interior; Hardcore=$Hardcore; Expansions=$Expansions; Tabletop=$Tabletop; Survey=$Survey; Tour=$Tour; List=$List
+    Interior=$Interior; Hardcore=$Hardcore; Expansions=$Expansions; Tabletop=$Tabletop; Survey=$Survey; Glide=$Glide; Track=$Track; Tour=$Tour; List=$List
 }
 if ($PSBoundParameters.ContainsKey('Hour')) { $options.Hour = $Hour }
 if ($Detail) { $options.Detail = $Detail }

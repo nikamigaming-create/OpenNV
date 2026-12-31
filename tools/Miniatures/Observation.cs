@@ -5,7 +5,7 @@ using Native::OpenNV.Runtime.Tools;
 
 public partial class Atlas : IWildlifeCountry
 {
-    private bool observing;
+    private bool observing, tracking;
     private WildlifeWatch? watch;
     private readonly WildlifeLens lens = new();
     private readonly Dictionary<Vector2I, List<WildlifeScreen>> screens = [];
@@ -40,10 +40,13 @@ public partial class Atlas : IWildlifeCountry
         if (DisplayServer.GetName() != "headless") WildlifeLens.Prepare();
         ReleaseReading();
         var at = focus * Metres;
+        requestedSubject = null;
         if (args.FirstOrDefault(s => s.StartsWith("--speaker=")) is { } selection)
         {
             var key = selection[10..];
             requestedSubject = residents.SingleOrDefault(r => r.Key.ToString().Equals(key, StringComparison.OrdinalIgnoreCase)).Value;
+            requestedSubject ??= island.Select(w => w.Root).SingleOrDefault(node =>
+                sightNames[node].Equals(key, StringComparison.OrdinalIgnoreCase));
             if (requestedSubject == null && routine != null && uint.TryParse(key, System.Globalization.NumberStyles.HexNumber,
                 System.Globalization.CultureInfo.InvariantCulture, out var reference))
                 requestedSubject = citizens.SingleOrDefault(c => c.Id == reference)?.Root;
@@ -70,7 +73,13 @@ public partial class Atlas : IWildlifeCountry
         if (closeShot && requestedSubject == null) throw new InvalidDataException("A close interview requires a placed speaker.");
         watch = !tabletop && !closeShot && !args.Contains("--survey") && stops.Count == 1 && (residents.Count > 0 || island.Count > 0 || citizens.Count > 0) ?
             new WildlifeWatch(this, at - direction * 125 + Vector3.Up * 35, [at + direction * 55, at - direction * 55], portrait) : null;
-        if (watch == null && !closeShot) PrepareRoute();
+        tracking = args.Contains("--track");
+        if (tracking && (watch == null || requestedSubject == null || readings.Count != 0 || approach != 0 || checkingSight))
+            throw new InvalidDataException("Tracking needs one visible exterior resident and no reading or approach.");
+        bool glide = args.Contains("--glide");
+        if (glide && (tabletop || stops.Count != 1 || closeShot || !args.Contains("--survey") || requestedSubject != null))
+            throw new InvalidDataException("A glide needs a single survey destination without a subject or tabletop.");
+        if (watch == null && !closeShot) PrepareRoute(glide);
         caption.Visible = false;
         if (status != null) status.Visible = false;
         if (checkingSight)
@@ -286,6 +295,16 @@ public partial class Atlas : IWildlifeCountry
         WildlifeView view;
         UpdateReading();
         if (closeShot) view = CloseView();
+        else if (tracking)
+        {
+            // A fixed world bearing lets feet be inspected against the ground
+            // through a full stride. No camera easing or changes to the actor.
+            var actor = requestedSubject!;
+            if (!actor.IsVisibleInTree()) throw new InvalidDataException("Tracked resident left the active scene.");
+            var aim = actor.GlobalPosition * (Metres / mapScale) + Vector3.Up;
+            var arm = new Vector3(0, 2.4f, 5.8f).Rotated(Vector3.Up, surveyHeading);
+            view = new(aim + arm, aim, 3.1f * frameScale, 1.5f);
+        }
         else if (watch != null)
         {
             watch.HoldInterview = readings.Count > 0 && elapsed + chapterOffset < InterviewEnd + 1.25;

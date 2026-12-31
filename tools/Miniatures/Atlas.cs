@@ -11,6 +11,7 @@ public partial class Atlas : Node3D
             if (args[0] == "audit")
             {
                 PaintAudit.Fixtures();
+                ToeTravel.Fixture(this);
                 byte[] sample = [0, 0, 128, 63, 2, 255, 253, 4, 0, 0, 0];
                 if (!Landscape.Decode(sample, 2).SequenceEqual(new float[] { 3f / 16, 2f / 16, 0, 4f / 16 }))
                     throw new InvalidDataException("Delta test");
@@ -49,7 +50,7 @@ public partial class Atlas : Node3D
             // A menu jump replaces the old shot and its subject. Keep the same
             // installation, plugin order, language and world catalogue.
             string[] oneShot = ["--speaker=", "--reading=", "--offset=", "--stop=", "--rise=", "--heading=", "--angle=", "--portrait", "--close", "--tour"];
-            args = args.Where(value => !oneShot.Any(prefix => value.StartsWith(prefix, StringComparison.Ordinal))).ToArray();
+            args = args.Where(value => value != "--track" && !oneShot.Any(prefix => value.StartsWith(prefix, StringComparison.Ordinal))).ToArray();
         }
         submitted = args.Any(s => s.StartsWith("--rays=")) ? [] : null;
         if (args.SingleOrDefault(a => a.StartsWith("--detail=")) is { } radius)

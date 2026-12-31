@@ -56,6 +56,14 @@ editor IDs, wilderness locations and test spaces.
 .\Explore.ps1 -Game 11 -Interview 'Kit Vela'
 ```
 
+Use `-Track -Speaker <reference>` for a continuous exterior view of a placed
+resident. Morrowind accepts a unique loaded NPC ID as the speaker. The
+lens follows at a fixed world bearing so foot contact can be
+checked against the road. Adjust `-Heading` and `-Span` for the surroundings.
+The camera does not avoid walls or change the resident's route.
+
+Use `-Glide` for a single destination to keep a steady orbit during the descent.
+It implies `-Survey` and accepts `-Heading`, `-Establish` and `-Span`.
 Use `-Survey` for the continuous town approach, `-Establish` for the initial
 vertical span in cells, `-Span` for the final framing multiplier and `-Heading`
 for a rotation in degrees. `-Detail` sets the detailed object radius in cells.
@@ -97,6 +105,14 @@ synthetic checks and a record inventory. Fallout 4's strict check also requires
 all palette pairs. Add `--inventory` to report missing pairs. With a master
 and place, `--residents` samples five seconds. In Oblivion add
 `--watch-time=120` to observe two minutes without skipping hours.
+The Oblivion resident check reports horizontal toe drift divided by horizontal
+actor travel during low, nearly level parts of each stride. Missing bones
+and zero samples provide no evidence. The measure checks the pose against
+the route. Stairs and uneven ground need separate collision checks.
+
+```powershell
+& $Godot --headless --fixed-fps 60 --path . -- $OblivionMaster 'Imperial City Waterfront' --residents --hour=10 --watch-time=18
+```
 
 The viewer runs without a player or save authority. The Fallout 3 and New
 Vegas adapters use native NPC appearance, movement and package owners in a

@@ -145,7 +145,7 @@ public partial class Atlas
 
     // The wildlife lens samples a continuous flight with a slow orbit in each
     // town. Reorient high in the air. The bearing is equivalent modulo half a turn.
-    private void PrepareRoute()
+    private void PrepareRoute(bool glide)
     {
         int count = SurveyLength * 24 + 1;
         positions = new Vector3[count]; aims = new Vector3[count]; heights = new float[count];
@@ -163,6 +163,9 @@ public partial class Atlas
             towns[n] = towns[n] with { Heading = heading };
             prior = heading;
         }
+        // A single uninterrupted descent keeps the destination bearing throughout.
+        // The orbit still advances at its normal rate, including across touchdown.
+        if (glide) start = start with { Heading = towns[0].Heading };
         var pitches = towns.Select((town, n) => ClearPitch(town, first + 13 * n + 10)).ToArray();
         var end = start with { Heading = prior + MathF.IEEERemainder(-Turn * SurveyLength - prior, Mathf.Tau) };
         for (int i = 0; i < count; i++)

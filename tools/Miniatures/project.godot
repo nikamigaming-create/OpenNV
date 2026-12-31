@@ -49,3 +49,71 @@ opennv_lod_camera_xz={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+opennv_tactical_subject={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_tactical_partner={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_tactical_cut={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_sky_above={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+opennv_submerged_color={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_submerged_range={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_shipped_region={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_stand_region={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_near_edges={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_loaded_edges={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_cell_side={
+"type": "float",
+"value": 58.5
+}
+opennv_detail_bounds={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_detail_cells={
+"type": "sampler2D",
+"value": ""
+}
+opennv_ray_seen={
+"type": "sampler2D",
+"value": ""
+}
+opennv_ray_lamps={
+"type": "sampler2D",
+"value": ""
+}
+opennv_ray_eye={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+opennv_ray_steps={
+"type": "vec4",
+"value": Vector4(1, 1, 0, 0)
+}
