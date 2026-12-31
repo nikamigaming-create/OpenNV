@@ -5,7 +5,8 @@
 The motion between two pictures carries the first one over to the second. Land that only comes nearer is found again that way. What was not
 there a moment ago is not, and stays as a patch of difference. A patch counts as a pop when it was still missing one picture earlier and is
 still there one picture later. What vanishes at once counts too, by the land that shows in its place. It is a yardstick between two films of the same
-flight, not a count of objects.
+flight, not a count of objects. It holds for a flight well above the ground. Low down, wires, masts and fences slide across each other and are
+marked although nothing popped: look at the pictures there.
 """
 import sys
 

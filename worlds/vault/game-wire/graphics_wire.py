@@ -4,7 +4,7 @@ FC_TRAVERSAL_XR=1 takes the same trip in TTWVR and the simulated headset, seen f
 FC_GRAPHICS names a 32-bit d3d9.dll for the disposable game (DXVK, for example). Without it the game draws through Windows. Both runs use the
 same display layer. FC_CODE_SEEN names a folder for the game's code of the plain run, to compare with TTWVR's. FC_SMOOTH=1 adds our
 Smooth Land. FC_FAR=1 adds the player's own TTWVR far land pack, and FC_GRID=7 loads more
-land in full detail. FC_HORIZON=300000 loads far land from that distance. FC_LOW=600 follows the ground at that height, at 154 km/h. FC_QUICK=5 flies the fast straight five times and nothing else, for a comparison of two such runs. FC_FILM names a folder
+land in full detail. FC_SPLIT=3 draws far land finer from twice the usual 1.5. FC_LOW=600 follows the ground at that height, at 154 km/h. FC_QUICK=5 flies the fast straight five times and nothing else, for a comparison of two such runs. FC_FILM names a folder
 for a film of one more such flight. It measures the game's address space, video memory and main-loop intervals, not GPU presentation.
 """
 import ctypes
@@ -26,7 +26,7 @@ FAR_LAND = Path('D:/TTWVR/Filthy Flashlight/mods/TTWVR LOD Medium')      # the p
 PLUGINS, EXTRA_MODS = (('TTWVR LOD.esp',) if FAR else ()), ()
 DISPLAY = (1920, 1080)
 LOW = int(os.environ.get('FC_LOW', '0'))
-HORIZON = os.environ.get('FC_HORIZON', '')
+SPLIT = os.environ.get('FC_SPLIT', '')
 GRID = int(os.environ.get('FC_GRID', '5'))      # squares of land in full detail along each side, with the player in the middle
 WISHES = (*stream_wire.WISHES, ('iPresentInterval', 0), ('uGridsToLoad', GRID), ('uExterior Cell Buffer', (GRID + 1) ** 2))
 WIRE_MOD = stream_wire.WIRE_MOD
@@ -275,9 +275,9 @@ def run(profile):
         restored(profile, pid)
     stream_wire.checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13', 'DisablePlayerControls 1 1 1 1 1 1 1',
                         f'let rFly := CompileScript "{stream_wire.FLY}"', 'SetGameMainLoopCallback rFly 1 1 1', refs='ref rFly\n')
-    if HORIZON:
-        stream_wire.checked(f'SetNumericINISetting "fBlockLoadDistance:TerrainManager" {HORIZON}', 'SetFunctionValue 1')
-        say('horizon', wire.script('GetNumericINISetting "fBlockLoadDistance:TerrainManager"'))
+    if SPLIT:
+        stream_wire.checked(f'SetNumericINISetting "fSplitDistanceMult:TerrainManager" {SPLIT}', 'SetFunctionValue 1')
+        say('split', wire.script('GetNumericINISetting "fSplitDistanceMult:TerrainManager"'))
     measure(pid, 'start')
     if CODE:
         see_code(pid)
