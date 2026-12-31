@@ -1,0 +1,256 @@
+"""Checks the readers, the converter's sums and the translator on small things made here. No file of any game is needed.
+
+python -m unittest worlds.boston.test_boston
+"""
+import struct
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+import numpy as np
+
+from worlds.boston import attached, meter, owned, pex, solid, stuff
+from worlds.boston.attached import Thing
+from worlds.boston.certain import settled
+from worlds.boston.pex import Function, Name, Object, Property
+from worlds.boston.translate import Book, Context, translate
+
+N = Name
+
+
+class Compiled:
+    """Writes a small compiled script, with the numbers of its words as the real ones have them."""
+
+    def __init__(self):
+        self.words = []
+
+    def word(self, text):
+        if text not in self.words:
+            self.words.append(text)
+        return struct.pack('<H', self.words.index(text))
+
+    def value(self, v):
+        if v is None:
+            return b'\0'
+        if isinstance(v, Name):
+            return b'\1' + self.word(v.word)
+        if isinstance(v, str):
+            return b'\2' + self.word(v)
+        if isinstance(v, bool):
+            return struct.pack('<BB', 5, v)
+        return struct.pack('<Bi', 3, v) if isinstance(v, int) else struct.pack('<Bf', 4, v)
+
+    def many(self, rows):
+        return struct.pack('<H', len(rows)) + b''.join(rows)
+
+    def step(self, name, values):
+        number = next(i for i, s in enumerate(pex.STEPS) if s[0] == name)
+        *plain, more = values if pex.STEPS[number][1].endswith('*') else (*values, None)
+        out = bytes((number,)) + b''.join(map(self.value, plain))
+        return out if more is None else out + self.value(len(more)) + b''.join(map(self.value, more))
+
+    def function(self, f):
+        pairs = lambda rows: self.many([self.word(a) + self.word(b) for a, b in rows])
+        return self.word(f.gives) + self.word('') + struct.pack('<IB', 0, f.flags) + pairs(f.takes) + pairs(f.locals) + self.many([self.step(*s) for s in f.steps])
+
+    def file(self, o):
+        inside = self.word(o.parent) + self.word('') + struct.pack('<BI', o.const, 0) + self.word(o.begins) + self.many([])
+        inside += self.many([self.word(n) + self.word(k) + bytes(4) + self.value(v) + b'\0' for n, (k, v) in o.variables.items()])
+        inside += self.many([self.word(p.name) + self.word(p.type) + self.word('') + struct.pack('<IB', 0, p.flags) + self.word(p.behind) for p in o.properties.values()])
+        inside += self.many([self.word(s) + self.many([self.word(f.name) + self.function(f) for f in some.values()]) for s, some in o.states.items()])
+        whole = self.many([self.word(o.name) + struct.pack('<I', len(inside) + 4) + inside])
+        text = lambda t: struct.pack('<H', len(t)) + t.encode()
+        return (struct.pack('<IBBHQ', pex.MAGIC, 3, 9, 2, 0) + text('here') * 3 + self.many([text(w) for w in self.words]) + b'\0' + self.many([]) + whole)
+
+
+def script(name, parent='', properties=(), variables=None, states=None, **functions):
+    """An object as the reader gives it."""
+    made = Object(name, parent, '', False)
+    made.variables = dict(variables or {})
+    for prop, kind in properties:
+        made.properties[prop] = Property(prop, kind, 7, f'::{prop}_var')
+        made.variables[f'::{prop}_var'] = kind, None
+    made.states = {'': functions, **(states or {})}
+    return made
+
+
+def function(name, *steps, takes=(), local=()):
+    return Function(name, 'None', 0, list(takes), [('::nonevar', 'None'), *local], list(steps))
+
+
+def translated(main, *others, values=None):
+    known = {o.name.lower(): o for o in (main, script('Quest'), script('ObjectReference'), script('Actor', 'ObjectReference'), *others)}
+    return translate(Context(Book(known.get), main.name, values))
+
+
+class Reading(unittest.TestCase):
+    def test_compiled_script(self):
+        steps = ('callstatic', [N('game'), N('GetPlayer'), N('::temp0'), []]), ('call', [N('AddItem'), N('::temp0'), N('::nonevar'), [N('What'), 2, True]]), ('jump', [-2])
+        made = script('Gift', 'Quest', [('What', 'form')], Give=function('Give', *steps, local=[('::temp0', 'actor')]))
+        made.states = {'': {'give': made.states['']['Give']}}
+        read = pex.read(Compiled().file(made))
+        self.assertEqual((read.name, read.parent, read.properties['What'].behind), ('Gift', 'Quest', '::What_var'))
+        self.assertEqual(read.states['']['give'].steps, [tuple(s) for s in steps])
+
+    def test_a_script_that_ends_too_late_is_refused(self):
+        with self.assertRaises(ValueError):
+            pex.read(Compiled().file(script('Empty')) + b'\0')
+
+    def test_scripts_on_a_quest(self):
+        text = lambda t: struct.pack('<H', len(t)) + t.encode()
+        one = lambda name, rows: text(name) + b'\0' + struct.pack('<H', len(rows)) + b''.join(text(n) + struct.pack('<BB', k, 1) + v for n, k, v in rows)
+        raw = struct.pack('<hhH', 6, 2, 1) + one('Keeper', [('Stage', 3, struct.pack('<i', 50)), ('Who', 1, struct.pack('<HhI', 0, 4, 0x123)),
+                                                          ('All', 13, struct.pack('<Iii', 2, 7, 8))])
+        raw += b'\3' + struct.pack('<H', 1) + one('QF', []) + struct.pack('<HhiB', 40, 0, 0, 1) + text('QF') + text('Fragment_40')
+        raw += struct.pack('<H', 1) + struct.pack('<HhI', 0, 42, 0) + struct.pack('<hhH', 6, 2, 1) + one('OnUse', [])
+        got = attached.read(raw, True)
+        self.assertEqual(got.scripts[0].values, dict(stage=50, who=Thing(0x123, 4), all=[7, 8]))
+        self.assertEqual((got.fragments, got.aliases[42][0].name), ({(40, 0): 'Fragment_40'}, 'OnUse'))
+
+    def test_archives(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path, said = Path(folder) / 'a.ba2', b'hello ' * 20
+            packed, names = zlib.compress(said), b''.join(struct.pack('<H', len(n)) + n for n in (b'Strings/A.txt', b'b.nif'))
+            rows, at = b'', 24 + 72
+            for raw, full, small in ((packed, len(said), len(packed)), (b'plain', 5, 0)):
+                rows += bytes(16) + struct.pack('<QIII', at, small, full, 0xBAADF00D)
+                at += len(raw)
+            path.write_bytes(struct.pack('<4sI4sIQ', b'BTDX', 1, b'GNRL', 2, at) + rows + packed + b'plain' + names)
+            got = owned.Archive(path)
+            self.assertEqual([got.unpack(got.names[n]) for n in ('strings\\a.txt', 'b.nif')], [said, b'plain'])
+            got.raw.close()
+
+    def test_shared_geometry_reads_across_its_pieces(self):
+        with tempfile.TemporaryDirectory() as folder:
+            whole = np.random.default_rng(1).integers(0, 256, owned.PIECE + 900, 'u1').tobytes()
+            packed = [zlib.compress(whole[:owned.PIECE]), zlib.compress(whole[owned.PIECE:])]
+            at, rows = 12 + 16, b''
+            for p in packed:
+                rows, at = rows + struct.pack('<II', len(p), at), at + len(p)
+            path = Path(folder) / 'a.csg'
+            path.write_bytes(struct.pack('<4sII', b'bcsg', 1, 2) + rows + b''.join(packed))
+            got = owned.Shared(path)
+            self.assertEqual(got.read(owned.PIECE - 5, 300), whole[owned.PIECE - 5:owned.PIECE + 295])
+            got.raw.close()
+
+    def test_texts_by_number(self):
+        def table(rows, sized):
+            body, heads = b'', b''
+            for number, line in rows:
+                heads += struct.pack('<II', number, len(body))
+                body += (struct.pack('<I', len(line) + 1) if sized else b'') + line + b'\0'
+            return struct.pack('<II', len(rows), len(body)) + heads + body
+
+        class Fake:
+            def read(self, name):
+                return {'.strings': table([(7, b'Door')], False), 'dlstrings': table([(8, b'A long text')], True), 'ilstrings': table([], True)}[name[-9:] if 'lst' in name else name[-8:]]
+        self.assertEqual(owned.words(Fake()), {7: 'Door', 8: 'A long text'})
+
+    def test_plain_pictures(self):
+        row = owned.Picture(2, 1, 1, 87, False, ())
+        self.assertEqual(stuff.pixels(row, bytes((1, 2, 3, 4, 5, 6, 7, 8))).getpixel((0, 0)), (3, 2, 1, 4))
+        self.assertEqual(stuff.size(owned.Picture(8, 8, 2, 71, False, ())), 32 + 8)
+        self.assertEqual(stuff.path('C:\\Work\\Data\\Materials\\a.BGSM'), 'materials\\a.bgsm')
+
+
+class Solid(unittest.TestCase):
+    def volume(self, made):
+        p, t = made
+        return np.einsum('ij,ij->i', p[t[:, 0]], np.cross(p[t[:, 1]], p[t[:, 2]])).sum() / 6
+
+    def test_hull_of_a_box_with_points_inside(self):
+        corners = np.array([[x, y, z] for x in (0, 2) for y in (0, 3) for z in (0, 4)], float)
+        made = solid.hull(np.concatenate([corners, np.random.default_rng(2).uniform(.1, 1.9, (40, 3))]))
+        self.assertAlmostEqual(self.volume(made), 24)
+        self.assertEqual(len(made[1]), 12)
+
+    def test_hull_of_a_sheet_has_two_sides(self):
+        p, t = solid.hull([[0, 0, 0], [4, 0, 0], [4, 4, 0], [0, 4, 0]])
+        ways = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])[:, 2]
+        self.assertEqual((ways[ways > 0].sum(), ways[ways < 0].sum()), (32, -32))
+        self.assertIsNone(solid.hull([[0, 0, 0], [1, 1, 1], [2, 2, 2]]))
+
+    def test_boxes_of_a_search_tree(self):
+        """Every step takes its square of a 226th off each side of the box before it. Convex pieces are written in these boxes."""
+        package = solid.Package.__new__(solid.Package)
+        head, left, right = (0, 0, 0, 2 | 1), (0x02, 0, 0, 5 << 1), (0x50, 0, 0, 6 << 1)      # the right one begins two nodes after the head
+        nodes = bytes((*head, *left, *right))
+        section = struct.pack('<QII', 0, 3, 0) + struct.pack('<8f', 0, 0, 0, 0, 226, 226, 226, 0)
+        package.raw, package.base, package.links = section + nodes, 0, {0: len(section)}
+        got = package.boxes(0)
+        np.testing.assert_allclose(got[5], ([0, 0, 0], [222, 226, 226]))
+        np.testing.assert_allclose(got[6], ([25, 0, 0], [226, 226, 226]))
+
+    def test_a_turn_is_a_turn(self):
+        np.testing.assert_allclose(np.array([1, 0, 0]) @ solid.turn((0, 0, 2 ** -.5, 2 ** -.5)), (0, 1, 0), atol=1e-12)
+
+
+class Certain(unittest.TestCase):
+    def test_a_dead_way_is_left_out(self):
+        steps = [('length', [N('n'), N('list')]), ('gt', [N('some'), N('n'), 0]), ('jumpunless', [N('some'), 3]), ('call', [N('Bad'), N('self'), N('::nonevar'), []]),
+                 ('jump', [2]), ('call', [N('Good'), N('self'), N('::nonevar'), [N('some')]]), ('return', [None])]
+        f = function('F', *steps, takes=[('list', 'form[]')], local=[('n', 'Int'), ('some', 'Bool')])
+        self.assertEqual([s[0] for s in settled(f, {'list': []}, lambda _: None).steps], ['length', 'gt', 'call', 'return'])
+        self.assertEqual(settled(f, {'list': []}, lambda _: None).steps[2], ('call', [N('Good'), N('self'), N('::nonevar'), [False]]))
+        self.assertEqual(settled(f, {}, lambda _: None).steps, [tuple(s) for s in steps])
+
+    def test_what_a_loop_changes_is_not_certain(self):
+        steps = [('assign', [N('i'), 0]), ('lt', [N('go'), N('i'), 3]), ('jumpunless', [N('go'), 3]), ('iadd', [N('i'), N('i'), 1]), ('jump', [-3])]
+        f = function('F', *steps, local=[('i', 'Int'), ('go', 'Bool')])
+        self.assertEqual(settled(f, {}, lambda _: None).steps, [tuple(s) for s in steps])
+
+
+class Translating(unittest.TestCase):
+    STAGE = 'call', [N('SetStage'), N('::Hunt_var'), N('::nonevar'), [20]]
+
+    def test_a_door_that_sets_a_stage(self):
+        use = function('OnActivate', ('callstatic', [N('game'), N('GetPlayer'), N('::temp0'), []]), ('eq', [N('::temp1'), N('who'), N('::temp0')]),
+                       ('jumpunless', [N('::temp1'), 2]), self.STAGE, takes=[('who', 'objectreference')], local=[('::temp0', 'actor'), ('::temp1', 'Bool')])
+        made = translated(script('Door', 'ObjectReference', [('Hunt', 'quest')], onactivate=use))
+        self.assertFalse(made.refused)
+        text = next(t for n, t in made.files.items() if n != made.events['onactivate'])
+        for line in ('if eval (iTemp12)', 'SetStage rForm0 20', 'endif', 'begin function {rWho0}'):
+            self.assertIn(line, text)
+
+    def test_what_new_vegas_cannot_do_is_refused_with_a_reason(self):
+        slow = function('Slow', ('callstatic', [N('utility'), N('Wait'), N('::nonevar'), [1.5]]))
+        after = function('After', ('call', [N('Slow'), N('self'), N('::nonevar'), []]))
+        made = translated(script('Two', 'Quest', slow=slow, after=after))
+        self.assertEqual(sorted(why.kind for why in made.refused.values()), ['needs a refused function', 'waits'])
+        self.assertFalse(made.files)
+
+    def test_a_shared_function_is_made_for_what_is_certain(self):
+        """The place check cannot be translated, but with no list of places it never runs."""
+        check = function('Check', ('length', [N('n'), N('places')]), ('gt', [N('b'), N('n'), 0]), ('jumpunless', [N('b'), 2]),
+                         ('call', [N('IsChild'), N('::nonevar'), N('::nonevar'), []]), ('call', [N('SetStage'), N('q'), N('::nonevar'), [N('s')]]),
+                         takes=[('q', 'quest'), ('s', 'Int'), ('places', 'location[]')], local=[('n', 'Int'), ('b', 'Bool')])
+        call = function('OnActivate', ('callstatic', [N('Shared'), N('Check'), N('::nonevar'), [N('::Hunt_var'), -1, None]]))
+        made = translated(script('Case', 'ObjectReference', [('Hunt', 'quest')], onactivate=call), script('Shared', check=check), values=dict(hunt=Thing(5)))
+        self.assertFalse(made.refused)
+        self.assertIn('(0 - 1)', ''.join(made.files.values()))      # a bare -1 would be taken away from what stands before it
+
+    def test_a_loop(self):
+        count = function('Count', ('assign', [N('i'), 0]), ('lt', [N('go'), N('i'), 3]), ('jumpunless', [N('go'), 4]), self.STAGE, ('iadd', [N('i'), N('i'), 1]), ('jump', [-4]),
+                         local=[('i', 'Int'), ('go', 'Bool')])
+        text = next(iter(translated(script('Loop', 'Quest', [('Hunt', 'quest')], count=count)).files.values()))
+        self.assertEqual([w for line in text.split('\n') if (w := line.strip().split(' ')[0]) in ('while', 'if', 'break', 'endif', 'loop')], ['while', 'if', 'break', 'endif', 'loop'])
+
+    def test_states_share_one_door(self):
+        go = function('OnActivate', ('call', [N('GotoState'), N('self'), N('::nonevar'), ['Done']]))
+        made = translated(script('Once', 'ObjectReference', states={'Done': {'onactivate': function('OnActivate')}}, onactivate=go))
+        self.assertFalse(made.refused)
+        self.assertIn('AuxVarGetFlt "FCB_Once_state"', made.files[made.events['onactivate']])
+
+
+class Measuring(unittest.TestCase):
+    def test_summary(self):
+        rows = np.zeros(100, meter.FRAME)
+        rows['ms'], rows['draws'] = 10, 500
+        rows['ms'][7], rows['draws'][7] = 60, 900
+        got = meter.summary(rows)
+        self.assertEqual([got[k] for k in ('median', 'p99', 'worst', 'over25', 'over50', 'draws', 'most_draws')], [10, 10, 60, 1, 1, 500, 900])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -4,9 +4,11 @@ It translates what New Vegas can do in the same moment, and refuses the rest wit
 ``python -m worlds.boston.count`` runs it over every script of the player's own Fallout 4 and adds up both.
 """
 import re
+import zlib
 from dataclasses import dataclass, field
 
 from .attached import Thing
+from .certain import UNKNOWN, settled, target as written
 from .pex import AUTO, NATIVE, Name
 
 NOTHING = '::nonevar'
@@ -284,7 +286,10 @@ class Writer:
         """Another translated function, asked for once at the top."""
         script, state, word = made
         takes = next(f[word] for f in script.states.values() if word in f).takes
+        sure = {n: [] if v is None and kind.endswith('[]') else v for v, (n, kind) in zip(values, takes) if v is None or type(v) in (bool, list) or v == -1}
+        made = self.context.fixed(made, sure)
         said = [self.say([] if v is None and kind.endswith('[]') else v) for v, (_, kind) in zip(values, takes)]
+        said = [f'(0 - {v[1:]})' if v.startswith('-') else v for v in said]         # behind another number it would be taken away from it
         self.put(target, ' '.join([f'Call {self.file(self.context.file(made))}', *said]))
 
     def file(self, name):
@@ -450,7 +455,7 @@ class Context:
         self.fill = fill or (lambda alias: Thing(1))
         self.names = names
         self.family = book.family(name)
-        self.found, self.changed, self.helpers = {}, set(), {}
+        self.found, self.changed, self.wanted = {}, set(), {}
         for script in reversed(self.line):
             for prop in script.properties.values():
                 if prop.flags & AUTO:
@@ -459,9 +464,7 @@ class Context:
                 self.found.setdefault(word.lower(), (kind, 'variable', word.lower(), first))
             for _, function in script.functions():
                 for step, values_ in function.steps:
-                    # What a script writes to is no constant, however it was set in the editor.
-                    into = values_[2] if step in ('call', 'callstatic', 'get') else values_[1] if step == 'callparent' else values_[0] if values_ else None
-                    if step not in ('set', 'jumpif', 'jumpunless', 'return', 'setitem', 'add', 'insert', 'remove', 'clear') and isinstance(into, Name):
+                    if into := written(step, values_):      # what a script writes to is no constant, however it was set in the editor
                         self.changed.add(into.word.lower())
                     if step == 'set' and values_[1] == Name('self'):
                         self.changed.add(f'::{values_[0].word.lower()}_var')
@@ -527,8 +530,23 @@ class Context:
         function = script and script.states.get('', {}).get(word)
         if not function or function.flags & NATIVE:
             return None
-        self.helpers[where, word] = script
         return script, 'helper', word
+
+    def fixed(self, made, sure):
+        """The version of a function for what is certain at this call. A function that depends on the state of its script has only one version."""
+        script, state, word = made
+        if state != 'helper' and (state is not None or not sure or any(word in f for one in self.line for s, f in one.states.items() if s)):
+            return made
+        tag = zlib.crc32(repr(sorted(sure.items())).encode()) & 0xffff if sure else 0
+        fresh = script, f'helper{tag:04x}' if state == 'helper' else f'sure{tag:04x}', word
+        self.wanted[self.file(fresh)] = fresh, sure
+        return fresh
+
+    def certain(self, word):
+        """What a value of the script itself is on this thing, if nothing ever changes it."""
+        if self.values is None or word not in self.found or word in self.changed:
+            return UNKNOWN
+        return self.find(word)[1]
 
     def parent(self, script, word):
         at = self.line.index(script)
@@ -539,8 +557,8 @@ class Context:
 
     def file(self, made):
         script, state, word = made
-        if state == 'helper':
-            return f'FCBoston/Helper_{plain(script.name)}_{plain(word)}.txt'
+        if state and state.startswith('helper'):
+            return f'FCBoston/Helper_{plain(script.name)}_{plain(word)}_{state[6:]}.txt'
         return f'FCBoston/{self.name}_{plain(word)}' + ('' if state is None else f'_{self.line.index(script)}_{plain(state)}') + '.txt'
 
 
@@ -549,17 +567,17 @@ BROUGHT = ('quest', 'objectreference', 'actor', 'referencealias', 'form', 'scrip
 
 def translate(context):
     """Everything that a script does on its thing. A function that needs a refused one is refused with it."""
-    made, needs, everywhere, owners = Made(context.name), {}, {}, {}
+    made, needs, everywhere, owners, wanted = Made(context.name), {}, {}, {}, {}
 
-    def write(script, state, word, function, whose):
+    def write(script, state, word, function, whose, sure=None):
         file, title = whose.file((script, state, word)), f'{script.name}.{state}.{function.name}'
         owners[file] = title
         try:
-            writer = Writer(script, function, whose)
+            writer = Writer(script, settled(function, sure or {}, whose.certain), whose)
             made.files[file], needs[file] = writer.text(), set(writer.scripts)
+            wanted.update({name: (*want, whose) for name, want in whose.wanted.items()})
         except Refused as why:
             made.refused[title] = why
-        return title not in made.refused
 
     for script in context.line:
         if script.name.lower() in BROUGHT:
@@ -570,15 +588,14 @@ def translate(context):
                     continue
                 write(script, state, word, function, context)
                 everywhere.setdefault(word, {}).setdefault(state.lower(), (script, state, word, function))
-    ahead, seen = dict(context.helpers), set()
-    while ahead:
-        (where, word), script = ahead.popitem()
-        if (where, word) in seen:
-            continue
-        seen.add((where, word))
-        helper = Context(context.book, where, {}, place=context.place, fill=context.fill, names=context.names)
-        write(script, 'helper', word, script.states[''][word], helper)
-        ahead.update(helper.helpers)
+    done = set()
+    while todo := [name for name in wanted if name not in done]:
+        for name in todo:
+            done.add(name)
+            (script, state, word), sure, whose = wanted[name]
+            if state.startswith('helper'):
+                whose = Context(context.book, script.name, {}, place=context.place, fill=context.fill, names=context.names)
+            write(script, state, word, next(f[word] for f in script.states.values() if word in f), whose, sure)
     for word, states in everywhere.items():
         file = context.file((None, None, word))
         try:

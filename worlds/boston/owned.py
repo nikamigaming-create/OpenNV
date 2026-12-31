@@ -110,6 +110,19 @@ class Shared(Mapped):
         return b''.join(self.piece(i) for i in range(first, last + 1))[at - first * PIECE:][:size]
 
 
+def words(files, language='en'):
+    """Every text of the game by its number. Only the first kind of table is without the length of each text."""
+    said = {}
+    for kind in ('strings', 'dlstrings', 'ilstrings'):
+        raw = files.read(f'strings\\fallout4_{language}.{kind}')
+        count, _ = struct.unpack_from('<II', raw)
+        first = 8 + 8 * count
+        for number, at in struct.iter_unpack('<II', raw[8:first]):
+            at += first + (0 if kind == 'strings' else 4)
+            said[number] = raw[at:raw.index(b'\0', at)].decode('utf-8', 'replace')
+    return said
+
+
 def number(name):
     """The number by which a merged mesh names the file its geometry lies in."""
     table, crc = [], 0
