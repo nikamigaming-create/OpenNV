@@ -1,6 +1,6 @@
 """The whole first job in one flat TTW: New, license, the hill, the doctor, the bag, Truck 77, the road home and the yard.
 
-FC_FROM starts at a milestone an earlier run reached (licensed, awake, discharged). The truck is driven with the real walking keys and things
+FC_FROM starts at a milestone an earlier run reached (licensed, awake, discharged, goodsprings, repaired). The truck is driven with the real walking keys and things
 are used with the real Use key. Whatever a player would not have done is an assist: it is named as it happens and counted at the end.
 """
 import math
@@ -26,6 +26,7 @@ PLUGINS, EXTRA_MODS, WISHES = trip_wire.PLUGINS, trip_wire.EXTRA_MODS, trip_wire
 NATIVE_SOUND = True                          # a spoken line only ends where the game's own sound plays it
 KEPT = Path(__file__).resolve().parents[1] / 'asterisk-build/mojave'
 VAULT, CAB, HOUSE, YARD = '000800 kind 57', '000A00 kind 57', '103DF9 kind 57', '000D00 kind 57'
+MOJAVE = '0DA726 kind 65'                    # out of doors the world is looked at, not the cell
 FORWARD, BACK, LEFT, RIGHT, USE = 0, 1, 2, 3, 5
 EYE = 118                                   # how high the eyes are over the feet
 BEGAN = time.monotonic()
@@ -75,7 +76,7 @@ def keep(profile, name):
 def load(name, cell):
     say('load', name, wire.order('console', f'load Mojave-{name}', 15))
     time.sleep(3)
-    require(wire.wait('cell', cell, 60) and wire.wait('loading', '0', 30), True, 'loaded ' + name)
+    require(wire.wait('world' if cell == MOJAVE else 'cell', cell, 60) and wire.wait('loading', '0', 30), True, 'loaded ' + name)
     time.sleep(4)
 
 
@@ -254,11 +255,17 @@ def goodsprings(profile):
     require(HOUSE in str(wire.state().get('cell')), False, 'out of the door')
     notices(quiet=12, longest=120)
     now('goodsprings')
+    keep(profile, 'goodsprings')
 
 
-def truck():
+def repair(profile):
     assist('set beside the truck, part after part')
     home_wire.repair('mojave')
+    now('repaired')
+    keep(profile, 'repaired')
+
+
+def drive_home():
     home_wire.gates()
     home_wire.beside(home_wire.DOOR)
     use(home_wire.DOOR)
@@ -301,14 +308,14 @@ def reloaded(profile):
 def run(profile):
     begin = os.environ.get('FC_FROM', '')
     legs = [('', lambda: license_signed(profile)), ('licensed', lambda: hill(profile)), ('hill', lambda: doctor(profile)),
-            ('awake', lambda: bag(profile)), ('discharged', lambda: goodsprings(profile)), ('goodsprings', truck), ('yard', lambda: reloaded(profile))]
+            ('awake', lambda: bag(profile)), ('discharged', lambda: goodsprings(profile)), ('goodsprings', lambda: repair(profile)), ('repaired', drive_home), ('yard', lambda: reloaded(profile))]
     names = [name for name, _ in legs]
     if begin:
         from license_wire import notice
         require(wire.wait('main_menu', '1', 70), True, 'start menu')
         time.sleep(8)
         notice()
-        load(begin, {'licensed': VAULT, 'awake': HOUSE, 'discharged': HOUSE}[begin])
+        load(begin, {'licensed': VAULT, 'awake': HOUSE, 'discharged': HOUSE, 'goodsprings': MOJAVE, 'repaired': MOJAVE}[begin])
     try:
         for name, leg in legs[names.index(begin):]:
             leg()

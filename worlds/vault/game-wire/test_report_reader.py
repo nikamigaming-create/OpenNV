@@ -57,7 +57,7 @@ class Reader(unittest.TestCase):
             return self.selected
         if code.startswith('string_var sRow'):
             self.assertIn('sRow == "' + rr.TITLE + '"', code)
-            index = int(re.search(r'MM_ListItem:(\d+)', code)[1])
+            index = int(re.search(r'\*:(\d+)', code)[1])
             return str(int(self.rows[index] == rr.TITLE))
         if code.startswith(('IsComponentLoaded ', 'GetUIFloat ')):
             path = code.split('"')[1]
@@ -68,7 +68,7 @@ class Reader(unittest.TestCase):
             if path == rr.NOTES + '/visible':
                 return str(int(self.tab == '3'))
             index = int(re.search(r':(\d+)', path)[1])
-            values = self.tabs if path.startswith(rr.TABS + '/TabButton:') else self.rows
+            values = self.tabs if path.startswith(rr.TABS + '/*:') else self.rows
             if code.startswith('IsComponentLoaded'):
                 return str(int(index < len(values)))
             return values[index]
@@ -89,9 +89,9 @@ class Reader(unittest.TestCase):
             self.assertIn('if MenuMode || GetPlayerControlsDisabled', code)
             self.current = '1023'
             self.inputs.append('data')
-        elif rr.TABS + '/TabButton:' in code:
+        elif rr.TABS + '/*:' in code:
             self.assertIn('GetActiveMenuMode != 1023', code)
-            self.assertIn(f'ClickMenuButton "{rr.TABS}/TabButton:1"', code)
+            self.assertIn(f'ClickMenuButton "{rr.TABS}/*:1"', code)
             self.tab = '3'
             self.inputs.append('notes')
             if self.read_on == 'notes':
@@ -100,12 +100,12 @@ class Reader(unittest.TestCase):
             self.assertIn('if GetActiveMenuMode != 1023', code)
             self.assertIn(f'sTitle != "{rr.TITLE}"', code)
             self.assertIn('GetNoteRead rReport', code)
-            self.assertIn(rr.NOTES + '/MM_ListItem:1/visible', code)
+            self.assertIn(rr.NOTES + '/*:1/visible', code)
             if 'SetCursorPos fX fY' in code:
                 self.inputs.append('point')
                 self.selected = self.hover
             else:
-                self.assertIn(f'ClickMenuButton "{rr.NOTES}/MM_ListItem:1"', code)
+                self.assertIn(f'ClickMenuButton "{rr.NOTES}/*:1"', code)
                 self.assertLess(code.index('let rSelected := GetSelectedItemRef'), code.index('ClickMenuButton'))
                 self.assertLess(code.index('rSelected != rReport'), code.index('ClickMenuButton'))
                 if self.race or self.selected != self.form:

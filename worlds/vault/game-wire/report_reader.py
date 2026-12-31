@@ -135,7 +135,7 @@ SetFunctionValue 1''', label='opening Data')
         _wait(lambda: self.ui(MAIN + '/visible') == '1', 'Data is hidden')
         if not self.ready():
             # Menu children may be in reverse order. Use the actual list index.
-            tab = next((p for p in _children(self, TABS + '/TabButton', 8)
+            tab = next((p for p in _children(self, TABS, 16)
                         if self.ui(p + '/listindex') == '3'), None)
             if tab is None:
                 raise RuntimeError('No fourth Data tab')
@@ -152,7 +152,7 @@ SetFunctionValue (ClickMenuButton "{tab}")''', label='selecting Notes'):
     def rows(self):
         # Match in the game. The wire only receives the comparison result.
         matches = []
-        for path in _children(self, NOTES + '/MM_ListItem', 48):
+        for path in _children(self, NOTES, 48):
             verdict = self.ask(f'''string_var sRow
 begin function {{}}
 let sRow := GetUIString "{path}/ListItemText/string"
@@ -245,8 +245,9 @@ sv_Destruct sTitle''', label='checking report text')
 
 
 def _children(report, base, limit):
+    """By number only. In the game itself a child of a list is not found by the name of its template."""
     for index in range(limit + 1):
-        path = f'{base}:{index}'
+        path = f'{base}/*:{index}'
         if not report.loaded(path):
             return
         if index == limit:
@@ -269,7 +270,7 @@ def probe(profile):
     if result['menu'] == '1023':
         result.update(tab=report.ui(TABS + '/_CurrentTab'), main=report.ui(MAIN + '/visible'),
                       notes=report.ui(NOTES + '/visible'), selected=report.ask('GetSelectedItemRef'))
-        result['tabs'] = [report.ui(p + '/listindex') for p in _children(report, TABS + '/TabButton', 8)]
+        result['tabs'] = [report.ui(p + '/listindex') for p in _children(report, TABS, 16)]
         if result['notes'] == '1':
             result['matches'] = [p.rsplit(':', 1)[1] for p in report.rows()]
             result['displayed'] = report.displayed()
