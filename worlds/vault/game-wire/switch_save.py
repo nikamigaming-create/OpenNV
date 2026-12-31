@@ -50,6 +50,9 @@ def prepare(profile, shared):
     files = {name: digest(profile / name) for name in ('plugins.txt', 'loadorder.txt')}
     files['shared'] = digest(shared / 'NVSE/Plugins/OpenNVSmoothLand.dll')
     files['settings'] = digest(shared / 'NVSE/Plugins/OpenNVSmoothLand.ini')
+    if os.environ.get('FC_HEADSET_PARTS'):
+        import headset_parts
+        files['companion'] = headset_parts.digest(profile.parents[1] / 'mods' / headset_parts.FOLDER)
     config = root / 'profile.json'
     if leg == 'flat-out':
         with config.open('x') as file:
@@ -189,3 +192,8 @@ def run(profile, pid, jump):
         say('bridge', after - before, 'stereo submissions at', hz, 'Hz')
     else:
         restore(profile, 'FromStereo', pid)
+    # Never let the movement test alter the save handed to the next process.
+    if os.environ.get('FC_SWITCH_WALK') == '1':
+        import switch_walk
+        private_folder(profile)
+        switch_walk.run(pid, leg)

@@ -34,49 +34,84 @@ def encoder(size, path, *rate):
 
 class FlatCamera(threading.Thread):
     """Takes every picture the game drew from the memory it shares, with its time."""
-    def __init__(self, clip):
+    def __init__(self, clip, *, capped=False):
         super().__init__(daemon=True)
         import wire
         self.wire, self.over, self.stamps, self.lost = wire, threading.Event(), [], 0
         name = f'FCFlight{time.time_ns()}'
-        self.size = tuple(map(int, wire.order('film', name, 12).split()))
+        kind = 'film capped' if capped else 'film'
+        width, height, *extra = map(int, wire.order(kind, name, 12).split())
+        self.size, self.slots = (width, height), (extra[0] if capped else SLOTS)
         self.slot = 8 + self.size[0] * self.size[1] * 4
-        self.shared = mmap.mmap(-1, RING + SLOTS * self.slot, tagname=name)
-        self.out = encoder(self.size, clip, '-rc', 'vbr', '-cq', '17', '-b:v', '0')
-        self.waiting = queue.Queue(64)                    # half a gigabyte at most, for a second in which the encoder is slow
+        try:
+            self.shared = mmap.mmap(-1, RING + self.slots * self.slot, tagname=name)
+            if struct.unpack_from('<3I', self.shared) != (width, height, self.slots):
+                raise ValueError('The camera ring does not match the wire')
+            self.out = encoder(self.size, clip, '-rc', 'vbr', '-cq', '17', '-b:v', '0')
+        except BaseException:
+            wire.order('end film', '', 5)
+            raise
+        self.waiting = queue.Queue(min(64, max(2, (256 << 20) // self.slot)))
+        self.problem = None
         self.writer = threading.Thread(target=self.write, daemon=True)
         self.writer.start()
         self.start()
 
     def write(self):
-        while (picture := self.waiting.get()) is not None:
-            self.out.stdin.write(picture)
+        try:
+            while (picture := self.waiting.get()) is not None:
+                self.out.stdin.write(picture)
+        except OSError as error:
+            self.problem = error
 
     def run(self):
         at = struct.unpack_from('<q', self.shared, 16)[0]
-        while not self.over.is_set():
+        while self.problem is None:
             newest = struct.unpack_from('<q', self.shared, 16)[0]
             if newest <= at:
+                if self.over.is_set():
+                    return
                 time.sleep(.001)
                 continue
-            if newest - at > SLOTS - 2:
-                self.lost += newest - at - (SLOTS - 2)
-                at = newest - (SLOTS - 2)
-            place = RING + at % SLOTS * self.slot
+            if newest - at > self.slots - 2:
+                self.lost += newest - at - (self.slots - 2)
+                at = newest - (self.slots - 2)
+            place = RING + at % self.slots * self.slot
             self.stamps.append(struct.unpack_from('<q', self.shared, place)[0] / 1e7)
-            self.waiting.put(self.shared[place + 8:place + self.slot])
+            picture = self.shared[place + 8:place + self.slot]
+            if struct.unpack_from('<q', self.shared, 16)[0] - at >= self.slots:
+                self.lost += 1
+            try:
+                self.waiting.put(picture, timeout=5)
+            except queue.Full as error:
+                self.problem = error
             at += 1
 
     def end(self):
-        self.wire.order('end film', '', 5)
-        self.over.set()
-        self.join(20)
-        self.waiting.put(None)
-        self.writer.join(20)
-        self.out.stdin.close()
-        if self.out.wait(30) or self.lost:
-            raise RuntimeError(f'The camera lost {self.lost} pictures')
-        return self.stamps
+        try:
+            reply = self.wire.order('end film', '', 5)
+            self.over.set()
+            self.join(10)
+            if self.is_alive() or self.problem is not None:
+                raise RuntimeError('Encoder could not keep up') from self.problem
+            self.waiting.put(None, timeout=10)
+            self.writer.join(20)
+            if self.writer.is_alive() or self.problem is not None:
+                raise RuntimeError('Encoder stopped reading frames') from self.problem
+            self.out.stdin.close()
+            if self.out.wait(30) or reply != 'ended':
+                raise RuntimeError(f'Camera failed to finalize ({reply})')
+            self.lost += struct.unpack_from('<I', self.shared, 12)[0]
+            if self.lost:
+                raise RuntimeError(f'The camera lost {self.lost} pictures')
+            return self.stamps
+        finally:
+            self.over.set()
+            if self.out.poll() is None:
+                self.out.kill()
+                self.out.wait()
+            if not self.is_alive():
+                self.shared.close()
 
 
 class EyeCamera:
@@ -111,10 +146,12 @@ class EyeCamera:
 
 
 @contextmanager
-def film(folder, name, flight, eyes):
+def film(folder, name, flight, eyes, *, timed=False):
     """flight is stream_wire: its orders say when the measured part began and what each frame took."""
     folder.mkdir(parents=True, exist_ok=True)
     clip, order, seen = folder / f'{name}.mp4', flight.timing, {}
+    if timed and (eyes or clip.exists() or clip.with_suffix('.json').exists()):
+        raise ValueError('Use a fresh output for a direct flat comparison')
 
     def timing(what, *lines):
         if what == 'end':
@@ -126,13 +163,37 @@ def film(folder, name, flight, eyes):
             seen['intervals'] = flight.intervals(reply)
         return reply
 
-    camera = (EyeCamera if eyes else FlatCamera)(clip)
+    camera = EyeCamera(clip) if eyes else FlatCamera(clip, capped=bool(timed))
     flight.timing = timing
+    complete = False
     try:
         yield
+        complete = True
     finally:
         flight.timing = order
-        seen['pictures'] = camera.end()
+        try:
+            seen['pictures'] = camera.end()
+        except Exception:
+            if complete:
+                complete = False
+                raise
+        finally:
+            if timed and not complete:
+                clip.unlink(missing_ok=True)
+    if timed:
+        import ctypes
+        import wire
+        hz = ctypes.c_int64()
+        if not ctypes.windll.kernel32.QueryPerformanceFrequency(ctypes.byref(hz)) or hz.value <= 0:
+            raise RuntimeError('No capture clock')
+        _, _, start, end, *_ = (wire.WIRE / 'flight.window').read_text().split()
+        seen.update(start=float(start), end=float(end), route=timed)
+        stamps = [stamp * (1e7 / hz.value) for stamp in seen['pictures']]
+        if (not stamps or any(b <= a for a, b in zip(stamps, stamps[1:])) or
+                not stamps[0] < seen['start'] < seen['end'] < stamps[-1] or
+                abs((seen['end'] - seen['start']) * 1000 - sum(seen['intervals'])) > .25):
+            raise RuntimeError('Incomplete film or inconsistent clock')
+        seen['pictures'] = stamps
     (folder / f'{name}.json').write_text(json.dumps(seen))
     print('Filmed', name, len(seen['pictures']), 'pictures, worst frame', max(seen['intervals']), flush=True)
 
@@ -141,7 +202,7 @@ def film(folder, name, flight, eyes):
 
 class Take:
     """One film read forward: the picture that was on the screen at a moment of the flight."""
-    def __init__(self, clip, crop):
+    def __init__(self, clip, crop, *, panel=PANEL):
         import numpy
         self.numpy = numpy
         told = json.loads(clip.with_suffix('.json').read_text())
@@ -151,30 +212,35 @@ class Take:
         for ms in self.took:
             total += ms / 1000
             self.done.append(total)
-        self.clip, self.crop = clip, crop
+        self.clip, self.crop, self.panel = clip, crop, panel
         self.rewind()
 
     def rewind(self):
-        wide, tall = PANEL
+        wide, tall = self.panel
         self.pipe = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', str(self.clip), '-vf', f'{self.crop}scale={wide}:{tall}:force_original_aspect_ratio=increase:flags=lanczos,'
                                       f'crop={wide}:{tall}', '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, **QUIET)
         self.at, self.picture = -1, None
 
     def on_screen(self, moment):
+        width, height = self.panel
         while self.picture is None or (self.at + 1 < len(self.times) and self.times[self.at + 1] <= moment):
-            raw = self.pipe.stdout.read(PANEL[0] * PANEL[1] * 3)
-            if len(raw) < PANEL[0] * PANEL[1] * 3:
-                break
-            self.at, self.picture = self.at + 1, self.numpy.frombuffer(raw, self.numpy.uint8).reshape(PANEL[1], PANEL[0], 3)
+            raw = self.pipe.stdout.read(width * height * 3)
+            if len(raw) < width * height * 3:
+                raise RuntimeError('Video ended before its frame timestamps')
+            self.at, self.picture = self.at + 1, self.numpy.frombuffer(raw, self.numpy.uint8).reshape(height, width, 3)
         return self.picture
 
     def close(self):
-        self.pipe.stdout.close()
         self.pipe.kill()
         self.pipe.wait()
+        self.pipe.stdout.close()
 
     def frames_until(self, moment):
         import bisect
+        # Subtracting QPC timestamps and summing intervals round differently.
+        # The full-run panel must always include the terminal interval.
+        if moment >= self.length:
+            return len(self.done)
         return bisect.bisect_right(self.done, moment)
 
     def worst(self):

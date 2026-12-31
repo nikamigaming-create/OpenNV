@@ -48,7 +48,7 @@ def check_stress(camera, root, label, environment, large):
             test.kill()
             test.wait()
             raise
-        if test.returncode or f'{mib} MiB verified twice' not in output:
+        if test.returncode or f'9 textured readbacks, {mib} MiB verified twice' not in output:
             raise RuntimeError(f'Synthetic graphics check failed at stage {test.returncode}: {output}')
         print(output.strip(), flush=True)
         spans = list(read(work / 'dxvk.events', test.pid, 0., float('inf')))

@@ -65,6 +65,15 @@ def stage(root, hall, mods, trial):
     # The controller and quest-greeting helper add no ESM/ESP. Retain all
     # player mods, including native components, across both modes.
     extra = ['Wire']
+    if os.environ.get('FC_HEADSET_PARTS'):
+        import headset_parts
+        source = Path(os.environ['FC_HEADSET_PARTS'])
+        expected = headset_parts.verify_profile(source, [folder / name for name in names], flat.HOME / 'overwrite')
+        destination = folder / headset_parts.FOLDER
+        if headset_parts.stage(source, destination) != expected:
+            raise RuntimeError('Unexpected headset compatibility build')
+        print('Fly companion', expected, flush=True)
+        names.insert(0, headset_parts.FOLDER)
     if trial.SMOOTH:
         extra.append('Smooth Land')
     if not os.environ.get('FC_ROUND_TRIP'):

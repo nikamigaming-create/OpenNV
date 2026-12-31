@@ -45,9 +45,9 @@ Field fields[] = {
     {"z", "player.GetPos Z", nullptr}, {"facing", "player.GetAngle Z", nullptr}, {"things", "GetNumRefs 32 0", nullptr},
 };
 
-std::string shown(Element& e) {
+std::string shown(Element& e, bool precise = false) {
     char text[64] = "nothing";
-    if (e.type == 1) snprintf(text, sizeof text, "%.4g", e.value.number);
+    if (e.type == 1) snprintf(text, sizeof text, precise ? "%.17g" : "%.4g", e.value.number);
     else if (e.type == 2) e.value.form ? snprintf(text, sizeof text, "form %08X kind %u", e.value.form->id, e.value.form->type) : snprintf(text, sizeof text, "no form");
     else if (e.type == 3 && e.value.string) { std::string said = e.value.string; flat::release(e); return said; }
     flat::release(e);
@@ -151,8 +151,27 @@ struct Intervals {
     double last = 0;
     double first = 0;
     bool collecting = false;
+    // A stock game can advance its simulation by a different amount than
+    // the elapsed wall time. Feed only the private flight script deltas from
+    // this interval clock. Do not alter any engine timer on the control.
+    Script* pilot = nullptr;
+    Work endpoint;
+    bool reached = false, frozen = false, failed = false;
+    void advance(double elapsed) {
+        if (!pilot || failed) return;
+        if (!(elapsed >= 0 && elapsed < 120)) {
+            failed = true;
+            return;
+        }
+        const auto micros = static_cast<int>(elapsed * 1000000 + .5);
+        const double status = flat::number(pilot, micros);
+        if (status == 2 && collecting) reached = true;
+        else if (status != 1) failed = true;
+    }
     void tick(double now) {
-        if (!collecting) return;
+        if (!collecting) return advance(0);
+        if (frozen) return;
+        const auto elapsed = now - last;
         if (count < values.size()) {
             values[count] = (now - last) * 1000;
             if (detail && valid) observe();
@@ -160,9 +179,17 @@ struct Intervals {
         hitches.frame(last, now);
         ++count;
         last = now;
+        // Include the frame that consumed the last movement. The controller
+        // reads position at 4 Hz and may acknowledge the endpoint much later.
+        if (reached) {
+            frozen = true;
+            if (trace && !endpoint.sample(detail)) valid = false;
+        } else advance(elapsed);
     }
     std::string start() {
         if (collecting) return "timing already active";
+        if (failed) return "flight script failed";
+        reached = frozen = false;
         values.resize(128 * 1024);
         wchar_t totals[2] = {};
         detail = flight_trace::enabled();
@@ -180,10 +207,11 @@ struct Intervals {
     std::string finish() {
         if (!collecting) return "timing was not active";
         collecting = false;
+        if (failed || (pilot && !frozen)) return "missing timed flight endpoint";
         if (count > values.size()) return "timing overflow";
         if (trace) {
-            Work to;
-            if (!valid || !to.sample(detail) || !to.follows(previous)) return "invalid process counters";
+            Work to = endpoint;
+            if (!valid || (!frozen && !to.sample(detail)) || !to.follows(previous)) return "invalid process counters";
             std::ostringstream window;
             window.precision(17);
             window << GetCurrentProcessId() << ' ' << GetCurrentThreadId() << ' ' << first << ' ' << last << ' '
@@ -195,7 +223,7 @@ struct Intervals {
             put(wire / "flight.window", window.str());
         }
         std::ostringstream report;
-        if (detail) report.precision(17);
+        if (detail || pilot) report.precision(17);
         report << "intervals " << count;
         for (size_t i = 0; i < count; ++i) report << ' ' << values[i];
         return report.str();
@@ -206,12 +234,22 @@ std::string obey(const std::string& order) {
     std::istringstream lines(order);
     std::string kind, line, said;
     std::getline(lines, kind);
+    if (kind == "flight clock") {
+        wchar_t flag[2] = {};
+        if (intervals.pilot || intervals.collecting ||
+            GetEnvironmentVariableW(L"FC_PRIVATE_WIRE", flag, 2) != 1 || flag[0] != L'1' ||
+            GetEnvironmentVariableW(L"FC_ROUTE_CLOCK", flag, 2) != 1 || flag[0] != L'1') return "clock unavailable";
+        std::string body((std::istreambuf_iterator<char>(lines)), {});
+        intervals.pilot = flat::compile("private route", body.c_str());
+        return intervals.pilot ? "flight clock ready" : "flight script did not compile";
+    }
     if (kind == "console") {
         while (std::getline(lines, line)) if (!line.empty()) said += (console->run(line.c_str(), nullptr) ? "done: " : "refused: ") + line + "\n";
         return said;
     }
     if (kind == "picture") { std::getline(lines, line); return picture(line); }
     if (kind == "film") { std::getline(lines, line); return film.start(line); }
+    if (kind == "film capped" && intervals.pilot) { std::getline(lines, line); return film.start(line, true); }
     if (kind == "end film") { film.stop(); return "ended"; }
 #ifdef OPENNV_PRIVATE_KEYS
     if (kind == "keys") return privateKeys::order(lines);
@@ -230,7 +268,7 @@ std::string obey(const std::string& order) {
     if (!script) return "does not compile";
     Element answer;
     if (!flat::call(script, answer)) return "did not run";
-    const auto result = shown(answer);
+    const auto result = shown(answer, intervals.pilot != nullptr);
     if (result == "1" && kind == "start timing") return intervals.start();
     if (result == "1" && kind == "end timing") return intervals.finish();
     if (result == "1" && kind == "start hitches") { const auto begun = intervals.start(); return begun == "timing" ? hitches.start(game) : begun; }
@@ -353,6 +391,11 @@ DWORD WINAPI watch(void*) {
 
 void __cdecl heard(Message* message) {
     came = GetTickCount64();
+    if (intervals.pilot && (message->type == PreLoadGame || message->type == ExitMenu ||
+        message->type == ExitGame || message->type == ExitGameConsole)) {
+        intervals.pilot = nullptr;
+        intervals.failed = true;
+    }
     if (!game && message->type == MainLoop && DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &game, 0, FALSE, DUPLICATE_SAME_ACCESS)) CloseHandle(CreateThread(nullptr, 0, watch, nullptr, 0, nullptr));
     if (message->type == DeferredInit) {
 #ifdef OPENNV_PRIVATE_KEYS

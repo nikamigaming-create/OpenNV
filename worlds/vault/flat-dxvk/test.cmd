@@ -11,6 +11,8 @@ cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT test_texture_chunks.cpp /Fo:"%out%\t
 if errorlevel 1 exit /b 1
 "%out%\test_texture_chunks.exe"
 if errorlevel 1 exit /b 1
+cl /nologo /std:c++17 /EHsc /W4 /WX /wd4191 /O2 /MT test_adapter.cpp /Fo:"%out%\test_adapter.obj" /Fe:"%out%\test_adapter.exe" /link user32.lib
+if errorlevel 1 exit /b 1
 cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT present_test.cpp /Fo:"%out%\present_test.obj" /Fe:"%out%\present_test.exe" /link d3d9.lib user32.lib
 if errorlevel 1 exit /b 1
 popd

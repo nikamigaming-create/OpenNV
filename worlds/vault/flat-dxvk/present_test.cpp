@@ -1,5 +1,5 @@
 // Exercise the real device and the same private projection path used for films.
-// Only synthetic solid colours are read back. No player files or game are needed.
+// Only synthetic data is read back. No player files or game are needed.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include "../../../tools/OpenNV.FlatCapture/frame_sink.hpp"
@@ -124,13 +124,44 @@ bool pixels(IDirect3DDevice9* dev, const D3DPRESENT_PARAMETERS& pp, DWORD color)
         FAILED(dev->GetRenderTargetData(back.Get(), surface.Get()))) return false;
     D3DLOCKED_RECT lock{};
     if (FAILED(surface->LockRect(&lock, nullptr, D3DLOCK_READONLY))) return false;
-    bool exact = true;
+    bool exact = lock.pBits && lock.Pitch >= int(pp.BackBufferWidth * sizeof(DWORD));
     for (UINT y = 0; y < pp.BackBufferHeight && exact; ++y) {
         const auto* line = reinterpret_cast<const DWORD*>(static_cast<const BYTE*>(lock.pBits) + y * lock.Pitch);
         for (UINT x = 0; x < pp.BackBufferWidth; ++x)
             if ((line[x] ^ color) & 0xffffff) { exact = false; break; }
     }
     return SUCCEEDED(surface->UnlockRect()) && exact;
+}
+
+// CPU remapping alone cannot tell us whether an upload used the right
+// texture, subresource or pitch. Sample a known texel across the entire
+// backbuffer and check all RGB bytes. Include distant slots after Reset.
+bool sampleImages(IDirect3DDevice9* dev, const D3DPRESENT_PARAMETERS& pp, const Images& images) {
+    struct Vertex { float x, y, z, rhw, u, v; };
+    static_assert(sizeof(Vertex) == 24);
+    if (FAILED(dev->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1)) ||
+        FAILED(dev->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE)) ||
+        FAILED(dev->SetRenderState(D3DRS_ZENABLE, FALSE)) ||
+        FAILED(dev->SetRenderState(D3DRS_LIGHTING, FALSE)) ||
+        FAILED(dev->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1)) ||
+        FAILED(dev->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE)) ||
+        FAILED(dev->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_DISABLE)) ||
+        FAILED(dev->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT)) ||
+        FAILED(dev->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT))) return false;
+    struct Texel { UINT image, x, y; };
+    const Texel probes[] = {{0, 0, 0}, {UINT(images.size() / 2), 317, 743},
+                            {UINT(images.size() - 1), 1023, 1023}};
+    const float w = float(pp.BackBufferWidth) - .5f, h = float(pp.BackBufferHeight) - .5f;
+    for (const auto& p : probes) {
+        const float u = (float(p.x) + .5f) / 1024.f, v = (float(p.y) + .5f) / 1024.f;
+        const Vertex strip[] = {{-.5f, -.5f, 0, 1, u, v}, {w, -.5f, 0, 1, u, v},
+                                {-.5f, h, 0, 1, u, v}, {w, h, 0, 1, u, v}};
+        if (FAILED(dev->SetTexture(0, images[p.image].Get())) || FAILED(dev->BeginScene())) return false;
+        const auto draw = dev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, strip, sizeof(Vertex));
+        const DWORD expected = 0xb25cdd71u ^ ((p.image * 1024 + p.y) * 1024 + p.x);
+        if (FAILED(dev->EndScene()) || FAILED(draw) || !pixels(dev, pp, expected)) return false;
+    }
+    return SUCCEEDED(dev->SetTexture(0, nullptr));
 }
 
 // Only this private, 32-bit synthetic device process is affected. Reserve
@@ -192,6 +223,7 @@ int run(HWND window, UINT count) {
         if (!pass && !mixed(device.Get())) return 9;
         if (!verifyImages(device.Get(), images, !pass)) return 7;
         if (!pass && count == 40 && !checkAddressPressure(images)) return 11;
+        if (!sampleImages(device.Get(), pp, images)) return 12;
         std::atomic<bool> running{true};
         bool ok = true, resources = true;
         unsigned loads = 0;
@@ -215,7 +247,7 @@ int run(HWND window, UINT count) {
         if (!ok) return 6;
         total += loads;
     }
-    std::printf("270 presents, 2 resets, 30 exact readbacks, %u MiB verified twice, %u managed texture/buffer pairs\n",
+    std::printf("270 presents, 2 resets, 30 clear and 9 textured readbacks, %u MiB verified twice, %u managed texture/buffer pairs\n",
                 count * 4, total);
     return 0;
 }

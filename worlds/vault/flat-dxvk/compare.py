@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 import measure
+import OpenNVGraphics
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,8 @@ class Run:
     samples: tuple
     backend: str
     binaries: tuple
+    clock: str
+    inputs: str
 
 
 def parse(mode, output, flights, *, backend='flat'):
@@ -35,21 +38,35 @@ def parse(mode, output, flights, *, backend='flat'):
         raise ValueError('Incomplete flight comparison')
     shared = lines('Fly shared ')
     graphics = lines('Fly graphics sha256 ')
+    inputs = lines('Fly inputs ')
+    settings = lines('Fly settings ')
+    if rows[0].get('clock') == 'wall' and (len(inputs) != 1 or len(settings) != int(mode == 'OpenNV')):
+        raise ValueError('Missing comparison fingerprints')
     if len(shared) != int(mode == 'OpenNV'):
         raise ValueError('Unexpected Smooth Land selection')
-    if len(graphics) != int(backend == 'flat'):
+    system = lines('Fly system 9Ex ')
+    is_windows = backend == 'windows' or (backend == 'system' and mode == 'Windows 9Ex')
+    if len(system) != int(backend == 'system' and is_windows):
+        raise ValueError('Unexpected Windows control fingerprint')
+    if len(graphics) != int(backend == 'flat' or (backend == 'system' and not is_windows)):
         raise ValueError('Unexpected flat DLL fingerprint')
-    if backend == 'windows':
+    if is_windows:
         if len(lines('Fly graphics Windows wrapped ')) != 1:
             raise ValueError('Expected private Windows 9Ex graphics')
+        if system:
+            native, tag, wrapper = system[0].split()
+            if tag != 'projector' or native == wrapper or len(native) != 64 or len(wrapper) != 64:
+                raise ValueError('Invalid Windows or private display fingerprint')
+            graphics.extend((native, wrapper))
     elif backend == 'stereo':
         if len(lines('Fly graphics TTWVR stereo ')) != 1 or len(lines('Fly view apart ')) != 1:
             raise ValueError('Missing TTWVR delivery check')
-    elif backend != 'flat' or len([line for line in lines('Fly graphics ') if ' direct ' in line]) != 1:
+    elif backend not in ('flat', 'system') or len([line for line in lines('Fly graphics ') if ' direct ' in line]) != 1:
         raise ValueError('Expected direct DXVK')
     samples = []
     for row, trace in zip(rows, traces, strict=True):
         if (row['path'] != 'straight' or row['metres'] != rows[0]['metres'] or row['kmh'] != rows[0]['kmh']
+                or row.get('clock') != rows[0].get('clock')
                 or trace['counts'] or row['cells_seen'] < 2 or row['frames'] < 2
                 or not row['metres'] > 0 or not row['kmh'] > 0 or not row['achieved_kmh'] > 0
                 or not 0 < row['p50'] <= row['p95'] <= row['p99'] <= row['worst']
@@ -62,6 +79,11 @@ def parse(mode, output, flights, *, backend='flat'):
                                             'p99', 'worst', 'over25', 'over50', 'over100', 'excess50_ms')}
         if backend == 'stereo':
             sample.update(layered=row['layered'], refresh_hz=row['sim_refresh'])
+        if row.get('clock') == 'wall':
+            if (not 0 < row['driven_s'] <= row['elapsed_s'] + .003 or not row['game_s'] > 0 or
+                    abs(row['achieved_kmh'] * row['elapsed_s'] - 3.6 * row['metres']) > 1 + .06 * row['elapsed_s']):
+                raise ValueError('Inconsistent elapsed-time movement')
+            sample.update(game_s=row['game_s'], driven_s=row['driven_s'])
         sample.update(cpu_ms=trace['cpu_ms'], read_ops=trace['read_ops'],
                       process_read_mib=round(trace['read_bytes'] / 2**20, 1),
                       host_read_mib=round(trace['host']['read_bytes'] / 2**20, 1),
@@ -69,12 +91,17 @@ def parse(mode, output, flights, *, backend='flat'):
         if any(not math.isfinite(v) or v < 0 for v in sample.values()) or not sample['elapsed_s']:
             raise ValueError('Missing or invalid counts')
         samples.append(sample)
-    return Run(mode, profiles[0], rows[0]['metres'], rows[0]['kmh'], tuple(samples), backend, tuple(graphics + shared))
+    return Run(mode, profiles[0], rows[0]['metres'], rows[0]['kmh'], tuple(samples), backend,
+               tuple(graphics + shared + settings), rows[0].get('clock', 'game'), inputs[0] if inputs else '')
 
 
 def side_by_side(runs):
     if not runs or len({(r.profile, r.distance, r.speed, r.backend, len(r.samples)) for r in runs}) != 1:
         raise ValueError('Incompatible load orders, routes or pass counts')
+    if any(run.clock != 'wall' for run in runs):
+        raise ValueError('Comparison requires an elapsed-time pilot on both sides')
+    if len({run.inputs for run in runs}) != 1 or not runs[0].inputs:
+        raise ValueError('Comparison settings, controller or active mods changed')
     if len({row.get('refresh_hz') for r in runs for row in r.samples}) != 1:
         raise ValueError('Headset rate changed during comparison')
     groups = {}
@@ -84,6 +111,8 @@ def side_by_side(runs):
         groups.setdefault(run.mode, []).extend(run.samples)
     if 'OpenNV' not in groups or len(groups) < 2 or len({len(g) for g in groups.values()}) != 1:
         raise ValueError('Expected balanced control and OpenNV measurements')
+    if runs[0].backend in ('flat', 'system') and len({r.binaries[0] for r in runs}) != len(groups):
+        raise ValueError('The flat control must use a separate DXVK binary')
     for key, samples in groups.items():
         print(key, json.dumps(dict(
             passes=len(samples), median_of_passes={field: median(row[field] for row in samples) for field in samples[0]},
@@ -91,6 +120,8 @@ def side_by_side(runs):
             total_over50=sum(row['over50'] for row in samples),
             total_over100=sum(row['over100'] for row in samples),
             total_excess50_ms=round(sum(row['excess50_ms'] for row in samples), 2),
+            achieved_kmh_range=[min(row['achieved_kmh'] for row in samples),
+                                max(row['achieved_kmh'] for row in samples)],
             frames_per_second=round(sum(row['frames'] for row in samples) / sum(row['elapsed_s'] for row in samples), 2)
         ), allow_nan=False))
 
@@ -100,9 +131,11 @@ def main():
     control = parser.add_mutually_exclusive_group(required=True)
     control.add_argument('--reference', type=Path, help='unmodified 32-bit DXVK d3d9.dll')
     control.add_argument('--windows', action='store_true', help='private Windows D3D9Ex with and without Smooth Land')
+    control.add_argument('--no-dxvk', action='store_true', help='Windows 9Ex alone versus the combined mod at 60 FPS')
     control.add_argument('--stereo', action='store_true', help='TTWVR in both runs, with and without Smooth Land')
     parser.add_argument('--mod', type=Path, default=measure.DEFAULT)
     parser.add_argument('--profile', choices=['OpenNV'])
+    parser.add_argument('--headset-parts', type=Path)
     parser.add_argument('--rate', type=int, help='match a flat DXVK frame limit on both sides, default 90')
     parser.add_argument('--ground', action='store_true')
     parser.add_argument('--flights', type=int, default=3, choices=range(1, 6))
@@ -113,16 +146,23 @@ def main():
               '--flights', str(args.flights), '--storage', '--totals']
     if args.profile:
         common.extend(['--profile', args.profile])
+    if args.headset_parts:
+        common.extend(['--headset-parts', str(args.headset_parts.resolve(strict=True))])
     if args.ground:
         common.append('--ground')
     if args.rate is not None:
         common.extend(['--rate', str(args.rate)])
     backend = 'flat' if args.reference else 'stereo' if args.stereo else 'windows'
     if args.reference:
+        if OpenNVGraphics.digest(args.reference) == OpenNVGraphics.digest(args.mod / OpenNVGraphics.FLAT):
+            parser.error('The reference must be an independent stock DXVK binary')
         baseline = ('DXVK', ['reference', '--reference', str(args.reference.resolve(strict=True))])
     else:
         baseline = ('TTWVR', ['stereo']) if args.stereo else ('Windows 9Ex', ['windows'])
-    ours = ('OpenNV', [backend])
+    if args.no_dxvk:
+        common.extend(['--system-pair', '--rate', '60'])
+        backend = 'system'
+    ours = ('OpenNV', ['flat' if args.no_dxvk else backend])
     runs = []
     # Reverse the order for the second pair. Retain every pass and expose
     # memory pressure. A fresh process does not imply a cold OS file cache.
@@ -136,6 +176,12 @@ def main():
         if result.returncode:
             raise RuntimeError((result.stdout + result.stderr)[-1600:])
         run = parse(mode, result.stdout, args.flights, backend=backend)
+        if args.reference or args.no_dxvk:
+            expected = args.mod / OpenNVGraphics.FLAT if mode == 'OpenNV' else args.reference
+            if not expected:
+                expected = Path(os.environ['SystemRoot']) / 'SysWOW64/d3d9.dll'
+            if run.binaries[0] != OpenNVGraphics.digest(expected):
+                raise ValueError('The loaded renderer differs from the requested file')
         runs.append(run)
         print(mode, run.distance, 'm at', run.speed, 'km/h', json.dumps(run.samples), flush=True)
     side_by_side(runs)

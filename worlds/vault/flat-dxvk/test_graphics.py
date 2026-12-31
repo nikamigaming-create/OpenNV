@@ -114,6 +114,15 @@ class Graphics(unittest.TestCase):
             self.assertEqual(env['FC_GRAPHICS_MOD'], str(self.mod))
             self.assertEqual(env['FC_TRAVERSAL_XR'], str(int(mode == 'stereo')))
 
+    def test_walk_only_in_disposable_switch(self):
+        for flags in ([], ['--walk']):
+            args = measure.arguments(['switch', '--mod', str(self.mod), *flags])
+            _, env, _ = measure.trial(args)
+            self.assertEqual(env.get('FC_SWITCH_WALK'), '1' if flags else None)
+            self.assertNotIn('FC_FILM', env)
+        with patch('sys.stderr'), self.assertRaises(SystemExit):
+            measure.arguments(['flat', '--walk'])
+
     def test_same_counters_without_any_engine_or_graphics_spans(self):
         for mode in ('flat', 'stereo', 'windows', 'reference'):
             argv = [mode, '--mod', str(self.mod), '--totals', '--storage', '--stock-game']
@@ -122,10 +131,22 @@ class Graphics(unittest.TestCase):
             _, env, _ = measure.trial(measure.arguments(argv))
             self.assertNotIn('FC_GRAPHICS_MOD', env)
             self.assertEqual(env['FC_ROUTE_TOTALS'], '1')
+            self.assertEqual(env['FC_ROUTE_CLOCK'], '1')
             self.assertEqual(env['FC_SMOOTH'], '0')
             self.assertEqual(env['FC_FLIGHT_TRACE'], '0')
             self.assertEqual(env.get('FC_GRAPHICS_DIRECT') == '1', mode in ('flat', 'reference'))
             self.assertEqual('FC_GRAPHICS' in env, mode in ('flat', 'reference'))
+
+    def test_no_dxvk_is_a_real_system_control(self):
+        args = ['--system-pair', '--rate', '60', '--mod', str(self.mod), '--totals']
+        with patch.dict(os.environ, FC_DIRECT3D='foreign', FC_UNPACED='1', DXVK_CONFIG='foreign'):
+            _, native, _ = measure.trial(measure.arguments([*args, 'windows', '--stock-game']))
+            _, modified, _ = measure.trial(measure.arguments([*args, 'flat']))
+        self.assertFalse({'FC_DIRECT3D', 'FC_GRAPHICS_MOD', 'FC_GRAPHICS', 'DXVK_CONFIG', 'FC_UNPACED'} & native.keys())
+        self.assertEqual(native['FC_SMOOTH'], '0')
+        self.assertEqual(modified['FC_GRAPHICS_MOD'], str(self.mod))
+        self.assertEqual(modified['DXVK_CONFIG'], 'd3d9.maxFrameRate = 60')
+        self.assertEqual(native['FC_SYSTEM_PAIR'], modified['FC_SYSTEM_PAIR'])
 
     def test_racing_existing_target(self):
         def raced(binary, path):
@@ -152,14 +173,24 @@ class Graphics(unittest.TestCase):
 
 class Comparison(unittest.TestCase):
     def test_missing_or_mixed_evidence_never_counts(self):
-        row = dict(path='straight', frames=10, elapsed_s=1, p50=12, p95=31, p99=99, worst=101,
-                   over25=2, over50=1, over100=1, excess50_ms=51, metres=1543., kmh=411.5, achieved_kmh=401., cells_seen=28)
+        row = dict(path='straight', frames=1100, elapsed_s=13.52, p50=12, p95=31, p99=99, worst=101,
+                   over25=2, over50=1, over100=1, excess50_ms=51, metres=1543., kmh=411.5, achieved_kmh=410.9,
+                   cells_seen=28, clock='wall', driven_s=13.51, game_s=14.73)
         trace = dict(counts={}, read_ops=1, read_bytes=12345, cpu_ms=964,
                      host=dict(read_bytes=1024, free_min_mib=2200, group_busy_pct=65.9))
-        log = ('Fly profile same\nFly graphics sha256 check\nFly graphics test direct []\nFly result ' + json.dumps(row)
+        log = ('Fly profile same\nFly inputs common\nFly graphics sha256 check\nFly graphics test direct []\nFly result ' + json.dumps(row)
                + '\nFly trace ' + json.dumps(trace) + '\nFly complete')
         control = compare.parse('DXVK', log, 1)
-        ours = compare.parse('OpenNV', log + '\nFly shared plugin', 1)
+        enabled = '\nFly shared plugin\nFly settings settings'
+        ours = compare.parse('OpenNV', log.replace('check', 'custom') + enabled, 1)
+        original = log.replace('Fly graphics sha256 check', 'Fly system 9Ex ' + 'a' * 64 + ' projector ' + 'b' * 64)
+        original = original.replace('Fly graphics test direct', 'Fly graphics Windows wrapped')
+        native = compare.parse('Windows 9Ex', original, 1, backend='system')
+        direct = compare.parse('OpenNV', log.replace('check', 'custom') + enabled, 1, backend='system')
+        with patch('builtins.print'):
+            compare.side_by_side([native, direct, direct, native])
+        with self.assertRaises(ValueError):
+            compare.parse('Windows 9Ex', log, 1, backend='system')
         with patch('builtins.print') as report:
             compare.side_by_side([control, ours, ours, control])
             self.assertEqual(json.loads(report.call_args.args[1])['total_over50'], 2)
@@ -168,9 +199,17 @@ class Comparison(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare.parse('DXVK', log, 2)
         with self.assertRaises(ValueError):
+            compare.parse('DXVK', log.replace('410.9', '490.7'), 1)
+        with self.assertRaises(ValueError):
+            compare.side_by_side([ours, compare.parse('DXVK', log.replace('wall', 'game'), 1)])
+        with self.assertRaises(ValueError):
             compare.side_by_side([control, ours, control])
         with self.assertRaises(ValueError):
             compare.side_by_side([ours, compare.parse('DXVK', log.replace('same', 'other'), 1)])
+        with self.assertRaises(ValueError):
+            compare.side_by_side([ours, compare.parse('DXVK', log.replace('common', 'changed'), 1)])
+        with self.assertRaises(ValueError):
+            compare.side_by_side([control, compare.parse('OpenNV', log + enabled, 1)])
         with self.assertRaises(ValueError):
             compare.side_by_side([control, ours, ours, compare.parse('DXVK', log.replace('check', 'other'), 1)])
         windows = log.replace('sha256 check\nFly graphics test direct', 'Windows wrapped')
@@ -183,7 +222,7 @@ class Comparison(unittest.TestCase):
             compare.parse('TTWVR', stereo, 1, backend='stereo')
         stereo += '\nFly view apart 20'
         control = compare.parse('TTWVR', stereo, 1, backend='stereo')
-        ours = compare.parse('OpenNV', stereo + '\nFly shared plugin', 1, backend='stereo')
+        ours = compare.parse('OpenNV', stereo + enabled, 1, backend='stereo')
         with patch('builtins.print'):
             compare.side_by_side([control, ours])
 

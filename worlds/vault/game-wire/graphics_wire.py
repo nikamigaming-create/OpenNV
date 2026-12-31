@@ -8,6 +8,7 @@ Smooth Land. FC_FAR=1 adds the player's own TTWVR far land pack, and FC_GRID=7 l
 land in full detail. FC_SPLIT=3 draws far land finer from twice the usual 1.5. FC_LOW=600 follows the ground at that height, at 154 km/h. FC_QUICK=5 flies the fast straight five times and nothing else, for a comparison of two such runs. FC_FILM names a folder
 for a film of one more such flight. It measures the game's address space, video memory and main-loop intervals, not GPU presentation.
 """
+import configparser
 import ctypes
 import hashlib
 import json
@@ -50,6 +51,9 @@ if SMOOTH and os.environ.get('FC_SMOOTH_MOD'):
     SMOOTH = Path(os.environ['FC_SMOOTH_MOD']).resolve(strict=True)
 QUICK = int(os.environ.get('FC_QUICK', '0'))
 FILM = os.environ.get('FC_FILM')
+TIMED_FILM = bool(FILM) and stream_wire.WALL_CLOCK and TOTALS
+SYSTEM_PAIR = os.environ.get('FC_SYSTEM_PAIR') == '1'
+FILM_INPUTS = {}
 if FILM:
     DISPLAY = (1280, 720)                       # the camera copies every picture, and at full size that alone cost more than the game
 PLACES = (('Goodsprings', 'cow WastelandNV -18 0'), ('Primm', 'cow WastelandNV -17 -16'), ('Novac', 'cow WastelandNV 8 -11'),
@@ -62,7 +66,7 @@ KINDS = {0x20000: 'private', 0x40000: 'mapped', 0x1000000: 'image'}
 RENDERER = stream_wire.RENDERER
 BUNDLE = os.environ.get('FC_GRAPHICS_MOD')
 if BUNDLE:
-    if DIRECT or CHOSEN or FILM:
+    if DIRECT or CHOSEN or (FILM and not TIMED_FILM):
         raise ValueError('Use the combined mod by itself')
     sys.path.insert(0, str(HERE.parents[1] / 'flat-dxvk'))
     import OpenNVGraphics
@@ -71,8 +75,18 @@ if BUNDLE:
         DIRECT = True
         CHOSEN = str(SMOOTH / OpenNVGraphics.FLAT)
 CONTROLS = next((up / 'ttwvr-seated-controls' for up in Path(__file__).resolve().parents if (up / 'ttwvr-seated-controls').is_dir()), None)
-if DIRECT and FILM:
-    raise RuntimeError('Direct D3D9 has no capture wrapper')
+if DIRECT and FILM and not (TIMED_FILM and CHOSEN):
+    raise RuntimeError('Direct film requires the private elapsed-time comparison')
+SYSTEM_CONTROL = SYSTEM_PAIR and not CHOSEN
+if SYSTEM_PAIR and (RENDERER or not TOTALS or not stream_wire.WALL_CLOCK or
+                    (SYSTEM_CONTROL and (SMOOTH or DIRECT or any(k in os.environ for k in
+                      ('FC_UNPACED', 'FC_DIRECT3D', 'DXVK_CONFIG', 'FC_PROJECTION_POOLS')))) or
+                    (not SYSTEM_CONTROL and (not BUNDLE or not DIRECT or
+                      os.environ.get('DXVK_CONFIG') != 'd3d9.maxFrameRate = 60'))):
+    raise RuntimeError('Unexpected Windows control or modified launch')
+if TIMED_FILM and (RENDERER or (not SYSTEM_CONTROL and (not DIRECT or not CHOSEN)) or QUICK != 1 or
+                   os.environ.get('FC_FINISH_ROUTE') != '1' or os.environ.get('FC_FLIGHT_TRACE') == '1'):
+    raise RuntimeError('Record exactly one complete flat flight without tracing')
 if RENDERER:
     if CHOSEN or DIRECT:
         raise RuntimeError('TTWVR brings its own graphics layer')
@@ -205,7 +219,43 @@ def select_graphics(profile, resources):
         say('graphics sha256', OpenNVGraphics.digest(game / 'd3d9.dll'))
 
 
+def comparison_inputs(profile):
+    """Hash only reproducible inputs, before any game can rewrite its disposable INIs."""
+    files = {}
+    for name in ('loadorder.txt', 'plugins.txt', 'Fallout.ini', 'FalloutPrefs.ini', 'FalloutCustom.ini', 'settings.ini'):
+        path = profile / name
+        if path.is_file():
+            files[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        elif name in ('loadorder.txt', 'plugins.txt', 'Fallout.ini'):
+            raise RuntimeError(f'Missing comparison input {name}')
+    mods = (profile / 'modlist.txt').read_text(encoding='utf-8-sig').splitlines()
+    if mods.count('+Smooth Land') != int(bool(SMOOTH)):
+        raise RuntimeError('Unexpected terrain plugin in comparison profile')
+    files['mods'] = [row for row in mods if row != '+Smooth Land']
+    files['controller'] = hashlib.sha256((WIRE_MOD / 'NVSE/Plugins/OpenNVWire.dll').read_bytes()).hexdigest()
+    if os.environ.get('FC_HEADSET_PARTS'):
+        import headset_parts
+        files['companion'] = headset_parts.digest(profile.parents[1] / 'mods' / headset_parts.FOLDER)
+    files['motion'] = hashlib.sha256(stream_wire.wall_script().encode('ascii')).hexdigest()
+    files['route'] = [stream_wire.START, stream_wire.HIGH, stream_wire.SOUTH, LOW, DISPLAY, CLEAR, RENDERER, FAR]
+    config = os.environ.get('DXVK_CONFIG', '')
+    files['limit'] = 60 if SYSTEM_PAIR else [x.strip() for x in config.split(';') if 'maxFrameRate' in x]
+    return hashlib.sha256(json.dumps(files, sort_keys=True).encode('utf-8')).hexdigest()
+
+
 def before_launch(profile):
+    if TOTALS and stream_wire.WALL_CLOCK:
+        key = comparison_inputs(profile)
+        say('inputs', key)
+        if TIMED_FILM:
+            renderer = Path(os.environ['SystemRoot']) / 'SysWOW64/d3d9.dll' if SYSTEM_CONTROL else Path(CHOSEN)
+            FILM_INPUTS.update(inputs=key, smooth=bool(SMOOTH), low=LOW, size=DISPLAY,
+                               renderer=hashlib.sha256(renderer.read_bytes()).hexdigest(),
+                               control='windows' if SYSTEM_PAIR else 'dxvk',
+                               metres=(stream_wire.START[1] - stream_wire.SOUTH) * stream_wire.METRES,
+                               kmh=(3000 if LOW else 8000) * stream_wire.METRES * 3.6)
+        if SMOOTH:
+            say('settings', hashlib.sha256((SMOOTH / 'NVSE/Plugins/OpenNVSmoothLand.ini').read_bytes()).hexdigest())
     if os.environ.get('FC_ROUND_TRIP'):
         if not BUNDLE:
             raise RuntimeError('The renderer switch requires the combined mod')
@@ -214,6 +264,14 @@ def before_launch(profile):
 
 
 def report_worker(root):
+    # Temporary private directories go away when the worker exits. Keep just
+    # module names and exception kinds, never register values or addresses.
+    faults = wire.WIRE / 'faults.txt'
+    if faults.is_file() and not wire.alive():
+        for line in faults.read_text(errors='replace').splitlines()[-8:]:
+            parts = line.split(', ', 2)
+            if len(parts) >= 2 and ' + ' in parts[1]:
+                say('exception', parts[0].split()[0], Path(parts[1].rsplit(' + ', 1)[0]).name)
     if os.environ.get('FC_FLIGHT_TRACE') == '1':
         owner = wire.state().get('process')
         for sink in ('land', 'dxvk'):
@@ -270,6 +328,20 @@ def verified_modules(modules, game, *, renderer, chosen, direct, smooth):
     return sorted(name for name in names if any(s in name for s in ('smoothland', 'd3d9', 'fcgraphics', 'opennvflat', 'vulkan', 'ttwvr')))
 
 
+def windows_control(modules, game, projection, pid):
+    names = {m['name'].casefold() for m in modules}
+    if any('dxvk' in n for n in names) or names & {'fcgraphics.dll', 'vulkan-1.dll', 'ttwvr.dll', 'opennvsmoothland.dll'}:
+        raise RuntimeError('Additional graphics or terrain components in the Windows control')
+    system = Path(os.environ['SystemRoot'])
+    native = {system / sub / 'd3d9.dll' for sub in ('SysWOW64', 'System32')}
+    paths = {Path(m['path']) for m in modules if m['name'].casefold() == 'd3d9.dll' and m.get('path')}
+    local = game / 'd3d9.dll'
+    created = f'{pid} D3D9Ex windowed 00000000' in projection.splitlines()
+    if local not in paths or len(paths) != 2 or not paths & native or not created:
+        raise RuntimeError(f'Missing Windows D3D9Ex device or private display. '
+                           f'Native {bool(paths & native)}, private {local in paths}, {len(paths)} modules, {created=}')
+
+
 def loaded_modules(pid):
     session = observer.tool('process_attach', pid=pid, mode='observe')
     try:
@@ -285,6 +357,18 @@ def loaded_modules(pid):
         observer.tool('process_detach', session_id=session['session_id'])
     said = verified_modules(modules, wire.WIRE.parent / 'game', renderer=RENDERER, chosen=CHOSEN,
                             direct=DIRECT, smooth=bool(SMOOTH))
+    if SYSTEM_CONTROL:
+        game = wire.WIRE.parent / 'game'
+        windows_control(modules, game, (wire.WIRE.parent / 'checks/projection.log').read_text(), pid)
+        if (game / 'd3d9.dll').read_bytes() != LAYER.read_bytes():
+            raise RuntimeError('Unexpected private display DLL')
+        native = Path(os.environ['SystemRoot']) / 'SysWOW64/d3d9.dll'
+        say('system 9Ex', hashlib.sha256(native.read_bytes()).hexdigest(),
+            'projector', hashlib.sha256(LAYER.read_bytes()).hexdigest())
+    if os.environ.get('FC_HEADSET_PARTS'):
+        import headset_parts
+        parts = wire.WIRE.parent / 'organizer/mods' / headset_parts.FOLDER
+        say('companion active', headset_parts.verify_loaded(parts, modules))
     log = wire.WIRE.parent / 'game/OpenNVSmoothLand.log'
     if SMOOTH and not log.is_file():
         raise RuntimeError('Smooth Land did not start')
@@ -295,10 +379,32 @@ def loaded_modules(pid):
     return said + (log.read_text().splitlines() if SMOOTH else [])
 
 
+def check_index(settings, notes, *, skipped=False, audit=False):
+    options = configparser.ConfigParser(interpolation=None)
+    options.read_string(settings)
+    expected = options.getboolean('Smooth Land', 'bIndexCells', fallback=False) and not skipped
+    entries = [n for n in notes if n.startswith('cell index: ')]
+    if not expected:
+        if entries or audit:
+            raise RuntimeError('Unexpected cell index state')
+        return
+    if len(entries) != 1 or not entries[0].startswith('cell index: checked tables '):
+        raise RuntimeError('No checked master cell tables')
+    parts = entries[0].split()
+    for key in ('tables', 'cells', 'bytes'):
+        if int(parts[parts.index(key) + 1]) <= 0:
+            raise RuntimeError('Empty master cell index')
+    if int(parts[parts.index('unpublished') + 1]) or (audit and ' audit written ' not in entries[0]):
+        raise RuntimeError('Incomplete cell publication or audit')
+
+
 def check_shared(*, traversal=True):
     if not SMOOTH:
         return
     notes = (wire.WIRE.parent / 'game/OpenNVSmoothLand.log').read_text().splitlines()
+    if BUNDLE or os.environ.get('FC_CELL_AUDIT') == '1':
+        check_index((SMOOTH / 'NVSE/Plugins/OpenNVSmoothLand.ini').read_text(encoding='utf-8-sig'), notes,
+                    skipped=os.environ.get('FC_SKIP_CELL_INDEX') == '1', audit=os.environ.get('FC_CELL_AUDIT') == '1')
     if not all(f'{feature}: on' in notes for feature in
                ('short naps', 'ready textures', 'exact clock', 'far blocks in turn', 'no blinking land')):
         raise RuntimeError('A Smooth Land hook is inactive')
@@ -449,11 +555,21 @@ def run(profile):
         return
     reload = RENDERER or os.environ.get('FC_RESTORE') == '1'
     if reload:
+        if stream_wire.WALL_CLOCK:
+            # Preserve the same diagnostic immunity while the origin area
+            # settles and the disposable starting save is made and restored.
+            stream_wire.checked('player.SetGhost 1')
         if 'done:' not in (reply := wire.order('console', JUMP, 60)):
             raise RuntimeError(f'Could not reach the save area: {reply}')
         restored(profile, pid)
-    stream_wire.checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13', 'DisablePlayerControls 1 1 1 1 1 1 1',
-                        f'let rFly := CompileScript "{stream_wire.FLY}"', 'SetGameMainLoopCallback rFly 1 1 1', refs='ref rFly\n')
+    setup = ('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13', 'DisablePlayerControls 1 1 1 1 1 1 1')
+    if stream_wire.WALL_CLOCK:
+        stream_wire.checked(*setup)
+        if wire.order('flight clock', stream_wire.wall_script(), 10) != 'flight clock ready':
+            raise RuntimeError('Could not install the elapsed-time flight script')
+    else:
+        stream_wire.checked(*setup, f'let rFly := CompileScript "{stream_wire.FLY}"',
+                            'SetGameMainLoopCallback rFly 1 1 1', refs='ref rFly\n')
     stream_wire.checked(f'ForceWeather {CLEAR} 1')                     # the game would draw one, and two films would not compare
     if SPLIT:
         stream_wire.checked(f'SetNumericINISetting "fSplitDistanceMult:TerrainManager" {SPLIT}', 'SetFunctionValue 1')
@@ -482,6 +598,16 @@ def run(profile):
         time.sleep(4)
     if 'done:' not in (reply := wire.order('console', 'tcl', 45)):
         raise RuntimeError(f'Could not enable flight: {reply}')
+    if TIMED_FILM:
+        name = 'flat-after' if SMOOTH else 'flat-before'
+        with flight_film.film(Path(FILM), name, stream_wire, eyes=False, timed=FILM_INPUTS):
+            values = stream_wire.fly(1, 3000 if LOW else 8000, *stream_wire.START, low=LOW, finish_route=True)
+        if float(wire.script(f'GetIsCurrentWeather {CLEAR}')) != 1:
+            raise RuntimeError('Comparison weather changed')
+        flight_trace.report(wire.WIRE, pid, values, land=False, dxvk=False)
+        check_shared()
+        say('complete')
+        return
     for how, speed, origin in [(1, 3000 if LOW else 8000, stream_wire.START)] * QUICK or FLIGHTS:
         before = processor_ms(pid)
         with storage_trace.collect(os.environ.get('FC_HOST_STORAGE') == '1') as host:

@@ -2,7 +2,9 @@ import tempfile
 import struct
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+import graphics_wire
 from flight_trace import EVENT, HEADER, LIMIT, Span, peak_work, read, report, summary
 from graphics_wire import verified_modules
 from heap_route import route
@@ -15,6 +17,42 @@ class Trace(unittest.TestCase):
         self.path = self.folder / 'dxvk.events'
         self.window = self.folder / 'flight.window'
         self.window.write_text('100 7 1 1.04 100000 8 512\n1 90000 50000 125000 7 512')
+
+    def test_publication_and_requested_audit_must_be_observed(self):
+        on = '[Smooth Land]\nbIndexCells=1\n'
+        off = on.replace('=1', '=0')
+        note = 'cell index: checked tables 2 cells 121 bytes 980 ms 4 existing 0 unavailable 0 unpublished 0'
+        graphics_wire.check_index(on, [note])
+        graphics_wire.check_index(on, [note + ' audit written lookups 8/8'], audit=True)
+        graphics_wire.check_index(on, [], skipped=True)
+        graphics_wire.check_index(off, [])
+        for ini, entries, audit in [(on, [], False), (on, [note], True), (off, [note], False),
+                                    (on, [note, note], False), (on, [note.replace('tables 2', 'tables 0')], False),
+                                    (on, [note.replace('unpublished 0', 'unpublished 1')], False)]:
+            with self.subTest(notes=entries), self.assertRaises(RuntimeError):
+                graphics_wire.check_index(ini, entries, audit=audit)
+
+    def test_comparison_ignores_only_the_selected_plugin(self):
+        for name in ('loadorder.txt', 'plugins.txt', 'Fallout.ini'):
+            (self.folder / name).write_text('same')
+        dll = self.folder / 'NVSE/Plugins/OpenNVWire.dll'
+        dll.parent.mkdir(parents=True)
+        dll.write_bytes(b'controller')
+        listing = self.folder / 'modlist.txt'
+        with patch.object(graphics_wire, 'WIRE_MOD', self.folder):
+            listing.write_text('+Wire\n+Stream\n+Far land\n')
+            with patch.object(graphics_wire, 'SMOOTH', None):
+                reference = graphics_wire.comparison_inputs(self.folder)
+            with patch.object(graphics_wire, 'SMOOTH', self.folder):
+                with self.assertRaises(RuntimeError):
+                    graphics_wire.comparison_inputs(self.folder)
+                listing.write_text('+Wire\n+Stream\n+Smooth Land\n+Far land\n')
+                self.assertEqual(graphics_wire.comparison_inputs(self.folder), reference)
+                (self.folder / 'Fallout.ini').write_text('different')
+                self.assertNotEqual(graphics_wire.comparison_inputs(self.folder), reference)
+                (self.folder / 'Fallout.ini').write_text('same')
+                listing.write_text('+Wire\n+Stream\n+Smooth Land\n+Extra\n+Far land\n')
+                self.assertNotEqual(graphics_wire.comparison_inputs(self.folder), reference)
 
     def log(self, *, pid=100, rate=1000, count=1, version=2, seq=1, capacity=LIMIT, thread=7, end=1040):
         with self.path.open('wb') as file:
@@ -166,6 +204,20 @@ class GraphicsModules(unittest.TestCase):
     def check(self, *names, renderer=False, direct=False, chosen=True):
         loaded = [{'name': n, 'path': str(self.game/n)} for n in (*self.base, *names)]
         return verified_modules(loaded, self.game, renderer=renderer, chosen=chosen, direct=direct, smooth=True)
+
+    def test_native_control_needs_both_windows_and_private_display(self):
+        env = {'SystemRoot': 'Windows'}
+        log = '1234 D3D9Ex windowed 00000000'
+        modules = [dict(name='d3d9.dll', path=str(self.game / 'd3d9.dll')),
+                   dict(name='d3d9.dll', path='Windows/SysWOW64/d3d9.dll')]
+        with patch.dict('os.environ', env):
+            graphics_wire.windows_control(modules, self.game, log, 1234)
+            for wrong in ('ttwvr.dll', 'vulkan-1.dll', 'FCGraphics.dll', 'OpenNVSmoothLand.dll', 'dxvk.dll'):
+                with self.assertRaises(RuntimeError):
+                    graphics_wire.windows_control([*modules, dict(name=wrong)], self.game, log, 1234)
+            for missing, report in ((modules[:1], log), (modules[1:], log), (modules, ''), (modules, '9' + log)):
+                with self.assertRaises(RuntimeError):
+                    graphics_wire.windows_control(missing, self.game, report, 1234)
 
     def test_flat_and_stereo_owners(self):
         self.assertIn('fcgraphics.dll', self.check('FCGraphics.dll'))

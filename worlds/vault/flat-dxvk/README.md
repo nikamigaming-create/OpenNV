@@ -22,6 +22,21 @@ The selector looks for the winning `NVSE\Plugins\TTWVR.dll` in virtual Data. In 
 
 Both modes use the same Gamebryo hooks, public xNVSE FormHeap calls, load notifications and settings. The selector supplies no ESM or ESP. DXVK never allocates or owns game objects. The flat build defaults to 60 FPS because the terrain clock does not adjust [Havok for higher rates](https://performance.moddinglinked.com/falloutnv.html). Explicit `d3d9.maxFrameRate` settings override this limit. The private diagnostic uses 90 FPS unless overridden. TTWVR keeps its own pacing.
 
+### Profiles with older headset plugins
+
+The earlier six headset plugins in FC Headset Test 1.3 can stop flat startup. An xNVSE plugin can pass its query and refuse the load when TTWVR is absent. In the affected [plugin manager](https://github.com/xNVSE/NVSE/blob/175bb2891c517d42ad5c206086f654960fa2e9b9/nvse/nvse/PluginManager.cpp#L645-L670) this can leave gaps in later handles. [Serialization callbacks](https://github.com/xNVSE/NVSE/blob/175bb2891c517d42ad5c206086f654960fa2e9b9/nvse/nvse/Serialization.cpp#L123-L155) check those handles against the loaded count. The visible failure can appear in JohnnyGuitar.
+
+Only for a profile that already contains these six libraries, use the matching local builds from the [companion project's headset test](https://github.com/nikamigaming-create/filthy-casual-ttr/blob/55d6b9f1d8a77153002ce6faa0e3d771cf49abe8/tests/check-headset-parts-flat.py). The fixed plugins load quietly when the headset is absent. The following commands build and check them without launching a game, then stage just those six DLLs in a new MO2 mod. Keep the original mod enabled for its assets and settings. Give **OpenNV Headset Compatibility** higher priority in both modes. Leave the original files untouched.
+
+```powershell
+python -B D:\code\ttwvr-seated-controls\tests\check-headset-parts-flat.py
+python -B worlds/vault/game-wire/headset_parts.py D:\code\ttwvr-seated-controls\build\headset-parts local\dxvk\current\mods
+$parts = (Resolve-Path 'local\dxvk\current\mods\OpenNV Headset Compatibility').Path
+python -B worlds/vault/flat-dxvk/measure.py switch --profile OpenNV --headset-parts $parts --walk
+```
+
+For a flight using the same profile, supply `--profile OpenNV --headset-parts $parts` to `measure.py` or `compare.py`. The check requires all six originals in the profile, rejects an overwrite conflict and verifies the actual loaded files. The build slot never includes the simulated headset host.
+
 ## Graphics changes
 
 - Match the upstream New Vegas compatibility profile by executable name in a portable game slot.
@@ -57,6 +72,7 @@ Use the private integration checkout, the project's signed-in Steam session, the
 python -B -m unittest discover -s worlds/vault/flat-dxvk
 python -B -m unittest discover -s worlds/vault/game-wire
 python -B worlds/vault/flat-dxvk/measure.py present
+python -B worlds/vault/flat-dxvk/measure.py adapter
 python -B worlds/vault/flat-dxvk/measure.py present --large
 python -B worlds/vault/flat-dxvk/measure.py flat --trace --storage --stock-chunks
 python -B worlds/vault/flat-dxvk/measure.py flat --trace --storage
@@ -70,14 +86,41 @@ python -B worlds/vault/flat-dxvk/measure.py switch --profile OpenNV
 python -B worlds/vault/flat-dxvk/compare.py --reference 'D:\path\to\stock\x32\d3d9.dll' --rate 60
 python -B worlds/vault/flat-dxvk/compare.py --stereo
 python -B worlds/vault/flat-dxvk/compare.py --windows
+python -B worlds/vault/flat-dxvk/compare.py --no-dxvk --ground --flights 1
 ```
 
-Each comparison starts four separate game processes in control, modified, modified, control order. It checks the load order, renderer, binary fingerprints, route and pass count. The direct DXVK comparison uses stock DXVK without Smooth Land and the combined OpenNV mod. Both stereo launches use TTWVR. Both Windows launches use the same private D3D9Ex wrapper because ordinary system D3D9 refused windowed mode on the inactive desktop. In those last two comparisons only Smooth Land changes. All controls retain the TTW files, xNVSE and the same private controller. The count above 50 ms and the total milliseconds beyond 50 ms include every pass.
+Each comparison starts four separate game processes in control, modified, modified, control order. It checks the load order, renderer, binary fingerprints, route and pass count. All controls retain the TTW files, xNVSE and the same private controller. The count above 50 ms and the total milliseconds beyond 50 ms include every pass.
+
+| Option | Control | Modified |
+| --- | --- | --- |
+| `--no-dxvk` | Windows D3D9Ex on the private display, no DXVK or Smooth Land | Direct OpenNV DXVK and Smooth Land |
+| `--reference` | Stock DXVK without Smooth Land | Direct OpenNV DXVK and Smooth Land |
+| `--windows` | Private Windows D3D9Ex without Smooth Land | Same Windows renderer with Smooth Land |
+| `--stereo` | TTWVR without Smooth Land | TTWVR with Smooth Land |
+
+The private desktop refused the ordinary system D3D9 launch. `--no-dxvk` verifies the system DLL, a successful windowed 9Ex device and the absence of Vulkan, DXVK and Smooth Land on the control. The private display converts managed resources for 9Ex and targets 60 frames per second. The direct modified side uses DXVK's own limiter at 60. This measures the combined change on this test display. An ordinary foreground Windows run can behave differently.
+
+For `--totals` and `--trace`, the controller passes elapsed microseconds from its own counter to the private pilot through [xNVSE's script interface](https://github.com/xNVSE/NVSE/blob/master/nvse/nvse/PluginAPI.h). Each frame advances the same route at a specified speed. The original simulation clock still runs and its reported seconds are recorded separately. Timing includes the last move and the next main-loop boundary. It excludes any later time waiting for the controller to poll the endpoint. The comparison rejects a missing interval, changed pilot or disagreement between accumulated script time and measured time.
 
 Only `--trace` samples the five longest intervals for [thread CPU time](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getthreadtimes), process CPU time, process reads and [thread cycles](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-querythreadcycletime). The CPU time counters can be coarse. Cycles stay in their original units. A small CPU delta alone cannot identify what the thread waited for.
 
-The device test writes and verifies 160 MiB. The large test checks system memory, commit and NVIDIA device headroom before each 4,224 MiB run. Both use synthetic textures, two resets, 270 presents, 30 color readbacks and a concurrent upload thread. The optional `--storage` flight flag brackets the route and each player wait with aggregate [Windows disk and memory samples](https://learn.microsoft.com/en-us/windows/win32/api/pdh/nf-pdh-pdhgetrawcountervalue). Check the reported time margins. Device reads include other processes. A first pass can start with a warm file cache.
+The device test writes and verifies 160 MiB. The large test checks system memory, commit and NVIDIA device headroom before each 4,224 MiB run. Both use synthetic textures, two resets, 270 presents, 30 clear-color checks, nine draws sampling known texels and a concurrent upload thread. The optional `--storage` flight flag brackets the route and each player wait with aggregate [Windows disk and memory samples](https://learn.microsoft.com/en-us/windows/win32/api/pdh/nf-pdh-pdhgetrawcountervalue). Check the reported time margins. Device reads include other processes. A first pass can start with a warm file cache.
 
 `measure.py` checks launcher status and readiness and uses the project queue. Give it `--mod` with the built mod folder if you changed the work directory. Use `--wrapped` for the private camera, `--ground` for terrain following, and `--rate 0` for an uncapped flat run. `reference --reference <absolute-path>` takes a separate stock DXVK build. Simulator view checks use two temporary endpoint images after timing. Normal frame recording stays off.
 
 The flight is scripted movement with collision disabled. Measurements are main-loop intervals. A save check uses three fresh game processes and temporary save/cosave pairs. It checks plugin order, shared binary and settings, world, cell, position, health, level, one quest stage and base-form inventory counts. A different persistent [JIP auxiliary variable](https://github.com/jazzisparis/JIP-LN-NVSE/blob/5a30ac4356ea0e93b9ff357b5031b1e420240a4d/internal/jip_core.h) value must survive each renderer change. The profile option reads the OpenNV mod list and settings without reading player saves. Physical headset behavior, all scripts, every inventory instance attribute and final pixels require separate evidence.
+
+Use `switch --walk` for a separate short control check after each checkpoint. The disposable character starts from the diagnostic exterior save. [JIP LN controls](https://github.com/jazzisparis/JIP-LN-NVSE/blob/5a30ac4356ea0e93b9ff357b5031b1e420240a4d/functions_jip/jip_fn_input.h#L60-L86) request forward and backward motion in the game, then release each control. The check requires grounded samples, matching actor movement flags, displacement in both directions and a stop after each release. It uses no desktop input, position commands or collision changes during the measurement. It does not test a physical controller or general collision coverage.
+
+## Private side-by-side video
+
+Run this only for a requested visual check. The command needs Pillow, NumPy, the Windows Segoe UI and Consolas fonts, FFmpeg with h264_nvenc and ffprobe. Choose a new MP4 in the ignored local directory. Add `--ground` for the lower route.
+
+```powershell
+python -B worlds/vault/flat-dxvk/video.py --reference 'D:\path\to\stock\x32\d3d9.dll' --output 'D:\code\OpenNV\local\dxvk\TTW-Flat-Comparison.mp4'
+python -B worlds/vault/flat-dxvk/video.py --no-dxvk --ground --output 'D:\code\OpenNV\local\dxvk\TTW-Windows-vs-OpenNV.mp4'
+```
+
+The recorder reads the game's own 1280 × 720 backbuffers with a 60 FPS target on both sides. It captures no desktop pixels or audio. It checks the two renderer fingerprints, input hashes, weather, interval boundaries, picture times and encoded stream counts. Both panels follow the same elapsed clock. The first pass runs at normal speed. The replay shows the longest interval on either side at one quarter speed. The temporary takes are removed on exit. Keep the video private.
+
+Reading back each picture costs time. Use `compare.py` with recording off for performance results. Its 1920 × 1080 passes measure the entire process and report every full run, including slower repeats.

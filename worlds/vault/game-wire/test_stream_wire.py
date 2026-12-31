@@ -5,6 +5,16 @@ import stream_wire as stream
 
 
 class Traversal(unittest.TestCase):
+    def test_elapsed_clock_checks_last_move_and_terminal_frame(self):
+        script = stream.wall_script()
+        self.assertIn('begin function {iMicros}', script)
+        self.assertIn('SetFunctionValue 2', script)
+        self.assertNotIn('let fNow := GetSecondsPassed', script)
+        stream.check_clock(.06, 3, [10, 20, 30, 121])
+        for elapsed, steps in [(.181, 3), (.06, 4), (float('nan'), 3)]:
+            with self.assertRaises(RuntimeError):
+                stream.check_clock(elapsed, steps, [10, 20, 30, 121])
+
     def test_interval_count_and_clock(self):
         self.assertEqual(stream.intervals('intervals 3 1 9.5 3'), [1, 9.5, 3])
         for invalid in ('', 'timing overflow', 'intervals 0', 'intervals 5 17', 'intervals 1 0',

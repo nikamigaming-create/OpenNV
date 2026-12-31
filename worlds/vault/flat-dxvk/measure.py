@@ -16,7 +16,7 @@ DEFAULT = HERE.parents[2] / 'local/dxvk/current/mods/OpenNV Smooth Land'
 
 def arguments(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=('flat', 'stereo', 'switch', 'windows', 'reference', 'present'))
+    parser.add_argument('mode', choices=('flat', 'stereo', 'switch', 'windows', 'reference', 'present', 'adapter'))
     parser.add_argument('--mod', type=Path, default=DEFAULT)
     parser.add_argument('--reference', type=Path, help='absolute path to an unmodified x86 DXVK d3d9.dll')
     parser.add_argument('--flights', type=int, choices=range(1, 6), default=3)
@@ -31,10 +31,29 @@ def arguments(argv):
     cell.add_argument('--no-cell-index', action='store_true', help='leave every native cell lookup unchanged')
     cell.add_argument('--audit-cells', action='store_true', help='check installed tables with the C# plugin reader after exit')
     parser.add_argument('--ground', action='store_true', help='terrain following at 154 km/h')
+    parser.add_argument('--walk', action='store_true', help='check grounded controls after each save or restore in switch')
     parser.add_argument('--large', action='store_true', help='verify 4224 MiB of synthetic managed texture data')
     parser.add_argument('--wrapped', action='store_true', help='exercise the private display path')
+    parser.add_argument('--record-to', type=Path, help='only for the local, single-pass comparison video')
+    parser.add_argument('--system-pair', action='store_true', help='Windows 9Ex control versus the direct combined mod, 60 Hz')
     parser.add_argument('--profile', choices=['OpenNV'], help='use this load order in a disposable profile')
+    parser.add_argument('--headset-parts', type=Path, help='updated companion mod for both modes of the existing profile')
     args = parser.parse_args(argv)
+    if args.walk and args.mode != 'switch':
+        parser.error('Use --walk only with switch and its disposable characters')
+    if args.system_pair and (args.mode not in ('windows', 'flat') or args.stock_game != (args.mode == 'windows')
+            or not args.totals or args.rate != 60 or args.wrapped or args.wait_outside_lock or args.stock_chunks):
+        parser.error('A system pair needs a Windows control or the direct combined mod at 60 FPS')
+    if args.headset_parts and not args.profile:
+        parser.error('The headset compatibility overlay requires --profile OpenNV')
+    if args.record_to:
+        capture = args.record_to.resolve(strict=True)
+        if (capture.parent != LOCAL or not capture.name.startswith('opennv-comparison-')
+                or args.mode not in (('windows', 'flat') if args.system_pair else ('reference', 'flat'))
+                or args.stock_game != (args.mode != 'flat')
+                or args.flights != 1 or args.rate != 60 or not args.totals or args.storage or args.wrapped
+                or args.trace or args.profile or args.wait_outside_lock or args.stock_chunks):
+            parser.error('Record through video.py with a fresh temporary folder and the matched 60 FPS controls')
     if args.large and args.mode != 'present':
         parser.error('Use --large only with the synthetic present test')
     if (args.mode == 'reference') != bool(args.reference):
@@ -72,12 +91,18 @@ def trial(args):
     env.update(PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1', FC_WIRE_LOCAL=str(LOCAL),
                FC_FAR='1', FC_SMOOTH='1', FC_RAY='off', FC_RT_PHASE='probe', FC_UNPACED='1')
     app = [Path(sys.executable), '-B', '-u']
+    if args.mode == 'adapter':
+        return [*app, HERE / 'adapter.py'], env, 1
+    if args.headset_parts:
+        env['FC_HEADSET_PARTS'] = str(args.headset_parts.resolve(strict=True))
     if args.mode == 'present':
         extra = ['--large'] if args.large else []
         dll = (args.mod / 'OpenNV/Graphics/d3d9.dll').resolve(strict=True)
         return [*app, HERE / 'test_present.py', dll, *extra], env, 2
     if args.mode == 'switch':
         loadout = ['--profile', args.profile] if args.profile else []
+        if args.walk:
+            env['FC_SWITCH_WALK'] = '1'
         return [*app, WIRE / 'round_trip.py', args.mod.resolve(strict=True), *loadout], env, 10
     env.update(FC_TRAVERSAL_XR=str(int(args.mode == 'stereo')), FC_QUICK=str(args.flights),
                FC_FINISH_ROUTE='1', FC_RESTORE='1', FC_FLIGHT_TRACE=str(int(args.trace)),
@@ -88,6 +113,16 @@ def trial(args):
         env['FC_HOST_STORAGE'] = '1'
     if args.totals:
         env['FC_ROUTE_TOTALS'] = '1'
+    if args.system_pair:
+        env['FC_SYSTEM_PAIR'] = '1'
+        if args.mode == 'windows':
+            # The private Windows projector supplies its own 60 Hz limit.
+            # No custom renderer or DXVK configuration goes into this leg.
+            del env['FC_UNPACED']
+    if args.totals or args.trace:
+        env['FC_ROUTE_CLOCK'] = '1'
+    if args.record_to:
+        env['FC_FILM'] = str(args.record_to.resolve(strict=True))
     if args.stock_game:
         env['FC_SMOOTH'] = '0'
     if args.no_cell_index:
