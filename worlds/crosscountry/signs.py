@@ -226,7 +226,7 @@ def nif(tex,*,directory=MESH,folder=FOLDER):
         boxes.append(((-121,-2,z-3),(121,0,z+3)))
     root.add_child(frames('Stamped channel',boxes,folder=folder))
     root.add_child(geometry('Enamel',[(-128,-6.6,104),(128,-6.6,104),(128,-6.6,232),(-128,-6.6,232)],
-                [(0,-1,0)]*4,[(0,1,2),(0,2,3)],[(0,1),(1,1),(1,0),(0,0)],tex,.115,folder=folder))
+                [(0,-1,0)]*4,[(0,1,2),(0,2,3)],[(0,1),(1,1),(1,0),(0,0)],tex,.06,folder=folder))
     with (directory/(tex+'.nif')).open('wb') as f:data.write(f)
 
 def rails():

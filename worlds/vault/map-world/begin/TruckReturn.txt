@@ -202,7 +202,12 @@ begin function {}
     if eval !(IsReference rHome) || !(IsReference rYard)
         return
     endif
-    if rHere != rStop || player.GetDistance rHome > 250
+    if rHere != rStop
+        return
+    endif
+    ; A driver who walks on while arriving is home all the same. Only wait
+    ; until nobody stands where the truck is going to be.
+    if iStep == 3 && player.GetDistance rYard < 500
         return
     endif
     if eval (player.AuxVarGetRef "_FCDGoal") != rHome || (rHome.GetParentCell) != rStop || (rYard.GetParentCell) != rStop

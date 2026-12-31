@@ -74,29 +74,21 @@ class Scene:
             yaw=0 if d==1 else 180
             x=d*528
             # Arrival is upstream of the route decision at either coast.
-            self.sign(6,x,-d*(r.mouths-2460),yaw,1.32)
-            self.sign(10,r.lane+x,-d*(r.mouths-2420),yaw,1.28)
-            self.sign(i,x,-d*(r.fork+1560),yaw,1.34)
+            # Nobody measured where the first signs went, so no two stretches begin alike.
+            drift=(700,-260,1240,-640,420,980,-420,160)[(r.number-1+4*(d<0))%8]
+            self.sign(6,x,-d*(r.mouths-2460-drift),yaw,1.32)
+            self.sign(10,r.lane+x,-d*(r.mouths-2420-drift//2),yaw,1.28)
+            self.sign(i,x,-d*(r.fork+1560-drift//3),yaw,1.34)
             self.sign(12,r.lane+x,-d*(r.fork+1030),yaw,1.1)
             self.sign(11,x,-d*(r.fork-1450),yaw)
-            self.sign(4+i,x,d*(r.fork+1350),yaw,1.45)
-            self.sign(4+i,r.lane+x,d*(r.fork+1490),yaw,1.25)
+            self.sign(4+i,x,d*(r.fork+1350+drift//2),yaw,1.45)
+            self.sign(4+i,r.lane+x,d*(r.fork+1490+drift//3),yaw,1.25)
             self.sign(8,x,-d*4310,yaw,1.16)
             self.sign(i,x,-d*1790,yaw)
             # Direction is west/east along the transverse connector.
             angle=90 if r.side==1 else 270
             self.sign(12,8700*r.side,r.fork*d-496*r.side,angle)
             self.sign(13,2400*r.side,r.fork*d+496*r.side,(angle+180)%360)
-            # Warning countdown. Use modest roadside lighting for a night exit.
-            for offset in (1940,1130,190):
-                for branch in (0,r.lane):
-                    self.stat(0x1dd62,branch-d*370,d*(r.mouths-offset),dz=-1)
-        for s in (1,-1):
-            self.sign(0x1105,0,s*(r.mouths+1290),0 if s==1 else 180,1.35)
-            self.sign(0x1105,r.lane,s*(r.mouths+1290),0 if s==1 else 180,1.35)
-            for base in (0,r.lane):
-                for offset in range(-2,3):
-                    self.stat(0xbe80b,base+offset*159,s*(r.mouths+1424),0,90)
         a=90 if r.side>0 else 270
         self.sign(9,r.end_x-3240*r.side,r.town_y-520*r.side,a,1.16)
         self.sign(0x1107,r.side*3150,-520*r.side,a,1.22)

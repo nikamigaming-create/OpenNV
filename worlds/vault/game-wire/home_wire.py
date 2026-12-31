@@ -80,9 +80,13 @@ def choose(words):
     time.sleep(.8)
 
 
-def repair(name):
+def beside_truck():
     do(f'let rIt := GetFormFromMod "OpenNV.esp" "{MARK}"', 'player.MoveTo rIt -420 420 40', 'player.SetAngle Z 135', refs='ref rIt\n')
     time.sleep(9)
+
+
+def repair(name, use=use):
+    """Every step of the repair. ``use`` gets the driver to a part and uses it."""
     look(name + '-truck')
     use(DOOR)
     look(name + '-at-door')
@@ -147,5 +151,6 @@ def run(profile):
         say('try', name)
         arrive(name)
         take_bag(name)
+        beside_truck()
         repair(name)
         drive_home(name)

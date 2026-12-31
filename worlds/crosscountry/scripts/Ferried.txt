@@ -1,0 +1,57 @@
+; One step of a crossing with a vehicle, twenty times a second. A save in the middle goes on from the step it was in.
+ref fcDest
+ref fcCar
+int fcTurn
+begin function {}
+    let FCWGuard := FCWGuard + 1
+    let fcDest := player.AuxVarGetRef "_FCWLanding"
+    let fcCar := player.AuxVarGetRef "_FCWCar"
+    if eval !(IsFormValid fcDest) || !(IsReference fcCar) || FCWGuard > 500
+        ; On foot, but on the right side. The vehicle keeps its place and stays the driver's.
+        if eval (IsFormValid fcDest) && (player.GetParentWorldspace) != (fcDest.GetParentWorldspace)
+            player.MoveTo fcDest
+        endif
+        MessageEx "You came across. Your vehicle did not follow. Look for it where you left it."
+        Call (CompileScript "FCTheLongHaul/Settle.txt")
+        return
+    endif
+    if FCWLock == 4
+        if eval IsReference (DrvGetPlayerVehicle)
+            if eval (FCWGuard % 40) == 0
+                DrvDismount
+            endif
+            return
+        endif
+        player.MoveTo fcDest
+        set FCWLock to 5
+        set FCWGuard to 0
+    elseif FCWLock == 5
+        if eval (player.GetParentWorldspace) != (fcDest.GetParentWorldspace) || FCWGuard < 10
+            return
+        endif
+        player.SetAngle Z (fcDest.GetAngle Z)
+        fcCar.MoveTo player 0 0 30
+        let fcTurn := (fcDest.GetAngle Z) + (player.AuxVarGetFlt "_FCWTurn")
+        let fcTurn := fcTurn % 360
+        fcCar.SetAngle Z fcTurn
+        set FCWLock to 6
+        set FCWGuard to 0
+    elseif FCWLock == 6
+        ; Its wheels need the ground before anybody sits down in it.
+        if eval !(fcCar.HasLoaded3D) || FCWGuard < 50 || MenuMode
+            return
+        endif
+        DrvMount fcCar
+        set FCWLock to 7
+        set FCWGuard to 0
+    else
+        if eval (DrvGetPlayerVehicle) == fcCar
+            Call (CompileScript "FCTheLongHaul/Settle.txt")
+        elseif FCWGuard > 160
+            MessageEx "Your vehicle came across with you. Get in."
+            Call (CompileScript "FCTheLongHaul/Settle.txt")
+        elseif eval (FCWGuard % 40) == 0 && !MenuMode
+            DrvMount fcCar
+        endif
+    endif
+end

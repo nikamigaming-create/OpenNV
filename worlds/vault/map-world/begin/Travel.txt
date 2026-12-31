@@ -3,6 +3,7 @@
 int iRide
 ref rThere
 ref rRoad
+ref rClock
 begin function {}
 	let iRide := player.AuxVarGetFlt "*FCRide"
 	player.AuxVarSetFlt "*FCRide" 0
@@ -23,7 +24,8 @@ begin function {}
 	if eval (Call rRoad rThere) == 0
 		let rRoad := CompileScript "FCVault/LandCome.txt"
 		Call rRoad 1
-		set GameHour to GameHour + 3
+		let rClock := CompileScript "FCVault/ClockTo.txt"
+		Call rClock (GameHour + 3)
 		player.MoveTo rThere
 	endif
 end

@@ -1,0 +1,44 @@
+; Puts the train on the rails, its locomotive at fAt, and lets it roll at fWant units a second. 0 parks it.
+int iCar
+int iPkg
+ref rCar
+ref rBase
+ref rCall
+float fAt
+float fWant
+begin function {fAt, fWant}
+    if (player.AuxVarGetFlt "*FCRailPoints") == 0
+        let rCall := CompileScript "FCTrain/RailsX.txt"
+        Call rCall
+        let rCall := CompileScript "FCTrain/RailsY.txt"
+        Call rCall
+        let rCall := CompileScript "FCTrain/RailsZ.txt"
+        Call rCall
+    endif
+    let iPkg := GetModIndex "FCRoadCars.esp"
+    let iCar := 0
+    while iCar < 4
+        let rCar := player.AuxVarGetRef "_FCTrainCar" iCar
+        if eval !(IsReference rCar)
+            let rBase := BuildRef iPkg (2208 + iCar)
+            let rCar := player.PlaceAtMe rBase 1 0 0
+            rCar.SetPersistent 1
+            player.AuxVarSetRef "_FCTrainCar" rCar iCar
+        endif
+        ; The locomotive is longer than a boxcar, and it and the pet car were built the other way round.
+        player.AuxVarSetFlt "*FCTrainBehind" (1246 * (iCar > 0) + 1150 * ((iCar - 1) * (iCar > 1))) iCar
+        player.AuxVarSetFlt "*FCTrainTurned" (180 * (iCar == 0 || iCar == 2)) iCar
+        let iCar += 1
+    loop
+    player.AuxVarSetRef "*FCTrainRider" player 0
+    if (player.AuxVarGetFlt "*FCTrainRiders") == 0
+        player.AuxVarSetFlt "*FCTrainRiders" 1
+    endif
+    player.AuxVarSetFlt "_FCTrainAt" fAt
+    player.AuxVarSetFlt "_FCTrainWant" fWant
+    if (player.AuxVarGetFlt "*FCTrainCars") == 0
+        let rCall := CompileScript "FCTrain/Roll.txt"
+        SetGameMainLoopCallback rCall 1 1 3
+    endif
+    player.AuxVarSetFlt "*FCTrainCars" 4
+end

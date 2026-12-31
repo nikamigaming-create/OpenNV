@@ -68,13 +68,18 @@ def stage(root, target, hall, trial):
                           size=getattr(trial, 'DISPLAY', (1280, 720)))
 
 
+def faults():
+    """Where the game broke, as the wire wrote it down. The folder goes with the run, so it is read before."""
+    written = wire.WIRE / 'faults.txt'
+    return written.read_text(errors='replace')[-6000:] if written.is_file() else 'no faults written'
+
+
 def silent_start(games):
     """Says what is known of a game that started and never spoke: its work, its answer and the faults it wrote down."""
     print('Silent start: games', games, 'state', wire.state(), flush=True)
     for number in games:
         subprocess.run(['powershell', '-NoProfile', '-Command', f'Get-Process -Id {number} | Format-List CPU,Responding,WorkingSet64,MainWindowTitle'], check=False)
-    faults = wire.WIRE / 'faults.txt'
-    print(faults.read_text(errors='replace')[-3000:] if faults.is_file() else 'no faults written', flush=True)
+    print(faults(), flush=True)
 
 
 def worker(args):
@@ -134,6 +139,8 @@ def worker(args):
             if kernel.GetExitCodeProcess(process, ctypes.byref(code)):
                 status = 'running' if code.value == 259 else f'exited {code.value:08X}'
                 print('Private game', status, 'last state', wire.state(), flush=True)
+                if code.value != 259:
+                    print(faults(), flush=True)
             kernel.CloseHandle(process)
     finally:
         if hasattr(trial, 'report_worker'):
@@ -150,7 +157,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip', 'highway_wire', 'mission_wire', 'classic_wire', 'water_wire',
                                         'station', 'arcade_trip', 'license_wire', 'machine_wire', 'rt_trial', 'survey_wire',
-                                        'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire', 'clinic_wire', 'discharge_wire', 'bedside_wire', 'use_wire', 'opening_flat', 'hill_wire', 'live_wire', 'birth_wire', 'home_wire', 'second_wire', 'land_wire', 'intro_wire', 'stream_wire', 'mojave_loop', 'graphics_wire'])
+                                        'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire', 'clinic_wire', 'discharge_wire', 'bedside_wire', 'use_wire', 'opening_flat', 'hill_wire', 'live_wire', 'birth_wire', 'home_wire', 'second_wire', 'land_wire', 'intro_wire', 'stream_wire', 'mojave_loop', 'graphics_wire', 'cockpit'])
     parser.add_argument('--trials', type=Path, default=LOCAL.parent / 'mods/high-water/trials')
     parser.add_argument('--target', choices=['new-vegas', 'ttw'], default='new-vegas')
     parser.add_argument('--hall', type=Path, default=LOCAL / 'map-world/hall')
@@ -169,7 +176,7 @@ def main():
                '--trials', args.trials.resolve()]
         try:
             result = booth.launch(cmd, True)
-            if args.test in ('mojave_loop', 'graphics_wire'):
+            if args.test in ('mojave_loop', 'graphics_wire', 'cockpit'):
                 print((booth.qa / 'desktop-test.log').read_text(errors='replace'))
             elif result:
                 lines = (booth.qa / 'desktop-test.log').read_text(errors='replace').splitlines()

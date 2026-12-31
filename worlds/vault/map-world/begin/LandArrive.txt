@@ -11,6 +11,7 @@ ref rRoad
 ref rGoal
 ref rCall
 ref rWho
+ref rClock
 begin function {}
     let iDest := player.AuxVarGetFlt "_FCTripTo"
     ; One bit for each land one has been to.
@@ -41,7 +42,8 @@ begin function {}
             let iDest := 0
         endif
         if player.AuxVarSize "_FCTripHour"
-            set GameHour to player.AuxVarGetFlt "_FCTripHour"
+            let rClock := CompileScript "FCVault/ClockTo.txt"
+            Call rClock (player.AuxVarGetFlt "_FCTripHour")
             player.AuxVarErase "_FCTripHour"
         endif
         if iDest == 0

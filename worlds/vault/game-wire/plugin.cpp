@@ -2,7 +2,7 @@
 //
 // The test names a folder in OPENNV_WIRE. Without it the plugin does nothing at all.
 //   state.txt      written anew four times a second: process number, menus, place, frame times
-//   in/<n>.txt     an order. The first line is its kind, the rest its text:
+//   in/<n>.txt     an order, taken on the next frame. The first line is its kind, the rest its text:
 //                    console   lines for the game's console
 //                    picture   the path of a .bmp for what the graphics card has drawn
 //                    script    the body of a function; what it gives to SetFunctionValue is the answer
@@ -204,7 +204,10 @@ void frame() {
     film.frame();
     before = now;
     ++frames, ++since;
-    if (!ready || now - told < .25) return;
+    if (!ready) return;
+    orders();                                            // on every frame, for whoever steers the game waits on the answer
+    before = seconds();
+    if (now - told < .25) return;
     std::ostringstream text;
     text << "process " << GetCurrentProcessId() << "\nframe " << frames << "\nfps " << (told ? since / (now - told) : 0) << "\nslowest_ms " << slowest * 1000 << "\n";
     for (auto& field : fields) {
@@ -216,8 +219,18 @@ void frame() {
 #endif
     put(wire / "state.txt", text.str());
     told = now, slowest = 0, since = 0;
-    orders();
     before = seconds();
+}
+
+// Where in which program an address stands, if a program stands there.
+std::string place(DWORD address) {
+    MEMORY_BASIC_INFORMATION about;
+    if (!VirtualQuery(reinterpret_cast<void*>(address), &about, sizeof about) || about.State != MEM_COMMIT || !(about.Protect & 0xF0)) return "";
+    char name[MAX_PATH] = "", text[MAX_PATH + 40];
+    if (about.Type == MEM_IMAGE) GetModuleFileNameA(static_cast<HMODULE>(about.AllocationBase), name, MAX_PATH);
+    const char* last = strrchr(name, '\\');
+    snprintf(text, sizeof text, "%s+%lX", last ? last + 1 : "?", address - (about.Type == MEM_IMAGE ? reinterpret_cast<DWORD>(about.AllocationBase) : 0));
+    return text;
 }
 
 // The game catches some faults itself. All are written down, the first eight of them, with the place in the program.
@@ -233,9 +246,19 @@ LONG CALLBACK fault(EXCEPTION_POINTERS* what) {
     const int size = snprintf(text, sizeof text, "%08lX at %p, %s + %X, touching %08lX, eax %08lX ecx %08lX edx %08lX esi %08lX edi %08lX\r\n", e.ExceptionCode, e.ExceptionAddress, name,
         unsigned(static_cast<char*>(e.ExceptionAddress) - reinterpret_cast<char*>(module)), e.NumberParameters > 1 ? static_cast<unsigned long>(e.ExceptionInformation[1]) : 0ul,
         what->ContextRecord->Eax, what->ContextRecord->Ecx, what->ContextRecord->Edx, what->ContextRecord->Esi, what->ContextRecord->Edi);
+    std::string callers;                                 // everything on the stack that lies behind a call
+    const DWORD* stack = reinterpret_cast<const DWORD*>(what->ContextRecord->Esp);
+    for (int k = 0, found = 0; k < 700 && found < 24; ++k) {
+        DWORD value; BYTE before[6]; SIZE_T got;
+        if (!ReadProcessMemory(GetCurrentProcess(), stack + k, &value, 4, &got)) break;
+        const std::string where = value > 0x10000 ? place(value) : "";
+        if (where.empty() || !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(value - 6), before, 6, &got)) continue;
+        if (before[1] == 0xE8 || before[4] == 0xFF || before[3] == 0xFF || before[0] == 0xFF) callers += "  " + where, ++found;
+    }
+    callers += "\r\n";
     HANDLE file = CreateFileW((wire / "faults.txt").c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
     DWORD written;
-    if (file != INVALID_HANDLE_VALUE) WriteFile(file, text, DWORD(std::min(size, int(sizeof text) - 1)), &written, nullptr), CloseHandle(file);
+    if (file != INVALID_HANDLE_VALUE) WriteFile(file, text, DWORD(std::min(size, int(sizeof text) - 1)), &written, nullptr), WriteFile(file, callers.data(), DWORD(callers.size()), &written, nullptr), CloseHandle(file);
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -243,15 +266,6 @@ LONG CALLBACK fault(EXCEPTION_POINTERS* what) {
 std::atomic<ULONGLONG> came = 0;
 HANDLE game = nullptr;
 
-std::string place(DWORD address) {
-    MEMORY_BASIC_INFORMATION about;
-    if (!VirtualQuery(reinterpret_cast<void*>(address), &about, sizeof about) || about.State != MEM_COMMIT || !(about.Protect & 0xF0)) return "";
-    char name[MAX_PATH] = "", text[MAX_PATH + 40];
-    if (about.Type == MEM_IMAGE) GetModuleFileNameA(static_cast<HMODULE>(about.AllocationBase), name, MAX_PATH);
-    const char* last = strrchr(name, '\\');
-    snprintf(text, sizeof text, "%s+%lX", last ? last + 1 : "?", address - (about.Type == MEM_IMAGE ? reinterpret_cast<DWORD>(about.AllocationBase) : 0));
-    return text;
-}
 
 DWORD WINAPI watch(void*) {
     for (int told = 0; told < 12;) {

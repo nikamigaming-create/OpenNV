@@ -89,6 +89,8 @@ elseif eval fcAction == 2 || fcAction == 3 || fcAction == 11
             set FCWAtGate to fcIndex
             MessageEx "Car registered. Drive past the dispatch fire toward the end of the road."
         endif
+    elseif IsModLoaded "New Vegas Drivables.esm"
+        MessageEx "Drive through the gate to take your vehicle across."
     else
         MessageEx "Motor pool closed. Use the dispatch controls on foot."
     endif
@@ -146,6 +148,29 @@ endif
 '''+near+'''
 if fcIndex
     Call (CompileScript "FCTheLongHaul/Cross.txt") fcIndex fcCar
+endif
+''')
+    # A vehicle of New Vegas Drivables goes through any gate at the wheel. It has to come nearer: whoever has just arrived drives away.
+    rows=[(f'FCWRegion == {k}',choose([(f'(fcCar.GetDistance {g.key}Sensor) < 520',
+            f'let fcIndex := {i}\nlet fcSensor := {g.key}Sensor\nlet fcTarget := {GATES[g.link].key}Arrival\nlet fcNext := {GATES[g.link].area or -1}')
+            for i,g in DISPATCH.items() if g.area==k])) for k in range(10)]
+    emit('Wheel','','int fcIndex\nint fcNext\nref fcCar\nref fcSensor\nref fcTarget\nfloat fcFar\nfloat fcWas','''
+let fcCar := DrvGetPlayerVehicle
+if eval !(IsReference fcCar)
+    player.AuxVarErase "*FCWNear"
+    return
+endif
+'''+choose(rows)+'''
+if fcIndex == 0
+    player.AuxVarErase "*FCWNear"
+    return
+endif
+let fcFar := fcCar.GetDistance fcSensor
+let fcWas := player.AuxVarGetFlt "*FCWNear"
+player.AuxVarSetFlt "*FCWNear" fcFar
+if eval fcWas > 0 && fcFar < 420 && fcFar < fcWas - 1
+    player.AuxVarErase "*FCWNear"
+    Call (CompileScript "FCTheLongHaul/Ferry.txt") fcIndex fcNext fcTarget fcCar fcSensor
 endif
 ''')
     emit('Local','fcZone,fcAction','int fcZone\nint fcAction',

@@ -36,6 +36,7 @@ ref rCrown
 ref rDust
 ref rNear
 ref rFar
+ref rClock
 begin function {iAction}
     SetFunctionValue 0
     let iPhase := player.AuxVarGetFlt "*FCFirst"
@@ -76,7 +77,8 @@ begin function {iAction}
         player.AuxVarSetFlt "_FCFirstHour" GameHour
         player.AuxVarSetFlt "_FCFirstCab" 1
         player.AuxVarSetFlt "*FCFirst" 1
-        set GameHour to 18.2
+        let rClock := CompileScript "FCVault/ClockTo.txt"
+        Call rClock 18.2
         ToggleFirstPerson 1
         SetFunctionValue 1
         player.MoveTo rCab
@@ -352,7 +354,8 @@ begin function {iAction}
     player.AuxVarErase "*FCRoadCount"
     player.AuxVarErase "*FCRoadPieces"
     if player.AuxVarSize "_FCFirstHour"
-        set GameHour to player.AuxVarGetFlt "_FCFirstHour"
+        let rClock := CompileScript "FCVault/ClockTo.txt"
+        Call rClock (player.AuxVarGetFlt "_FCFirstHour")
     endif
     player.AuxVarErase "*FCTruckMatch"
     player.AuxVarErase "_FCFirstHour"

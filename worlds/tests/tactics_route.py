@@ -28,21 +28,26 @@ def passed(previous, current, portal, radius=68):
     return float(offset[:2] @ offset[:2]) < radius**2 and abs(offset[2]) < radius
 
 
-class Routes:
-    """The path triangles of one land, and which one leads to which other."""
+def surfaces(plugin, land=None, cells=()):
+    """The walkable surfaces of one Tactics land, or of these cells of any plugin (their numbers without the plugin's place in the load order)."""
+    world, blob, meshes = land and OWN | land * BLOCK | WORLD, plugin.read_bytes(), {}
+    for tag, form, flags, at, size, where in records(blob):
+        if tag != b'NAVM' or land and not any(level[0] == 1 and int.from_bytes(level[1], 'little') == world for level in where): continue
+        row = dict(fields(body(blob, flags, at, size)))
+        if not land and int.from_bytes(row[b'DATA'][:3], 'little') not in cells: continue
+        meshes[form] = np.frombuffer(row[b'NVVX'], '<f4').reshape(-1, 3), np.frombuffer(row[b'NVTR'], TRIANGLE), np.frombuffer(row.get(b'NVEX', b''), OUTSIDE)
+    return meshes
 
-    def __init__(self, plugin, land):
-        world, blob = OWN | land * BLOCK | WORLD, plugin.read_bytes()
-        meshes = {}
-        for tag, form, flags, at, size, where in records(blob):
-            if tag != b'NAVM' or not any(level[0] == 1 and int.from_bytes(level[1], 'little') == world for level in where): continue
-            row = dict(fields(body(blob, flags, at, size)))
-            meshes[form] = np.frombuffer(row[b'NVVX'], '<f4').reshape(-1, 3), np.frombuffer(row[b'NVTR'], TRIANGLE), np.frombuffer(row.get(b'NVEX', b''), OUTSIDE)
+
+class Routes:
+    """The path triangles of one place, and which one leads to which other."""
+
+    def __init__(self, meshes):
         self.corners = {(form, n): points[triangle['corners']] for form, (points, triangles, _) in meshes.items() for n, triangle in enumerate(triangles)}
         self._keys = tuple(self.corners)
         self._vertices = np.array(list(self.corners.values()), dtype=np.float64)
         if not self._keys:
-            raise ValueError(f'No navigation triangles in land {land}')
+            raise ValueError('No navigation triangles here')
         self._centres = self._vertices.mean(axis=1)
         self.ways = {}
         for form, (points, triangles, outside) in meshes.items():
@@ -100,6 +105,6 @@ if __name__ == '__main__':
     import json
     built, land = Path(sys.argv[1]), int(sys.argv[2])
     start = json.loads((built / 'built.json').read_text())[land - 1]['start']['at']
-    way = Routes(built / 'Data' / PLUGIN, land).way(start, [float(side) for side in sys.argv[3:5]])
+    way = Routes(surfaces(built / 'Data' / PLUGIN, land)).way(start, [float(side) for side in sys.argv[3:5]])
     print('no way' if way is None else f'{len(way)} spots, {sum(float(np.linalg.norm(b - a)) for a, b in zip(way, way[1:])):.0f} units')
     for spot in (way or [])[::max(1, len(way or []) // 20)]: print(*(round(float(side)) for side in spot))

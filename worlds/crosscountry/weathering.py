@@ -96,7 +96,7 @@ def yards(scene):
     # The feeder is still live over Black Cable. These pole tops and the
     # ends of the hanging lines share the same Z, even on mirrored plans.
     for j in range(-3,3):
-        x,y=r.end_x+864*j*r.side,r.town_y+760
+        x,y=r.end_x+864*(j+.5)*r.side,r.town_y+760
         if r.number!=1:break
         scene.stat(0x14da1,x,y,r.town_z)
         if j>-3:

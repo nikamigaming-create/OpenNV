@@ -734,7 +734,7 @@ class Writer:
     def do_game_time_advance(self, ticks):
         if not isinstance(ticks, tuple) or ticks[0] != 'game_ticks' or not isinstance(ticks[1], int):
             raise Untold(I.show(ticks))
-        return [f'set GameHour to GameHour + {ticks[1] / SECONDS_IN_HOUR:.4f}']
+        return [f'Call (CompileScript "FCVault/ClockTo.txt") (GameHour + {ticks[1] / SECONDS_IN_HOUR:.4f})']
 
     def do_critter_dmg(self, who, much, *_):
         return [f'{self.held_by(who)}.DamageActorValue Health {self.value(much)}']

@@ -1,0 +1,8 @@
+; Raiders on wheels, for New Vegas Drivables' own encounters. It reads these numbers when it looks for a gang to send.
+; The lists are not kept in a save, so they are handed over whenever a game starts or is loaded.
+int iPkg
+ref rAll
+ref rGang
+let iPkg := GetModIndex "FCRoadCars.esp"
+let rAll := GetFormFromMod "New Vegas Drivables.esm" "000B54"
+@GANGS@

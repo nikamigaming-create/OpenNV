@@ -2,9 +2,10 @@
 
 python wire.py state | sight <picture> | console <line> | script <file or text> | wait <field> <value> [seconds] | end
 """
-import json, os, subprocess, sys, time
+import itertools, json, os, subprocess, sys, time
 from pathlib import Path
 WIRE = Path(__file__).resolve().parent / 'wire'
+ORDERS = itertools.count()                  # the clock alone gives two threads the same number
 
 def state():
     try: return dict(l.split(' ', 1) for l in (WIRE / 'state.txt').read_text(errors='replace').splitlines() if ' ' in l)
@@ -20,11 +21,11 @@ def up(seconds=60):
 
 def order(kind, text, seconds=20):
     """Give an order and return what the game answers."""
-    number = f'{time.time_ns()}.txt'; fresh = WIRE / 'in' / (number + '.new'); fresh.write_bytes(f'{kind}\n{text}\n'.encode('cp1252')); os.replace(fresh, WIRE / 'in' / number)
+    number = f'{time.time_ns()}-{next(ORDERS):06d}-{os.getpid()}.txt'; fresh = WIRE / 'in' / (number + '.new'); fresh.write_bytes(f'{kind}\n{text}\n'.encode('cp1252')); os.replace(fresh, WIRE / 'in' / number)
     end = time.time() + seconds
     while time.time() < end:
-        if (WIRE / 'out' / number).exists(): time.sleep(.02); return (WIRE / 'out' / number).read_text(errors='replace').strip()
-        time.sleep(.05)
+        try: return (WIRE / 'out' / number).read_text(errors='replace').strip()
+        except (FileNotFoundError, PermissionError): time.sleep(.004)
     return 'no answer: the game is busy, loading or gone'
 
 def script(text, seconds=20): return order("script", text if 'begin function' in text else f'begin function {{}}\nSetFunctionValue ({text})\nend', seconds)

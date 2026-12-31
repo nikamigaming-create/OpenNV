@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import unittest
 
-from test_arrival_west import ACTIONS, RELEASE, RISE, SCORES, Trip, number
+from test_arrival_west import ACTIONS, ON_HIS_FEET, RELEASE, RISE, SCORES, Trip, number
 
 
 ROOT = Path(__file__).with_name('begin')
@@ -63,6 +63,9 @@ class Visit(Trip):
         if script == 'Kit':
             self.saved.update({'_FCDPacked': 1, '*FCKit': 2, '*FCKitPlace': args[0]})
             return 0
+        if script == 'ClockTo':
+            self.hour = args[0]
+            return 0
         if script in ('TripScene', 'ClinicPaper'):
             return 1
         lines = SCRIPTS[script]
@@ -75,6 +78,8 @@ class Visit(Trip):
 
         def read(expr):
             expr = expr.removeprefix('eval ')
+            if one := re.fullmatch(r'Call (\w+) \((.+)\)', expr):
+                return self.run(handles[one[1]], read(one[2]), menu=menu)
             if expr.startswith('Call '):
                 _, handle, *params = expr.split()
                 return self.run(handles[handle], *(read(v) for v in params), menu=menu)
@@ -374,7 +379,7 @@ class Bedside(unittest.TestCase):
                 visit.query['GetObjectiveDisplayed rClinic 50'] = 1
                 visit.query[MOVE] = 0
                 visit.tick(count=3)
-                self.assertEqual(visit.actions, list(ACTIONS[:3] + RISE + RELEASE))
+                self.assertEqual(visit.actions, list(ACTIONS[:3] + RISE + RELEASE + ON_HIS_FEET))
                 self.assertEqual(visit.saved['_FCTripOrigin'], 1)
                 self.assertEqual(visit.saved['_FCTripPhase'], 0)
                 self.assertEqual(visit.saved['_FCWestArrival'], 7)

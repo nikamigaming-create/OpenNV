@@ -92,6 +92,11 @@ def posts(files):
             acts+=switch(panel(r,p),m,10,meta(r,p)[1]+' - '+p.title)
     return script,acts
 
+# What one remembers of a gate in the Mojave: number, how far ahead, to the right and up, turn, size, tip and roll.
+# West Pass: somebody meant to send freight by rail. There has never been a rail here, and the boxcar is still up there.
+# Jean: the quarry's shovel, left with its bucket in the air at five o'clock on a Friday.
+LANDMARKS={0:((0x7d323,1500,40,640,90,1.35,0,4),),
+ 1:((0xe73ed,1150,1250,-90,250,1.5,0,0),(0xe73b7,250,820,-20,300,1.1,0,0),(0x96bc1,-420,900,20,40,1.1,0,0))}
 def fixtures(gate):
     g=gate
     k=g.base
@@ -103,7 +108,10 @@ def fixtures(gate):
         return ref(k+i,base,pos,(g.angle+rot)%360,name=g.key+suffix if suffix else '',persist=True,**kw)
     data=add(0,0x34,g.pos,0,'Sensor')+add(1,0x34,g.home,180,'Arrival')
     data+=add(2,SELF+0xa00+30+g.idx,g.desk,0,'Walk')
-    data+=add(3,0x1dd62,desk(95,2,-3),0,'Fire')
+    if g.idx==0:data+=add(3,0x1dd62,desk(95,2,-3),0,'Fire')
+    for n,(base,ahead,right,lift,turn,scale,pitch,roll) in enumerate(LANDMARKS.get(g.idx,())):
+        s,c=math.sin(math.radians(g.angle)),math.cos(math.radians(g.angle))
+        data+=ref(k+8+n,base,(g.pos[0]+s*ahead+c*right,g.pos[1]+c*ahead-s*right,g.pos[2]+lift),(g.angle+turn)%360,persist=True,scale=scale,pitch=pitch,roll=roll)
     if g.border:
         data+=add(4,SELF+0xa00+CAR,desk(-95,4),0,'Car')
         data+=add(5,SELF+0xa00+HIRE,desk(173,0),0,'Loan')

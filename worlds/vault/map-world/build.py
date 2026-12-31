@@ -75,9 +75,11 @@ def model(name, pieces, solid=None):
             else:
                 files = (m.skin.diffuse, m.skin.normal, '', '', '', '')
                 cloth = f.add('BSShaderTextureSet', P('<I', 6) + b''.join(P('<I', len(x)) + x.encode() for x in files))
-                look = f.add('BSShaderPPLightingProperty', P('<iIi', -1, 0, -1) + P('<HIIIfIififf', 1, 1, 0x82000000 | (1 if m.skin.shine else 0), 0x21, 1., 3, cloth, 0., 0, 4., 1.))
+                look = f.add('BSShaderPPLightingProperty', P('<iIi', -1, 0, -1) + P('<HIIIfIififf', 1, 1, 0x82000000 | (1 if m.skin.shine else 0) | (0x4000008 if m.skin.blend else 0), 0x21, 1., 3, cloth, 0., 0, 4., 1.))
                 stuff = f.add('NiMaterialProperty', P('<iIi', -1, 0, -1) + P('<3f3f3f', *[m.skin.shine] * 3, 0, 0, 0, m.skin.gloss, 1., 1.))
                 props = [stuff, look]
+                # Without this the game draws a thin layer as a thick one, up to a straight edge.
+                if m.skin.blend: props.append(f.add('NiAlphaProperty', P('<iIiHB', -1, 0, -1, 4845, 0)))
             data = f.add('NiTriShapeData', nif.shape_data(m))
             head = P('<iIiHH', f.text(f'{name}:{number}:{len(shapes)}'), 0, -1, 14, 8) + still + P('<I', len(props)) + b''.join(P('<i', p) for p in props) + P('<i', -1)
             shapes.append(f.add('NiTriShape', head + P('<iiIiB', data, -1, 0, -1, 0)))

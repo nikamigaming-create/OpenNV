@@ -5,6 +5,7 @@ int iCaps
 ref rCall
 ref rCoin
 ref rThere
+ref rClock
 begin function {iHow}
     let rCall := CompileScript "FCVault/LiveClear.txt"
     Call rCall
@@ -15,7 +16,8 @@ begin function {iHow}
     let rCall := CompileScript "FCVault/LandCome.txt"
     Call rCall iHow
     let rThere := player.AuxVarGetRef "_FCLiveTo"
-    set GameHour to (player.AuxVarGetFlt "_FCLiveHour") + 3
+    let rClock := CompileScript "FCVault/ClockTo.txt"
+    Call rClock ((player.AuxVarGetFlt "_FCLiveHour") + 3)
     if iHow > 1
         let rCoin := GetFormFromMod "FalloutNV.esm" "00000F"
         let iCaps := player.GetItemCount rCoin
@@ -27,7 +29,8 @@ begin function {iHow}
         if player.GetHealthPercentage < 0.35
             player.RestoreAV Health 45
         endif
-        set GameHour to (player.AuxVarGetFlt "_FCLiveHour") + 9
+        let rClock := CompileScript "FCVault/ClockTo.txt"
+        Call rClock ((player.AuxVarGetFlt "_FCLiveHour") + 9)
     endif
     EnablePlayerControls 1 1 1 1 1 1 1
     player.MoveTo rThere

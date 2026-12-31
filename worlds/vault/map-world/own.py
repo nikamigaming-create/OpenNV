@@ -29,7 +29,10 @@ LOOKS = {
         (0x14DA83, -40, -150, 0, 0), (0x153553, -40, -78, 29, 180), (0x153553, 34, -168, 29, 285),
         (r'clutter\cards\nv_carddeck01_static', -58, -146, 58.5, 30), (r'clutter\cards\nv_card_01_static', -44, -122, 58.7, 350), (r'clutter\cards\nv_card_05_static', -36, -121, 58.8, 4), (r'clutter\cards\nv_card_11_static', -28, -123, 58.9, 18), (r'clutter\junk\ssbottle01', -18, -160, 58.5, 0),
         (r'clutter\junk\nv_gscratetall', -40, -308, 0, 90), (r'clutter\junk\nv_gscratetall', 34, -306, 0, 94), (r'clutter\vintageradio\vintageradio01', -44, -308, 37, 176), (r'clutter\snowglobes\snowglobes_goodsprings', 32, -304, 37, 340),
-        (0x106C1F, 0, -330, 84, 180, .6), (r'clutter\skeleton\brahminskull', 188, 270, 157, 205)],
+        (0x106C1F, 0, -330, 84, 180, .6), (r'clutter\skeleton\brahminskull', 188, 270, 157, 205),
+        # What each land left in the pockets: oranges from the drowned coast, a brahmin's bell, a piece of a dish that heard nothing.
+        (r'clutter\reloadingbench\reloadingbench', 176, -262, 0, 180), (r'clutter\junk\suitcase01', 116, -300, 20, 90), (r'clutter\books\bookgeneric05', -60, -188, 58.5, 20), (r'clutter\junk\sslamp01', -10, -166, 58, 0),
+        (0x107038, 0, 60, 1, 90), (0x07479A, 120, 296, 0, 160), (r'clutter\junk\lunchbox', 188, 262, 146, 40)],
     # Vault 101's: nineteen years behind one door. Everything has its place, the birthday is still up, and what the career test said lies beside the cake.
     2: [(0x097BC5, -174, 206, 37, 0), (0x097C19, -106, 284, 0, 180), (r'clutter\junk\sslamp01', -106, 284, 35, 0), (r'clutter\junk\bookgrognak', -168, 176, 41, 70),
         (0x015AA0, 0, -288, 0, 0), (0x079A73, 0, -222, 34, 180), (r'clutter\bdayclutter\birthdaybanner01', 0, -304, 180, 0), (r'clutter\food\sweetroll', 4, -280, 57, 0), (r'clutter\junk\nvcandlestick', 4, -280, 59, 0, .13),

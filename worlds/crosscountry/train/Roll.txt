@@ -1,0 +1,147 @@
+; One step of the train along the rails, on every frame. Who stands on a car goes with it, and may walk while it runs.
+int iCar
+int iCars
+int iLast
+int iSide
+int iAt
+int iRider
+int iRiders
+float fAt
+float fSpeed
+float fWant
+float fStep
+float fWheel
+float fPart
+float fX
+float fY
+float fZ
+float fA
+float fBX
+float fBY
+float fBZ
+float fOldX
+float fOldY
+float fOldZ
+float fOldA
+float fLong
+float fWide
+float fHigh
+ref rCar
+ref rRider
+begin function {}
+    let iCars := player.AuxVarGetFlt "*FCTrainCars"
+    if iCars == 0
+        return
+    endif
+    let fStep := GetSecondsPassed
+    if fStep > 0.1
+        let fStep := 0.1
+    endif
+    let fAt := player.AuxVarGetFlt "_FCTrainAt"
+    let fSpeed := player.AuxVarGetFlt "*FCTrainSpeed"
+    let fWant := player.AuxVarGetFlt "_FCTrainWant"
+    let iLast := player.AuxVarGetFlt "*FCRailPoints"
+    if fAt > 256 * (iLast - 12)
+        let fWant := 0
+    endif
+    ; A diesel gathers itself: 55 units a second each second, and stops as slowly.
+    if fSpeed < fWant - 55 * fStep
+        let fSpeed += 55 * fStep
+    elseif fSpeed > fWant + 90 * fStep
+        let fSpeed -= 90 * fStep
+    else
+        let fSpeed := fWant
+    endif
+    let fAt += fSpeed * fStep
+    player.AuxVarSetFlt "_FCTrainAt" fAt
+    player.AuxVarSetFlt "*FCTrainSpeed" fSpeed
+    let iRiders := player.AuxVarGetFlt "*FCTrainRiders"
+    let iRider := 0
+    while iRider < iRiders
+        player.AuxVarSetFlt "*FCTrainMoved" 0 iRider
+        let iRider += 1
+    loop
+    let iCar := 0
+    while iCar < iCars
+        let rCar := player.AuxVarGetRef "_FCTrainCar" iCar
+        ; Each end of a car keeps to the rails, as its wheels would.
+        let iSide := 0
+        while iSide < 2
+            let fWheel := (fAt - (player.AuxVarGetFlt "*FCTrainBehind" iCar) + 410 - 820 * iSide) / 256
+            let iAt := Floor fWheel
+            if iAt < 0
+                let iAt := 0
+            elseif iAt > iLast - 2
+                let iAt := iLast - 2
+            endif
+            let fPart := fWheel - iAt
+            let fX := (player.AuxVarGetFlt "*FCRailX" iAt) * (1 - fPart) + (player.AuxVarGetFlt "*FCRailX" (iAt + 1)) * fPart
+            let fY := (player.AuxVarGetFlt "*FCRailY" iAt) * (1 - fPart) + (player.AuxVarGetFlt "*FCRailY" (iAt + 1)) * fPart
+            let fZ := (player.AuxVarGetFlt "*FCRailZ" iAt) * (1 - fPart) + (player.AuxVarGetFlt "*FCRailZ" (iAt + 1)) * fPart
+            if iSide == 0
+                let fBX := fX
+                let fBY := fY
+                let fBZ := fZ
+            endif
+            let iSide += 1
+        loop
+        let fA := 57.29578 * (ATan2 (fBX - fX) (fBY - fY))
+        let fX := (fX + fBX) / 2
+        let fY := (fY + fBY) / 2
+        let fZ := (fZ + fBZ) / 2
+        let fOldX := player.AuxVarGetFlt "*FCTrainX" iCar
+        let fOldY := player.AuxVarGetFlt "*FCTrainY" iCar
+        let fOldZ := player.AuxVarGetFlt "*FCTrainZ" iCar
+        let fOldA := player.AuxVarGetFlt "*FCTrainA" iCar
+        ; The game keeps a thing only while the cell it was last put down in is near. So a car is put down anew every 60 metres.
+        let fHigh := fX - (player.AuxVarGetFlt "*FCTrainHomeX" iCar)
+        let fLong := fY - (player.AuxVarGetFlt "*FCTrainHomeY" iCar)
+        ; Nor does it show a car that it put down before the player came near, as after a fast travel.
+        let fWide := fX - (player.GetPos X)
+        let fPart := fY - (player.GetPos Y)
+        if (rCar.HasLoaded3D) == 0 && (abs fWide) < 6000 && (abs fPart) < 6000
+            let fHigh := 9999
+        endif
+        if (abs fHigh) > 4200 || (abs fLong) > 4200
+            rCar.MoveTo player (fX - (player.GetPos X)) (fY - (player.GetPos Y)) (fZ - (player.GetPos Z))
+            player.AuxVarSetFlt "*FCTrainHomeX" fX iCar
+            player.AuxVarSetFlt "*FCTrainHomeY" fY iCar
+        endif
+        rCar.SetPosEx fX fY fZ
+        rCar.SetAngle Z (fA + (player.AuxVarGetFlt "*FCTrainTurned" iCar))
+        player.AuxVarSetFlt "*FCTrainX" fX iCar
+        player.AuxVarSetFlt "*FCTrainY" fY iCar
+        player.AuxVarSetFlt "*FCTrainZ" fZ iCar
+        player.AuxVarSetFlt "*FCTrainA" fA iCar
+        let iRider := 0
+        while iRider < iRiders
+            let rRider := player.AuxVarGetRef "*FCTrainRider" iRider
+            if (player.AuxVarGetFlt "*FCTrainMoved" iRider) == 0
+                if eval IsReference rRider
+                    let fPart := (rRider.GetPos X) - fOldX
+                    let fWheel := (rRider.GetPos Y) - fOldY
+                    let fHigh := (rRider.GetPos Z) - fOldZ
+                    let fWide := fPart * (cos fOldA) - fWheel * (sin fOldA)
+                    let fLong := fPart * (sin fOldA) + fWheel * (cos fOldA)
+                    if (abs fWide) < 175 && (abs fLong) < 640 && fHigh > 60 && fHigh < 620
+                        ; Who stands still keeps his spot: the wind of the next step would push him back a little every time.
+                        if (rRider.IsMoving) == 0 && (player.AuxVarGetFlt "*FCTrainStood" iRider) == iCar + 1
+                            let fWide := player.AuxVarGetFlt "*FCTrainWide" iRider
+                            let fLong := player.AuxVarGetFlt "*FCTrainLong" iRider
+                        endif
+                        player.AuxVarSetFlt "*FCTrainStood" (iCar + 1) iRider
+                        player.AuxVarSetFlt "*FCTrainWide" fWide iRider
+                        player.AuxVarSetFlt "*FCTrainLong" fLong iRider
+                        rRider.SetPosEx (fX + fWide * (cos fA) + fLong * (sin fA)) (fY - fWide * (sin fA) + fLong * (cos fA)) (fZ + fHigh)
+                        if (abs (fA - fOldA)) > 0.002 && (abs (fA - fOldA)) < 20
+                            rRider.SetAngle Z ((rRider.GetAngle Z) + fA - fOldA)
+                        endif
+                        player.AuxVarSetFlt "*FCTrainMoved" 1 iRider
+                    endif
+                endif
+            endif
+            let iRider += 1
+        loop
+        let iCar += 1
+    loop
+end

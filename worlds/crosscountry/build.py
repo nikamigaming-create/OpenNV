@@ -12,7 +12,7 @@ from .stories import JOBS
 from .survey import world_parents,parent
 from .gates import GATES,posts,fixtures
 from .world import Scene
-from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights
+from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights,mouths
 from .survey_streets import footprints
 
 def compile_land(files):
@@ -43,6 +43,7 @@ def compile_land(files):
         lots.build(s)
         lots.courtyards(s)
         sights.build(s)
+        mouths.build(s)
         switches.build(s)
         roadside.scenery(s)
         from .curbs import detail

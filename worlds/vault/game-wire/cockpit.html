@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>New Vegas cockpit</title>
+<style>
+:root{--ink:#f3e3bd;--dim:#a38d62;--line:#4b3d25;--back:#14110c;--card:#1d1810;--amber:#ffb642;--free:#7fbf7a;--bad:#ff7a59}
+*{box-sizing:border-box}body{margin:0;background:var(--back);color:var(--ink);font:14px/1.45 "Segoe UI",sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;padding:12px;min-height:100vh}
+main,aside{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+#view{position:relative;padding:0;overflow:hidden;cursor:crosshair}#view img{display:block;width:100%;aspect-ratio:16/9;background:#000}
+#aim{position:absolute;left:50%;top:50%;transform:translate(-50%,18px);padding:2px 8px;border-radius:4px;background:#000a;color:var(--amber)}
+#aim:empty{display:none}canvas{width:100%;aspect-ratio:1;display:block;cursor:pointer}
+button{font:inherit;color:var(--ink);background:#2a2216;border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;text-align:left}
+button:hover,button:focus-visible{border-color:var(--amber);outline:none}#stop{background:var(--bad);color:#1a0d08;border:0;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#things{display:grid;gap:4px;max-height:230px;overflow:auto}
+#things button{display:flex;justify-content:space-between;gap:8px}.far{color:var(--dim);font-variant-numeric:tabular-nums}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dim);font:12px/1.5 Consolas,monospace;height:170px;overflow:auto}
+#now{color:var(--amber)}
+@media(max-width:900px){body{grid-template-columns:1fr;gap:8px;padding:8px}aside{display:grid;grid-template-columns:3fr 2fr;gap:8px}pre{height:88px}#things{max-height:none;align-content:start}#legs,.hint{grid-column:1/-1}}
+</style>
+<main>
+  <div class="card" id="view"><img alt="The running game"><span id="aim"></span></div>
+  <div class="row"><button id="stop">Stop</button><span id="now">Waiting for the game</span></div>
+  <div class="row" id="menu"></div>
+  <div class="card"><pre id="log"></pre></div>
+</main>
+<aside>
+  <div class="card"><canvas width="720" height="720" aria-label="What the rays find around the driver"></canvas></div>
+  <div class="card" id="things"></div>
+  <div class="card row" id="legs"></div>
+  <div class="far hint">W A S D walk, E use, space jump, drag the picture to look. Click the map to walk there.</div>
+</aside>
+<script>
+const key=location.search, $=s=>document.querySelector(s), canvas=$('canvas'), draw=canvas.getContext('2d'), image=$('img')
+const SCALE=canvas.width/2/950, order=what=>fetch('/do'+key,{method:'POST',body:JSON.stringify(what)})
+let seen={}
+const button=(words,what,far)=>{const b=document.createElement('button');b.append(words);if(far!==undefined){const s=document.createElement('span');s.className='far';s.textContent=far;b.append(s)}b.onclick=()=>order(what);return b}
+for(const leg of ['hill','doctor','bag','goodsprings','repair','home'])$('#legs').append(button('Play: '+leg,{leg}))
+for(const load of ['licensed','awake','discharged','goodsprings','repaired'])$('#legs').append(button('Load: '+load,{load}))
+$('#stop').onclick=()=>order({stop:1})
+// North is up on the map, as in the game's own maps.
+const spot=(x,y)=>[canvas.width/2+(x-seen.at[0])*SCALE,canvas.height/2-(y-seen.at[1])*SCALE]
+function map(){
+  const w=canvas.width;draw.clearRect(0,0,w,w)
+  draw.beginPath();seen.rays.forEach((far,i)=>{const a=i*2*Math.PI/seen.rays.length;draw.lineTo(w/2+Math.sin(a)*far*SCALE,w/2-Math.cos(a)*far*SCALE)})
+  draw.closePath();draw.fillStyle='#7fbf7a22';draw.strokeStyle='#7fbf7a';draw.lineWidth=2;draw.fill();draw.stroke()
+  for(const t of seen.things){const [x,y]=spot(t.x,t.y);draw.fillStyle=t.id===seen.aim?'#fff':'#ffb642';draw.beginPath();draw.arc(x,y,6,0,7);draw.fill()
+    if(t.far<700&&t.name){draw.font='20px Segoe UI';draw.fillText(t.name.slice(0,22),x+10,y+6)}}
+  const a=seen.facing*Math.PI/180;draw.translate(w/2,w/2);draw.rotate(a);draw.fillStyle='#ff7a59';draw.beginPath();draw.moveTo(0,-20);draw.lineTo(12,14);draw.lineTo(-12,14);draw.fill();draw.setTransform(1,0,0,1,0,0)
+}
+canvas.onclick=e=>{const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*2-1,y=1-(e.clientY-r.top)/r.height*2;order({go:[seen.at[0]+x*950,seen.at[1]+y*950]})}
+let list='',menu=''
+async function look(){
+  try{
+    seen=await(await fetch('/see'+key)).json()
+    $('#now').textContent=seen.job||(seen.blind?'The game shows nothing yet':'Ready')
+    const log=$('#log'),text=seen.log.join('\n');if(log.textContent!==text){log.textContent=text;log.scrollTop=1e9}
+    if(menu!==''+seen.buttons){menu=''+seen.buttons;$('#menu').replaceChildren(...seen.buttons.map(b=>button(b,{press:b})))}
+    if(seen.things){
+      seen.things.sort((a,b)=>a.far-b.far);map()
+      const near=seen.things.filter(t=>t.name).slice(0,14),mark=near.map(t=>t.id+Math.round(t.far/20)).join()
+      if(mark!==list){list=mark;$('#things').replaceChildren(...near.map(t=>button(t.name,{use:t.id},Math.round(t.far/70)+' m')))}
+      $('#aim').textContent=(seen.things.find(t=>t.id===seen.aim)||{}).name||''
+    }
+  }catch{$('#now').textContent='The game is not running'}
+  setTimeout(look,120)
+}
+image.onload=image.onerror=()=>setTimeout(()=>image.src='/picture'+key+'&'+Date.now(),60);image.src='/picture'+key
+const keys={w:'forward',s:'back',a:'left',d:'right',e:'use',' ':'jump'};let down=''
+onkeydown=e=>{const k=keys[e.key.toLowerCase()];if(k&&!e.repeat){down=k;order({hold:k});e.preventDefault()}}
+onkeyup=e=>{if(keys[e.key.toLowerCase()]===down){down='';order({hold:''})}}
+onblur=()=>{if(down){down='';order({hold:''})}}
+let drag=null;$('#view').onpointerdown=e=>{drag=[e.clientX,e.clientY];e.preventDefault()}
+onpointerup=e=>{if(drag){const w=$('#view').clientWidth;order({turn:[(drag[0]-e.clientX)/w*75,(drag[1]-e.clientY)/w*75]});drag=null}}
+look()
+</script>
+</html>

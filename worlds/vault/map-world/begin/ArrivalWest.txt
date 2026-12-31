@@ -24,6 +24,7 @@ ref rFloor
 ref rDoor
 ref rHouse
 ref rKit
+ref rTester
 begin function {iAction}
     SetFunctionValue (0 - 1)
     if iAction < 0 || iAction > 1 || player.AuxVarGetFlt "_FCTripTo" != 1
@@ -180,6 +181,12 @@ begin function {iAction}
                 return
             endif
             ; The player chooses where to look and when to follow.
+        endif
+        ; The examination is over. The trigger at the doctor's own machine
+        ; would start it again and open the face menu over a signed license.
+        let rTester := GetFormFromMod "FalloutNV.esm" "104C16"
+        if IsReference rTester
+            rTester.Disable
         endif
         player.AuxVarErase "*FCWestWait"
         player.AuxVarSetFlt "_FCWestArrival" 7

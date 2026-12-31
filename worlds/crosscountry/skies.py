@@ -21,6 +21,16 @@ FRONTS=(
 # Two more that only a new crossing brings: something you can hardly see through, and something heavy that you can. With their visibility.
 VISITS=((0xe3792,5200,0x4007daf,11000),(0xe3792,6100,0x1003d6f,9000),(0xe3792,5600,0x4007daf,10400),(0xe3792,6600,0x200ede8,12500),
         (0x1003d6f,5200,0x2010c78,9800),(0x2010c78,5600,0x4007daf,9200),(0x4007daf,5400,0x200ede8,9400),(0x100e3dc,5600,0x4007daf,9800))
+# How much brighter the day falls on the ground of a stretch than under the sky it borrows. Behind a windscreen a grey noon reads as dusk.
+GROUND={3:1.2,5:1.4,6:1.5,7:1.5,8:1.2}
+AMBIENT,SUNLIGHT,LOWER,HORIZON=3,4,7,8;DAYLIGHT=(0,1,2,4)      # rows of the colour table, and its times: sunrise, day, sunset, noon
+def daylight(colours,number):
+    """The colour table of a weather with this stretch's own strength of light. Night stays night."""
+    table=bytearray(colours)
+    for row,gain in ((AMBIENT,GROUND.get(number,1)),(SUNLIGHT,GROUND.get(number,1)),(LOWER,.84 if number==8 else 1),(HORIZON,.84 if number==8 else 1)):
+        for time in DAYLIGHT:
+            for channel in range(3):at=row*24+time*4+channel;table[at]=min(255,round(table[at]*gain))
+    return bytes(table)
 def climate(r):return r.world+0x620
 def weather(r,i):return r.world+0x621+i
 
@@ -43,6 +53,7 @@ def definitions(files):
                 if attr==b'EDID':value=r.key+('Sky','Front','Storm','Heavy')[j]
                 elif attr==b'FNAM':value=fog
                 elif attr[1:]==b'IAD':value=src.form(value)
+                elif attr==b'NAM0' and j<2:value=daylight(value,r.number)
                 elif attr==b'SNAM':value=u(src.form(value[:4]))+value[4:]
                 elif attr not in (b'DNAM',b'CNAM',b'ANAM',b'BNAM',b'LNAM',b'ONAM',b'PNAM',b'NAM0',b'DATA',b'INAM'):
                     raise ValueError((src.name,base,attr))

@@ -148,7 +148,7 @@ def plugin(out, table, letters, land):
     for own, *at in names: room.append(('name', form.next)); refs += put(form, own, *at, 0)
     (out / 'nvse/plugins/OpenNVStage/room.txt').write_text(''.join(f'{what} {number:X}\n' for what, number in room))
     cell = OWN | 0x800; number = cell & 0xffffff
-    light = bytes((58, 56, 54, 0)) + bytes((0, 0, 0, 0)) + bytes((38, 40, 42, 0)) + P('<2f2i3f', 200, 3600, 0, 0, 1., 3600, 1.)
+    light = bytes((76, 73, 68, 0)) + bytes((0, 0, 0, 0)) + bytes((38, 40, 42, 0)) + P('<2f2i3f', 200, 3600, 0, 0, 1., 3600, 1.)
     said = sub('EDID', b.KEY) + sub('FULL', 'OpenNV') + sub('DATA', b'\1') + sub('XCLL', light) + sub('XCIM', P('<I', 0x099DCF)) + sub('XCAS', P('<I', 0x1445CB)) + sub('XCMO', P('<I', 0x090907))
     doors, hatch, ladder = stop.way_down()
     crew_doors, mess, bunks, mess_index, bunk_index = quarters.made()

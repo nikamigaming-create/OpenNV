@@ -1,40 +1,44 @@
 """The whole first job in one flat TTW: New, license, the hill, the doctor, the bag, Truck 77, the road home and the yard.
 
-FC_FROM starts at a milestone an earlier run reached (licensed, awake, discharged, goodsprings, repaired). The truck is driven with the real walking keys and things
-are used with the real Use key. Whatever a player would not have done is an assist: it is named as it happens and counted at the end.
+FC_FROM starts at a milestone an earlier run reached (licensed, awake, discharged, goodsprings, repaired). The driver walks, drives and uses things with the real
+keys (on_foot). The test turns his head and picks menu entries by name, where a player has the mouse. Anything else it does for him is an assist: it is named as it
+happens and counted at the end.
 """
-import math
 import os
 from pathlib import Path
 import shutil
 import time
 
 import boxes
+import discharge_wire
 import hill_wire
+import drivables
+import every_land
 import home_wire
 import machine_wire as desk
 import map_focus
 import private_keys
 import recovery_wire
-import studio_start as seed
 import trip_wire
 import wire
 from locker import query, require
+from on_foot import BACK, FORWARD, LEFT, RIGHT, USE, hold, let_go, thing, use, walk, where
 from room import do
 
-PLUGINS, EXTRA_MODS, WISHES = trip_wire.PLUGINS, trip_wire.EXTRA_MODS, trip_wire.WISHES
+PLUGINS, EXTRA_MODS, WISHES = (*trip_wire.PLUGINS, drivables.CARS, *every_land.PLUGINS), trip_wire.EXTRA_MODS, trip_wire.WISHES
+START_SECONDS = 75 if not every_land.WANTED else 420                # the game reads all plugins before it says a word
 NATIVE_SOUND = True                          # a spoken line only ends where the game's own sound plays it
 KEPT = Path(__file__).resolve().parents[1] / 'asterisk-build/mojave'
 VAULT, CAB, HOUSE, YARD = '000800 kind 57', '000A00 kind 57', '103DF9 kind 57', '000D00 kind 57'
 MOJAVE = 'out of doors'
-FORWARD, BACK, LEFT, RIGHT, USE = 0, 1, 2, 3, 5
-EYE = 118                                   # how high the eyes are over the feet
+HOUSE_DOOR = '103E61'
 BEGAN = time.monotonic()
 assists = []
+desk.take_action = use                      # the steps shared with the older tests use things by hand too
 
 
 def prepare(root):
-    return {**trip_wire.prepare(root), 'Test keyboard': private_keys.adapter()}
+    return {**trip_wire.prepare(root), 'Test keyboard': private_keys.adapter(), **drivables.provide(root), **every_land.provide()}
 
 
 def say(*words):
@@ -85,18 +89,6 @@ def load(name, cell):
 
 # --- hands ------------------------------------------------------------------------------------------------------------------------------------
 
-def hold(control, seconds=None):
-    """Hold the key a player has on this control. Without a time it stays down until let go."""
-    private_keys.set_key(private_keys.binding(control))
-    if seconds:
-        time.sleep(seconds)
-        let_go()
-
-
-def let_go():
-    private_keys.set_key(0)
-
-
 def stir():
     """Half a step aside and back. The game's own idle camera circles a player who touches nothing for two minutes, and any key ends it."""
     before = wire.script('IsPC1stPerson')
@@ -109,37 +101,6 @@ def stir():
     hold(RIGHT, .1)
     time.sleep(.4)
     require(wire.script('IsPC1stPerson'), '1', 'the driver sees through his own eyes')
-
-
-def thing(number, plugin='OpenNV.esp'):
-    return f'(GetFormFromMod "{plugin}" "{number}")'
-
-
-def look_at(number, plugin='OpenNV.esp', up=0):
-    """Turn the head to a thing until it is what the Use key would take."""
-    it = thing(number, plugin)
-    wanted = wire.script(it)
-    turn = float(wire.script(f'(player.GetAngle Z) + (player.GetHeadingAngle {it})'))
-    away = [float(wire.script(f'({it}.GetPos {axis}) - (player.GetPos {axis})')) for axis in 'XYZ']
-    level = math.degrees(math.atan2(EYE - away[2] - up, max(1, math.hypot(*away[:2]))))
-    for nod in (0, 4, -4, 8, -8, 13, -13, 19, -19, 26, -26):
-        for side in (0, 5, -5, 11, -11):
-            do(f'player.SetAngle Z {turn + side:.2f}', f'player.SetAngle X {max(-80, min(80, level + nod)):.2f}')
-            time.sleep(.07)
-            if wire.script('GetCrosshairRef') == wanted:
-                return True
-    say('nothing to use there', number, 'away', [round(a) for a in away], 'seen', wire.script('GetCrosshairRef'))
-    return False
-
-
-def use(number, plugin='OpenNV.esp'):
-    if look_at(number, plugin):
-        hold(USE, .14)
-        time.sleep(.55)
-        return
-    assist(f'{number} used by script')
-    do(f'let rIt := {thing(number, plugin)}', 'rIt.Activate player 1', refs='ref rIt\n')
-    time.sleep(.55)
 
 
 def notices(quiet=4, longest=60):
@@ -179,9 +140,8 @@ def license_signed(profile):
 def hill(profile):
     """Take the load at the map, drive, stop for the boy, look under the hood, and what waits there."""
     stir()
-    map_focus.focus(profile, map_focus.MOJAVE)
-    hold(USE, .3)
-    assist('set on the map step')
+    walk('hall', map_focus.STAND, near=90)
+    use(map_focus.PLATES[map_focus.MOJAVE].ref)
     desk.expect('Take the load')
     require(wire.wait('cell', CAB, 15), True, 'the cab')
     desk.until('player.AuxVarGetFlt "_FCTripPhase"', '3', 12)
@@ -237,8 +197,12 @@ def doctor(profile):
 
 
 def bag(profile):
-    assist('set beside the bag and the door')
-    recovery_wire.take_bag(profile)
+    require(query(recovery_wire.STORY, 'GetStage rThing'), '20', 'the photo at the bedside counted')
+    require(walk('house', where(thing(recovery_wire.BAG)), near=95), True, 'nothing in the way to the bag')
+    recovery_wire.open_bag()
+    recovery_wire.take_all()
+    discharge_wire.listen()
+    walk('house', where(thing(HOUSE_DOOR, 'FalloutNV.esm')))    # the doctor speaks up on the way
     recovery_wire.goodbye()
     now('discharged')
     keep(profile, 'discharged')
@@ -246,12 +210,8 @@ def bag(profile):
 
 def goodsprings(profile):
     recovery_wire.read_note(profile)
-    use('103E61', 'FalloutNV.esm')
-    if HOUSE in str(wire.state().get('cell')):
-        assist('walked to the door by script')
-        do(f'let rIt := {thing("103E61", "FalloutNV.esm")}', 'player.MoveTo rIt -90 0 0', refs='ref rIt\n')
-        time.sleep(1)
-        use('103E61', 'FalloutNV.esm')
+    require(walk('house', where(thing(HOUSE_DOOR, 'FalloutNV.esm')), near=90), True, 'nothing in the way to the door')
+    use(HOUSE_DOOR, 'FalloutNV.esm')
     end = time.monotonic() + 30
     while (HOUSE in str(wire.state().get('cell')) or wire.state().get('loading') != '0') and time.monotonic() < end:
         time.sleep(.3)
@@ -261,18 +221,29 @@ def goodsprings(profile):
     keep(profile, 'goodsprings')
 
 
+def reach(part, ahead=0, aside=-120):
+    """Go round the truck, down its near side, to one part of it, and use that."""
+    x, y, _ = where(thing(part))
+    here, lane = where(), where(thing(home_wire.DOOR))[0] - 160
+    if abs(here[1] - y - ahead) > 60:
+        walk('town', (lane, here[1]), near=40)
+        walk('town', (lane, y + ahead), near=40)
+    walk('town', (x + aside, y + ahead), near=40)
+    use(part)
+
+
 def repair(profile):
     notices(quiet=40, longest=150)                          # the last add-on speaks up some 35 seconds after the one before
-    assist('set beside the truck, part after part')
-    home_wire.repair('mojave')
+    x, y, _ = where(thing(home_wire.DOOR))
+    walk('town', (x - 160, y), near=60)
+    home_wire.repair('mojave', reach)
     now('repaired')
     keep(profile, 'repaired')
 
 
 def drive_home():
     home_wire.gates()
-    home_wire.beside(home_wire.DOOR)
-    use(home_wire.DOOR)
+    reach(home_wire.DOOR)
     home_wire.choose('Drive 77 home')
     require(wire.wait('cell', CAB, 15), True, 'in 77')
     time.sleep(3)

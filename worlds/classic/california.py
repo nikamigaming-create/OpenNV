@@ -14,6 +14,7 @@ GATE,FORK,JOIN=83000,62000,-52000
 # Along the valley, which way (0 interstate, 1 lake track), side of the road.
 SPOTS=((43000,0,1),(23500,0,-1),(-14500,0,1),(-45500,0,-1),(33000,1,1),(14500,1,-1),(-21500,1,1),(-37000,1,-1))
 XMARK,HEAD=0x3b,0x34
+PASS,END=GATE+1200,HX*CELL-1100           # behind a gate the road leaves through a pass, round a bend, so nobody sees where it stops
 
 class Road:
     """What tells the two roads apart."""
@@ -23,7 +24,7 @@ class Road:
         self.bend=((9000,2600,.4),(21000,1500,2.1)) if first else ((11500,2900,1.9),(26000,1300,.2))
     def high(self,x):
         x=np.asarray(x,'f8');calm=smooth(GATE+4000,GATE-15000,np.abs(x))*(1-smooth(9000,4500,np.abs(x-2500)))
-        return calm*sum(a*np.sin(x/l+p) for l,a,p in self.bend)
+        return calm*sum(a*np.sin(x/l+p) for l,a,p in self.bend)+self.side*np.sign(x)*np.maximum(np.abs(x)-PASS,0)**2/9000
     def low(self,x):
         x=np.asarray(x,'f8');t=smooth(FORK,FORK-19000,x)*smooth(JOIN,JOIN+17000,x)
         return self.high(x)*(1-t)+t*(self.side*14500+900*np.sin(x/6100+1))
@@ -37,7 +38,7 @@ class Strip(Ground):
     def __init__(self,road):
         self.key=road.world;self.hx,self.hy=HX,HY;self.x0,self.y0=-HX*CELL,-HY*CELL
         self.x=self.x0+(np.arange(2*HX*32+3)-1)*128.;self.y=self.y0+(np.arange(2*HY*32+3)-1)*128.;X,Y=np.meshgrid(self.x,self.y);self.X,self.Y=X,Y
-        xs=np.arange(-GATE-3000,GATE+3001,600.);inner=np.arange(JOIN,FORK+1,600.)
+        xs=np.arange(-HX*CELL-600,HX*CELL+601,600.);inner=np.arange(JOIN,FORK+1,600.)
         class Whole:
             width=height=8;colours=np.full((8,8,3),(150,134,108),'u1')
             def world(self,p):return p
@@ -110,13 +111,18 @@ def build(road,g,base):
         if abs(x-2500)<4200:continue
         at=s.around(float(x),0,-side)
         s.put(0x22608 if i%3 else 0x22609,*at(0,760),road.heading(float(x),0)+90,-6,roll=float(rng.uniform(-6,6)))
-    state_line(s);mercury(s);convoy(s);(camp if road.first else ranch)(s);the_cut(s);[spot(s,n,*row,rng) for n,row in enumerate(SPOTS)]
+    state_line(s);mercury(s);convoy(s);(camp if road.first else ranch)(s);the_cut(s);[spot(s,n,*row,rng) for n,row in enumerate(SPOTS)];signs(s,rng)
+    # Last, so that whatever a script knows by its number keeps it.
+    passes(s);(leaving_town if road.first else mended)(s);(overpass if road.first else customs)(s)
+    for name,x,y,_,_,icon in g.places:s.fixed+=marker(s.id(),name,(x,y,float(g.z(x,y))+60),icon=icon)
+    return s
+
+def signs(s,rng):
+    road,side=s.road,s.road.side
     for x,name in ((71000,'clutter/signnv/nvhighwaysigns/nvsignhighwayi15_01'),(14500,'clutter/signnv/nvhighwaysigns/nvsignhighwayi15_02'),(-48500,'clutter/signnv/nvhighwaysigns/nvsignhighwayi15_01')):
         s.put(name,*s.around(x,0,side)(0,560),road.heading(x,0)+90)
     for x,name in ((52000,'clutter/billboards/billboard01a'),(12500,'clutter/billboards/billboard02a'),(-19000,'clutter/billboards/billboard03a'),(-56000,'clutter/billboards/billboard01b')):
         s.put(name,*s.around(x,0,-side)(0,1500),road.heading(x,0)+float(rng.uniform(-14,14)))
-    for name,x,y,_,_,icon in g.places:s.fixed+=marker(s.id(),name,(x,y,float(g.z(x,y))+60),icon=icon)
-    return s
 
 def state_line(s):
     """Nobody has checked a trunk for fruit here in two hundred years."""
@@ -207,3 +213,58 @@ def spot(s,n,x,low,side,rng):
     s.put(TRAILER%(n%6+1),*at(-150,250),yaw+27,-4,group=d,roll=0.);s.put(TRUCK,*at(730,120),yaw-16,group=d);s.put(CAR%3,*at(1250,380),yaw+70,54,group=d)
     for u in (-1500,1900):s.put(ROADBLOCK,*at(u,130),yaw,group=d)
     s.crate(TOOLS,*at(520,560),yaw+15,k+'Box3',d)
+
+CLIFFS=['landscape/nv_rocks/nvn_cliffcanyonl0%d'%n for n in (1,2,3)]
+def passes(s):
+    """Both ways out of the valley: rock on either hand, and the old tarmac going on round the bend."""
+    rng=np.random.default_rng(s.road.seed+31)
+    for way in (1,-1):
+        x=float(GATE)+1500-(1500%1015)+1015;n=0
+        while x<END:
+            yaw=s.road.heading(way*x,0);s.put(0x1dd45,way*x,s.road.way(way*x,0),yaw,z=float(n%2)-1);x+=1015*math.cos(math.radians(yaw));n+=1
+        for k,x in enumerate(np.arange(GATE-3600,END-2200,950)):
+            for side in (1,-1):
+                at=s.around(way*float(x),0,side);v=float(rng.uniform(1900,2350)) if x>GATE else float(rng.uniform(2500,3300))
+                s.put(CLIFFS[(k+(side>0))%3],*at(float(rng.uniform(-200,200)),v),s.road.heading(way*float(x),0)+(0 if side>0 else 180)+float(rng.uniform(-16,16)),60,scale=float(rng.uniform(1.,1.45)))
+                if rng.random()<.75:s.put('landscape/nv_rocks/nvn_rockcanyon%02d'%(1,3,7,8,14)[int(rng.integers(5))],*at(float(rng.uniform(-400,400)),v-900),float(rng.uniform(0,360)),-90,scale=float(rng.uniform(.6,1.1)))
+
+def leaving_town(s):
+    """Interstate 15, the way out of Los Angeles on the last afternoon. Everybody had the same idea, and nobody got as far as the sign."""
+    rng=np.random.default_rng(77)
+    for n in range(34):
+        x=GATE-2600-330*n-float(rng.uniform(0,90));side=1 if n%2 else -1;at=s.around(x,0,side);lane=470+(210 if n%3==0 else 0)
+        if n%11==6:s.put(TRUCK,*at(0,lane+60),s.road.heading(x,0)+float(rng.uniform(-7,7)),-52);continue
+        s.put(CAR%(n%3+1),*at(0,lane),s.road.heading(x,0)+180*(n%7==3)+float(rng.uniform(-11,11)),54)
+    for n in range(7):s.put('clutter/skeleton/skeleton'+('male' if n%2 else 'female')+'50scasual',*s.around(GATE-2900-1450*n,0,1)(0,820+90*(n%3)),float(rng.uniform(0,360)),3)
+    s.put('architecture/wasteland/watertower01',*s.around(GATE-7400,0,1)(0,1700),0,960,roll=6.)
+
+def overpass(s):
+    """The end of the freeway: what is left of it crosses overhead, and under it somebody from Vault 13 stopped to rest."""
+    x=-GATE+3300;y=s.road.way(x,0)
+    for n,(v,size,lean) in enumerate(((0,1.,0.),(4900,1.,0.),(-4800,.97,-3.))):s.put('architecture/wasteland/highway/overpasssectionlo01',x-300*abs(n%3),y+v-830,93+2*n,-40,scale=size,roll=lean)
+    at=s.around(x-900,0,1);s.put('clutter/skeleton/skeletonmale50scasual',*at(0,640),30,3);s.put('clutter/camps/campfire01',*at(120,700),0,6);s.put(TENT,*at(-260,1000),40,14)
+    for u,v,a in ((900,-620,12),(1500,-700,-22),(2300,650,8)):s.put(TRAILER%2 if u<2000 else CAMPER,*s.around(x+u,0,1)(0,v),a)
+    for n in range(4):s.put('clutter/skeleton/brahminribcage',*s.around(x+1200+500*n,0,1)(0,-1000 if n%2 else 900),70*n,14)
+    s.put('architecture/wasteland/nv_signstatecal',*s.around(x+2400,0,1)(0,620),270,8)
+
+def mended(s):
+    """The Republic Road starts as a promise: straight poles, furrows, flags. The crossed-out number is the days without a raid."""
+    for n in range(9):
+        x=GATE-2200-1150*n
+        for side in (1,-1):
+            if n%2==0:s.put('clutter/flags/nv_ncr_flag_static',*s.around(x,0,side)(0,540),s.road.heading(x,0)+90,0)
+        for row in range(7):s.put('landscape/cropfurrowlongnv',*s.around(x,0,1)(0,1150+150*row),s.road.heading(x,0)+90,4)
+    s.put('architecture/ncr/spinningwindmill',*s.around(GATE-3500,0,1)(0,2500),30);s.put('architecture/ncr/spinningwindmill',*s.around(GATE-6900,0,-1)(0,1500),200)
+    s.put('architecture/noso/nv_noso_ranchhouse01',*s.around(GATE-5600,0,-1)(0,1700),20);s.put('architecture/ncr/ncr_guardtower01',*s.around(GATE-4200,0,-1)(0,980),40)
+    s.put('vehicles/truckarmy02static',*s.around(GATE-8200,0,1)(0,560),s.road.heading(GATE-8200,0),24)
+
+def customs(s):
+    """The Republic's border post. The form needs three stamps, and the clerk with the third went to lunch some years ago."""
+    x=-GATE+3000;h=s.road.heading(x,0)
+    for side in (1,-1):
+        at=s.around(x,0,side);s.put('architecture/ncr/ncr_guardtower01',*at(0,1050),h+90*side);s.put('clutter/flags/nv_ncr_flag_static',*at(420,560),h+90)
+        for u,v in ((0,520),(0,690),(-620,520),(-620,690)):s.put(SAND_BAG,*at(u,v),h+90)
+    s.put('architecture/mojaveoutpost/nv_mojoutpost_statue01',*s.around(x-1500,0,1)(0,1150),h+180);s.put('architecture/wasteland/repconcheckpointgate',*s.around(x+500,0,1)(0,700),h+90)
+    at=s.around(x+900,0,-1);s.put(TENT,*at(0,1050),h,14)
+    for n in range(6):s.put('clutter/skeleton/skeleton'+('male' if n%2 else 'female')+'50scasual',*at(150+190*n,700),h+90,3)
+    s.put('vehicles/truckarmy02static',*s.around(x+2500,0,1)(0,640),h+8,24);s.put('architecture/wasteland/nv_signstatecal',*s.around(x+3600,0,1)(0,620),270,8)

@@ -44,18 +44,5 @@ begin function {}
             player.SyncPos fcCar 0 0 "Seat"
         endif
     endif
-    if FCWLoad
-        set FCWRegion to FCWLoad
-        if eval FCWLoad == 9 || FCWLoad < 0
-            if FCWLoad < 0
-                set FCWRegion to 0
-            endif
-            Call (CompileScript "FCTheLongHaul/Finish.txt")
-        else
-            Call (CompileScript "FCTheLongHaul/Arrive.txt") FCWRegion 1
-        endif
-    endif
-    set FCWLoad to 0
-    set FCWLock to 0
-    set FCWGuard to 0
+    Call (CompileScript "FCTheLongHaul/Settle.txt")
 end

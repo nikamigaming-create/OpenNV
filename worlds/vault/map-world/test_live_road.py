@@ -53,6 +53,9 @@ class Road:
             return self.addons[name](*given)
         if name == 'Road':
             return self.road(*given)
+        if name == 'ClockTo':
+            self.hour = given[0]
+            return 0
         if name not in self.texts:
             self.texts[name] = [row for line in self.script(name) if (row := line.partition(';')[0].strip())]
         rows = self.texts[name]

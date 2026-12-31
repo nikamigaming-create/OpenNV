@@ -17,6 +17,7 @@ begin function {}
         endif
         let iPerson += 1
     loop
+    player.AuxVarErase "*FCClockLeft"
     player.AuxVarErase "*FCChart"
     player.AuxVarErase "*FCChartPaint"
     player.AuxVarErase "*FCClinicPage"

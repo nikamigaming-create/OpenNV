@@ -1,0 +1,19 @@
+; Carry the eye along beside a moving train. For showing it, never part of play. Call it after the train's own step.
+; *FCShowCar: which car. *FCShowWide, *FCShowLong, *FCShowHigh: where from its middle, across, ahead and up.
+; *FCShowTurn: where it looks, from the train's own way. *FCShowDown: how far down. *FCShowDrift: ahead, in units a second.
+int iCar
+float fWide
+float fLong
+float fHigh
+float fWay
+begin function {}
+    let iCar := player.AuxVarGetFlt "*FCShowCar"
+    let fWide := player.AuxVarGetFlt "*FCShowWide"
+    let fLong := (player.AuxVarGetFlt "*FCShowLong") + (player.AuxVarGetFlt "*FCShowDrift") / 60
+    player.AuxVarSetFlt "*FCShowLong" fLong
+    let fHigh := (player.AuxVarGetFlt "*FCTrainZ" iCar) + (player.AuxVarGetFlt "*FCShowHigh")
+    let fWay := player.AuxVarGetFlt "*FCTrainA" iCar
+    player.SetPosEx ((player.AuxVarGetFlt "*FCTrainX" iCar) + fWide * (cos fWay) + fLong * (sin fWay)) ((player.AuxVarGetFlt "*FCTrainY" iCar) - fWide * (sin fWay) + fLong * (cos fWay)) fHigh
+    player.SetAngle Z (fWay + (player.AuxVarGetFlt "*FCShowTurn"))
+    player.SetAngle X (player.AuxVarGetFlt "*FCShowDown")
+end

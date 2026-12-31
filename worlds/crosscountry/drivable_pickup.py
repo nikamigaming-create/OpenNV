@@ -6,6 +6,7 @@ stock quest, vehicle definition, world or placement. Never publish the
 built models, which are made locally from the player's New Vegas data.
 """
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
 import io
 import json
@@ -14,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import garage_fit, garage_matrix, pickup, roadfleet, salvage, salvage_frames as frames, vehicle_kits
+from . import garage_fit, garage_matrix, pickup, roadfleet, salvage, salvage_frames as frames, vehicle_kits, warband
 from .records import GAME, P, children, group, plugin, rec, ref, sub
 
 MOD = 'New Vegas Drivables.esm'
@@ -28,6 +29,7 @@ CARS = {
     'followers': 0x809, 'caravan': 0x80a, 'powder': 0x80b, 'enclave': 0x80c, 'scout': 0x80d,
     'runner': 0x820, 'ram': 0x821, 'relay': 0x822, 'tug': 0x823,
 }
+CARS.update(warband.IDS)
 CAB = roadfleet.CAR
 CENTER = np.asarray([(CAB.left + CAB.right) / 2, 0, 0])
 # Native road-car rigs use X for forward and positive Y for the left wheels.
@@ -110,14 +112,16 @@ def chassis(name, build):
         if build.rear == 'aerial':
             boxes.append(((-189, -55, 103), (-162, 55, 174)))
             boxes.append(((-169, -36, 164), (-117, 36, 225)))
-        title, role, mass = frames.IDENTITY[name]
+        title, role, mass = frames.IDENTITY.get(name) or (warband.RIDES[name][0], 'Raider wreck', warband.WEIGHT[build.cab])
         return Chassis(title, role, frames.FRONT, frames.REAR, frames.TRACK, frames.TIRE,
                        frames.LIFT, tuple(boxes), mass, build.cab == 'open', 0. if build.cab == 'loader' else frames.X)
     lift = pickup.BODY_LIFT
     spans = [(-220, -28, 92, 21, 99), (-28, 66, 78, 18, 162), (66, 212, 92, 22, 106)]
     boxes = tuple(((a, -width, bottom + lift), (b, width, top + lift)) for a, b, width, bottom, top in spans)
     track = (CAB.right - CAB.left) / 2 + pickup.TRACK_EXTENSION
-    return Chassis('Jackrabbit - ' + name.title(), vehicle_kits.CREWS[name].role, CAB.front, CAB.rear,
+    crew = vehicle_kits.CREWS.get(name)
+    title, role = ('Jackrabbit - ' + name.title(), crew.role) if crew else (warband.RIDES[name][0], 'Raider pickup')
+    return Chassis(title, role, CAB.front, CAB.rear,
                    (track, track), CAB.radius * 70, lift, boxes, rotating_spindles=True)
 
 
@@ -374,57 +378,87 @@ def scripts(folder):
         emit(folder / 'NVSE/user_defined_functions/FCRoadCars', script.stem, script.read_text())
 
 
-def build(folder, names, data=GAME):
-    if not names or len(names) != len(set(names)) or set(names) - CARS.keys():
+def open_stock(data):
+    """One set of open archives for each building process."""
+    global STOCK
+    STOCK = salvage.Parts(data)
+
+
+def made(name):
+    """Assemble and check one vehicle: its model, its bounds, and what its settings need."""
+    from . import drivable_gyro, gyro
+    if name in gyro.RECIPES:
+        raw, bounds = drivable_gyro.rigged(gyro.assemble(STOCK, gyro.RECIPES[name][2]), 'FC' + name.title())
+        return name, raw, bounds, None, None
+    build_ = warband.RIDES[name][1] if name in warband.RIDES else frames.RECIPES[name] if name in frames.RECIPES else vehicle_kits.CREWS[name].build
+    rig = (frames if isinstance(build_, frames.Cut) else vehicle_kits).assemble(STOCK, build_)
+    loose = garage_fit.disconnected(garage_fit.surfaces(rig))
+    if loose:
+        raise ValueError(f'Unattached mounted parts in {name}: {[part.label for part in loose]}')
+    rubs = list(garage_fit.tire_clearance(rig))
+    if rubs:
+        raise ValueError(f'Tread interference in {name}: {rubs}')
+    spec = chassis(name, build_)
+    blind = garage_matrix.obstruction(rig, spec.lift, centre=spec.driver_side == 0.)
+    if blind:
+        raise ValueError(f'Blocked driving view in {name}: {blind}')
+    width = wheel_width(rig, spec)
+    raw, bounds = rigged(rig, 'FCPickup' + name.title(), spec)
+    return name, raw, bounds, spec, width
+
+
+def coupled(car):
+    """One car of the war train."""
+    from . import war_train
+    return car, war_train.model(STOCK, car)
+
+
+def build(folder, names, data=GAME, road=True):
+    """Without the ``road`` the garage stands alone: no parked cars, and no need of the highway's plugin."""
+    from . import drivable_gyro, gyro, war_train
+    if not names or len(names) != len(set(names)) or set(names) - CARS.keys() - gyro.RECIPES.keys():
         raise ValueError('Select each crew once')
     provider = require_private(folder)
+    own = SELF if road else 2 << 24
+    flying = [name for name in names if name in gyro.RECIPES]
+    names = [name for name in names if name in CARS]
     seat = seat_pack(provider)
-    stock = salvage.Parts(data)
     configs = folder / 'config/NewVegasDrivables/addons' / ADDON
     configs.mkdir(parents=True, exist_ok=True)
+    (folder / 'meshes/FCRoadCars').mkdir(parents=True, exist_ok=True)
     records = bytearray()
     ini = []
-    for name in names:
-        if name in frames.RECIPES:
-            build_ = frames.RECIPES[name]
-            rig = frames.assemble(stock, build_)
-        else:
-            build_ = vehicle_kits.CREWS[name].build
-            rig = vehicle_kits.assemble(stock, build_)
-        loose = garage_fit.disconnected(garage_fit.surfaces(rig))
-        if loose:
-            raise ValueError(f'Unattached mounted parts in {name}: {[part.label for part in loose]}')
-        rubs = list(garage_fit.tire_clearance(rig))
-        if rubs:
-            raise ValueError(f'Tread interference in {name}: {rubs}')
-        spec = chassis(name, build_)
-        blind = garage_matrix.obstruction(rig, spec.lift, centre=spec.driver_side == 0.)
-        if blind:
-            raise ValueError(f'Blocked driving view in {name}: {blind}')
-        width = wheel_width(rig, spec)
-        raw, bounds = rigged(rig, 'FCPickup' + name.title(), spec)
-        mesh = f'FCRoadCars\\{name}.nif'
-        path = folder / 'meshes' / mesh
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(raw)
-        local = CARS[name]
-        records += rec('CONT', SELF | local, sub('EDID', 'FCPickup' + name.title()) +
-                       sub('OBND', P('<6h', *bounds)) + sub('FULL', spec.title) +
-                       sub('MODL', mesh) + sub('SCRI', 0x01000E40) + sub('DATA', bytes(5)))
-        ini.append(definition(name, local, spec, width))
-        print(name, f'{local:06X}', *bounds, len(raw), 'bytes', flush=True)
+    with ProcessPoolExecutor(4, initializer=open_stock, initargs=(data,)) as shop:
+        train = shop.map(coupled, war_train.CARS)                  # the longest work first
+        for name, raw, bounds, spec, width in shop.map(made, names + flying):
+            mesh = f'FCRoadCars\\{name}.nif'
+            (folder / 'meshes' / mesh).write_bytes(raw)
+            if spec:
+                local, editor, title = CARS[name], 'FCPickup' + name.title(), spec.title
+                ini.append(definition(name, local, spec, width))
+            else:
+                local, editor, title = drivable_gyro.IDS[name], 'FC' + name.title(), gyro.RECIPES[name][0]
+            records += rec('CONT', own | local, sub('EDID', editor) + sub('OBND', P('<6h', *bounds)) + sub('FULL', title) +
+                           sub('MODL', mesh) + sub('SCRI', 0x01000E40) + sub('DATA', bytes(5)))
+            print(name, f'{local:06X}', *bounds, len(raw), 'bytes', flush=True)
+        train = war_train.build(folder, train, own, data)
+    settings = (provider / 'config/NewVegasDrivables.ini').read_text(encoding='cp1252')
+    (folder / 'config/aircraft.ini').write_text(drivable_gyro.vehicles(settings, PLUGIN, flying), encoding='ascii')
     (configs / 'pack.ini').write_text(
         f'[Pack]\niFormatVersion=1\nsID={ADDON}\nsName=The Long Haul\nsRequiredPlugins=FalloutNV.esm,{MOD},{PLUGIN}\n'
         '[Files]\nsVehicles=pickups.ini\nsAnimations=seat.ini\n', encoding='ascii')
     (configs / 'pickups.ini').write_text('\n'.join(ini), encoding='ascii')
     (configs / 'seat.ini').write_text(seat, encoding='ascii')
     from . import highway
-    info = json.loads((folder.parent / 'highway-parts/road.json').read_text(encoding='utf8'))
-    data = group('CONT', 0, records) + parking(info, names)
-    (folder / PLUGIN).write_bytes(plugin(data, WEST_INTERCEPTOR + 1,
+    gangs = warband.records(own, [CARS[name] for name in names])
+    warband.scripts(folder)
+    data = group('SCPT', 0, gangs['SCPT']) + group('ACTI', 0, train) + group('CONT', 0, records) + group('QUST', 0, gangs['QUST']) + group('FLST', 0, gangs['FLST'])
+    if road:
+        data += parking(json.loads((folder.parent / 'highway-parts/road.json').read_text(encoding='utf8')), names)
+    (folder / PLUGIN).write_bytes(plugin(data, max(war_train.IDS.values()) + 1,
                                         description='The Long Haul | Salvaged road cars',
-                                        masters=('FalloutNV.esm', MOD, highway.PLUGIN)))
-    if 'driver' in names:
+                                        masters=('FalloutNV.esm', MOD, *([highway.PLUGIN] if road else []))))
+    if 'driver' in names and road:
         scripts(folder)
 
 
@@ -433,8 +467,10 @@ if __name__ == '__main__':
     parser.add_argument('folder', type=Path)
     parser.add_argument('crews', nargs='*')
     parser.add_argument('--scripts-only', action='store_true')
+    parser.add_argument('--no-road', action='store_true', help='a garage by itself, without the highway')
     args = parser.parse_args()
     if args.scripts_only:
         scripts(args.folder)
     else:
-        build(args.folder, args.crews or list(CARS))
+        from . import gyro
+        build(args.folder, args.crews or [*CARS, *gyro.RECIPES], road=not args.no_road)

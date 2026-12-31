@@ -14,6 +14,7 @@ ref rUse
 ref rDoor
 ref rSound
 ref rCall
+ref rClock
 begin function {fTime}
     SetFunctionValue 0
     let iPkg := GetModIndex "OpenNV.esp"
@@ -56,14 +57,16 @@ begin function {fTime}
         endif
     elseif iBeat == 3
         Call rLight 1
-        set GameHour to 12.5
+        let rClock := CompileScript "FCVault/ClockTo.txt"
+        Call rClock 12.5
         player.AuxVarErase "*FCLandUse"
         if fTime > 0.5
             let iNext := 4
         endif
     elseif iBeat == 6
         Call rLight 2
-        set GameHour to 19.2
+        let rClock := CompileScript "FCVault/ClockTo.txt"
+        Call rClock 19.2
         if fTime > 0.6
             let iNext := 7
             DisablePlayerControls 1 1 1 0 0 1 1
