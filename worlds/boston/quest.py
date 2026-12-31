@@ -116,8 +116,8 @@ def begin(hooks, stages):
         lines += [f'let rCall := CompileScript "{name}"', find(thing)]
         if event == 'onread':                                # New Vegas has no event for it
             texts[name] = '\n'.join(['ref rNote', *(x.replace('%s', '') for x in call), f'\t{find(thing)}'.replace('rThing', 'rNote'), '\tif GetNoteRead rNote',
-                                     '\t\tCall rCall', '\telse', f'\t\tlet rCall := CompileScript "{name}"', f'\t\tCallAfterSeconds rCall {TICK} 1', '\tendif', 'end', ''])
-            lines.append(f'CallAfterSeconds rCall {TICK} 1')
+                                     '\t\tCall rCall', '\telse', f'\t\tlet rCall := CompileScript "{name}"', f'\t\tCallAfterSeconds {TICK} rCall', '\tendif', 'end', ''])
+            lines.append(f'CallAfterSeconds {TICK} rCall')
         elif event == 'oncontainerchanged':                  # a note goes into the Pip-Boy, not into the bag
             texts[name] = '\n'.join(['ref rNote', *(x.replace('%s', 'rNote') for x in call), '\tCall rCall player 0', 'end', ''])
             lines.append('SetOnNoteAddedEventHandler rCall 1 rThing')
@@ -134,9 +134,9 @@ def begin(hooks, stages):
         'ref rQuest', 'ref rBody', 'ref rNote', 'ref rAgain', 'begin function {}', *(f'\tlet {n} := GetFormFromMod "{PLUGIN}" "{i & 0xffffff:06X}"' for n, i in
                                                                                    (('rQuest', QUEST), ('rBody', BODY), ('rNote', NOTE))),
         f'\tif GetStageDone rQuest {START}', '\t\treturn', '\tendif', f'\tif rBody.GetDistance player > {COMES_NEAR}',
-        '\t\tlet rAgain := CompileScript "FCBoston/HuntBegin.txt"', '\t\tCallAfterSeconds rAgain 1', '\t\treturn', '\tendif',
+        '\t\tlet rAgain := CompileScript "FCBoston/HuntBegin.txt"', '\t\tCallAfterSeconds 1 rAgain', '\t\treturn', '\tendif',
         '\trBody.KillActor', '\trBody.AddItem rNote 1', '\tStartQuest rQuest', f'\tSetStage rQuest {START}', 'end', ''])
-    lines += ['let rCall := CompileScript "FCBoston/HuntBegin.txt"', 'CallAfterSeconds rCall 1']
+    lines += ['let rCall := CompileScript "FCBoston/HuntBegin.txt"', 'CallAfterSeconds 1 rCall']
     return '\n'.join([*lines, '']), texts
 
 

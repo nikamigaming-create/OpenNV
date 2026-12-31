@@ -33,6 +33,7 @@ EXTRA_MODS = ()
 DISPLAY = (1920, 1080)
 WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', 0), ('iPresentInterval', 0), ('iMultiSample', 4), ('iMaxAnisotropy', 16))
 WORLD = 'FCBostonBlock'
+PACE = 1000 / 60                                                     # the walk: at 150 pictures a second the game's own physics stood still
 LOOKS = 8                                                            # ways to look from each place that is measured standing still
 REFERENCE = (('Goodsprings', 'cow WastelandNV -18 0'), ('Freeside', 'coc FreesideNorthGate'), ('The Strip', 'coc TheStripWorldNew01'))
 
@@ -70,13 +71,16 @@ def looks(meter, name, picture=None):
 
 
 def walk(meter, way):
+    meter.pace(PACE)
     put(way[0])
     time.sleep(2)
     meter.start()
     psutil.cpu_percent()
     begun = time.monotonic()
     stuck = follow(way)
-    return dict(walked_s=round(time.monotonic() - begun, 1), stuck=stuck, cpu=psutil.cpu_percent(), free_mb=psutil.virtual_memory().available >> 20, **summary(meter.stop()))
+    told = summary(meter.stop())
+    meter.pace(0)
+    return dict(walked_s=round(time.monotonic() - begun, 1), stuck=stuck, cpu=psutil.cpu_percent(), free_mb=psutil.virtual_memory().available >> 20, **told)
 
 
 def run(profile):

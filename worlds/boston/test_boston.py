@@ -246,10 +246,10 @@ class Translating(unittest.TestCase):
 class Measuring(unittest.TestCase):
     def test_summary(self):
         rows = np.zeros(100, meter.FRAME)
-        rows['ms'], rows['draws'] = 10, 500
+        rows['ms'], rows['work'], rows['draws'] = 10, 4, 500
         rows['ms'][7], rows['draws'][7] = 60, 900
         got = meter.summary(rows)
-        self.assertEqual([got[k] for k in ('median', 'p99', 'worst', 'over25', 'over50', 'draws', 'most_draws')], [10, 10, 60, 1, 1, 500, 900])
+        self.assertEqual([got[k] for k in ('median', 'work', 'p99', 'worst', 'over25', 'over50', 'draws', 'most_draws')], [10, 4, 10, 60, 1, 1, 500, 900])
 
 
 if __name__ == '__main__':

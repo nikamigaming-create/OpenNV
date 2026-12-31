@@ -3,14 +3,16 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <mmsystem.h>
 #include <d3d9.h>
+#pragma comment(lib, "winmm.lib")
 
 namespace {
 constexpr DWORD kRenderer = 0x11C73B4, kDevice = 0x288;       // where the game keeps its Direct3D device
 constexpr unsigned kFrames = 1 << 16;
 
-struct Frame { float ms; unsigned draws, triangles; };
-struct Board { volatile unsigned count; unsigned room; Frame frames[kFrames]; };
+struct Frame { float ms, work; unsigned draws, triangles; };          // from picture to picture, and the part of it that was not waiting for ``pace``
+struct Board { volatile unsigned count; volatile float pace; Frame frames[kFrames]; };        // pace: the shortest time a picture may take, 0 for none
 
 Board* board = nullptr;
 Frame now = {};
@@ -23,17 +25,23 @@ Present present = nullptr;
 Draw draw = nullptr;
 DrawIndexed drawIndexed = nullptr;
 
-HRESULT __stdcall onPresent(IDirect3DDevice9* device, const RECT* from, const RECT* to, HWND window, const RGNDATA* dirty) {
-    const HRESULT result = present(device, from, to, window, dirty);
+float since(LARGE_INTEGER from) {
     LARGE_INTEGER time;
     QueryPerformanceCounter(&time);
+    return float((time.QuadPart - from.QuadPart) * 1000.0 / rate.QuadPart);
+}
+
+HRESULT __stdcall onPresent(IDirect3DDevice9* device, const RECT* from, const RECT* to, HWND window, const RGNDATA* dirty) {
+    const HRESULT result = present(device, from, to, window, dirty);
     if (last.QuadPart) {
-        now.ms = float((time.QuadPart - last.QuadPart) * 1000.0 / rate.QuadPart);
+        now.work = since(last);
+        for (const float pace = board->pace; (now.ms = since(last)) < pace;)
+            if (pace - now.ms > 2) Sleep(1);
         board->frames[board->count % kFrames] = now;
         MemoryBarrier();
         board->count = board->count + 1;
     }
-    last = time;
+    QueryPerformanceCounter(&last);
     now = {};
     return result;
 }
@@ -86,7 +94,7 @@ extern "C" bool __cdecl NVSEPlugin_Load(const void*) {
     HANDLE memory = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(Board), name);
     board = memory ? static_cast<Board*>(MapViewOfFile(memory, FILE_MAP_WRITE, 0, 0, sizeof(Board))) : nullptr;
     if (!board) return true;
-    board->room = kFrames;
+    timeBeginPeriod(1);                                       // otherwise the shortest sleep is as long as a picture
     QueryPerformanceFrequency(&rate);
     if (HANDLE thread = CreateThread(nullptr, 0, join, nullptr, 0, nullptr)) CloseHandle(thread);
     return true;
