@@ -9,6 +9,8 @@ through a checked pull request.
 
 **30 December 2026.** One licensed driver goes out from the stop, loses a ride, wakes in the chosen story, gets their gear back, fixes Fleet 77 and comes home. The second trip is a fresh gamble. The driver remembers the place. The place remembers its own story.
 
+**The target.** Fallout, Fallout 2 and Tactics play from beginning to end, and Florida plays on the Tactics squad system. The Long Haul is the middle that holds them together: one license, one truck, one road home. A story counts as done only when it starts and ends on that road. Flat New Vegas comes first, then the headset. The separate OpenNV runtime is parked.
+
 **First milestone.** Finish one complete Mojave round trip with ordinary controls, including a save, a failure, a recovery and a different return visit. All six destinations remain in scope. The proposed sequence concentrates on this loop before expanding the fleet or the map. The air, rail and sea tests are useful prototypes. They do not make a complete trip.
 
 [Where it works](#what-works-today) · [Build order](#delivery-order) · [Where the road begins](#campaign-boundaries) · [Travel and time](#america-square-by-square) · [Release tests](#acceptance) · [Decisions](#decisions-still-open)
@@ -92,6 +94,7 @@ These are required checks. The private vehicle tests have not passed them. If a 
 2. Keep the four proposed High Water endings in design until the owner settles Full Service, Last Number, Open Port and High Water.
 3. Hold mass recording for the owner's verdict on the twelve local samples. No alternative voice service.
 4. The exact Florida orientation, regional distribution and vehicle examples below are working proposals. Equal squad play area, dangerous crossings and protected campaigns are requirements. Fallout 4 and 76 stay outside scope. The Fallout 4 VR measurement is a scale reference only.
+5. Boston in New Vegas's engine is an idea, not scope. Nothing was converted or measured. If the owner wants it after the four stories hold, start with one downtown block from the player's own Fallout 4 and measure memory and worst frames before promising a map.
 
 ### Other systems
 
