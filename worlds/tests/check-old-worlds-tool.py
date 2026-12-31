@@ -16,7 +16,23 @@ from unittest import mock
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-from worlds.classic import export,receipts,target,ways,worlds
+from worlds.classic import archive,export,receipts,target,ways,worlds
+
+def archive_limits(room):
+    # Force boundaries in a tiny fixture. The folder and entry indexes
+    # must fit even when every file is in a different folder.
+    files = {f'meshes/room{i}/object.nif': bytes([i])*61 for i in range(6)}
+    parts = list(archive.volumes(files, 275))
+    assert len(parts) == 3
+    assert list(archive.volumes(dict(reversed(list(files.items()))), 275)) == parts
+    assert sum(map(len,parts)) == len(files) and {k:v for p in parts for k,v in p.items()} == files
+    for n,part in enumerate(parts):
+        path = room / f'Fixture - Main {n}.bsa'
+        archive.write(path,part,3)
+        assert path.stat().st_size <= 275
+    try: list(archive.volumes(files, 100))
+    except ValueError: pass
+    else: raise AssertionError('An indivisible oversized file must be rejected')
 
 def game_folders(room):
     """A game, a folder inside it and anything in Steam are refused. An ordinary folder is not."""
@@ -88,7 +104,7 @@ def packed():
 def main():
     with tempfile.TemporaryDirectory() as folder:
         room=Path(folder)
-        for name,check in (('games',game_folders),('mods',finished_mod),('levels',right_level)):
+        for name,check in (('games',game_folders),('mods',finished_mod),('levels',right_level),('archives',archive_limits)):
             (room/name).mkdir()
             check(room/name)
     packed()

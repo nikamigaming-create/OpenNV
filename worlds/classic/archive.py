@@ -71,6 +71,31 @@ def emit(stream, folders, kinds):
     return count, len(stored)
 
 
+def volumes(files, limit=(1 << 32) - 1):
+    """Bound offsets before writing. Charge each entry for its own folder and full payload.
+
+    Grouping or deduplicating names can only reduce this upper bound. Check
+    hash collisions across the entire package, even across volume boundaries.
+    """
+    if not 36 < limit < 1 << 32:
+        raise ValueError('Invalid BSA volume size')
+    directory(files)
+    used, part = 36, {}
+    for name, source in sorted(files.items(), key=lambda row: row[0].lower()):
+        size = len(source) if isinstance(source, bytes) else source.stat().st_size
+        # folder record, length byte, folder NUL, file record, leaf NUL
+        cost = 16 + 1 + 1 + 16 + 1 + len(name.encode('cp1252')) - 1 + size
+        if size >= 1 << 30 or 36 + cost > limit:
+            raise ValueError(f'File outside BSA 104 limits: {name}')
+        if used + cost > limit:
+            yield part
+            used, part = 36, {}
+        part[name] = source
+        used += cost
+    if part:
+        yield part
+
+
 def write(path, files, kinds=0x18):
     """Pack archive names mapped to source paths or bytes, keeping a good previous build on error."""
     path = Path(path)

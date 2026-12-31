@@ -72,13 +72,28 @@ def payload(campaign,loose=False):
     """The plugin's name and every built file of one world. What is in its archives is left out, unless asked for."""
     folder=output(campaign);esp=BOOKS[campaign][0];pack=folder/(Path(esp).stem+' - Main.bsa')
     if not (folder/esp).is_file():raise RuntimeError(f'Build {campaign} first')
-    return esp,{r:f for f in folder.rglob('*') if f.is_file() for r in [f.relative_to(folder)] if (f!=pack if loose else not pack.exists() or r.parts[0] not in PACKED)}
+    archives=set(main_archives(pack))
+    return esp,{r:f for f in folder.rglob('*') if f.is_file() for r in [f.relative_to(folder)] if (f not in archives if loose else not pack.exists() or r.parts[0] not in PACKED)}
 PACKED=('meshes','textures')
+def main_archives(pack):
+    return [pack,*(p for p in pack.parent.glob(pack.stem+' *.bsa') if p.stem[len(pack.stem):].strip().isdigit())]
+
 def bundle(campaign):
-    """Thousands of small models and pictures in one archive. The game and the installer both open it far sooner."""
-    from .archive import write as archive
-    folder=output(campaign);pack=folder/(Path(BOOKS[campaign][0]).stem+' - Main.bsa');files={str(f.relative_to(folder)):f for p in PACKED for f in (folder/p).rglob('*') if f.is_file()};n,kept=archive(pack,files,3)
-    print(f'  {pack.name}: {n} files, {kept} different, {pack.stat().st_size/1e6:.0f} MB',flush=True)
+    """Keep each plugin-associated BSA within the unsigned 32-bit offset range."""
+    from .archive import volumes, write
+    folder=output(campaign)
+    pack=folder/(Path(BOOKS[campaign][0]).stem+' - Main.bsa')
+    files={str(f.relative_to(folder)):f for p in PACKED for f in (folder/p).rglob('*') if f.is_file()}
+    parts=list(volumes(files))
+    if not parts: raise ValueError('Empty world archive')
+    paths=[pack if i==1 else pack.with_name(f'{pack.stem} {i}.bsa') for i in range(1,len(parts)+1)]
+    saved=[]
+    for path,part in zip(paths,parts):
+        n,kept=write(path,part,3)
+        print(f'  {path.name}: {n} files, {kept} different, {path.stat().st_size/1e6:.0f} MB',flush=True)
+        saved.append(dict(file=path.name,sha256=receipts.digest(path)))
+    for stale in set(main_archives(pack))-set(paths): stale.unlink()
+    return saved
 
 def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     if not export.finished(campaign):
@@ -208,9 +223,8 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     report=dict(world=key,plugin=esp,towns=built,meshes=len(stand.jobs),placed=receipts.placements(DATA/esp),triangles=tris,no_collision=faults,left_out=dict(stand.skipped),bytes=(DATA/esp).stat().st_size,
                 growth=growth,sha256=receipts.digest(DATA/esp),source=receipts.digest(notes(campaign)/receipts.NAME),
                 spots={p['name']:[*land.world(p['at']),float(g.z(*land.world(p['at'])))] for p in land.said['places']})
-    bundle(campaign)
-    pack=DATA/(Path(esp).stem+' - Main.bsa')
-    report['archive']=dict(file=pack.name,sha256=receipts.digest(pack))
+    report['archives']=bundle(campaign)
+    report['archive']=report['archives'][0]
     (notes(campaign)/'built.json').write_text(json.dumps(report,indent=1));print(f"  {esp} {report['bytes']/1e6:.1f} MB, done in {time.time()-clock:.0f}s",flush=True)
 if __name__=='__main__':
     a=argparse.ArgumentParser();a.add_argument('campaign',choices=BOOKS);a.add_argument('towns',nargs='*');a.add_argument('--workers',type=int,default=3);a.add_argument('--near',action='store_true');a.add_argument('--keep',action='store_true',help='keep meshes that are already built');a.add_argument('--look',type=float,help='only draw a rough picture this many units wide');a=a.parse_args();build(a.campaign,a.towns or None,not a.near,workers=a.workers,keep=a.keep,look={'span':a.look} if a.look else None)
