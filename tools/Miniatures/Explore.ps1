@@ -8,6 +8,7 @@ param(
     [string]$Local = $env:OPENNV_LOCAL,
     [string]$Interview,
     [string]$Plugin,
+    [string]$WorldSet = $env:OPENNV_FLIGHT_SET,
     [string[]]$Content = @(),
     [string]$Itinerary,
     [string]$Film,
@@ -40,6 +41,10 @@ param(
     [switch]$Track,
     [switch]$Tour,
     [switch]$List,
+    [switch]$Grid,
+    [switch]$Scripts,
+    [switch]$MotionAudit,
+    [ValidateRange(0,36000)][int]$ProfileFrames = 0,
     [switch]$Observe,
     [switch]$Check
 )
@@ -74,6 +79,19 @@ if (!$Local) {
     }
 }
 if ($pick.Plugin) {
+    if (!$WorldSet -and !$Plugin -and !$Overlay -and !$Content -and $Game -in 7,8) {
+        $bank = Join-Path $Local 'worlds/bank/flight.json'
+        if (Test-Path -LiteralPath $bank -PathType Leaf) { $WorldSet = $bank }
+    }
+    if ($WorldSet -and $Game -in 7,8,9,10) {
+        if ($Plugin -or $Content -or $Overlay) { throw 'Use a flight set or an explicit plugin and content stack.' }
+        . "$PSScriptRoot/WorldSet.ps1"
+        $build = Get-OpenNVFlightBuild -File $WorldSet -Game $pick.Name
+        $Plugin = $build.Plugin
+        $Content = $build.Content
+        if (!$Place -and $build.Start) { $Place = $build.Start }
+        if (!$World -and $build.World) { $World = $build.World }
+    }
     if (!$Plugin) {
         $Plugin = Join-Path $Local $pick.Plugin
         if ($pick.Package -and !(Test-Path -LiteralPath $Plugin -PathType Leaf)) {
@@ -132,6 +150,7 @@ $options = @{
     Film=$Film; Rate=$Rate; Seconds=$Seconds; Itinerary=$Itinerary; Rise=$Rise; Cast=$Cast; Schedule=$Schedule
     Master=(Join-Path $Steam $pick.Path); Place=$Place; World=$World; Stops=$Stops; Observe=$Observe; Check=$Check
     Plugin=$Plugin; OnlyPlugin=$OnlyPlugin; Content=$Content; Speaker=$Speaker; Reading=$Reading; Offset=$Offset
+    Grid=$Grid; Scripts=$Scripts; MotionAudit=$MotionAudit; ProfileFrames=$ProfileFrames
     Interior=$Interior; Hardcore=$Hardcore; Expansions=$Expansions; Tabletop=$Tabletop; Survey=$Survey; Glide=$Glide; Track=$Track; Tour=$Tour; List=$List
 }
 if ($PSBoundParameters.ContainsKey('Hour')) { $options.Hour = $Hour }

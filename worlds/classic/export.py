@@ -1,15 +1,14 @@
 """Ask OpenNV for the land, the roadside places, the towns and the floors under the ground: python -m worlds.classic.export fallout-1
 
 OpenNV reads the old maps straight from the player's game and writes them down in a neutral form. That takes a while,
-so whatever is already there is kept, and a run that was stopped goes on where it was.
+so a stopped run resumes only from outputs that match the current code and owned inputs.
 """
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
-from . import core,owned,target
-from .source import page
+from . import core,owned,receipts,target
 from .ways import FILE as WAYS,Ways,belonging
 
 IMPORTED='runtime/.godot/imported'
@@ -21,33 +20,33 @@ DONE='OPENNV_CLASSIC_EXPORT'
 WINDOW=('--position','-3000,-3000','--resolution','320x200')
 NO_CAPITAL='-'                                      # the exporter's word for "without Fallout 3"
 
-def task(way):
-    """How the exporter is asked for the level that a way leads to."""
-    return way['map']+(f"@{way['elevation']}" if way['elevation']>=0 else '')
-
 def places(campaign):return json.loads((target.EXPORT/campaign/'land.json').read_text(encoding='utf8'))['places']
 
 def towns(campaign):
     """The first way into each old town."""
     return [place['ways'][0] for place in places(campaign) if place['ways']]
 
-def floors(campaign):
-    """Every floor of every place, as the exporter and the disk call them."""
-    ways=Ways(campaign)
-    for name,level in dict.fromkeys(f for home in belonging(places(campaign),ways).values() for f in home):yield f'{ways.paths[name]}@{level}',f'{name}-{level}.json'
+def identity(campaign):
+    return receipts.fingerprint(receipts.inputs(campaign,core.HOME,COMPILED,owned.home(campaign),target.DATA))
 
-def written(campaign,pattern):
-    """Whether one map is there, whole. The shapes are written before the page that tells of them."""
-    maps=target.EXPORT/campaign/'maps'
-    return any(p.with_suffix('.bin').is_file() for p in maps.glob(pattern))
+def pending(campaign,receipt):
+    """Explicit output names prevent a stale floor from satisfying an unspecified entrance."""
+    if not receipt.contains(LAND):return {'land':LAND}
+    if not receipt.contains([WAYS]):return {'ways':[WAYS]}
+    ways=Ways(campaign)
+    floors=[ways.floor(w) for w in towns(campaign)]
+    floors.extend(f for home in belonging(places(campaign),ways).values() for f in home)
+    tasks={'sites':['maps/sites.json','maps/growth.json']}
+    for name,level in floors:
+        tasks[f'{ways.paths[name]}@{level}']=[f'maps/{name}-{level}.json']
+    return {task:files for task,files in tasks.items() if not receipt.contains(files)}
 
 def left(campaign):
-    """What still has to be exported."""
-    if not all((target.EXPORT/campaign/n).is_file() for n in LAND):return ['land']
-    if not (target.EXPORT/campaign/WAYS).is_file():return ['ways']
-    tasks=[] if written(campaign,'sites.json') else ['sites']
-    tasks+=[task(w) for w in towns(campaign) if not written(campaign,page(w))]+[asked for asked,file in floors(campaign) if not written(campaign,file)]
-    return list(dict.fromkeys(tasks))
+    folder=target.EXPORT/campaign
+    if not (folder/receipts.NAME).is_file():return ['land']
+    try:stamp=identity(campaign)
+    except FileNotFoundError:return ['land']
+    return list(pending(campaign,receipts.Receipt(folder,stamp)))
 
 def finished(campaign):
     return not left(campaign)
@@ -79,22 +78,31 @@ def run(campaign,tasks):
     godot,why=program()
     if not godot:raise SystemExit(why)
     order=[str(godot),*WINDOW,'--path',str(core.HOME/'runtime'),SCENE,'--',str(owned.home(campaign)),campaign,str(target.DATA),NO_CAPITAL,str(target.EXPORT),*tasks]
-    faults=[]
+    faults=[];completed=[]
     with subprocess.Popen(order,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf8',errors='replace',env=surroundings()) as game:
         for line in game.stdout:
-            if DONE in line:print('  '+line.split(DONE,1)[1].strip(),flush=True)
+            if line.startswith(f'{DONE} {campaign} '):
+                completed.append(line[len(DONE)+len(campaign)+2:].rsplit(' ms=',1)[0])
+                print('  '+line.split(DONE,1)[1].strip(),flush=True)
             elif line.startswith('ERROR'):faults=[line.rstrip()]
             elif faults:faults.append(line.rstrip())
     if game.returncode:raise SystemExit("OpenNV's exporter stopped:\n"+'\n'.join(faults[:20]))
+    if completed!=tasks:raise SystemExit("OpenNV did not confirm every requested export")
 
 def make(campaign,most=None):
     """Everything that is not there yet. The land comes first, because it says which towns there are. ``most``: stop after about so many maps."""
-    (target.EXPORT/campaign).mkdir(parents=True,exist_ok=True)
-    while tasks:=left(campaign):
+    if most is not None and most<=0:raise ValueError('The map limit must be positive')
+    folder=target.EXPORT/campaign
+    folder.mkdir(parents=True,exist_ok=True)
+    if not (core.HOME/COMPILED).is_file():raise SystemExit(program()[1])
+    receipt=receipts.Receipt(folder,identity(campaign))
+    while tasks:=pending(campaign,receipt):
         print(f'{campaign}: {len(tasks)} maps to export',flush=True)
-        run(campaign,tasks[:most])
-        if left(campaign)==tasks:raise SystemExit(f"OpenNV's exporter wrote nothing for {campaign}")
-        if most and tasks not in (['land'],['ways']):return
+        # Bound the lifetime of engine meshes and texture handles on a whole-country build.
+        selected=list(tasks)[:most or 8]
+        run(campaign,selected)
+        receipt.record(name for task in selected for name in tasks[task])
+        if most and selected not in (['land'],['ways']):return
     print(f'{campaign}: export complete',flush=True)
 
 if __name__=='__main__':make(sys.argv[1],*map(int,sys.argv[2:]))

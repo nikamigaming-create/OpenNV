@@ -190,11 +190,24 @@ def join(land,gate):
     for _ in range(25):level[1:-1]=level[1:-1]*.5+(level[:-2]+level[2:])*.25
     land.said['roads'].append([tuple(p) for p in pts]);land.joined=(pts,level);return pts
 
+def signature(land,key):
+    """All grids and the effective layout, including connecting roads and generated districts."""
+    import hashlib,json
+    from pathlib import Path
+    code=Path(__file__)
+    stamp=hashlib.sha256()
+    for path in (code,code.with_name('source.py'),code.with_name('ways.py')):
+        stamp.update(path.read_bytes())
+    stamp.update(json.dumps([key,land.said],sort_keys=True,default=lambda v:v.tolist()).encode())
+    for values in (land.heights,land.road,land.water,land.colours,*getattr(land,'joined',())):
+        stamp.update(repr((values.shape,values.dtype.str)).encode())
+        stamp.update(np.ascontiguousarray(values).data)
+    return stamp.hexdigest()
+
 def ground(land,key):
     """The finished terrain, kept beside the export until either changes."""
-    import hashlib,pickle
-    from pathlib import Path
-    sign=hashlib.sha1(Path(__file__).read_bytes()+(land.folder/'land.json').read_bytes()+(land.folder/'heights.f32').read_bytes()+repr((land.said['roads'][-1],[p for p in land.said['places'] if 'of' in p])).encode()).hexdigest();path=land.folder/'ground.pickle'
+    import pickle
+    sign=signature(land,key);path=land.folder/'ground.pickle'
     if path.is_file():
         with path.open('rb') as f:
             if pickle.load(f)==sign:g=pickle.load(f);g.land=land;return g

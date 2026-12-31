@@ -57,11 +57,11 @@ class Land:
         """A name for a quarter that no other place has."""
         name=quarter if quarter.startswith(town) else f'{town} {quarter}';taken={p['name'] for p in self.said['places']}
         return next(n for n in (name,*(f'{name} {k}' for k in range(2,99))) if n not in taken)
-    def _plot(self,town,stem):
+    def _plot(self,town,stem,radius=FAR):
         """Keep land districts dry and keep offshore decks in the parent sea."""
         hx,hy=(v/3 for v in self.said['half']);places=self.said['places'];sx,sy=2*hx+7,2*hy+7;x,y=town['at'];found=[]
         offshore = town.get('sea', False)
-        near=[n/2 for n in range(-2*FAR,2*FAR+1)]
+        near=[n/2 for n in range(-2*radius,2*radius+1)]
         for a in near:
             for b in near:
                 if max(abs(a),abs(b))<1:continue
@@ -80,6 +80,10 @@ class Land:
                     found.append((math.hypot(a,b),u,v,town['level']))
                 else:
                     h=self.heights[box];found.append((float(np.ptp(h))*.6+float((self.road[box]>.3).mean())*160+11*math.hypot(a,b)**1.5,u,v,float(np.median(h))))
+        # Dense inland districts can exhaust the original search after
+        # reserving all country sites. Preserve every successful placement
+        # and try one more ring with the same clearance and coast tests.
+        if not found and radius==FAR:return self._plot(town,stem,radius+1)
         if not found:raise ValueError(('No room beside the town for',stem))
         _,u,v,level=min(found);return (u,v),level
     def world(self,at):

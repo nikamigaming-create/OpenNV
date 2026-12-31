@@ -16,7 +16,7 @@ from unittest import mock
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-from worlds.classic import export,target,ways,worlds
+from worlds.classic import export,receipts,target,ways,worlds
 
 def game_folders(room):
     """A game, a folder inside it and anything in Steam are refused. An ordinary folder is not."""
@@ -50,18 +50,37 @@ def right_level(room):
     known=[dict(map=f'maps/{name}.map',floors=[dict(elevation=n,name=name) for n in (0,1)],entering=dict(elevation=0),edges=[],climbs=[]) for name in ('raiders1','arbridge')]
     (maps.parent/export.WAYS).write_text(json.dumps(dict(schema='opennv-classic-ways-export/v1',maps=known,lifts=[])))
     for name in export.LAND:(maps.parent/name).write_text(json.dumps(dict(places=places)))
-    for name in ('sites','raiders1-0','arbridge-0'):
-        for kind in ('.json','.bin'):(maps/(name+kind)).touch()
+    def write(name):
+        (maps/(name+'.json')).write_text(json.dumps(dict(schema='opennv-classic-map-export/v1',pictures=[dict(file='wall.dds')])))
+        (maps/(name+'.bin')).write_bytes(b'new')
+        return 'maps/'+name+'.json'
+    texture=maps.parent/'textures/wall.dds';texture.parent.mkdir();texture.write_bytes(b'tan')
+    written=[write(name) for name in ('sites','growth','raiders1-0','arbridge-0')]
     alone=lambda self,floor:set()                       # the player's own game is not asked where these maps lead
-    with mock.patch.object(target,'EXPORT',room),mock.patch.object(ways,'EXPORT',room),mock.patch.object(ways.Ways,'near',alone),mock.patch.object(ways.Ways,'beyond',alone):
+    with mock.patch.object(target,'EXPORT',room),mock.patch.object(ways,'EXPORT',room),mock.patch.object(ways.Ways,'near',alone),mock.patch.object(ways.Ways,'beyond',alone),mock.patch.object(export,'identity',return_value='current') as identity:
+        receipt=receipts.Receipt(maps.parent,'current')
+        assert export.left('fallout-2')==['land']
+        receipt.record([*export.LAND,export.WAYS,*written])
         assert export.left('fallout-2')==['maps/raiders1.map@1'],export.left('fallout-2')
-        for kind in ('.json','.bin'):(maps/('raiders1-1'+kind)).touch()
+        floor=write('raiders1-1')
+        assert not export.finished('fallout-2')
+        receipt.record([floor])
         assert export.finished('fallout-2')
+        identity.return_value='other'
+        assert export.left('fallout-2')==['land']
+        identity.return_value='current'
+        (maps/'arbridge-0.bin').write_bytes(b'old')
+        assert export.left('fallout-2')==['maps/arbridge.map@0']
+        texture.write_bytes(b'red')
+        assert 'sites' in export.left('fallout-2')
+        texture.write_bytes(b'tan')
+        (maps.parent/'road.f32').write_bytes(b'bad')
+        assert export.left('fallout-2')==['land']
 
 def packed():
     """Code and our own models only, and no path of this PC."""
     files=runpy.run_path(str(ROOT/'worlds/tools/package-old-worlds.py'))['contents']()
-    assert {'Build Old Worlds.cmd','README.md','requirements.txt','worlds/classic/worlds.py','worlds/classic/thin.dll'}<=set(files)
+    assert {'Build Old Worlds.cmd','README.md','requirements.txt','worlds/classic/worlds.py','worlds/classic/receipts.py','worlds/classic/thin.dll'}<=set(files)
     kinds={Path(n).suffix for n in files};assert not kinds&{'.esp','.esm','.bsa','.nif','.dds','.wav','.ogg','.lip','.frm','.msg','.acm','.dat'},kinds
     said=[n for n,data in files.items() if re.search(rb'(?i)c:.users.[a-z]',data)];assert not said,said
     assert b'"Shape"' not in files['core/runtime/config/classic-cast-v1.json']

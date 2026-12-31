@@ -15,7 +15,8 @@ from .litter import scatter,arrival
 from .wild import Wild,outskirts,pockets,country,lines
 from .paint import Painter
 from .town import Stand,write
-from .growth import plant,forms
+from .growth import forms
+from . import export,receipts,standing
 from .doors import record as door_record
 from .lamps import Lamps
 from .lifts import Lifts
@@ -80,6 +81,8 @@ def bundle(campaign):
     print(f'  {pack.name}: {n} files, {kept} different, {pack.stat().st_size/1e6:.0f} MB',flush=True)
 
 def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
+    if not export.finished(campaign):
+        raise SystemExit(f'Run python -m worlds.classic.export {campaign} to refresh the conversion before building')
     esp,key,title,gateway=BOOKS[campaign];DATA=output(campaign);clock=time.time();land=Land(campaign);entry=join(land,GATES[campaign])[[0,6]];g=ground(land,key);print(f'{title}: land {time.time()-clock:.0f}s',flush=True)
     shutil.rmtree(DATA/'NVSE',ignore_errors=True)   # a script of an earlier build would still run
     painter=Painter(DATA,workers);stand=Stand(key,painter,DATA,DATA/'meshes/FCWorlds'/key if keep else None);maps=EXPORT/campaign/'maps';middle=land.said['middle'];built=[];ways=Ways(campaign);lamps=Lamps(SELF|0x330000);hung=[]
@@ -110,6 +113,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
         file=maps/f'{floor[0]}-{floor[1]}.json';x=Export(campaign,file.stem) if file.is_file() else None
         if x is None or x.outdoors:print('  still to come:',*floor,'' if x is None else 'on the land',flush=True);continue
         rest.map=floor[0];rooms.add(x,rest);print(f'  {ways.names[floor]}: {len(rooms.floors[floor].refs)} placed, {time.time()-clock:.0f}s',flush=True)
+    plants=standing.prepare(campaign,stand)
     rooms.join(mouths.door,{f:floors[0] for floors in homes.values() for f in floors[1:]});lifts=Lifts(key,SELF|0x1400,ways,rooms);painter.finish();print(f'  no way yet: {rooms.shut_off}, all pictures {time.time()-clock:.0f}s',flush=True)
     if look:
         from .glance import picture
@@ -127,6 +131,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
         ids[name]=MODELS+n;mesh=f'FCWorlds\\{key}\\{name}.nif'
         if name in stand.hung:doors+=door_record(ids[name],name,stand.hung[name],mesh,box);continue
         stats+=rec('STAT',ids[name],sub('EDID',name)+sub('OBND',P('<6h',*box))+sub('MODL',mesh))
+    trees=standing.trees(plants,ids,MODELS+len(ids))
     assert MODELS+len(ids)<REFS
     loose=defaultdict(bytearray);taken=defaultdict(list);serial=REFS
     # The country between the towns, set round everything the old maps already put down.
@@ -170,7 +175,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     for kind,form,x,y,yaw in wild.live:put(form,x,y,float(g.z(x,y))+12,yaw,1.,kind)
     for row in streets:put(*row)
     before=serial
-    for row in plant(g,used):put(*row)
+    growth=standing.plant(plants,ids,g,used,put)
     print(f'  {serial-before} plants, rocks and wrecks, {time.time()-clock:.0f}s',flush=True)
     for n,place in enumerate(land.said['places']):
         x,y=arrival(paths,streets,place['name'],land.world(place['at']));z=float(g.z(x,y))+40;fixed+=marker(spots+n,place['name'],(x,y,z),icon=1 if not place['under'] else 5,name=f'{key}Mark{n:02}')
@@ -190,7 +195,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     for x,y,raw in valley.loose:side[(math.floor(x/CELL),math.floor(y/CELL))]+=raw
     worlds=yard+worldspace(road.world,road.title,strip,SELF|0x200000,SELF|0x201000,valley.fixed+held[road.world],side)+worldspace(key,title,g,WORLD,CELLS,fixed+held[key],loose)
     if valley.missing:print('  not in this load order:',sorted(valley.missing))
-    data=b''.join(d if t=='CELL' else group(t,0,d) for t,d in (('GLOB',variables+lift+needs['GLOB']+menu['GLOB']+said.get('GLOB',b'')),('FACT',said.get('FACT',b'')),('RACE',folk.own_records['RACE']),('SCPT',scripts+calls+needs['SCPT']+handling.touches),('ACTI',acts+buttons+handling.record),('TACT',handling.talking),('ARMO',folk.own_records['ARMO']),('CONT',bytes(folk.boxes)+said.get('CONT',b'')),('MISC',goods+said.get('MISC',b'')),('STAT',bytes(stats)),('DOOR',bytes(doors)),('FURN',folk.own_records['FURN']),('LIGH',folk.own_records['LIGH']+bytes(lamps.records)),('NPC_',bytes(folk.npcs)),('CREA',bytes(folk.beasts)),('CELL',group_rooms(made) if made else b''),('WRLD',worlds),('NAVI',index(listed+sheets,ways_out)),('DIAL',said.get('DIAL',b'')),('QUST',needs['QUST']+said.get('QUST',b'')),('PACK',folk.own_records['PACK']),('MESG',needs['MESG'])) if d)
+    data=b''.join(d if t=='CELL' else group(t,0,d) for t,d in (('GLOB',variables+lift+needs['GLOB']+menu['GLOB']+said.get('GLOB',b'')),('FACT',said.get('FACT',b'')),('RACE',folk.own_records['RACE']),('SCPT',scripts+calls+needs['SCPT']+handling.touches),('ACTI',acts+buttons+handling.record),('TACT',handling.talking),('ARMO',folk.own_records['ARMO']),('CONT',bytes(folk.boxes)+said.get('CONT',b'')),('MISC',goods+said.get('MISC',b'')),('STAT',bytes(stats)),('TREE',trees),('DOOR',bytes(doors)),('FURN',folk.own_records['FURN']),('LIGH',folk.own_records['LIGH']+bytes(lamps.records)),('NPC_',bytes(folk.npcs)),('CREA',bytes(folk.beasts)),('CELL',group_rooms(made) if made else b''),('WRLD',worlds),('NAVI',index(listed+sheets,ways_out)),('DIAL',said.get('DIAL',b'')),('QUST',needs['QUST']+said.get('QUST',b'')),('PACK',folk.own_records['PACK']),('MESG',needs['MESG'])) if d)
     serial=max(serial,valley.next,SELF|max(ways.numbers.values())+ROOM,*folk.next.values(),talk.info)
     (DATA/esp).write_bytes(plugin(data,(serial&0xffffff)+1,described(title)))
     by_number.rewrite(DATA,((esp,(DATA/esp).read_bytes()),),(BASE,(GAME/'Data'/BASE).read_bytes()))
@@ -200,9 +205,12 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     seen=[(own[n],x,y,z,yaw,scale) for n,(x,y,z),yaw,scale,use in stand.refs if own.get(n) and not use]+[(theirs[n],x,y,z,yaw,scale) for _,x,y,z,yaw,scale,n,_ in wild.refs if n and theirs.get(n)]
     print('  distant tiles, triangles, most in one, left out:',sky.write(key,DATA,seen),len(seen),f'things, {time.time()-clock:.0f}s',flush=True)
     if far:distant(strip,DATA,((4,24,12),(8,32,16),(16,32,32)));print(f'  {distant(g,DATA)} distant tiles, {time.time()-clock:.0f}s',flush=True)
-    report=dict(world=key,plugin=esp,towns=built,meshes=len(stand.jobs),placed=serial-REFS,triangles=tris,no_collision=faults,left_out=dict(stand.skipped),bytes=(DATA/esp).stat().st_size,
+    report=dict(world=key,plugin=esp,towns=built,meshes=len(stand.jobs),placed=receipts.placements(DATA/esp),triangles=tris,no_collision=faults,left_out=dict(stand.skipped),bytes=(DATA/esp).stat().st_size,
+                growth=growth,sha256=receipts.digest(DATA/esp),source=receipts.digest(notes(campaign)/receipts.NAME),
                 spots={p['name']:[*land.world(p['at']),float(g.z(*land.world(p['at'])))] for p in land.said['places']})
     bundle(campaign)
+    pack=DATA/(Path(esp).stem+' - Main.bsa')
+    report['archive']=dict(file=pack.name,sha256=receipts.digest(pack))
     (notes(campaign)/'built.json').write_text(json.dumps(report,indent=1));print(f"  {esp} {report['bytes']/1e6:.1f} MB, done in {time.time()-clock:.0f}s",flush=True)
 if __name__=='__main__':
     a=argparse.ArgumentParser();a.add_argument('campaign',choices=BOOKS);a.add_argument('towns',nargs='*');a.add_argument('--workers',type=int,default=3);a.add_argument('--near',action='store_true');a.add_argument('--keep',action='store_true',help='keep meshes that are already built');a.add_argument('--look',type=float,help='only draw a rough picture this many units wide');a=a.parse_args();build(a.campaign,a.towns or None,not a.near,workers=a.workers,keep=a.keep,look={'span':a.look} if a.look else None)

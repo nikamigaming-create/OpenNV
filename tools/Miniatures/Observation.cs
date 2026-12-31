@@ -47,9 +47,9 @@ public partial class Atlas : IWildlifeCountry
             requestedSubject = residents.SingleOrDefault(r => r.Key.ToString().Equals(key, StringComparison.OrdinalIgnoreCase)).Value;
             requestedSubject ??= island.Select(w => w.Root).SingleOrDefault(node =>
                 sightNames[node].Equals(key, StringComparison.OrdinalIgnoreCase));
-            if (requestedSubject == null && routine != null && uint.TryParse(key, System.Globalization.NumberStyles.HexNumber,
+            if (requestedSubject == null && uint.TryParse(key, System.Globalization.NumberStyles.HexNumber,
                 System.Globalization.CultureInfo.InvariantCulture, out var reference))
-                requestedSubject = citizens.SingleOrDefault(c => c.Id == reference)?.Root;
+                requestedSubject = modern.GetValueOrDefault(reference)?.Root ?? citizens.SingleOrDefault(c => c.Id == reference)?.Root;
             if (requestedSubject == null) throw new InvalidDataException($"No assembled resident {key}");
             at = requestedSubject.GlobalPosition * (Metres / mapScale);
             GD.Print($"Camera requested {key} {sightNames[requestedSubject]}");
@@ -71,7 +71,8 @@ public partial class Atlas : IWildlifeCountry
         frameScale = Value("--span=", 1, .1f, 5);
         openingSize = Value("--establish=", 0, .25f, 300);
         if (closeShot && requestedSubject == null) throw new InvalidDataException("A close interview requires a placed speaker.");
-        watch = !tabletop && !closeShot && !args.Contains("--survey") && stops.Count == 1 && (residents.Count > 0 || island.Count > 0 || citizens.Count > 0) ?
+        watch = !tabletop && !closeShot && !args.Contains("--survey") && stops.Count == 1 &&
+            (residents.Count > 0 || island.Count > 0 || citizens.Count > 0 || modern.Count > 0) ?
             new WildlifeWatch(this, at - direction * 125 + Vector3.Up * 35, [at + direction * 55, at - direction * 55], portrait) : null;
         tracking = args.Contains("--track");
         if (tracking && (watch == null || requestedSubject == null || readings.Count != 0 || approach != 0 || checkingSight))
@@ -79,7 +80,11 @@ public partial class Atlas : IWildlifeCountry
         bool glide = args.Contains("--glide");
         if (glide && (tabletop || stops.Count != 1 || closeShot || !args.Contains("--survey") || requestedSubject != null))
             throw new InvalidDataException("A glide needs a single survey destination without a subject or tabletop.");
-        if (watch == null && !closeShot) PrepareRoute(glide);
+        levels = args.Contains("--levels");
+        if (levels && (!args.Contains("--film") || watch != null || !args.Contains("--survey") || glide ||
+            tabletop || closeShot || args.Contains("--review") || requestedSubject != null || submitted != null))
+            throw new ArgumentException("Level inspection needs a bounded exterior survey film.");
+        if (!levels && watch == null && !closeShot) PrepareRoute(glide);
         caption.Visible = false;
         if (status != null) status.Visible = false;
         if (checkingSight)
@@ -115,7 +120,22 @@ public partial class Atlas : IWildlifeCountry
         float samples = Value("--samples=", 1, 1, 4);
         if (samples != MathF.Truncate(samples)) throw new ArgumentException("Film samples must be integral");
         samplesPerFrame = (int)samples;
+        if (levels)
+        {
+            if (filmRate != 24 || samplesPerFrame != 1) throw new ArgumentException("Levels require 24 fps, one sample.");
+            length = stops.Count;
+        }
         if (filmRate * samplesPerFrame > 120) throw new ArgumentException("Film sample rate exceeds 120 Hz");
+        // An offline exposure must span a whole number of simulation ticks.
+        // Otherwise the frame synchronizer can quantize a 48 Hz sample to
+        // 1/60 s while advancing actors, even with --fixed-fps 48.
+        if (samplesPerFrame > 1)
+        {
+            int rate = filmRate * samplesPerFrame;
+            int previous = Engine.PhysicsTicksPerSecond;
+            Engine.PhysicsTicksPerSecond = rate * Math.Max(1, (previous + rate - 1) / rate);
+            Engine.PhysicsJitterFix = 0;
+        }
         filmFrames = checked(length * filmRate * samplesPerFrame);
         var size = GetViewport().GetVisibleRect().Size;
         if (DisplayServer.GetName() == "headless") throw new InvalidOperationException("Film requires a rendering device");
@@ -259,7 +279,7 @@ public partial class Atlas : IWildlifeCountry
     WildlifeSighting[] IWildlifeCountry.Around(Vector3 eye)
     {
         var sightings = new List<WildlifeSighting>();
-        foreach (var body in residents.Values.Cast<Node3D>().Concat(island.Select(i => i.Root)).Concat(citizens.Select(c => c.Root)))
+        foreach (var body in residents.Values.Cast<Node3D>().Concat(island.Select(i => i.Root)).Concat(citizens.Select(c => c.Root)).Concat(modern.Values.Select(m => m.Root)))
         {
             if (!body.Visible || requestedSubject != null && requestedSubject != body) continue;
             var point = body.GlobalPosition * (Metres / mapScale);
@@ -290,6 +310,17 @@ public partial class Atlas : IWildlifeCountry
             return;
         }
         if (encoder != null) lastViewFrame = frame;
+        if (levels)
+        {
+            try { LevelView(); }
+            catch (Exception ex)
+            {
+                ready = false;
+                GD.PushError(ex.ToString());
+                GetTree().Quit(1);
+            }
+            return;
+        }
         elapsed = ShotTime(delta);
         if (review) elapsed += MathF.Floor(elapsed) * 12 + (tabletop ? 13.5f : 9.5f);
         WildlifeView view;
@@ -302,7 +333,7 @@ public partial class Atlas : IWildlifeCountry
             var actor = requestedSubject!;
             if (!actor.IsVisibleInTree()) throw new InvalidDataException("Tracked resident left the active scene.");
             var aim = actor.GlobalPosition * (Metres / mapScale) + Vector3.Up;
-            var arm = new Vector3(0, 2.4f, 5.8f).Rotated(Vector3.Up, surveyHeading);
+            var arm = new Vector3(0, .65f, 5.8f).Rotated(Vector3.Up, surveyHeading);
             view = new(aim + arm, aim, 3.1f * frameScale, 1.5f);
         }
         else if (watch != null)
@@ -356,7 +387,13 @@ public partial class Atlas : IWildlifeCountry
         float range = scaled.Eye.DistanceTo(scaled.Look);
         camera.Near = Math.Max(.03f * scale, range * (watch == null && !closeShot ? .1f : .004f));
         camera.Far = range + Math.Max(48 * mapScale, scaled.High * 1.5f);
-        if (watch == null && !closeShot && atlasSun != null) atlasSun.DirectionalShadowMaxDistance = Math.Max(10 * mapScale, range + scaled.High * 1.1f);
+        if (atlasSun != null && interior == null)
+        {
+            // A constant near cascade during the approach avoids rescaling
+            // the shadow atlas for each footstep or slight camera movement.
+            if (tracking || closeShot) atlasSun.DirectionalShadowMaxDistance = 110 * scale;
+            else if (watch == null) atlasSun.DirectionalShadowMaxDistance = Math.Max(10 * mapScale, range + scaled.High * 1.1f);
+        }
         if (speaking && requestedSubject != null && (encoder != null || checkingSight))
         {
             var actor = requestedSubject;

@@ -13,6 +13,7 @@ from functools import lru_cache
 from pathlib import Path
 from .. import home
 from ..crosscountry import records as R
+from . import receipts
 
 GREETING=0xc8
 BASE='FalloutNV.esm'
@@ -55,14 +56,17 @@ def sources():
         yield R.Source(name,path,tuple(prefix[m.lower()] for m in (*needs,name)))
 
 def remembered(name,make):
-    """A table read out of the masters, kept until one of them changes."""
+    """Preserve the winning order and invalidate on same-length replacements and reader changes."""
     path=CACHE/name
-    stamp=[[str(s.path),s.path.stat().st_size] for s in sources()]
+    inputs=[(s.path.name,s.path) for s in sources()]
+    inputs.extend((p.name,p) for p in [Path(R.__file__),Path(__file__),Path(make.__code__.co_filename),Path(__file__).with_name('standins.py')])
+    stamp=receipts.fingerprint(inputs)
     if path.is_file():
-        kept=json.loads(path.read_text())
-        if kept['from']==stamp:return kept['table']
-    path.parent.mkdir(parents=True,exist_ok=True)
-    path.write_text(json.dumps({'from':stamp,'table':make()}))
+        try:
+            kept=json.loads(path.read_text())
+            if kept['from']==stamp:return kept['table']
+        except (KeyError,TypeError,ValueError):pass
+    receipts.atomic_json(path,{'from':stamp,'table':make()})
     return json.loads(path.read_text())['table']
 
 def greeting():

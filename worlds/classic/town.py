@@ -15,7 +15,7 @@ CELL=4096
 LEFT={'TownShadows','ClassicSurfaceRelief','ClassicFlames','ExitGrids'}
 SOFT=('plant','grass','flag','banner','curtain','cloth','rope','wire','cable','pebble','litter','paper')
 
-JOINED=('_floor_','_cell_')                          # models of what stands together: they change with the place
+JOINED=('_floor_','_cell_','_growth_')              # grouped models change with the place or the generation recipe
 
 def matrix(row):return np.array(row,'f8').reshape(4,3)
 def yaw_of(m):

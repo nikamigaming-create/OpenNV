@@ -78,7 +78,12 @@ internal static class RuntimeNativeSpeedTree
     internal static ArrayMesh Shape(RuntimeLiveContentSource content, string model, string leaves, int seed, float units) =>
         Make("shape", content, model, "textures\\trees\\leaves\\" + leaves, .5f, .05f, .07f, .35f, seed, units, true).Shape;
 
-    private static Grown Grow(FalloutPluginRecord record, RuntimeLiveContentSource content, string model, int seed, float units)
+    // An installed TREE in a scene with its own lighting still owns the
+    // seed, bark, leaf texture and shading parameters.
+    internal static ArrayMesh Shape(FalloutPluginRecord record, RuntimeLiveContentSource content, string model, int seed, float units) =>
+        Grow(record, content, model, seed, units, true).Shape;
+
+    private static Grown Grow(FalloutPluginRecord record, RuntimeLiveContentSource content, string model, int seed, float units, bool plain = false)
     {
         var fields = record.ReadSubrecords().ToArray();
         var icon = fields.FirstOrDefault(field => field.Signature == "ICON").Data;
@@ -86,7 +91,7 @@ internal static class RuntimeNativeSpeedTree
         float Look(int index, float otherwise) => look.Length >= (index + 1) * 4 && BinaryPrimitives.ReadSingleLittleEndian(look.Span[(index * 4)..]) is var value && float.IsFinite(value) ? value : otherwise;
         float branchDim = Math.Clamp(Look(3, 0), 0, 1), leafDim = Math.Clamp(Look(4, 0), 0, 1), rock = Look(6, 1), rustle = Look(7, 1);
         var picture = icon.Length > 1 ? "textures\\trees\\leaves\\" + System.Text.Encoding.Latin1.GetString(icon.Span[..^1]).TrimStart('\\', '/') : null;
-        return Make(record.FormKey.ToString(), content, model, picture, branchDim, leafDim, rock, rustle, seed, units, false);
+        return Make(record.FormKey.ToString(), content, model, picture, branchDim, leafDim, rock, rustle, seed, units, plain);
     }
 
     // The biggest boughs of a tree. From far off its twigs are less than a dot wide and only the leaves are seen.

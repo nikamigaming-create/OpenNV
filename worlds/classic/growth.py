@@ -1,11 +1,11 @@
-"""Plants, rocks and wrecks of the open country, all from the player's own New Vegas by reference."""
+"""Lookup tables and the optional Tactics mission border. Classic campaigns use standing.py."""
 import numpy as np
 from ..crosscountry.records import text
 from . import standins
 from .source import M
 from .target import remembered,sources
 def many(where,every,least,most,sink,*models):return [(m,where,every*len(models)**.5,least,most,sink) for m in models]
-# The same mix OpenNV grows here. ``every`` is one chance in each square of so many metres beside a road; wild land gets fewer.
+# Tactics replaces the desert species with local mission trees. This is a border recipe, separate from the Classic country.
 KINDS=[*many('open',15,.6,1.5,.05,'clutter/creosotebush/creosotebushlg','clutter/creosotebush/creosotebushsm','landscape/plants/nvsagebrush'),
  *many('open',17,.75,1.3,.03,'trees/barrel_cactus/nv_barrelcactus02','trees/prickly_pear_cactus/nv_pricklypearcactus02','landscape/trees/yuccacnv'),
  *many('open',26,.85,1.3,.05,'landscape/trees/yuccaanv','landscape/trees/yuccabnv'),
