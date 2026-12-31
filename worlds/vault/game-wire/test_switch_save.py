@@ -17,6 +17,7 @@ class RoundTrip(unittest.TestCase):
         land = self.mod / 'NVSE/Plugins/OpenNVSmoothLand.dll'
         land.parent.mkdir(parents=True)
         land.write_bytes(b'same dll')
+        land.with_suffix('.ini').write_bytes(b'same settings')
         self.profile = self.local / 'private-wire-first/organizer/profiles/ttw'
         (self.profile / 'saves').mkdir(parents=True)
         for n in ('loadorder.txt', 'plugins.txt'):
@@ -46,7 +47,7 @@ class RoundTrip(unittest.TestCase):
 
     def test_rejects_changed_order_or_shared_code(self):
         for path in (self.profile / 'loadorder.txt', self.profile / 'plugins.txt',
-                     self.mod / 'NVSE/Plugins/OpenNVSmoothLand.dll'):
+                     self.mod / 'NVSE/Plugins/OpenNVSmoothLand.dll', self.mod / 'NVSE/Plugins/OpenNVSmoothLand.ini'):
             old = path.read_bytes()
             path.write_bytes(b'changed')
             with self.assertRaises(RuntimeError):
@@ -61,10 +62,11 @@ class RoundTrip(unittest.TestCase):
                 bridge.prepare(self.profile, self.mod)
 
     def test_compare(self):
-        expected = dict(position=[1, 1, 1], cell='a', items={'thing': 1}, hp=23, quest=10)
+        expected = dict(position=[1, 1, 1], cell='a', items={'thing': 1}, hp=23, quest=10, cosave=73.25)
         self.assertEqual(bridge.compare(expected, dict(expected, position=[1, 5, 4])), 5)
         for diff in (dict(position=[1, 1, 22]), dict(position=[1, 1, float('nan')]),
-                     dict(items={'thing': 2}), dict(items={'other': 1}), dict(quest=0), dict(hp=0), dict(cell='b')):
+                     dict(items={'thing': 2}), dict(items={'other': 1}), dict(quest=0), dict(hp=0),
+                     dict(cell='b'), dict(cosave=0), dict(cosave=94.5)):
             with self.subTest(diff=diff), self.assertRaises(RuntimeError):
                 bridge.compare(expected, dict(expected, **diff))
 

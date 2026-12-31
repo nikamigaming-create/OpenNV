@@ -19,6 +19,8 @@ class Sample:
     read_bytes: int
     page_ins: int
     available_mib: int
+    idle: int
+    cpu: int
 
 
 class Counter(c.Structure):
@@ -43,7 +45,11 @@ def select(samples, start, end):
                 or a.read_bytes > b.read_bytes or a.page_ins > b.page_ins):
             raise ValueError('Out of order host telemetry')
     a, b = rows[0], rows[-1]
+    elapsed, idle = b.cpu - a.cpu, b.idle - a.idle
+    if elapsed <= 0 or not 0 <= idle <= elapsed:
+        raise ValueError('Invalid processor group times')
     return dict(reads=b.reads - a.reads, read_bytes=b.read_bytes - a.read_bytes,
+                group_busy_pct=round(100 * (elapsed - idle) / elapsed, 1),
                 page_ins=b.page_ins - a.page_ins, free_min_mib=min(p.available_mib for p in rows),
                 before_ms=round(1000 * (start - a.begin), 2), after_ms=round(1000 * (b.end - end), 2),
                 largest_gap_ms=round(1000 * max(q.end - p.begin for p, q in zip(rows, rows[1:])), 2))
@@ -70,7 +76,12 @@ def collect(enabled):
             if raw.status not in (0, 1):  # VALID_DATA or NEW_DATA
                 raise OSError(f'Invalid host sample {raw.status:#x}')
             values.append(raw.first)
-        rows.append(Sample(begin, time.perf_counter(), *values))
+        # GetSystemTimes includes idle in kernel time. On machines with
+        # multiple processor groups this covers the sampler's group.
+        idle, kernel, user = c.c_uint64(), c.c_uint64(), c.c_uint64()
+        if not c.windll.kernel32.GetSystemTimes(c.byref(idle), c.byref(kernel), c.byref(user)):
+            raise c.WinError()
+        rows.append(Sample(begin, time.perf_counter(), *values, idle.value, kernel.value + user.value))
 
     def poll():
         try:

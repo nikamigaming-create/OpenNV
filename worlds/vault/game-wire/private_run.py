@@ -205,6 +205,9 @@ def main():
                                         'First road', 'First title', 'First stand', 'Advancing title', 'Table camera',
                                         'Map stage', 'Independent usable', 'Rejected full map', 'Exit ')):
                         print(line)
+            if not result and args.test == 'graphics_wire' and os.environ.get('FC_CELL_AUDIT') == '1':
+                import cell_audit
+                cell_audit.compare(root)
             return result
         finally:
             if (root / 'organizer/mods').is_dir():

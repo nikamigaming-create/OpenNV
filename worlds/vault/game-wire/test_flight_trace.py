@@ -42,15 +42,16 @@ class Trace(unittest.TestCase):
 
     def test_host_reads_are_bracketed_and_distinct_from_process_io(self):
         point = storage_trace.Sample
-        samples = [point(.89, .9, 200, 2000, 12, 6000), point(.99, 1, 210, 3000, 14, 5900),
-                   point(1.01, 1.02, 212, 3400, 15, 5800), point(1.05, 1.06, 213, 3800, 17, 6000)]
+        samples = [point(.89, .9, 200, 2000, 12, 6000, 0, 50), point(.99, 1, 210, 3000, 14, 5900, 10, 100),
+                   point(1.01, 1.02, 212, 3400, 15, 5800, 20, 150), point(1.05, 1.06, 213, 3800, 17, 6000, 35, 200)]
         self.log()
         result = report(self.folder, 100, [40], land=False, dxvk=True, host=samples)
         self.assertEqual(result['read_bytes'], 512)
         self.assertEqual(result['host'], dict(reads=3, read_bytes=800, page_ins=3, free_min_mib=5800,
-                                              before_ms=10., after_ms=20., largest_gap_ms=50.))
-        backwards = [*samples[:2], point(1.01, 1.02, 209, 3400, 15, 5800), samples[3]]
-        for invalid in (samples[2:], samples[:-1], backwards):
+                                              group_busy_pct=75., before_ms=10., after_ms=20., largest_gap_ms=50.))
+        backwards = [*samples[:2], point(1.01, 1.02, 209, 3400, 15, 5800, 20, 150), samples[3]]
+        no_clock = [*samples[:3], point(1.05, 1.06, 213, 3800, 17, 6000, 35, 100)]
+        for invalid in (samples[2:], samples[:-1], backwards, no_clock):
             with self.assertRaises(ValueError):
                 storage_trace.select(invalid, 1., 1.04)
         with storage_trace.collect(False) as disabled:

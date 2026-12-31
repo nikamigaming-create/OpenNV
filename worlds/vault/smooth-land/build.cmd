@@ -9,6 +9,10 @@ cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT test_land_swaps.cpp /Fo:obj\test_lan
 if errorlevel 1 exit /b 1
 obj\test_land_swaps.exe
 if errorlevel 1 exit /b 1
+cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT test_cell_index.cpp /Fo:obj\test_cell_index.obj /Fe:obj\test_cell_index.exe
+if errorlevel 1 exit /b 1
+obj\test_cell_index.exe
+if errorlevel 1 exit /b 1
 if /i "%~1"=="test" (
   cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT /c plugin.cpp /Fo:obj\plugin.obj
   exit /b

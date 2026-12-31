@@ -88,6 +88,8 @@ def overlay(name, text):
         return texture_pool.header(text)
     if name == 'src/util/util_unmap.cpp':
         text = texture_pool.allocator(text)
+    if name == 'src/d3d9/d3d9_device.h':
+        return replace_once(text, '    void UnmapTextures();', '    void UnmapTextures(bool emergency = false);')
     if name == 'src/d3d9/d3d9_device.cpp':
         # Only the texture pool. Shader storage keeps the upstream behavior.
         text = texture_pool.device(text)
@@ -116,7 +118,7 @@ def prepare(src):
     files = ['src/' + path for path, _, _ in dxvk_spans.SCOPES]
     files += ['version.h.in', 'src/d3d9/version.rc', 'src/util/config/config.cpp',
               'src/d3d9/d3d9_options.h', 'src/d3d9/d3d9_options.cpp', 'src/d3d9/d3d9_swapchain.h',
-              'src/util/util_unmap.h']
+              'src/util/util_unmap.h', 'src/d3d9/d3d9_device.h']
     originals = {f: git(src, 'show', REVISION + ':' + f) for f in files}
     output = {f: overlay(f, value) for f, value in originals.items()}
     output.update(dxvk_spans.instrumentation())

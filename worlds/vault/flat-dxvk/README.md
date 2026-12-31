@@ -25,9 +25,20 @@ Both modes use the same Gamebryo hooks, public xNVSE FormHeap calls, load notifi
 ## Graphics changes
 
 - Match the upstream New Vegas compatibility profile by executable name in a portable game slot.
+- Pack x86 managed texture files in New Vegas. Set `d3d9.openNvTexturePacking = False` to compare the original allocation policy. Both settings recognize allocation index zero and roll back failed maps.
 - The ordinary build keeps DXVK's original locking order. Set `d3d9.openNvWaitOutsideLock = True` to test an alternative. Finish submission and rotation of the back buffers under the device lock. Keep the frame fence and target alive and wait after releasing the lock. A second Present observes the preceding wait before submitting another frame. The limiter and maximum latency still apply.
 - The private camera calls ordinary Direct3D 9 for explicit comparison backends. This preserves managed textures and buffers. The private Windows system backend still uses 9Ex.
 - Correlated timing is dormant unless both private-wire and trace flags are enabled. Each producer has a bounded timeline. Overflow, missing presents and mismatched clocks fail the trial. The worker lock total is in thread-milliseconds and can count more than one simultaneous waiter. CPU time covers the game process. Read bytes are process I/O counters, including cached reads. Video memory is machine-wide.
+
+### Memory layout
+
+[DXVK](https://github.com/doitsujin/dxvk/blob/83247ae03db742faee609d31619a86dcdbfe0a3e/src/d3d9/d3d9_common_texture.h) adds a guard byte and aligns the size. A 1024 by 1024 BGRA image needs 4 MiB plus 64 bytes, or 65 [allocator pages](https://github.com/doitsujin/dxvk/blob/83247ae03db742faee609d31619a86dcdbfe0a3e/src/dxvk/dxvk_allocator.h). Three fit into a 16 MiB file. Smaller allocations can use the remaining space. Another image of the same size cannot.
+
+Only the private texture file pool changes units. One allocator page represents 4 KiB of storage. Allocation and release scale sizes in 64 bits. The chunk index stays intact. Only the offset within a chunk converts back to bytes. Each [Windows view](https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-mapviewoffile) starts on a 64 KiB boundary, includes its prefix and ends within the file. Single-page views share a reference count. Files hold whole regions up to 16 MiB. Larger textures use the dedicated file path. Other mapping granularities retain the original policy.
+
+Eviction accounts for the requested views and skips locked textures. `TextureAllocated` measures backing, `TextureUsed` measures allocations including padding, `TextureMapped` measures the logical mapped subset and `TextureViews` measures requests for live Windows views. Peaks are sampled independently every 16 presents. Process address space and free graphics memory are separate measurements.
+
+The build tests the linked allocator objects with the first allocation, moved ownership, a failed mapping and retry, simultaneous disjoint contents, reuse and final release. Only this test process reserves address space to force a failure. The graphics test respects [each level's pitch](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dlocked-rect), including compressed block rows. Gamebryo pointers keep their engine layout. The private trace places each little-endian record on a separate 64-byte line.
 
 ## Why the work is split here
 
@@ -46,13 +57,20 @@ Use the private integration checkout, the project's signed-in Steam session, the
 python -B -m unittest discover -s worlds/vault/flat-dxvk
 python -B -m unittest discover -s worlds/vault/game-wire
 python -B worlds/vault/flat-dxvk/measure.py present
+python -B worlds/vault/flat-dxvk/measure.py present --large
+python -B worlds/vault/flat-dxvk/measure.py flat --trace --storage --stock-chunks
+python -B worlds/vault/flat-dxvk/measure.py flat --trace --storage
 python -B worlds/vault/flat-dxvk/measure.py flat --trace --wait-outside-lock
 python -B worlds/vault/flat-dxvk/measure.py flat --trace
 python -B worlds/vault/flat-dxvk/measure.py stereo --trace
+python -B worlds/vault/flat-dxvk/measure.py flat --trace --profile OpenNV --ground --flights 2
+python -B worlds/vault/flat-dxvk/measure.py stereo --trace --profile OpenNV --ground --flights 2
 python -B worlds/vault/flat-dxvk/measure.py switch
 python -B worlds/vault/flat-dxvk/measure.py switch --profile OpenNV
 ```
 
+The device test writes and verifies 160 MiB. The large test checks system memory, commit and NVIDIA device headroom before each 4,224 MiB run. Both use synthetic textures, two resets, 270 presents, 30 color readbacks and a concurrent upload thread. The optional `--storage` flight flag brackets the route and each player wait with aggregate [Windows disk and memory samples](https://learn.microsoft.com/en-us/windows/win32/api/pdh/nf-pdh-pdhgetrawcountervalue). Check the reported time margins. Device reads include other processes. A first pass can start with a warm file cache.
+
 `measure.py` checks launcher status and readiness and uses the project queue. Give it `--mod` with the built mod folder if you changed the work directory. Use `--wrapped` for the private camera, `--ground` for terrain following, and `--rate 0` for an uncapped flat run. `reference --reference <absolute-path>` takes a separate stock DXVK build. Simulator view checks use two temporary endpoint images after timing. Normal frame recording stays off.
 
-The flight is scripted movement with collision disabled. Measurements are main-loop intervals. A save check uses three fresh game processes and temporary save/cosave pairs. It checks plugin order, shared binary, world, cell, position, health, level, one quest stage and base-form inventory counts. The additional profile option reads the OpenNV mod list and settings without reading player saves. These are diagnostic checks. Physical headset behavior, all scripts, every inventory instance attribute and final pixels require separate evidence.
+The flight is scripted movement with collision disabled. Measurements are main-loop intervals. A save check uses three fresh game processes and temporary save/cosave pairs. It checks plugin order, shared binary and settings, world, cell, position, health, level, one quest stage and base-form inventory counts. A different persistent [JIP auxiliary variable](https://github.com/jazzisparis/JIP-LN-NVSE/blob/5a30ac4356ea0e93b9ff357b5031b1e420240a4d/internal/jip_core.h) value must survive each renderer change. The profile option reads the OpenNV mod list and settings without reading player saves. Physical headset behavior, all scripts, every inventory instance attribute and final pixels require separate evidence.

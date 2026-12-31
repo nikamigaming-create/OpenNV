@@ -44,7 +44,7 @@ def private_copy(source, destination):
 
 
 def stage(root, hall, mods, trial):
-    if not trial.BUNDLE or not trial.FAR or flat.HOME != root / 'organizer' or flat.HOME.exists():
+    if (not trial.BUNDLE and not trial.TOTALS) or not trial.FAR or flat.HOME != root / 'organizer' or flat.HOME.exists():
         raise ValueError('A fresh combined-mod simulation is required')
     profile = flat.HOME / 'profiles/ttw'
     folder = flat.HOME / 'mods'
@@ -64,7 +64,9 @@ def stage(root, hall, mods, trial):
         raise ValueError('Unexpected extra renderer')
     # The controller and quest-greeting helper add no ESM/ESP. Retain all
     # player mods, including native components, across both modes.
-    extra = ['Wire', 'Smooth Land']
+    extra = ['Wire']
+    if trial.SMOOTH:
+        extra.append('Smooth Land')
     if not os.environ.get('FC_ROUND_TRIP'):
         extra.append('Stream')
     if trial.RENDERER:

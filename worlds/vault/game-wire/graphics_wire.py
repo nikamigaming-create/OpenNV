@@ -42,6 +42,8 @@ REPO = HERE.parents[3] if HERE.parents[1].name == 'vault' else HERE.parents[2]
 LAYER = REPO / 'local/flat-capture/build/d3d9.dll'
 CHOSEN = os.environ.get('FC_GRAPHICS')
 DIRECT = os.environ.get('FC_GRAPHICS_DIRECT') == '1'
+TOTALS = os.environ.get('FC_ROUTE_TOTALS') == '1'
+START_SECONDS = 180
 CODE = os.environ.get('FC_CODE_SEEN')
 SMOOTH = REPO / 'worlds/vault/smooth-land/mod' if os.environ.get('FC_SMOOTH') == '1' else None
 if SMOOTH and os.environ.get('FC_SMOOTH_MOD'):
@@ -254,6 +256,11 @@ def verified_modules(modules, game, *, renderer, chosen, direct, smooth):
         raise RuntimeError('Missing TTWVR graphics module')
     if not renderer and any('ttwvr' in name and 'd3d9' in name for name in names):
         raise RuntimeError('Stereo layer in flat process')
+    if direct and not chosen and not renderer:
+        system = Path(os.environ['SystemRoot'])
+        expected = {system / sub / 'd3d9.dll' for sub in ('SysWOW64', 'System32')}
+        if local_d3d or not any(m.get('path') and Path(m['path']) in expected for m in modules):
+            raise RuntimeError('The baseline did not load Windows Direct3D 9')
     if chosen:
         expected = game / ('d3d9.dll' if direct else 'FCGraphics.dll')
         if not any(m.get('path') and Path(m['path']) == expected for m in modules):
@@ -480,8 +487,9 @@ def run(profile):
         with storage_trace.collect(os.environ.get('FC_HOST_STORAGE') == '1') as host:
             values = stream_wire.fly(how, speed, *origin, low=LOW if QUICK else 0,
                                      finish_route=how == 1 and os.environ.get('FC_FINISH_ROUTE') == '1')
-        if os.environ.get('FC_FLIGHT_TRACE') == '1':
-            result = flight_trace.report(wire.WIRE, pid, values, land=bool(SMOOTH), dxvk=bool(CHOSEN), host=host)
+        if TOTALS or os.environ.get('FC_FLIGHT_TRACE') == '1':
+            result = flight_trace.report(wire.WIRE, pid, values, land=bool(SMOOTH) and not TOTALS,
+                                         dxvk=bool(CHOSEN) and not TOTALS, host=host)
             say('trace', json.dumps(result, separators=(',', ':')))
         say('processor', how, speed, round((processor_ms(pid) - before) / 1000, 2), 'seconds with settling')
         measure(pid, f'after flight at {speed}')

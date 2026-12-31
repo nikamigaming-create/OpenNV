@@ -123,4 +123,23 @@ def allocator(text):
 def device(text):
     text = edit(text, '    , m_memoryAllocator    ( )',
                 '    , m_memoryAllocator    ( m_d3d9Options.openNvTexturePacking )')
+    # A missing view is not an uninitialized texture. Under the device
+    # guard, evict only unlocked views, retry once, and leave the old file
+    # intact on failure. Never try to copy from a failed map into a buffer.
+    text = edit(text, '    bool needsBuffer = mapPtr == nullptr;', '''    if (unlikely(!mapPtr &&
+        pResource->GetMapMode() == D3D9_COMMON_TEXTURE_MAP_MODE_UNMAPPABLE)) {
+      flight_trace::Span retry("RetryTextureLock", 0, true);
+      UnmapTextures(true);
+      mapPtr = pResource->GetData(Subresource);
+      if (!mapPtr)
+        return E_OUTOFMEMORY;
+    }
+
+    bool needsBuffer = mapPtr == nullptr;''')
+    text = edit(text, '  void D3D9DeviceEx::UnmapTextures() {',
+                '  void D3D9DeviceEx::UnmapTextures(bool emergency) {')
+    text = edit(text, 'if (likely(mappedMemory < uint32_t(m_d3d9Options.textureMemory)))',
+                'if (likely(!emergency && mappedMemory < uint32_t(m_d3d9Options.textureMemory)))')
+    text = edit(text, 'uint32_t threshold = (m_d3d9Options.textureMemory / 4) * 3;',
+                'uint32_t threshold = emergency ? 0u : (m_d3d9Options.textureMemory / 4) * 3;')
     return edit(text, 'm_memoryAllocator.getStats().memoryMapped', 'm_memoryAllocator.texturePressure()', 2)

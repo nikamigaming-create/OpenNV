@@ -25,6 +25,11 @@ def arguments(argv):
     parser.add_argument('--storage', action='store_true', help='include aggregate Windows disk reads and memory pressure')
     parser.add_argument('--wait-outside-lock', action='store_true', help='let workers use D3D9 during frame pacing')
     parser.add_argument('--stock-chunks', action='store_true', help='use upstream x86 texture backing sizes')
+    parser.add_argument('--totals', action='store_true', help='matched process counters without renderer or engine spans')
+    parser.add_argument('--stock-game', action='store_true', help='omit Smooth Land and use direct graphics for a baseline')
+    cell = parser.add_mutually_exclusive_group()
+    cell.add_argument('--no-cell-index', action='store_true', help='leave every native cell lookup unchanged')
+    cell.add_argument('--audit-cells', action='store_true', help='check installed tables with the C# plugin reader after exit')
     parser.add_argument('--ground', action='store_true', help='terrain following at 154 km/h')
     parser.add_argument('--large', action='store_true', help='verify 4224 MiB of synthetic managed texture data')
     parser.add_argument('--wrapped', action='store_true', help='exercise the private display path')
@@ -40,16 +45,22 @@ def arguments(argv):
         parser.error('The flat wrapper cannot accompany TTWVR')
     if args.mode in ('switch', 'present') and (args.ground or args.trace):
         parser.error('This check runs separately from a flight')
+    if args.totals and (args.trace or args.mode in ('switch', 'present') or args.wrapped):
+        parser.error('Use --totals for a direct flight without --trace')
+    if args.stock_game and not args.totals:
+        parser.error('Use --totals for a matched --stock-game control')
     if args.wait_outside_lock and args.mode != 'flat':
         parser.error('--wait-outside-lock applies to our flat DXVK only')
     if args.stock_chunks and args.mode != 'flat':
         parser.error('--stock-chunks applies to our flat DXVK only')
-    if args.profile and (args.mode not in ('switch', 'flat', 'stereo') or args.wrapped):
+    if args.profile and ((not args.totals and args.mode not in ('switch', 'flat', 'stereo')) or args.wrapped):
         parser.error('Use --profile with switch or a direct flight using the combined mod')
     if args.trace and args.mode == 'reference':
         parser.error('The unmodified reference DLL has no clock instrumentation')
-    if args.storage and not args.trace:
-        parser.error('--storage requires --trace')
+    if args.storage and not (args.trace or args.totals):
+        parser.error('--storage requires --trace or --totals')
+    if (args.no_cell_index or args.audit_cells) and (not args.trace or args.mode not in ('flat', 'stereo')):
+        parser.error('Cell lookup checks require a traced flat or stereo flight')
     if args.rate < 0:
         parser.error('The rate must be zero or positive')
     return args
@@ -75,9 +86,22 @@ def trial(args):
         env['FC_LOW'] = '600'
     if args.storage:
         env['FC_HOST_STORAGE'] = '1'
+    if args.totals:
+        env['FC_ROUTE_TOTALS'] = '1'
+    if args.stock_game:
+        env['FC_SMOOTH'] = '0'
+    if args.no_cell_index:
+        env['FC_SKIP_CELL_INDEX'] = '1'
+    if args.audit_cells:
+        env['FC_CELL_AUDIT'] = '1'
     if args.profile:
         env['FC_PLAYER_LOADOUT'] = args.profile
-    if args.mode in ('flat', 'stereo') and not args.wrapped:
+    if args.totals and args.mode == 'windows':
+        env['FC_GRAPHICS_DIRECT'] = '1'
+    elif args.stock_game and args.mode == 'flat':
+        env['FC_GRAPHICS'] = str((args.mod / 'OpenNV/Graphics/d3d9.dll').resolve(strict=True))
+        env['FC_GRAPHICS_DIRECT'] = '1'
+    elif args.mode in ('flat', 'stereo') and not args.wrapped and not args.stock_game:
         env['FC_GRAPHICS_MOD'] = str(args.mod.resolve(strict=True))
     elif args.mode == 'reference':
         env['FC_GRAPHICS'] = str(args.reference.resolve(strict=True))
@@ -93,7 +117,9 @@ def trial(args):
     if args.mode == 'reference':
         # Upstream matches the retail installation path, absent in this slot.
         env['DXVK_CONFIG'] += '; d3d9.floatEmulation = Strict; d3d9.customVendorId = 1002'
-    minutes = 4 + (args.flights * (42 if args.ground else 20) + 59) // 60
+    minutes = 6 + (args.flights * (42 if args.ground else 20) + 59) // 60
+    if args.audit_cells:
+        minutes += 2
     return [*app, WIRE / 'private_run.py', 'graphics_wire', '--target', 'ttw'], env, minutes
 
 

@@ -133,6 +133,41 @@ bool pixels(IDirect3DDevice9* dev, const D3DPRESENT_PARAMETERS& pp, DWORD color)
     return SUCCEEDED(surface->UnlockRect()) && exact;
 }
 
+// Only this private, 32-bit synthetic device process is affected. Reserve
+// address ranges without committing any pages. Hold each successful lock
+// while asking for another, so eviction must respect all live pointers.
+// Once no full view fits, release the reservations and retry the same lock.
+bool checkAddressPressure(const Images& images) {
+    void* ranges[1024] = {};
+    D3DLOCKED_RECT locks[40] = {};
+    UINT count = 0, held = 0;
+    if (images.size() != _countof(locks)) return false;
+    while (count < _countof(ranges)) {
+        void* ptr = VirtualAlloc(nullptr, 4u << 20, MEM_RESERVE, PAGE_NOACCESS);
+        if (!ptr) break;
+        ranges[count++] = ptr;
+    }
+    HRESULT status = S_OK;
+    while (held < images.size()) {
+        status = images[held]->LockRect(0, &locks[held], nullptr, D3DLOCK_READONLY);
+        if (FAILED(status)) break;
+        ++held;
+    }
+    bool ok = held && status == E_OUTOFMEMORY;
+    while (count) if (!VirtualFree(ranges[--count], 0, MEM_RELEASE)) ok = false;
+    if (ok) {
+        if (SUCCEEDED(images[held]->LockRect(0, &locks[held], nullptr, D3DLOCK_READONLY))) ++held;
+        else ok = false;
+    }
+    while (held) {
+        --held;
+        const auto* first = static_cast<const DWORD*>(locks[held].pBits);
+        if (!first || *first != (0xb25cdd71u ^ (held << 20))) ok = false;
+        if (FAILED(images[held]->UnlockRect(0))) ok = false;
+    }
+    return ok;
+}
+
 int run(HWND window, UINT count) {
     ComPtr<IDirect3D9> api;
     api.Attach(Direct3DCreate9(D3D_SDK_VERSION));
@@ -156,6 +191,7 @@ int run(HWND window, UINT count) {
         } else if (FAILED(device->Reset(&pp))) return 4;
         if (!pass && !mixed(device.Get())) return 9;
         if (!verifyImages(device.Get(), images, !pass)) return 7;
+        if (!pass && count == 40 && !checkAddressPressure(images)) return 11;
         std::atomic<bool> running{true};
         bool ok = true, resources = true;
         unsigned loads = 0;

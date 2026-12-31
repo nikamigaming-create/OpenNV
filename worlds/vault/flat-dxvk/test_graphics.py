@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import OpenNVGraphics as graphics
 import build
+import compare
 import measure
 
 
@@ -113,6 +114,19 @@ class Graphics(unittest.TestCase):
             self.assertEqual(env['FC_GRAPHICS_MOD'], str(self.mod))
             self.assertEqual(env['FC_TRAVERSAL_XR'], str(int(mode == 'stereo')))
 
+    def test_same_counters_without_any_engine_or_graphics_spans(self):
+        for mode in ('flat', 'stereo', 'windows', 'reference'):
+            argv = [mode, '--mod', str(self.mod), '--totals', '--storage', '--stock-game']
+            if mode == 'reference':
+                argv += ['--reference', str(self.binary)]
+            _, env, _ = measure.trial(measure.arguments(argv))
+            self.assertNotIn('FC_GRAPHICS_MOD', env)
+            self.assertEqual(env['FC_ROUTE_TOTALS'], '1')
+            self.assertEqual(env['FC_SMOOTH'], '0')
+            self.assertEqual(env['FC_FLIGHT_TRACE'], '0')
+            self.assertEqual(env.get('FC_GRAPHICS_DIRECT') == '1', mode != 'stereo')
+            self.assertEqual('FC_GRAPHICS' in env, mode in ('flat', 'reference'))
+
     def test_racing_existing_target(self):
         def raced(binary, path):
             path.write_bytes(b'new file')
@@ -134,6 +148,29 @@ class Graphics(unittest.TestCase):
             self.assertEqual('FC_GRAPHICS_MOD' in env, mode in ('flat', 'stereo'))
             self.assertEqual(command[3].name, 'round_trip.py' if mode == 'switch' else 'private_run.py')
             self.assertGreater(minutes, 0)
+
+
+class Comparison(unittest.TestCase):
+    def test_missing_or_mixed_evidence_never_counts(self):
+        row = dict(path='straight', frames=10, elapsed_s=1, p50=12, p95=31, p99=99, worst=101,
+                   over25=2, over50=1, over100=1, metres=1543., kmh=411.5, achieved_kmh=401., cells_seen=28)
+        trace = dict(counts={}, read_ops=1, read_bytes=12345, cpu_ms=964,
+                     host=dict(read_bytes=1024, free_min_mib=2200, group_busy_pct=65.9))
+        log = ('Fly profile same\nFly graphics sha256 check\nFly result ' + json.dumps(row)
+               + '\nFly trace ' + json.dumps(trace) + '\nFly complete')
+        control = compare.parse('DXVK', log, 1)
+        ours = compare.parse('OpenNV', log + '\nFly shared plugin', 1)
+        with patch('builtins.print') as report:
+            compare.side_by_side([control, ours, ours, control])
+            self.assertEqual(json.loads(report.call_args.args[1])['total_over50'], 2)
+        with self.assertRaises(ValueError):
+            compare.parse('OpenNV', log, 1)
+        with self.assertRaises(ValueError):
+            compare.parse('DXVK', log, 2)
+        with self.assertRaises(ValueError):
+            compare.side_by_side([control, ours, control])
+        with self.assertRaises(ValueError):
+            compare.side_by_side([ours, compare.parse('DXVK', log.replace('same', 'other'), 1)])
 
 
 class Recipe(unittest.TestCase):

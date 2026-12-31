@@ -130,7 +130,9 @@ struct Intervals {
     std::string start() {
         if (collecting) return "timing already active";
         values.resize(128 * 1024);
-        trace = flight_trace::enabled();
+        wchar_t totals[2] = {};
+        trace = flight_trace::enabled()
+            || (GetEnvironmentVariableW(L"FC_ROUTE_TOTALS", totals, 2) == 1 && totals[0] == L'1');
         if (trace && !from.sample()) return "no process counters";
         count = 0;
         collecting = true;

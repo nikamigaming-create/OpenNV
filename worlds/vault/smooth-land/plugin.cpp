@@ -24,10 +24,12 @@
 #include "form_heap.hpp"
 #include "land_swaps.hpp"
 #include "streaming_api.hpp"
+#include "cell_lookup.hpp"
 
 namespace {
 constexpr u32 Runtime = 0x040020D0;                       // 1.4.0.525
 constexpr const char* Settings = "Data\\NVSE\\Plugins\\OpenNVSmoothLand.ini";
+bool enableIndex = false;
 
 namespace crossing {
 constexpr DWORD Nap = 0xC3E105, Crossing = 0x943964, WaitForFiles = 0xC3DFA0;
@@ -195,6 +197,10 @@ Look look(const void* what) {
 // xNVSE delivers these on the game thread. Give back the old storage while
 // its heap is alive. Only keys for the current world may delay removal.
 void __cdecl message(Message* event) {
+    if (enableIndex && event->type == DeferredInit) {
+        enableIndex = false;
+        cell_lookup::start();
+    }
     if (event->type == MainLoop) farLand::nextPicture();
     if (event->type == PreLoadGame || event->type == NewGame || event->type == ExitMenu || exitToDesktop(event->type) ||
         event->type == DeferredInit || event->type == PostLoadGame)
@@ -357,7 +363,8 @@ extern "C" bool __cdecl NVSEPlugin_Load(const NVSE* nvse) {
     const char* ready = readyTextures();
     const char* exact = exactClock();
     auto* events = static_cast<Messaging*>(nvse->queryInterface(2));
-    const bool pictures = (wanted("bFarBlocksInTurn") || wanted("bNoBlinkingLand")) && events
+    enableIndex = GetPrivateProfileIntA("Smooth Land", "bIndexCells", 0, Settings) != 0;
+    const bool pictures = (enableIndex || wanted("bFarBlocksInTurn") || wanted("bNoBlinkingLand")) && events
         && events->listen(nvse->getPluginHandle(), "NVSE", swaps::message);
     const char* far_ = farBlocks(pictures);
     const char* land = landSwaps(pictures);

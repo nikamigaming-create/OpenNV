@@ -54,6 +54,10 @@ def check_stress(camera, root, label, environment, large):
         spans = list(read(work / 'dxvk.events', test.pid, 0., float('inf')))
     if sum(e.label == 'Present' for e in spans) != 270:
         raise ValueError('Missed a synthetic present')
+    retries = sum(e.label == 'RetryTextureLock' for e in spans)
+    if not large and not retries:
+        raise ValueError('The synthetic x86 address pressure did not exercise lock recovery')
+    print('Texture lock recoveries attempted', retries, flush=True)
     peaks = {}
     for name in ('TextureAllocated', 'TextureUsed', 'TextureMapped', 'TextureViews'):
         values = [e.detail for e in spans if e.label == name]
