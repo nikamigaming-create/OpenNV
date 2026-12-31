@@ -316,7 +316,15 @@ std::string obey(const std::string& order) {
     const auto result = shown(answer, intervals.pilot != nullptr);
     if (result == "1" && kind == "start timing") return intervals.start();
     if (result == "1" && kind == "end timing") return intervals.finish();
-    if (result == "1" && kind == "start hitches") { const auto begun = intervals.start(); return begun == "timing" ? hitches.start(game) : begun; }
+    if (result == "1" && kind == "start hitches") {
+#ifdef OPENNV_PRIVATE_TURNS
+        constexpr int choose = 0;                        // a door is through before two seconds are over
+#else
+        constexpr int choose = Hitches::CHOOSE_AFTER;
+#endif
+        const auto begun = intervals.start();
+        return begun == "timing" ? hitches.start(game, choose) : begun;
+    }
     if (result == "1" && kind == "end hitches") { const auto times = intervals.finish(); hitches.finish(wire / "hitches.txt", place); return times; }
     return result;
 }

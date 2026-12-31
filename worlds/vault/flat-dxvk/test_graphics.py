@@ -255,6 +255,44 @@ class Comparison(unittest.TestCase):
         with patch('builtins.print'):
             compare.side_by_side([control, ours])
 
+    def test_doors_keep_every_leg_and_the_state_of_the_files(self):
+        leg = dict(index=1, direction='entry', name='NCR', worst=570., elapsed_s=.67, arrival_ms=619., control_ms=666.,
+                   menu_frames=0, cpu_ms=1600., read_bytes=2**26, host=dict(read_bytes=2**20))
+        back = dict(leg, direction='return', worst=80.)
+        tail = '\nFly complete'
+        ours = ('Fly profile same\nFly inputs common\nFly shared plugin\nFly settings s\nFly graphics sha256 own\n'
+                'Fly graphics x direct []' + ''.join('\nFly door result ' + json.dumps(r) for r in (leg, back)) + tail)
+        plain = ours.replace('\nFly shared plugin\nFly settings s\nFly graphics sha256 own\nFly graphics x direct',
+                             '\nFly system 9Ex ' + 'a' * 64 + ' projector ' + 'b' * 64 + '\nFly graphics Windows wrapped')
+        a, b = compare.parse_doors('OpenNV', ours, 2), compare.parse_doors('Windows 9Ex', plain, 2)
+        with patch('builtins.print') as report:
+            compare.doors_side_by_side([b, a, a, b])
+        self.assertIn('570.0, 570.0', report.call_args_list[0].args[-1])
+        for text, asked in ((ours, 3), (ours.replace(tail, ''), 2), (ours + '\nFly door rejected 1 return', 2),
+                            (ours.replace('"return"', '"entry"'), 2), (ours.replace('"menu_frames": 0', '"menu_frames": 1'), 2)):
+            with self.subTest(text=text[-60:]), self.assertRaises(ValueError):
+                compare.parse_doors('OpenNV', text, asked)
+        for other in (compare.parse_doors('Windows 9Ex', plain.replace('common', 'changed'), 2),
+                      compare.parse_doors('Windows 9Ex', plain.replace('same', 'else'), 2), a):
+            with self.assertRaises(ValueError):
+                compare.doors_side_by_side([a, other])
+
+    def test_only_the_unused_shell_may_be_absent(self):
+        checks = {name: True for name in 'pwsh ffmpeg ffprobe python inputSeparate gate organizer build observer game'.split()}
+        self.assertEqual(measure.missing(dict(checks=dict(checks, pwsh=False))), [])
+        self.assertEqual(measure.missing(dict(checks=dict(checks, pwsh=False, game=False))), ['game'])
+        with self.assertRaises(ValueError):
+            measure.missing(dict(checks={}))
+
+    def test_shared_line_place_and_time(self):
+        common = ['windows', '--mod', '.', '--stock-game', '--totals', '--system-pair', '--rate', '60', '--flights', '1']
+        args = measure.arguments([*common, '--doors', 'TheStripWorldNew', '--door-range', '0', '32', '--one-way', '4'])
+        _, env, minutes = measure.trial(args)
+        self.assertEqual((measure.PLACE, minutes, env['FC_DOOR_ONE_WAY']), ('17', 9, '[4]'))
+        self.assertNotIn('FC_DOOR_WHY', env)
+        with patch('sys.stderr'), self.assertRaises(SystemExit):
+            measure.arguments([*common, '--one-way', '4'])
+
 
 class Recipe(unittest.TestCase):
     def test_play_limit_applies_only_to_the_flat_new_vegas_profile(self):

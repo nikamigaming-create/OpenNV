@@ -10,7 +10,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 LOCAL = Path('D:/code/OpenNV/local')
 WIRE = HERE.parent / 'game-wire'
-LANE = HERE.parent / 'bench/lane.sh'
+LANE = LOCAL / 'bench/lane.sh'
+PLACE, LONGEST = '17', 9                    # in the line that both halves of the project share
 DEFAULT = HERE.parents[2] / 'local/dxvk/current/mods/OpenNV Smooth Land'
 
 
@@ -46,6 +47,8 @@ def arguments(argv):
     parser.add_argument('--scout', action='store_true', help='one feasibility lap, with recording off')
     parser.add_argument('--doors', metavar='WORLD', help='test native doors from a named exterior in both directions')
     parser.add_argument('--door-range', type=int, nargs=2, metavar=('FIRST', 'COUNT'), help='zero-based range of linked entrances')
+    parser.add_argument('--one-way', type=int, nargs='+', default=[], metavar='DOOR', help='doors whose return is not asked for, because somebody stops the player inside')
+    parser.add_argument('--why', type=Path, help='note where the long frames of a door stand, in an empty private folder. Not a measured run')
     parser.add_argument('--walk', action='store_true', help='check grounded controls after each save or restore in switch')
     parser.add_argument('--large', action='store_true', help='verify 4224 MiB of synthetic managed texture data')
     parser.add_argument('--wrapped', action='store_true', help='exercise the private display path')
@@ -75,6 +78,12 @@ def arguments(argv):
                 or args.turn_cell or (not args.system_pair and not args.ray_queries) or args.gpu):
             parser.error('Use a Windows pair, one flat course, a world editor ID and at most 32 door links')
         args.turns = True
+    if (args.one_way or args.why) and not args.doors:
+        parser.error('--one-way and --why belong to --doors')
+    if args.why:
+        notes = args.why.resolve(strict=True)
+        if notes.parent != LOCAL / 'dxvk' or not notes.name.startswith('why-') or any(notes.iterdir()) or args.record_to:
+            parser.error('Use an empty local dxvk/why-* folder without recording')
     if args.views:
         views = args.views.resolve(strict=True)
         if (not args.doors or not args.door_range or args.door_range[1] != 1 or not args.uhd or args.record_to
@@ -185,7 +194,10 @@ def trial(args):
     if args.turns:
         env.update(FC_TURN_TEST='1', FC_PRIVATE_KEYS='activate')
         if args.doors:
-            env.update(FC_DOOR_TEST='1', FC_DOOR_WORLD=args.doors, FC_DOOR_RANGE=json.dumps(args.door_range or [0, 32]))
+            env.update(FC_DOOR_TEST='1', FC_DOOR_WORLD=args.doors, FC_DOOR_RANGE=json.dumps(args.door_range or [0, 32]),
+                       FC_DOOR_ONE_WAY=json.dumps(sorted(args.one_way)))
+            if args.why:
+                env['FC_DOOR_WHY'] = str(args.why.resolve(strict=True))
         if args.corner:
             env.update(FC_CORNER_TEST='1', FC_CORNER_SITES=json.dumps(args.corner), FC_SCOUT=str(int(args.scout)))
         if args.turn_cell:
@@ -260,6 +272,7 @@ def trial(args):
         minutes = min(18, 5 + ((args.door_range or (0, 32))[1] + 1)//2)
     if args.audit_cells:
         minutes += 2
+    minutes = min(minutes, LONGEST)
     return [*app, WIRE / 'private_run.py', 'graphics_wire', '--target', 'ttw'], env, minutes
 
 
@@ -267,11 +280,24 @@ def preflight(environment):
     tool = LOCAL / 'cast-runtime/tools/OpenNV.FlatCapture/headless.py'
 
     def query(check):
-        return json.loads(subprocess.check_output([sys.executable, '-B', tool, check],
-                          cwd=tool.parents[2], env=environment, text=True, encoding='utf-8'))
+        # doctor also exits 1 when something is missing. Read what it says instead of only that.
+        said = subprocess.run([sys.executable, '-B', tool, check], cwd=tool.parents[2], env=environment,
+                              capture_output=True, text=True, encoding='utf-8').stdout
+        return json.loads(said)
 
-    if query('status').get('state') != 'idle' or not query('doctor').get('ready'):
-        raise RuntimeError('The private launcher is not ready')
+    if query('status').get('state') != 'idle':
+        raise RuntimeError('The private launcher is busy')
+    absent = missing(query('doctor'))
+    if absent:
+        raise RuntimeError(f'The private launcher is not ready: {absent}')
+
+
+def missing(report):
+    """PowerShell 7 only serves the launcher's own start command, which these runs do not use. Everything else has to be there."""
+    checks = report['checks']
+    if len(checks) < 10:
+        raise ValueError('Unexpected launcher report')
+    return [name for name, found in checks.items() if not found and name != 'pwsh']
 
 
 def main():
@@ -279,7 +305,7 @@ def main():
     command, environment, minutes = trial(args)
     preflight(environment)
     bash = Path(os.environ['ProgramFiles']) / 'Git/bin/bash.exe'
-    result = subprocess.run([bash, LANE.as_posix(), '20', str(minutes),
+    result = subprocess.run([bash, LANE.as_posix(), PLACE, str(minutes),
                              *(Path(x).as_posix() if isinstance(x, Path) else x for x in command)],
                             cwd=HERE.parents[2], env=environment)
     return result.returncode

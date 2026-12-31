@@ -166,7 +166,8 @@ def run(profile, pid, trial):
     room.quiet()
     stream_wire.checked('SetInCharGen 0', 'EnablePlayerControls', 'player.SetGhost 1',
                         'if IsPC1stPerson == 0', 'ToggleFirstPerson 1', 'endif',
-                        'set GameHour to 13', f'ForceWeather {trial.CLEAR} 1')
+                        f'ForceWeather {trial.CLEAR} 1')
+    stream_wire.clock_to(13)
     time.sleep(4)
     stream_wire.say('control start', wire.state())
     stream_wire.say('bindings', {expr: wire.script(expr, 3) for expr in

@@ -85,6 +85,24 @@ def checked(*lines, refs=''):
         raise RuntimeError(f'Flight setup failed: {result}')
 
 
+def clock_steps(now, hour):
+    """Forward only, two hours at most in one frame. A step back, or a far one, fills the engine's movement store and closes the game."""
+    left = (hour - now) % 24
+    if not math.isfinite(left) or left > 23.9:             # it is that hour already, give or take a few minutes
+        return []
+    count = math.ceil(left / 2)
+    return [left / count] * count
+
+
+def clock_to(hour):
+    for step in clock_steps(float(wire.script('GameHour')), hour):
+        checked(f'set GameHour to GameHour + {step:.5f}')
+        time.sleep(.15)                                    # let everybody nearby catch up before the next step
+    now = float(wire.script('GameHour'))
+    if not abs((now - hour + 12) % 24 - 12) <= .3:
+        raise RuntimeError(f'The clock stands at {now}, not at {hour}')
+
+
 def timing(order, *lines):
     return wire.order(f'{order} {INSTRUMENT}', 'begin function {}\n' + '\n'.join(lines) + '\nSetFunctionValue 1\nend', 10)
 
@@ -270,9 +288,10 @@ def run(profile):
     if RENDERER:
         settle(profile)
     room.enter('Goodsprings')
-    checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13',
+    checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1',
             'DisablePlayerControls 1 1 1 1 1 1 1', f'let rFly := CompileScript "{FLY}"',
             'SetGameMainLoopCallback rFly 1 1 1', refs='ref rFly\n')
+    clock_to(13)
     say('profile', profile.name, DISPLAY, 'scripted positions, tcl, ghost, tgm off')
     if 'done:' not in wire.order('console', 'tcl', 5):
         raise RuntimeError('Could not enable flight')

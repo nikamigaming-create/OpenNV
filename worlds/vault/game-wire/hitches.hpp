@@ -19,6 +19,7 @@ struct Hitches {
     HANDLE thread = nullptr, watched = nullptr;
     size_t count = 0;
     std::vector<Other> others;
+    int chooseAfter = CHOOSE_AFTER;                       // none: the busiest since the game began, for a wait shorter than those two seconds
     DWORD waitsFrom = 0, waitsTo = 0;                     // ntdll, where every wait ends
 
     static bool calledFrom(DWORD address) {
@@ -62,7 +63,7 @@ struct Hitches {
     }
 
     void keepBusiest() {
-        for (auto& it : others) it.used = used(it.thread) - it.used;
+        if (chooseAfter) for (auto& it : others) it.used = used(it.thread) - it.used;
         std::sort(others.begin(), others.end(), [](const Other& a, const Other& b) { return a.used > b.used; });
         for (size_t k = OTHERS; k < others.size(); ++k) CloseHandle(others[k].thread);
         if (others.size() > OTHERS) others.resize(OTHERS);
@@ -95,8 +96,9 @@ struct Hitches {
         ++count;
     }
 
-    std::string start(HANDLE player) {
+    std::string start(HANDLE player, int choose = CHOOSE_AFTER) {
         if (running) return "hitches already active";
+        chooseAfter = choose;
         notes.resize(90000), slow.clear(), count = 0, watched = player, running = true;
         thread = CreateThread(nullptr, 0, [](void* self) -> DWORD {
             timeBeginPeriod(1);
@@ -104,7 +106,7 @@ struct Hitches {
             auto& me = *static_cast<Hitches*>(self);
             me.findOthers();
             for (int turn = 0; me.running; ++turn, Sleep(1)) {
-                if (turn == CHOOSE_AFTER) me.keepBusiest();
+                if (turn == me.chooseAfter) me.keepBusiest();
                 me.look();
             }
             for (auto& it : me.others) CloseHandle(it.thread);

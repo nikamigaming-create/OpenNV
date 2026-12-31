@@ -159,7 +159,8 @@ def trip(profile, pid, trial, number, site, scout):
     room.quiet()
     stream_wire.checked('SetInCharGen 0', 'EnablePlayerControls', 'player.SetGhost 1',
                         'if IsPC1stPerson == 0', 'ToggleFirstPerson 1', 'endif',
-                        'set GameHour to 13', f'ForceWeather {trial.CLEAR} 1')
+                        f'ForceWeather {trial.CLEAR} 1')
+    stream_wire.clock_to(13)
     time.sleep(3)
     say('corner setup', site, spawn, stream_wire.position(state(pid)))
     drive(pid, site, False, nullcontext(), False)

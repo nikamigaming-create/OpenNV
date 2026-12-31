@@ -275,7 +275,8 @@ def comparison_inputs(profile):
             files['motion'] = corner_walk.signature(sites)
         if DOORS:
             import door_walk
-            files['route'] = ['doors', os.environ['FC_DOOR_WORLD'], os.environ['FC_DOOR_RANGE'], DISPLAY, CLEAR, FAR]
+            files['route'] = ['doors', os.environ['FC_DOOR_WORLD'], os.environ['FC_DOOR_RANGE'],
+                              os.environ.get('FC_DOOR_ONE_WAY', ''), DISPLAY, CLEAR, FAR]
             files['motion'] = door_walk.signature()
     config = os.environ.get('DXVK_CONFIG', '')
     files['limit'] = 60 if SYSTEM_PAIR else [x.strip() for x in config.split(';') if 'maxFrameRate' in x]
@@ -677,7 +678,7 @@ def run(profile):
         if 'done:' not in (reply := wire.order('console', JUMP, 60)):
             raise RuntimeError(f'Could not reach the save area: {reply}')
         restored(profile, pid)
-    setup = ('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13', 'DisablePlayerControls 1 1 1 1 1 1 1')
+    setup = ('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'DisablePlayerControls 1 1 1 1 1 1 1')
     if stream_wire.WALL_CLOCK:
         stream_wire.checked(*setup)
         if wire.order('flight clock', stream_wire.wall_script(), 10) != 'flight clock ready':
@@ -685,6 +686,7 @@ def run(profile):
     else:
         stream_wire.checked(*setup, f'let rFly := CompileScript "{stream_wire.FLY}"',
                             'SetGameMainLoopCallback rFly 1 1 1', refs='ref rFly\n')
+    stream_wire.clock_to(13)
     stream_wire.checked(f'ForceWeather {CLEAR} 1')                     # the game would draw one, and two films would not compare
     if SPLIT:
         stream_wire.checked(f'SetNumericINISetting "fSplitDistanceMult:TerrainManager" {SPLIT}', 'SetFunctionValue 1')

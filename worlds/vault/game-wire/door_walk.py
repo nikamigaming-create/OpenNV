@@ -230,6 +230,9 @@ def through(pid, trial, number, direction, src, dst, reset):
                   name=dst['area']['name'] or src['type']['name'], read_ops=trace['read_ops'],
                   read_bytes=trace['read_bytes'], host=trace.get('host'), cpu_ms=trace['cpu_ms'])
     say('door result', json.dumps(result, separators=(',', ':')))
+    if os.environ.get('FC_DOOR_WHY'):
+        # Private places in the running game. They stay in the ignored local folder until the cause is named.
+        shutil.copyfile(wire.WIRE/'hitches.txt', Path(os.environ['FC_DOOR_WHY'], f'{trial_name}-{number}-{direction}.txt'))
     if os.environ.get('FC_DOOR_VIEWS'):
         from PIL import Image, ImageStat
         folder = Path(os.environ['FC_DOOR_VIEWS']).resolve(strict=True)
@@ -262,7 +265,12 @@ def run(profile, pid, trial):
     files, routes = trial.DOOR_PLAN
     stream_wire.checked('SetInCharGen 0', 'EnablePlayerControls', 'player.SetGhost 1',
                         'if IsPC1stPerson == 0', 'ToggleFirstPerson 1', 'endif',
-                        'set GameHour to 13', f'ForceWeather {trial.CLEAR} 1')
+                        f'ForceWeather {trial.CLEAR} 1')
+    stream_wire.clock_to(13)
+    if os.environ.get('FC_DOOR_WHY'):
+        stream_wire.INSTRUMENT = 'hitches'                 # also notes where the long frames stand. Slower, so never a measured run
+    one_way = set(json.loads(os.environ.get('FC_DOOR_ONE_WAY', '[]')))
+    asked = 2*len(routes) - len(one_way & {number for number, _ in routes})
     crossed, refused = 0, []
     for number, (src, dst) in routes:
         say('door start', number, src['type']['name'], dst['area']['name'], src['id'], dst['id'])
@@ -271,6 +279,9 @@ def run(profile, pid, trial):
             setup(files, pid, src, dst)
             through(pid, trial, number, leg, src, dst, True)
             crossed += 1
+            if number in one_way:
+                say('door one way', number)
+                continue
             leg = 'return'
             # Use the actual arrival. If the door is out of reach, allow an
             # explicitly marked setup in that same area before the return.
@@ -291,7 +302,7 @@ def run(profile, pid, trial):
                 say('door interruption', 'menu or scripted conversation')
                 break
     trial.check_shared(traversal=False)
-    say('door total', crossed, 'verified of', len(routes)*2, 'requested legs', refused)
-    if refused or crossed != len(routes)*2:
+    say('door total', crossed, 'verified of', asked, 'requested legs', refused)
+    if refused or crossed != asked:
         raise RuntimeError('Incomplete door test')
     say('complete')
