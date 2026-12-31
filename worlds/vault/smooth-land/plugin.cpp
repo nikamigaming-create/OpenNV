@@ -19,14 +19,18 @@ constexpr u32 Runtime = 0x040020D0;                       // 1.4.0.525
 constexpr const char* Settings = "Data\\NVSE\\Plugins\\OpenNVSmoothLand.ini";
 
 namespace crossing {
-constexpr DWORD Nap = 0xC3E105, Loader = 0x1202D98, ProgressCall = 0x78;
+constexpr DWORD Nap = 0xC3E105, Crossing = 0x943964, WaitForFiles = 0xC3DFA0;
 constexpr BYTE Known[] = {0x6A, 0x32, 0xFF, 0x15, 0x04, 0xF1, 0xFD, 0x00};      // Sleep(50)
+constexpr BYTE KnownCall[] = {0xE8, 0x37, 0xA6, 0x2F, 0x00};                    // WaitForFiles
+bool walking = false;                                     // only the main thread waits here
 
-// Behind a loading screen someone counts the progress; there the long naps do no harm and the loader gets the processor.
-void __cdecl nap() {
-    const char* loader = *reinterpret_cast<const char* const*>(Loader);
-    const bool counted = loader && *reinterpret_cast<const DWORD*>(loader + ProgressCall);
-    Sleep(counted ? 50 : 1);
+// Loading screens keep the long naps: they draw their progress after each one.
+void __cdecl nap() { Sleep(walking ? 1 : 50); }
+
+void __fastcall wait(void* loader, void*, int priority) {
+    walking = true;
+    reinterpret_cast<void(__thiscall*)(void*, int)>(WaitForFiles)(loader, priority);
+    walking = false;
 }
 }
 
@@ -87,9 +91,10 @@ bool wanted(const char* key) { return GetPrivateProfileIntA("Smooth Land", key, 
 
 const char* crossings() {
     if (!wanted("bShortNaps")) return "off in the settings";
-    if (!same(crossing::Nap, crossing::Known, sizeof crossing::Known)) return "left to another mod";
+    if (!same(crossing::Nap, crossing::Known, sizeof crossing::Known) || !same(crossing::Crossing, crossing::KnownCall, 5)) return "left to another mod";
     timeBeginPeriod(1);                                   // or a nap of one takes up to sixteen
     lead(crossing::Nap, 0xE8, crossing::nap, sizeof crossing::Known);
+    lead(crossing::Crossing, 0xE8, crossing::wait, 5);
     return "on";
 }
 
