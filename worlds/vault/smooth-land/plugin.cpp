@@ -20,24 +20,53 @@
 #include <cstdio>
 #include <cstring>
 #include "../map-world/stage/nvse_api.hpp"
+#include "../game-wire/flight_trace.hpp"
+#include "form_heap.hpp"
+#include "land_swaps.hpp"
+#include "streaming_api.hpp"
+#include "cell_lookup.hpp"
 
 namespace {
 constexpr u32 Runtime = 0x040020D0;                       // 1.4.0.525
 constexpr const char* Settings = "Data\\NVSE\\Plugins\\OpenNVSmoothLand.ini";
+bool enableIndex = false;
 
 namespace crossing {
 constexpr DWORD Nap = 0xC3E105, Crossing = 0x943964, WaitForFiles = 0xC3DFA0;
 constexpr BYTE Known[] = {0x6A, 0x32, 0xFF, 0x15, 0x04, 0xF1, 0xFD, 0x00};      // Sleep(50)
 constexpr BYTE KnownCall[] = {0xE8, 0x37, 0xA6, 0x2F, 0x00};                    // WaitForFiles
-bool walking = false;                                     // only the main thread waits here
+thread_local void* walking = nullptr;
+
+// Take matching samples at the edges and at each poll. Process counters
+// include cached reads and other threads. They cannot identify a disk wait.
+void observeLoad() {
+    if (!flight_trace::timeline()) return;
+    streaming::observe(walking);
+    IO_COUNTERS io{};
+    if (!GetProcessIoCounters(GetCurrentProcess(), &io)) {
+        flight_trace::Span failed("CellCounterError", GetLastError(), true);
+        return;
+    }
+    flight_trace::Span reads("CellReads", io.ReadOperationCount, true);
+    flight_trace::Span bytes("CellBytes", io.ReadTransferCount, true);
+}
 
 // Loading screens keep the long naps: they draw their progress after each one.
-void __cdecl nap() { Sleep(walking ? 1 : 50); }
+void __cdecl nap() {
+    if (!walking) return Sleep(50);
+    observeLoad();
+    flight_trace::Span trace("CellNap", 1, true);
+    Sleep(1);
+}
 
 void __fastcall wait(void* loader, void*, int priority) {
-    walking = true;
+    flight_trace::Span trace("CellWait", static_cast<uint32_t>(priority), true);
+    void* previous = walking;
+    walking = loader;
+    observeLoad();
     reinterpret_cast<void(__thiscall*)(void*, int)>(WaitForFiles)(loader, priority);
-    walking = false;
+    observeLoad();
+    walking = previous;
 }
 }
 
@@ -84,17 +113,20 @@ constexpr DWORD ActiveManager = 0x11D8670, LookAgain = 0x28;
 constexpr DWORD MenusShown = 0x11F308F, LoadingScreen = 1007;
 unsigned picture = 0;
 bool waiting = false;
+thread_local bool gameThread = false;
 
 bool loading() { return reinterpret_cast<const char*>(MenusShown)[LoadingScreen] != 0; }      // nobody sees a pause or a blink there
 
-// Called whenever the game reads its clock, which is twice in every picture.
-void clockRead() {
-    static bool second = false;
-    second = !second;
-    if (second) return;
+// xNVSE's MainGameLoop is the frame boundary. Timer queries can come from
+// several threads, including during a load, and cannot advance terrain.
+void nextPicture() {
+    gameThread = true;
     ++picture;
+    flight_trace::Span trace("LandFrame", picture, true);
+    streaming::beforeFrame();
+    if (!waiting) return;
     char* manager = *reinterpret_cast<char**>(ActiveManager);
-    if (waiting && manager) manager[LookAgain] = 1;
+    if (manager) manager[LookAgain] = 1;
     waiting = false;
 }
 }
@@ -103,22 +135,22 @@ namespace blocks {
 constexpr DWORD Attach = 0x6FE0DD, AttachOne = 0x6F5CA0;                        // in BGSTerrainNode's look at its blocks
 constexpr BYTE Known[] = {0x8B, 0x55, 0xD4, 0x8B, 0x4A, 0x14, 0xE8, 0xB8, 0x7B, 0xFF, 0xFF};
 const DWORD attached = 0x6FE0E8, later = 0x6FE1FE;
-constexpr double Enough = 2;                              // ms in one picture
-double spent = 0;
+LONGLONG budget = 0, spent = 0;                          // QPC ticks, two milliseconds per picture
 unsigned lastPicture = 0;
 
-double milliseconds() {
-    LARGE_INTEGER at, rate;
-    QueryPerformanceCounter(&at), QueryPerformanceFrequency(&rate);
-    return at.QuadPart * 1000. / rate.QuadPart;
-}
-
 bool __fastcall attach(void* block) {
+    if (!farLand::gameThread) {
+        reinterpret_cast<void(__thiscall*)(void*)>(AttachOne)(block);
+        return true;
+    }
     if (lastPicture != farLand::picture) lastPicture = farLand::picture, spent = 0;
-    if (spent >= Enough && !farLand::loading()) return farLand::waiting = true, false;
-    const double before = milliseconds();
+    if (spent >= budget && !farLand::loading()) return farLand::waiting = true, false;
+    const auto before = flight_trace::now();
     reinterpret_cast<void(__thiscall*)(void*)>(AttachOne)(block);
-    spent += milliseconds() - before;
+    const auto after = flight_trace::now();
+    spent += after - before;
+    if (auto* log = flight_trace::timeline())
+        flight_trace::record(log, before, after, "AttachBlock", farLand::picture, false);
     return true;
 }
 
@@ -146,31 +178,58 @@ constexpr BYTE KnownFiner[] = {0xE8, 0xF9, 0x0C, 0x00, 0x00}, KnownCoarser[] = {
 constexpr size_t Node = 0, Land = 4, Hung = 0x29;                               // of a piece of land
 constexpr size_t Piece = 0x10, FinerStillThere = 0xD;                           // of the node that holds one
 constexpr size_t Flags = 0x30;                                                  // of the land's model, the first says hidden
-constexpr unsigned Pictures = 2;
+terrain::Swaps<FormHeap> underWay;
+bool enabled = false;
+using terrain::Look;
 
-struct Swap { const void* what; unsigned since; };
-Swap underWay[32];
-enum class Look { Begun, Waiting, Over, Unwatched };
-
-Swap* watched(const void* what) {
-    for (auto& swap : underWay) if (swap.what == what) return &swap;
-    return nullptr;
+bool watched(const void* what) {
+    return farLand::gameThread && underWay.watched(what, farLand::picture);
 }
 
 // Has the new land been hanging for two pictures? It is asked again in every picture until then.
 Look look(const void* what) {
-    if (farLand::loading()) return Look::Unwatched;
-    for (auto& swap : underWay) if (farLand::picture - swap.since > 600) swap.what = nullptr;      // given up long ago
-    if (Swap* swap = watched(what)) {
-        if (farLand::picture - swap->since < Pictures) return farLand::waiting = true, Look::Waiting;
-        swap->what = nullptr;
-        return Look::Over;
+    if (!farLand::gameThread || farLand::loading()) return Look::Unwatched;
+    const auto state = underWay.look(what, farLand::picture);
+    if (state == Look::Begun || state == Look::Waiting) farLand::waiting = true;
+    return state;
+}
+
+// xNVSE delivers these on the game thread. Give back the old storage while
+// its heap is alive. Only keys for the current world may delay removal.
+void __cdecl message(Message* event) {
+    if (enableIndex && event->type == DeferredInit) {
+        enableIndex = false;
+        cell_lookup::start();
     }
-    Swap* free = watched(nullptr);
-    if (!free) return Look::Unwatched;
-    *free = {what, farLand::picture};
-    farLand::waiting = true;
-    return Look::Begun;
+    if (event->type == MainLoop) farLand::nextPicture();
+    if (event->type == PreLoadGame || event->type == NewGame || event->type == ExitMenu || exitToDesktop(event->type) ||
+        event->type == DeferredInit || event->type == PostLoadGame)
+        farLand::waiting = false;
+    if (!enabled) return;
+    static bool started = false;
+    static uint32_t failures = 0;
+    const char* note = nullptr;
+    if (event->type == PreLoadGame || event->type == ExitMenu || exitToDesktop(event->type)) {
+        underWay.end();
+        started = false;
+        note = "cleared";
+    } else if (event->type == DeferredInit || event->type == PostLoadGame || event->type == NewGame) {
+        started = false;
+        note = underWay.begin() ? "ready" : "unavailable";
+    } else if (event->type == MainLoop && !started && underWay.peak()) {
+        started = true;
+        note = "tracking";
+    }
+    if (failures != underWay.failures()) {
+        failures = underWay.failures();
+        note = "allocation failure";
+    }
+    if (!note) return;
+    FILE* file = nullptr;
+    if (!fopen_s(&file, "OpenNVSmoothLand.log", "a") && file) {
+        std::fprintf(file, "land table on FormHeap: %s\n", note);
+        std::fclose(file);
+    }
 }
 
 void takeAway(char* node, DWORD what) { reinterpret_cast<void(__thiscall*)(void*, DWORD)>(TakeAway)(node, what); }
@@ -212,7 +271,6 @@ DWORD startTicks = 0;
 
 // Milliseconds on the game's own scale, so what it compares with other times still fits.
 DWORD __cdecl now() {
-    farLand::clockRead();
     LARGE_INTEGER at;
     QueryPerformanceCounter(&at);
     return startTicks + static_cast<DWORD>((at.QuadPart - start.QuadPart) * 1000 / rate.QuadPart);
@@ -271,17 +329,21 @@ const char* exactClock() {
 
 const char* farBlocks(bool pictures) {
     if (!wanted("bFarBlocksInTurn")) return "off in the settings";
-    if (!pictures) return "off, it needs the exact clock";
+    if (!pictures) return "off, missing main loop events";
     if (!same(blocks::Attach, blocks::Known, sizeof blocks::Known)) return "left to another mod";
+    LARGE_INTEGER frequency;
+    if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart <= 0) return "off, no clock";
+    blocks::budget = (frequency.QuadPart + 499) / 500;
     lead(blocks::Attach, 0xE9, blocks::take, sizeof blocks::Known);
     return "on";
 }
 
 const char* landSwaps(bool pictures) {
     if (!wanted("bNoBlinkingLand")) return "off in the settings";
-    if (!pictures) return "off, it needs the exact clock";
+    if (!pictures) return "off, missing main loop events";
     if (!same(swaps::ToFiner, swaps::KnownFiner, 5) || !same(swaps::ToCoarser, swaps::KnownCoarser, 5) ||
         !same(swaps::HideCoarse, swaps::KnownHide, 5) || !same(swaps::AfterReflections, swaps::KnownAfter, 5)) return "left to another mod";
+    swaps::enabled = true;
     lead(swaps::ToFiner, 0xE8, swaps::finer, 5);
     lead(swaps::AfterReflections, 0xE8, swaps::largestMayGo, 5);
     lead(swaps::HideCoarse, 0xE8, swaps::hideCoarse, 5);
@@ -291,15 +353,19 @@ const char* landSwaps(bool pictures) {
 }
 
 extern "C" bool __cdecl NVSEPlugin_Query(const NVSE* nvse, PluginInfo* info) {
-    info->infoVersion = 1, info->name = "OpenNV Smooth Land", info->version = 1;
+    info->infoVersion = 1, info->name = "OpenNV Smooth Land", info->version = 2;
     return !nvse->isEditor && nvse->runtime == Runtime && nvse->version >= 6;
 }
 
-extern "C" bool __cdecl NVSEPlugin_Load(const NVSE*) {
+extern "C" bool __cdecl NVSEPlugin_Load(const NVSE* nvse) {
+    flight_trace::timeline();
     const char* naps = crossings();
     const char* ready = readyTextures();
     const char* exact = exactClock();
-    const bool pictures = !std::strcmp(exact, "on");
+    auto* events = static_cast<Messaging*>(nvse->queryInterface(2));
+    enableIndex = GetPrivateProfileIntA("Smooth Land", "bIndexCells", 0, Settings) != 0;
+    const bool pictures = (enableIndex || wanted("bFarBlocksInTurn") || wanted("bNoBlinkingLand")) && events
+        && events->listen(nvse->getPluginHandle(), "NVSE", swaps::message);
     const char* far_ = farBlocks(pictures);
     const char* land = landSwaps(pictures);
     FILE* log = nullptr;

@@ -88,7 +88,36 @@ struct DeviceClock {
     }
     ~DeviceClock(){if(requested)timeEndPeriod(1);}
 };
+// Windows needs Ex for the private desktop. An explicit comparison backend
+// can run ordinary D3D9 there, preserving the game's managed resources.
+enum class Pools { Ex, Managed, Textures, Buffers, Both };
+Pools pools(){
+    if(!GetEnvironmentVariableW(L"FC_DIRECT3D",nullptr,0))return Pools::Ex;
+    wchar_t value[24]{};
+    auto n=GetEnvironmentVariableW(L"FC_PROJECTION_POOLS",value,24);
+    if(n&&n<24){
+        if(!wcscmp(value,L"ex"))return Pools::Ex;
+        if(!wcscmp(value,L"textures"))return Pools::Textures;
+        if(!wcscmp(value,L"buffers"))return Pools::Buffers;
+        if(!wcscmp(value,L"both"))return Pools::Both;
+    }
+    return Pools::Managed;
+}
 struct Device final: Interface<IDirect3DDevice9> {
+    const Pools policy=pools();
+    void texturePool(D3DPOOL& pool,DWORD& usage){
+        if(pool==D3DPOOL_MANAGED&&policy!=Pools::Managed&&policy!=Pools::Buffers){
+            pool=D3DPOOL_DEFAULT;
+            usage|=D3DUSAGE_DYNAMIC;
+        }
+    }
+    void bufferPool(D3DPOOL& pool,DWORD& usage,UINT length){
+        created+=length;
+        if(pool==D3DPOOL_MANAGED&&policy!=Pools::Managed&&policy!=Pools::Textures){
+            pool=D3DPOOL_DEFAULT;
+            if(length<3000000)usage|=D3DUSAGE_DYNAMIC;
+        }
+    }
     DeviceClock clock;
     IDirect3D9* owner;
     projection::FrameSink frames;
@@ -172,7 +201,7 @@ struct Output final: Interface<IDirect3D9> {
         IDirect3DDevice9* native=nullptr;
         pp->PresentationInterval=D3DPRESENT_INTERVAL_IMMEDIATE;
         const auto hr=inner->CreateDevice(adapter,type,h,flags,pp,&native);
-        diagnostic("D3D9Ex windowed",hr);
+        diagnostic(pools()==Pools::Ex?"D3D9Ex windowed":"D3D9 windowed",hr);
         if(FAILED(hr)||!native)return hr;
         auto result=new(std::nothrow)Device(native,this);
         if(!result){native->Release();return E_OUTOFMEMORY;}
@@ -190,12 +219,20 @@ struct Output final: Interface<IDirect3D9> {
 extern "C" IDirect3D9* WINAPI Direct3DCreate9(UINT version){
     std::wstring desk;
     if(!projection::privateDesktop(desk))return nullptr;
-    auto create=systemFunction<decltype(&Direct3DCreate9Ex)>("Direct3DCreate9Ex");
-    IDirect3D9Ex* api=nullptr;
-    if(!create)return nullptr;
-    const auto result=create(version,&api);
-    diagnostic("creating display",result);
-    if(FAILED(result)||!api)return nullptr;
+    IDirect3D9* api=nullptr;
+    if(pools()==Pools::Ex){
+        auto create=systemFunction<decltype(&Direct3DCreate9Ex)>("Direct3DCreate9Ex");
+        IDirect3D9Ex* extended=nullptr;
+        if(!create)return nullptr;
+        const auto result=create(version,&extended);
+        diagnostic("creating display",result);
+        if(FAILED(result)||!extended)return nullptr;
+        api=extended;
+    }else{
+        auto create=systemFunction<decltype(&Direct3DCreate9)>("Direct3DCreate9");
+        if(!create||!(api=create(version)))return nullptr;
+        diagnostic("creating managed display",S_OK);
+    }
     auto screen=new(std::nothrow)Output(api);
     if(!screen)api->Release();
     return screen;

@@ -1,0 +1,107 @@
+"""Opt-in ray queries. Keep this experimental build separate from the regular renderer."""
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+
+HERE = Path(__file__).resolve().parent / 'rays'
+EXTRA = ('src/dxvk/dxvk_cmdlist.h', 'src/dxvk/dxvk_fence.h', 'src/dxvk/dxvk_fence.cpp')
+SHADERS = (('mesh.comp', 'Mesh'), ('occlusion.comp', 'Query'),
+           ('compose.vert', 'Triangle'), ('compose.frag', 'Compose'))
+
+
+def headers():
+    glslang = shutil.which('glslang') or shutil.which('glslangValidator')
+    if not glslang:
+        raise FileNotFoundError('glslang')
+    with tempfile.TemporaryDirectory() as scratch:
+        output = {}
+        for file, name in SHADERS:
+            dest = 'opennv_' + name.lower() + '_spv.hpp'
+            target = Path(scratch) / dest
+            subprocess.run([glslang, '--target-env', 'vulkan1.2', '-V', '--vn', 'openNv' + name,
+                            file, '-o', target], cwd=HERE, check=True)
+            output['src/d3d9/' + dest] = target.read_text(encoding='utf-8')
+    for key, file in (('d3d9', 'scene.hpp'), ('d3d9', 'request.hpp'), ('d3d9', 'exchange.hpp')):
+        output['src/' + key + '/opennv_' + file] = (HERE / file).read_text(encoding='utf-8')
+    return output
+
+
+def patch(output, replace):
+    def change(name, key, value):
+        output['src/' + name] = replace(output['src/' + name], key, value)
+
+    def before(name, key, value):
+        change(name, key, value + '\n' + key)
+
+    device = 'd3d9/d3d9_device.cpp'
+    # This timeline belongs to two Vulkan queues. No KMT wrapper consumes
+    # the first NT handle before the child can import its duplicate.
+    before('dxvk/dxvk_fence.h', '    uint64_t        initialValue;', '    bool openNvPeer = false;')
+    change('dxvk/dxvk_fence.cpp',
+           'if (m_info.sharedType != VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_FLAG_BITS_MAX_ENUM)\n      initKmtHandles();',
+           'if (m_info.sharedType != VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_FLAG_BITS_MAX_ENUM\n'
+           '     && !m_info.openNvPeer)\n      initKmtHandles();')
+    before('dxvk/dxvk_cmdlist.h', '    void invalidateDescriptorHeapBinding() {', '''
+    VkCommandBuffer openNvGraphicsCommands() {
+      m_cmd.execCommands = true;
+      return getCmdBuffer(DxvkCmdBuffer::ExecBuffer);
+    }
+
+    // A host wait protects the game if the peer stops answering. Still
+    // submit an explicit GPU dependency for the queue-family handoff.
+    void openNvWait(Rc<DxvkFence> peer, uint64_t value) {
+      m_waitSemaphores.emplace_back(std::move(peer), value);
+    }
+''')
+    before('d3d9/d3d9_device.h', 'namespace dxvk {',
+           '#include <memory>\nnamespace dxvk::flat_light { struct Controller; }\n')
+    before('d3d9/d3d9_device.h', '    MemoryFilePool                  m_memoryAllocator;',
+           '    std::shared_ptr<flat_light::Controller> m_openNvLight;')
+    before(device, 'namespace dxvk {', '#include "opennv_scene.hpp"\n')
+    before(device, '    // This option might lead to long-running submissions', '''
+    if (pParent->GetInstance()->config().getOption<bool>("d3d9.openNvRayQueries",false))
+      m_openNvLight = std::make_shared<flat_light::Controller>(pParent->GetInstance()->config());
+''')
+    before(device, '    // Head 0 presents last since it paces the whole adapter group.', '''
+    if (m_openNvLight) {
+      m_openNvLight->shaded = false;
+      m_openNvLight->draws = 0;
+    }
+''')
+    before(device, '    // Need to update texture masks', '''
+    if (m_openNvLight && m_state.renderStates[D3DRS_ZENABLE] && m_state.renderStates[D3DRS_ZWRITEENABLE])
+      ++m_openNvLight->draws;
+''')
+    before(device, '    if (m_state.depthStencil == ds)', '''
+    if (m_openNvLight && m_state.depthStencil != ds) m_openNvLight->draws = 0;''')
+    before(device, '    if (unlikely(RenderTargetIndex >= caps::MaxSimultaneousRenderTargets))\n'
+           '      return D3DERR_INVALIDCALL;\n\n    D3D9Surface* rt = static_cast<D3D9Surface*>(pRenderTarget);', '''
+    if (m_openNvLight && !RenderTargetIndex && m_state.renderTargets[0].ptr() != pRenderTarget)
+      m_openNvLight->draws = 0;''')
+    before(device, '    // Here, Count of 0 will denote whether or not to care about user rects.', '''
+    // Gamebryo ends the HDR world pass with a depth-only clear before
+    // rendering first-person geometry. HUD and menu draws come later.
+    if (m_openNvLight && (Flags & D3DCLEAR_ZBUFFER)) {
+      const auto draws = std::exchange(m_openNvLight->draws,0u);
+      if (!m_openNvLight->shaded && !Count && !offset.x && !offset.y &&
+          draws >= 24 && Flags == D3DCLEAR_ZBUFFER && Z == 1.0f &&
+          m_state.renderTargets[0] != nullptr && m_state.depthStencil != nullptr) {
+        auto rt = m_state.renderTargets[0].ptr();
+        auto desc = rt->GetCommonTexture()->Desc();
+        if (desc->Format == D3D9Format::A16B16G16R16F && desc->Width == extent.width
+            && desc->Height == extent.height && !desc->IsBackBuffer) {
+          auto target = rt->GetRenderTargetView(false);
+          auto depth = m_state.depthStencil->GetCommonTexture()->GetImage();
+          if (target != nullptr && depth != nullptr) {
+            m_openNvLight->shaded = true;
+            EmitCs([light=m_openNvLight, device=m_dxvkDevice, target, depth] (DxvkContext* ctx) {
+              light->run(ctx,device,target,depth);
+            });
+          }
+        }
+      }
+    }
+''')
+    output.update(headers())
