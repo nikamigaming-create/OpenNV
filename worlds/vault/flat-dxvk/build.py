@@ -210,6 +210,15 @@ def check_pool(src, obj):
     subprocess.run([test], env=env, check=True, timeout=30)
 
 
+def check_world(src, obj):
+    # The reader of the game's scene on a small scene of our own making.
+    test = obj / 'test_world.exe'
+    includes = [src / 'include/vulkan/include', src / 'src/d3d9']
+    subprocess.run(['cl', '/nologo', '/EHsc', '/std:c++17', '/O2', '/MT', '/W4', '/WX', '/wd4191', '/wd4100', *(f'/I{path}' for path in includes),
+                    HERE / 'test_world.cpp', f'/Fo{test.with_suffix(".obj")}', f'/Fe{test}'], check=True)
+    subprocess.run([test], check=True, timeout=30)
+
+
 def build(work, jobs, rays=False):
     if os.environ.get('VSCMD_ARG_TGT_ARCH') != 'x86':
         raise ValueError('Use build.cmd with the x86 Visual C++ tools')
@@ -233,6 +242,8 @@ def build(work, jobs, rays=False):
     binary = obj / 'src/d3d9/d3d9.dll'
     digest = verify(binary)
     check_pool(src, obj)
+    if rays:
+        check_world(src, obj)
     out = work / 'current'
     out.mkdir(exist_ok=True)
     if rays:

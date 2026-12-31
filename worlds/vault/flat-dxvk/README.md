@@ -43,7 +43,20 @@ Use the separate local slot with the installed TTW content, the OpenNV profile a
 
 From the project checkout, with the game closed, use `python -B worlds/vault/flat-dxvk/playtest.py --check` to check an existing installation. Use `--install` only for a fresh slot. The installer refuses an existing destination. The standard build is independent of the experimental lighting pair.
 
-The optional `build.cmd --rays` builds a separate x86 renderer and a 64-bit Vulkan helper for hardware ray queries on the same adapter. It reconstructs only visible geometry from the world depth buffer and applies ambient occlusion before the first-person and interface passes. Off-screen geometry, reflections and global illumination are outside this pass. Run `ray_check.py` with the lighting DLL, then check the private game with `measure.py flat --ray-queries 75`, the lighting mod and the same profile and route options. Keep `RayStrength=0` for the regular renderer. The optional `--install-lighting` argument takes the verified folder containing the DLL, worker and receipt. Stereo keeps its own renderer.
+The optional `build.cmd --rays` builds a separate x86 renderer and a 64-bit Vulkan helper for hardware ray queries on the same adapter. Keep `RayStrength=0` for the regular renderer. The optional `--install-lighting` argument takes the verified folder containing the DLL, worker and receipt. Stereo keeps its own renderer.
+
+`d3d9.openNvRayView` chooses what it does:
+
+| View | What it does |
+| --- | --- |
+| 0 | Contact shade from the depth buffer alone. Nothing off the screen counts. |
+| 2 | Shadows from the sun or moon and the lamps of the room, traced through a copy of the game's own meshes. |
+| 3 | The share of light that view 2 leaves, without the picture. |
+| 4 | A check: green where a ray finds the surface that the game drew, blue where it meets something nearer, yellow farther, red nothing. |
+
+For views 2 to 4 the flat library reads the game's scene while the game draws it (`rays/game.hpp`). It only reads, and only in the 1.4.0.525 executable. The class layouts and the three singletons are the ones published with JIP LN NVSE and xNVSE. Each mesh is sent to the helper once (`rays/mirror.hpp`) and built once (`rays/world.hpp`). Places of doors and objects are sent every frame, and people are bent to their bones on the card. Fences and leaves with cut-out textures, glass, effects and distant land are not in the copy yet and cast no traced shadow. There is no bounced light.
+
+Run `ray_check.py` with the lighting DLL for view 0 on a made-up scene. The build itself runs `test_world.cpp`, which checks the scene reader on made-up objects. In the private game, `measure.py flat --ray-queries 100 --light <empty folder> --uhd --totals` visits the places in `light_views.json`, takes a picture with rays off and on, and notes the longest frame, the cost on the graphics card and how still the shade stays during a slow turn.
 
 ## Graphics changes
 

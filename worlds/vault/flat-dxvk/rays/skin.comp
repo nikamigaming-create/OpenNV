@@ -1,0 +1,32 @@
+#version 460
+// Bends one piece of a body to the bones of this frame. The bones already
+// hold the way from the resting pose to the place beside the camera.
+layout(local_size_x=64) in;
+layout(set=0, binding=0, std430) readonly buffer Rest { uint rest[]; };
+layout(set=0, binding=1, std430) readonly buffer Bones { float bone[]; };
+layout(set=0, binding=2, std430) writeonly buffer Body { float body[]; };
+layout(push_constant) uniform Piece {
+    uint from, stride;            // in words
+    uint weights, palette;        // word offsets inside one vertex
+    uint shares, first, count;    // stored weights, first bone, how many bones
+    uint vertices, to;
+} piece;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= piece.vertices) return;
+    uint at = piece.from+i*piece.stride;
+    vec4 place = vec4(uintBitsToFloat(rest[at]),uintBitsToFloat(rest[at+1]),uintBitsToFloat(rest[at+2]),1.);
+    uint which = rest[at+piece.palette];
+    float left = 1.;
+    vec3 sum = vec3(0);
+    for (uint k=0; k<4; ++k) {
+        float share = k < piece.shares ? uintBitsToFloat(rest[at+piece.weights+k]) : k == piece.shares ? left : 0.;
+        left -= share;
+        if (share <= 0.) continue;
+        uint b = 12*(piece.first+min((which >> (8*k)) & 0xffu,piece.count-1));
+        for (uint r=0; r<3; ++r)
+            sum[r] += share*dot(vec4(bone[b+4*r],bone[b+4*r+1],bone[b+4*r+2],bone[b+4*r+3]),place);
+    }
+    for (uint r=0; r<3; ++r) body[piece.to+3*i+r] = sum[r];
+}

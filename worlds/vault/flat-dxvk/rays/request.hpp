@@ -6,18 +6,19 @@
 namespace dxvk::flat_light {
 using namespace opennv_light;
 
-// The helper gets exactly four handles. There is no named mailbox, shared
+// The helper gets exactly seven handles. There is no named mailbox, shared
 // input, game-memory access, file export or desktop interaction.
 struct Peer {
   Packet* packet = nullptr;
   Handle child;
-  Handle mapping;
+  Handle mapping, posted, taken;
   Peer() = default;
   Peer(const Peer&) = delete;
   Peer& operator=(const Peer&) = delete;
   ~Peer() {
     if (packet) {
       InterlockedExchange(&packet->finished,1);
+      if (posted.valid()) SetEvent(posted.value);
       UnmapViewOfFile(packet);
     }
   }
@@ -28,9 +29,12 @@ struct Peer {
     packet = static_cast<Packet*>(MapViewOfFile(mapping.value,FILE_MAP_ALL_ACCESS,0,0,sizeof(Packet)));
     require(packet != nullptr, "metadata view");
     packet->revision = version;
+    posted.value = CreateEventW(nullptr,FALSE,FALSE,nullptr);
+    taken.value = CreateEventW(nullptr,FALSE,FALSE,nullptr);
+    require(posted.valid() && taken.valid(),"lighting events");
   }
 
-  void launch(HANDLE gpu, HANDLE fence) {
+  void launch(HANDLE gpu, HANDLE mail, HANDLE fence) {
     Handle parent;
     require(DuplicateHandle(GetCurrentProcess(),GetCurrentProcess(),GetCurrentProcess(),&parent.value,
                             SYNCHRONIZE,TRUE,0), "parent lifetime");
@@ -65,11 +69,14 @@ struct Peer {
         throw std::runtime_error(std::string(item) + " shared handle (" + std::to_string(code) + ")");
       }
     };
-    opennv_light::Handle resource, signal, message;
+    opennv_light::Handle resource, signal, message, post, begin, done;
     duplicate(gpu,resource,"GPU");
     duplicate(fence,signal,"semaphore");
     duplicate(mapping.value,message,"mapping");
-    HANDLE handles[] = {message.value,resource.value,signal.value,parent.value};
+    duplicate(mail,post,"mail");
+    duplicate(posted.value,begin,"start event");
+    duplicate(taken.value,done,"answer event");
+    HANDLE handles[] = {message.value,resource.value,signal.value,parent.value,post.value,begin.value,done.value};
     std::wstring line = L"\"" + path + L"\" --gpu-bridge";
     for (auto h : handles) {
       line += L" " + std::to_wstring(reinterpret_cast<uintptr_t>(h));
@@ -88,6 +95,20 @@ struct Peer {
       require(GetTickCount64()-began <= 5000, "lighting worker startup timeout");
     }
     check();
+  }
+
+  // Hand one turn over. The answer comes as soon as the work is queued, long
+  // before the graphics card has done it.
+  void post(LONG turn) {
+    InterlockedExchange(&packet->posted,turn);
+    SetEvent(posted.value);
+    const HANDLE events[] = {taken.value,child.value};
+    const auto began = GetTickCount64();
+    while (InterlockedCompareExchange(&packet->taken,0,0) < turn) {
+      const DWORD woke = WaitForMultipleObjects(2,events,FALSE,100);
+      check();
+      require(woke != WAIT_OBJECT_0+1 && GetTickCount64()-began <= (turn < 3 ? 3000u : 500u),"64-bit ray worker timed out");
+    }
   }
 
   void check() const {

@@ -1,0 +1,305 @@
+#pragma once
+#include <cmath>
+#include <unordered_map>
+#include <vector>
+
+// Read-only view of the running game's own scene: which meshes stand where,
+// the sun or moon, and the lamps. The class layouts and the three singletons
+// are the ones published with JIP LN NVSE and xNVSE for 1.4.0.525. Nothing is
+// written, hooked or allocated here. An unknown build or layout turns the
+// pass off instead of guessing.
+namespace dxvk::flat_light::game {
+using namespace opennv_light;
+using byte = uint8_t;
+
+template<typename T> T at(const void* base, size_t offset) {
+  T value;
+  memcpy(&value,static_cast<const byte*>(base)+offset,sizeof(T));
+  return value;
+}
+
+constexpr uintptr_t Tes = 0x11DEA10, WorldScene = 0x11DEB7C, ShadowScene = 0x11F91C8;
+constexpr uint32_t Hidden = 1, Blended = 1, Tested = 1 << 9;
+
+enum Surface : uint32_t { Lit = 1, Unlit = 2 };
+
+struct Transform { float rotate[9], move[3], scale; };
+
+
+
+// One mesh as the game handed it to Direct3D.
+struct Mesh {
+  const void* data;
+  IDirect3DVertexBuffer9* vertices;
+  IDirect3DIndexBuffer9* indices;
+  IDirect3DVertexDeclaration9* layout;
+  uint32_t vertexCount, stride, base, triangles, strips;
+  const uint16_t* stripLengths;
+  bool strip;
+  uint64_t key;
+  float bound[4];               // the middle and the reach the game keeps for it
+};
+
+struct Item {
+  Mesh mesh;
+  Transform place;
+  uint32_t flags;
+  uint32_t firstBone, bones;
+};
+
+struct Bone { float row[12]; };
+
+struct Counts {
+  uint32_t nodes, shapes, hidden, blended, tested, skinned, distant, effects, unready, foreign;
+};
+
+struct Snapshot {
+  std::vector<Item> items;
+  std::vector<Lamp> lamps;
+  std::vector<Bone> bones;
+  Eye eye{};
+  Counts counts{};
+  bool indoors = false;
+};
+
+inline bool supported() {
+  // Image base, then the public identity of the 1.4.0.525 executable.
+  auto* base = reinterpret_cast<const byte*>(GetModuleHandleW(nullptr));
+  if (base != reinterpret_cast<const byte*>(0x400000)) return false;
+  wchar_t path[MAX_PATH*4];
+  const DWORD n = GetModuleFileNameW(nullptr,path,DWORD(std::size(path)));
+  if (!n || n == std::size(path)) return false;
+  HMODULE library = LoadLibraryExW(L"version.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
+  if (!library) return false;
+  auto size = reinterpret_cast<DWORD (WINAPI*)(LPCWSTR,LPDWORD)>(GetProcAddress(library,"GetFileVersionInfoSizeW"));
+  auto read = reinterpret_cast<BOOL (WINAPI*)(LPCWSTR,DWORD,DWORD,LPVOID)>(GetProcAddress(library,"GetFileVersionInfoW"));
+  auto query = reinterpret_cast<BOOL (WINAPI*)(LPCVOID,LPCWSTR,LPVOID*,PUINT)>(GetProcAddress(library,"VerQueryValueW"));
+  bool match = false;
+  if (size && read && query) {
+    std::vector<byte> data(size(path,nullptr));
+    VS_FIXEDFILEINFO* info = nullptr;
+    UINT length = 0;
+    match = !data.empty() && read(path,0,DWORD(data.size()),data.data())
+      && query(data.data(),L"\\",reinterpret_cast<void**>(&info),&length) && length >= sizeof(*info)
+      && info->dwFileVersionMS == 0x00010004 && info->dwFileVersionLS == 525;
+  }
+  FreeLibrary(library);
+  return match;
+}
+
+struct Reader {
+  // The addresses of the vertex and index buffer classes in this very DLL.
+  // A buffer that belongs to anybody else is never opened.
+  void* vertexClass = nullptr;
+  void* indexClass = nullptr;
+  Snapshot& out;
+
+  // The game's own type questions answer with the object itself or null.
+  static void* ask(void* object, size_t slot) {
+    return at<void* (__thiscall*)(void*)>(at<void*>(object,0),slot)(object);
+  }
+
+  static uint64_t mix(uint64_t h, uint64_t v) { return (h ^ v)*0x9E3779B97F4A7C15ull ^ (h >> 29); }
+
+  bool describe(const void* data, byte* buffers, Mesh& mesh) {
+    if (!buffers) { ++out.counts.unready; return false; }
+    auto** chips = at<void**>(buffers,0x28);
+    const auto* strides = at<const uint32_t*>(buffers,0x24);
+    auto* indices = at<void*>(buffers,0x34);
+    if (!chips || !chips[0] || !strides || !indices || !at<uint32_t>(buffers,0x20)) { ++out.counts.unready; return false; }
+    auto* vertices = at<void*>(chips[0],0x08);
+    if (!vertices || at<void*>(vertices,0) != vertexClass || at<void*>(indices,0) != indexClass) {
+      ++out.counts.foreign;
+      return false;
+    }
+    mesh.data = data;
+    mesh.vertices = static_cast<IDirect3DVertexBuffer9*>(vertices);
+    mesh.indices = static_cast<IDirect3DIndexBuffer9*>(indices);
+    mesh.layout = at<IDirect3DVertexDeclaration9*>(buffers,0x10);
+    mesh.vertexCount = at<uint32_t>(buffers,0x18);
+    mesh.stride = strides[0];
+    mesh.base = at<uint32_t>(buffers,0x38);
+    mesh.triangles = at<uint32_t>(buffers,0x40);
+    mesh.strip = at<uint32_t>(buffers,0x3C) == D3DPT_TRIANGLESTRIP;
+    mesh.strips = mesh.strip ? at<uint32_t>(buffers,0x48) : 0;
+    mesh.stripLengths = at<const uint16_t*>(buffers,0x4C);
+    if (!mesh.vertexCount || mesh.vertexCount > 65535 || mesh.stride < 12 || mesh.stride > 256 || mesh.stride%4
+        || !mesh.triangles || mesh.triangles > 131072 || (mesh.strip && mesh.strips > 1 && !mesh.stripLengths)) {
+      ++out.counts.unready;
+      return false;
+    }
+    // The bound and counts catch a new mesh at a reused address.
+    uint64_t key = mix(reinterpret_cast<uintptr_t>(data),reinterpret_cast<uintptr_t>(vertices));
+    key = mix(key,reinterpret_cast<uintptr_t>(indices));
+    key = mix(key,(uint64_t(mesh.base) << 32) | mesh.vertexCount);
+    key = mix(key,(uint64_t(mesh.triangles) << 32) | at<uint16_t>(data,0x0A));
+    key = mix(key,at<uint64_t>(data,0x10));
+    mesh.key = mix(key,at<uint64_t>(data,0x18));
+    memcpy(mesh.bound,static_cast<const byte*>(data)+0x10,sizeof(mesh.bound));
+    return true;
+  }
+
+  void shape(void* object) {
+    ++out.counts.shapes;
+    if (void* alpha = at<void*>(object,0x9C)) {
+      const auto flags = at<uint16_t>(alpha,0x18);
+      if (flags & Blended) { ++out.counts.blended; return; }
+      if (flags & Tested) { ++out.counts.tested; return; }
+    }
+    void* shader = at<void*>(object,0xA8);
+    void* data = at<void*>(object,0xB8);
+    if (!shader || !data) { ++out.counts.effects; return; }
+    const auto type = at<uint32_t>(shader,0x1C), first = at<uint32_t>(shader,0x20);
+    // Ordinary lit surfaces only. Refraction and decals have no body.
+    const bool solid = type == 1 || type == 8 || type == 9 || type == 0xA || type == 0xC;
+    if (!solid || (first & (0x8000u | 0x10000u | 0x4000000u | 0x8000000u))) { ++out.counts.effects; return; }
+    if (void* skin = at<void*>(object,0xBC)) { body(object,data,skin); return; }
+    if (out.items.size() == maxObjects) return;
+    Item item{};
+    if (!describe(data,at<byte*>(data,0x34),item.mesh)) return;
+    item.place = at<Transform>(object,0x68);
+    item.flags = Lit;
+    out.items.push_back(item);
+  }
+
+  // from: rest pose to bone. to: bone to world. The result is beside the camera.
+  Bone joint(const Transform& to, const Transform& from) const {
+    Bone made;
+    for (int r=0; r<3; ++r) {
+      for (int c=0; c<3; ++c) {
+        float sum = 0;
+        for (int k=0; k<3; ++k) sum += to.rotate[3*r+k]*from.rotate[3*k+c];
+        made.row[4*r+c] = sum*to.scale*from.scale;
+      }
+      float move = to.move[r]-out.eye.origin[r];
+      for (int k=0; k<3; ++k) move += to.rotate[3*r+k]*to.scale*from.move[k];
+      made.row[4*r+3] = move;
+    }
+    return made;
+  }
+
+  // People and creatures come in partitions, each with its own few bones.
+  void body(void* object, void* data, void* skin) {
+    ++out.counts.skinned;
+    const auto* rest = at<byte*>(skin,0x08);
+    const auto* parts = at<byte*>(skin,0x0C);
+    auto** nodes = at<byte**>(skin,0x14);
+    if (!rest || !parts || !nodes) { ++out.counts.unready; return; }
+    const auto* bones = at<const byte*>(rest,0x40);
+    const auto total = at<uint32_t>(rest,0x44);
+    const auto count = at<uint32_t>(parts,0x08);
+    const auto* part = at<const byte*>(parts,0x0C);
+    if (!bones || !total || total > 512 || !count || count > 64 || !part) { ++out.counts.unready; return; }
+    for (uint32_t p=0; p<count; ++p, part += 0x2C) {
+      const auto* chosen = at<const uint16_t*>(part,0x04);
+      const auto used = at<uint16_t>(part,0x20);
+      if (!chosen || !used || used > 256 || out.items.size() == maxObjects || out.bones.size()+used > maxBones) {
+        ++out.counts.unready;
+        continue;
+      }
+      Item item{};
+      if (!describe(data,at<byte*>(part,0x28),item.mesh)) continue;
+      item.mesh.key = mix(item.mesh.key,reinterpret_cast<uintptr_t>(object));     // each person bends alone
+      item.flags = Lit;
+      item.firstBone = uint32_t(out.bones.size());
+      item.bones = used;
+      bool whole = true;
+      for (uint32_t b=0; b<used && whole; ++b) {
+        whole = chosen[b] < total && nodes[chosen[b]];
+        if (whole) out.bones.push_back(joint(at<Transform>(nodes[chosen[b]],0x68),at<Transform>(bones+0x4C*chosen[b],0)));
+      }
+      const auto& first = out.bones.size() > item.firstBone ? out.bones[item.firstBone] : Bone{};
+      const float away = first.row[3]*first.row[3]+first.row[7]*first.row[7]+first.row[11]*first.row[11];
+      if (!whole || away > 5000.f*5000.f) {
+        out.bones.resize(item.firstBone);
+        ++(whole ? out.counts.distant : out.counts.unready);
+        continue;
+      }
+      out.items.push_back(item);
+    }
+  }
+
+  void walk(void* object, int depth) {
+    if (!object || depth > 64) return;
+    if (at<uint32_t>(object,0x30) & Hidden) { ++out.counts.hidden; return; }
+    if (ask(object,0x0C)) {
+      ++out.counts.nodes;
+      auto** children = at<void**>(object,0xA0);
+      const auto count = at<uint16_t>(object,0xA6);
+      if (children) for (uint32_t i=0; i<count; ++i) walk(children[i],depth+1);
+    } else if (ask(object,0x1C) && !ask(object,0x30)) shape(object);
+  }
+
+  static void colour(float (&target)[3], const void* light, size_t offset, float scale) {
+    for (int i=0; i<3; ++i) target[i] = std::max(0.f,at<float>(light,offset+4*i))*scale;
+  }
+
+  void light(void* scene, void* tes) {
+    auto& eye = out.eye;
+    if (void* sun = at<void*>(tes,0x1C)) {
+      const float level = at<float>(sun,0xC4);
+      colour(eye.ambient,sun,0xC8,level);
+      colour(eye.sunColour,sun,0xD4,level);
+      for (int i=0; i<3; ++i) eye.sun[i] = -at<float>(sun,0xF0+4*i);
+    }
+    struct Node { Node* next; Node* prev; byte* data; };
+    for (auto* n = at<Node*>(scene,0xB4); n && out.lamps.size() < maxLamps; n = n->next) {
+      if (!n->data || !at<bool>(n->data,0xF4)) continue;
+      auto* source = at<void*>(n->data,0xF8);
+      if (!source || (at<uint32_t>(source,0x30) & Hidden)) continue;
+      Lamp lamp{};
+      const auto place = at<Transform>(source,0x68);
+      for (int i=0; i<3; ++i) lamp.place[i] = place.move[i]-eye.origin[i];
+      lamp.radius = at<float>(source,0xE0);
+      colour(lamp.colour,source,0xD4,at<float>(source,0xC4));
+      const float away = std::sqrt(lamp.place[0]*lamp.place[0]+lamp.place[1]*lamp.place[1]+lamp.place[2]*lamp.place[2]);
+      if (lamp.radius < 8 || lamp.radius > 8192 || away > lamp.radius+6000
+          || lamp.colour[0]+lamp.colour[1]+lamp.colour[2] < .02f) continue;
+      out.lamps.push_back(lamp);
+    }
+  }
+
+  bool camera(void* world) {
+    void* view = at<void*>(world,0xAC);
+    if (!view) return false;
+    const auto place = at<Transform>(view,0x68);
+    struct Frustum { float l,r,t,b,n,f; bool flat; } lens = at<Frustum>(view,0xDC);
+    if (lens.flat || !(lens.n > 0) || !(lens.f > lens.n*2) || !(lens.r > lens.l) || !(lens.t > lens.b)) return false;
+    auto& eye = out.eye;
+    for (int i=0; i<3; ++i) {
+      eye.origin[i] = place.move[i];
+      eye.forward[i] = place.rotate[3*i];
+      eye.up[i] = place.rotate[3*i+1];
+      eye.right[i] = place.rotate[3*i+2];
+    }
+    eye.left = lens.l; eye.width = lens.r-lens.l;
+    eye.top = lens.t; eye.height = lens.t-lens.b;
+    eye.nearest = lens.n; eye.farthest = lens.f;
+    return true;
+  }
+
+  bool glimpse() {
+    void* world = *reinterpret_cast<void**>(WorldScene);
+    return world && camera(world);
+  }
+
+  // The camera must have been noted already, in out.eye.
+  bool run() {
+    void* tes = *reinterpret_cast<void**>(Tes);
+    void* scene = *reinterpret_cast<void**>(ShadowScene);
+    if (!tes || !scene || !vertexClass || !indexClass) return false;
+    out.indoors = at<void*>(tes,0x34) != nullptr;
+    out.eye.indoors = out.indoors;
+    light(scene,tes);
+    walk(at<void*>(tes,0x0C),0);
+    out.eye.lamps = uint32_t(out.lamps.size());
+    return true;
+  }
+};
+
+// Anything unexpected in the game's memory ends here, not in a crash.
+inline int guarded(Reader* reader, bool (Reader::*work)()) {
+  __try { return (reader->*work)() ? 1 : 0; }
+  __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+}
+} // namespace dxvk::flat_light::game

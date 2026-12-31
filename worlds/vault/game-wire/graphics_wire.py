@@ -354,7 +354,7 @@ def report_worker(root):
         lines = log.read_text(errors='replace').splitlines()
         for line in lines:
             if any(word in line for word in ('DXVK:', 'Build:', 'Driver', 'NVIDIA', 'err:', 'warn:', 'd3d9.', 'dxvk.', 'Buffer size', 'OpenNV')):
-                say('dxvk', line[:160])
+                say('dxvk', line[:420] if 'd3d9.rays' in line else line[:160])
 
 
 def check_lighting():
@@ -656,6 +656,10 @@ def run(profile):
         switch_save.run(profile, pid, JUMP)
         check_shared(traversal=False)
         say('complete')
+        return
+    if os.environ.get('FC_LIGHT_VIEWS'):
+        import light_views
+        light_views.run(pid, sys.modules[__name__])
         return
     if TURNS:
         if DOORS:

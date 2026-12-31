@@ -8,7 +8,8 @@ import tempfile
 HERE = Path(__file__).resolve().parent / 'rays'
 EXTRA = ('src/dxvk/dxvk_cmdlist.h', 'src/dxvk/dxvk_fence.h', 'src/dxvk/dxvk_fence.cpp')
 SHADERS = (('mesh.comp', 'Mesh'), ('occlusion.comp', 'Query'),
-           ('compose.vert', 'Triangle'), ('compose.frag', 'Compose'))
+           ('compose.vert', 'Triangle'), ('compose.frag', 'Compose'),
+           ('shadow.comp', 'Shadow'), ('strips.comp', 'Strips'), ('skin.comp', 'Skin'), ('shade.frag', 'Shade'))
 
 
 def headers():
@@ -23,8 +24,8 @@ def headers():
             subprocess.run([glslang, '--target-env', 'vulkan1.2', '-V', '--vn', 'openNv' + name,
                             file, '-o', target], cwd=HERE, check=True)
             output['src/d3d9/' + dest] = target.read_text(encoding='utf-8')
-    for key, file in (('d3d9', 'scene.hpp'), ('d3d9', 'request.hpp'), ('d3d9', 'exchange.hpp')):
-        output['src/' + key + '/opennv_' + file] = (HERE / file).read_text(encoding='utf-8')
+    for file in ('scene.hpp', 'request.hpp', 'exchange.hpp', 'mirror.hpp', 'game.hpp'):
+        output['src/d3d9/opennv_' + file] = (HERE / file).read_text(encoding='utf-8')
     return output
 
 
@@ -72,7 +73,7 @@ def patch(output, replace):
 ''')
     before(device, '    // Need to update texture masks', '''
     if (m_openNvLight && m_state.renderStates[D3DRS_ZENABLE] && m_state.renderStates[D3DRS_ZWRITEENABLE])
-      ++m_openNvLight->draws;
+      m_openNvLight->drew();
 ''')
     before(device, '    if (m_state.depthStencil == ds)', '''
     if (m_openNvLight && m_state.depthStencil != ds) m_openNvLight->draws = 0;''')
@@ -86,7 +87,7 @@ def patch(output, replace):
     if (m_openNvLight && (Flags & D3DCLEAR_ZBUFFER)) {
       const auto draws = std::exchange(m_openNvLight->draws,0u);
       if (!m_openNvLight->shaded && !Count && !offset.x && !offset.y &&
-          draws >= 24 && Flags == D3DCLEAR_ZBUFFER && Z == 1.0f &&
+          draws >= flat_light::Controller::WorldDraws && Flags == D3DCLEAR_ZBUFFER && Z == 1.0f &&
           m_state.renderTargets[0] != nullptr && m_state.depthStencil != nullptr) {
         auto rt = m_state.renderTargets[0].ptr();
         auto desc = rt->GetCommonTexture()->Desc();
@@ -96,8 +97,10 @@ def patch(output, replace):
           auto depth = m_state.depthStencil->GetCommonTexture()->GetImage();
           if (target != nullptr && depth != nullptr) {
             m_openNvLight->shaded = true;
-            EmitCs([light=m_openNvLight, device=m_dxvkDevice, target, depth] (DxvkContext* ctx) {
-              light->run(ctx,device,target,depth);
+            const auto kind = m_openNvLight->choose();
+            auto world = m_openNvLight->look(m_state.vertexBuffers[0].vertexBuffer.ptr(),m_state.indices.ptr());
+            EmitCs([light=m_openNvLight, device=m_dxvkDevice, target, depth, kind, world] (DxvkContext* ctx) {
+              light->run(ctx,device,target,depth,kind,world);
             });
           }
         }

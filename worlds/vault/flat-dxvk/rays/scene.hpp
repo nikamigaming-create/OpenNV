@@ -1,8 +1,12 @@
 #pragma once
 
+#include <atomic>
 #include <cmath>
+#include <optional>
 #include "opennv_request.hpp"
 #include "opennv_compose_spv.hpp"
+#include "opennv_shade_spv.hpp"
+#include "opennv_mirror.hpp"
 #include "opennv_triangle_spv.hpp"
 
 namespace dxvk::flat_light {
@@ -23,8 +27,8 @@ struct Stamp : RcObject {
   VkQueryPool pool = VK_NULL_HANDLE;
   float period;
   uint32_t index;
-  float meshMs = -1, queryMs = -1;
-  Stamp(const Api& vk, uint32_t i) : fn(vk.fn), period(vk.timestamp), index(i) {
+  std::string notes;
+  Stamp(const Api& vk, uint32_t i, std::string text) : fn(vk.fn), period(vk.timestamp), index(i), notes(std::move(text)) {
     VkQueryPoolCreateInfo ci = { VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
     ci.queryType = VK_QUERY_TYPE_TIMESTAMP;
     ci.queryCount = 4;
@@ -38,7 +42,7 @@ struct Stamp : RcObject {
         && t[0] <= t[1] && t[1] <= t[2] && t[2] <= t[3]) {
       auto delta = [&](int a, int b) { return (t[b]-t[a])*double(period)*1.e-6; };
       Logger::info(str::format("d3d9.rays gpu_ms ", index, " ", delta(0,1), " ", delta(1,2),
-                               " ", delta(2,3), " ", delta(0,3), " mesh ", meshMs, " queries ", queryMs));
+                               " ", delta(2,3), " ", delta(0,3), notes));
     } else Logger::warn("d3d9.rays GPU timestamp missing");
     fn->vkDestroyQueryPool(fn->device(), pool, nullptr);
   }
@@ -52,8 +56,8 @@ struct Scene : RcObject {
   uint64_t turn = 0;
   Peer peer;
   Rc<DxvkFence> sync;
-  VkBuffer shared = VK_NULL_HANDLE;
-  VkDeviceMemory allocation = VK_NULL_HANDLE;
+  VkBuffer shared = VK_NULL_HANDLE, mail = VK_NULL_HANDLE;
+  VkDeviceMemory allocation = VK_NULL_HANDLE, mailbox = VK_NULL_HANDLE;
   VkDescriptorSetLayout bindings = VK_NULL_HANDLE;
   VkPipelineLayout layout = VK_NULL_HANDLE;
   VkDescriptorPool pool = VK_NULL_HANDLE;
@@ -83,36 +87,9 @@ struct Scene : RcObject {
             data.bytes() <= properties.properties.limits.maxStorageBufferRange, "unsupported buffer layout");
     VkExternalMemoryBufferCreateInfo external = {VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO};
     external.handleTypes = gpuHandle;
-    auto desc = sharedBuffer(data,external);
-    require(vk.fn->vkCreateBuffer(vk.dev,&desc,nullptr,&shared) == VK_SUCCESS,"create shared depth and AO");
-    VkMemoryRequirements req;
-    vk.fn->vkGetBufferMemoryRequirements(vk.dev,shared,&req);
-    const auto& memory = adapter->memoryProperties();
-    uint32_t type = 0;
-    for (; type < memory.memoryTypeCount; ++type)
-      if ((req.memoryTypeBits & (1u<<type)) &&
-          (memory.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) break;
-    require(type < memory.memoryTypeCount && req.size <= (128ull<<20), "no exportable device-local memory");
-    packet.type = type;
-    packet.allocation = req.size;
-    VkMemoryDedicatedAllocateInfo dedicated = {VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
-    dedicated.buffer = shared;
-    VkExportMemoryAllocateInfo share = {VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO};
-    share.pNext = &dedicated;
-    share.handleTypes = gpuHandle;
-    VkMemoryAllocateInfo alloc = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-    alloc.pNext = &share;
-    alloc.allocationSize = req.size;
-    alloc.memoryTypeIndex = type;
-    require(vk.fn->vkAllocateMemory(vk.dev,&alloc,nullptr,&allocation) == VK_SUCCESS,"external GPU allocation");
-    require(vk.fn->vkBindBufferMemory(vk.dev,shared,allocation,0) == VK_SUCCESS,"external GPU memory binding");
-    VkMemoryGetWin32HandleInfoKHR exportInfo = {VK_STRUCTURE_TYPE_MEMORY_GET_WIN32_HANDLE_INFO_KHR};
-    exportInfo.handleType = gpuHandle;
-    exportInfo.memory = allocation;
-    opennv_light::Handle gpu;
-    require(vk.fn->vkGetMemoryWin32HandleKHR &&
-            vk.fn->vkGetMemoryWin32HandleKHR(vk.dev,&exportInfo,&gpu.value) == VK_SUCCESS &&
-            gpu.valid(), "GPU allocation export");
+    opennv_light::Handle gpu, post;
+    share(adapter,sharedBuffer(data,external),shared,allocation,packet.type,packet.allocation,gpu);
+    share(adapter,mailBuffer(external),mail,mailbox,packet.mailType,packet.mailAllocation,post);
     DxvkFenceCreateInfo semaphore{};
     semaphore.openNvPeer = true;
     semaphore.sharedType = fenceHandle;
@@ -121,7 +98,41 @@ struct Scene : RcObject {
     require(timeline.valid(),"shared timeline export");
     prepareDescriptors();
     preparePipelines();
-    peer.launch(gpu.value,timeline.value);
+    peer.launch(gpu.value,post.value,timeline.value);
+  }
+
+  // Memory on the card that the 64-bit worker can open as well.
+  template<typename Adapter>
+  void share(const Adapter& adapter, const VkBufferCreateInfo& desc, VkBuffer& buffer, VkDeviceMemory& store,
+             uint32_t& kind, uint64_t& bytes, opennv_light::Handle& handle) {
+    require(vk.fn->vkCreateBuffer(vk.dev,&desc,nullptr,&buffer) == VK_SUCCESS,"create shared buffer");
+    VkMemoryRequirements req;
+    vk.fn->vkGetBufferMemoryRequirements(vk.dev,buffer,&req);
+    const auto& memory = adapter->memoryProperties();
+    uint32_t type = 0;
+    for (; type < memory.memoryTypeCount; ++type)
+      if ((req.memoryTypeBits & (1u<<type)) &&
+          (memory.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) break;
+    require(type < memory.memoryTypeCount && req.size <= (128ull<<20), "no exportable device-local memory");
+    kind = type;
+    bytes = req.size;
+    VkMemoryDedicatedAllocateInfo dedicated = {VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
+    dedicated.buffer = buffer;
+    VkExportMemoryAllocateInfo exported = {VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO};
+    exported.pNext = &dedicated;
+    exported.handleTypes = gpuHandle;
+    VkMemoryAllocateInfo alloc = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    alloc.pNext = &exported;
+    alloc.allocationSize = req.size;
+    alloc.memoryTypeIndex = type;
+    require(vk.fn->vkAllocateMemory(vk.dev,&alloc,nullptr,&store) == VK_SUCCESS,"external GPU allocation");
+    require(vk.fn->vkBindBufferMemory(vk.dev,buffer,store,0) == VK_SUCCESS,"external GPU memory binding");
+    VkMemoryGetWin32HandleInfoKHR exportInfo = {VK_STRUCTURE_TYPE_MEMORY_GET_WIN32_HANDLE_INFO_KHR};
+    exportInfo.handleType = gpuHandle;
+    exportInfo.memory = store;
+    require(vk.fn->vkGetMemoryWin32HandleKHR &&
+            vk.fn->vkGetMemoryWin32HandleKHR(vk.dev,&exportInfo,&handle.value) == VK_SUCCESS &&
+            handle.valid(), "GPU allocation export");
   }
 
   void prepareDescriptors() {
@@ -133,7 +144,7 @@ struct Scene : RcObject {
     desc.bindingCount = 2;
     desc.pBindings = entries;
     require(vk.fn->vkCreateDescriptorSetLayout(vk.dev,&desc,nullptr,&bindings) == VK_SUCCESS, "descriptor layout");
-    VkPushConstantRange range = { stages,0,sizeof(View) };
+    VkPushConstantRange range = { stages,0,sizeof(Lens) };
     VkPipelineLayoutCreateInfo pipeline = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
     pipeline.setLayoutCount = 1;
     pipeline.pSetLayouts = &bindings;
@@ -166,6 +177,8 @@ struct Scene : RcObject {
     vk.fn->vkUpdateDescriptorSets(vk.dev,2,writes,0,nullptr);
   }
 
+  struct Lens { View view; float nearest, farthest; };
+
   struct Shader {
     const Api& vk;
     VkPipelineShaderStageCreateInfo stage = { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO };
@@ -183,8 +196,10 @@ struct Scene : RcObject {
 
   void preparePipelines() {
     Shader vs(vk,VK_SHADER_STAGE_VERTEX_BIT,openNvTriangle);
-    Shader fs(vk,VK_SHADER_STAGE_FRAGMENT_BIT,openNvCompose);
-    VkPipelineShaderStageCreateInfo shaders[] = {vs.stage,fs.stage};
+    std::optional<Shader> paint;
+    if (data.world()) paint.emplace(vk,VK_SHADER_STAGE_FRAGMENT_BIT,openNvShade);
+    else paint.emplace(vk,VK_SHADER_STAGE_FRAGMENT_BIT,openNvCompose);
+    VkPipelineShaderStageCreateInfo shaders[] = {vs.stage,paint->stage};
     VkPipelineRenderingCreateInfo formats = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
     formats.colorAttachmentCount = 1;
     formats.pColorAttachmentFormats = &format;
@@ -207,6 +222,10 @@ struct Scene : RcObject {
     blend.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT;
     blend.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
     blend.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    if (data.world() && data.mode == Shadows) {
+      blend.srcColorBlendFactor = VK_BLEND_FACTOR_ZERO;
+      blend.dstColorBlendFactor = VK_BLEND_FACTOR_SRC_COLOR;
+    } else if (data.world()) blend.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO;
     blend.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
     VkPipelineColorBlendStateCreateInfo colour = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
     colour.attachmentCount = 1;
@@ -231,25 +250,62 @@ struct Scene : RcObject {
     if (pool) vk.fn->vkDestroyDescriptorPool(vk.dev, pool, nullptr);
     if (layout) vk.fn->vkDestroyPipelineLayout(vk.dev, layout, nullptr);
     if (bindings) vk.fn->vkDestroyDescriptorSetLayout(vk.dev, bindings, nullptr);
-    if (shared) vk.fn->vkDestroyBuffer(vk.dev,shared,nullptr);
-    if (allocation) vk.fn->vkFreeMemory(vk.dev,allocation,nullptr);
+    for (auto buffer : {shared,mail}) if (buffer) vk.fn->vkDestroyBuffer(vk.dev,buffer,nullptr);
+    for (auto memory : {allocation,mailbox}) if (memory) vk.fn->vkFreeMemory(vk.dev,memory,nullptr);
   }
 
-  void waitResult() {
-    uint64_t value = 2 * turn;
-    VkSemaphore semaphore = sync->handle();
-    VkSemaphoreWaitInfo wait = {VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
-    wait.semaphoreCount = 1;
-    wait.pSemaphores = &semaphore;
-    wait.pValues = &value;
-    // Never put a wait for an unresponsive process on the game's GPU queue.
-    const auto result = vk.fn->vkWaitSemaphores(vk.dev,&wait,turn==1 ? 2000000000ull : 500000000ull);
-    peer.check();
-    require(result == VK_SUCCESS,"64-bit ray query timed out");
+  // Put the new meshes in this frame's mail and describe the scene. The largest
+  // index is checked first: the worker must never read past a mesh.
+  void deliver(VkCommandBuffer cmd, const Rc<DxvkCommandList>& list, const WorldFrame& frame) {
+    auto& world = peer.packet->world;
+    frame.write(world);
+    for (size_t i=0; i<frame.uploads.size(); ++i) {
+      const auto& order = frame.indices[i].source;
+      const auto* corner = static_cast<const uint16_t*>(order.mapPtr(0));
+      const size_t count = size_t(order.length()/2);
+      uint16_t most = 0;
+      require(corner != nullptr,"unreadable mesh indices");
+      for (size_t k=0; k<count; ++k) most = std::max(most,corner[k]);
+      if (most >= frame.uploads[i].vertices) {
+        // Keep the slot but give it nothing to hit.
+        ++crooked;
+        world.upload[i].vertices = 0;
+      }
+      inspect(frame,i,most);
+      for (const auto* copy : {&frame.vertices[i],&frame.indices[i]}) {
+        const auto source = copy->source.getSliceInfo();
+        const VkBufferCopy region = {source.offset,copy->target,source.size};
+        vk.fn->vkCmdCopyBuffer(cmd,source.buffer,mail,1,&region);
+        list->track(copy->source.buffer(),DxvkAccess::Read);
+      }
+    }
+  }
+  uint32_t crooked = 0, strays = 0;
+
+  // A few points of each mesh have to lie inside the ball that the game keeps
+  // for it. If they do not, it was read from the wrong place.
+  void inspect(const WorldFrame& frame, size_t i, uint16_t most) {
+    const auto& item = frame.uploads[i];
+    const auto& claim = frame.claims[i];
+    const auto* from = static_cast<const uint8_t*>(frame.vertices[i].source.mapPtr(0));
+    float far2 = 0;
+    for (uint32_t k=0; k<16; ++k) {
+      float p[3];
+      memcpy(p,from+size_t(uint64_t(item.vertices-1)*k/15)*item.stride+claim.start,sizeof(p));
+      float d = 0;
+      for (int a=0; a<3; ++a) d += (p[a]-claim.bound[a])*(p[a]-claim.bound[a]);
+      far2 = std::max(far2,d);
+    }
+    const bool lost = !(std::sqrt(far2) <= claim.bound[3]*1.05f+2.f);
+    if (lost) ++strays;
+    if ((lost && strays <= 40) || i%97 == 5) Logger::info(str::format("d3d9.rays mesh ",lost ? "stray" : "fits",
+      " vertices ",item.vertices," triangles ",item.triangles," stride ",item.stride," base ",claim.base," strips ",claim.strips,
+      " fields ",claim.layout," at ",claim.start," most ",most," reach ",claim.bound[3]," found ",std::sqrt(far2),
+      " bones ",item.weights != Rigid));
   }
 
   void record(DxvkContext* ctx, const Rc<DxvkDevice>& device, const Rc<DxvkImageView>& target,
-              const Rc<DxvkImage>& surface, const Rc<Stamp>& timing) {
+              const Rc<DxvkImage>& surface, const Rc<Stamp>& timing, const WorldFrame* world) {
     peer.check();
     VkQueryPool timer = timing ? timing->pool : VK_NULL_HANDLE;
     auto list = ctx->beginExternalRendering();
@@ -288,10 +344,11 @@ struct Scene : RcObject {
       VkDependencyInfo dep = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
       dep.imageMemoryBarrierCount = 1;
       dep.pImageMemoryBarriers = &b;
-      auto edge = transfer(shared,vk.family,back);
+      VkBufferMemoryBarrier2 edges[] = {transfer(shared,vk.family,back),transfer(mail,vk.family,back)};
+      auto& edge = edges[0];
       if (share) {
-        dep.bufferMemoryBarrierCount = 1;
-        dep.pBufferMemoryBarriers = &edge;
+        dep.bufferMemoryBarrierCount = 2;
+        dep.pBufferMemoryBarriers = edges;
       } else if (!back && turn != 0) {
         // The prior composition sampled this buffer on this queue. Finish
         // those reads before the next transfer overwrites the depth.
@@ -322,21 +379,12 @@ struct Scene : RcObject {
     region.imageSubresource = { VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1 };
     region.imageExtent = {width,height,1};
     f->vkCmdCopyImageToBuffer(cmd, surface->handle(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, shared, 1, &region);
+    if (world) deliver(cmd,list,*world);
     handoff(read,true,true);
     stamp(1);
     list->signalFence(sync,++turn*2-1);
     ctx->flushCommandList(nullptr,0);
-    waitResult();
-    if (timer) {
-      auto packet = peer.packet;
-      auto now = GetTickCount64();
-      while (InterlockedCompareExchange(&packet->sample,0,0) != LONG(turn) && GetTickCount64()-now < 10)
-        SwitchToThread();
-      if (packet->sample == LONG(turn)) {
-        timing->meshMs = packet->meshMs;
-        timing->queryMs = packet->queryMs;
-      } else Logger::warn("d3d9.rays GPU timestamp missing");
-    }
+    peer.post(LONG(turn));
     list = ctx->beginExternalRendering();
     list->openNvWait(sync,turn*2);
     list->track(Rc<Scene>(this));
@@ -345,7 +393,8 @@ struct Scene : RcObject {
     cmd = list->openNvGraphicsCommands();
     stamp(2);
     handoff(write,false,true);
-    f->vkCmdPushConstants(cmd,layout,stages,0,sizeof(data),&data);
+    const Lens lens{data,world ? world->eye.nearest : 1.f,world ? world->eye.farthest : 1.f};
+    f->vkCmdPushConstants(cmd,layout,stages,0,sizeof(lens),&lens);
     VkRenderingAttachmentInfo output = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     output.imageView = attachment;
     output.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -374,21 +423,101 @@ struct Controller {
   bool shaded = false;
   Rc<Scene> scene;
   uint32_t frames = 0;
-  bool disabled = false;
+  std::atomic<bool> disabled = false;
   bool timers = false;
   float strength = 0.75f;
-  int32_t mode = 0;
+  int32_t mode = Contact;
+  std::string control;   // beside a timed private game only
+  // The game's side of the world pass. Every new worker starts empty, so its
+  // number tells the game's side to send everything again.
+  std::atomic<uint32_t> epoch = 1;
+  Mirror mirror;
+  void* vertexClass = nullptr;
+  void* indexClass = nullptr;
+  uint32_t looks = 0;
+  float lookMs = 0, worstLook = 0;
 
   explicit Controller(const Config& config) {
     timers = config.getOption<bool>("d3d9.openNvRayTiming", false);
     strength = .01f * float(std::clamp(config.getOption<int32_t>("d3d9.openNvRayStrength", 75), 0, 150));
-    mode = std::clamp(config.getOption<int32_t>("d3d9.openNvRayView", 0), 0, 1);
-    Logger::info(str::format("d3d9.rays requested, strength ", strength, " debug ", mode));
+    mode = std::clamp(config.getOption<int32_t>("d3d9.openNvRayView", 0), int32_t(Contact), int32_t(Agreement));
+    Logger::info(str::format("d3d9.rays requested, strength ", strength, " mode ", mode));
+    if (timers) {
+      char path[MAX_PATH*4];
+      const DWORD n = GetModuleFileNameA(nullptr,path,DWORD(std::size(path)));
+      if (n && n < std::size(path)) control = std::string(path,n).substr(0,std::string(path,n).find_last_of('\\')+1)+"rays.txt";
+    }
+    if (mode >= Shadows && !game::supported()) {
+      Logger::warn("d3d9.rays disabled: the world pass knows only Fallout New Vegas 1.4.0.525");
+      disabled = true;
+    }
+  }
+
+  // A test compares the same view with and without rays in one session.
+  int32_t choose() {
+    if (control.empty() || (asked++)%16) return mode;
+    if (FILE* file = std::fopen(control.c_str(),"r")) {
+      int wanted = mode;
+      if (std::fscanf(file,"%d",&wanted) == 1 && wanted >= Off && wanted <= Agreement
+          && (wanted < Shadows || game::supported())) mode = wanted;
+      std::fclose(file);
+    }
+    return mode;
+  }
+  uint32_t asked = 0;
+
+  // The game narrows the lens of this same camera for the hands before it
+  // clears the depth, so the camera is noted while the world is being drawn.
+  static constexpr uint32_t WorldDraws = 24;
+  std::optional<Eye> camera;
+  void drew() {
+    if (++draws != WorldDraws || mode < Shadows || disabled) return;
+    game::Snapshot glance;
+    game::Reader reader{vertexClass,indexClass,glance};
+    camera.reset();
+    if (game::guarded(&reader,&game::Reader::glimpse) > 0) camera = glance.eye;
+  }
+
+  // Look at the game's scene on the thread that is drawing it.
+  std::shared_ptr<WorldFrame> look(IDirect3DVertexBuffer9* vertices, IDirect3DIndexBuffer9* indices) {
+    if (mode < Shadows || disabled || !camera) return nullptr;
+    if (vertices) vertexClass = game::at<void*>(vertices,0);
+    if (indices) indexClass = game::at<void*>(indices,0);
+    const auto began = high_resolution_clock::now();
+    game::Snapshot snapshot;
+    snapshot.items.reserve(8192);
+    snapshot.eye = *std::exchange(camera,std::nullopt);
+    game::Reader reader{vertexClass,indexClass,snapshot};
+    const int found = game::guarded(&reader,&game::Reader::run);
+    if (found < 0) {
+      Logger::warn("d3d9.rays disabled: the game's scene could not be read");
+      disabled = true;
+    }
+    if (found <= 0) return nullptr;
+    auto frame = std::make_shared<WorldFrame>();
+    mirror.update(snapshot,epoch,*frame);
+    frame->eye.reach = 20000.f;
+    lookMs = std::chrono::duration<float,std::milli>(high_resolution_clock::now()-began).count();
+    worstLook = std::max(worstLook,lookMs);
+    if (timers && !(looks++%300)) {
+      const auto& c = snapshot.counts;
+      const auto& e = frame->eye;
+      Logger::info(str::format("d3d9.rays scene nodes ", c.nodes, " shapes ", c.shapes, " placed ", frame->objects.size(),
+        " skinned ", c.skinned, " distant ", c.distant, " blended ", c.blended, " tested ", c.tested, " effects ", c.effects,
+        " unready ", c.unready, " foreign ", c.foreign, " hidden ", c.hidden, " refused ", mirror.refused,
+        " waiting ", mirror.waiting, " meshes ", mirror.size(), " lamps ", e.lamps, " look_ms ", lookMs, " worst ", worstLook));
+      Logger::info(str::format("d3d9.rays light indoors ", e.indoors, " sun ", e.sun[0], " ", e.sun[1], " ", e.sun[2],
+        " colour ", e.sunColour[0], " ", e.sunColour[1], " ", e.sunColour[2],
+        " ambient ", e.ambient[0], " ", e.ambient[1], " ", e.ambient[2],
+        " lens ", e.left, " ", e.width, " ", e.top, " ", e.height, " ", e.nearest, " ", e.farthest));
+      worstLook = 0;
+    }
+    return frame;
   }
 
   void run(DxvkContext* ctx, const Rc<DxvkDevice>& device, const Rc<DxvkImageView>& target,
-           const Rc<DxvkImage>& depth) {
-    if (disabled) return;
+           const Rc<DxvkImage>& depth, int32_t kind, const std::shared_ptr<WorldFrame>& world) {
+    if (disabled || kind == Off || (kind >= Shadows && !world)) return;
     try {
       const auto& z = depth->info();
       const auto& rt = target->image()->info();
@@ -407,20 +536,28 @@ struct Controller {
         "unsupported lighting attachments");
       const auto format = target->info().format;
       require(format == VK_FORMAT_R16G16B16A16_SFLOAT,"expected Gamebryo HDR target");
-      View view{int32_t(w),int32_t(h),6,4,bits,.575f,strength,mode};
-      if (scene == nullptr || scene->width != w || scene->height != h || scene->format != format || scene->data.bits != bits) {
+      View view{int32_t(w),int32_t(h),6,kind >= Shadows ? 2 : 4,bits,.575f,strength,kind};
+      if (scene == nullptr || scene->width != w || scene->height != h || scene->format != format || scene->data.bits != bits
+          || scene->data.mode != kind) {
+        if (scene != nullptr) ++epoch;
         scene = nullptr;
         Rc<Scene> next = new Scene(device,view,format);
         next->init(device,timers);
         scene = std::move(next);
         Logger::info(str::format("d3d9.rays ready ", w, "x", h, " depth ", bits,
-          " primitives ", 2*divide(w-1,view.spacing)*divide(h-1,view.spacing),
           " probes ", divide(w,view.step)*divide(h,view.step)));
       }
+      // Meshes meant for the previous worker cannot be used by this one.
+      if (world && world->epoch != epoch) return;
       Rc<Stamp> stamp;
-      if (timers && scene->vk.timestamp > 0 && !(frames%30))
-        stamp = new Stamp(scene->vk,frames);
-      scene->record(ctx,device,target,depth,stamp);
+      if (timers && scene->vk.timestamp > 0 && !(frames%30)) {
+        const auto& p = *scene->peer.packet;
+        std::string notes = str::format(" mesh ", p.sample ? p.meshMs : -1.f, " queries ", p.sample ? p.queryMs : -1.f);
+        if (world) notes += str::format(" agreed ", p.agreed, "/", p.seen, " meshes ", p.meshes,
+                                        " triangles ", p.triangles, " crooked ", scene->crooked, " strays ", scene->strays);
+        stamp = new Stamp(scene->vk,frames,std::move(notes));
+      }
+      scene->record(ctx,device,target,depth,stamp,world.get());
       if (!frames++) Logger::info("d3d9.rays first hardware ray query pass recorded");
     } catch (const std::exception& e) {
       Logger::warn(str::format("d3d9.rays disabled: ",e.what()));

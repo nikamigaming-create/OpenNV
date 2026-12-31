@@ -39,6 +39,10 @@ def arguments(argv):
     parser.add_argument('--opening', action='store_true', help='check New and the first room in a disposable slot without the intro movie')
     parser.add_argument('--views', type=Path, help='inspect the two 4K views after a single round trip, in an empty private folder')
     parser.add_argument('--ray-queries', type=int, metavar='STRENGTH', help='measure experimental contact shading from 1 to 150 percent')
+    parser.add_argument('--light', type=Path, help='fixed views with the game\'s own meshes traced, off and on, in an empty private folder')
+    parser.add_argument('--light-plan', type=Path, help='which views, a JSON list. Default light_views.json')
+    parser.add_argument('--light-modes', type=int, nargs='+', choices=(-1, 0, 2, 3, 4), default=[-1, 2, 3, 4],
+                        help='off, contact shade, shadows, their share alone, and where rays and picture agree')
     parser.add_argument('--turns', action='store_true', help='one grounded flat course with the private mouse and movement bindings')
     parser.add_argument('--turn-cell', nargs=2, type=int, metavar=('X', 'Y'), help='start a turn test in this Mojave cell')
     parser.add_argument('--corner', nargs=6, type=int, action='append',
@@ -66,6 +70,11 @@ def arguments(argv):
             or args.system_pair or args.wrapped or args.record_to or args.stock_game or args.opening
             or not (args.trace or args.totals)):
         parser.error('Use a direct ray-query build with --totals or --trace, separate from the Windows comparison')
+    if args.light:
+        views = args.light.resolve(strict=True)
+        if (not args.ray_queries or not args.uhd or not args.totals or args.doors or args.turns or args.corner
+                or views.parent != LOCAL / 'dxvk' or not views.name.startswith('views-') or any(views.iterdir())):
+            parser.error('Use --light with --ray-queries, --uhd and --totals, and an empty local dxvk/views-* folder')
     if args.opening and (not args.look or args.turns or args.corner or args.ground or args.doors
                          or args.mode not in ('windows', 'flat') or not args.totals or not args.headset_parts
                          or (args.mode == 'windows' and not args.system_pair)):
@@ -256,10 +265,16 @@ def trial(args):
         env['DXVK_CONFIG'] += '; d3d9.openNvWaitOutsideLock = True'
     if args.stock_chunks:
         env['DXVK_CONFIG'] += '; d3d9.openNvTexturePacking = False'
+    if args.light:
+        env['FC_LIGHT_VIEWS'] = str(args.light.resolve(strict=True))
+        env['FC_LIGHT_MODES'] = ' '.join(map(str, args.light_modes))
+        env['FC_LIGHT_PLAN'] = str((args.light_plan or HERE / 'light_views.json').resolve(strict=True))
     if args.ray_queries is not None:
         env['FC_RAY_CHECK'] = '1'
         env['DXVK_CONFIG'] += ('; d3d9.openNvRayQueries = True; d3d9.openNvRayTiming = True'
                               f'; d3d9.openNvRayStrength = {args.ray_queries}')
+    if args.light:
+        env['DXVK_CONFIG'] += '; d3d9.openNvRayView = 2'
     if args.mode == 'reference':
         # Upstream matches the retail installation path, absent in this slot.
         env['DXVK_CONFIG'] += '; d3d9.floatEmulation = Strict; d3d9.customVendorId = 1002'
@@ -270,6 +285,8 @@ def trial(args):
         minutes = 4 + len(args.corner) * (1 if args.scout else 2)
     if args.doors:
         minutes = min(18, 5 + ((args.door_range or (0, 32))[1] + 1)//2)
+    if args.light:
+        minutes = LONGEST
     if args.audit_cells:
         minutes += 2
     minutes = min(minutes, LONGEST)

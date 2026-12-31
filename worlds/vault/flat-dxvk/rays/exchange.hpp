@@ -2,8 +2,8 @@
 #include <cstdint>
 #include <stdexcept>
 
-// Only metadata goes through host memory. Depth and occlusion stay in a
-// dedicated GPU allocation shared by the same physical adapter on both sides.
+// Only descriptions go through host memory. Depth, shade and mesh data stay in
+// dedicated GPU allocations shared by the same physical adapter on both sides.
 namespace opennv_light {
 inline void require(bool ok, const char* text) {
   if (!ok) throw std::runtime_error(text);
@@ -11,23 +11,78 @@ inline void require(bool ok, const char* text) {
 
 constexpr auto gpuHandle = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT;
 constexpr auto fenceHandle = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_WIN32_BIT;
-constexpr uint32_t version = 1;
+constexpr uint32_t version = 2;
 constexpr uint32_t divide(uint32_t n, uint32_t d) { return (n+d-1)/d; }
+
+// The first two know only the depth picture. The others trace the game's own
+// meshes, and Agreement paints where those meshes and the picture differ.
+enum Mode : int32_t { Off = -1, Contact, ContactView, Shadows, ShadowView, Agreement };
 
 struct View {
   int32_t w, h, spacing, step, bits;
   float slope, strength;
-  int32_t mode;
+  int32_t mode;   // see Mode
   VkDeviceSize pixels() const { return uint64_t(w)*h*4; }
   VkDeviceSize probes() const { return uint64_t(divide(w,step))*divide(h,step)*8; }
   VkDeviceSize offset() const { return (pixels() + 4095) & ~4095ull; }
   VkDeviceSize bytes() const { return offset() + probes(); }
+  bool world() const { return mode >= Shadows; }
   bool valid() const {
     return w >= 320 && h >= 180 && w <= 4096 && h <= 4096 && int64_t(w)*h <= 4096*2304
         && (bits == 24 || bits == 32) && spacing >= 4 && spacing <= 16 && step >= 2 && step <= 16
-        && slope > 0 && slope < 4 && strength >= 0 && strength <= 1.5f && mode >= 0 && mode <= 1;
+        && slope > 0 && slope < 4 && strength >= 0 && strength <= 1.5f && mode >= Contact && mode <= Agreement;
   }
 };
+
+// The world the rays see. Places are relative to the camera, along the game's
+// own axes. Both processes and the shaders share these layouts.
+constexpr uint32_t maxObjects = 24576, maxUploads = 128, maxPieces = 4096, maxRetired = 1024, maxLamps = 64, maxBones = 8192, Rigid = UINT32_MAX;
+constexpr VkDeviceSize mailBytes = 16ull << 20;
+
+struct Eye {
+  float origin[3];     uint32_t indoors;
+  float forward[3];    float nearest;
+  float right[3];      float farthest;
+  float up[3];         float left;
+  float ambient[3];    float width;
+  float sunColour[3];  float top;
+  float sun[3];        float height;
+  uint32_t lamps, objects;
+  float reach, spare;
+};
+
+struct Lamp {
+  float place[3], radius;
+  float colour[3], spare;
+};
+
+// Offsets are bytes into this frame's mail. Without pieces the indices are a
+// triangle list. Each piece is one strip.
+struct Upload {
+  uint32_t slot, vertices, vertexOffset, stride;
+  uint32_t indexOffset, triangles, firstPiece, pieces;
+  // Only for bodies: where one vertex keeps its bone shares and bone numbers.
+  uint32_t weights = Rigid, shares = 0, palette = 0, spare = 0;
+};
+struct Piece { uint32_t first, count; };
+
+struct Object {
+  uint32_t slot, flags;
+  uint32_t firstBone, bones;   // a body stands where its bones do
+  float place[12];
+};
+
+struct World {
+  Eye eye;
+  Lamp lamp[maxLamps];
+  uint32_t uploads, pieces, retired, objects, mail, bones;
+  Upload upload[maxUploads];
+  Piece piece[maxPieces];
+  uint32_t retire[maxRetired];
+  Object object[maxObjects];
+  float bone[maxBones][12];
+};
+static_assert(sizeof(Eye) == 128 && sizeof(Lamp) == 32 && sizeof(Upload) == 48 && sizeof(Object) == 64);
 
 struct alignas(8) Packet {
   uint32_t revision;
@@ -38,11 +93,19 @@ struct alignas(8) Packet {
   uint32_t timing;
   volatile LONG ready;
   volatile LONG finished;
+  // The game posts a turn. The worker takes it once its work is queued behind
+  // the game's, so neither processor waits for the other's drawing.
+  volatile LONG posted, taken;
   volatile LONG sample;
   float meshMs, queryMs;
+  // How much of the picture the rays found again, from the last sample.
+  uint32_t seen, agreed, meshes, triangles;
+  uint32_t mailType;
+  uint64_t mailAllocation;
   char status[160];
+  World world;
 };
-static_assert(sizeof(View) == 32 && sizeof(Packet) == 264 && offsetof(Packet,view) == 48);
+static_assert(sizeof(View) == 32 && offsetof(Packet,view) == 48 && sizeof(Packet)%8 == 0);
 
 struct Handle {
   HANDLE value = nullptr;
@@ -53,6 +116,14 @@ struct Handle {
   ~Handle() { if (valid()) CloseHandle(value); }
   bool valid() const { return value && value != INVALID_HANDLE_VALUE; }
 };
+
+inline VkBufferCreateInfo mailBuffer(const VkExternalMemoryBufferCreateInfo& spec) {
+  VkBufferCreateInfo desc = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
+  desc.pNext = &spec;
+  desc.size = mailBytes;
+  desc.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+  return desc;
+}
 
 inline VkBufferCreateInfo sharedBuffer(const View& view, const VkExternalMemoryBufferCreateInfo& spec) {
   VkBufferCreateInfo desc = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };

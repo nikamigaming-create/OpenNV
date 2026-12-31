@@ -1,0 +1,12 @@
+[
+  {"name": "goodsprings-09", "go": "coc Goodsprings", "hour": 9, "yaw": 0},
+  {"name": "goodsprings-13", "go": "coc Goodsprings", "hour": 13, "yaw": 0},
+  {"name": "goodsprings-1830", "go": "coc Goodsprings", "hour": 18.5, "yaw": 0},
+  {"name": "goodsprings-23", "go": "coc Goodsprings", "hour": 23, "yaw": 0},
+  {"name": "house", "go": "coc GSDocMitchellHouse", "yaw": 180},
+  {"name": "shop", "go": "coc GSGeneralStore", "yaw": 0},
+  {"name": "casino", "go": "coc TOPSCasino", "yaw": 0},
+  {"name": "vault", "go": "coc Vault34", "yaw": 0},
+  {"name": "bunker", "go": "coc HiddenValleyBunker1", "yaw": 0},
+  {"name": "home", "go": "coc FCVault", "yaw": 0}
+]

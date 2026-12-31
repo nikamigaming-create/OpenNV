@@ -10,11 +10,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 #include "exchange.hpp"
 #include "opennv_mesh_spv.hpp"
 #include "opennv_query_spv.hpp"
+#include "opennv_shadow_spv.hpp"
+#include "opennv_strips_spv.hpp"
+#include "opennv_skin_spv.hpp"
 
 namespace opennv_light {
 static_assert(sizeof(void*) == 8);
@@ -39,6 +43,8 @@ struct Api {
   PFN_vkAllocateMemory vkAllocateMemory = nullptr;
   PFN_vkBeginCommandBuffer vkBeginCommandBuffer = nullptr;
   PFN_vkBindBufferMemory vkBindBufferMemory = nullptr;
+  PFN_vkMapMemory vkMapMemory = nullptr;
+  PFN_vkCmdCopyBuffer vkCmdCopyBuffer = nullptr;
   PFN_vkCmdBindDescriptorSets vkCmdBindDescriptorSets = nullptr;
   PFN_vkCmdBindPipeline vkCmdBindPipeline = nullptr;
   PFN_vkCmdDispatch vkCmdDispatch = nullptr;
@@ -184,6 +190,8 @@ struct Api {
     DEVICE(vkAllocateMemory, vkAllocateMemory);
     DEVICE(vkBeginCommandBuffer, vkBeginCommandBuffer);
     DEVICE(vkBindBufferMemory, vkBindBufferMemory);
+    DEVICE(vkMapMemory, vkMapMemory);
+    DEVICE(vkCmdCopyBuffer, vkCmdCopyBuffer);
     DEVICE(vkCmdBindDescriptorSets, vkCmdBindDescriptorSets);
     DEVICE(vkCmdBindPipeline, vkCmdBindPipeline);
     DEVICE(vkCmdDispatch, vkCmdDispatch);
@@ -239,148 +247,196 @@ struct Api {
 } // namespace opennv_light
 
 #include "compute.hpp"
+#include "world.hpp"
 
 namespace opennv_light {
 struct Worker {
+  static constexpr uint32_t Frames = Living::Frames;
   const Api& vk;
   VkDevice dev;
-  VkBuffer shared = VK_NULL_HANDLE;
-  VkDeviceMemory allocation = VK_NULL_HANDLE;
+  VkBuffer shared = VK_NULL_HANDLE, mail = VK_NULL_HANDLE;
+  VkDeviceMemory allocation = VK_NULL_HANDLE, mailbox = VK_NULL_HANDLE;
   VkSemaphore timeline = VK_NULL_HANDLE;
   VkCommandPool commands = VK_NULL_HANDLE;
-  VkCommandBuffer cmd = VK_NULL_HANDLE;
+  VkCommandBuffer cmd[Frames] = {};
   VkQueryPool timer = VK_NULL_HANDLE;
 
   explicit Worker(const Api& api) : vk(api), dev(api.dev) {}
-  void init(const Packet& data, HANDLE gpu, HANDLE fence) {
-    VkExternalMemoryBufferCreateInfo external = {VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO};
-    external.handleTypes = gpuHandle;
-    const auto desc = sharedBuffer(data.view,external);
-    require(vk.vkCreateBuffer(dev,&desc,nullptr,&shared) == VK_SUCCESS,"external lighting buffer");
+
+  void import(const VkBufferCreateInfo& desc, HANDLE handle, uint32_t type, uint64_t bytes,
+              VkBuffer& buffer, VkDeviceMemory& memory) {
+    require(vk.vkCreateBuffer(dev,&desc,nullptr,&buffer) == VK_SUCCESS,"external lighting buffer");
     VkMemoryRequirements req;
-    vk.vkGetBufferMemoryRequirements(dev,shared,&req);
-    require(req.size == data.allocation && data.type < vk.memory.memoryTypeCount &&
-            (req.memoryTypeBits & (1u<<data.type)), "incompatible shared allocation");
+    vk.vkGetBufferMemoryRequirements(dev,buffer,&req);
+    require(req.size == bytes && type < vk.memory.memoryTypeCount && (req.memoryTypeBits & (1u<<type)),
+            "incompatible shared allocation");
     VkMemoryDedicatedAllocateInfo dedicated = {VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
-    dedicated.buffer = shared;
+    dedicated.buffer = buffer;
     VkImportMemoryWin32HandleInfoKHR source = {VK_STRUCTURE_TYPE_IMPORT_MEMORY_WIN32_HANDLE_INFO_KHR};
     source.pNext = &dedicated;
     source.handleType = gpuHandle;
-    source.handle = gpu;
+    source.handle = handle;
     VkMemoryAllocateInfo alloc = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
     alloc.pNext = &source;
     alloc.allocationSize = req.size;
-    alloc.memoryTypeIndex = data.type;
-    require(vk.vkAllocateMemory(dev,&alloc,nullptr,&allocation) == VK_SUCCESS, "GPU allocation import");
-    require(vk.vkBindBufferMemory(dev,shared,allocation,0) == VK_SUCCESS, "GPU memory bind");
+    alloc.memoryTypeIndex = type;
+    require(vk.vkAllocateMemory(dev,&alloc,nullptr,&memory) == VK_SUCCESS,"GPU allocation import");
+    require(vk.vkBindBufferMemory(dev,buffer,memory,0) == VK_SUCCESS,"GPU memory bind");
+  }
+
+  void init(const Packet& data, HANDLE gpu, HANDLE post, HANDLE fence) {
+    VkExternalMemoryBufferCreateInfo external = {VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO};
+    external.handleTypes = gpuHandle;
+    import(sharedBuffer(data.view,external),gpu,data.type,data.allocation,shared,allocation);
+    import(mailBuffer(external),post,data.mailType,data.mailAllocation,mail,mailbox);
     VkSemaphoreTypeCreateInfo type = {VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO};
     type.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
     VkSemaphoreCreateInfo semaphore = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
     semaphore.pNext = &type;
-    require(vk.vkCreateSemaphore(dev,&semaphore,nullptr,&timeline) == VK_SUCCESS, "create timeline");
+    require(vk.vkCreateSemaphore(dev,&semaphore,nullptr,&timeline) == VK_SUCCESS,"create timeline");
     VkImportSemaphoreWin32HandleInfoKHR imported = {VK_STRUCTURE_TYPE_IMPORT_SEMAPHORE_WIN32_HANDLE_INFO_KHR};
     imported.semaphore = timeline;
     imported.handleType = fenceHandle;
     imported.handle = fence;
     require(vk.vkImportSemaphoreWin32HandleKHR(dev,&imported) == VK_SUCCESS,"timeline semaphore import");
     VkCommandPoolCreateInfo pool = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+    pool.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     pool.queueFamilyIndex = vk.family;
-    require(vk.vkCreateCommandPool(dev,&pool,nullptr,&commands) == VK_SUCCESS, "create commands");
+    require(vk.vkCreateCommandPool(dev,&pool,nullptr,&commands) == VK_SUCCESS,"create commands");
     VkCommandBufferAllocateInfo list = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
     list.commandPool = commands;
-    list.commandBufferCount = 1;
+    list.commandBufferCount = Frames;
     list.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    require(vk.vkAllocateCommandBuffers(dev,&list,&cmd) == VK_SUCCESS,"allocate commands");
+    require(vk.vkAllocateCommandBuffers(dev,&list,cmd) == VK_SUCCESS,"allocate commands");
     if (data.timing) {
       VkQueryPoolCreateInfo info = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
       info.queryType = VK_QUERY_TYPE_TIMESTAMP;
-      info.queryCount = 3;
+      info.queryCount = 3*Frames;
       require(vk.vkCreateQueryPool(dev,&info,nullptr,&timer) == VK_SUCCESS,"ray query timer");
     }
   }
 
-  void record(Scene& scene) {
+  template<typename Work> void record(VkCommandBuffer list, Work&& work) {
     VkCommandBufferBeginInfo begin = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
-    require(vk.vkBeginCommandBuffer(cmd,&begin) == VK_SUCCESS, "begin compute");
+    begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    require(vk.vkBeginCommandBuffer(list,&begin) == VK_SUCCESS,"begin compute");
     auto handoff = [&](bool release) {
-      const auto item = transfer(shared,vk.family,release);
+      const VkBufferMemoryBarrier2 items[] = {transfer(shared,vk.family,release),transfer(mail,vk.family,release)};
       VkDependencyInfo dep = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
-      dep.bufferMemoryBarrierCount = 1;
-      dep.pBufferMemoryBarriers = &item;
-      vk.vkCmdPipelineBarrier2(cmd,&dep);
+      dep.bufferMemoryBarrierCount = 2;
+      dep.pBufferMemoryBarriers = items;
+      vk.vkCmdPipelineBarrier2(list,&dep);
     };
     handoff(false);
-    scene.record(cmd,timer);
+    work(list);
     handoff(true);
-    require(vk.vkEndCommandBuffer(cmd) == VK_SUCCESS, "end compute");
+    require(vk.vkEndCommandBuffer(list) == VK_SUCCESS,"end compute");
   }
 
-  bool wait(uint64_t value) {
+  bool reached(uint64_t value, uint64_t patience) const {
     VkSemaphoreWaitInfo wait = {VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
     wait.semaphoreCount = 1;
     wait.pSemaphores = &timeline;
     wait.pValues = &value;
-    auto result = vk.vkWaitSemaphores(dev,&wait,100000000ull);
-    require(result == VK_SUCCESS || result == VK_TIMEOUT, "compute timeline unavailable");
+    const auto result = vk.vkWaitSemaphores(dev,&wait,patience);
+    require(result == VK_SUCCESS || result == VK_TIMEOUT,"compute timeline unavailable");
     return result == VK_SUCCESS;
   }
 
-  void run(Packet& data, HANDLE parent) {
-    Scene scene(vk,data.view,shared);
-    scene.init();
-    record(scene);
+  // Queue the rays behind the picture they need. The graphics card, not a
+  // processor, waits for that picture.
+  void submit(VkCommandBuffer list, uint64_t odd) const {
+    const uint64_t even = odd+1;
+    VkTimelineSemaphoreSubmitInfo counts = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO};
+    counts.waitSemaphoreValueCount = counts.signalSemaphoreValueCount = 1;
+    counts.pWaitSemaphoreValues = &odd;
+    counts.pSignalSemaphoreValues = &even;
+    VkPipelineStageFlags start = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+    VkSubmitInfo info = {VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    info.pNext = &counts;
+    info.waitSemaphoreCount = info.signalSemaphoreCount = 1;
+    info.pWaitSemaphores = info.pSignalSemaphores = &timeline;
+    info.pWaitDstStageMask = &start;
+    info.commandBufferCount = 1;
+    info.pCommandBuffers = &list;
+    require(vk.vkQueueSubmit(vk.queue,1,&info,VK_NULL_HANDLE) == VK_SUCCESS,"submit compute work");
+  }
+
+  void times(Packet& data, uint32_t which, LONG turn) const {
+    if (!timer) return;
+    uint64_t t[3]{};
+    require(vk.vkGetQueryPoolResults(dev,timer,3*which,3,sizeof(t),t,sizeof(t[0]),VK_QUERY_RESULT_64_BIT) == VK_SUCCESS &&
+            t[0] <= t[1] && t[1] <= t[2],"missing compute times");
+    data.meshMs = float((t[1]-t[0])*double(vk.timestamp)*1.e-6);
+    data.queryMs = float((t[2]-t[1])*double(vk.timestamp)*1.e-6);
+    InterlockedExchange(&data.sample,turn);
+  }
+
+  void run(Packet& data, HANDLE parent, HANDLE posted, HANDLE taken) {
+    std::unique_ptr<Scene> visible;
+    std::unique_ptr<Living> living;
+    if (data.view.world()) {
+      living = std::make_unique<Living>(vk,data.view,shared,mail);
+      living->init();
+    } else {
+      visible = std::make_unique<Scene>(vk,data.view,shared);
+      visible->init();
+    }
     InterlockedExchange(&data.ready,1);
-    for (uint64_t odd=1;;odd+=2) {
-      do {
-        if (data.finished || WaitForSingleObject(parent,0) != WAIT_TIMEOUT) return;
-      } while (!wait(odd));
-      uint64_t even = odd+1;
-      VkTimelineSemaphoreSubmitInfo counts = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO};
-      counts.waitSemaphoreValueCount = counts.signalSemaphoreValueCount = 1;
-      counts.pWaitSemaphoreValues = &odd;
-      counts.pSignalSemaphoreValues = &even;
-      VkPipelineStageFlags start = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
-      VkSubmitInfo submit = {VK_STRUCTURE_TYPE_SUBMIT_INFO};
-      submit.pNext = &counts;
-      submit.waitSemaphoreCount = submit.signalSemaphoreCount = 1;
-      submit.pWaitSemaphores = submit.pSignalSemaphores = &timeline;
-      submit.pWaitDstStageMask = &start;
-      submit.commandBufferCount = 1;
-      submit.pCommandBuffers = &cmd;
-      require(vk.vkQueueSubmit(vk.queue,1,&submit,VK_NULL_HANDLE) == VK_SUCCESS, "submit compute work");
-      // Reuse this command buffer only after this dispatch retires.
-      while (!wait(even)) {}
-      if (timer) {
-        uint64_t t[3]{};
-        require(vk.vkGetQueryPoolResults(dev,timer,0,3,sizeof(t),t,sizeof(t[0]),VK_QUERY_RESULT_64_BIT) == VK_SUCCESS &&
-                t[0] <= t[1] && t[1] <= t[2], "missing compute times");
-        data.meshMs = float((t[1]-t[0])*double(vk.timestamp)*1.e-6);
-        data.queryMs = float((t[2]-t[1])*double(vk.timestamp)*1.e-6);
-        InterlockedExchange(&data.sample,LONG(even/2));
+    const HANDLE events[] = {posted,parent};
+    // Every way out leaves the graphics card idle before anything is freed.
+    struct Finish {
+      const Worker& task;
+      uint64_t last = 0;
+      ~Finish() { if (last) try { task.reached(last,2000000000ull); } catch (const std::exception&) {} }
+    } finish{*this};
+    for (LONG turn=1;; ++turn) {
+      while (InterlockedCompareExchange(&data.posted,0,0) < turn) {
+        const DWORD woke = WaitForMultipleObjects(2,events,FALSE,1000);
+        if (data.finished || woke == WAIT_OBJECT_0+1 || woke == WAIT_FAILED) return;
       }
+      const uint32_t which = uint32_t(turn)%Frames;
+      if (turn > LONG(Frames)) {
+        const uint64_t before = 2ull*(turn-Frames);
+        while (!reached(before,100000000ull))
+          if (data.finished || WaitForSingleObject(parent,0) != WAIT_TIMEOUT) return;
+        times(data,which,turn-LONG(Frames));
+        if (living) living->collect(which,data);
+      }
+      record(cmd[which],[&](VkCommandBuffer list) {
+        if (living) living->record(list,timer,which,data.world);
+        else visible->record(list,timer,which);
+      });
+      submit(cmd[which],2ull*turn-1);
+      finish.last = 2ull*turn;
+      InterlockedExchange(&data.taken,turn);
+      SetEvent(taken);
     }
   }
+
   ~Worker() {
     if (commands) vk.vkDestroyCommandPool(dev,commands,nullptr);
     if (timer) vk.vkDestroyQueryPool(dev,timer,nullptr);
     if (timeline) vk.vkDestroySemaphore(dev,timeline,nullptr);
-    if (shared) vk.vkDestroyBuffer(dev,shared,nullptr);
-    if (allocation) vk.vkFreeMemory(dev,allocation,nullptr);
+    for (auto buffer : {shared,mail}) if (buffer) vk.vkDestroyBuffer(dev,buffer,nullptr);
+    for (auto memory : {allocation,mailbox}) if (memory) vk.vkFreeMemory(dev,memory,nullptr);
   }
 };
 } // namespace opennv_light
 
 int wmain(int argc, wchar_t** argv) {
   using namespace opennv_light;
-  if (argc != 6 || std::wstring(argv[1]) != L"--gpu-bridge") return 2;
+  if (argc != 9 || std::wstring(argv[1]) != L"--gpu-bridge") return 2;
   auto handle = [](const wchar_t* text) {
     wchar_t* end = nullptr;
     auto n = wcstoull(text,&end,10);
     if (!n || n > UINT32_MAX || *end) return HANDLE(nullptr);
     return reinterpret_cast<HANDLE>(UINT_PTR(n));
   };
-  Handle mapping(handle(argv[2])), gpu(handle(argv[3])), fence(handle(argv[4])), parent(handle(argv[5]));
-  if (!mapping.valid() || !gpu.valid() || !fence.valid() || !parent.valid()) return 3;
+  Handle mapping(handle(argv[2])), gpu(handle(argv[3])), fence(handle(argv[4])), parent(handle(argv[5])),
+    mail(handle(argv[6])), posted(handle(argv[7])), taken(handle(argv[8]));
+  if (!mapping.valid() || !gpu.valid() || !fence.valid() || !parent.valid()
+      || !mail.valid() || !posted.valid() || !taken.valid()) return 3;
   auto* data = static_cast<Packet*>(MapViewOfFile(mapping.value,FILE_MAP_ALL_ACCESS,0,0,sizeof(Packet)));
   if (!data) return 4;
   int result = 0;
@@ -389,8 +445,8 @@ int wmain(int argc, wchar_t** argv) {
     Api vk;
     vk.init(*data);
     Worker task(vk);
-    task.init(*data,gpu.value,fence.value);
-    task.run(*data,parent.value);
+    task.init(*data,gpu.value,mail.value,fence.value);
+    task.run(*data,parent.value,posted.value,taken.value);
   } catch (const std::exception& error) {
     snprintf(data->status,sizeof(data->status),"%s",error.what());
     InterlockedExchange(&data->ready,-1);
