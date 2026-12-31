@@ -367,14 +367,14 @@ def land(rows, numbers):
     return out
 
 
-def bake(kind, corner, other, folder, places=None):
-    begun, light, drop = time.time(), kind == 'light', int(kind in ('light', 'melded'))
+def bake(kind, corner, other, folder, places=None, lean=False):
+    begun, light, drop = time.time(), kind == 'light', int(kind in ('light', 'melded')) + lean
     folder.mkdir(parents=True, exist_ok=True)
     block, new = Block(corner, other), Numbers()
     print(f'{len(block.cells)} cells, {len(block.refs)} pieces, read in {time.time() - begun:.0f} s', flush=True)
     models, wanted, missing, statics, told = {}, {}, Counter(), {}, defaultdict(int)
     placed = defaultdict(list)                                                                              # cell: (model, place and turn, scale)
-    alone = [r for r in block.refs if kind == 'pieces' or r.merged is None and (kind != 'melded' or block.bases[r.base].tag in meld.USED)]
+    alone = [r for r in block.refs if kind == 'pieces' or r.merged is None and (kind != 'melded' or meld.alone(block.bases[r.base].tag, r.place))]
     sheets = {}
     looks = {}
     for r in alone:
@@ -392,7 +392,7 @@ def bake(kind, corner, other, folder, places=None):
             if raw:
                 models[out], statics[out] = raw, said
         if kind == 'melded':
-            made, sheets, needs, lost, said = meld.melded(block, hands, np.load(places), drop, folder)
+            made, sheets, needs, lost, said = meld.melded(block, hands, np.load(places), drop, folder, lean)
             wanted.update(needs)
             missing.update(lost)
             told.update(said)
@@ -458,7 +458,8 @@ if __name__ == '__main__':
     parser.add_argument('cells', type=int, nargs=4, metavar=('x', 'y', 'X', 'Y'))
     parser.add_argument('--folder', type=Path, default=Path('local/boston'))
     parser.add_argument('--places', type=Path, help='for melded: what route.py found')
+    parser.add_argument('--lean', action='store_true', help='for melded: pictures and detail for a large area, where memory is the limit')
     args = parser.parse_args()
     if args.kind == 'melded' and not args.places:
         parser.error('melded needs --places')
-    bake(args.kind, args.cells[:2], args.cells[2:], args.folder / args.kind, args.places)
+    bake(args.kind, args.cells[:2], args.cells[2:], args.folder / args.kind, args.places, args.lean)

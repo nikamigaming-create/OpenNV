@@ -1,11 +1,11 @@
 @echo off
-rem quest.cmd <folder of baked versions>: plays the treasure hunt in the light version of the block, in a private New Vegas, in the shared queue.
+rem quest.cmd <folder of baked versions>: plays the treasure hunt in the melded block, in a private New Vegas, in the shared queue.
 rem Start it from a real terminal, not from inside another program: the game looks for Steam. OPENNV is the main checkout.
 setlocal
 if "%OPENNV%"=="" set OPENNV=D:\code\OpenNV
 set HERE=%~dp0.
 set BAKED=%~f1
-set FC_BOSTON=%BAKED%\light
+set FC_BOSTON=%BAKED%\melded
 set FC_BOSTON_QUEST=%BAKED%\hunt
 set FC_BOSTON_ROUTE=%BAKED%\route.json
 set FC_BOSTON_OUT=%BAKED%\walks

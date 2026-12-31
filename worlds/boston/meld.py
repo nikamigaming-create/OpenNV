@@ -24,19 +24,31 @@ from rays import Rays, library, sphere
 from scene import matrix
 
 USED = {'DOOR', 'CONT', 'ACTI', 'FURN', 'TERM', 'MISC', 'FLOR', 'MSTT'}     # what a player opens, uses, takes or pushes
+KEPT = (28245, -11491, 588),                     # what stands here stays by itself too: the suitcase of the treasure hunt
 EYE, SIGHT, LOOKS = 118, 3500, 3000             # height of the eyes, how far around a cell they count, and ways to look from each place
+LEAN_BANDS = (0, .5), (250, 1.5), (600, 3.), (1300, 6.), (2800, 12.)     # the same for a large area, where memory is the limit
 CLUSTER, GUESSES = 48, 40                       # triangles this close together that face one way are seen or not seen together
 BANDS = (0, .3), (250, .8), (600, 1.6), (1300, 3.5), (2800, 7.)     # from this distance to the nearest walker on: how far, in units, a surface may move
 SHEET, EDGE = 4096, 8                            # a sheet of pictures, and the border round a place on it that repeats the other side
 TILE = {'fine': 512, 'plain': 256}               # how wide a place is
 CLOSE = 420                                     # fine is for what comes nearer than this: the widest pictures, as many as fit on one sheet
 OWN_SHARE, REPEATS = .05, 3.                    # a picture with this part of a quarter's surface, or repeated so often, stays by itself
-CUTS = 1500                                     # so many more triangles, to cut it along its repeats, cost more than drawing it by itself
+CUTS = 4, 1500                                  # with so many times the triangles, and so many more, cutting it along its repeats costs more than drawing it by itself
 FAR_ERROR, FAR_SHARE = 16., .15                   # from afar only so large a surface keeps its picture, all others become a colour
+
+
+def alone(tag, place):
+    """Whether a piece stays a thing of its own."""
+    return tag in USED or any(max(abs(a - b) for a, b in zip(place, at)) < 2 for at in KEPT)
 
 
 def area(v, t):
     return np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1) / 2
+
+
+def sound(row):
+    """The same surface without the few picture places that are no numbers. A handful of Fallout 4's own meshes hold some."""
+    return (*row[:2], np.nan_to_num(row[2], nan=0., posinf=0., neginf=0.), *row[3:])
 
 
 def picked(row, faces):
@@ -126,7 +138,7 @@ def loose(name, swap, row, drop):
 def gather(job):
     """Steps 1 and 2 for one cell. The result goes to a file: it is large, and the next step runs elsewhere."""
     from . import bake
-    cell, names, some, land, places, drop, folder = job
+    cell, names, some, land, places, drop, bands, folder = job
     files, shared = bake.game()
     wanted, missing = {}, Counter()
     rows, solids, before = defaultdict(list), [], 0
@@ -146,7 +158,7 @@ def gather(job):
             rows[look].append((r[0] * scale @ turn + place[:3], r[1] @ turn, *r[2:]))
         solids.append((v * scale @ turn + place[:3], t))
     looks = list(rows)
-    joined = [nv.joined(rows[k]) for k in looks]
+    joined = [sound(nv.joined(rows[k])) for k in looks]
     corners = np.concatenate([r[0][r[4]] for r in joined]).astype(float)
     whose = np.repeat(np.arange(len(looks)), [len(r[4]) for r in joined])
     before = len(whose)
@@ -157,13 +169,13 @@ def gather(job):
     far = nearest(corners.mean(1), eyes)
     middle = (corners.min(1) + corners.max(1))[:, :2] / 2
     quarter = np.floor(middle / bake.QUARTER).astype(int)
-    band = np.searchsorted([b[0] for b in BANDS], far, 'right') - 1
+    band = np.searchsorted([b[0] for b in bands], far, 'right') - 1
     base = np.cumsum([0] + [len(r[4]) for r in joined])
     made = {}
     for q in np.unique(quarter[keep], axis=0):
         here = keep & (quarter == q).all(1)
         parts = defaultdict(list)
-        for b, (_, error) in enumerate(BANDS):
+        for b, (_, error) in enumerate(bands):
             chosen = {}
             for i in np.unique(whose[here & (band == b)]):
                 chosen[looks[i]] = picked(joined[i], joined[i][4][(here & (band == b))[base[i]:base[i + 1]]])
@@ -185,7 +197,7 @@ def gather(job):
     return cell, sizes, wanted, missing, dict(before=before, hidden=int((~keep).sum()), kept=sum(s[2] for p in sizes.values() for s in p.values()))
 
 
-def sorted_out(sizes):
+def sorted_out(sizes, cuttable=CUTS):
     """Which surfaces keep their own picture in which quarter, and where all others get their place: {surface: (sheet, column, row)}."""
     own, places, count, wide = {}, {}, Counter(), defaultdict(float)
     for parts in sizes.values():
@@ -198,7 +210,7 @@ def sorted_out(sizes):
     for (cell, q), parts in sorted(sizes.items()):
         whole = sum(s[0] for s in parts.values())
         own[cell, q] = {k for k, (size, repeats, triangles, cuts, _) in parts.items()
-                        if k.opacity < 1 or size > whole * OWN_SHARE or repeats > REPEATS and size > whole * .01 or cuts > 4 * triangles + CUTS}
+                        if k.opacity < 1 or size > whole * OWN_SHARE or repeats > REPEATS and size > whole * .01 or cuts > cuttable[0] * triangles + cuttable[1]}
         for k in sorted(parts, key=lambda k: -parts[k][0]):
             if k in own[cell, q]:
                 continue
@@ -326,7 +338,7 @@ def write(job):
     return cell, out, used
 
 
-def melded(block, hands, places, drop, folder):
+def melded(block, hands, places, drop, folder, lean=False):
     """Everything of the block that nobody uses: ([(cell, model, bytes, middle, numbers)], sheets, pictures still needed, what was missing, numbers)."""
     library(folder.parent / 'rays')                                 # built once, before there are several of us
     jobs, told = [], Counter()
@@ -335,18 +347,18 @@ def melded(block, hands, places, drop, folder):
     for c in block.cells:
         some = []
         for r in block.refs:
-            if r.cell == c.at and r.merged is None and block.bases[r.base].tag not in USED:
+            if r.cell == c.at and r.merged is None and not alone(block.bases[r.base].tag, r.place):
                 model, swap, row = block.look(r)
                 some.append((model, tuple(sorted(block.swaps.get(swap, {}).items())), row, r.place, r.scale))
         height = next((v for k, v in c.land or () if k == b'VHGT'), None)
-        jobs.append((c.at, block.merged_files(c), some, hills(height, *c.at) if height else np.empty((0, 3, 3)), places, drop, str(folder)))
+        jobs.append((c.at, block.merged_files(c), some, hills(height, *c.at) if height else np.empty((0, 3, 3)), places, drop, LEAN_BANDS if lean else BANDS, str(folder)))
     sizes, wanted, missing = {}, {}, Counter()
     for cell, parts, needs, lost, said in hands.map(gather, jobs):
         sizes.update({(cell, q): p for q, p in parts.items()})
         wanted.update(needs)
         missing.update(lost)
         told.update(said)
-    own, spots = sorted_out(sizes)
+    own, spots = sorted_out(sizes, (2, 600) if lean else CUTS)
     pages = defaultdict(list)
     for entry, (name, column, row) in spots.items():
         pages[name].append((entry, column, row, wanted.get(entry[0]), wanted.get(entry[1])))

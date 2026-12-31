@@ -20,7 +20,7 @@ Everything here reads the player's own Fallout 4 and writes only below `local/`,
 | Build the draw counter and the private display | `worlds\boston\draws.cmd local\boston\draws` and `tools\OpenNV.FlatCapture\build.cmd` | seconds |
 | Walk the versions in the game | `worlds\boston\walk.cmd local\boston melded light merged pieces` | 4 minutes each, after the queue |
 | Count what the translator takes | `python -B -m worlds.boston.count local/boston/count.json` | seconds |
-| Build the quest | `python -B -m worlds.boston.quest local/boston/light local/boston/hunt` | seconds |
+| Build the quest | `python -B -m worlds.boston.quest local/boston/melded local/boston/hunt` | seconds |
 | Play the quest in the game | `worlds\boston\quest.cmd local\boston` | 3 minutes, after the queue |
 | Tests without owned files | `python -m unittest worlds.boston.test_boston` | a second |
 
@@ -56,7 +56,7 @@ Game runs start from a real terminal, because Steam is missing in other places. 
 - It lays small pictures on shared sheets of 4,096 pixels. A sheet cannot repeat a picture, so triangles are cut along the repeats. A surface that covers much of a quarter, or that would fall into too many triangles, keeps its own picture.
 - Doors, containers, furniture, loose things and switches stay things of their own, in full detail.
 
-**The pause menu.** It can open by itself while a place loads in the private game. The game then stands still, though its state names no menu. The trials close it. A walker who hangs in the air is the sign for it.
+**The arrival.** `cow` puts the player into the air before the block is loaded. If he falls to his death there, the game goes back to its title, because the private game has no save. It keeps his place and answers on, so it looks as if he only stood still. The trials switch the harm of a fall off.
 
 **Scripts.** A compiled script tells its functions step by step. Papyrus's compiler only ever jumps over a branch or back to the head of a loop, so `if` and `while` can be read back. Values that were set in the editor lie in the record (`VMAD`), not in the script.
 

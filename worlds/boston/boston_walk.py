@@ -92,14 +92,19 @@ def feel(what, drop=0):
     down = here()
     private_keys.press(private_keys.binding(person.FORWARD), 1)
     after = here()
-    say('feet', where=what, lifted=drop, stands=round(down[2] - at[2]), walked=round(((after[0] - down[0]) ** 2 + (after[1] - down[1]) ** 2) ** .5),
-        controls=wire.script('GetPlayerControlsDisabled'), menu=wire.script('GetActiveMenuMode'))
+    walked = round(((after[0] - down[0]) ** 2 + (after[1] - down[1]) ** 2) ** .5)
+    say('feet', where=what, lifted=drop, stands=round(down[2] - at[2]), walked=walked, menu=wire.script('GetActiveMenuMode'))
+    if walked < 30:
+        wire.sight(OUT / f'{BUILD.name}-feet.png')
+        say('stands still', loading=wire.script('MenuMode 1007'), paused=wire.script('MenuMode 1013'), any=wire.script('MenuMode'),
+            controls=wire.script('GetPlayerControlsDisabled'), moving=wire.script('player.IsMoving'), state=wire.state())
+        raise RuntimeError(f'He does not walk in the {what}')
 
 
 def run(profile):
     meter = Meter(BOARD)
     room.enter('FCVault')
-    do('SetInCharGen 0', 'ToggleFirstPerson 1', 'set GameHour to 13', 'player.SetGhost 1')
+    do('SetInCharGen 0', 'ToggleFirstPerson 1', 'set GameHour to 13', 'player.SetGhost 1', person.NO_FALLS)
     memory('memory before')
     feel('hall')
     begun = time.monotonic()

@@ -158,7 +158,7 @@ def read_note():
 
 def run(profile):
     room.enter('FCVault')
-    do('SetInCharGen 0', 'ToggleFirstPerson 1', 'set GameHour to 13')
+    do('SetInCharGen 0', 'ToggleFirstPerson 1', 'set GameHour to 13', person.NO_FALLS)
     before = tell('before', False)
     x, y = (int(a // 4096) for a in ROUTE[0][:2])
     wire.order('console', f'cow FCBostonBlock {x} {y}')              # the only step that a player would do on the map

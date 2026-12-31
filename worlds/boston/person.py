@@ -8,6 +8,8 @@ import room
 import wire
 
 FORWARD, NEAR = 0, 150                                    # the place is told four times a second: 80 units of running
+# On arrival he hangs in the air until the block is there. Without this he falls to his death, and with no save the game goes back to its title.
+NO_FALLS = 'setgs fJumpFallHeightMin 1000000'
 
 
 def write(path, what, told):
@@ -53,22 +55,16 @@ def settled(near=None, seconds=120):
         steady = steady + 1 if good else 0
         if steady >= 3:
             taken = time.monotonic() - begun
-            unpaused()
+            playing()
             return taken
         time.sleep(.05)
     raise RuntimeError(f'Not there after {seconds} s: {now}')
 
 
-def unpaused():
-    """The pause menu can open by itself while a place loads. The game then stands still, and the state does not call it a menu."""
-    for _ in range(8):
-        menu = wire.script('GetActiveMenuMode')
-        if menu in ('0', '0.0'):
-            return
-        print('Boston closes menu', menu, flush=True)
-        do('CloseActiveMenu')
-        time.sleep(.6)
-    raise RuntimeError(f'Menu {menu} does not close')
+def playing():
+    """Says so at once if the game has gone back to its title. It would answer on, with the last place it knew."""
+    if wire.script('MenuMode 1013') in ('1', '1.0'):
+        raise RuntimeError('The game is back at its title')
 
 
 def put(place):
@@ -97,7 +93,7 @@ def follow(way, near=NEAR, helped=True):
             if left < best - .003:                       # nearer to the end than ever before: walking in circles does not count
                 best, moved = left, time.monotonic()
             elif time.monotonic() - moved > 4:
-                unpaused()
+                playing()
                 stuck.append([round(a) for a in at])
                 if not helped or len(stuck) > 5:
                     raise RuntimeError(f'Stuck at {stuck}')

@@ -282,7 +282,7 @@ class Melding(unittest.TestCase):
 
     def test_a_small_surface_that_repeats_endlessly_is_not_cut(self):
         endless, plain = nv.Finish('a.dds', 'a_n.dds'), nv.Finish('b.dds', 'b_n.dds')
-        self.assertGreater(meld.pieces(wall(10, 10, 9000)), meld.CUTS)
+        self.assertGreater(meld.pieces(wall(10, 10, 9000)), meld.CUTS[1])
         sizes = {((0, 0), (0, 0)): {endless: (1., 1., 2, meld.pieces(wall(10, 10, 9000)), 0.), plain: (999., 1., 2, meld.pieces(wall(10, 10)), 0.)}}
         self.assertIn(endless, meld.sorted_out(sizes)[0][(0, 0), (0, 0)])
 
@@ -298,6 +298,16 @@ class Melding(unittest.TestCase):
         fine[:, ::4] = 255
         small = fine.reshape(16, 4, 16, 4).mean((1, 3)) + np.arange(16)
         self.assertAlmostEqual(float((meld.as_open(fine, small, 128) >= 128).mean()), .25, delta=.05)
+
+    def test_a_picture_place_that_is_no_number(self):
+        row = wall(10, 10)
+        row[2][1] = np.nan
+        self.assertLess(meld.pieces(meld.sound(row)), 20)
+
+    def test_what_stays_a_thing_of_its_own(self):
+        self.assertTrue(meld.alone('DOOR', (0, 0, 0)))
+        self.assertFalse(meld.alone('STAT', (0, 0, 0)))
+        self.assertTrue(meld.alone('STAT', (*meld.KEPT[0], 0, 0, 0)))
 
     def test_the_nearest_place_to_look_from(self):
         far = meld.nearest(np.array([[0., 0, 0], [1000, 0, 0]]), np.array([[0., 0, 100], [5000, 0, 0]]))
