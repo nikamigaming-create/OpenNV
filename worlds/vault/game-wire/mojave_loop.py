@@ -217,6 +217,7 @@ def hill(profile):
 
 def doctor(profile):
     require(wire.wait('cell', HOUSE, 40), True, "the doctor's house")
+    require(wire.wait('message', '1', 60), True, 'the first question')
     desk.until('player.AuxVarGetFlt "*FCLPaint"', '3', 60)
     desk.expect('Frankie West')
     trip_wire.review(profile, 'west', None)

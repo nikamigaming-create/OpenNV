@@ -29,6 +29,7 @@ SECONDS = 9
 METRES = .0142875
 FLY = 'FCStream/Fly.txt'
 SCRIPT = Path(__file__).with_name('fly.txt')
+INSTRUMENT = 'timing'                       # or 'hitches', which also notes what the long frames were doing
 COUNTS = '*FCFlyCount', '*FCFlySum', '*FCFlyWorst', '*FCFlyLate', '*FCFlyStuck'
 
 
@@ -58,7 +59,7 @@ def checked(*lines, refs=''):
 
 
 def timing(order, *lines):
-    return wire.order(order + ' timing', 'begin function {}\n' + '\n'.join(lines) + '\nSetFunctionValue 1\nend', 10)
+    return wire.order(f'{order} {INSTRUMENT}', 'begin function {}\n' + '\n'.join(lines) + '\nSetFunctionValue 1\nend', 10)
 
 
 def intervals(reply):
