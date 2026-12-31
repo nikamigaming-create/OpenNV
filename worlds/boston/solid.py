@@ -1,6 +1,6 @@
 """What stops people in Fallout 4: triangles out of the Havok package a `bhkPhysicsSystem` holds.
 
-Written from published descriptions of the layout (OFFSETS.md names them) and checked against the drawn shapes.
+Written from published descriptions of the layout (README.md names them) and checked against the drawn shapes.
 Lengths in the package are Havok's. One of them is 69.99125 units of the game.
 """
 import struct

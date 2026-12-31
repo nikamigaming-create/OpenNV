@@ -1,0 +1,82 @@
+---
+name: fallout4-to-new-vegas
+description: Turn a few outdoor cells and a small quest of the player's own Fallout 4 into files for New Vegas, on the player's PC, and measure them in a private game. Use it for work on Boston, Fallout 4's file formats, its merged collision, or its compiled Papyrus scripts.
+---
+
+# Boston in New Vegas
+
+Everything here reads the player's own Fallout 4 and writes only below `local/`, which Git ignores. What comes out is Bethesda's work in another form. It is never shared, uploaded or committed. The result of the measurements is in `docs/plan.md`.
+
+## How to run it
+
+`FALLOUT4_DATA` names the `Data` folder of Fallout 4 if it is not in a usual Steam place. The VR edition will do. `OPENNV_WORLDS` names the folder with the built collision helper.
+
+| Step | Command | Takes |
+| --- | --- | --- |
+| Convert four cells | `python -B -m worlds.boston.bake pieces 6 -4 7 -3`, and the same with `merged` and `light` | 2 to 4 minutes each |
+| Compare drawn and solid shapes | `python -B worlds/inspector/lidar.py local/boston/light/FCBoston.esp FCBostonBlock local/boston/lidar-light --within 24576 -16384 32768 -8192 --domes 3` | 1 minute |
+| Find a way on foot | `python -B -m worlds.boston.route local/boston/pieces local/boston/route.json --within 24576 -16384 32768 -8192` | seconds |
+| Build the draw counter and the private display | `worlds\boston\draws.cmd local\boston\draws` and `tools\OpenNV.FlatCapture\build.cmd` | seconds |
+| Walk the versions in the game | `worlds\boston\walk.cmd local\boston merged light pieces` | 4 minutes each, after the queue |
+| Count what the translator takes | `python -B -m worlds.boston.count local/boston/count.json` | seconds |
+| Build the quest | `python -B -m worlds.boston.quest local/boston/light local/boston/hunt` | seconds |
+| Play the quest in the game | `worlds\boston\quest.cmd local\boston` | 3 minutes, after the queue |
+| Tests without owned files | `python -m unittest worlds.boston.test_boston` | a second |
+
+Game runs start from a real terminal, because Steam is missing in other places. They wait in the shared queue.
+
+## What each file does
+
+- `owned.py` reads archives (BA2), the shared geometry (CSG), texts and records. `shapes.py` reads meshes. `solid.py` reads collision. `stuff.py` reads materials and pictures.
+- `block.py` gathers what stands in a few cells. `bake.py` makes the mod out of it, with `nv.py` for New Vegas's meshes and collision.
+- `route.py` finds the way. `draws.cpp` counts draws and `meter.py` reads them. `person.py`, `boston_walk.py` and `boston_quest.py` are the trials.
+- `pex.py` reads compiled scripts. `attached.py` reads which scripts hang on a record. `certain.py` leaves out what can never run. `translate.py` writes New Vegas script. `count.py` adds up. `quest.py` builds the treasure hunt.
+
+## What was learned about the files
+
+**Scale and grid.** A unit, the cell of 4,096 units and the order of the turns are the same in both games. Places and land heights carry over as they are.
+
+**Merged pieces.** A cell lists its merged meshes in `XCRI`, with the pieces that went into each. Those meshes hold no triangles. They point into `Fallout4 - Geometry.csg`, which is cut into packed pieces of 65,536 bytes. A piece that is merged must not be placed as well.
+
+**Doubles.** `meshes\lod\` holds stand-ins for far away. Some are placed as ordinary pieces. They lie on top of the real house and have to be left out.
+
+**Collision.** It is a Havok package inside the mesh. One of its lengths is 69.99125 units. A merged collision is cut into sections, each with a search tree.
+- A row of corner numbers `a b b b` is not a triangle. It points to a convex piece.
+- The points of a convex piece are written in the box of its own leaf in the section's search tree, not in the box of the section. Published notes say otherwise. All 17,331 triangles of the block lie inside their leaves when read this way, and walls stood in the wrong place when not.
+- A leaf's box is found by going down the tree. Each node takes the square of a 4-bit number, times a 226th of the width, off each side.
+
+**Materials.** The pictures are named in a material file, not in the mesh. Shine is a picture of its own and goes into the alpha channel of New Vegas's normal map. Colours that come from a ramp are painted into the picture once.
+
+**Scripts.** A compiled script tells its functions step by step. Papyrus's compiler only ever jumps over a branch or back to the head of a loop, so `if` and `while` can be read back. Values that were set in the editor lie in the record (`VMAD`), not in the script.
+
+## How the translator works
+
+One Papyrus function on one thing becomes one text file, which xNVSE and JIP LN compile while the game runs. A function is taken whole or refused with a reason. Whoever needs a refused function is refused too.
+
+- `certain.py` first fills in what is known: what the editor set, and what a call hands over. Most of a default script asks about lists that nobody filled. Those parts fall away, and often the only thing New Vegas cannot do lies there.
+- States become a number and one small file that asks for it. Timers become `CallAfterSeconds`. Values that last become JIP's kept values under `FCB_`.
+- A negative number among several arguments has to stand in brackets. Otherwise it is taken away from the one before it.
+- New Vegas has no event for reading a note, no picking of things while the game runs, and no stage that is set when a quest stops.
+
+It refuses waits, parallel calls, dialogue scenes, settlements, structs, and values or functions of other scripts.
+
+To translate another quest, give `quest.py` its number and fill in `CAST`: which New Vegas thing stands in each place of the quest.
+
+## The private game's display
+
+The private display hands out 60 pictures a second at most, unless `FC_UNPACED` is set and the display is newer than 31 December 2026. A copy that was built earlier does not know the switch. A median of 17 ms in every view is the sign for it. The trials copy the fresh build into their own game.
+
+## Whose shoulders this stands on
+
+No code was copied. The readers were written here from descriptions of the formats, and checked against the player's own files.
+
+| Source | License | What it was used for |
+| --- | --- | --- |
+| [ByroRedux](https://github.com/matiaszanolli/ByroRedux) | MIT | Description of the shared geometry, names of the blocks |
+| [HKLib](https://github.com/The12thAvenger/HKLib) | MIT | Names and order of Havok's fields |
+| [fo4docs](https://github.com/julianthomas04/fo4docs) | CC BY-SA | Description of Havok collision, read only |
+| [previsibine-generator](https://github.com/jthoward64/previsibine-generator) | GPL-3 | Description of merged collision, read only |
+| [Offline-Grass-Compiler](https://github.com/SulfurNitride/Offline-Grass-Compiler) | none given | Facts about merged collision, one of them corrected here |
+| [PyNifly](https://github.com/BadDogSkyrim/PyNifly) | GPL-3 | Read only, for the kinds of mesh blocks |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | MIT | Fewer triangles, through `worlds/classic/thin.py` |
+| Champollion, Caprica, PapyrusDotNet | various | Known, for learning only. The script reader follows the published layout of `.pex` 3.9 |
