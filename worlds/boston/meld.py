@@ -8,6 +8,7 @@ It happens once, during the conversion, in four steps:
 4. From afar a quarter is a coarse shape, with its largest surfaces still in their own pictures.
 """
 import pickle
+import sys
 from collections import Counter, defaultdict
 from functools import lru_cache
 from io import BytesIO
@@ -18,13 +19,18 @@ from PIL import Image
 
 from . import nv, shapes
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'inspector'))
+from rays import Rays, library, sphere
+from scene import matrix
+
 USED = {'DOOR', 'CONT', 'ACTI', 'FURN', 'TERM', 'MISC', 'FLOR', 'MSTT'}     # what a player opens, uses, takes or pushes
 EYE, SIGHT, LOOKS = 118, 3500, 3000             # height of the eyes, how far around a cell they count, and ways to look from each place
 CLUSTER, GUESSES = 48, 40                       # triangles this close together that face one way are seen or not seen together
 BANDS = (0, .8), (420, 1.6), (1300, 3.5), (2800, 7.)     # from this distance to the nearest walker on: how far, in units, a surface may move
-SHEET, TILE, EDGE = 2048, 256, 8                 # a sheet of pictures, a place on it, and the border that repeats the other side
+SHEET, TILE, EDGE = 4096, 256, 8                 # a sheet of pictures, a place on it, and the border that repeats the other side
 OWN_SHARE, REPEATS = .05, 3.                    # a picture with this part of a quarter's surface, or repeated so often, stays by itself
-FAR_ERROR = 16.
+CUTS = 1500                                     # so many more triangles, to cut it along its repeats, cost more than drawing it by itself
+FAR_ERROR, FAR_SHARE = 16., .15                   # from afar only so large a surface keeps its picture, all others become a colour
 
 
 def area(v, t):
@@ -49,9 +55,6 @@ def hills(raw, x, y):
 
 def seen(corners, solid, ground, eyes, folder):
     """Which triangles somebody at one of the ``eyes`` can see. ``solid``: which of them hide what is behind. In doubt it is yes."""
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'inspector'))
-    from rays import Rays, sphere
     hiding = np.flatnonzero(solid)
     all_ = np.concatenate([corners[hiding], ground]).astype('f4')
     rays = Rays(folder, all_, np.zeros(len(all_), 'i4'), np.zeros(len(all_), 'u1'))
@@ -84,6 +87,12 @@ def seen(corners, solid, ground, eyes, folder):
     return found[group]
 
 
+def pieces(row):
+    """How many triangles a surface becomes when it is cut where its picture repeats. Roughly, and rather too many."""
+    corners = row[2][row[4]].astype(float)
+    return int((np.ceil(np.ptp(corners, axis=1)) + 1).prod(1).clip(0, 1e6).sum())
+
+
 def nearest(points, eyes):
     """How far the nearest place to look from is, for every point. The points are asked for in cubes of 64 units."""
     cubes, again = np.unique(np.floor(points / 64).astype(int), axis=0, return_inverse=True)
@@ -106,7 +115,6 @@ def loose(name, swap, row, drop):
 def gather(job):
     """Steps 1 and 2 for one cell. The result goes to a file: it is large, and the next step runs elsewhere."""
     from . import bake
-    from scene import matrix
     cell, names, some, land, places, drop, folder = job
     files, shared = bake.game()
     wanted, missing = {}, Counter()
@@ -134,7 +142,7 @@ def gather(job):
     low = np.array(cell) * 4096
     eyes = places[((places[:, :2] > low - SIGHT) & (places[:, :2] < low + 4096 + SIGHT)).all(1)] + (0, 0, EYE)
     hides = np.array([k.alpha < 0 and not k.blend for k in looks])[whose]
-    keep = seen(corners, hides, land, eyes, Path(folder) / 'rays')
+    keep = seen(corners, hides, land, eyes, Path(folder).parent / 'rays')
     far = nearest(corners.mean(1), eyes)
     middle = (corners.min(1) + corners.max(1))[:, :2] / 2
     quarter = np.floor(middle / bake.QUARTER).astype(int)
@@ -161,7 +169,7 @@ def gather(job):
                 solid[tuple(q.tolist())].append((v[used], again.reshape(-1, 3)))
     path = Path(folder) / f'meld-{cell[0]}_{cell[1]}.tmp'
     path.write_bytes(pickle.dumps((made, dict(solid)), 5))
-    sizes = {q: {k: (float(area(r[0], r[4]).sum()), float(np.percentile(np.ptp(r[2][r[4]], axis=1).max(1), 90)), len(r[4])) for k, r in parts.items()} for q, parts in made.items()}
+    sizes = {q: {k: (float(area(r[0], r[4]).sum()), float(np.percentile(np.ptp(r[2][r[4]], axis=1).max(1), 90)), len(r[4]), pieces(r)) for k, r in parts.items()} for q, parts in made.items()}
     return cell, sizes, wanted, missing, dict(before=before, hidden=int((~keep).sum()), kept=sum(s[2] for p in sizes.values() for s in p.values()))
 
 
@@ -170,7 +178,8 @@ def sorted_out(sizes):
     own, places, count = {}, {}, Counter()
     for (cell, q), parts in sorted(sizes.items()):
         whole = sum(s[0] for s in parts.values())
-        own[cell, q] = {k for k, (size, repeats, _) in parts.items() if k.opacity < 1 or repeats > REPEATS and size > whole * .01 or size > whole * OWN_SHARE}
+        own[cell, q] = {k for k, (size, repeats, triangles, cuts) in parts.items()
+                        if k.opacity < 1 or size > whole * OWN_SHARE or repeats > REPEATS and size > whole * .01 or cuts > 4 * triangles + CUTS}
         for k in sorted(parts, key=lambda k: -parts[k][0]):
             if k in own[cell, q]:
                 continue
@@ -266,7 +275,7 @@ def write(job):
         parts = {k: (r[0] - middle.astype('f4'), *r[1:]) for k, r in parts.items()}
         nothing = nv.mesh(nv.Finish(bake.WHITE, bake.FLAT, shiny=False), (np.zeros((3, 3), 'f4'), np.float32([[0, 0, 1]] * 3), np.zeros((3, 2), 'f4'), np.ones((3, 4), 'f4'), np.array([[0, 1, 2]])))
         near = laid(parts, own.get(q, ()), places) or [nothing]
-        far = bake.distant({k: [r] for k, r in parts.items()}, wanted, FAR_ERROR, OWN_SHARE)
+        far = bake.distant({k: [r] for k, r in parts.items()}, wanted, FAR_ERROR, FAR_SHARE)
         some = solids.get(q, [])
         base = np.cumsum([0] + [len(v) for v, _ in some])
         solid = (np.concatenate([v for v, _ in some]) - middle, np.concatenate([t + b for (_, t), b in zip(some, base)])) if some else (np.empty((0, 3)), np.empty((0, 3), int))
@@ -279,14 +288,16 @@ def write(job):
         out.append((name + '.nif', nv.model(name, near, first, far or None, bake.CHANGE), middle.tolist(), dict(triangles=a, shapes=b, solid=len(solid[1]), far_triangles=c, far_shapes=d, box=box(lo, hi))))
         for n, (v, t) in enumerate(more):
             out.append((f'{name}_{n}.nif', nv.model(name, [nothing], (v, t)), middle.tolist(), dict(triangles=1, shapes=1, solid=len(t), box=box(v.min(0), v.max(0)))))
-    used = {p for q in made for k in made[q] if k in own.get(q, ()) or True for p in (k.diffuse, k.normal) if k in own.get(q, ())}
-    used |= {p for name, raw, *_ in out for p in wanted if p.encode() in raw}
+    used = {p for q in made for k in made[q] for p in (k.diffuse, k.normal) if any(p.encode() in raw for _, raw, *_ in out)}
     return cell, out, used
 
 
 def melded(block, hands, places, drop, folder):
     """Everything of the block that nobody uses: ([(cell, model, bytes, middle, numbers)], sheets, pictures still needed, what was missing, numbers)."""
+    library(folder.parent / 'rays')                                 # built once, before there are several of us
     jobs, told = [], Counter()
+    _, one = np.unique(np.floor(places / (128, 128, 64)), axis=0, return_index=True)
+    places = places[one]
     for c in block.cells:
         some = []
         for r in block.refs:
@@ -314,4 +325,4 @@ def melded(block, hands, places, drop, folder):
     for cell, out, needs in hands.map(write, todo):
         models += [(cell, *row) for row in out]
         used |= needs
-    return models, sheets, {k: wanted[k] for k in used}, missing, dict(told)
+    return models, sheets, {k: wanted[k] for k in used if k in wanted}, missing, dict(told)

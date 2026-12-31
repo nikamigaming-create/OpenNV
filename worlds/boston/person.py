@@ -52,9 +52,23 @@ def settled(near=None, seconds=120):
         good = wire.alive() and now.get('loading') == '0' and now.get('any_menu') == '0' and (near is None or math.dist(here()[:2], near[:2]) < 6000)
         steady = steady + 1 if good else 0
         if steady >= 3:
-            return time.monotonic() - begun
+            taken = time.monotonic() - begun
+            unpaused()
+            return taken
         time.sleep(.05)
     raise RuntimeError(f'Not there after {seconds} s: {now}')
+
+
+def unpaused():
+    """The pause menu can open by itself while a place loads. The game then stands still, and the state does not call it a menu."""
+    for _ in range(8):
+        menu = wire.script('GetActiveMenuMode')
+        if menu in ('0', '0.0'):
+            return
+        print('Boston closes menu', menu, flush=True)
+        do('CloseActiveMenu')
+        time.sleep(.6)
+    raise RuntimeError(f'Menu {menu} does not close')
 
 
 def put(place):
@@ -83,6 +97,7 @@ def follow(way, near=NEAR, helped=True):
             if left < best - .003:                       # nearer to the end than ever before: walking in circles does not count
                 best, moved = left, time.monotonic()
             elif time.monotonic() - moved > 4:
+                unpaused()
                 stuck.append([round(a) for a in at])
                 if not helped or len(stuck) > 5:
                     raise RuntimeError(f'Stuck at {stuck}')

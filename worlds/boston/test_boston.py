@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from worlds.boston import attached, bake, meter, owned, pex, solid, stuff
+from worlds.boston import attached, bake, meld, meter, nv, owned, pex, solid, stuff
 from worlds.boston.attached import Thing
 from worlds.boston.certain import settled
 from worlds.boston.pex import Function, Name, Object, Property
@@ -250,6 +250,54 @@ class Translating(unittest.TestCase):
         made = translated(script('Once', 'ObjectReference', states={'Done': {'onactivate': function('OnActivate')}}, onactivate=go))
         self.assertFalse(made.refused)
         self.assertIn('AuxVarGetFlt "FCB_Once_state"', made.files[made.events['onactivate']])
+
+
+def wall(width, height, finish_repeats=1.):
+    """A surface of two triangles that stands along x. Its picture repeats as often as asked."""
+    v = np.float32([[0, 0, 0], [width, 0, 0], [width, 0, height], [0, 0, height]])
+    uv = np.float32([[0, 0], [finish_repeats, 0], [finish_repeats, 1], [0, 1]])
+    return v, np.float32([[0, -1, 0]] * 4), uv, np.ones((4, 4), 'f4'), np.int32([[0, 1, 2], [0, 2, 3]])
+
+
+class Melding(unittest.TestCase):
+    def test_a_repeating_picture_is_cut_at_its_edges(self):
+        row = wall(300, 100, 3.5)
+        cut = meld.cut(row)
+        self.assertAlmostEqual(float(meld.area(cut[0], cut[4]).sum()), 30000, delta=5)
+        self.assertGreaterEqual(float(cut[2].min()), -.001)
+        self.assertLessEqual(float(cut[2].max()), 1 + meld.EDGE / (meld.TILE - 2 * meld.EDGE))
+        across = np.cross(cut[0][cut[4][:, 1]] - cut[0][cut[4][:, 0]], cut[0][cut[4][:, 2]] - cut[0][cut[4][:, 0]])
+        self.assertTrue((across[:, 1] < 0).all(), 'every piece still faces the same way')
+
+    def test_large_surfaces_keep_their_picture_and_small_ones_share_a_sheet(self):
+        looks = [nv.Finish(f'{i}.dds', f'{i}_n.dds') for i in range(280)]
+        sizes = {((0, 0), (0, 0)): {k: (10000. if i == 0 else 10., 1., 2, 8) for i, k in enumerate(looks)}}
+        own, places = meld.sorted_out(sizes)
+        self.assertEqual(own[(0, 0), (0, 0)], {looks[0]})
+        self.assertEqual({p[0] for p in places.values()}, {'whole0', 'whole1'})
+        self.assertEqual(len(set(places.values())), 279)
+        meshes = meld.laid({k: wall(10, 10) for k in looks}, own[(0, 0), (0, 0)], places)
+        self.assertEqual(len(meshes), 3)
+        self.assertEqual(sum(len(m.t) for m in meshes), 560)
+
+    def test_a_small_surface_that_repeats_endlessly_is_not_cut(self):
+        endless, plain = nv.Finish('a.dds', 'a_n.dds'), nv.Finish('b.dds', 'b_n.dds')
+        self.assertGreater(meld.pieces(wall(10, 10, 9000)), meld.CUTS)
+        sizes = {((0, 0), (0, 0)): {endless: (1., 1., 2, meld.pieces(wall(10, 10, 9000))), plain: (999., 1., 2, meld.pieces(wall(10, 10)))}}
+        self.assertIn(endless, meld.sorted_out(sizes)[0][(0, 0), (0, 0)])
+
+    def test_the_nearest_place_to_look_from(self):
+        far = meld.nearest(np.array([[0., 0, 0], [1000, 0, 0]]), np.array([[0., 0, 100], [5000, 0, 0]]))
+        self.assertLess(abs(far[0] - 100), 60)
+        self.assertLess(abs(far[1] - 1005), 60)
+
+    def test_what_stands_behind_a_wall_is_not_seen(self):
+        plate = lambda y, z: np.array([[[-900, y, z - 900], [900, y, z - 900], [900, y, z + 900]], [[-900, y, z - 900], [900, y, z + 900], [-900, y, z + 900]]], float)
+        small = lambda y: plate(y, 0) * (.05, 1, .05)
+        corners = np.concatenate([plate(500, 0), small(900), small(300)])
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            got = meld.seen(corners, np.ones(len(corners), bool), np.empty((0, 3, 3)), np.array([[0., 0, 0], [40, 0, 0]]), Path(folder))
+        self.assertEqual(got.tolist(), [True, True, False, False, True, True])
 
 
 class Measuring(unittest.TestCase):

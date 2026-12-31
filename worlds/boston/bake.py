@@ -1,10 +1,11 @@
 """Makes a New Vegas mod out of a few cells of the player's own Fallout 4. The result may not be shared.
 
-python -m worlds.boston.bake pieces|merged|light <x> <y> <x> <y> [--folder local/boston]
+python -m worlds.boston.bake pieces|merged|light|melded <x> <y> <x> <y> [--folder local/boston]
 
 pieces: every placed piece as its own reference, as Fallout 4 lists them. Triangles and pictures untouched.
 merged: the pieces Bethesda had merged stay merged: one shape for each surface in each quarter of a cell. Triangles and pictures untouched.
 light:  the merged quarters with fewer triangles, a distant version that is made here as well, and pictures half as wide.
+melded: everything that nobody uses becomes scenery of a few strokes (meld.py). It needs the places that one can walk to: route.py --places.
 """
 import argparse
 import hashlib
@@ -24,7 +25,7 @@ from PIL import Image
 from worlds.classic import archive
 from worlds.crosscountry.records import children, group, rec, sub
 
-from . import nv, shapes, stuff
+from . import meld, nv, shapes, stuff
 from .block import CELL, Block, form
 from .owned import Files, Shared, number, text
 
@@ -147,18 +148,18 @@ def tone(key):
     return ((a[..., :3] ** 2.2 * w).sum((0, 1)) / w.sum()) ** (1 / 2.2)
 
 
-def distant(parts, wanted):
+def distant(parts, wanted, error=FAR_ERROR, share=OWN_PICTURE):
     """What a quarter looks like from afar: large things only, coarse, and small surfaces in their middle colour on one shape."""
     rows = {}
     for look, some in parts.items():
         kept = [r for r in some if np.ptp(r[0], axis=0).max() >= SMALL and not look.decal]
         if kept:
             rows[look] = nv.joined(kept)
-    rows = lighter(rows, FAR_ERROR)
+    rows = lighter(rows, error)
     area = {k: np.linalg.norm(np.cross(r[0][r[4][:, 1]] - r[0][r[4][:, 0]], r[0][r[4][:, 2]] - r[0][r[4][:, 0]]), axis=1).sum() for k, r in rows.items()}
     whole, plain, meshes = sum(area.values()), [], []
     for look, r in rows.items():
-        if look.blend or look.alpha >= 0 or area[look] >= whole * OWN_PICTURE:
+        if look.blend or look.alpha >= 0 or area[look] >= whole * share:
             meshes.append(nv.mesh(look, r))
         else:
             c = r[3].copy()
@@ -366,20 +367,21 @@ def land(rows, numbers):
     return out
 
 
-def bake(kind, corner, other, folder):
-    begun, light, drop = time.time(), kind == 'light', int(kind == 'light')
+def bake(kind, corner, other, folder, places=None):
+    begun, light, drop = time.time(), kind == 'light', int(kind in ('light', 'melded'))
     folder.mkdir(parents=True, exist_ok=True)
     block, new = Block(corner, other), Numbers()
     print(f'{len(block.cells)} cells, {len(block.refs)} pieces, read in {time.time() - begun:.0f} s', flush=True)
     models, wanted, missing, statics, told = {}, {}, Counter(), {}, defaultdict(int)
     placed = defaultdict(list)                                                                              # cell: (model, place and turn, scale)
-    alone = [r for r in block.refs if kind == 'pieces' or r.merged is None]
+    alone = [r for r in block.refs if kind == 'pieces' or r.merged is None and (kind != 'melded' or block.bases[r.base].tag in meld.USED)]
+    sheets = {}
     looks = {}
     for r in alone:
         look = block.look(r)
         looks.setdefault(look, 'boston\\p\\' + hashlib.sha1(repr(look).encode()).hexdigest()[:14] + '.nif')
         placed[r.cell].append((looks[look], r.place, r.scale))
-    if light:
+    if light or kind == 'melded':
         from worlds.classic.thin import lib
         lib()                                                                                               # built once, before there are several of us
     with ProcessPoolExecutor(READERS) as hands:
@@ -389,7 +391,15 @@ def bake(kind, corner, other, folder):
             missing.update(lost)
             if raw:
                 models[out], statics[out] = raw, said
-        if kind != 'pieces':
+        if kind == 'melded':
+            made, sheets, needs, lost, said = meld.melded(block, hands, np.load(places), drop, folder)
+            wanted.update(needs)
+            missing.update(lost)
+            told.update(said)
+            for at, out, raw, middle, about in made:
+                models[out], statics[out] = raw, about
+                placed[at].append((out, (*middle, 0, 0, 0), 1.))
+        elif kind != 'pieces':
             done = hands.map(merged, [(c.at, block.merged_files(c), light, drop) for c in block.cells])
             for c, (made, needs, lost, said) in zip(block.cells, done):
                 wanted.update(needs)
@@ -400,7 +410,7 @@ def bake(kind, corner, other, folder):
                     placed[c.at].append((out, (*middle, 0, 0, 0), 1.))
         print(f'{len(models)} models in {time.time() - begun:.0f} s', flush=True)
         shots, soils, numbers = ground(block, new, drop, wanted)
-        pictures = dict(hands.map(picture, sorted(wanted.items()), chunksize=4))
+        pictures = {**sheets, **dict(hands.map(picture, sorted(wanted.items()), chunksize=4))}
     pictures[FLAT] = levels(Image.new('RGBA', (8, 8), (128, 128, 255, 40)), 'DXT5')
     pictures[WHITE] = levels(Image.new('RGBA', (8, 8), (255, 255, 255, 255)), 'DXT1')
     print(f'{len(pictures)} pictures in {time.time() - begun:.0f} s', flush=True)
@@ -444,8 +454,11 @@ def bake(kind, corner, other, folder):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('kind', choices=('pieces', 'merged', 'light'))
+    parser.add_argument('kind', choices=('pieces', 'merged', 'light', 'melded'))
     parser.add_argument('cells', type=int, nargs=4, metavar=('x', 'y', 'X', 'Y'))
     parser.add_argument('--folder', type=Path, default=Path('local/boston'))
+    parser.add_argument('--places', type=Path, help='for melded: what route.py found')
     args = parser.parse_args()
-    bake(args.kind, args.cells[:2], args.cells[2:], args.folder / args.kind)
+    if args.kind == 'melded' and not args.places:
+        parser.error('melded needs --places')
+    bake(args.kind, args.cells[:2], args.cells[2:], args.folder / args.kind, args.places)

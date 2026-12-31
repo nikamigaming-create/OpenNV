@@ -44,6 +44,47 @@ def floors(rays, low, high):
     return np.where(fits, floor, np.nan).reshape(x.shape)
 
 
+def everywhere(rays, low, high, starts, layers=12):
+    """Every place that one can come to from ``starts`` on foot, by stairs, by jumping up to 70 units or down any height. On all floors."""
+    x, y = np.meshgrid(np.arange(low[0], high[0], STEP), np.arange(low[1], high[1], STEP), indexing='ij')
+    flat, height = np.c_[x.ravel(), y.ravel()], np.full(x.size, 2e4)
+    floors_ = np.full((x.size, layers), np.nan)
+    for k in range(layers):
+        here = np.flatnonzero(np.isfinite(height))
+        at = np.c_[flat[here], height[here]]
+        reach, number, _ = rays.cast(at, DOWN, wanted=SOLID | GROUND, passed=0)
+        height[here] = np.where(number >= 0, height[here] - reach, np.nan)
+        here = here[number >= 0]
+        if not len(here):
+            break
+        room = solid(rays, np.c_[flat[here], height[here] + 6], (0., 0., 1.), 110) >= 110
+        floors_[here[room], k] = height[here[room]]
+        height[here] -= 8
+    shape = (*x.shape, layers)
+    floors_ = floors_.reshape(shape)
+    known, ahead = np.zeros(shape, bool), []
+    for p in starts:
+        i, j = (int(round((p[a] - low[a]) / STEP)) for a in (0, 1))
+        k = np.nanargmin(np.abs(floors_[i, j] - p[2])) if np.isfinite(floors_[i, j]).any() else None
+        if k is not None and not known[i, j, k]:
+            known[i, j, k] = True
+            ahead.append((i, j, k))
+    ahead = np.array(ahead)
+    while len(ahead):
+        found = []
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            i, j = ahead[:, 0] + dx, ahead[:, 1] + dy
+            good = (i >= 0) & (i < shape[0]) & (j >= 0) & (j < shape[1])
+            i, j, z = i[good], j[good], floors_[tuple(ahead[good].T)]
+            can = ~known[i, j] & (floors_[i, j] <= z[:, None] + 70)
+            row, k = np.nonzero(can)
+            found.append(np.c_[i[row], j[row], k])
+        ahead = np.unique(np.concatenate(found), axis=0)
+        known[tuple(ahead.T)] = True
+    i, j, k = np.nonzero(known)
+    return np.c_[low[0] + i * STEP, low[1] + j * STEP, floors_[i, j, k]]
+
+
 def spread(floor, start):
     """How far every place is from one of them, and from where one comes to it."""
     far, before, ahead = {start: 0.}, {}, [(0., start)]
@@ -88,6 +129,7 @@ def main():
     parser.add_argument('folder', type=Path)
     parser.add_argument('route', type=Path)
     parser.add_argument('--within', type=float, nargs=4, required=True)
+    parser.add_argument('--places', type=Path, help='writes down every place that one can walk to, for the melded version')
     args = parser.parse_args()
     scene = scenes.load(scenes.Book(args.folder / f'{NAME}.esp', [], games=[]), WORLD, args.route.parent / 'rays')
     low, high = np.array(args.within[:2]) + 200, np.array(args.within[2:]) - 200
@@ -96,6 +138,10 @@ def main():
     points = [[float(low[0] + i * STEP), float(low[1] + j * STEP), round(float(floor[i, j]), 1)] for i, j in way]
     corners = [points[0], *points[2:-1:2], points[-1]]
     args.route.write_text(json.dumps(corners))
+    if args.places:
+        places = everywhere(scene.rays, np.array(args.within[:2]) + STEP / 2, np.array(args.within[2:]), points)
+        np.save(args.places, places)
+        print(len(places), 'places to look from,', f'{(places[:, 2] > np.nanmax(floor)).mean():.0%} of them above the street')
     print(f'{np.isfinite(floor).mean():.0%} of the ground can be stood on, {reached} places hang together, '
           f'the way is {sum(np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(points, points[1:])) / 70:.0f} m long with {len(corners)} corners')
 
