@@ -176,7 +176,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
         x,y=arrival(paths,streets,place['name'],land.world(place['at']));z=float(g.z(x,y))+40;fixed+=marker(spots+n,place['name'],(x,y,z),icon=1 if not place['under'] else 5,name=f'{key}Mark{n:02}')
     lift,calls,buttons,held_in=lifts.records();lifts.functions(DATA,ways.names);made,sheets,ways_out=rooms.cells(ids,base_of,held_in);fixed+=mouths.records(rooms)+rooms.outside(ids)+b''.join(raw for floor,raw in held_in.items() if not rooms.under(floor))
     valley=california.build(road,strip,SELF|0x210000)
-    variables,scripts,acts,yard,held=gates.records(road,crossings,SELF,strip);gates.functions(road,valley,DATA,esp)
+    variables,scripts,acts,yard,held=gates.records(road,crossings,SELF,strip,g);gates.functions(road,valley,DATA,esp)
     # A town without anybody in it has nothing to say: a build of a few towns may leave Junktown out.
     inhabited=[place for place in (junk,rest) if place and place.maps]
     marks={p['ways'][0]['map'].split('/')[-1].split('.')[0].lower():f'{key}Mark{n:02}' for n,p in enumerate(land.said['places']) if p['ways']}

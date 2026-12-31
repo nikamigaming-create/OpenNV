@@ -60,9 +60,9 @@ def dressing():
 
 # Our own lamps: colour, reach, strength, places. They hang clear below the beams, because traced light does not pass through metal.
 LAMPS = [('Table', (255, 214, 160), 760, 1.1, [(-150, -1408, 134), (150, -1408, 134)]),                       # the pool of light over the map
-         ('Hall', (196, 206, 190), 700, 1.3, [(-420, -1100, 170), (420, -1100, 170), (-470, -1690, 190), (470, -1690, 190), (330, -620, 170)]),
+         ('Hall', (196, 206, 190), 820, 1.9, [(-420, -1100, 170), (420, -1100, 170), (-470, -1690, 190), (470, -1690, 190), (330, -620, 170)]),
          ('Side', (255, 150, 74), 330, .7, [(x * 560, y * TILE, 150) for x in (-1, 1) for y in (-5, -6)]),      # by the four side doors
-         ('Gate', (208, 226, 235), 760, 3.4, [(-110, -150, 215), (110, -150, 215)]), ('Walk', (255, 146, 70), 330, 1.6, [(0, -330, 10)]),
+         ('Gate', (208, 226, 235), 760, 3.4, [(-110, -150, 215), (110, -150, 215)]), ('Walk', (255, 146, 70), 330, 1.6, [(0, -330, 10), (0, -560, 10), (0, -790, 10)]),
          ('Booth', (255, 200, 130), 340, 1.4, [(-381, -400, 230)]),
          ('Neon', (255, 52, 36), 300, 1.6, [(-290, -1000, 74)]), ('Bulbs', (255, 205, 140), 300, .9, [(-290, -1010, 150)])]                     # the big sign on the wall
 
@@ -148,7 +148,7 @@ def plugin(out, table, letters, land):
     for own, *at in names: room.append(('name', form.next)); refs += put(form, own, *at, 0)
     (out / 'nvse/plugins/OpenNVStage/room.txt').write_text(''.join(f'{what} {number:X}\n' for what, number in room))
     cell = OWN | 0x800; number = cell & 0xffffff
-    light = bytes((76, 73, 68, 0)) + bytes((0, 0, 0, 0)) + bytes((38, 40, 42, 0)) + P('<2f2i3f', 200, 3600, 0, 0, 1., 3600, 1.)
+    light = bytes((106, 101, 93, 0)) + bytes((0, 0, 0, 0)) + bytes((38, 40, 42, 0)) + P('<2f2i3f', 200, 3600, 0, 0, 1., 3600, 1.)
     said = sub('EDID', b.KEY) + sub('FULL', 'OpenNV') + sub('DATA', b'\1') + sub('XCLL', light) + sub('XCIM', P('<I', 0x099DCF)) + sub('XCAS', P('<I', 0x1445CB)) + sub('XCMO', P('<I', 0x090907))
     doors, hatch, ladder = stop.way_down()
     crew_doors, mess, bunks, mess_index, bunk_index = quarters.made()

@@ -183,6 +183,19 @@ def worker(args, resources):
         launcher.wait(timeout=20)
 
 
+def leave_nobody():
+    """Whatever ends this program, its time limit too, ends the game it started. Two games at once would spoil both."""
+    class Limits(ctypes.Structure):
+        _fields_ = [('times', ctypes.c_int64 * 2), ('flags', ctypes.c_uint32), ('rest', ctypes.c_size_t * 15)]
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel.CreateJobObjectW.restype = kernel.GetCurrentProcess.restype = ctypes.c_void_p
+    job = ctypes.c_void_p(kernel.CreateJobObjectW(None, None))
+    limits = Limits(flags=0x2000)          # everybody in the job goes when its last handle does
+    if not (kernel.SetInformationJobObject(job, 9, ctypes.byref(limits), 144 if ctypes.sizeof(ctypes.c_void_p) == 8 else 112)
+            and kernel.AssignProcessToJobObject(job, ctypes.c_void_p(kernel.GetCurrentProcess()))):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip', 'highway_wire', 'mission_wire', 'classic_wire', 'water_wire',
@@ -193,6 +206,7 @@ def main():
     parser.add_argument('--hall', type=Path, default=LOCAL / 'map-world/hall')
     parser.add_argument('--root', type=Path)
     args = parser.parse_args()
+    leave_nobody()
     if args.root:
         with ExitStack() as resources:
             worker(args, resources)
