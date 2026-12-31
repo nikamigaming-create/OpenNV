@@ -16,8 +16,9 @@ Everything here reads the player's own Fallout 4 and writes only below `local/`,
 | Convert four cells | `python -B -m worlds.boston.bake pieces 6 -4 7 -3`, and the same with `merged` and `light` | 2 to 4 minutes each |
 | Compare drawn and solid shapes | `python -B worlds/inspector/lidar.py local/boston/light/FCBoston.esp FCBostonBlock local/boston/lidar-light --within 24576 -16384 32768 -8192 --domes 3` | 1 minute |
 | Find a way on foot | `python -B -m worlds.boston.route local/boston/pieces local/boston/route.json --within 24576 -16384 32768 -8192` | seconds |
+| Convert four cells, melded | the line above with `--places local/boston/places.npy`, then `python -B -m worlds.boston.bake melded 6 -4 7 -3 --places local/boston/places.npy` | 1 and 2 minutes |
 | Build the draw counter and the private display | `worlds\boston\draws.cmd local\boston\draws` and `tools\OpenNV.FlatCapture\build.cmd` | seconds |
-| Walk the versions in the game | `worlds\boston\walk.cmd local\boston merged light pieces` | 4 minutes each, after the queue |
+| Walk the versions in the game | `worlds\boston\walk.cmd local\boston melded light merged pieces` | 4 minutes each, after the queue |
 | Count what the translator takes | `python -B -m worlds.boston.count local/boston/count.json` | seconds |
 | Build the quest | `python -B -m worlds.boston.quest local/boston/light local/boston/hunt` | seconds |
 | Play the quest in the game | `worlds\boston\quest.cmd local\boston` | 3 minutes, after the queue |
@@ -28,7 +29,7 @@ Game runs start from a real terminal, because Steam is missing in other places. 
 ## What each file does
 
 - `owned.py` reads archives (BA2), the shared geometry (CSG), texts and records. `shapes.py` reads meshes. `solid.py` reads collision. `stuff.py` reads materials and pictures.
-- `block.py` gathers what stands in a few cells. `bake.py` makes the mod out of it, with `nv.py` for New Vegas's meshes and collision.
+- `block.py` gathers what stands in a few cells. `bake.py` makes the mod out of it, with `nv.py` for New Vegas's meshes and collision. `meld.py` makes the melded version.
 - `route.py` finds the way. `draws.cpp` counts draws and `meter.py` reads them. `person.py`, `boston_walk.py` and `boston_quest.py` are the trials.
 - `pex.py` reads compiled scripts. `attached.py` reads which scripts hang on a record. `certain.py` leaves out what can never run. `translate.py` writes New Vegas script. `count.py` adds up. `quest.py` builds the treasure hunt.
 
@@ -48,6 +49,14 @@ Game runs start from a real terminal, because Steam is missing in other places. 
 **Materials.** The pictures are named in a material file, not in the mesh. Shine is a picture of its own and goes into the alpha channel of New Vegas's normal map. Colours that come from a ramp are painted into the picture once.
 
 **Fewer triangles.** The light version uses this repository's own `worlds/classic/thin.py`: near by a surface may move 2 cm, in the distant version 20 cm.
+
+**Melding.** Whatever nobody can open, take or push becomes scenery. `meld.py` does four things, once, during the conversion:
+- It leaves out what cannot be seen. `route.py --places` lists every place one can come to on foot, by stairs, by a jump or by a fall. Rays go out from the eyes of a player standing there. Triangles that lie close together and face one way are kept or dropped together, and in doubt they stay.
+- It puts detail where the eye comes close: a surface may move 1 cm where one can touch it and 10 cm beyond forty metres.
+- It lays small pictures on shared sheets of 4,096 pixels. A sheet cannot repeat a picture, so triangles are cut along the repeats. A surface that covers much of a quarter, or that would fall into too many triangles, keeps its own picture.
+- Doors, containers, furniture, loose things and switches stay things of their own, in full detail.
+
+**The pause menu.** It can open by itself while a place loads in the private game. The game then stands still, though its state names no menu. The trials close it. A walker who hangs in the air is the sign for it.
 
 **Scripts.** A compiled script tells its functions step by step. Papyrus's compiler only ever jumps over a branch or back to the head of a loop, so `if` and `while` can be read back. Values that were set in the editor lie in the record (`VMAD`), not in the script.
 

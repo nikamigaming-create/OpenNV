@@ -262,19 +262,19 @@ def wall(width, height, finish_repeats=1.):
 class Melding(unittest.TestCase):
     def test_a_repeating_picture_is_cut_at_its_edges(self):
         row = wall(300, 100, 3.5)
-        cut = meld.cut(row)
+        cut = meld.cut(row, 256)
         self.assertAlmostEqual(float(meld.area(cut[0], cut[4]).sum()), 30000, delta=5)
         self.assertGreaterEqual(float(cut[2].min()), -.001)
-        self.assertLessEqual(float(cut[2].max()), 1 + meld.EDGE / (meld.TILE - 2 * meld.EDGE))
+        self.assertLessEqual(float(cut[2].max()), 1 + meld.EDGE / (256 - 2 * meld.EDGE))
         across = np.cross(cut[0][cut[4][:, 1]] - cut[0][cut[4][:, 0]], cut[0][cut[4][:, 2]] - cut[0][cut[4][:, 0]])
         self.assertTrue((across[:, 1] < 0).all(), 'every piece still faces the same way')
 
     def test_large_surfaces_keep_their_picture_and_small_ones_share_a_sheet(self):
         looks = [nv.Finish(f'{i}.dds', f'{i}_n.dds') for i in range(280)]
-        sizes = {((0, 0), (0, 0)): {k: (10000. if i == 0 else 10., 1., 2, 8) for i, k in enumerate(looks)}}
+        sizes = {((0, 0), (0, 0)): {k: (10000. if i == 0 else 10., 1., 2, 8, 0.) for i, k in enumerate(looks)}}
         own, places = meld.sorted_out(sizes)
         self.assertEqual(own[(0, 0), (0, 0)], {looks[0]})
-        self.assertEqual({p[0] for p in places.values()}, {'whole0', 'whole1'})
+        self.assertEqual({p[0] for p in places.values()}, {'whole_plain_0', 'whole_plain_1'})
         self.assertEqual(len(set(places.values())), 279)
         meshes = meld.laid({k: wall(10, 10) for k in looks}, own[(0, 0), (0, 0)], places)
         self.assertEqual(len(meshes), 3)
@@ -283,8 +283,21 @@ class Melding(unittest.TestCase):
     def test_a_small_surface_that_repeats_endlessly_is_not_cut(self):
         endless, plain = nv.Finish('a.dds', 'a_n.dds'), nv.Finish('b.dds', 'b_n.dds')
         self.assertGreater(meld.pieces(wall(10, 10, 9000)), meld.CUTS)
-        sizes = {((0, 0), (0, 0)): {endless: (1., 1., 2, meld.pieces(wall(10, 10, 9000))), plain: (999., 1., 2, meld.pieces(wall(10, 10)))}}
+        sizes = {((0, 0), (0, 0)): {endless: (1., 1., 2, meld.pieces(wall(10, 10, 9000)), 0.), plain: (999., 1., 2, meld.pieces(wall(10, 10)), 0.)}}
         self.assertIn(endless, meld.sorted_out(sizes)[0][(0, 0), (0, 0)])
+
+    def test_a_wide_picture_that_one_can_touch_gets_a_finer_place(self):
+        self.assertAlmostEqual(meld.spread_out(wall(300, 300, 1.5), np.array([True, True])), 300 / 1.5 ** .5, delta=1)
+        look = nv.Finish('a.dds', 'a_n.dds')
+        for wide, name in ((200., 'whole_fine_0'), (0., 'whole_plain_0')):
+            sizes = {((0, 0), (0, 0)): {look: (1., 1., 2, 8, wide), nv.Finish('b.dds', 'b_n.dds'): (999., 1., 2, 8, 0.)}}
+            self.assertEqual(next(iter(meld.sorted_out(sizes)[1].values()))[0], name)
+
+    def test_a_grille_stays_as_open_as_it_was(self):
+        fine = np.zeros((64, 64), 'u1')
+        fine[:, ::4] = 255
+        small = fine.reshape(16, 4, 16, 4).mean((1, 3)) + np.arange(16)
+        self.assertAlmostEqual(float((meld.as_open(fine, small, 128) >= 128).mean()), .25, delta=.05)
 
     def test_the_nearest_place_to_look_from(self):
         far = meld.nearest(np.array([[0., 0, 0], [1000, 0, 0]]), np.array([[0., 0, 100], [5000, 0, 0]]))

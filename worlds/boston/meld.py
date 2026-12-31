@@ -26,8 +26,10 @@ from scene import matrix
 USED = {'DOOR', 'CONT', 'ACTI', 'FURN', 'TERM', 'MISC', 'FLOR', 'MSTT'}     # what a player opens, uses, takes or pushes
 EYE, SIGHT, LOOKS = 118, 3500, 3000             # height of the eyes, how far around a cell they count, and ways to look from each place
 CLUSTER, GUESSES = 48, 40                       # triangles this close together that face one way are seen or not seen together
-BANDS = (0, .8), (420, 1.6), (1300, 3.5), (2800, 7.)     # from this distance to the nearest walker on: how far, in units, a surface may move
-SHEET, TILE, EDGE = 4096, 256, 8                 # a sheet of pictures, a place on it, and the border that repeats the other side
+BANDS = (0, .3), (250, .8), (600, 1.6), (1300, 3.5), (2800, 7.)     # from this distance to the nearest walker on: how far, in units, a surface may move
+SHEET, EDGE = 4096, 8                            # a sheet of pictures, and the border round a place on it that repeats the other side
+TILE = {'fine': 512, 'plain': 256}               # how wide a place is
+CLOSE = 420                                     # fine is for what comes nearer than this: the widest pictures, as many as fit on one sheet
 OWN_SHARE, REPEATS = .05, 3.                    # a picture with this part of a quarter's surface, or repeated so often, stays by itself
 CUTS = 1500                                     # so many more triangles, to cut it along its repeats, cost more than drawing it by itself
 FAR_ERROR, FAR_SHARE = 16., .15                   # from afar only so large a surface keeps its picture, all others become a colour
@@ -85,6 +87,15 @@ def seen(corners, solid, ground, eyes, folder):
         reach, _, _ = rays.cast(eye, line / far[:, None], far=far, drawn=True)
         found[group[one[reach >= far - 6]]] = True
     return found[group]
+
+
+def spread_out(row, near):
+    """How many units one repeat of the picture covers on the triangles one can come close to. 0 if there are none."""
+    if not near.any():
+        return 0.
+    t, uv = row[4][near], np.asarray(row[2], float)
+    a, b = uv[t[:, 1]] - uv[t[:, 0]], uv[t[:, 2]] - uv[t[:, 0]]
+    return float((area(row[0], t).sum() / max(np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum() / 2, 1e-6)) ** .5)
 
 
 def pieces(row):
@@ -167,18 +178,26 @@ def gather(job):
             for q in np.unique(at, axis=0):
                 used, again = np.unique(t[(at == q).all(1)], return_inverse=True)
                 solid[tuple(q.tolist())].append((v[used], again.reshape(-1, 3)))
+    close = lambda r: spread_out(r, nearest(r[0][r[4]].mean(1), eyes) < CLOSE)
     path = Path(folder) / f'meld-{cell[0]}_{cell[1]}.tmp'
     path.write_bytes(pickle.dumps((made, dict(solid)), 5))
-    sizes = {q: {k: (float(area(r[0], r[4]).sum()), float(np.percentile(np.ptp(r[2][r[4]], axis=1).max(1), 90)), len(r[4]), pieces(r)) for k, r in parts.items()} for q, parts in made.items()}
+    sizes = {q: {k: (float(area(r[0], r[4]).sum()), float(np.percentile(np.ptp(r[2][r[4]], axis=1).max(1), 90)), len(r[4]), pieces(r), close(r)) for k, r in parts.items()} for q, parts in made.items()}
     return cell, sizes, wanted, missing, dict(before=before, hidden=int((~keep).sum()), kept=sum(s[2] for p in sizes.values() for s in p.values()))
 
 
 def sorted_out(sizes):
     """Which surfaces keep their own picture in which quarter, and where all others get their place: {surface: (sheet, column, row)}."""
-    own, places, count = {}, {}, Counter()
+    own, places, count, wide = {}, {}, Counter(), defaultdict(float)
+    for parts in sizes.values():
+        for k, s in parts.items():
+            wide[entry_of(k)] = max(wide[entry_of(k)], s[4])
+    fine = set()
+    for holes in (False, True):
+        some = sorted((k for k, w in wide.items() if w and (k[2] != 'whole') == holes), key=lambda k: -wide[k])
+        fine |= set(some[:(SHEET // TILE['fine']) ** 2])
     for (cell, q), parts in sorted(sizes.items()):
         whole = sum(s[0] for s in parts.values())
-        own[cell, q] = {k for k, (size, repeats, triangles, cuts) in parts.items()
+        own[cell, q] = {k for k, (size, repeats, triangles, cuts, _) in parts.items()
                         if k.opacity < 1 or size > whole * OWN_SHARE or repeats > REPEATS and size > whole * .01 or cuts > 4 * triangles + CUTS}
         for k in sorted(parts, key=lambda k: -parts[k][0]):
             if k in own[cell, q]:
@@ -186,10 +205,11 @@ def sorted_out(sizes):
             entry = entry_of(k)
             if entry not in places:
                 holes = entry[2] != 'whole'
-                n = count[holes]
-                count[holes] += 1
-                a = SHEET // TILE
-                places[entry] = f'{"holes" if holes else "whole"}{n // (a * a)}', n % a, n // a % a
+                grain = 'fine' if entry in fine else 'plain'
+                n = count[holes, grain]
+                count[holes, grain] += 1
+                a = SHEET // TILE[grain]
+                places[entry] = f'{"holes" if holes else "whole"}_{grain}_{n // (a * a)}', n % a, n // a % a
     return own, places
 
 
@@ -198,11 +218,24 @@ def entry_of(look):
     return look.diffuse, look.normal, 'mixed' if look.blend else 'whole' if look.alpha < 0 else max(1, look.alpha)
 
 
+def grain_of(name):
+    """How wide the places on a sheet are."""
+    return TILE[name.split('_')[1]]
+
+
+def as_open(alpha, small, limit):
+    """The smaller picture's alpha, so scaled that with a limit of 128 as much of it shows as did before."""
+    shown = float((alpha >= limit).mean())
+    at = max(1., float(np.quantile(small, 1 - shown))) if shown > 0 else 256.
+    return np.clip(small.astype(float) * 128 / at, 0, 255)
+
+
 def sheet(job):
     """One sheet of pictures and the shapes of their surfaces."""
     from . import bake
     name, entries = job
-    a, inner = SHEET // TILE, TILE - 2 * EDGE
+    tile = grain_of(name)
+    inner = tile - 2 * EDGE
     day, bump = np.zeros((SHEET, SHEET, 4), 'u1'), np.full((SHEET, SHEET, 4), (128, 128, 255, 40), 'u1')
     for (look, normal, mode), column, row, day_key, bump_key in entries:
         for onto, key, title in ((day, day_key, look), (bump, bump_key, normal)):
@@ -211,16 +244,16 @@ def sheet(job):
             image = bake.paint(key) if key[0] == 'day' else Image.open(BytesIO(bake.picture((title, key))[1])).convert('RGBA')
             small = np.asarray(image.resize((inner, inner), Image.Resampling.BOX if image.width >= inner else Image.Resampling.BILINEAR)).copy()
             if onto is day:
-                small[..., 3] = 255 if mode == 'whole' else small[..., 3] if mode == 'mixed' else np.clip(small[..., 3].astype(float) * 128 / mode, 0, 255)
-            onto[row * TILE:(row + 1) * TILE, column * TILE:(column + 1) * TILE] = np.pad(small, ((EDGE, EDGE), (EDGE, EDGE), (0, 0)), 'wrap')
+                small[..., 3] = 255 if mode == 'whole' else small[..., 3] if mode == 'mixed' else as_open(np.asarray(image)[..., 3], small[..., 3], mode)
+            onto[row * tile:(row + 1) * tile, column * tile:(column + 1) * tile] = np.pad(small, ((EDGE, EDGE), (EDGE, EDGE), (0, 0)), 'wrap')
     title = f'textures\\boston\\sheet_{name}'
     return {title + '.dds': bake.levels(Image.fromarray(day), 'DXT1' if name.startswith('whole') else 'DXT5'), title + '_n.dds': bake.levels(Image.fromarray(bump), 'DXT5')}
 
 
-def cut(row):
+def cut(row, tile):
     """The same surface with no triangle that runs over the edge of its picture, and every corner between 0 and 1."""
     p = np.concatenate([np.concatenate([np.asarray(row[i], float) for i in range(4)], 1)])[row[4]]             # triangles x corners x (3 + 3 + 2 + 4)
-    slack = EDGE / (TILE - 2 * EDGE) * .7
+    slack = EDGE / (tile - 2 * EDGE) * .7
     for axis in (6, 7):
         done = []
         while len(p):
@@ -252,8 +285,9 @@ def laid(parts, own, places):
             meshes.append(nv.mesh(k, r))
             continue
         name, column, row = places[entry_of(k)]
-        v, n, uv, c, t = cut(r)
-        uv = ((column, row) + (uv * (TILE - 2 * EDGE) + EDGE) / TILE) * TILE / SHEET
+        tile = grain_of(name)
+        v, n, uv, c, t = cut(r, tile)
+        uv = ((column, row) + (uv * (tile - 2 * EDGE) + EDGE) / tile) * tile / SHEET
         title = f'textures\\boston\\sheet_{name}'
         finish = nv.Finish(title + '.dds', title + '_n.dds', -1 if k.alpha < 0 or k.blend else 128, k.blend, k.both, k.decal, 1., True)
         sheets[finish].append((v, n, uv.astype('f4'), c, t))
@@ -316,7 +350,7 @@ def melded(block, hands, places, drop, folder):
     pages = defaultdict(list)
     for entry, (name, column, row) in spots.items():
         pages[name].append((entry, column, row, wanted.get(entry[0]), wanted.get(entry[1])))
-    told['sheets'], told['on_sheets'] = len(pages), len(spots)
+    told['sheets'], told['on_sheets'], told['fine'] = len(pages), len(spots), sum('fine' in name for name, _, _ in spots.values())
     sheets = {}
     for some in hands.map(sheet, sorted(pages.items())):
         sheets.update(some)
