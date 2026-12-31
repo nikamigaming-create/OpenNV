@@ -127,6 +127,11 @@ def position(number):
 
 
 def run(profile):
+    take_bag(profile)
+    finish(profile)
+
+
+def take_bag(profile):
     print('Arrival', wire.state(), 'bag', position(BAG), query(BAG, 'rThing.GetDistance player'),
           'controls', wire.script('GetPlayerControlsDisabled 1 0 0 0 0 0 0'), flush=True)
     desk.diagnostic_frame('case-room')
@@ -150,12 +155,15 @@ def run(profile):
     discharge_wire.listen()
     print('Dialogue before approach', discharge_wire.milestones(), flush=True)
     farewell()
-    finish(profile)
 
 
 def finish(profile):
+    goodbye()
+    read_note(profile)
+
+
+def goodbye():
     import discharge_wire as discharge
-    import report_reader
     start = time.monotonic()
     seen = None
     sample = 0
@@ -187,6 +195,10 @@ def finish(profile):
         raise RuntimeError('Native farewell did not complete')
     discharge.completed(timeout=55)
     time.sleep(2)
+
+
+def read_note(profile):
+    import report_reader
     print('Driver report', report_reader.probe(profile), flush=True)
     try:
         print('Driver report read', report_reader.read_report(profile), flush=True)

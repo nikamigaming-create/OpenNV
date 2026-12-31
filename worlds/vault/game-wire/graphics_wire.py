@@ -59,6 +59,18 @@ def address_space(pid):
     return {**{kind: size // MB for kind, size in taken.items()}, 'free': free // MB, 'largest_hole': largest // MB}
 
 
+def processor_ms(pid):
+    """What all threads of the game have used so far. A pause between two frames does not count, a busy driver does."""
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    process = ctypes.c_void_p(kernel.OpenProcess(0x1000, False, pid))
+    times = [ctypes.c_uint64() for _ in range(4)]
+    if not process.value or not kernel.GetProcessTimes(process, *map(ctypes.byref, times)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    kernel.CloseHandle(process)
+    return (times[2].value + times[3].value) / 10000
+
+
 def video_memory():
     """All programs together: Windows does not tell nvidia-smi one program's share."""
     said = subprocess.run(['nvidia-smi', '--query-gpu=memory.used', '--format=csv,noheader,nounits'], capture_output=True, text=True, check=True)
@@ -97,11 +109,14 @@ def loaded_modules(pid):
     return [name for name in said.stdout.splitlines() if any(word in name.lower() for word in ('d3d9', 'fcgraphics', 'vulkan'))]
 
 
-def intervals(seconds=6):
+def intervals(pid, seconds=6):
     if wire.order('start timing', 'begin function {}\nSetFunctionValue 1\nend', 10) != 'timing':
         raise RuntimeError('Missing timing instrument')
+    before = processor_ms(pid)
     time.sleep(seconds)
-    return stream_wire.summary(stream_wire.intervals(wire.order('end timing', 'begin function {}\nSetFunctionValue 1\nend', 10)))
+    used = processor_ms(pid) - before
+    row = stream_wire.summary(stream_wire.intervals(wire.order('end timing', 'begin function {}\nSetFunctionValue 1\nend', 10)))
+    return {**row, 'processor_ms_a_frame': round(used / row['frames'], 2)}
 
 
 def run(profile):
@@ -119,12 +134,14 @@ def run(profile):
         time.sleep(4)
         room.quiet()
         measure(pid, place)
-        say('result', json.dumps({'path': 'standing in ' + place, **intervals()}))
+        say('result', json.dumps({'path': 'standing in ' + place, **intervals(pid)}))
     room.do('ToggleFirstPerson 1')
     wire.order('console', 'cow WastelandNV -5 15', 30)
     time.sleep(4)
     wire.order('console', 'tcl', 5)
     for how, speed, origin in FLIGHTS:
+        before = processor_ms(pid)
         stream_wire.fly(how, speed, *origin)
+        say('processor', how, speed, round((processor_ms(pid) - before) / 1000, 2), 'seconds with settling')
         measure(pid, f'after flight at {speed}')
     say('complete')

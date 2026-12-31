@@ -1,4 +1,4 @@
-"""The whole first job in one plain New Vegas: New, license, the hill, the doctor, the bag, Truck 77, the road home and the yard.
+"""The whole first job in one flat TTW: New, license, the hill, the doctor, the bag, Truck 77, the road home and the yard.
 
 FC_FROM starts at a milestone an earlier run reached (licensed, awake, discharged). The truck is driven with the real walking keys and things
 are used with the real Use key. Whatever a player would not have done is an assist: it is named as it happens and counted at the end.
@@ -233,12 +233,14 @@ def doctor(profile):
 
 def bag(profile):
     assist('set beside the bag and the door')
-    recovery_wire.run(profile)
+    recovery_wire.take_bag(profile)
+    recovery_wire.goodbye()
     now('discharged')
     keep(profile, 'discharged')
 
 
-def goodsprings():
+def goodsprings(profile):
+    recovery_wire.read_note(profile)
     use('103E61', 'FalloutNV.esm')
     if HOUSE in str(wire.state().get('cell')):
         assist('walked to the door by script')
@@ -298,7 +300,7 @@ def reloaded(profile):
 def run(profile):
     begin = os.environ.get('FC_FROM', '')
     legs = [('', lambda: license_signed(profile)), ('licensed', lambda: hill(profile)), ('hill', lambda: doctor(profile)),
-            ('awake', lambda: bag(profile)), ('discharged', goodsprings), ('goodsprings', truck), ('yard', lambda: reloaded(profile))]
+            ('awake', lambda: bag(profile)), ('discharged', lambda: goodsprings(profile)), ('goodsprings', truck), ('yard', lambda: reloaded(profile))]
     names = [name for name, _ in legs]
     if begin:
         from license_wire import notice

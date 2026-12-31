@@ -46,7 +46,7 @@ Work in the order below. Close the listed failure cases before claiming each mil
 | 5 | Capital Wasteland and all six returns | Test the TTW start and original station round trip on a clean save. Check every destination from New and again as a known place. Log an ordinary return, failure, recovery and working reload for each. No dependency on an unowned optional game. |
 | 6 | First complete freight route | `worlds/crosscountry` owns the Mojave to St. Louis water delivery. Build one gang, one blockade, a costly bypass, two delivery outcomes and a lost load. D8 is the first full country square. Prove the remaining travel modes one at a time on the same save. |
 | 7 | Campaign coverage | Complete the remaining Tactics missions, five Florida districts, classic towns, quests, cast, voices, in-world scenes and grid reviews. Preserve local endings. After all six return loops work, add optional classic inheritance and separately chosen post-ending stories for New Vegas and Fallout 3. |
-| 8 | Flat and headset acceptance | Prove each supported combination in plain New Vegas or TTW flat, then the same content and save in VR. Design both inputs together. Repeat the critical path on a physical headset. |
+| 8 | Flat and headset acceptance | Prove each supported combination in TTW flat, then the same content and save in VR. Design both inputs together. Repeat the critical path on a physical headset. |
 | 9 | OpenNV runtime | Resume the independent native campaign work in [the runtime backlog](#opennv-runtime-backlog) after the mod goals. Compare owned records, gameplay, saves, visuals and performance in flat and OpenXR separately. |
 
 ### Campaign boundaries
@@ -94,14 +94,14 @@ These are required checks. The private vehicle tests have not passed them. If a 
 2. Keep the four proposed High Water endings in design until the owner settles Full Service, Last Number, Open Port and High Water.
 3. Hold mass recording for the owner's verdict on the twelve local samples. No alternative voice service.
 4. The exact Florida orientation, regional distribution and vehicle examples below are working proposals. Equal squad play area, dangerous crossings and protected campaigns are requirements. Fallout 4 and 76 stay outside scope. The Fallout 4 VR measurement is a scale reference only.
-5. Boston in New Vegas's engine is an idea, not scope. Nothing was converted or measured. If the owner wants it after the four stories hold, start with one downtown block from the player's own Fallout 4 and measure memory and worst frames before promising a map.
-6. Seeing much further is an idea the owner wants. The old engine would keep only the near land. A layer of our own on an open-source DXVK build would draw far land and cities from memory outside the game's 4 GB. Nothing is built. Measure the graphics layer first, then prove one far ridge with matching light and fog and no visible switch. In VR, TTWVR's own heap and Vulkan layer stay in charge and ours stays off.
+5. Boston in New Vegas's engine is an idea, not scope. Nothing was converted or measured. If the owner wants it after the four stories hold, start with one downtown block from the player's own Fallout 4 and measure memory and worst frames before promising a map. It would reach the player the way TTW does: an installer that reads their own copy and builds the files on their PC. Fallout 4's meshes, materials, archives and scripts are in newer formats, so they need translating, not only copying.
+6. Seeing much further is an idea the owner wants. The old engine would keep only the near land. A layer of our own on an open-source DXVK build would draw far land and cities from memory outside the game's 4 GB. Nothing is built. Measure the graphics layer first, then prove one far ridge with matching light and fog and no visible switch. A flight passes only with no visible hitch and no land popping in, judged by its worst frames. The first piece to build, right after the Mojave loop holds, is loading ahead: take the plane's speed and heading, fetch the coming land early in small pieces spread over many frames, and have its textures and meshes on the graphics card before it is seen. On 30 December plain New Vegas still had worst frames of 67 to 118 ms on three flights at 137 to 488 km/h. In VR, TTWVR's own heap and Vulkan layer stay in charge and ours stays off.
 
 ### Other systems
 
 Keep the ring, arcade, collector features and optional packages separate. They cannot delay the first playable trip. Keep current deliverables in the private local gallery and clean temporary captures after inspection.
 
-The player needs New Vegas for the first release. The classics and Tactics use the player's own copies and Fallout 3 requires TTW. Keep public tools and original work separate from private files. The public project name is **OpenNV by Filthy Casuals**. The land between games is **The Long Haul**.
+The player needs Tale of Two Wastelands for the first release. The classics and Tactics use the player's own copies. Keep public tools and original work separate from private files. The public project name is **OpenNV by Filthy Casuals**. The land between games is **The Long Haul**.
 
 | Work | Current evidence | Next |
 | --- | --- | --- |
@@ -136,7 +136,7 @@ hold up in three places:
 | New Vegas or Tale of Two Wastelands, flat | Mods for Mod Organizer 2, built on the player's PC from their own games |
 | Tale of Two Wastelands in VR | The same mods |
 
-The current New Vegas builders live under `worlds/` and `mods/`. They read locally exported worlds and the player's game data. Built worlds contain private content and stay on that PC. TTW and plain New Vegas get separate checks. Tactics currently loads separate missions in New Vegas.
+The current New Vegas builders live under `worlds/` and `mods/`. They read locally exported worlds and the player's game data. Built worlds contain private content and stay on that PC. TTW is always required, so TTW gets the checks. Tactics currently loads separate missions in New Vegas.
 
 The work ends with a film: one montage of real play showing the start, the
 middle and the ending of every game, in every view that game offers, including
@@ -642,17 +642,16 @@ button that brings a stuck player back to the last hub.
 
 ## Which games a player needs
 
-The owner's rules of 28 December 2026. **New Vegas is the only must-have.** Every other game is optional, and nobody has to own Fallout 3 to take part.
-Each combination has to work flat and in the headset, and each gets its own check in the headset before we say that it does.
+The owner's rule of 30 December 2026. **Tale of Two Wastelands is always required for our mods.** That means New Vegas and Fallout 3 with their add-ons.
+It replaces the earlier rule that plain New Vegas was enough. Fallout 1, 2 and Tactics stay optional and use the player's own copies.
+Each combination has to work flat and in the headset, and each gets its own check before we say that it does.
 
 | The player owns | How it runs | In the headset |
 | --- | --- | --- |
-| New Vegas | The vault, The Long Haul, High Water and the features, on the base game | To be proven: our headset tests so far all ran on Tale of Two Wastelands |
-| New Vegas and Fallout 1, 2 or Tactics | Those lands are built on the player's own PC and run in New Vegas | To be proven, each by itself |
-| New Vegas and Fallout 3 | Through Tale of Two Wastelands, for now | Selected private flat and stereo simulator tests only. Full journeys and headset acceptance remain open |
-| Fallout 3 alone | Later. Fallout 3 is a close relative of New Vegas but another program, so the hooks of the headset mod have to be found and tested there again | First a small test: do the picture and the hands work there at all? |
+| New Vegas and Fallout 3, joined by Tale of Two Wastelands | Everything of ours | Selected private flat and stereo simulator tests only. Full journeys and headset acceptance remain open |
+| The same, and Fallout 1, 2 or Tactics | Those lands are built on the player's own PC and run in the same game | To be proven, each by itself |
 
-People ask for Fallout 3 alone in VR, so the last row is meant seriously. It comes after the others. The headset mod is Kupo's: what we change or
+A run in plain New Vegas is a diagnostic now. It counts for nothing until TTW repeats it. The headset mod is Kupo's: what we change or
 pass on of it needs his consent.
 
 ## One setup to test in, flat or VR
