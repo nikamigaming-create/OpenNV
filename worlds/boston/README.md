@@ -47,6 +47,8 @@ Game runs start from a real terminal, because Steam is missing in other places. 
 
 **Materials.** The pictures are named in a material file, not in the mesh. Shine is a picture of its own and goes into the alpha channel of New Vegas's normal map. Colours that come from a ramp are painted into the picture once.
 
+**Fewer triangles.** The light version uses this repository's own `worlds/classic/thin.py`: near by a surface may move 2 cm, in the distant version 20 cm.
+
 **Scripts.** A compiled script tells its functions step by step. Papyrus's compiler only ever jumps over a branch or back to the head of a loop, so `if` and `while` can be read back. Values that were set in the editor lie in the record (`VMAD`), not in the script.
 
 ## How the translator works
@@ -78,5 +80,4 @@ No code was copied. The readers were written here from descriptions of the forma
 | [previsibine-generator](https://github.com/jthoward64/previsibine-generator) | GPL-3 | Description of merged collision, read only |
 | [Offline-Grass-Compiler](https://github.com/SulfurNitride/Offline-Grass-Compiler) | none given | Facts about merged collision, one of them corrected here |
 | [PyNifly](https://github.com/BadDogSkyrim/PyNifly) | GPL-3 | Read only, for the kinds of mesh blocks |
-| [meshoptimizer](https://github.com/zeux/meshoptimizer) | MIT | Fewer triangles, through `worlds/classic/thin.py` |
 | Champollion, Caprica, PapyrusDotNet | various | Known, for learning only. The script reader follows the published layout of `.pex` 3.9 |
