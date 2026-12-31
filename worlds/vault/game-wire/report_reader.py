@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 import time
 
+import private_keys
+
 
 DATA = 'MapMenu/GLOW_BRANCH'
 TABS = DATA + '/MM_Tabline'
@@ -18,6 +20,8 @@ TEXT = MAIN + '/MM_DataRect/MM_DataTextRect/MM_DataText'
 TITLE = 'Dispatch Report - Plate 77'
 TRIP = 'player.AuxVarGetRef "_FCDReport"'
 CLINIC = 'form 00103DF9 kind 57'
+TAB_COUNT, NOTES_TAB = 5, '3'               # Local Map, World Map, Quests, Misc with the notes, Radio
+ARROW_LEFT, ARROW_RIGHT = 0xCB, 0xCD
 
 
 def _private(profile):
@@ -134,20 +138,21 @@ SetFunctionValue 1''', label='opening Data')
             raise RuntimeError('Another menu is open')
         _wait(lambda: self.ui(MAIN + '/visible') == '1', 'Data is hidden')
         if not self.ready():
-            # Menu children may be in reverse order. Use the actual list index.
-            tab = next((p for p in _children(self, TABS, 16)
-                        if self.ui(p + '/listindex') == '3'), None)
-            if tab is None:
-                raise RuntimeError('No fourth Data tab')
-            if not self.checked(f'''if GetActiveMenuMode != 1023 || GetUIFloat "{MAIN}/visible" != 1
-    return
-endif
-if GetUIFloat "{tab}/listindex" != 3
-    return
-endif
-SetFunctionValue (ClickMenuButton "{tab}")''', label='selecting Notes'):
-                raise RuntimeError('The Data tab refused the click')
+            self.turn_to_notes()
             _wait(self.ready, 'Data tab 3 did not show Notes')
+
+    def turn_to_notes(self):
+        """Turn the page with the arrow keys, as a player does."""
+        for _ in range(TAB_COUNT):
+            tab = self.ui(TABS + '/_CurrentTab')
+            if tab == NOTES_TAB:
+                return
+            if self.menu() != '1023' or _private(self.profile) != (self.wire, self.pid):
+                raise RuntimeError('The Data page closed')
+            private_keys.press(ARROW_LEFT if float(tab) > float(NOTES_TAB) else ARROW_RIGHT, .1)
+            _wait(lambda: self.ui(TABS + '/_CurrentTab') != tab, 'The arrow key did not turn the page')
+        if self.ui(TABS + '/_CurrentTab') != NOTES_TAB:
+            raise RuntimeError('There is no Notes page')
 
     def rows(self):
         # Match in the game. The wire only receives the comparison result.

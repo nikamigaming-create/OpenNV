@@ -1,9 +1,11 @@
 // Smooth Land: New Vegas waits less while new land comes in. Works in flat and beside TTWVR, which keeps its own memory and drawing.
 //
-// Two waits of the game's main thread, both found by looking at what it did in its long frames (game-wire/hitches.hpp):
+// Three waits of the game's main thread, all found by looking at what it did in its long frames (game-wire/hitches.hpp):
 //   the crossing   Into a cell whose files still load, the game waits for them in naps of 50 ms, even if they are done after one.
 //   the textures   Drawing takes the renderer's lock for every texture, and so waits while the loader makes another one. A texture gets
 //                  its graphics data as the last step of its making, so one that has it needs no lock.
+//   the clock      The game times each picture with a clock that moves about every 15.6 ms. If that has not moved, or by less than ten, the
+//                  game sleeps for the rest of ten. It now reads an exact clock and does not sleep.
 // Each hook looks at the game's own code first. If that is not what it knows, another mod was there before and the hook stays out.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -71,7 +73,34 @@ __declspec(naked) void precache() {
 }
 }
 
+namespace timing {
+constexpr DWORD Read = 0x771527;                          // GameTimerRecord::Update asks for the time
+constexpr BYTE KnownRead[] = {0xE8, 0xB4, 0x6A, 0xCE, 0xFF};
+constexpr DWORD Nap = 0xAA4FC7;                           // BSTimer::Update: a picture under ten ms sleeps, and counts as ten
+constexpr BYTE KnownNap[] = {0x83, 0x7D, 0xF4, 0x0A, 0x73, 0x1C, 0xB9, 0x0A, 0x00, 0x00, 0x00, 0x2B, 0x4D, 0xF4, 0x89, 0x4D, 0xF0,
+                             0x8B, 0x55, 0xF0, 0x52, 0xFF, 0x15, 0x04, 0xF1, 0xFD, 0x00, 0xC7, 0x45, 0xF4, 0x0A, 0x00, 0x00, 0x00};
+constexpr BYTE OverNap[] = {0xEB, 0x20};                  // to 0xAA4FE9. No time at all already counts as one ms before this
+static_assert(Nap + sizeof OverNap + OverNap[1] == 0xAA4FE9);
+LARGE_INTEGER rate, start;
+DWORD startTicks = 0;
+
+// Milliseconds on the game's own scale, so what it compares with other times still fits.
+DWORD __cdecl now() {
+    LARGE_INTEGER at;
+    QueryPerformanceCounter(&at);
+    return startTicks + static_cast<DWORD>((at.QuadPart - start.QuadPart) * 1000 / rate.QuadPart);
+}
+}
+
 bool same(DWORD address, const BYTE* known, size_t size) { return !std::memcmp(reinterpret_cast<void*>(address), known, size); }
+
+void put(DWORD address, const BYTE* code, size_t size) {
+    DWORD before;
+    VirtualProtect(reinterpret_cast<void*>(address), size, PAGE_EXECUTE_READWRITE, &before);
+    std::memcpy(reinterpret_cast<void*>(address), code, size);
+    VirtualProtect(reinterpret_cast<void*>(address), size, before, &before);
+    FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void*>(address), size);
+}
 
 // A call or a jump to ours, and nothing in the bytes left over.
 void lead(DWORD address, BYTE how, const void* ours, size_t size) {
@@ -80,11 +109,7 @@ void lead(DWORD address, BYTE how, const void* ours, size_t size) {
     code[0] = how;
     const DWORD far_ = reinterpret_cast<DWORD>(ours) - address - 5;
     std::memcpy(code + 1, &far_, 4);
-    DWORD before;
-    VirtualProtect(reinterpret_cast<void*>(address), size, PAGE_EXECUTE_READWRITE, &before);
-    std::memcpy(reinterpret_cast<void*>(address), code, size);
-    VirtualProtect(reinterpret_cast<void*>(address), size, before, &before);
-    FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void*>(address), size);
+    put(address, code, size);
 }
 
 bool wanted(const char* key) { return GetPrivateProfileIntA("Smooth Land", key, 1, Settings) != 0; }
@@ -105,6 +130,17 @@ const char* readyTextures() {
     lead(textures::Precache, 0xE9, textures::precache, 5);
     return "on";
 }
+
+const char* exactClock() {
+    if (!wanted("bExactClock")) return "off in the settings";
+    if (!same(timing::Read, timing::KnownRead, 5) || !same(timing::Nap, timing::KnownNap, sizeof timing::KnownNap)) return "left to another mod";
+    QueryPerformanceFrequency(&timing::rate);
+    QueryPerformanceCounter(&timing::start);
+    timing::startTicks = GetTickCount();
+    lead(timing::Read, 0xE8, timing::now, 5);
+    put(timing::Nap, timing::OverNap, sizeof timing::OverNap);
+    return "on";
+}
 }
 
 extern "C" bool __cdecl NVSEPlugin_Query(const NVSE* nvse, PluginInfo* info) {
@@ -115,7 +151,8 @@ extern "C" bool __cdecl NVSEPlugin_Query(const NVSE* nvse, PluginInfo* info) {
 extern "C" bool __cdecl NVSEPlugin_Load(const NVSE*) {
     const char* naps = crossings();
     const char* ready = readyTextures();
+    const char* exact = exactClock();
     FILE* log = nullptr;
-    if (!fopen_s(&log, "OpenNVSmoothLand.log", "w") && log) std::fprintf(log, "short naps: %s\nready textures: %s\n", naps, ready), std::fclose(log);
+    if (!fopen_s(&log, "OpenNVSmoothLand.log", "w") && log) std::fprintf(log, "short naps: %s\nready textures: %s\nexact clock: %s\n", naps, ready, exact), std::fclose(log);
     return true;
 }

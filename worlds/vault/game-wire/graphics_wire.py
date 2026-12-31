@@ -3,7 +3,8 @@
 FC_TRAVERSAL_XR=1 takes the same trip in TTWVR and the simulated headset, seen from outside only, through the settings of stream_wire.
 FC_GRAPHICS names a 32-bit d3d9.dll for the disposable game (DXVK, for example). Without it the game draws through Windows. Both runs use the
 same display layer. FC_CODE_SEEN names a folder for the game's code of the plain run, to compare with TTWVR's. FC_SMOOTH=1 adds our
-Smooth Land. FC_QUICK=5 flies the fast straight five times and nothing else, for a comparison of two such runs. It measures the game's address space, video memory and main-loop intervals, not GPU presentation.
+Smooth Land. FC_QUICK=5 flies the fast straight five times and nothing else, for a comparison of two such runs. FC_FILM names a folder
+for a film of one more such flight. It measures the game's address space, video memory and main-loop intervals, not GPU presentation.
 """
 import ctypes
 import json
@@ -13,6 +14,7 @@ import shutil
 import subprocess
 import time
 
+import flight_film
 import redirects
 import room
 import stream_wire
@@ -27,6 +29,7 @@ CHOSEN = os.environ.get('FC_GRAPHICS')
 CODE = os.environ.get('FC_CODE_SEEN')
 SMOOTH = Path(__file__).resolve().parents[2] / 'worlds/vault/smooth-land/mod' if os.environ.get('FC_SMOOTH') == '1' else None
 QUICK = int(os.environ.get('FC_QUICK', '0'))
+FILM = os.environ.get('FC_FILM')
 PLACES = (('Goodsprings', 'cow WastelandNV -18 0'), ('Primm', 'cow WastelandNV -17 -16'), ('Novac', 'cow WastelandNV 8 -11'),
           ('Boulder City', 'cow WastelandNV 17 -1'), ('Outer Vegas', 'cow WastelandNV 3 8'), ('North Vegas', 'cow WastelandNV 0 14'))
 FLIGHTS = ((2, 2000, stream_wire.LOOP), (1, 4000, stream_wire.START), (1, 8000, stream_wire.START))
@@ -222,6 +225,11 @@ def run(profile):
         stream_wire.fly(how, speed, *origin)
         say('processor', how, speed, round((processor_ms(pid) - before) / 1000, 2), 'seconds with settling')
         measure(pid, f'after flight at {speed}')
+    if FILM:
+        with flight_film.film(Path(FILM), f"{'vr' if RENDERER else 'flat'}-{'after' if SMOOTH else 'before'}", stream_wire, eyes=RENDERER):
+            stream_wire.fly(1, 8000, *stream_wire.START)
+        say('complete')
+        return
     see_hitches()
     if QUICK:
         say('complete')

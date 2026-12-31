@@ -37,6 +37,8 @@ class Reader(unittest.TestCase):
         self.inputs = []
         self.eligible = True
         self.race = False
+        self.stuck = False
+        self.enterContext(patch.object(rr.private_keys, 'press', self.turn))
 
     def state(self):
         return self.status
@@ -89,13 +91,6 @@ class Reader(unittest.TestCase):
             self.assertIn('if MenuMode || GetPlayerControlsDisabled', code)
             self.current = '1023'
             self.inputs.append('data')
-        elif rr.TABS + '/*:' in code:
-            self.assertIn('GetActiveMenuMode != 1023', code)
-            self.assertIn(f'ClickMenuButton "{rr.TABS}/*:1"', code)
-            self.tab = '3'
-            self.inputs.append('notes')
-            if self.read_on == 'notes':
-                self.selected = self.hover
         else:
             self.assertIn('if GetActiveMenuMode != 1023', code)
             self.assertIn(f'sTitle != "{rr.TITLE}"', code)
@@ -115,6 +110,19 @@ class Reader(unittest.TestCase):
             self.was_read = True
         return '1'
 
+    def turn(self, code, seconds):
+        self.assertEqual(self.current, '1023')
+        if self.stuck:
+            return
+        there = sorted(self.tabs, key=int)
+        at = there.index(self.tab) + {rr.ARROW_LEFT: -1, rr.ARROW_RIGHT: 1}[code]
+        self.tab = there[max(0, min(at, len(there) - 1))]
+        if self.tab == rr.NOTES_TAB:
+            self.inputs.append('notes')
+            if self.read_on == 'notes':
+                self.selected = self.hover
+                self.was_read = True
+
     def test_exact_trip_uses_visible_menu_and_read_flag(self):
         self.assertEqual(rr.read_report(self.profile), self.form)
         self.assertEqual(self.inputs, ['data', 'notes', 'point', 'click'])
@@ -122,6 +130,13 @@ class Reader(unittest.TestCase):
         for command in self.commands:
             self.assertNotRegex(command, r'(?i)\b(AddItem|EquipItem|RemoveItem|SetNoteRead|SetStage|'
                                          r'AddNote|Activate|SetUI\w+|AuxVarSet\w+|CloseActiveMenu)\b')
+
+    def test_the_page_turns_from_either_side_and_a_dead_key_is_no_success(self):
+        self.tab = '4'
+        self.assertEqual(rr.read_report(self.profile), self.form)
+        self.was_read, self.current, self.tab, self.stuck = False, '0', '4', True
+        with self.assertRaisesRegex(RuntimeError, 'did not turn the page'):
+            rr.read_report(self.profile)
 
     def test_probe_is_observational_and_does_not_dump_titles(self):
         self.current = '1023'
@@ -181,7 +196,7 @@ class Reader(unittest.TestCase):
     def test_no_guessing_when_tab_or_report_missing(self):
         self.current = '1023'
         self.tabs = ['4', '2', '1', '0']
-        with self.assertRaisesRegex(RuntimeError, 'fourth'):
+        with self.assertRaisesRegex(RuntimeError, 'no Notes page'):
             rr.read_report(self.profile)
         self.tab = '3'
         for titles in ([], ['Other'], [rr.TITLE, rr.TITLE], [rr.TITLE] + ['Other'] * 48):
