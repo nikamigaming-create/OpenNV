@@ -30,12 +30,17 @@ CODE = os.environ.get('FC_CODE_SEEN')
 SMOOTH = Path(__file__).resolve().parents[2] / 'worlds/vault/smooth-land/mod' if os.environ.get('FC_SMOOTH') == '1' else None
 QUICK = int(os.environ.get('FC_QUICK', '0'))
 FILM = os.environ.get('FC_FILM')
+if FILM:
+    DISPLAY = (1280, 720)                       # the camera copies every picture, and at full size that alone cost more than the game
 PLACES = (('Goodsprings', 'cow WastelandNV -18 0'), ('Primm', 'cow WastelandNV -17 -16'), ('Novac', 'cow WastelandNV 8 -11'),
           ('Boulder City', 'cow WastelandNV 17 -1'), ('Outer Vegas', 'cow WastelandNV 3 8'), ('North Vegas', 'cow WastelandNV 0 14'))
+JUMP = 'cow WastelandNV -5 15'
 FLIGHTS = ((2, 2000, stream_wire.LOOP), (1, 4000, stream_wire.START), (1, 8000, stream_wire.START))
 MB = 1 << 20
+VIEW_APART = 6                                 # of 255, on average, between the two ends of the straight. A still picture gives under one
 KINDS = {0x20000: 'private', 0x40000: 'mapped', 0x1000000: 'image'}
 RENDERER = stream_wire.RENDERER
+CONTROLS = next((up / 'ttwvr-seated-controls' for up in Path(__file__).resolve().parents if (up / 'ttwvr-seated-controls').is_dir()), None)
 if RENDERER:
     if CHOSEN:
         raise RuntimeError('TTWVR brings its own graphics layer')
@@ -116,6 +121,12 @@ def prepare(root):
         if not (SMOOTH / 'NVSE/Plugins/OpenNVSmoothLand.dll').is_file():
             raise RuntimeError('Build Smooth Land first')
         mods['Smooth Land'] = SMOOTH
+    if RENDERER:
+        # The simulated headset keeps showing the first picture that DLSS made. Our own controls module copies them another way.
+        plugins = root / 'controls/NVSE/Plugins'
+        plugins.mkdir(parents=True)
+        shutil.copyfile(CONTROLS / 'build/SeatedControls.dll', plugins / 'SeatedControls.dll')
+        mods['Private controls'] = root / 'controls'
     return mods
 
 
@@ -154,16 +165,60 @@ def intervals(pid, seconds=6):
     return {**row, 'processor_ms_a_frame': round(used / row['frames'], 2)}
 
 
-def see_hitches():
-    """The fast flight once more, now noting what its long frames were doing. Not a measured one."""
+def noted(kind, flight):
+    """A flight that also notes what its long frames were doing. Not a measured one."""
     stream_wire.INSTRUMENT = 'hitches'
     try:
-        stream_wire.fly(1, 8000, *stream_wire.START)
+        flight()
     finally:
         stream_wire.INSTRUMENT = 'timing'
     notes = wire.WIRE / 'hitches.txt'
     if CODE and notes.is_file():
-        shutil.copyfile(notes, Path(CODE, f"hitches-{'ttwvr' if RENDERER else 'flat'}{'-smooth' if SMOOTH else ''}.txt"))
+        shutil.copyfile(notes, Path(CODE, f"hitches-{'ttwvr' if RENDERER else 'flat'}{'-smooth' if SMOOTH else ''}{kind}.txt"))
+
+
+def fast_straight():
+    stream_wire.fly(1, 8000, *stream_wire.START)
+
+
+def restored(profile, pid):
+    """Save and load once, so TTWVR starts from a loaded game as a player does."""
+    save = profile / 'saves/FlightStart.fos'
+    if save.exists():
+        raise RuntimeError('Expected a profile without this save')
+    for _ in range(6):                          # it refuses while the land still settles
+        time.sleep(5)
+        say('save', wire.order('console', 'save ' + save.stem, 30))
+        time.sleep(4)
+        if save.is_file():
+            break
+    else:
+        raise RuntimeError('No save in the private profile')
+    say('load', wire.order('console', 'load ' + save.stem, 30))
+    time.sleep(7)
+    if not wire.up(60) or not wire.wait('loading', '0', 60) or int(wire.state()['process']) != pid:
+        raise RuntimeError('The private save did not load')
+    time.sleep(4)
+
+
+def seen_from(x, y):
+    from PIL import Image
+    stream_wire.checked(f'player.AuxVarSetFlt "*FCFlyX" {x}', f'player.AuxVarSetFlt "*FCFlyY" {y}', 'player.AuxVarSetFlt "*FCFly" 3')
+    time.sleep(4)
+    picture = wire.WIRE.parent / 'checks/seen.png'
+    if wire.eyes(picture) is not True:
+        raise RuntimeError('No picture from the headset')
+    return Image.open(picture.with_name('seen-left.png')).convert('L').resize((64, 64))
+
+
+def check_view():
+    """The headset has to show another place at the other end of the flight. Run it last: a captured picture ends the measuring."""
+    from PIL import ImageChops, ImageStat
+    x, y = stream_wire.START
+    apart = ImageStat.Stat(ImageChops.difference(seen_from(x, y), seen_from(x, stream_wire.SOUTH))).mean[0]
+    say('view apart', round(apart, 1))
+    if apart < VIEW_APART:
+        raise RuntimeError('The picture in the headset did not follow the flight. These numbers do not count.')
 
 
 def fight(pid):
@@ -202,12 +257,15 @@ def run(profile):
     room.enter('Goodsprings')
     pid = int(wire.state()['process'])
     say('graphics', 'TTWVR' if RENDERER else CHOSEN or 'Windows', loaded_modules(pid))
+    if RENDERER:
+        wire.order('console', JUMP, 30)
+        restored(profile, pid)
     stream_wire.checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13', 'DisablePlayerControls 1 1 1 1 1 1 1',
                         f'let rFly := CompileScript "{stream_wire.FLY}"', 'SetGameMainLoopCallback rFly 1 1 1', refs='ref rFly\n')
     measure(pid, 'start')
     if CODE:
         see_code(pid)
-    for place, command in () if QUICK else PLACES:
+    for place, command in () if QUICK or RENDERER else PLACES:
         say('go', place, wire.order('console', command, 30))
         time.sleep(1)
         if not wire.wait('loading', '0', 60):
@@ -217,8 +275,9 @@ def run(profile):
         measure(pid, place)
         say('result', json.dumps({'path': 'standing in ' + place, **intervals(pid)}))
     room.do('ToggleFirstPerson 1')
-    wire.order('console', 'cow WastelandNV -5 15', 30)
-    time.sleep(4)
+    if not RENDERER:
+        wire.order('console', JUMP, 30)
+        time.sleep(4)
     wire.order('console', 'tcl', 5)
     for how, speed, origin in [(1, 8000, stream_wire.START)] * QUICK or FLIGHTS:
         before = processor_ms(pid)
@@ -227,11 +286,15 @@ def run(profile):
         measure(pid, f'after flight at {speed}')
     if FILM:
         with flight_film.film(Path(FILM), f"{'vr' if RENDERER else 'flat'}-{'after' if SMOOTH else 'before'}", stream_wire, eyes=RENDERER):
-            stream_wire.fly(1, 8000, *stream_wire.START)
+            noted('-film', fast_straight)
+        if RENDERER:
+            check_view()
         say('complete')
         return
-    see_hitches()
+    noted('', fast_straight)
     if QUICK:
+        if RENDERER:
+            check_view()
         say('complete')
         return
     fight(pid)

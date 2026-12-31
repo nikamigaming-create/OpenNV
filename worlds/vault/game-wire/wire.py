@@ -61,7 +61,11 @@ def ttwvr(line):
 def headset(*lines):
     """Tell the simulated headset something, and wait until it has done it."""
     worn = WIRE / 'xr'; told = lambda: json.loads((worn / 'state.json').read_text())
-    before = told()['cmdSeq']; (worn / 'next.tmp').write_text('\n'.join(lines) + '\n'); os.replace(worn / 'next.tmp', worn / 'command.txt')
+    for _ in range(100):                                                # the headset may be writing it at this moment
+        try: before = told()['cmdSeq']; break
+        except (OSError, ValueError): time.sleep(.01)
+    else: return 'the headset tells nothing'
+    (worn / 'next.tmp').write_text('\n'.join(lines) + '\n'); os.replace(worn / 'next.tmp', worn / 'command.txt')
     for _ in range(500):
         time.sleep(.02)
         try: now = told()

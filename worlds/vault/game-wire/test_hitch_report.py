@@ -18,6 +18,11 @@ class HitchReport(unittest.TestCase):
         self.assertEqual(whole['00401010'], 40)
         self.assertEqual(own, {'d3d9.dll': 20, '00401010': 20})
 
+    def test_other_threads_belong_to_the_wait_above_them(self):
+        text = 'frame 40\nntdll.dll+1 d3d9.dll+2\n~7 d3d9.dll+9 FalloutNV.exe+1018\nFalloutNV.exe+1018\n'
+        self.assertEqual(hitch_report.frames(text), [(40, [['ntdll.dll+1', 'd3d9.dll+2'], ['FalloutNV.exe+1018']])])
+        self.assertEqual(hitch_report.others(text), {(('ntdll.dll+1', 'd3d9.dll+2'), '7'): [['d3d9.dll+9', 'FalloutNV.exe+1018']]})
+
 
 if __name__ == '__main__':
     unittest.main()

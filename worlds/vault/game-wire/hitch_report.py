@@ -23,13 +23,25 @@ def functions(code, base):
 
 
 def frames(text):
-    """[(milliseconds, [stack, ...]), ...], each stack from the innermost place outwards."""
+    """[(milliseconds, [stack, ...]), ...] of the main thread, each stack from the innermost place outwards."""
     found = []
     for line in text.splitlines():
         if line.startswith('frame '):
             found.append((float(line[6:]), []))
-        elif line and found:
+        elif line and found and line[0] != '~':
             found[-1][1].append(line.split())
+    return found
+
+
+def others(text):
+    """What the busiest other threads did while the main thread waited: {(its wait, thread): [stack, ...]}."""
+    found, waits = collections.defaultdict(list), None
+    for line in text.splitlines():
+        if line.startswith('~'):
+            thread, *stack = line[1:].split()
+            found[waits, thread].append(stack)
+        elif not line.startswith('frame '):
+            waits = tuple(line.split())
     return found
 
 

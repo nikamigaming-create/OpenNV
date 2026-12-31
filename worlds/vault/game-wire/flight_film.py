@@ -9,6 +9,7 @@ from contextlib import contextmanager
 import json
 import mmap
 from pathlib import Path
+import queue
 import struct
 import subprocess
 import sys
@@ -19,7 +20,7 @@ FPS, SLOW = 60, 8
 CANVAS, PANEL, GRAPH = (1920, 1080), (930, 620), (930, 210)
 LEFT, TOP, GAP = 20, 110, 20
 QUIET = {'creationflags': getattr(subprocess, 'CREATE_NO_WINDOW', 0)}
-EYES = Path(__file__).resolve().parents[4] / 'ttwvr-seated-controls/tests/record-eyes.py'
+EYES = next((up / 'ttwvr-seated-controls/tests/record-eyes.py' for up in Path(__file__).resolve().parents if (up / 'ttwvr-seated-controls').is_dir()), None)
 RING, SLOTS = 24, 8
 
 
@@ -42,7 +43,14 @@ class FlatCamera(threading.Thread):
         self.slot = 8 + self.size[0] * self.size[1] * 4
         self.shared = mmap.mmap(-1, RING + SLOTS * self.slot, tagname=name)
         self.out = encoder(self.size, clip, '-rc', 'vbr', '-cq', '17', '-b:v', '0')
+        self.waiting = queue.Queue(64)                    # half a gigabyte at most, for a second in which the encoder is slow
+        self.writer = threading.Thread(target=self.write, daemon=True)
+        self.writer.start()
         self.start()
+
+    def write(self):
+        while (picture := self.waiting.get()) is not None:
+            self.out.stdin.write(picture)
 
     def run(self):
         at = struct.unpack_from('<q', self.shared, 16)[0]
@@ -56,13 +64,15 @@ class FlatCamera(threading.Thread):
                 at = newest - (SLOTS - 2)
             place = RING + at % SLOTS * self.slot
             self.stamps.append(struct.unpack_from('<q', self.shared, place)[0] / 1e7)
-            self.out.stdin.write(self.shared[place + 8:place + self.slot])
+            self.waiting.put(self.shared[place + 8:place + self.slot])
             at += 1
 
     def end(self):
         self.wire.order('end film', '', 5)
         self.over.set()
         self.join(20)
+        self.waiting.put(None)
+        self.writer.join(20)
         self.out.stdin.close()
         if self.out.wait(30) or self.lost:
             raise RuntimeError(f'The camera lost {self.lost} pictures')
@@ -74,20 +84,25 @@ class EyeCamera:
     def __init__(self, clip):
         import wire
         self.wire, self.clip, self.stop = wire, clip, clip.with_suffix('.stop')
-        wire.headset('video on')
+        told = wire.headset('capture layers off', 'capture off', 'capture size 904 1104', 'video mono')          # the shape of one eye
+        if told is not True:
+            raise RuntimeError(f'The headset refused the camera: {told}')
         self.movie = subprocess.Popen([sys.executable, '-B', str(EYES), '--pid', wire.state()['process'], '--eye', 'right', '--out', str(clip), '--fps', str(FPS),
-                                       '--busy', '--encoder', 'h264_nvenc', '--max-kbps', '30000', '--seconds', '40', '--stop-file', str(self.stop)], **QUIET)
+                                       '--busy', '--encoder', 'h264_nvenc', '--max-kbps', '30000', '--seconds', '40', '--stop-file', str(self.stop)],
+                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, **QUIET)
         ready = clip.with_suffix('.ready.json')
         end = time.monotonic() + 15
         while not ready.is_file():
             if self.movie.poll() is not None or time.monotonic() > end:
-                raise RuntimeError('The eye recorder did not start')
+                self.movie.kill()
+                raise RuntimeError('The eye recorder did not start: ' + self.movie.communicate()[0][-600:])
             time.sleep(.05)
 
     def end(self):
         self.stop.touch()
-        if self.movie.wait(40):
-            raise RuntimeError('The eye recorder failed')
+        said = self.movie.communicate(timeout=40)[0]
+        if self.movie.returncode:
+            raise RuntimeError('The eye recorder failed: ' + said[-600:])
         self.wire.headset('video off')
         rows = json.loads(self.clip.with_suffix('.json').read_text())['frames']
         for ending in ('.json', '.ready.json', '.stop'):

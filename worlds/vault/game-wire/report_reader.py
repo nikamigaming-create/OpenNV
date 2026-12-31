@@ -9,8 +9,6 @@ from pathlib import Path
 import re
 import time
 
-import private_keys
-
 
 DATA = 'MapMenu/GLOW_BRANCH'
 TABS = DATA + '/MM_Tabline'
@@ -20,8 +18,7 @@ TEXT = MAIN + '/MM_DataRect/MM_DataTextRect/MM_DataText'
 TITLE = 'Dispatch Report - Plate 77'
 TRIP = 'player.AuxVarGetRef "_FCDReport"'
 CLINIC = 'form 00103DF9 kind 57'
-TAB_COUNT, NOTES_TAB = 5, '3'               # Local Map, World Map, Quests, Misc with the notes, Radio
-ARROW_LEFT, ARROW_RIGHT = 0xCB, 0xCD
+NOTES_TAB = '3'                             # after Local Map, World Map and Quests, before Radio
 
 
 def _private(profile):
@@ -142,17 +139,16 @@ SetFunctionValue 1''', label='opening Data')
             _wait(self.ready, 'Data tab 3 did not show Notes')
 
     def turn_to_notes(self):
-        """Turn the page with the arrow keys, as a player does."""
-        for _ in range(TAB_COUNT):
-            tab = self.ui(TABS + '/_CurrentTab')
-            if tab == NOTES_TAB:
-                return
+        """Click through the tabs until the notes show. A click counts the tabs in another order than a look at their traits does."""
+        for path in _children(self, TABS, 16):
             if self.menu() != '1023' or _private(self.profile) != (self.wire, self.pid):
                 raise RuntimeError('The Data page closed')
-            private_keys.press(ARROW_LEFT if float(tab) > float(NOTES_TAB) else ARROW_RIGHT, .1)
-            _wait(lambda: self.ui(TABS + '/_CurrentTab') != tab, 'The arrow key did not turn the page')
-        if self.ui(TABS + '/_CurrentTab') != NOTES_TAB:
-            raise RuntimeError('There is no Notes page')
+            if not self.checked(f'SetFunctionValue (ClickMenuButton "{path}")', label='turning the page'):
+                raise RuntimeError('The tab refused the click')
+            time.sleep(.4)
+            if self.ui(TABS + '/_CurrentTab') == NOTES_TAB:
+                return
+        raise RuntimeError('There is no Notes page')
 
     def rows(self):
         # Match in the game. The wire only receives the comparison result.

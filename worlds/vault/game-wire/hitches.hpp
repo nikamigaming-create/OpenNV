@@ -1,20 +1,25 @@
 // What the game's main thread was doing in the frames that ran long.
 //
 // While it runs, a thread of our own stops the game's thread about a thousand times a second for a moment, notes where it stands and who
-// called it, and lets it go. Only the notes from long frames are written. This costs some speed, so its flights are not the measured ones.
+// called it, and lets it go. If it waits for something, the busiest other threads are noted too: one of them holds what it waits for.
+// Only the notes from long frames are written. This costs some speed, so its flights are not the measured ones.
 #pragma once
 
 struct Hitches {
     static constexpr int DEPTH = 40;
     static constexpr DWORD CODE = 0x401000, CODE_END = 0xFDF000;
     static constexpr double LONG_FRAME = .025;
-    struct Note { double when; int depth; DWORD at[DEPTH]; };
+    static constexpr int OTHERS = 5, CHOOSE_AFTER = 2000;             // the busiest threads of the first two seconds
+    struct Note { double when; DWORD who; int depth; DWORD at[DEPTH]; };             // who: 0 is the game's main thread
+    struct Other { HANDLE thread; DWORD id; ULONGLONG used; };
     struct Frame { double from, to; };
     std::vector<Note> notes;
     std::vector<Frame> slow;
     std::atomic<bool> running = false;
     HANDLE thread = nullptr, watched = nullptr;
     size_t count = 0;
+    std::vector<Other> others;
+    DWORD waitsFrom = 0, waitsTo = 0;                     // ntdll, where every wait ends
 
     static bool calledFrom(DWORD address) {
         if (address < CODE + 8 || address >= CODE_END) return false;
@@ -35,19 +40,53 @@ struct Hitches {
         return depth;
     }
 
+    static ULONGLONG used(HANDLE it) {
+        FILETIME made, ended, kernel, user;
+        if (!GetThreadTimes(it, &made, &ended, &kernel, &user)) return 0;
+        return (ULONGLONG(kernel.dwHighDateTime + user.dwHighDateTime) << 32) + kernel.dwLowDateTime + user.dwLowDateTime;
+    }
+
+    void findOthers() {
+        MODULEINFO module{};
+        GetModuleInformation(GetCurrentProcess(), GetModuleHandleA("ntdll.dll"), &module, sizeof module);
+        waitsFrom = DWORD(module.lpBaseOfDll), waitsTo = waitsFrom + module.SizeOfImage;
+        HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        THREADENTRY32 entry{sizeof entry};
+        const DWORD player = GetThreadId(watched), own = GetCurrentThreadId();
+        for (BOOL more = Thread32First(all, &entry); more; more = Thread32Next(all, &entry)) {
+            if (entry.th32OwnerProcessID != GetCurrentProcessId() || entry.th32ThreadID == player || entry.th32ThreadID == own) continue;
+            HANDLE it = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, entry.th32ThreadID);
+            if (it) others.push_back({it, entry.th32ThreadID, used(it)});
+        }
+        CloseHandle(all);
+    }
+
+    void keepBusiest() {
+        for (auto& it : others) it.used = used(it.thread) - it.used;
+        std::sort(others.begin(), others.end(), [](const Other& a, const Other& b) { return a.used > b.used; });
+        for (size_t k = OTHERS; k < others.size(); ++k) CloseHandle(others[k].thread);
+        if (others.size() > OTHERS) others.resize(OTHERS);
+    }
+
     void look() {
+        const size_t before = count;
+        look(watched, 0, seconds());
+        if (count == before || notes[before].at[0] < waitsFrom || notes[before].at[0] >= waitsTo || others.size() > OTHERS) return;
+        for (auto& it : others) look(it.thread, it.id, notes[before].when);
+    }
+
+    void look(HANDLE it, DWORD who, double when) {
         static DWORD stack[4096];
         CONTEXT at = {};
         at.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
         SIZE_T size = 0;
-        const double when = seconds();
-        if (SuspendThread(watched) == DWORD(-1)) return;
-        GetThreadContext(watched, &at);
+        if (SuspendThread(it) == DWORD(-1)) return;
+        GetThreadContext(it, &at);
         for (SIZE_T want = sizeof stack; want >= 1024 && !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(at.Esp), stack, want, &size); want /= 2) size = 0;
-        ResumeThread(watched);
+        ResumeThread(it);
         if (count >= notes.size()) return;
         Note& note = notes[count];
-        note.when = when, note.at[0] = at.Eip;
+        note.when = when, note.who = who, note.at[0] = at.Eip;
         int depth = follow(stack, at.Esp, DWORD(size), at.Ebp, note.at + 1, DEPTH - 1);
         // Drivers and some system code keep no frame pointer. Begin at the first frame on the stack that has a real chain above it.
         for (DWORD k = 0; depth < 4 && k + 1 < size / 4; ++k)
@@ -58,11 +97,18 @@ struct Hitches {
 
     std::string start(HANDLE player) {
         if (running) return "hitches already active";
-        notes.resize(40000), slow.clear(), count = 0, watched = player, running = true;
+        notes.resize(90000), slow.clear(), count = 0, watched = player, running = true;
         thread = CreateThread(nullptr, 0, [](void* self) -> DWORD {
             timeBeginPeriod(1);
             SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-            for (auto& me = *static_cast<Hitches*>(self); me.running; Sleep(1)) me.look();
+            auto& me = *static_cast<Hitches*>(self);
+            me.findOthers();
+            for (int turn = 0; me.running; ++turn, Sleep(1)) {
+                if (turn == CHOOSE_AFTER) me.keepBusiest();
+                me.look();
+            }
+            for (auto& it : me.others) CloseHandle(it.thread);
+            me.others.clear();
             timeEndPeriod(1);
             return 0;
         }, this, 0, nullptr);
@@ -81,6 +127,7 @@ struct Hitches {
             text << "frame " << (frame.to - frame.from) * 1000 << "\n";
             for (; k < count && notes[k].when < frame.to; ++k) {
                 if (notes[k].when < frame.from) continue;
+                if (notes[k].who) text << '~' << notes[k].who << ' ';
                 for (int d = 0; d < notes[k].depth; ++d) text << (d ? " " : "") << name(notes[k].at[d]);
                 text << "\n";
             }

@@ -20,6 +20,8 @@
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
 #include <mmsystem.h>
+#include <psapi.h>
+#include <tlhelp32.h>
 #include <dsound.h>
 #include <sstream>
 #include <vector>

@@ -38,7 +38,6 @@ class Reader(unittest.TestCase):
         self.eligible = True
         self.race = False
         self.stuck = False
-        self.enterContext(patch.object(rr.private_keys, 'press', self.turn))
 
     def state(self):
         return self.status
@@ -87,6 +86,10 @@ class Reader(unittest.TestCase):
             self.assertIn(f'GetUIString "{rr.TEXT}/string"', code)
             return str(int(self.selected == self.form and self.was_read and
                            self.body.startswith('ACROSS AMERICA   /   PLATE 77')))
+        tab = re.search(r'ClickMenuButton "' + re.escape(rr.TABS) + r'/\*:(\d+)"', code)
+        if tab:
+            self.turn(self.tabs[int(tab[1])])
+            return '1'
         if 'TogglePipBoy 1023' in code:
             self.assertIn('if MenuMode || GetPlayerControlsDisabled', code)
             self.current = '1023'
@@ -110,13 +113,11 @@ class Reader(unittest.TestCase):
             self.was_read = True
         return '1'
 
-    def turn(self, code, seconds):
+    def turn(self, tab):
         self.assertEqual(self.current, '1023')
         if self.stuck:
             return
-        there = sorted(self.tabs, key=int)
-        at = there.index(self.tab) + {rr.ARROW_LEFT: -1, rr.ARROW_RIGHT: 1}[code]
-        self.tab = there[max(0, min(at, len(there) - 1))]
+        self.tab = tab
         if self.tab == rr.NOTES_TAB:
             self.inputs.append('notes')
             if self.read_on == 'notes':
@@ -131,11 +132,11 @@ class Reader(unittest.TestCase):
             self.assertNotRegex(command, r'(?i)\b(AddItem|EquipItem|RemoveItem|SetNoteRead|SetStage|'
                                          r'AddNote|Activate|SetUI\w+|AuxVarSet\w+|CloseActiveMenu)\b')
 
-    def test_the_page_turns_from_either_side_and_a_dead_key_is_no_success(self):
+    def test_the_page_turns_from_either_side_and_a_dead_click_is_no_success(self):
         self.tab = '4'
         self.assertEqual(rr.read_report(self.profile), self.form)
         self.was_read, self.current, self.tab, self.stuck = False, '0', '4', True
-        with self.assertRaisesRegex(RuntimeError, 'did not turn the page'):
+        with self.assertRaisesRegex(RuntimeError, 'no Notes page'):
             rr.read_report(self.profile)
 
     def test_probe_is_observational_and_does_not_dump_titles(self):
