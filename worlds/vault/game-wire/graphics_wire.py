@@ -2,7 +2,8 @@
 
 FC_TRAVERSAL_XR=1 takes the same trip in TTWVR and the simulated headset, seen from outside only, through the settings of stream_wire.
 FC_GRAPHICS names a 32-bit d3d9.dll for the disposable game (DXVK, for example). Without it the game draws through Windows. Both runs use the
-same display layer. FC_CODE_SEEN names a folder for the game's code of the plain run, to compare with TTWVR's. It measures the game's address space, video memory and main-loop intervals, not GPU presentation.
+same display layer. FC_CODE_SEEN names a folder for the game's code of the plain run, to compare with TTWVR's. FC_SMOOTH=1 adds our
+Smooth Land. FC_QUICK=5 flies the fast straight five times and nothing else, for a comparison of two such runs. It measures the game's address space, video memory and main-loop intervals, not GPU presentation.
 """
 import ctypes
 import json
@@ -24,6 +25,8 @@ WIRE_MOD = stream_wire.WIRE_MOD
 LAYER = Path(__file__).resolve().parents[1] / 'dxvk-proof/build/d3d9.dll'
 CHOSEN = os.environ.get('FC_GRAPHICS')
 CODE = os.environ.get('FC_CODE_SEEN')
+SMOOTH = Path(__file__).resolve().parents[2] / 'worlds/vault/smooth-land/mod' if os.environ.get('FC_SMOOTH') == '1' else None
+QUICK = int(os.environ.get('FC_QUICK', '0'))
 PLACES = (('Goodsprings', 'cow WastelandNV -18 0'), ('Primm', 'cow WastelandNV -17 -16'), ('Novac', 'cow WastelandNV 8 -11'),
           ('Boulder City', 'cow WastelandNV 17 -1'), ('Outer Vegas', 'cow WastelandNV 3 8'), ('North Vegas', 'cow WastelandNV 0 14'))
 FLIGHTS = ((2, 2000, stream_wire.LOOP), (1, 4000, stream_wire.START), (1, 8000, stream_wire.START))
@@ -97,16 +100,20 @@ def say(*words):
 
 
 def prepare(root):
-    if RENDERER:
-        return stream_wire.prepare(root)
-    shutil.copyfile(LAYER, root / 'game/d3d9.dll')
-    (root / 'checks').mkdir(exist_ok=True)
-    os.environ.pop('FC_DIRECT3D', None)
+    if not RENDERER:
+        shutil.copyfile(LAYER, root / 'game/d3d9.dll')
+        (root / 'checks').mkdir(exist_ok=True)
+        os.environ.pop('FC_DIRECT3D', None)
     if CHOSEN:
         other = root / 'game/FCGraphics.dll'
         shutil.copyfile(CHOSEN, other)
         os.environ.update(FC_DIRECT3D=str(other), DXVK_LOG_PATH=str(root / 'checks'), DXVK_LOG_LEVEL='info')
-    return stream_wire.prepare(root)
+    mods = stream_wire.prepare(root)
+    if SMOOTH:
+        if not (SMOOTH / 'NVSE/Plugins/OpenNVSmoothLand.dll').is_file():
+            raise RuntimeError('Build Smooth Land first')
+        mods['Smooth Land'] = SMOOTH
+    return mods
 
 
 def report_worker(root):
@@ -125,8 +132,13 @@ def measure(pid, place):
 
 
 def loaded_modules(pid):
-    said = subprocess.run(['powershell', '-NoProfile', '-Command', f'(Get-Process -Id {pid}).Modules.FileName'], capture_output=True, text=True)
-    return [name for name in said.stdout.splitlines() if any(word in name.lower() for word in ('d3d9', 'fcgraphics', 'vulkan'))]
+    game = redirects.Game(pid)
+    game.close()
+    said = [name for _, _, name in game.modules if any(word in name.lower() for word in ('smoothland', 'd3d9', 'fcgraphics', 'vulkan'))]
+    log = wire.WIRE.parent / 'game/OpenNVSmoothLand.log'
+    if SMOOTH and not log.is_file():
+        raise RuntimeError('Smooth Land did not start')
+    return said + (log.read_text().splitlines() if SMOOTH else [])
 
 
 def intervals(pid, seconds=6):
@@ -148,7 +160,7 @@ def see_hitches():
         stream_wire.INSTRUMENT = 'timing'
     notes = wire.WIRE / 'hitches.txt'
     if CODE and notes.is_file():
-        shutil.copyfile(notes, Path(CODE, 'hitches-ttwvr.txt' if RENDERER else 'hitches-flat.txt'))
+        shutil.copyfile(notes, Path(CODE, f"hitches-{'ttwvr' if RENDERER else 'flat'}{'-smooth' if SMOOTH else ''}.txt"))
 
 
 def fight(pid):
@@ -192,7 +204,7 @@ def run(profile):
     measure(pid, 'start')
     if CODE:
         see_code(pid)
-    for place, command in PLACES:
+    for place, command in () if QUICK else PLACES:
         say('go', place, wire.order('console', command, 30))
         time.sleep(1)
         if not wire.wait('loading', '0', 60):
@@ -205,12 +217,15 @@ def run(profile):
     wire.order('console', 'cow WastelandNV -5 15', 30)
     time.sleep(4)
     wire.order('console', 'tcl', 5)
-    for how, speed, origin in FLIGHTS:
+    for how, speed, origin in [(1, 8000, stream_wire.START)] * QUICK or FLIGHTS:
         before = processor_ms(pid)
         stream_wire.fly(how, speed, *origin)
         say('processor', how, speed, round((processor_ms(pid) - before) / 1000, 2), 'seconds with settling')
         measure(pid, f'after flight at {speed}')
     see_hitches()
+    if QUICK:
+        say('complete')
+        return
     fight(pid)
     if CODE and RENDERER:
         see_code(pid, 'after the fight')

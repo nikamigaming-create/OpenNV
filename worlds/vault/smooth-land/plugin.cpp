@@ -1,0 +1,116 @@
+// Smooth Land: New Vegas waits less while new land comes in. Works in flat and beside TTWVR, which keeps its own memory and drawing.
+//
+// Two waits of the game's main thread, both found by looking at what it did in its long frames (game-wire/hitches.hpp):
+//   the crossing   Into a cell whose files still load, the game waits for them in naps of 50 ms, even if they are done after one.
+//   the textures   Drawing takes the renderer's lock for every texture, and so waits while the loader makes another one. A texture gets
+//                  its graphics data as the last step of its making, so one that has it needs no lock.
+// Each hook looks at the game's own code first. If that is not what it knows, another mod was there before and the hook stays out.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <mmsystem.h>
+#include <cstddef>
+#include <cstdio>
+#include <cstring>
+#include "../map-world/stage/nvse_api.hpp"
+
+namespace {
+constexpr u32 Runtime = 0x040020D0;                       // 1.4.0.525
+constexpr const char* Settings = "Data\\NVSE\\Plugins\\OpenNVSmoothLand.ini";
+
+namespace crossing {
+constexpr DWORD Nap = 0xC3E105, Loader = 0x1202D98, ProgressCall = 0x78;
+constexpr BYTE Known[] = {0x6A, 0x32, 0xFF, 0x15, 0x04, 0xF1, 0xFD, 0x00};      // Sleep(50)
+
+// Behind a loading screen someone counts the progress; there the long naps do no harm and the loader gets the processor.
+void __cdecl nap() {
+    const char* loader = *reinterpret_cast<const char* const*>(Loader);
+    const bool counted = loader && *reinterpret_cast<const DWORD*>(loader + ProgressCall);
+    Sleep(counted ? 50 : 1);
+}
+}
+
+namespace textures {
+constexpr DWORD Prepare = 0xE90B38, Precache = 0xE90C83;
+constexpr BYTE Known[] = {0xA1, 0x48, 0x47, 0x1F, 0x01};                        // mov eax, the renderer
+const DWORD prepareLocked = 0xE90B3D, prepareReady = 0xE90B80, precacheLocked = 0xE90C88, precacheReady = 0xE90CC4;
+
+// The texture is in ebp, in the other place in ebx. Its graphics data goes on in esi, as it does behind the lock.
+__declspec(naked) void prepare() {
+    __asm {
+        mov eax, [ebp + 0x24]
+        test eax, eax
+        jz making
+        push esi
+        push edi
+        mov esi, eax
+        jmp prepareReady
+    making:
+        mov eax, ds:[0x11F4748]
+        jmp prepareLocked
+    }
+}
+
+__declspec(naked) void precache() {
+    __asm {
+        mov eax, [ebx + 0x24]
+        test eax, eax
+        jz making
+        push esi
+        push edi
+        mov esi, eax
+        jmp precacheReady
+    making:
+        mov eax, ds:[0x11F4748]
+        jmp precacheLocked
+    }
+}
+}
+
+bool same(DWORD address, const BYTE* known, size_t size) { return !std::memcmp(reinterpret_cast<void*>(address), known, size); }
+
+// A call or a jump to ours, and nothing in the bytes left over.
+void lead(DWORD address, BYTE how, const void* ours, size_t size) {
+    BYTE code[16];
+    std::memset(code, 0x90, sizeof code);
+    code[0] = how;
+    const DWORD far_ = reinterpret_cast<DWORD>(ours) - address - 5;
+    std::memcpy(code + 1, &far_, 4);
+    DWORD before;
+    VirtualProtect(reinterpret_cast<void*>(address), size, PAGE_EXECUTE_READWRITE, &before);
+    std::memcpy(reinterpret_cast<void*>(address), code, size);
+    VirtualProtect(reinterpret_cast<void*>(address), size, before, &before);
+    FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void*>(address), size);
+}
+
+bool wanted(const char* key) { return GetPrivateProfileIntA("Smooth Land", key, 1, Settings) != 0; }
+
+const char* crossings() {
+    if (!wanted("bShortNaps")) return "off in the settings";
+    if (!same(crossing::Nap, crossing::Known, sizeof crossing::Known)) return "left to another mod";
+    timeBeginPeriod(1);                                   // or a nap of one takes up to sixteen
+    lead(crossing::Nap, 0xE8, crossing::nap, sizeof crossing::Known);
+    return "on";
+}
+
+const char* readyTextures() {
+    if (!wanted("bReadyTextures")) return "off in the settings";
+    if (!same(textures::Prepare, textures::Known, 5) || !same(textures::Precache, textures::Known, 5)) return "left to another mod";
+    lead(textures::Prepare, 0xE9, textures::prepare, 5);
+    lead(textures::Precache, 0xE9, textures::precache, 5);
+    return "on";
+}
+}
+
+extern "C" bool __cdecl NVSEPlugin_Query(const NVSE* nvse, PluginInfo* info) {
+    info->infoVersion = 1, info->name = "OpenNV Smooth Land", info->version = 1;
+    return !nvse->isEditor && nvse->runtime == Runtime && nvse->version >= 6;
+}
+
+extern "C" bool __cdecl NVSEPlugin_Load(const NVSE*) {
+    const char* naps = crossings();
+    const char* ready = readyTextures();
+    FILE* log = nullptr;
+    if (!fopen_s(&log, "OpenNVSmoothLand.log", "w") && log) std::fprintf(log, "short naps: %s\nready textures: %s\n", naps, ready), std::fclose(log);
+    return true;
+}

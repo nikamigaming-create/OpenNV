@@ -1,0 +1,11 @@
+@echo off
+setlocal
+call "%~dp0..\map-world\stage\msvc32.cmd"
+if errorlevel 1 exit /b 1
+cd /d "%~dp0"
+if not exist mod\NVSE\Plugins mkdir mod\NVSE\Plugins
+if not exist obj mkdir obj
+cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT /LD plugin.cpp /Fo:obj\plugin.obj /Fe:mod\NVSE\Plugins\OpenNVSmoothLand.dll /link winmm.lib /DEF:plugin.def /IMPLIB:obj\plugin.lib
+if errorlevel 1 exit /b 1
+copy /y OpenNVSmoothLand.ini mod\NVSE\Plugins >nul
+exit /b 0

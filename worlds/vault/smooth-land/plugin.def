@@ -1,0 +1,4 @@
+LIBRARY OpenNVSmoothLand
+EXPORTS
+ NVSEPlugin_Query
+ NVSEPlugin_Load
