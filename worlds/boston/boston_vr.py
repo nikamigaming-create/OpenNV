@@ -25,7 +25,9 @@ KIT = Path(os.environ.get('FC_VR_KIT', 'D:/code/ttwvr-seated-controls'))
 sys.path.append(str(KIT / 'tests'))
 OUT = Path(os.environ['FC_BOSTON_OUT'])
 FILM = os.environ.get('FC_BOSTON_FILM') == '1'
-PLUGINS, EXTRA_MODS = ('FCBoston.esp', 'FCBostonHunt.esp'), ()
+HUNT = os.environ.get('FC_BOSTON_QUEST')                  # the four cells have one, a larger area has none
+PLUGINS, EXTRA_MODS = ('FCBoston.esp', *(('FCBostonHunt.esp',) if HUNT else ())), ()
+NAME = os.environ.get('FC_BOSTON_NAME', 'vr')
 RENDERER, DISPLAY = True, rt_trial.DISPLAY
 WISHES = (*rt_trial.renderer.WISHES, ('fDefaultMasterVolume', .5 if FILM else 0), ('fDefaultMusicVolume', 0), ('fMainMenuMusicVolume', 0))
 launch_environment, report_worker = rt_trial.launch_environment, rt_trial.report_worker
@@ -40,11 +42,11 @@ UNIT = 70                                               # units in a metre
 
 def prepare(root):
     OUT.mkdir(parents=True, exist_ok=True)
-    return {'Boston': Path(os.environ['FC_BOSTON']), 'Hunt': Path(os.environ['FC_BOSTON_QUEST']), **rt_trial.prepare(root)}
+    return {'Boston': Path(os.environ['FC_BOSTON']), **({'Hunt': Path(HUNT)} if HUNT else {}), **rt_trial.prepare(root)}
 
 
 def say(what, **told):
-    player.write(OUT / 'vr.txt', what, told)
+    player.write(OUT / f'{NAME}.txt', what, told)
 
 
 def headset(*lines):
@@ -146,7 +148,7 @@ def measure():
     for k in (0, 3):
         face(k * 45)
         time.sleep(1.5)
-        say('picture', angle=k * 45, came=wire.eyes(OUT / f'vr-{k}.png'))
+        say('picture', angle=k * 45, came=wire.eyes(OUT / f'{NAME}-{k}.png'))
 
 
 def takes():
@@ -188,7 +190,7 @@ def takes():
 
 
 def run(profile):
-    (OUT / 'vr.txt').unlink(missing_ok=True)
+    (OUT / f'{NAME}.txt').unlink(missing_ok=True)
     root = wire.WIRE.parent
     rt_trial.settled_title(root)
     if rt_trial.TRACING:

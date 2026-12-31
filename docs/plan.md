@@ -18,7 +18,7 @@ through a checked pull request.
 | The road, the stop, the worlds' gates, the fleet | New Vegas and Fallout 3, joined by Tale of Two Wastelands | Required. TTWVR needs it too, and the road is built on its files |
 | Florida | Nothing more | Always included. It is ours, and it carries our own squad game on the Tactics system |
 | Fallout, Fallout 2, Tactics | The player's own copy of each | Optional. Whoever lacks one sees that road closed, and nothing else changes |
-| Boston, later | The player's own Fallout 4 | Optional add-on, wanted by the owner. Nothing is converted or measured yet |
+| Boston, later | The player's own Fallout 4 | Optional add-on, wanted by the owner. One downtown block runs in the engine, see [the Fallout 4 proof](#two-lines-one-branch) |
 | Vehicles | New Vegas Drivables, installed by the player | Relied on, never shipped |
 
 The installer works on the player's own PC, as Tale of Two Wastelands does: it reads the games they own and bakes our plugins and archives there. No game file is passed on. What it bakes follows the same rules that OpenNV applies while it runs, so a rule is written once and serves both. There is no such installer yet. The road also names `YUPTTW.esm` as a master, a separate patch mod; that has to go before a release.
@@ -79,12 +79,12 @@ The current build counts are scoped to the selected private plugins. Test setups
 | Graphics | `worlds/vault/flat-dxvk`, `worlds/vault/smooth-land` | Our DXVK build for flat with tighter texture packing. Land streaming through the game's own memory calls. | The list below, in order. |
 | Fallout, Fallout 2 and Tactics | `worlds/classic`, `worlds/tactics` | Nobody works on them today. Their state is in the tables below. | Order steps 3 and 4: three Tactics missions in sequence, then each classic story from its own beginning. |
 | Florida | `mods/high-water`, `mods/squad` | Nobody works on it today. One staged run reached Miami and got 77 home. | Order step 2: the full loop without staged steps. |
-| Boston proof | Nothing yet | Nothing is converted, measured or proven. | The proof below. |
+| Boston proof | [`worlds/boston`](../worlds/boston/README.md) | One downtown block of four cells is converted, walked and measured. One small quest is translated. | The table and the verdict below. |
 
 **The Fallout 4 proof.** Wanted by the owner on 31 December 2026, and it decides whether Boston becomes a line of its own. It converts on the player's PC from the player's own Fallout 4, like Tale of Two Wastelands does. Two parts, in order:
 
 1. One downtown block in New Vegas, walkable, with its own collision. Pieces are merged and simplified once during the conversion, with distant versions, never while playing. Measure the same walk with the untouched pieces and with the merged ones: frame time, worst frame, draw calls and memory. That says how much simplifying is needed.
-2. One small quest from start to finish. Fallout 4's scripts are Papyrus, which New Vegas cannot run. The Creation Kit supplies them as readable source. Translate doors, triggers and quest steps by tool, and count what a tool cannot do: waits inside a script, scripts running side by side, dialogue scenes, settlements. Bethesda's script source and anything translated from it stays on the player's PC.
+2. One small quest from start to finish. Fallout 4's scripts are Papyrus, which New Vegas cannot run. Our own reader takes the compiled scripts out of the player's archives, so the Creation Kit is not needed. Translate doors, triggers and quest steps by tool, and count what a tool cannot do: waits inside a script, scripts running side by side, dialogue scenes, settlements. Bethesda's script source and anything translated from it stays on the player's PC.
 
 **How they stay together.** One private New Vegas at a time, through `local/bench/lane.sh`, the two lines taking turns. Building and checking files goes on beside a running game. A change to shared harness files under `worlds/vault/game-wire` runs both lines' tests before it is committed. Films for the Long Haul use the flat graphics layer once it has passed its own checks, so each film also tests it.
 
