@@ -110,7 +110,7 @@ def closure(scene,n,alt):
     for d in (-1,1):
         ay=y-d*1540
         local,angle=frame(t,ay,alt)
-        scene.sign(0x1109,*local(446*d),angle+(180 if d<0 else 0),1.16,extra=condition)
+        scene.sign(0x1109,*local(446*d),angle+(180 if d<0 else 0),extra=condition)
         for j in range(2,5):
             local,angle=frame(t,y-d*j*321,alt)
             scene.stat(0x1dd62,*local(-364*d),extra=condition,dz=-2)
@@ -120,7 +120,7 @@ def closure(scene,n,alt):
         before,theta=frame(t,sign*which-d*920)
         right=r.side*d>0
         idx=(0x110a+int(right)) if not alt else (0x110c+int(right))
-        scene.sign(idx,*before(552*d),theta+(180 if d<0 else 0),1.3,extra=condition)
+        scene.sign(idx,*before(552*d),theta+(180 if d<0 else 0),extra=condition)
         # Follow the open branch. Mark posts from both directions.
         for delta in (1750,2440,3050,4100,5420):
             nextpoint,_=frame(t,sign*which+d*delta,not alt)
@@ -159,7 +159,7 @@ def landmarks(scene,n):
     a=link_points(t,s)
     x,y,z=a[0]
     for d in (1,-1):
-        scene.sign(0 if d==1 else 1,525*d,y-d*1450,0 if d==1 else 180,1.17)
+        scene.sign(0 if d==1 else 1,525*d,y-d*1450,0 if d==1 else 180)
     for j in range(11,len(a)-10,7):
         x,y,z=a[j]
         dx,dy=a[j+1][0]-a[j-1][0],a[j+1][1]-a[j-1][1]

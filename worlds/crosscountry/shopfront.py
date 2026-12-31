@@ -137,7 +137,7 @@ def place(scene):
     u,v,cant,k=BOARD[r.number-1]
     x,y=r.lane+r.side*u,r.town_y+v
     yaw=(math.copysign(90,u)+cant)*r.side
-    scene.sign(0x1400+r.number,x,y,yaw,k)
+    scene.stat(SELF+0x1400+r.number,x,y,yaw=yaw,scale=k,dz=-2)
     scene.landmarks.append(('shopfront',x,y,r.town_z-2,yaw,114*k,20*k,False))
     a=math.radians(yaw)
     c,s=abs(math.cos(a)),abs(math.sin(a))

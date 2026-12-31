@@ -1,0 +1,85 @@
+; Four gators lie under the walkway. They come up the fallen slabs at both sides when the player is in its middle.
+; The pelican sits on the far roof with what it took. Whoever comes near gets it back. Says 1 when the player has it again.
+float fClock
+int iGator
+int iDead
+int iFree
+ref rGator
+ref rPrey
+ref rBird
+ref rGear
+ref rSpot
+ref rSound
+ref rStart
+ref rFog
+string_var sModel
+begin function { fClock }
+    let rBird := GetFormFromMod "KingTide.esp" "000A12"
+    if (player.AuxVarGetFlt "_KTGators") == 0
+        if (player.GetPos X) > -420 && (player.GetPos X) < 700 && (player.GetPos Y) > 2450
+            player.AuxVarSetFlt "_KTGators" 1
+            player.AuxVarSetFlt "_KTSince" fClock
+            while iGator < 4
+                let rGator := player.AuxVarGetRef "_KTGator" iGator
+                rGator.Enable 0
+                ; The first two go for the player, the others for the squad.
+                let rPrey := player
+                if iGator > 1
+                    let rPrey := player.AuxVarGetRef "_KTMate" (iGator - 2)
+                    if eval !(IsReference rPrey)
+                        let rPrey := player
+                    endif
+                endif
+                rGator.StartCombat rPrey
+                let iGator += 1
+            loop
+            let rGator := player.AuxVarGetRef "_KTGator" 0
+            let rSound := GetFormFromMod "KingTide.esp" "000891"
+            rGator.PlaySound3D rSound
+            let rSound := GetFormFromMod "KingTide.esp" "000880"
+            rGator.PlaySound3D rSound
+        endif
+    endif
+    while iGator < 4
+        let rGator := player.AuxVarGetRef "_KTGator" iGator
+        ; After a minute whoever still lurks in the water, away from the player, has had enough and dives. The story never waits for it.
+        if fClock > (player.AuxVarGetFlt "_KTSince") + 60 && rGator.GetDead == 0 && (rGator.GetPos Z) < 40 && (rGator.GetDistance player) > 450
+            rGator.Disable 1
+        endif
+        let iDead += (rGator.GetDead || rGator.GetDisabled)
+        let iGator += 1
+    loop
+    if (player.AuxVarGetFlt "_KTGators") == 0
+        let iDead := 0
+    endif
+
+    ; The last one is dead, and the fog rolls in while the player climbs up to the pelican.
+    if iDead > 3 && (player.AuxVarGetFlt "_KTFoggy") == 0
+        player.AuxVarSetFlt "_KTFoggy" 1
+        let rFog := GetFormFromMod "KingTide.esp" "000807"
+        SetWeather rFog 1
+    endif
+
+    let rGear := player.AuxVarGetRef "_KTGear"
+    if (IsFormValid rGear) == 0
+        ; It got nothing, because the player's hands were empty or because it was shot.
+        let iFree := 1
+    elseif rBird.GetDead == 0 && (rBird.GetDistance player) < 330 && (player.AuxVarGetFlt "_KTDropped") == 0
+        player.AuxVarSetFlt "_KTDropped" 1
+        let sModel := "Load|" + (GetModelPath rGear)
+        AttachModel rBird 0 sModel
+        sv_Destruct sModel
+        rBird.Drop rGear 1
+        let rSound := GetFormFromMod "KingTide.esp" "00088B"
+        rBird.PlaySound3D rSound
+        let rSpot := GetFormFromMod "KingTide.esp" "000A15"
+        let rStart := CompileScript "KingTide/FlyStart.txt"
+        Call rStart rBird rSpot
+    elseif (player.GetItemCount rGear) > 0
+        let iFree := 1
+    endif
+    if (player.AuxVarGetFlt "_KTGators") == 0
+        let iFree := 0
+    endif
+    SetFunctionValue (iFree && iDead > 3)
+end

@@ -44,6 +44,18 @@ class Lidar(unittest.TestCase):
         self.assertGreater(right[2], right[0] + 40)
         self.assertLess(abs(left[0] - left[2]), 25)
 
+    def test_sees_a_rock_that_is_open_behind(self):
+        half = box((0, 0, 200), (200, 30, 200))
+        half = half[~(half[..., 1] > 29).all(1)]         # a wall of rock without its north side
+        side = 1500
+        a, b, c, d = (-side, -side, 0), (side, -side, 0), (side, side, 0), (-side, side, 0)
+        land = np.array([(a, b, c), (a, c, d)], float)
+        rays = Rays(Path(self.kept.name), np.concatenate([land, half]), np.r_[[-1, -1], np.zeros(len(half))].astype(np.int32), np.r_[[GROUND] * 2, [0] * len(half)].astype(np.uint8))
+        scene = SimpleNamespace(rays=rays, things=[SimpleNamespace(number=0, said='cliff', model='cliff')])
+        north, south = lidar.hollow(scene, np.array((-512, 300)), np.array((512, 1324))), lidar.hollow(scene, np.array((-512, -1324)), np.array((512, -300)))
+        self.assertEqual([one.thing for one in north], ['cliff'])
+        self.assertEqual(south, [])
+
 
 if __name__ == '__main__':
     unittest.main()

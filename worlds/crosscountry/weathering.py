@@ -7,7 +7,7 @@ import math
 import random
 from .atlas import REGIONS
 from .records import SELF
-from .roadside import STYLE
+from .roadside import STYLE,TRACK,RAILHEAD
 
 def yards(scene):
     r=scene.r
@@ -104,7 +104,4 @@ def yards(scene):
             if j%2==0:scene.stat(0x3bf5,x-432*r.side,y,r.town_z+328)
     for name,x,y,z,yaw,w,h,end in scene.landmarks:
         if name in ('train','carriage','engine'):
-            scene.stat(SELF+0x1150,x,y,z-2,0,scale=1)
-            for side in (1,-1):
-                scene.stat(SELF+0x1151,x,y+side*(544 if name=='carriage' else 612),z-2,0,
-                           scale=.94 if name=='carriage' else 1)
+            for along in range(-768,769,512):scene.stat(TRACK,x,y+along,z-RAILHEAD)

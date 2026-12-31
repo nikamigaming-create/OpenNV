@@ -11,7 +11,7 @@ BUILT = LOCAL / 'worlds/built'
 LANDS = ((BUILT / 'OpenNV by Filthy Casuals - Southern California', 'FCFallout1.esp'),
          (BUILT / 'OpenNV by Filthy Casuals - New California', 'FCFallout2.esp'),
          (LOCAL / 'worlds/built-tactics/Data', 'FCTactics.esp'),
-         (LOCAL / 'high-water/mod', 'HighWater.esp'),
+         (LOCAL / 'king-tide/mod', 'KingTide.esp'),
          (BUILT / 'the-long-haul/Data', 'FCTheLongHaul.esp'),
          (BUILT / 'OpenNV by Filthy Casuals - Southern California to The Long Haul', 'FCFallout1LongHaul.esp'),
          (BUILT / 'OpenNV by Filthy Casuals - New California to The Long Haul', 'FCFallout2LongHaul.esp'))

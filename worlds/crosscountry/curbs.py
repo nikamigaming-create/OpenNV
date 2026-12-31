@@ -90,13 +90,13 @@ def wayfinding(scene):
                         if any(abs(t.ground(x+i,y)-r.town_z)>6 for i in (-136,0,136)):continue
                         yield distance+abs(shift-540)+(0 if side==d else 655),x,y
         _,x,y=min(options())
-        scene.sign(2+n,x,y,yaw,1.05)
+        scene.sign(2+n,x,y,yaw)
         scene.landmarks.append(('turnboard',x,y,t.ground(x,y)-2,yaw,136,12,False))
         scene.sites.append((x-136,x+136,y-12,y+12))
         # Measure the approach from the town's crossroads. These can be
         # four road segments away from the main connector.
         x,y=r.lane+d*556,r.town_y-5540*d
-        scene.sign(7,x,y,yaw,1.25)
+        scene.sign(7,x,y,yaw)
         scene.sites.append((x-162,x+162,y-14,y+14))
 
 def detail(scene):

@@ -30,7 +30,7 @@
 
 ## 30 December 2026 UTC - the full Atlantic route and coastal land
 
-- The signed TTW driver crossed Capital Pier to Keys Landing with the same gear in 496.2 seconds at the controls and 4.134 game hours. All eight areas appeared in order, with 143 sampled cells and zero missing vehicle or floor frames. The driver chose High Water, reached Miami, took all three parts by key, repaired 77 and got home with the licence. No tgm. The trial jumped to the raft, skipped story beats and used the short road home.
+- The signed TTW driver crossed Capital Pier to Keys Landing with the same gear in 496.2 seconds at the controls and 4.134 game hours. All eight areas appeared in order, with 143 sampled cells and zero missing vehicle or floor frames. The driver chose King Tide, reached Miami, took all three parts by key, repaired 77 and got home with the licence. No tgm. The trial jumped to the raft, skipped story beats and used the short road home.
 - The native land and horizon now share 756 tide-line plantings, with a different mix for the inlets, marshes and keys. The skiff has a moving wake and spray. The joint audit checked 3,132 cells including shared edges. The flat Kestrel left Sandy Valley and landed at Capital in 250.0 seconds on this build. All eight areas registered. It kept the same gear and reported zero missing cab frames. The driver walked the ramp in 29.62 seconds and boarded the skiff, without a relocation during the walk.
 
 ## 30 December 2026 UTC - Freeport rescue and mission faces
@@ -74,7 +74,7 @@
 
 - `a17d99ae` ships all arrival functions from source and tests hook order and save guards. The private return trial uses the game's Activate binding and records assistance per part. It refuses a missing yard and closes its process handle. The 275 map tests passed before the live launch.
 - Source mirrors updated under `local/map-world` and `local/game-wire`. The diagnostic terminal driver is local under `tmp/hill`. The isolated trial uses the signed driver fixture, direct setup and six frames. No claim of a road journey from this setup.
-- The owner requested a current overhead view and smooth high-speed travel across large lands, in flat and VR. The existing Glades diagnostic supplied a weapon with no clothes and used scripted steps. At the target the terrain lies approximately 41 cm below the surface. Actual foot contact remains unmeasured. A selected frame from the owner's earlier local footage is in `outputs/High Water/Glades-flamingos.png`.
+- The owner requested a current overhead view and smooth high-speed travel across large lands, in flat and VR. The existing Glades diagnostic supplied a weapon with no clothes and used scripted steps. At the target the terrain lies approximately 41 cm below the surface. Actual foot contact remains unmeasured. A selected frame from the owner's earlier local footage is in `outputs/King Tide/Glades-flamingos.png`.
 
 ## 30 December 2026 UTC - hill script review
 
@@ -93,7 +93,7 @@
 
 - `f454a6d7` connects the first three missions to squad orders and records scripted help. The land audit reported exactly three stale squad functions. Replaced only the shared functions in `local/worlds/built-tactics/Data` from the reviewed source. A repeat audit and the mission runs are still due. No new Tactics quest result.
 
-## 30 December 2026 UTC - High Water source
+## 30 December 2026 UTC - King Tide source
 
 - `defeb55c` removes the squad master dependency, ships the shared orders, separates boat release from weather and clock cleanup, and checks the installed scripts. A local comparison caught 16 differences in the earlier build, including missing `Loose.txt`. The stale build cannot prove the return or falling damage. The rebuild and private runs follow the hill. No game files changed.
 

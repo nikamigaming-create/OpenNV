@@ -81,7 +81,7 @@ class Scripts(unittest.TestCase):
 
     def test_other_plugins_are_only_asked_for(self):
         """A land that is switched off stops at the board, and every thing taken from one is asked for by name."""
-        for plugin in ('FCFallout1.esp', 'FCFallout2.esp', 'HighWater.esp'):
+        for plugin in ('FCFallout1.esp', 'FCFallout2.esp', 'KingTide.esp'):
             self.assertIn(f'GetModIndex "{plugin}"', SCRIPTS['LandMap'])
         self.assertNotIn('MAST', (Path(__file__).with_name('other_lands.py')).read_text('utf-8'))
 

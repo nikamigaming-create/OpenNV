@@ -32,7 +32,7 @@ class Mouths(unittest.TestCase):
             from worlds.crosscountry.records import sources,text
             models={i:text(dict(f)[b'MODL']).lower().replace('/','\\') for s in sources() for t in (b'STAT',b'SCOL',b'MSTT') for i,f in s.named(t) if b'MODL' in dict(f)}
         except Exception as gone:self.skipTest(f'needs the player\'s own game: {gone!r}')
-        parts=[(s.__name__,p) for pair in mouths.SCENES for s in pair for p in s()]+[('tunnel',p) for size in sorted({1.1,*mouths.CREST}) for p in mouths.tunnel(size)]
+        parts=[(s.__name__,p) for pair in mouths.SCENES for s in pair for p in s()]+[('tunnel',p) for p in mouths.tunnel()]
         missing={hex(p[0]) for _,p in parts if p[0] not in models};self.assertEqual(missing,set())
         library=files.Files(dict.fromkeys(s.path.parent for s in sources()));got={path:library.read(path) for path in {'meshes\\'+models[p[0]] for _,p in parts}};blocked=[]
         # Both what is drawn and what one bumps into: they are not the same shape in the game's own rocks.

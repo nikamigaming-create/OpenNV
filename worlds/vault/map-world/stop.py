@@ -34,11 +34,11 @@ YARD = [(STATION, 0, 0, 0, 270), (PUMPS, 1012, 13, 22, 270), (DINER, 260, 2150, 
         (NUKA, 520, -430, -4, 90), (SUNSET, 520, -330, -4, 90), (BENCH, 540, 330, -4, 90), (JUKEBOX, 690, 1720, 64, 270),
         (UMBRELLA, 1040, 1650, -4, 0), (UMBRELLA, 1130, 2560, -4, 40), (UMBRELLA, 980, 2820, -4, 80), (GRILL, 760, 1420, -4, 0),
         (WINDMILL, -900, 900, -4, 200), (TANK, -760, 1450, 0, 0), (CLOTHES, -700, -700, 0, 20), (MAIL, 1560, 900, -11, 90),
-        (TRUCK, 60, -1400, 3, 4), (TRAILER, 150, -2150, 0, 8), (TIRES, -330, -520, 0, 0), (TIRES2, -250, -600, -4, 30),
+        (TRUCK, 60, -1400, 3, 4), (TRAILER, 660, -2960, 0, 96), (TIRES, -330, -520, 0, 0), (TIRES2, -250, -600, -4, 30),
         (LAMP, 1540, -760, -7, 270), (LAMP, 1540, 1180, -7, 270), (BOARD, 2900, 3300, 0, 215),
-        (0x0225FE, 560, -2330, 8, 200), (TIRES, -560, -2250, 0, 40), (TIRES, -640, -2120, 0, 110), (TIRES2, -520, -2380, -4, 200)]
+        (0x0225FE, -260, -2960, 8, 80), (TIRES, -790, -2250, 0, 40), (TIRES, -800, -2090, 0, 110), (TIRES2, -780, -2400, -4, 200)]
 # Round the back of the truck yard, a fence of whatever the road left lying about.
-FENCE = [(JUNK[k % 2], -900, -900 - 480 * k, 0, 0) for k in range(4)] + [(JUNK[k % 2], -650 + 480 * k, -2580, 0, 90) for k in range(2)]
+FENCE = [(JUNK[k % 2], -900, -900 - 480 * k, 0, 0) for k in range(4)] + [(JUNK[k % 2], -650 + 480 * k, -2700, 0, 90) for k in range(2)]
 # Inside: what a guest sits on, eats from and walks past. The diner's floor is at 35 and its counter at 111, the garage's floor at 17.
 TILL, STOOL, BOOTH, TABLE, CHAIR, LAWN = OWN | 0xD14, 0x07DF86, 0x07DF90, 0x1083A5, 0x0157F2, 0x153553
 URN, RADIO, BENCHWORK, RACK, ENGINE, TIRE, BUCKET, SHADE = 0x02E3B2, 0x16B668, 0x075005, 0x01CC27, 0x0CBC8E, 0x03DDBA, 0x127B45, 0x015744
@@ -52,6 +52,11 @@ GARAGE = (OWN | 0xD17, 600, -1300, -4, 270)
 ROOMS += [(BENCHWORK, -480, -990, 14, 0), (0x127B85, -330, -985, -1, 0), (0x127B85, -240, -988, -1, 4), (RACK, -130, -970, -1, 180), (RACK, -30, -970, -1, 180),
           (ENGINE, -235, -988, 74, 70), (ENGINE, -470, -1330, 27, 20), (TIRES, -590, -1560, -1, 0), (TIRES, -510, -1610, -1, 60), (TIRES2, -400, -1600, -1, 10), (TIRE, 250, -1590, -1, 30),
           (0x050E08, -610, -1180, -1, 0), (0x050E08, -625, -1240, -1, 50), (BUCKET, -300, -1200, -1, 0), (BUCKET, 330, -1010, -1, 0), (LAWN, 470, -1010, 29, 200), (RADIO, -330, -985, 48, 170)]
+# The empty bay beside it, kept ready for something. Everything in it is clean, turned on and unused, and nobody says what it waits for.
+BAY = (OWN | 0xD17, 600, -2140, -4, 270)
+POWER, SPOT, WIRED = 0x036D29, 0x165BE1, 0x0281A8
+ROOMS += [(POWER, -600, -2140, -1, 90), (WIRED, -600, -2040, 21, 90), (SPOT, -560, -1880, 5, 235), (SPOT, -560, -2400, 5, 305),
+          (0x050E08, -330, -1822, -1, 0), (RACK, -200, -1812, -1, 180), (RACK, -100, -1812, -1, 180), (0x127B85, 40, -1828, -1, 0), (OWN | 0xE50, 52, -1832, 48, 12), (LAWN, 470, -1850, 29, 215)]          # 0xE50: the booking slip (gear.py)
 # The way to the vault is meant to be found: a shelter sign over the garage door of the station, a second one over the hatch.
 ROOMS += [(0x015476, 560, 470, 0, 270)]
 # On the shelves, as New Vegas models them: the file, how far its middle is over its foot, and how wide it is.
@@ -61,12 +66,13 @@ GOOD, SHELVES = OWN | 0xEE0, (22, 65, 106, 148)
 # Lamps: colour, how far they reach, how strong, where they hang, and whether they burn at night only. The game's night turns red and blue towards pink, so they are yellower than they look.
 LIGHTS = [('Diner', (255, 204, 138), 480, .8, ((330, 1750, 300), (330, 2500, 300)), 0), ('Garage', (255, 190, 120), 430, 1.2, ((60, 200, 230),), 0), ('Counter', (255, 200, 44), 620, 1.7, ((340, 1700, 250), (340, 2150, 250), (340, 2600, 250)), 1),
           ('Pumps', (255, 206, 60), 1100, 2.2, ((800, 13, 270), (1130, 300, 270)), 1), ('Porch', (255, 192, 34), 760, 1.6, ((720, 2150, 210), (760, 1600, 190), (760, 2650, 190), (480, 1000, 190)), 1), ('Street', (255, 214, 84), 1100, 1.6, ((1451, -760, 500), (1451, 1180, 500)), 1),
-          ('Bay', (255, 200, 128), 760, 1.7, ((330, -1300, 330), (-330, -1300, 330)), 0), ('Hatch', (120, 200, 255), 260, 1.5, ((-90, 210, 120),), 0)]
+          ('Bay', (255, 200, 128), 760, 1.7, ((330, -1300, 330), (-330, -1300, 330)), 0),
+          ('Kept', (232, 240, 255), 780, 2.1, ((60, -2140, 330), (-420, -2140, 330)), 0), ('Hatch', (120, 200, 255), 260, 1.5, ((-90, 210, 120),), 0)]
 NIGHT = OWN | 0xEA1                                                      # what burns at night only follows this mark
 # Strings of small lamps: from, to, and how far they sag.
 STRINGS = [((420, 420, 318), (590, 2010, 284), 80), ((484, 1500, 284), (586, 1990, 284), 26), ((586, 2310, 284), (484, 2810, 284), 26), ((1000, 640, 330), (590, 2010, 284), 70)]
 WALK, GATE = OWN | 0xEA0, (40, 210, 17)                                 # the ground people walk on, and where one stands at the hatch
-WALK_LOW, WALK_HIGH, WALK_FROM = (-480, -2496), (1728, 3024), (1500, -300)
+WALK_LOW, WALK_HIGH, WALK_FROM = (-480, -2640), (1728, 3024), (1500, -300)
 
 HATCH, LADDER = (-90, 210, 27, 90), (500, -1760, 2, 0)             # the way down, in the back corner of the garage, and where it ends in the vault
 SIGN = (1480, 560, 0, 90)                                              # our own THE LONG HAUL, tall enough to be read from far down the road
@@ -158,18 +164,18 @@ def rows():
         plant = int(luck.choice(YUCCAS if luck.random() < .7 else CACTI)); plants.append((plant, x, y, float(height(x, y)) - 1, luck.uniform(0, 360), luck.uniform(.8, 1.5)))
     return here + [(*row, 1.) for row in FENCE] + plants + rock
 
-def furnished(): return [(*row, 1.) for row in ROOMS] + [(OWN | 0xD15, 0, 0, 0, 0, 1.), (*GARAGE, 1.), (OWN | 0xD18, 0, 0, 0, 0, 1.)] + list(goods())
+def furnished(): return [(*row, 1.) for row in ROOMS] + [(OWN | 0xD15, 0, 0, 0, 0, 1.), (*GARAGE, 1.), (*BAY, 1.), (OWN | 0xD18, 0, 0, 0, 0, 1.)] + list(goods())
 
 def walked():
     """The walking ground's points and triangles. Looking at every shape takes a quarter of a minute, so it is kept until something here moves."""
     near = [row for row in rows() if WALK_LOW[0] - 200 < row[1] < WALK_HIGH[0] + 700 and WALK_LOW[1] - 300 < row[2] < WALK_HIGH[1] + 300] + [row for row in furnished() if row[0] < OWN]
-    mark = hashlib.sha256(repr((near, GARAGE, WALK_LOW, WALK_HIGH, WALK_FROM)).encode() + Path(walk.__file__).read_bytes() + Path(garage.__file__).read_bytes()).hexdigest(); kept = Path(__file__).with_name('walked.npz')
+    mark = hashlib.sha256(repr((near, GARAGE, BAY, WALK_LOW, WALK_HIGH, WALK_FROM)).encode() + Path(walk.__file__).read_bytes() + Path(garage.__file__).read_bytes()).hexdigest(); kept = Path(__file__).with_name('walked.npz')
     if kept.exists() and str((old := np.load(kept))['mark']) == mark: return old['points'], old['faces']
-    points, faces = walk.net(walk.Ground(WALK_LOW, WALK_HIGH, height, [*shapes.placed(near), garage.placed(*GARAGE[1:])]).tiles(WALK_FROM), WALK_LOW); np.savez(kept, mark=mark, points=points, faces=faces); return points, faces
+    points, faces = walk.net(walk.Ground(WALK_LOW, WALK_HIGH, height, [*shapes.placed(near), garage.placed(*GARAGE[1:]), garage.placed(*BAY[1:])]).tiles(WALK_FROM), WALK_LOW); np.savez(kept, mark=mark, points=points, faces=faces); return points, faces
 
 def goods():
     """What fills the shelves: a row on each, close together, never twice the same."""
-    luck = np.random.default_rng(7); racks = [row for row in ROOMS if row[0] == RACK]
+    luck = np.random.default_rng(7); racks = [row for row in ROOMS if row[0] == RACK and row[2] > -1700]       # those of the empty bay are empty too
     for _, x, y, z, _ in racks:
         for shelf in SHELVES:
             at = x - 42

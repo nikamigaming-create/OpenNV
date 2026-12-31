@@ -1,4 +1,4 @@
-"""First-party vehicles, aids to navigation and enamel route signs.
+"""First-party vehicles and aids to navigation, and route signs on the boards of the game.
 
 The kit uses metres and local +Y forward. The rebuilt pickup reads the
 owner's original meshes and references their installed material paths.
@@ -31,7 +31,7 @@ NAMES = ('Kestrel', 'Skiff', 'GreenCan', 'RedNun', 'Pier', 'Light', 'Gangway',
 
 @lru_cache
 def workshop():
-    source = Path(__file__).resolve().parents[2] / 'mods/high-water'
+    source = Path(__file__).resolve().parents[2] / 'mods/king-tide'
     sys.path.insert(0, str(source))
     try:
         from kit import building, leaves, nights, nif, surfaces
@@ -117,10 +117,10 @@ def light(kit):
 
 def catalogue():
     for n, r in enumerate(REGIONS):
-        yield f'Gate{n}', f'East   /   {n + 1} of 8', r.name.upper(), r.high, 'mile', 2
-        yield f'Next{n}', 'Through road', r.cut.upper(), r.low, 'west', 0
+        yield f'Gate{n}', f'Mile {(n + 1) * 28}', r.name, r.high, 'mile', 2
+        yield f'Next{n}', 'Through road', r.cut, r.low, 'west', 0
     for n, (label, row, prompt) in enumerate(seaway.WAYPOINTS):
-        yield f'Chart{n}', f'Atlantic   /   {n + 1}', label.upper(), prompt, 'quiet', 0
+        yield f'Chart{n}', f'Atlantic {n + 1}', label, prompt, 'quiet', 0
 
 
 def ids(own):
@@ -167,20 +167,20 @@ def paint_stock(kit, folder, materials):
 
 
 def build(folder, own):
-    from . import pickup, salvage, signs
+    from . import boards, pickup, salvage, signs
     kit = workshop()
     tex = folder / 'textures' / FOLDER
     meshes = folder / 'meshes' / FOLDER
     for target in (tex / 'Stock', meshes):
         target.mkdir(parents=True, exist_ok=True)
     numbers = ids(own)
-    signs.steel(tex)
-    models = bytearray()
-    for name, title, main, line, paint, arrow in catalogue():
-        image = signs.panel(numbers[name], title, main, line, paint, arrow)
-        signs.dds(image, name, tex)
-        signs.nif(name, directory=meshes, folder=FOLDER)
-        models += model(numbers[name], name, (-129, -7, -50, 129, 9, 233))
+    models, paints = bytearray(), bytearray()
+    for name, *words in catalogue():
+        kind, paint = boards.board(numbers[name], *words)
+        signs.dds(paint, 'FCHR' + name, tex)
+        sign, wear = boards.records(numbers[name], numbers[name] + signs.PAINT, 'FCHR' + name, kind, FOLDER)
+        models += sign
+        paints += wear
     # Keep the route, script joints, base ID and controls. Derive the record
     # bounds from the same attached parts that go into the private NIF.
     car = roadfleet.CAR.model
@@ -231,4 +231,4 @@ def build(folder, own):
     # Fresnel values expose a dotted line across the detailed sea.
     water = kit.water(own + WATER, 'FCHRCoastalWater', (39, 75, 77), (11, 32, 41), (179, 169, 157),
                       murk=360., chop=2.5, fresnel=.95)
-    return group('STAT', 0, models), group('WATR', 0, water)
+    return group('TXST', 0, paints) + group('STAT', 0, models), group('WATR', 0, water)

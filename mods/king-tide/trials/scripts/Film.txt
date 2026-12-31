@@ -1,0 +1,70 @@
+; Only for films: the eye of the camera, somebody at the rudder while the player stands outside, and an animal that swims along a line.
+; The camera is the player. *KTEyeLasts: seconds of its way, 0 while it is not used. *KTEyeAt: what it looks at.
+ref rBoat
+ref rRider
+ref rSwims
+ref rLook
+float fTurn
+float fTime
+float fPart
+float fX
+float fY
+float fZ
+float fDown
+begin function {}
+    let rBoat := player.AuxVarGetRef "*KTBoat"
+    let rRider := player.AuxVarGetRef "*KTRider"
+    if eval (IsReference rBoat)
+        let fTurn := rBoat.GetAngle Z
+        if eval (IsReference rRider)
+            rRider.SetPosEx ((rBoat.GetPos X) - 6 * (sin fTurn)) ((rBoat.GetPos Y) - 6 * (cos fTurn)) ((rBoat.GetPos Z) + 7)
+            rRider.SetAngleEx 0 0 fTurn
+        endif
+        if player.AuxVarGetFlt "*KTAhead"
+            player.SetAngle Z fTurn
+            player.SetAngle X 5
+        endif
+    endif
+
+    let rSwims := player.AuxVarGetRef "*KTSwims"
+    if eval (IsReference rSwims)
+        let fTime := (rSwims.AuxVarGetFlt "*KTTime") + GetSecondsPassed
+        rSwims.AuxVarSetFlt "*KTTime" fTime
+        let fPart := fTime / (rSwims.AuxVarGetFlt "*KTLasts")
+        if fPart < 1
+            let fX := (rSwims.AuxVarGetFlt "*KTToX") - (rSwims.AuxVarGetFlt "*KTFromX")
+            let fY := (rSwims.AuxVarGetFlt "*KTToY") - (rSwims.AuxVarGetFlt "*KTFromY")
+            let fTurn := 57.29578 * (ATan2 fX fY)
+            let fX := (rSwims.AuxVarGetFlt "*KTFromX") + fX * fPart
+            let fY := (rSwims.AuxVarGetFlt "*KTFromY") + fY * fPart
+            let fZ := (rSwims.AuxVarGetFlt "*KTDeep") + 1.5 * (sin (fTime * 80))
+            rSwims.SetPosEx fX fY fZ
+            rSwims.SetAngleEx 0 0 (fTurn + 4 * (sin (fTime * 70)))
+        endif
+    endif
+
+    if (player.AuxVarGetFlt "*KTEyeLasts") > 0
+        let fTime := (player.AuxVarGetFlt "*KTEyeTime") + GetSecondsPassed
+        player.AuxVarSetFlt "*KTEyeTime" fTime
+        let fPart := fTime / (player.AuxVarGetFlt "*KTEyeLasts")
+        if fPart > 1
+            let fPart := 1
+        endif
+        let fPart := fPart * fPart * (3 - 2 * fPart)
+        let fX := (player.AuxVarGetFlt "*KTEyeX") + ((player.AuxVarGetFlt "*KTEyeToX") - (player.AuxVarGetFlt "*KTEyeX")) * fPart
+        let fY := (player.AuxVarGetFlt "*KTEyeY") + ((player.AuxVarGetFlt "*KTEyeToY") - (player.AuxVarGetFlt "*KTEyeY")) * fPart
+        let fZ := (player.AuxVarGetFlt "*KTEyeZ") + ((player.AuxVarGetFlt "*KTEyeToZ") - (player.AuxVarGetFlt "*KTEyeZ")) * fPart
+        ; The feet of the player are 120 units under their eyes.
+        player.SetPosEx fX fY (fZ - 120)
+        let rLook := player.AuxVarGetRef "*KTEyeAt"
+        if eval (IsReference rLook)
+            let fX := (rLook.GetPos X) - fX
+            let fY := (rLook.GetPos Y) - fY
+            let fDown := fZ - (rLook.GetPos Z) - (player.AuxVarGetFlt "*KTEyeHigh")
+            let fTurn := 57.29578 * (ATan2 fX fY)
+            player.SetAngle Z fTurn
+            let fTurn := 57.29578 * (ATan2 fDown (sqrt (fX * fX + fY * fY)))
+            player.SetAngle X fTurn
+        endif
+    endif
+end

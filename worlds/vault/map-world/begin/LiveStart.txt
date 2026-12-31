@@ -70,8 +70,8 @@ begin function {rThere}
     if IsFormValid rRest
         Call rRest 1
     endif
-    ; Whoever sits in the airboat of High Water is tied to it, and would be pulled back from anywhere.
-    let rRest := CompileScript "HighWater/Away.txt"
+    ; Whoever sits in the airboat of King Tide is tied to it, and would be pulled back from anywhere.
+    let rRest := CompileScript "KingTide/Away.txt"
     if IsFormValid rRest
         Call rRest
     endif

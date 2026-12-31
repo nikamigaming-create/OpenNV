@@ -1,0 +1,308 @@
+"""What the blasts threw about: round each crater, and all along the road.
+
+The things of a town lie thickest near it and thin out along the way, where those of the next town begin, so that halfway
+between two towns both lie mixed. A few went right across the country. Everything is a piece of the games themselves, it
+lies as things lie that were thrown, and nothing lies on a road, a yard or another thing.
+"""
+import math
+import random
+from functools import lru_cache
+
+import numpy as np
+
+from .records import P, SELF, rec, sources, sub
+
+BOMB = SELF + 0x1160                            # Megaton's bomb, only to look at: the game's own has a script of its town
+BOMB_MODEL = 'Architecture\\Megaton\\MegatonAtomicBomb.NIF'
+WARNING, WARNING2, WARNING3 = 0x6037fda, 0x6037fdf, 0x6037fe0
+STONES, CRATER_RUBBLE, SMOKE, FIRE = 0x4003739, 0xb2316, 0x71fed, 0x17120e
+CARS = 0x225e8, 0x225fe, 0x25fdc, 0x17150c
+DEAD_TREES = 0x155a9, 0x155ab, 0x155ad
+CHAIR, BONES, BONES2, WARHEAD, TOXIC, DRUM = 0xf203b, 0x16192c, 0x16192d, 0x40046c8, 0x47b33, 0x3d5b0
+MILL, PYLON, BOATS = 0x10515e, 0x1758ce, (0x453bc, 0x45262, 0x4526c)
+
+# What one knows a place by, west to east: the Mojave, the eight stretches, the Capital.
+TOWNS = (
+    (0x10b597, 0xf53af, 0xfa2e2, 0x15d75e, 0x162ca1, 0x1241bb, 0xe93a1),                       # Goodsprings and the Strip
+    (0xbafe6, 0x469d2, 0x47b33, 0x3ddba, 0x137bd9, 0x25fdc),                                   # Freight Yard
+    (0xa28f9, 0x15857, 0x1f557, 0x5669a, 0x50584, 0x607699c, 0xccf65, 0x15857),                # Kingman Motor Court
+    (0x90f2a, 0x161991, 0x161997, 0xce9a6, 0x161994, 0x7d323),                                 # Albuquerque Depot
+    (0x8f24a, 0x90a26, 0x90a27, 0x10515e, 0x10515f),                                           # Amarillo Elevator
+    (0x47b34, 0x700b9ec, 0x137afd, 0x469d4, 0x47b33),                                          # Tulsa Exchange
+    (0x453bc, 0x45262, 0x4526c, 0x12b4bb, 0xa007bf8, 0x6052eae, 0x45301),                      # Saint Louis Wharf
+    (0x5997c, 0x5997e, 0x10a713, 0x8003766, 0x59978, 0x10a713),                                # Charleston Works
+    (0x225e4, 0x20765, 0x153ed, 0x14a8b, 0x225fe, 0x60500d3),                                  # Fairfax Motor Pool
+    (0x60695d3, 0x607f8d1, 0x607f8d3, 0x601b2ba, 0x6000a58, 0x60a4b3c, 0x1f970, 0x60404c2),    # the Capital
+)
+# How did that get here? One of each for a stretch, never near the place it is from.
+FAR = {1: (0x601b2ba, 0xa007bf8), 2: (0x60695d3, 0x90a26), 3: (0xa007bf8, 0x607f8cf), 4: (0x11995e, 0x60a4b3c),
+       5: (0x10b597, 0x601ec13), 6: (0x15d75e, 0x607699c), 7: (0x11995e, 0x453bc), 8: (0xe93a1, 0x10515e)}
+EVERY = 3300                                    # units between two trails along a road
+# What lies at the two ends of each back road, north and south: one great thing from somewhere else altogether.
+GIANTS = ((0x142547, 0x601e0db), (0x177f96, 0x6042842), (0x60c0a2f, 0x17b7a2), (0x9002d28, 0x161992),
+          (0x8008681, 0xf53b1), (0x90a26, 0x7f8d0), (0x60193ca, 0x60c09ff), (0xe8d0e, 0x10515f))
+CLEAR = 430                                     # from the middle of a road to the nearest edge of a thing
+
+
+@lru_cache(None)
+def bounds():
+    """How large the game says each of these things is."""
+    wanted = {base for town in TOWNS for base in town} | {base for two in (*FAR.values(), *GIANTS) for base in two} | {
+        *CARS, *DEAD_TREES, *BOATS, MILL, WARHEAD, TOXIC, DRUM, CHAIR, BONES, BONES2, STONES, CRATER_RUBBLE, WARNING, WARNING2, WARNING3}
+    found = {}
+    for source in sources():
+        for kind in (b'STAT', b'MSTT', b'SCOL', b'ACTI', b'CONT', b'TREE', b'FURN', b'LIGH'):
+            for form, fields in source.named(kind):
+                if form in wanted:
+                    found[form] = np.array(np.frombuffer(dict(fields)[b'OBND'], '<i2').reshape(2, 3), float)
+    if missing := wanted - set(found):
+        raise ValueError(f'not in the games: {[hex(base) for base in sorted(missing)]}')
+    found[BOMB] = np.array(((-211, -211, -94), (207, 211, 767)), float)
+    return found
+
+
+def definitions():
+    return rec('STAT', BOMB, sub('EDID', 'FCWDud') + sub('OBND', P('<6h', -211, -211, -94, 207, 211, 767)) +
+               sub('MODL', BOMB_MODEL))
+
+
+def turned(yaw, pitch, roll):
+    """The turn of a placed thing for points in rows, as the game does it."""
+    x, y, z = -np.radians((pitch, roll, yaw))
+    rx = np.array([[1, 0, 0], [0, np.cos(x), -np.sin(x)], [0, np.sin(x), np.cos(x)]])
+    ry = np.array([[np.cos(y), 0, np.sin(y)], [0, 1, 0], [-np.sin(y), 0, np.cos(y)]])
+    rz = np.array([[np.cos(z), -np.sin(z), 0], [np.sin(z), np.cos(z), 0], [0, 0, 1]])
+    return (rx @ ry @ rz).T
+
+
+def fallen(bearing, lean=86):
+    """The tip and roll of a tall thing whose top lies towards ``bearing``. The game tips over fixed axes, however a thing is turned."""
+    lean, bearing = math.radians(lean), math.radians(bearing)
+    x, y, z = math.sin(bearing) * math.sin(lean), math.cos(bearing) * math.sin(lean), math.cos(lean)
+    return math.degrees(math.atan2(y, z)), -math.degrees(math.asin(x))
+
+
+@lru_cache(None)
+def models():
+    wanted, found = set(bounds()), {BOMB: BOMB_MODEL}
+    for source in sources():
+        for kind in (b'STAT', b'MSTT', b'SCOL', b'ACTI', b'CONT', b'TREE', b'FURN', b'LIGH'):
+            for form, fields in source.named(kind):
+                if form in wanted and b'MODL' in dict(fields):
+                    found[form] = dict(fields)[b'MODL'].split(b'\0')[0].decode('cp1252')
+    return found
+
+
+@lru_cache(None)
+def outline(base):
+    """The points of a thing that stick out furthest, all round: whichever way it is turned, one of them is its lowest."""
+    from ..inspector_files import read
+    import shapes
+    from rays import SOLID
+    shape = shapes.read(read('meshes\\' + models()[base]))
+    points = shape.corners[np.asarray(shape.kinds) & SOLID == 0].reshape(-1, 3)
+    n = np.arange(1500)
+    up, turn = 1 - (2 * n + 1) / len(n), n * math.pi * (3 - math.sqrt(5))
+    ways = np.stack([np.sqrt(1 - up * up) * np.cos(turn), np.sqrt(1 - up * up) * np.sin(turn), up], 1)
+    return points[np.unique([np.argmax(points @ way) for way in ways])].astype(float)
+
+
+def lay(scene, base, x, y, yaw=0, pitch=0, roll=0, *, scale=1, sunk=.12):
+    """Puts a thing down as it lies: its own shape touches the ground, and a part of it is in the ground."""
+    t = scene.terrain
+    points = outline(base) @ turned(yaw, pitch, roll) * scale
+    height = np.ptp(points[:, 2])
+    # The height at which the first of its points would touch. On a slope the others hang, so it sinks a little more there.
+    foot = points[points[:, 2] < points[:, 2].min() + max(40, .12 * height)]
+    ground = np.array([t.ground(x + dx, y + dy) for dx, dy, _ in foot])
+    z = float(np.min(ground - foot[:, 2]))
+    scene.stat(base, x, y, z - sunk * min(height, 420), yaw, scale=scale, pitch=pitch, roll=roll)
+
+
+def reach(base, scale=1):
+    low, high = bounds()[base]
+    return float(np.hypot(*np.maximum(np.abs(low[:2]), np.abs(high[:2])))) * scale
+
+
+class Thrower:
+    """Finds free ground for thrown things."""
+
+    def __init__(self, scene):
+        self.scene, self.terrain = scene, scene.terrain
+        self.rng = random.Random(scene.r.seed * 7919 + scene.r.number)
+        self.taken = np.array(scene.put or [(1e9, 1e9)], float)
+
+    def free(self, x, y, room):
+        t = self.terrain
+        if t.clearance(x, y) < CLEAR - 91 + room or t.property(x, y, room):
+            return False
+        return float(np.min(np.hypot(self.taken[:, 0] - x, self.taken[:, 1] - y))) > min(room, 420) + 90
+
+    def throw(self, base, x, y, *, away=None, scale=1, flat=.5):
+        """``away``: the bearing it was thrown to. ``flat``: how often it lies on its side."""
+        rng = self.rng
+        low, high = bounds()[base]
+        tall = high[2] - low[2]
+        if not self.free(x, y, min(reach(base, scale), 700)):
+            return False
+        pitch, roll = rng.uniform(-9, 9), rng.uniform(-9, 9)
+        if rng.random() < flat:
+            if tall > 1.4 * max(high[0] - low[0], high[1] - low[1]):
+                pitch = rng.choice((-1, 1)) * rng.uniform(76, 88)
+            else:
+                roll = rng.choice((-1, 1)) * rng.uniform(24, 95)
+        lay(self.scene, base, x, y, rng.randrange(360) if away is None else (away + rng.uniform(-14, 14)) % 360, pitch, roll, scale=scale, sunk=rng.uniform(.08, .24))
+        self.taken = np.vstack([self.taken, (x, y)])
+        return True
+
+
+def craters(thrower):
+    """What stands and lies round each hit. Everything tall fell away from it."""
+    scene, rng = thrower.scene, thrower.rng
+    r, t = scene.r, scene.terrain
+
+    def ring(blast, count, near, far, bases, **more):
+        for n in range(count):
+            turn = 2 * math.pi * (n + rng.random() * .8) / count
+            off = blast.wide * math.sqrt(rng.uniform(near ** 2, far ** 2))
+            thrower.throw(rng.choice(bases), blast.x + off * math.sin(turn), blast.y + off * math.cos(turn), away=math.degrees(turn), **more)
+
+    def felled(blast, count, near, far, bases, scale=(.9, 1.3)):
+        """Trees and masts, laid down with their tops away from the blast."""
+        for n in range(count):
+            turn = 2 * math.pi * (n + rng.random()) / count
+            off = blast.wide * math.sqrt(rng.uniform(near ** 2, far ** 2))
+            x, y = blast.x + off * math.sin(turn), blast.y + off * math.cos(turn)
+            if thrower.free(x, y, 120):
+                lay(scene, rng.choice(bases), x, y, rng.randrange(360), *fallen(math.degrees(turn) + rng.uniform(-9, 9), rng.uniform(80, 88)), scale=rng.uniform(*scale), sunk=.1)
+                thrower.taken = np.vstack([thrower.taken, (x, y)])
+
+    for blast in t.blast:
+        wide = blast.wide
+        if blast.kind == 'dud':
+            floor = t.ground(blast.x, blast.y)
+            scene.stat(BOMB, blast.x, blast.y, floor + 20, 40, pitch=148, roll=9)
+            # The neighbours come out in the evening to look at it. So far it has not disappointed anybody.
+            for n in range(9):
+                turn = math.radians(60 + 26 * n)
+                x, y = blast.x + 1.5 * wide * math.sin(turn), blast.y + 1.5 * wide * math.cos(turn)
+                scene.stat(CHAIR if n % 4 else BONES, x, y, t.ground(x, y) + (34 if n % 4 else 4), math.degrees(turn) + 180)
+        elif blast.kind == 'air':
+            felled(blast, 330, 2.2, 1.5 * blast.reach / wide, DEAD_TREES, (.9, 1.7))
+            for n in range(9):                  # straight under it the trees still stand: there the wind came from above
+                turn = 2 * math.pi * n / 9
+                x, y = blast.x + 1.1 * wide * math.sin(turn), blast.y + 1.1 * wide * math.cos(turn)
+                scene.stat(rng.choice(DEAD_TREES), x, y, t.ground(x, y) - 14, rng.randrange(360), scale=1.2)
+        elif blast.kind == 'great':
+            felled(blast, 16, 1.4, 2.7, (MILL,) if r.number == 4 else (0x1f970, 0x20765), (1.1, 1.6))
+            felled(blast, 34, 1.5, 3., DEAD_TREES)
+            ring(blast, 26, 1.25, 2.4, CARS + (0x225e4,), flat=.85)
+        elif blast.kind == 'pond':
+            ring(blast, 7, .55, 1.05, BOATS, flat=.3)
+            ring(blast, 8, 1.2, 1.9, CARS, flat=.6)
+        elif blast.kind == 'sink':
+            # The seam under it has burned since the war.
+            for n in range(5):
+                turn = 2 * math.pi * n / 5 + 1
+                x, y = blast.x + .45 * wide * math.sin(turn), blast.y + .45 * wide * math.cos(turn)
+                scene.stat(SMOKE, x, y, t.ground(x, y) + 20, scale=2.2)
+                if n % 2:
+                    scene.stat(FIRE, x, y, t.ground(x, y) + 4)
+            ring(blast, 5, .7, 1.1, (0x10a713, 0x5997c, DRUM), flat=.8)
+        elif blast.kind == 'silo':
+            ring(blast, 5, 1.1, 1.7, (WARHEAD, DRUM, TOXIC), flat=.8)
+            felled(blast, 12, 1.3, 2.4, DEAD_TREES)
+        elif blast.kind == 'hit':
+            ring(blast, 12, 1.2, 2.3, CARS, flat=.8)
+            felled(blast, 18, 1.3, 2.8, DEAD_TREES)
+            ring(blast, 4, .5, 1., (DRUM, TOXIC), flat=.6)
+        else:
+            ring(blast, 3, 1.15, 1.9, (CARS[0], CARS[2], DRUM), flat=.8)
+            felled(blast, 5, 1.2, 2.2, DEAD_TREES)
+        # Loose earth and stone on the rim.
+        for n in range(max(4, int(wide / 160))):
+            turn = 2 * math.pi * (n + rng.random()) / max(4, int(wide / 160))
+            x, y = blast.x + rng.uniform(.95, 1.25) * wide * math.sin(turn), blast.y + rng.uniform(.95, 1.25) * wide * math.cos(turn)
+            lay(scene, rng.choice((STONES, STONES, CRATER_RUBBLE)), x, y, rng.randrange(360), scale=rng.uniform(.5, 1.3), sunk=.35)
+        warned(thrower, blast)
+
+
+def warned(thrower, blast):
+    """The state had just enough time to put up signs. They stand where the road comes nearest."""
+    scene, t = thrower.scene, thrower.terrain
+    if blast.kind in ('stray', 'stick'):
+        return
+    for d, sign in ((-1, WARNING), (1, WARNING2 if blast.kind != 'dud' else WARNING3)):
+        y = blast.y + d * (blast.wide + 700)
+        road = t.route(y)[0]
+        side = 1 if blast.x > road else -1
+        x = road + side * 610
+        if t.clearance(x, y) > 330 and not t.property(x, y, 60):
+            scene.stat(sign, x, y, t.ground(x, y) - 4, 90 if d < 0 else 270)
+
+
+def trail(thrower, town, x, y, away, other=None, count=7):
+    """A great thing and what came off it on the way: the pieces lie in a fan behind it, the small ones furthest."""
+    rng, sizes = thrower.rng, bounds()
+    bases = sorted({rng.choice(TOWNS[other if other is not None and rng.random() < .4 else town]) for _ in range(count)}, key=lambda base: -reach(base))
+    put, turn = 0, math.radians(away)
+    for n, base in enumerate(bases):
+        for _ in range(5):
+            off = 0 if n == 0 else 260 + 330 * n + rng.uniform(-120, 160)
+            side = rng.gauss(0, .16 + .02 * n) * off
+            if thrower.throw(base, x + off * math.sin(turn) + side * math.cos(turn), y + off * math.cos(turn) - side * math.sin(turn), away=away, flat=.7):
+                put += 1
+                break
+    return put
+
+
+def along(thrower):
+    """The hodgepodge between two towns, on both roads: trails of it, with open ground between."""
+    rng, t, r = thrower.rng, thrower.terrain, thrower.scene.r
+    count = 0
+    for low in (False, True):
+        middle = r.town_y if low else 0
+        for y in range(-r.mouths + 5200, r.mouths - 5200, EVERY):
+            y += rng.randrange(-900, 900)
+            way = abs(y - middle) / r.mouths     # 0 in the town, 1 at the tunnel
+            next_town = r.number - 1 if y > 0 else r.number + 1
+            mostly, other = (next_town, r.number) if rng.random() < .08 + .72 * way else (r.number, next_town)
+            side = rng.choice((-1, 1))
+            x = t.route(y, low)[0] + side * (CLEAR + 420 + rng.expovariate(1 / 700))
+            # It all flew away from the nearest hit, and hardly ever along the road.
+            hit = min(t.blast, key=lambda blast: math.hypot(blast.x - x, blast.y - y))
+            away = math.degrees(math.atan2(x - hit.x, y - hit.y)) + rng.uniform(-25, 25)
+            count += trail(thrower, mostly, x, y, away, other, rng.randrange(4, 9))
+    # And what came from the other end of the country lies near the road, where one sees it.
+    for n, base in enumerate(FAR[r.number]):
+        for _ in range(40):
+            y = rng.uniform(.25, .7) * (1, -1)[n] * r.fork
+            x = t.route(y)[0] + rng.choice((-1, 1)) * (CLEAR + 200 + min(reach(base), 600) + rng.uniform(0, 500))
+            if thrower.throw(base, x, y, flat=.5):
+                count += 1
+                break
+    return count
+
+
+def back_ways(thrower):
+    """The first thing one sees on the back road, at either end."""
+    t, r, rng = thrower.terrain, thrower.scene.r, thrower.rng
+    for end, base in zip((1, -1), GIANTS[r.number - 1]):
+        for n in range(60):
+            side = (-1, 1)[n % 2]
+            y = end * (r.mouths - rng.uniform(2300, 4300))
+            x = t.route(y, True)[0] + side * (CLEAR + 260 + reach(base) + rng.uniform(0, 60 + 30 * n))
+            if thrower.free(x, y, min(reach(base), 900)):
+                lay(thrower.scene, base, x, y, rng.randrange(360), rng.uniform(8, 21), rng.uniform(-24, 24), sunk=.2)
+                thrower.taken = np.vstack([thrower.taken, (x, y)])
+                trail(thrower, r.number - 1 if end == 1 else r.number + 1, x, y - end * (reach(base) + 500), 180 if end == 1 else 0, r.number, 8)
+                break
+        else:
+            raise ValueError(f'{r.key}: no room for {base:x} at the end {end}')
+
+
+def build(scene):
+    thrower = Thrower(scene)
+    craters(thrower)
+    back_ways(thrower)
+    print('Strewn', scene.r.key, along(thrower), 'pieces of towns,', len(scene.terrain.blast), 'craters', flush=True)

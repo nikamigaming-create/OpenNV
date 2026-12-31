@@ -222,7 +222,7 @@ const routes=[
  ['New Vegas & DC','Separate engine','These aerial views use OpenNV. They do not demonstrate a transfer from the private New Vegas road.',36.2,null],
  ['Tactics','Camera survey','Brahmin Wood, Freeport and Rock Falls were filmed with a free camera. Mission and squad play are separate checks.',42.2,'midwest'],
  ['Cape Canaveral','Driven','The launch turned and braked in a five-cell trial with the wake visible. This covers about a quarter of a kilometer of the channel.',52.1,'road'],
- ['High Water','Earlier footage','The Glades and Miami have earlier footage. This does not cover every landing, settlement or encounter.',57,'florida']
+ ['King Tide','Earlier footage','The Glades and Miami have earlier footage. This does not cover every landing, settlement or encounter.',57,'florida']
 ]
 routes.forEach(([name,status,detail,sec,area],index)=>{
  const item=document.createElement('div');item.className='route'
@@ -230,8 +230,8 @@ routes.forEach(([name,status,detail,sec,area],index)=>{
  item.querySelector('button').onclick=()=>watch(d.timeline.findIndex(row=>Math.abs(row[0]-sec)<.05))
  $('routeList').append(item)
 })
-const names={road:'Through highway',dispatch:'Dispatch add-on',hub:'War room',california:'Fallout 1',north:'Fallout 2',midwest:'Tactics',florida:'High Water',towns:'Earlier regional worlds'}
-const titles={FCF1:'Southern California',FCF1Road:'Southern highway',FCF2:'Northern California',FCF2Road:'Northern highway',FCT01:'Brahmin Wood',FCT02:'Freeport',FCT03:'Rock Falls',HWMiami:'Miami',HWGlades:'The Glades',WastelandNV:'Mojave edit',Wasteland:'Capital edit',FCHighway:'Through highway'}
+const names={road:'Through highway',dispatch:'Dispatch add-on',hub:'War room',california:'Fallout 1',north:'Fallout 2',midwest:'Tactics',florida:'King Tide',towns:'Earlier regional worlds'}
+const titles={FCF1:'Southern California',FCF1Road:'Southern highway',FCF2:'Northern California',FCF2Road:'Northern highway',FCT01:'Brahmin Wood',FCT02:'Freeport',FCT03:'Rock Falls',KTMiami:'Miami',KTGlades:'The Glades',WastelandNV:'Mojave edit',Wasteland:'Capital edit',FCHighway:'Through highway'}
 const groups=[['Airstrip',185,191],...d.sections.map(s=>[s.name,s.east/4096,s.west/4096-1]),['Atlantic north',-236,-186],['Atlantic middle',-286,-237],['Atlantic south',-337,-287]]
 let current=null, viewport=null, zoom=false, dots=[], mapSpace=[], rooms=false, colCount=0, selectedPlot=0
 const risk=(area,r)=>{const dup=area.candidates[hex(r[2])]||[];return dup.filter(v=>!(v[2]==='01000A13'&&v[5]===-12000)).length}

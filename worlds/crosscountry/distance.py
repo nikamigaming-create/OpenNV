@@ -171,9 +171,8 @@ H={
 }
 TREES={0x7df7a:(182,956),0x7df7b:(151,484),0x155ab:(62,573),0x155a9:(74,723),
        0x15448:(79,491),0x15445:(58,352),0x5dac9:(196,221)}
-ROCKS={0xe7111:(702,551,683),0xe7113:(827,644,661),0xe7114:(891,700,632),
-       0x11987a:(932,604,436),0x119880:(1150,1030,481),0x119879:(1096,780,391),
-       0x11988a:(335,242,180),0x11987b:(260,247,247)}
+# Rocks that are closed all round. The limestone cliffs and the long canyon strips of the game are open shells for hillsides.
+ROCKS={0x11988a:(347,250,181),0x11987b:(271,260,247),0x11987c:(330,247,225),0x119883:(324,260,127),0x119882:(213,146,111)}
 @lru_cache(None)
 def catalog():
     from .towns import KIT

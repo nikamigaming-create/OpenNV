@@ -12,7 +12,7 @@ from .stories import JOBS
 from .survey import world_parents,parent
 from .gates import GATES,posts,fixtures
 from .world import Scene
-from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights,mouths
+from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights,mouths,strewn,occluders
 from .survey_streets import footprints
 
 def compile_land(files):
@@ -53,6 +53,8 @@ def compile_land(files):
         sounds(s)
         weathering.yards(s)
         verges.build(s)
+        strewn.build(s)
+        occluders.build(s)
         issues=list(footprints(s))
         if issues:raise ValueError(issues)
         from .cartography import generate
@@ -148,8 +150,10 @@ def main():
     add('ACTI',actions+items)
     from .headlamps import lamps
     add('LIGH',lamps())
-    add('STAT',signs.definitions()+details+printing.definitions()+shopfront.definitions()+
-               cellars.definitions()+stencils.definitions())
+    boards,paints=signs.definitions()
+    add('TXST',paints)
+    add('STAT',boards+details+printing.definitions()+shopfront.definitions()+
+               cellars.definitions()+stencils.definitions()+strewn.definitions())
     letters,lockers=interiors.objects()
     post,street=stalls.definitions(files)
     from . import effects

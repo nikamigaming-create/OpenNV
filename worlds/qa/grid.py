@@ -1,6 +1,6 @@
 """Measures the lands of Fallout, Fallout 2, Tactics and Florida square by square, from the plugins as they were really built.
 
-    python -m worlds.qa.grid [--write] [--plugin florida=D:/path/HighWater.esp]...
+    python -m worlds.qa.grid [--write] [--plugin florida=D:/path/KingTide.esp]...
 
 The large squares are those of the country map in docs/plan.md ("America, square by square"): rows A to H from north to south, columns 1
 to 12 from west to east. The small ones are the game's own cells, 4096 units or 58.5 metres wide, and every room behind a door.
@@ -64,12 +64,12 @@ LANDS = {
     'fallout-2': Land('Fallout 2', OLD / 'built/fallout-2/Data/FCFallout2.esp',
                       (Place('FCF2', ('B1', 'C1', 'D1'), (-115120, 114000), 'the temple of Arroyo'),
                        Place('FCF2Road', ('road',), (82300, 412), 'the road\'s end towards the Mojave')), (), OLD / 'exports/fallout-2', 'FCF2_'),
-    'florida': Land('Florida', WORKTREES / 'interesting-albattani-141faa/local/high-water/mod/HighWater.esp',
-                    (Place('HWMiami', ('G10',), (210, -7000), 'the boat before the hotel'),
-                     Place('HWGlades', ('G10',), (0, 0), 'the middle of the swamp')), ('F9', 'F10', 'G9', 'H10')),
+    'florida': Land('Florida', WORKTREES / 'interesting-albattani-141faa/local/king-tide/mod/KingTide.esp',
+                    (Place('KTMiami', ('G10',), (210, -7000), 'the boat before the hotel'),
+                     Place('KTGlades', ('G10',), (0, 0), 'the middle of the swamp')), ('F9', 'F10', 'G9', 'H10')),
 }
 # What was looked at in the running game, by world or by original map. Only tests so far: no square was walked by a person at the controls.
-SEEN = {'HWMiami': 'pictures of a test', 'HWGlades': 'pictures of a test', 'vault13': 'pictures of a test', 'v13ent': 'pictures of a test'}
+SEEN = {'KTMiami': 'pictures of a test', 'KTGlades': 'pictures of a test', 'vault13': 'pictures of a test', 'v13ent': 'pictures of a test'}
 # Original maps that belong to no place: chance meetings on the road, trials of the makers, and second versions of a map.
 NOWHERE = re.compile('z?desert|desrt|mountn|mntcrvn|descrvn|city|coast|rnd|cave|bhrn|cardesrt|cowbomb|gammovie|colatruk|foot|fsauser|talkcow|tardis|usedcar|templat|junkdemo|.*_orig|newr[12]a|arvill2')
 

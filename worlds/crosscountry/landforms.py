@@ -36,6 +36,64 @@ def mottling(r,shape):
     relief=.064*wet+.067*veins+.085*grit-.034*dust
     return patch,relief
 
+def rough(r,shape):
+    """The small unevenness of open ground, between -1 and 1 or so, without any rhythm in it."""
+    cloud=bands(shape,911*r.seed+77)
+    return cloud(1900,1500)+.62*cloud(820,960)+.4*cloud(410,370)
+
+# How long the rain has run over each stretch: deep in the red canyons and the coal hills, little on the plains.
+RAIN=(1.25,1.7,1.5,.45,1.1,.6,1.5,.8)
+ROUNDS=5
+
+def rained(r,land,shoulder):
+    """How far the rain has cut into the land. Water runs down the steepest way and gathers; where much of it runs fast, it digs.
+
+    The river law of Braun and Willett (2013): solved from the foot upwards, so that it holds for any span of time.
+    """
+    first=land[::2,::2];h=first.copy();rows,cols=h.shape;free=shoulder[::2,::2]>200
+    free[[0,-1]]=False;free[:,[0,-1]]=False
+    ways=[(a,b) for a in (-1,0,1) for b in (-1,0,1) if a or b];far=[256*np.hypot(a,b) for a,b in ways]
+    number=np.arange(rows*cols).reshape(rows,cols)
+    rng=np.random.default_rng(r.seed*131+5);cloud=bands(h.shape,r.seed*17+3)
+    for _ in range(ROUNDS):
+        # No slope is so even that all its water runs straight down side by side.
+        lie=h+free*(26*cloud(900)+14*cloud(420))
+        drop=np.stack([(lie-np.roll(lie,(-a,-b),(0,1)))/d*rng.uniform(.6,1.4,h.shape) for (a,b),d in zip(ways,far)])
+        way=drop.argmax(0);falls=drop.max(0)>0
+        to=np.where(falls&free,number+np.array([a*cols+b for a,b in ways])[way],number).ravel().tolist()
+        apart=np.array(far)[way].ravel()
+        order=np.argsort(lie,axis=None).tolist();water=[1.]*len(to)
+        for i in reversed(order):
+            j=to[i]
+            if j!=i:water[j]+=water[i]
+        dig=(RAIN[r.number-1]*26*np.sqrt(water)/apart).tolist();level=h.ravel().tolist()
+        for i in order:
+            j=to[i]
+            if level[j]<level[i]:level[i]=(level[i]+dig[i]*level[j])/(1+dig[i])
+        h=np.array(level).reshape(rows,cols)
+        # Loose earth slides until it lies.
+        h=np.where(free,h+.12*(np.roll(h,1,0)+np.roll(h,-1,0)+np.roll(h,1,1)+np.roll(h,-1,1)-4*h),h)
+    cut=np.minimum(0,h-first)
+    y,x=np.arange(land.shape[0])/2,np.arange(land.shape[1])/2
+    v,u=np.minimum(y.astype(int),rows-2),np.minimum(x.astype(int),cols-2);q,p=np.minimum(y-v,1)[:,None],np.minimum(x-u,1)[None]
+    fine=(cut[v][:,u]*(1-p)+cut[v][:,u+1]*p)*(1-q)+(cut[v+1][:,u]*(1-p)+cut[v+1][:,u+1]*p)*q
+    return fine*fade((shoulder-250)/1700)
+
+def thick(r,shape):
+    """Where plants stand close together: 1 inside a thicket, 0 on the open ground between."""
+    cloud=bands(shape,523*r.seed+19)
+    return np.clip(.42+1.5*cloud(3300,3900)+.8*cloud(1250,1400),0,1)
+
+def swell(r,shape,shoulder):
+    """Long low waves of the ground, that lead no straight line along with the road."""
+    cloud=bands(shape,151*r.seed+31)
+    return (90,60,60,330,60,250,60,230)[r.number-1]*(cloud(6300,5200)+.4*cloud(2300,2600))*fade((shoulder-250)/2400)
+
+def stony(r,shape):
+    """Where rock comes to the surface: in fields, with open ground between them. Above 0 there is some."""
+    cloud=bands(shape,389*r.seed+61)
+    return 1.5*cloud(7400,9100)+1.1*cloud(2300,2700)-(.34,.26,.2,.75,.5,.6,.3,.55)[r.number-1]
+
 def escarpment(r,x,y,shoulder):
     n=r.number
     cloud=bands(shoulder.shape,773*r.seed+1068)
@@ -52,7 +110,7 @@ def escarpment(r,x,y,shoulder):
     climate=bands(shoulder.shape,r.seed*41+299)
     run=climate(11200,6800)
     cuts=climate(5670,3190)
-    shelf=np.clip(1.+.32*run+.135*cuts-.09*a,.72,1.43)
+    shelf=np.clip(1.+.66*run+.34*cuts-.15*a,.5,1.95)
     base=fade(shoulder/(6260.*shelf))
     if n==1:      # desert ranges with broad sandy fans
         crest=.21+1.10*erosion+.09*c

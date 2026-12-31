@@ -1,6 +1,6 @@
 """Takes the pictures of a land in the running New Vegas: every square from above, from four sides and from below, what a person sees all round, and every fault the rays found.
 
-It opens the game through ``game.py`` of High Water and never by itself. Started by ``go.sh``, which waits for a turn.
+It opens the game through ``game.py`` of King Tide and never by itself. Started by ``go.sh``, which waits for a turn.
 """
 import json
 import math
@@ -300,7 +300,7 @@ def main(wanted, minutes):
     if not wanted:
         print('No changed squares to picture')
         return
-    sys.path.append(str(Path(__file__).resolve().parents[2] / 'mods/high-water/trials'))
+    sys.path.append(str(Path(__file__).resolve().parents[2] / 'mods/king-tide/trials'))
     import game as games
 
     end = time.time() + minutes * 60

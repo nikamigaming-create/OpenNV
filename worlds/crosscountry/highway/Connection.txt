@@ -23,7 +23,7 @@ begin function {iTake}
     endif
     let iRoute := player.AuxVarGetFlt "_FCHighwayRoute"
     if player.AuxVarGetFlt "_FCHighwayArrived"
-        if iRoute == 3 && GetModIndex "HighWater.esp" < 255
+        if iRoute == 3 && GetModIndex "KingTide.esp" < 255
             let iWhere := 7
         elseif iRoute != 3 && GetModIndex "TaleOfTwoWastelands.esm" < 255
             let iWhere := 2

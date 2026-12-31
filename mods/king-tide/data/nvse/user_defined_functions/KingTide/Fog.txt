@@ -1,0 +1,64 @@
+; Pink lights in the fog north of the street: one, then five, then thirty. Then the title. Says 1 when it has faded.
+; Places A20 to A3D are the flamingos, A1A to A1F the lights of the nearest ones. _KTHerd: how many have come.
+float fClock
+int iWanted
+int iCome
+int iLamp
+float fShown
+ref rBird
+ref rLamp
+ref rSound
+ref rNight
+begin function { fClock }
+    let iCome := player.AuxVarGetFlt "_KTHerd"
+    if fClock > 11
+        let iWanted := 30
+    elseif fClock > 7
+        let iWanted := 5
+    elseif fClock > 3
+        let iWanted := 1
+    endif
+    if iCome < iWanted
+        ; One on each frame, so that no frame has to bring many.
+        let rBird := player.AuxVarGetRef "_KTFlock" iCome
+        rBird.Enable 1
+        rBird.SetRestrained 1
+        if iCome < 6
+            let rLamp := player.AuxVarGetRef "_KTLamp" iCome
+            rLamp.Enable 1
+        endif
+        if iCome == 0 || iCome == 4 || iCome == 17
+            let rSound := GetFormFromMod "KingTide.esp" "00088E"
+            if iCome == 4
+                let rSound := GetFormFromMod "KingTide.esp" "00088F"
+            elseif iCome == 17
+                let rSound := GetFormFromMod "KingTide.esp" "000890"
+            endif
+            rBird.PlaySound3D rSound
+        endif
+        player.AuxVarSetFlt "_KTHerd" (iCome + 1)
+    endif
+
+    if fClock > 15
+        if (player.AuxVarGetFlt "_KTTitle") == 0
+            player.AuxVarSetFlt "_KTTitle" 1
+            InjectUIXML "HUDMainMenu" "menus\prefabs\KingTide\title.xml"
+            let rSound := GetFormFromMod "KingTide.esp" "000896"
+            player.PlaySound3D rSound
+        endif
+        ; It comes on like the sign: a blink, a second one, then it stays. Then it goes as slowly as a tide.
+        let fShown := (fClock > 15.05 && fClock < 15.12) || (fClock > 15.3 && fClock < 15.42) || fClock > 15.6
+        if fClock > 21
+            let fShown := (24 - fClock) / 3
+        endif
+        if fShown < 0
+            let fShown := 0
+        endif
+        SetUIFloat "HUDMainMenu/KTTitle/alpha" (255 * fShown)
+    endif
+    if fClock > 24
+        let rNight := GetFormFromMod "KingTide.esp" "000802"
+        SetWeather rNight 1
+        SetFunctionValue 1
+    endif
+end

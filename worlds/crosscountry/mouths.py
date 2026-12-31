@@ -25,13 +25,10 @@ def dry_tower():
         yield model,2700-430*n,730+45*(n%3),lift,90+(-1)**n*5,1,0,0
     for n in range(4):yield BONES if n%2 else BONES2,2950-90*n,640+30*(n%2),4,60*n
     yield BATH,5000,900,34,100
-    for u,v,size in ((1500,-1450,5),(2700,-1600,6),(3900,-1850,7),(4300,1500,5)):yield SAND,u,v,0,u%360,size
 
 def drowned_street():
     """The sand came in at the kitchen windows. One chair is still set out for the view."""
     for n,(model,down) in enumerate(((0x911a9,-20),(0x9df9b,60),(0x911a9,-60))):yield model,1500+1150*n,-1080-90*n,down,90+9*n,1,0,(-7,5,9)[n]
-    for n in range(7):yield SAND,1100+560*n,-1000-90*(n%2),0,47*n,3
-    for n in range(5):yield SAND,1500+700*n,1350+60*n,0,31*n,4.4
     yield CAR,2500,760,34,70,1,0,8
     yield CHAIR,1480,-590,34,95
     yield GNOME,1560,-610,6,110
@@ -56,8 +53,12 @@ def intake():
 
 def listening():
     """Four big ears on the mesa. Whoever they were pointed at has stopped calling."""
-    for n in range(4):yield DISH,1900+1450*n,1500+180*n,560,15+4*n,(1.15,1,1,1)[n],-32,0
-    for n in range(4):yield MAST,1900+1450*n,1500+180*n,150,0,.32
+    yield DISH,2300,1650,560,15,1.15,-32,0
+    yield MAST,2300,1650,150,0,.32
+    yield DISH,4900,2500,560,64,1,-20,0
+    yield MAST,4900,2500,150,0,.32
+    # The third one listened to the ground from then on.
+    yield DISH,3600,-1900,215,210,1,-118,0
     yield MAST,3300,-1350,1235,15,1
     yield CHAIR,2600,560,34,80
     yield 0xe5c6b,2660,640,0,250
@@ -72,10 +73,11 @@ def spires():
 
 def elevators():
     """The harvest of 2077, on time and in full. Nobody came for it."""
-    for n in range(6):yield SILO,1700+850*n,1180,-8,30*n,1.9
+    for n,(u,v) in enumerate(((1750,1250),(2700,1420),(4700,1900))):yield SILO,u,v,-8,50*n,(1.9,1.6,2.1)[n]
+    yield SILO,3900,1500,430,64,1.7,87,0
     yield SILO,1450,-1350,460,-14,1.7,88,0
     yield SILO_OPEN,2500,-1300,-8,10,1.8
-    for n in range(4):yield LORRY,2100+650*n,620,2,90
+    for n,(u,v,yaw,roll) in enumerate(((2100,650,97,0),(3050,-760,31,0),(4100,720,205,74))):yield LORRY,u,v,2 if not roll else 130,yaw,1,0,roll
     for n in range(12):yield 0x1038ec,3900,-700-150*n,3,0,1.4
 
 def becalmed():
@@ -123,7 +125,7 @@ def dragline():
     yield TRACKS,2900,1700,115,0,1.3
     yield DRAGLINE,2900,1700,165,0,1.3
     yield 0xec01f,2900,-1500,60,20,1.3
-    for n in range(6):yield RUBBLE,1900+520*n,(-1,1)[n%2]*1250,-30,65*n,1.9
+    for n in range(5):yield 0x4003739,1900+640*n,(-1,1)[n%2]*(1300+70*n),20,65*n,1.2+.25*(n%3)
     for n in range(4):yield 0x71fed,2100+700*n,(-960,1010)[n%2],20,0,2.2
     yield 0x1758ce,4700,-1500,960,10
 
@@ -142,8 +144,7 @@ def tipple():
 def evacuation():
     """Every bus says Safe Zone. They met here, coming from both of them."""
     yield FREEWAY,3300,-830,40,0,.95
-    for n in range(4):yield BUS,1500+1050*n,-620,4,(0,180)[n%2]+3*n
-    for n in range(4):yield BUS,2000+1050*n,680,4,(180,0)[n%2]-4*n
+    for u,v,yaw,roll in ((1500,-650,3,0),(3700,-980,196,0),(2350,820,171,0),(4500,900,37,0)):yield BUS,u,v,4,yaw,1,0,roll
     for n in range(5):yield BONES if n%2 else BONES2,1900+260*n,590,4,80*n
     for n,(v,size) in enumerate(((-2100,.55),(-3000,.7),(1900,.5),(2900,.62))):yield TOWER,5200+300*n,v,-60,15*n,size
 
@@ -158,19 +159,10 @@ def tenements():
 
 SCENES=((dry_tower,drowned_street),(arches,intake),(listening,spires),(elevators,becalmed),
         (woods,blowdown),(steamer,barges),(dragline,tipple),(evacuation,tenements))
-# The rock over the tunnels: how large it stands there, less in the plains than in the mountains.
-CREST=(1.1,1.3,1.35,.62,1.,.7,1.3,.75)
-
-CLEAR=520
-def tunnel(size):
-    """Where the road comes from. The pass lies behind the traveller."""
+def tunnel():
+    """Where the road comes from: a wall with an arch, and the tube behind it, fallen in. The mountain over it is the land: see passes.py."""
     yield TUNNEL,-1000,0,-20,90,1.3
     yield FALLEN,-2118,0,-20,90,1.3
-    for v,turn in ((1420,40),(-1440,215)):yield 0x119884,-1150,v*(.75+.25*size),330*size-60,turn,1.25*size
-    yield 0x11988e,-1300,2750,300*size,-78,1.5*size
-    yield 0x11988c,-1350,-2750,320*size,-104,1.45*size
-    # Over the road this one hangs 855 below its own middle, and more as it grows. A loaded truck and the eyes behind it pass below.
-    yield 0x11988d,-1750,60,CLEAR+855*size,-90,1.3*size
 
 def frame(r,end,low):
     """From (into the district, to the right, turn) at one mouth to places and headings on the map."""
@@ -181,8 +173,9 @@ def pieces(r):
     """Everything at the four mouths, as (end, low road, model, place, heading, lift, scale, pitch, roll)."""
     for end in (1,-1):
         for low in (False,True):
-            at=frame(r,end,low);scene=SCENES[r.number-1][(end==-1)!=low];outer=-1 if (end==1)==(r.side==1) else 1
-            for part in [(p,False) for p in scene()]+[(p,True) for p in tunnel(CREST[r.number-1])]:
+            # The back road's ends get what was thrown there from far away: see strewn.back_ways.
+            at=frame(r,end,low);scene=SCENES[r.number-1][end==-1] if not low else tuple;outer=-1 if (end==1)==(r.side==1) else 1
+            for part in [(p,False) for p in scene()]+[(p,True) for p in tunnel()]:
                 (base,u,v,lift,turn,*more),pass_=part;scale,pitch,roll=(*more,*(1,0,0)[len(more):]);x,y,yaw=at(u,v,turn)
                 yield end,low,pass_,base,x,y,yaw,lift,scale,pitch,roll
 
@@ -203,7 +196,7 @@ def turnoffs(scene):
     if r.number!=1:return
     for end,dressing in ((1,south_road),(-1,north_road)):
         way=180 if end==1 else 0;s,c=(0,-1) if end==1 else (0,1);y0=r.town_y+end*3150
-        for part,base in [(p,None) for p in dressing()]+[(p,r.town_z) for p in tunnel(1.1)]:
+        for part,base in [(p,None) for p in dressing()]+[(p,r.town_z) for p in tunnel()]:
             u,v,lift,turn,*more=part[1:];scale,pitch,roll=(*more,*(1,0,0)[len(more):]);x,y=r.end_x+v*c,y0+u*c
             scene.stat(part[0],x,y,(scene.terrain.ground(x,y) if base is None else base)+lift,(way+turn)%360,scale=scale,pitch=pitch,roll=roll)
 

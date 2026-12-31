@@ -92,8 +92,8 @@ Ten fixes, in the order a player meets them:
 
 | Large square | Small squares | Rough | Empty | Missing | With somebody, a find or a door |
 |---|---|---|---|---|---|
-| G10, Miami (`HWMiami`) | 144 | 22 | 122 | | 5 |
-| G10, the Everglades (`HWGlades`) | 100 | 37 | 63 | | 4 |
+| G10, Miami (`KTMiami`) | 144 | 22 | 122 | | 5 |
+| G10, the Everglades (`KTGlades`) | 100 | 37 | 63 | | 4 |
 | F9, F10, G9, H10 | none laid out | | | 4 | |
 
 All of it is our design, so it is held against the plan's list of what a finished square has. G10, the only one built:
@@ -112,16 +112,16 @@ All of it is our design, so it is held against the plan's list of what a finishe
 
 Ten fixes, in the order a player meets them:
 
-1. **Nothing happens where the boat lies.** Scenery only, and the ride to the hotel can be told in one square. `mods/high-water/land.py`.
-2. **The squad cannot be spoken to.** The land holds not one line of talk. `mods/high-water/company.py` makes the people and no words.
-3. **There is no quest**, so the player never sees what to do next. The story runs in `HighWater/Story.txt` alone.
-4. **No door opens in Miami.** Fourteen hotels and not one room, no lobby, no Room 1101. `mods/high-water/land.py`.
-5. **Only two squares of Miami can be walked by the squad.** Animals in three others have no paths. `mods/high-water/land.py`.
-6. **The skinners have no words either**, so the camp can only be a fight. `mods/high-water/company.py`.
+1. **Nothing happens where the boat lies.** Scenery only, and the ride to the hotel can be told in one square. `mods/king-tide/land.py`.
+2. **The squad cannot be spoken to.** The land holds not one line of talk. `mods/king-tide/company.py` makes the people and no words.
+3. **There is no quest**, so the player never sees what to do next. The story runs in `KingTide/Story.txt` alone.
+4. **No door opens in Miami.** Fourteen hotels and not one room, no lobby, no Room 1101. `mods/king-tide/land.py`.
+5. **Only two squares of Miami can be walked by the squad.** Animals in three others have no paths. `mods/king-tide/land.py`.
+6. **The skinners have no words either**, so the camp can only be a fight. `mods/king-tide/company.py`.
 7. **No door joins Miami and the Everglades.** Neither does one lead in by road. `land.py`, `swampland.py`.
-8. **The land ends at an unseen wall.** Give the edge a reason: fog that turns the boat, a current, the state's boom. `HighWater/Edge.txt`.
+8. **The land ends at an unseen wall.** Give the edge a reason: fog that turns the boat, a current, the state's boom. `KingTide/Edge.txt`.
 9. **1084 plants and trees of the Everglades are kept in one square**, 100 things of Miami in another. It holds while the lands are this small; the
-   first one that grows loses them from sight. Last lines of `build` in `mods/high-water/swampland.py`, and `land.py`.
+   first one that grows loses them from sight. Last lines of `build` in `mods/king-tide/swampland.py`, and `land.py`.
 10. **F9, F10, G9 and H10 are not begun.** H10, the Keys, comes next by [the design](florida.md).
 
 A new station and carpentry for G10 are being made today. They are not in the build that was counted.

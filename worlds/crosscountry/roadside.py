@@ -5,16 +5,19 @@ from .atlas import CELL,M,WHOLE,PATCHED
 from .gates import STASH
 from .records import *
 from .towns import KIT
+from .distance import ROCKS
+
+TRACK,RAILHEAD=0x6253c,38                # the game's railway track, sunk until its rail heads meet the wheels
 
 STYLE=(
- ((0xe8a9b,0xec8d3,0x11650c,0x11650c,0xe8b32),(0xe7111,0xe7113,0xe7114),.29),
- ((0xe8aa1,0xec8d2,0x11650c,0xe8b32),(0x11987a,0xe7114,0x119880),.32),
- ((0x11650c,0xe8b32,0x15448,0xec8d3),(0xe7113,0xe7114,0x119879),.38),
+ ((0xe8a9b,0xec8d3,0x11650c,0x11650c,0xe8b32),(0x11987c,0x11987b,0x11988a),.29),
+ ((0xe8aa1,0xec8d2,0x11650c,0xe8b32),(0x11987c,0x119883,0x11987b),.32),
+ ((0x11650c,0xe8b32,0x15448,0xec8d3),(0x11987b,0x11987c,0x119883),.38),
  ((0x11650c,0x11650c,0x155ad,0x15445),(0x11988a,0x11987b),.06),
- ((0x155ab,0x7df7b,0x7df7a,0x7df7a,0x5dac9,0x15448),(0x119879,0x11987a),.22),
- ((0x155a9,0x7df7a,0x15448,0x5dac9,0x155ad),(0x11987b,0x119880),.18),
- ((0x7df7a,0x7df7b,0x7df7a,0x155a9,0x15448),(0x11987a,0x119879,0x119880),.43),
- ((0x155ab,0x155a9,0x15445,0x15448,0x155ad),(0x11988a,0x11987a),.18),
+ ((0x155ab,0x7df7b,0x7df7a,0x7df7a,0x5dac9,0x15448),(0x119883,0x11988a),.22),
+ ((0x155a9,0x7df7a,0x15448,0x5dac9,0x155ad),(0x11987b,0x119883),.18),
+ ((0x7df7a,0x7df7b,0x7df7a,0x155a9,0x15448),(0x11987c,0x119883,0x11988a),.43),
+ ((0x155ab,0x155a9,0x15445,0x15448,0x155ad),(0x11988a,0x11987c),.18),
 )
 NAMES=(('West Fork','Mill Crest'),('Toll Booth','East Abutment'),
        ('Rock Cut','Signal Gantry'),('Water Tower','Blind Bend'),('Toll Interchange','Scrap Barricade'),
@@ -85,7 +88,7 @@ def checkpoint(scene,idx,p):
     block('crate',-494,-202,6)
     block('drum',-573,-294,9)
     for d in (1,-1):
-        scene.sign(0x1104,x+490*d,y-2410*d,0 if d==1 else 180,1.07)
+        scene.sign(0x1104,x+490*d,y-2410*d,0 if d==1 else 180)
         scene.stat(0xbe80b,*point(285,1440*d,4),90)
         scene.stat(0x1dd62,*point(436,1420*d))
         scene.stat(0x213f2,*point(-425,480*d,-1),90)
@@ -126,28 +129,34 @@ def scenery(scene):
                 if abs(yy-r.town_y)<6800 and abs(x-r.lane)<3800:continue
                 if any(abs(x-a)<925 and abs(yy-b)<1950 for a,b in protected):continue
                 if t.clearance(x,yy)<395 or t.property(x,yy,260):continue
+                if rng.random()>.16+.95*t.thicket(x,yy):continue
                 n=rng.choice(veg)
                 scale=rng.uniform(.72,1.45)
-                if rng.random()<.28:n=rng.choice((0x119888,0x119889,0x11988a,0x11987b))
+                if rng.random()<.62*t.stony(x,yy):n=rng.choice((0x119888,0x119889,0x11988a,0x11987b))
                 if n in (0x11988a,0x119888,0x119889,0x11987b) and offset<950:scale*=.58
                 k=-6 if n in veg else -13
                 scene.stat(n,x,yy,yaw=rng.randrange(360),scale=scale,dz=k)
                 if rng.random()<.55 and t.clearance(x+s*190,yy+85)>395:
                     scene.stat(rng.choice(veg),x+s*190,yy+85,yaw=rng.randrange(360),scale=.72,dz=-10)
-                if rng.random()<min(.95,density*1.55):
-                    f=rng.choice(cliffs)
-                    rx=t.route(yy,low)[0]+s*rng.uniform(1180,3450)
+                f=rng.choice(cliffs)
+                rx=t.route(yy,low)[0]+s*rng.uniform(1180,3450)
+                if rng.random()<min(.9,density*2.2)*t.stony(rx,yy):
                     if abs(yy-r.town_y)<7200 and abs(rx-r.lane)<4100:continue
-                    sc=rng.uniform(.77,1.25)
-                    span=(920 if f in (0x119879,0x11987a,0x119880) else 665)*sc
+                    sc=rng.uniform(1.3,3.1)
+                    span=max(ROCKS[f][:2])*sc
                     if t.clearance(rx,yy)<span+420 or t.property(rx,yy,span):continue
                     local=[t.ground(rx+span*math.cos(a),yy+span*math.sin(a))
                            for a in (math.pi*j/8 for j in range(16))]
-                    # Drop the exposed side of every rock into solid ground.
-                    # Large pieces on a grade otherwise cantilever out over air.
+                    # Down to the lowest ground round it, or a large piece on a grade hangs out over air.
                     base=min([t.ground(rx,yy),*local])
                     scene.stat(f,rx,yy,base,yaw=rng.randrange(360),scale=sc,
-                               dz=(-146 if 0xe7110<f<0xe7117 else -58)*sc)
+                               dz=-30*sc)
+                    # What broke off lies at its foot.
+                    for _ in range(rng.randrange(1,4)):
+                        a,d=rng.uniform(0,math.tau),span*rng.uniform(.95,1.5)
+                        u,v=rx+d*math.cos(a),yy+d*math.sin(a)
+                        if t.clearance(u,v)>520 and not t.property(u,v,200):
+                            scene.stat(rng.choice(cliffs),u,v,yaw=rng.randrange(360),scale=sc*rng.uniform(.2,.42),dz=-24)
     for low in (False,True):
         for y in range(-r.fork+3400,r.fork-3400,1580):
             if abs(y)<3400 or r.bridge and abs(y-r.bridge)<3650:continue

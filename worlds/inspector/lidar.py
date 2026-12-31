@@ -6,6 +6,7 @@ python -B worlds/inspector/lidar.py <plugin> <place> <folder> [--within W S E N]
 WALL:   one bumps into it well before anything is drawn there.
 GHOST:  it is drawn, and one walks or drives straight into it.
 INSIDE: whoever stands here is in the middle of something drawn.
+HOLLOW: from somewhere on the ground one looks into the back of a rock, which the game does not draw. Its cliffs are shells without a back.
 Each fault that stays gets a dome: the whole view round from a driver's height, and the place from above, the solid shape in red.
 """
 import argparse
@@ -154,6 +155,55 @@ def sweep(scene, low, high, only=None, walk=None):
     return sorted(faults.values(), key=lambda one: ('INSIDE', 'WALL', 'GHOST').index(one.what) * 1e9 - one.size * len(one.spots))
 
 
+SHELLS = 'rock', 'cliff', 'canyon', 'mountain', 'boulder', 'dirtpile'
+FAR_LOOKS, FAR, EVERY = 1600, 6000, 1024        # a rock is seen from further off than one bumps into it
+SEEN = 12                                       # looks that go in at the back before it counts
+
+
+def shut_in(scene, eyes, thing):
+    """The eyes that are within the solid shape of a thing. Nobody gets there, so nobody sees its inside."""
+    turn = np.arange(12) * np.pi / 6
+    ways = np.r_[np.c_[np.cos(turn), np.sin(turn), np.zeros(12)], [(0, 0, 1)]]
+    _, number, _ = scene.rays.cast(np.repeat(eyes, 13, 0), np.tile(ways, (len(eyes), 1)), FAR, wanted=SOLID, passed=0)
+    mine = np.where(number >= 0, scene.rays.whose(number) == thing, False).reshape(-1, 13)
+    return mine.sum(1) >= 7
+
+
+def hollow(scene, low, high, only=None):
+    """The rocks that somebody on the ground sees from behind, where they are open."""
+    shell = np.array([any(word in thing.model.lower() for word in SHELLS) for thing in scene.things] + [False, False])
+    at = grid(low, high, EVERY)
+    if only is not None:
+        at = at[only(at)]
+    ways, faults = sphere(FAR_LOOKS), {}
+    floor = ground(scene.rays, at)
+    eyes = np.c_[at, floor + HEIGHTS[1]][np.isfinite(floor)]
+    for start in range(0, len(eyes), 400):
+        some = eyes[start:start + 400]
+        begin, way = np.repeat(some, len(ways), 0), np.tile(ways, (len(some), 1))
+        reach, number, back = scene.rays.cast(begin, way, FAR, passed=SOLID | WATER)
+        whose = np.where(number >= 0, scene.rays.whose(number), -1)
+        rows = np.flatnonzero(back & shell[whose])
+        inside = np.bincount(np.repeat(np.arange(len(some)), len(ways)), back) > .6 * len(ways)
+        rows = rows[~inside[rows // len(ways)]]
+        for thing in np.unique(whose[rows]):
+            mine = rows[whose[rows] == thing]
+            mine = mine[~shut_in(scene, some, thing)[mine // len(ways)]]
+            if not len(mine):
+                continue
+            place, looks = np.unique(mine // len(ways), return_counts=True)
+            if thing not in faults:
+                faults[thing] = Fault('HOLLOW', scene.things[thing].said, scene.things[thing].model)
+            one = faults[thing]
+            one.count += len(mine)
+            one.spots |= {tuple(np.round(some[k, :2]).astype(int).tolist()) for k in place}
+            if looks.max() > one.size:
+                worst = mine[mine // len(ways) == place[looks.argmax()]][0]
+                one.size, one.seen_from = float(looks.max()), tuple(np.round(begin[worst]).tolist())
+                one.where = tuple(np.round(begin[worst] + way[worst] * reach[worst]).tolist())
+    return sorted((one for one in faults.values() if one.size >= SEEN), key=lambda one: -one.count)
+
+
 def shade(scene, start, way, reach):
     """A picture out of rays: what is drawn in greys, and in red the solid that stands in front of it, in blue what is drawn and not solid."""
     drawn, first, _ = scene.rays.cast(start, way, reach, passed=SOLID | GLASS | WATER)
@@ -200,6 +250,7 @@ def main():
     parser.add_argument('--also', action='append', default=[], type=Path)
     parser.add_argument('--game', action='append', default=[], type=Path, help='the files of another game it needs, such as Tale of Two Wastelands')
     parser.add_argument('--domes', type=int, default=12)
+    parser.add_argument('--hollow', action='store_true', help='only the rocks seen from behind')
     parser.add_argument('--at', type=float, nargs=3, action='append', default=[], help='only the dome of this place')
     args = parser.parse_args()
     scene = scenes.load(scenes.Book(args.plugin, args.also, games=args.game), args.place, args.folder)
@@ -211,9 +262,9 @@ def main():
         picture(scene, eye, out / f'at{k}.jpg', f'{args.place} {eye}')
     if args.at:
         return
-    faults = sweep(scene, low, high)
+    faults = hollow(scene, low, high) if args.hollow else hollow(scene, low, high) + sweep(scene, low, high)
     rows = [{**vars(one), 'spots': len(one.spots)} for one in faults]
-    (out / 'lidar.json').write_text(json.dumps(rows, indent=1))
+    (out / ('hollow.json' if args.hollow else 'lidar.json')).write_text(json.dumps(rows, indent=1))
     models = defaultdict(list)
     for one in faults:
         models[one.what, one.model].append(one)
@@ -222,7 +273,7 @@ def main():
         worst = max(group, key=lambda one: one.size)
         print(f'{what:6} {len(group):4} x {model or "land":60} up to {worst.size:5.0f} at {worst.where}')
     for k, one in enumerate(faults[:args.domes]):
-        picture(scene, one.seen_from, out / f'dome{k:02}.jpg', f'{one.what} {one.thing} {one.size:.0f} units')
+        picture(scene, one.seen_from, out / f'{"hollow" if args.hollow else "dome"}{k:02}.jpg', f'{one.what} {one.thing} {one.size:.0f} units')
 
 
 if __name__ == '__main__':

@@ -26,7 +26,7 @@ begin function {rBase}
     elseif iPlace == 5
         let iIndex := GetModIndex "FCTactics.esp"
     elseif iPlace == 7
-        let iIndex := GetModIndex "HighWater.esp"
+        let iIndex := GetModIndex "KingTide.esp"
     endif
     if iIndex == 255
         if iPlace == 3
@@ -36,7 +36,7 @@ begin function {rBase}
         elseif iPlace == 5
             MessageBoxEx "%n%r%rThis road needs the Midwest, the file FCTactics.esp. It is not switched on.|Back to the map" rBase
         else
-            MessageBoxEx "%n%r%rThis road needs High Water, the file HighWater.esp. It is not switched on.|Back to the map" rBase
+            MessageBoxEx "%n%r%rThis road needs King Tide, the file KingTide.esp. It is not switched on.|Back to the map" rBase
         endif
         return
     endif

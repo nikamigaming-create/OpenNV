@@ -6,6 +6,7 @@ surveyed shoulder. Leave the unseen route just as usable as the visible one.
 """
 import random
 import math
+from . import blasts
 from .atlas import M,CELL
 from .spurs import lots,backcountry
 from .roadside import tolls,STYLE
@@ -45,14 +46,14 @@ class Shoulder:
         self.source=s.serial
     def safe(self,x,y,radius,clear=280):
         t,r=self.t,self.r
-        if t.clearance(x,y)<clear+radius or t.property(x,y,radius):return False
+        if t.clearance(x,y)<clear+radius or t.property(x,y,radius) or blasts.dead(t,x,y):return False
         if r.bridge and abs(y-r.bridge)<3180+radius and x*r.side<6970+radius:return False
         if abs(y)>r.mouths-2110-radius:return False
         if any(abs(y-p.y)<2120+radius and abs(x-p.x)<1220+radius for p in self.hazards):return False
         return not any(abs(x-u)<w+radius and abs(y-v)<h+radius for u,v,w,h in self.extra)
     def plant(self,n,x,y,size=1):
         t=self.t
-        if t.clearance(x,y)<320:return
+        if t.clearance(x,y)<320 or blasts.dead(t,x,y):return
         jitter=self.rng.uniform(.8,1.21)*size
         z=t.ground(x,y)
         if z<=self.r.water+9:return
@@ -208,6 +209,7 @@ class Shoulder:
             x=rng.uniform(xmin*CELL+720,xmax*CELL-720)
             y=rng.uniform(-r.bound+4220,r.bound-4220)
             if not self.safe(x,y,541,1073):continue
+            if rng.random()>.1+.95*t.thicket(x,y):continue
             n=rng.choice(self.trees)
             if r.number>4 and (r.number<8 or rng.random()<.44):
                 # Grove edges follow the drainage. Leave the stony intervening
@@ -228,15 +230,15 @@ class Shoulder:
                     young=rng.choice(self.pioneers if k%3==0 else self.trees)
                     self.plant(young,a,b,rng.uniform(.51,1.16))
                 continue
-            if r.number==4 or rng.random()<.17:continue
+            if r.number==4 or rng.random()>1.15*t.stony(x,y):continue
             model=rng.choice(STYLE[r.number-1][1])
-            scale=rng.uniform(1.02,1.98)
+            scale=rng.uniform(1.6,4.6)
             radius=max(ROCKS[model][:2])*scale
             if not self.safe(x,y,radius,615):continue
             if not (xmin*CELL+radius<x<xmax*CELL-radius):continue
             foot=min(t.ground(x,y),*(t.ground(x+radius*math.cos(j*math.pi/8),
                                       y+radius*math.sin(j*math.pi/8)) for j in range(16)))
-            self.s.stat(model,x,y,foot-74*scale,yaw=rng.randrange(360),scale=scale)
+            self.s.stat(model,x,y,foot-30*scale,yaw=rng.randrange(360),scale=scale)
 
     def understory(self):
         """Seed the wet strips with clumps, sampled at the final ground point.

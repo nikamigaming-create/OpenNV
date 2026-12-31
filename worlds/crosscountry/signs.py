@@ -1,6 +1,6 @@
-"""The Long Haul sign shop. Locally built road furniture and enamel lettering.
+"""What the road signs of the Long Haul say, and the plain mesh kit its own few pieces share.
 
-Faces look toward -Y. Scale for the approach, never block a travel lane.
+The boards themselves are the game's own: see boards.py. Faces look toward -Y.
 """
 import time
 time.clock=getattr(time,'clock',time.perf_counter)
@@ -20,14 +20,6 @@ FOLDER='FCTheLongHaul'
 HAVOK=6.999125                           # game units to one of the physics
 MESH=DATA/'meshes'/FOLDER
 TEX=DATA/'textures'/FOLDER
-INK=(30,32,27)
-WHITE=(247,234,188)
-PIGMENTS={'mile':((44,68,56),WHITE,(198,166,92)),
-          'spur':((184,136,54),INK,(84,42,24)),
-          'war':((122,44,30),WHITE,(228,170,84)),
-          'west':((38,60,76),WHITE,(174,182,166)),
-          'quiet':((56,48,40),WHITE,(208,158,68))}
-
 LOT_SUBS=('OPEN TIL DUSK','CASH ONLY','PARTS & WATER','NO TRESPASSING',
           'WATCH YOUR STEP','KEEP MOVING','SALVAGE YARD','CHECK TIRES')
 
@@ -79,49 +71,6 @@ def catalog():
 
 @lru_cache(None)
 def font(size):return ImageFont.truetype('C:/Windows/Fonts/arialnb.ttf',size)
-
-def panel(index,a,b,c,paint,arrow):
-    bg,ink,alt=PIGMENTS[paint]
-    pic=Image.new('RGB',(1024,512),bg)
-    draw=ImageDraw.Draw(pic)
-    def label(box,s,color,size):
-        x,y,w,h=box
-        while True:
-            face=font(size)
-            u,v,ex,ey=face.getbbox(s)
-            if (ex-u)<=w and (ey-v)<=h:break
-            size-=2
-        draw.text((x+(w-ex+u)//2-u,y+(h-ey+v)//2-v),s,fill=color,font=face)
-    draw.rounded_rectangle((16,16,1007,495),radius=25,outline=ink,width=11)
-    draw.rounded_rectangle((32,31,991,127),radius=12,fill=ink)
-    label((66,47,890,67),a.upper(),bg,84)
-    label((69,149,888-160*bool(arrow),190),b,ink,183)
-    draw.line((66,371,959,371),fill=alt,width=5)
-    label((75,386,875,75),c.upper(),ink,75)
-    if arrow:
-        # Wide simplified highway arrowhead, readable at speed in either eye.
-        shape=((-69,-19),(0,-19),(-19,-59),(4,-59),(66,0),(4,59),(-19,59),(0,19),(-69,19))
-        draw.polygon([(879+(y if arrow==2 else x*arrow),252+(-x if arrow==2 else y)) for x,y in shape],fill=ink)
-    rng=np.random.default_rng(index)
-    for x,y in ((51,60),(970,60),(51,443),(970,443)):
-        draw.line((x,y,x-3,y+int(rng.integers(16,54))),fill=(101,67,34),width=7)
-        draw.ellipse((x-9,y-8,x+9,y+12),fill=(48,39,33))
-        draw.ellipse((x-8,y-9,x+7,y+6),fill=(143,130,96))
-        draw.line((x-4,y-4,x+4,y+1),fill=(68,59,49),width=3)
-    for _ in range(50):
-        x,y=map(int,rng.integers([0,0],[1024,512]))
-        dx=int(rng.integers(-62,51))
-        draw.line((x,y,x+dx,y+dx//6),fill=(133,115,83),width=int(rng.integers(1,4)))
-    pic=pic.resize((512,256),Image.Resampling.LANCZOS)
-    y,x=np.indices((256,512))
-    edge=np.minimum.reduce([x,511-x,y,255-y])
-    wear=np.array(Image.fromarray(rng.random((53,105)).astype('f')).resize((512,256),Image.Resampling.BICUBIC))
-    p=np.asarray(pic).astype('f')
-    mask=wear+.065*rng.standard_normal(wear.shape)+.6*np.exp(-edge/4)
-    p[mask>1.03]=[94,62,39]
-    p=p*(1-.13*(y/255)[:,:,None])
-    p+=(rng.normal(0,7,wear.shape)+8*wear-5)[:,:,None]
-    return Image.fromarray(np.clip(p,0,255).astype('u1'))
 
 def dds(im,name,folder=TEX,*,cutout=False):
     # Populate the complete mip chain for distant oblique text in both eyes.
@@ -256,49 +205,19 @@ def solid(root,boxes):
     body.motion_system,body.deactivator_type,body.solver_deactivation,body.quality_type=7,1,1,1
     body.rotation.w=1
 
-def nif(tex,*,directory=MESH,folder=FOLDER):
-    data,root=mesh()
-    boxes=[((-129,-6,103),(129,-2,233))]
-    for x in (-92,92):
-        boxes.extend([((x-6,-2,-50),(x+6,1,232)),((x-4,1,-50),(x+4,7,232)),
-                      ((x-7,7,-50),(x+7,9,232))])
-    for z in (115,220):
-        boxes.append(((-121,-2,z-3),(121,0,z+3)))
-    # The panel and the two posts. The thin bars behind them need none of their own.
-    solid(root,[boxes[0],*(((x-7,-2,-50),(x+7,9,232)) for x in (-92,92))])
-    root.add_child(frames('Stamped channel',boxes,folder=folder))
-    root.add_child(geometry('Enamel',[(-128,-6.6,104),(128,-6.6,104),(128,-6.6,232),(-128,-6.6,232)],
-                [(0,-1,0)]*4,[(0,1,2),(0,2,3)],[(0,1),(1,1),(1,0),(0,0)],tex,.06,folder=folder))
-    with (directory/(tex+'.nif')).open('wb') as f:data.write(f)
-
-def rails():
-    rng=np.random.default_rng(123)
-    grain=rng.normal(0,10,(128,128,1))+rng.normal(0,7,(128,1,1))
-    grain+=9*np.sin(np.arange(128)[:,None,None]*.71+np.sin(np.arange(128)[None,:,None]*.21))
-    dds(Image.fromarray(np.clip(grain+[67,49,42],0,255).astype('u1')),'creosote')
-    for name,length in (('track',1024),('joint',208)):
-        data,root=mesh()
-        a=length//2
-        sleepers=[((-99,y-9,-2),(99,y+9,4)) for y in range(16-a,a,32)]
-        root.add_child(frames('Ballast ties',sleepers,'creosote'))
-        bars=[]
-        for x in (-54,54):
-            bars.extend([((x-5,-a,4),(x+5,a,5)),((x-1.5,-a,5),(x+1.5,a,11)),((x-3,-a,11),(x+3,a,13))])
-        root.add_child(frames('Spliced steel rail',bars))
-        with (MESH/(name+'.nif')).open('wb') as f:data.write(f)
+PAINT=0x700                                # a sign's own paint is this far from it
 
 def definitions():
-    data=b''
-    for idx,*_ in catalog():
+    """The signs and the paint they wear."""
+    from .boards import PLAIN,CREAM,GREEN,records
+    signs=paints=b''
+    for idx,*_,sort,arrow in catalog():
         name=f'road{idx:04x}'
-        assert (TEX/(name+'.dds')).exists() and (MESH/(name+'.nif')).exists()
-        data+=rec('STAT',SELF+idx,sub('EDID','FCW'+name)+sub('OBND',P('<6h',-129,-7,-50,129,9,233))+
-                  sub('MODL',f'{FOLDER}\\{name}.nif'))
-    for i,(name,length) in enumerate((('track',1024),('joint',208))):
-        assert (MESH/(name+'.nif')).exists() and (TEX/'creosote.dds').exists()
-        data+=rec('STAT',SELF+0x1150+i,sub('EDID','FCWRail'+name)+sub('OBND',P('<6h',-99,-length//2,-2,99,length//2,13))+
-                  sub('MODL',f'{FOLDER}\\{name}.nif'))
-    return data
+        assert (TEX/f'FCW{name}.dds').exists()
+        sign,paint=records(SELF+idx,SELF+idx+PAINT,'FCW'+name,CREAM if sort in PLAIN else GREEN,FOLDER)
+        signs+=sign
+        paints+=paint
+    return signs,paints
 
 def steel(directory=TEX):
     noise=np.random.default_rng(434).normal(0,11,(128,128,1))
@@ -307,14 +226,14 @@ def steel(directory=TEX):
     dds(Image.new('RGB',(64,64),(128,128,254)),'road_n',directory)
 
 def generate():
+    from .boards import board
     TEX.mkdir(parents=True,exist_ok=True)
     MESH.mkdir(parents=True,exist_ok=True)
     steel()
-    rails()
-    for i,*args in catalog():
-        tex=f'road{i:04x}'
-        dds(panel(i,*args),tex)
-        nif(tex)
-    print(len(list(catalog())),'direction and warning signs')
+    for i,*words in catalog():dds(board(i,*words)[1],f'FCWroad{i:04x}')
+    # The boards we once drew and modelled ourselves.
+    for old in (*TEX.glob('road????.dds'),*MESH.glob('road????.nif'),TEX/'creosote.dds',MESH/'track.nif',MESH/'joint.nif'):
+        old.unlink(missing_ok=True)
+    print(len(list(catalog())),'signs on the boards of the game')
 
 if __name__=='__main__':generate()

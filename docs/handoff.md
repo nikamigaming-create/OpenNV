@@ -44,7 +44,7 @@ bring it back through a pull request. Remove none of them, and do not start agai
 | Folder | Rows | Holds |
 | --- | --- | --- |
 | `bespoke-towns` | 1, 2, 3, 11 | The newest exports and builds of Fallout 1 and 2 in `local/worlds`, 732 models of Tactics |
-| `interesting-albattani-141faa` | 5, 13 | High Water's built mod, models and test scripts in `local/high-water` |
+| `interesting-albattani-141faa` | 5, 13 | King Tide's built mod, models and test scripts in `local/king-tide` |
 | `amazing-wing-0e209f` | 6 | What the inspector's rays found, in `local/inspector` |
 | `fnv-goodsprings-to-primm-805b87` | 16 | The one save of New Vegas in OpenNV, in `tmp/play/newgame` |
 
@@ -61,7 +61,7 @@ Take the first that is not done. Where two do not touch the same files, two help
 | 2 | The people, talk and quests of those places | Bulk | Each person answers with their own lines; the first quests run from beginning to end | `classic-play.md` |
 | 3 | The other towns of Fallout, one by one, 1 and 2 for each | Bulk | The same, town by town, until the game can be finished | both |
 | 4 | Tactics: Brahmin Wood, ground and houses, then people, then the mission | Bulk | The mission is played from start to end in New Vegas alone | `tactics-land.md` |
-| 5 | The squad's orders as one part without Enclave Commander | Bulk | Follow, wait, go to, guard, attack that, hold fire, crouch, take over; the same part in High Water and in Brahmin Wood | `high-water.md` |
+| 5 | The squad's orders as one part without Enclave Commander | Bulk | Follow, wait, go to, guard, attack that, hold fire, crouch, take over; the same part in King Tide and in Brahmin Wood | `king-tide.md` |
 | 6 | The inspector over every land that changed; its faults repaired | Bulk | Its list for that land is empty or each line says why not | `inspector.md` |
 | 7 | What is not proven of the vault, the stop and the own room | Bulk | Each line under *Not proven* was tried and says how it went | `long-haul.md` |
 | 8 | Rooms at the stop: floor for companions, barracks, mess, paths for walking | Bulk | Companions walk through them and sleep there; the inspector finds nothing | `long-haul.md` |
@@ -69,7 +69,7 @@ Take the first that is not done. Where two do not touch the same files, two help
 | 10 | Astr0's Funhouse: first the room at the stop, then pieces, repairs, dark until the last machine runs | Bulk | The three machines that exist repaired one by one in one game; then light and visitors. Then the other machines | `long-haul.md` step 4, `pinball-arcade.md` |
 | 11 | Fallout 2: Arroyo, Klamath, then on as in 1 and 2 | Bulk | As above | `world-builder.md`, `classic-play.md` |
 | 12 | One package that installs like any mod, for New Vegas alone | Bulk | Installed with Mod Organizer into an empty profile of a test copy, never in `D:/TTWVR`, begun from New | `long-haul.md` |
-| 13 | High Water: the opening played through | Taste | From the hurricane to the title without a stop | `high-water.md` |
+| 13 | King Tide: the opening played through | Taste | From the hurricane to the title without a stop | `king-tide.md` |
 | 14 | Ten seconds of *House Rules*, then the first hour | Taste | Pictures and a film for the owner | `pool-scene.md`, `long-haul.md` |
 | 15 | The headset at 100 percent, through Tale of Two Wastelands | Bulk | Only after 1 to 12. Every feature proven in the simulated headset, then by a person | `filthy-casuals.md` |
 | 16 | OpenNV, flat, then in the headset | Rests | Not now | `openv-new-vegas.md`, `openv-fallout3.md` |

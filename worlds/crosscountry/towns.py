@@ -184,7 +184,7 @@ class District:
             scene.path(*self.pt(0,0),1792,7360,
                        lambda px,py:abs(scene.terrain.ground(px,py)-r.town_z)>4)
             scene.path(*self.pt(-1490,0),1536,896)
-            scene.sign(0x1105,*self.pt(1490,0)[:2],sign,1.13)
+            scene.sign(0x1105,*self.pt(1490,0)[:2],sign)
             for v in (-1024,0):
                 scene.stat(0x1d553,*self.pt(1710,v),-90)
             for v in (-512,-256,0,256,512):
@@ -216,7 +216,7 @@ class District:
         scene.fixed+=ref(lead(r),actor(r),self.pt(-478,597*s,14),sign,
                          kind='ACHR',name=r.key+'Contact',persist=True)
         self.kit('canopy' if r.number in (2,5,7) else 'booth',-548,619*s,-90)
-        scene.sign(0x1106,*self.pt(-745,928*s)[:2],-sign,.96)
+        scene.sign(0x1106,*self.pt(-745,928*s)[:2],-sign)
         scene.sites.append((self.x-102-665*r.side,self.x+102-665*r.side,
                             self.y+965*s-140,self.y+965*s+140))
         for i,(u,v) in enumerate(((470,-1270),(-462,-1920),(478,1900))):

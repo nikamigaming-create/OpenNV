@@ -1,27 +1,46 @@
-"""A road sign is as solid as it looks: its panel and both posts, and nothing where one sees between them."""
-import sys, tempfile, unittest
+"""The road signs are the game's own boards, painted with our words, and stand apart from one another."""
+import struct
+import sys
+import unittest
 from pathlib import Path
 
-import numpy as np
-
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT), str(ROOT / 'worlds/inspector')]
-import shapes
-from rays import SOLID
-from worlds.crosscountry import signs
+sys.path.insert(0, str(ROOT))
+from worlds.crosscountry import boards, signs
+from worlds.crosscountry.records import GAME
+
+
+def fields(record):
+    at = 24
+    while at < len(record):
+        size = struct.unpack_from('<H', record, at + 4)[0]
+        yield record[at:at + 4], record[at + 6:at + 6 + size]
+        at += 6 + size
 
 
 class Signs(unittest.TestCase):
-    def test_solid_where_it_is_drawn(self):
-        with tempfile.TemporaryDirectory() as folder:
-            signs.nif('road0000', directory=Path(folder))
-            model = shapes.read((Path(folder) / 'road0000.nif').read_bytes())
-        hard = (model.kinds & SOLID) > 0
-        drawn, solid = model.corners[~hard], model.corners[hard]
-        np.testing.assert_allclose(solid.min((0, 1)), drawn.min((0, 1)), atol=8)
-        np.testing.assert_allclose(solid.max((0, 1)), drawn.max((0, 1)), atol=8)
-        under = solid[solid[..., 2].min(1) < 90]
-        self.assertGreater(np.abs(under[..., 0]).min(), 80, 'one walks between the posts')
+    @unittest.skipUnless(GAME.is_dir(), 'needs the game')
+    def test_a_sign_is_the_games_model_in_new_paint(self):
+        for kind, (model, part, _) in boards.MODELS.items():
+            sign, paint = boards.records(0x1234, 0x5678, 'FCTest', kind, 'FCFolder')
+            said, worn = dict(fields(sign)), dict(fields(paint))
+            self.assertEqual(said[b'MODL'], model.encode() + b'\0')
+            size = struct.unpack_from('<I', said[b'MODS'], 4)[0]
+            self.assertEqual(said[b'MODS'][8:8 + size], part)
+            self.assertEqual(struct.unpack_from('<I', said[b'MODS'], 8 + size)[0], 0x5678)
+            self.assertEqual(worn[b'TX00'], b'FCFolder\\FCTest.dds\0')
+            from worlds.inspector_files import read
+            self.assertIn(part, read('meshes\\' + model))
+            read('textures\\' + worn[b'TX01'].rstrip(b'\0').decode())
+
+    def test_numbers_of_signs_and_paints_never_meet(self):
+        numbers = [idx for idx, *_ in signs.catalog()]
+        self.assertEqual(len(numbers), len(set(numbers)))
+        self.assertFalse(set(numbers) & {idx + signs.PAINT for idx in numbers})
+
+    def test_capitals_become_road_sign_letters(self):
+        self.assertEqual(boards.told('FOLLOW THE BARRELS'), 'Follow the Barrels')
+        self.assertEqual(boards.told('River Steel'), 'River Steel')
 
 
 if __name__ == '__main__':

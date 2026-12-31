@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-if str(HERE.parent / 'high-water') not in sys.path: sys.path.append(str(HERE.parent / 'high-water'))
+if str(HERE.parent / 'king-tide') not in sys.path: sys.path.append(str(HERE.parent / 'king-tide'))
 from kit.records import P, field, record
 
 PLACES, ROOM = 5, 0x20

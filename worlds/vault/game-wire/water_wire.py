@@ -1,4 +1,4 @@
-"""High Water in one disposable private game. Never changes desktop input or player health.
+"""King Tide in one disposable private game. Never changes desktop input or player health.
 
 The hurt and boat cases use the live helm from the start of the story. The squad
 case stages the boat at the raft, then checks the game's own landing and rejoin.
@@ -14,19 +14,19 @@ import wire
 
 LOCAL = Path(__file__).resolve().parents[1]
 WIRE_MOD = Path(__file__).resolve().parent / 'obj/timing'
-PLUGINS = ('HighWater.esp',)
+PLUGINS = ('KingTide.esp',)
 WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', 0))
 CASE = os.environ.get('FC_WATER')
-MIAMI = 'HWMiami'
-GLADES = 'HWGlades'
+MIAMI = 'KTMiami'
+GLADES = 'KTGlades'
 
 
 def prepare(root):
-    mod = LOCAL / 'high-water/mod'
+    mod = LOCAL / 'king-tide/mod'
     keys = LOCAL.parents[1] / 'ttwvr-seated-controls/build/test-picture'
     if not (mod / PLUGINS[0]).is_file() or not (keys / 'NVSE/Plugins/FCTestPicture.dll').is_file():
-        raise FileNotFoundError('Missing High Water or private keyboard')
-    return {'High Water': mod, 'Test keyboard': keys}
+        raise FileNotFoundError('Missing King Tide or private keyboard')
+    return {'King Tide': mod, 'Test keyboard': keys}
 
 
 def say(*words):
@@ -84,7 +84,7 @@ def visit(world, point):
 
 
 def compile_scripts():
-    for family, files in (('HighWater', 'Away Begin Loose Story Land Guard Nest Helm Ride Drive'),
+    for family, files in (('KingTide', 'Away Begin Loose Story Land Guard Nest Helm Ride Drive'),
                           ('FCSquad', 'Rest Home Watch Tick Join Leave Post')):
         for name in files.split():
             body = f'ref rCall\nbegin function {{}}\nlet rCall := CompileScript "{family}/{name}.txt"\n'
@@ -94,11 +94,11 @@ def compile_scripts():
 
 
 def at_sea():
-    wait_for('seat and crew', lambda: status('*HWSeated') == 1 and status('_HWAboard') == 3, 36)
-    if ask('player.AuxVarSize "*HWBoat"') != 1 or ask('GetGlobalValue TimeScale') != 1:
+    wait_for('seat and crew', lambda: status('*KTSeated') == 1 and status('_KTAboard') == 3, 36)
+    if ask('player.AuxVarSize "*KTBoat"') != 1 or ask('GetGlobalValue TimeScale') != 1:
         raise RuntimeError('Missing attachment or clock')
     check_driver(MIAMI)
-    say('seated with three', 'health', ask('player.GetAV Health'), 'beat', status('_HWBeat'), wire.state())
+    say('seated with three', 'health', ask('player.GetAV Health'), 'beat', status('_KTBeat'), wire.state())
 
 
 def hurt():
@@ -110,7 +110,7 @@ float fY
 float fZ
 float fError
 begin function {}
-let rBoat := player.AuxVarGetRef "*HWBoat"
+let rBoat := player.AuxVarGetRef "*KTBoat"
 let aSeat := rBoat.GetNifBlockTranslation "Seat" 1 0
 if eval (ar_Size aSeat) != 3
     return
@@ -143,17 +143,17 @@ end'''
     say('forward for six seconds', len(samples), 'samples, health', health, 'lowest', lowest,
         'longest fall', fall, 'advance', round(distance, 1), 'maximum seat error', error)
     check_driver(MIAMI)
-    if len(samples) < 12 or lowest < health - .5 or distance < 500 or error > 35 or status('*HWSeated') != 1:
+    if len(samples) < 12 or lowest < health - .5 or distance < 500 or error > 35 or status('*KTSeated') != 1:
         raise RuntimeError('Driver hurt, lost or not travelling in the boat')
 
 
 def leave(scale):
     act('let rCall := CompileScript "FCSquad/Rest.txt"', 'Call rCall 1',
-        'let rCall := CompileScript "HighWater/Away.txt"', 'Call rCall', refs='ref rCall\n')
+        'let rCall := CompileScript "KingTide/Away.txt"', 'Call rCall', refs='ref rCall\n')
     visit('WastelandNV', (-67600, 3000, 8600))
     time.sleep(6)
     check_driver('WastelandNV')
-    if (status('*HWSeated') or ask('player.AuxVarSize "*HWBoat"') or status('*HWHere')
+    if (status('*KTSeated') or ask('player.AuxVarSize "*KTBoat"') or status('*KTHere')
             or ask('GetGlobalValue TimeScale') != scale):
         raise RuntimeError('Stale boat binding or clock outside Miami')
     say('released at Goodsprings', 'time scale', scale, 'health', ask('player.GetAV Health'))
@@ -166,13 +166,13 @@ def squad(when, active):
 ref rHome
 int iHere
 begin function {{}}
-let rMate := player.AuxVarGetRef "_HWMate" {n}
+let rMate := player.AuxVarGetRef "_KTMate" {n}
 if eval !(IsReference rMate)
     return
 endif
 let rHome := CompileScript "FCSquad/Home.txt"
 let iHere := Call rHome rMate rMate
-if eval !(rMate.GetInWorldspace HWMiami) && !(rMate.GetInWorldspace HWGlades)
+if eval !(rMate.GetInWorldspace KTMiami) && !(rMate.GetInWorldspace KTGlades)
     let iHere := 0
 endif
 SetFunctionValue ("" + $(rMate.GetPlayerTeammate) + " " + $iHere + " " + $(rMate.GetDead) + " " + $(rMate.GetDisabled) + " " + $(rMate.GetDistance player))
@@ -181,7 +181,7 @@ end''')
         say(when, n, 'teammate', member, 'in own land', home, 'distance', distance)
         if member != int(active) or home != 1 or dead or disabled or (active and distance > 2500):
             raise RuntimeError(f'Squad member {n} in wrong state at {when}')
-        actor = wire.script(f'player.AuxVarGetRef "_HWMate" {n}')
+        actor = wire.script(f'player.AuxVarGetRef "_KTMate" {n}')
         if not actor.startswith('form ') or actor != wire.script(f'player.AuxVarGetRef "_FCSquad" {n}'):
             raise RuntimeError(f'Wrong squad identity at {when}')
         actors.append(actor)
@@ -203,9 +203,9 @@ def run(profile):
     at_sea()
     if CASE == 'squad':
         say('staging boat at raft, story ride skipped')
-        act('let rBoat := player.AuxVarGetRef "*HWBoat"', 'player.AuxVarSetFlt "_HWBeat" 4',
+        act('let rBoat := player.AuxVarGetRef "*KTBoat"', 'player.AuxVarSetFlt "_KTBeat" 4',
             'rBoat.SetPosEx -330 1610 4', refs='ref rBoat\n')
-        wait_for('landing', lambda: status('_HWBeat') >= 5 and not status('*HWSeated'), 20)
+        wait_for('landing', lambda: status('_KTBeat') >= 5 and not status('*KTSeated'), 20)
         time.sleep(3)
         team = squad('raft', True)
         look('raft')
@@ -223,7 +223,7 @@ def run(profile):
             raise RuntimeError('Replaced the squad on return')
         look('return')
     elif CASE == 'door':
-        act('player.MoveToCell HWGlades -3800 7400 60')
+        act('player.MoveToCell KTGlades -3800 7400 60')
         time.sleep(12)
         at_sea()
     else:

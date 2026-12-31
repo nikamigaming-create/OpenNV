@@ -5,6 +5,8 @@ from .records import *
 from .atlas import Surface,CELL,M,REGIONS,WHOLE,PATCHED
 from .gates import GATES,fixtures
 
+from . import blasts
+MORE=range(0xd000,0xe000)               # further numbers for things, once a stretch has used up its first ones
 class Scene:
     def __init__(self,r):
         self.r=r
@@ -24,8 +26,9 @@ class Scene:
         if base in catalog() and not kw.get('extra'):
             self.distant.append((base,x,y,z+dz,yaw,kw.get('scale',1)))
         self.serial+=1
+        if self.serial==0x8000:self.serial=MORE[0]          # the numbers between belong to rooms, letters and waysides
         self.put.append((x,y))
-        assert self.serial<0x8000
+        assert self.serial<0x8000 or self.serial in MORE,(self.r.name,'has no numbers left')
         self.loose[(math.floor(x/CELL),math.floor(y/CELL))].extend(
             ref(self.r.world+self.serial,base,(x,y,z+dz),yaw,**kw))
     def pick(self,offset,base,stem,x,y,z,yaw=0,**kw):
@@ -35,9 +38,10 @@ class Scene:
         self.fixed+=marker(self.r.world+offset,title,xyz,icon=icon)
     def path(self,x,y,z,width,depth,mask=None):
         self.navs.append((int(x),int(y),int(z),int(width),int(depth),mask))
-    def sign(self,kind,x,y,yaw,scale=1,dz=-2,**kw):
+    def sign(self,kind,x,y,yaw,**kw):
+        """A road sign of the game, at the size the game gives it."""
         idx=0x1200+16*self.r.number+kind if kind<16 else kind
-        self.stat(SELF+idx,x,y,yaw=yaw,scale=scale,dz=dz,**kw)
+        self.stat(SELF+idx,x,y,yaw=yaw,dz=-4,**kw)
     def pavement(self):
         r=self.r
         from .switches import hardtop
@@ -73,25 +77,24 @@ class Scene:
             i=0 if d==1 else 1
             yaw=0 if d==1 else 180
             x=d*528
-            # Arrival is upstream of the route decision at either coast.
-            # Nobody measured where the first signs went, so no two stretches begin alike.
+            # One board at a time: the turn before the fork, the name of the land once the driver is through it, and
+            # further on the way out for those who leave. Nobody measured where the first signs went, so no two
+            # stretches begin alike.
             drift=(700,-260,1240,-640,420,980,-420,160)[(r.number-1+4*(d<0))%8]
-            self.sign(6,x,-d*(r.mouths-2460-drift),yaw,1.32)
-            self.sign(10,r.lane+x,-d*(r.mouths-2420-drift//2),yaw,1.28)
-            self.sign(i,x,-d*(r.fork+1560-drift//3),yaw,1.34)
-            self.sign(12,r.lane+x,-d*(r.fork+1030),yaw,1.1)
-            self.sign(11,x,-d*(r.fork-1450),yaw)
-            self.sign(4+i,x,d*(r.fork+1350+drift//2),yaw,1.45)
-            self.sign(4+i,r.lane+x,d*(r.fork+1490+drift//3),yaw,1.25)
-            self.sign(8,x,-d*4310,yaw,1.16)
+            self.sign(i,x,-d*(r.fork+1560-drift//3),yaw)
+            self.sign(6,x,-d*(r.fork-3500+drift//2),yaw)
+            self.sign(4+i,x,d*(r.fork-6300+drift//3),yaw)
+            self.sign(10,r.lane+x,-d*(r.mouths-3420-drift//2),yaw)
+            self.sign(12,r.lane+x,-d*(r.fork-1430),yaw)
+            self.sign(8,x,-d*(15300+drift),yaw)
             self.sign(i,x,-d*1790,yaw)
             # Direction is west/east along the transverse connector.
             angle=90 if r.side==1 else 270
             self.sign(12,8700*r.side,r.fork*d-496*r.side,angle)
             self.sign(13,2400*r.side,r.fork*d+496*r.side,(angle+180)%360)
         a=90 if r.side>0 else 270
-        self.sign(9,r.end_x-3240*r.side,r.town_y-520*r.side,a,1.16)
-        self.sign(0x1107,r.side*3150,-520*r.side,a,1.22)
+        self.sign(9,r.end_x-3240*r.side,r.town_y-520*r.side,a)
+        self.sign(0x1107,r.side*3150,-520*r.side,a)
     def write(self):
         from .navigation import append_patches
         r=self.r
@@ -118,6 +121,7 @@ class Scene:
         root=rec('CELL',p,sub('DATA',b'\0'),0x400)+children(p,8,self.fixed)
         blocks=defaultdict(lambda:defaultdict(bytearray))
         number=0
+        ponds=blasts.ponds(t)
         for y in range(bottom,top):
             for x in range(lo,hi):
                 i=r.world+0x1000+number*2
@@ -126,9 +130,10 @@ class Scene:
                 children_raw=rec('LAND',i+1,t.cell(x,y),compress=True)
                 children_raw+=append_patches(self,x,y,i)
                 children_raw+=self.loose.pop((x,y),b'')
-                wet=r.water>-4096 and abs((y+.5)*CELL-r.bridge)<6000 and (x+.5)*CELL*r.side<7800
+                pond=ponds.get((x,y))
+                wet=pond is not None or r.water>-4096 and abs((y+.5)*CELL-r.bridge)<6000 and (x+.5)*CELL*r.side<7800
                 cell=sub('DATA',bytes([2 if wet else 0]))+sub('XCLC',P('<iiI',x,y,0))
-                if wet:cell+=sub('XCLW',P('<f',r.water))
+                if wet:cell+=sub('XCLW',P('<f',r.water if pond is None else pond))
                 blocks[(y//32,x//32)][(y//8,x//8)].extend(rec('CELL',i,cell)+children(i,9,children_raw))
         assert not self.loose, list(self.loose)
         cells=bytearray(root)

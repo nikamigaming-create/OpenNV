@@ -213,7 +213,10 @@ def _models(raws, marks, folder):
             for path, model in zip(fresh, readers.map(shapes.read, [raws[path] for path in fresh])):
                 half = kept[path].with_suffix(f'.{os.getpid()}')        # two scans at once must never read half a file
                 half.write_bytes(pickle.dumps(model))
-                half.replace(kept[path])
+                try:
+                    half.replace(kept[path])
+                except PermissionError:                                 # another scan has just put it there and is reading it
+                    half.unlink()
         for old in set(folder.glob('*.pickle')) - set(folder.glob(f'*-{reader}.pickle')):
             old.unlink()
     return {path: pickle.loads(file.read_bytes()) for path, file in kept.items()}

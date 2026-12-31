@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT/'worlds/tests')]
 import flat_game as flat                                   # first: the game below takes this one, not its older twin
-sys.path.append(str(ROOT/'mods/high-water/trials'))
+sys.path.append(str(ROOT/'mods/king-tide/trials'))
 from game import T4WVR, WIRE, Game
 from worlds import home
 from worlds.crosscountry import records as R

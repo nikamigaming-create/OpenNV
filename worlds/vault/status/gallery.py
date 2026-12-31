@@ -5,7 +5,7 @@ from urllib.parse import quote
 R='D:/code/OpenNV/outputs/'; P=R+'.pictures/'; os.makedirs(P,exist_ok=True); cv2.setNumThreads(2)
 ABOUT={
 'The Long Haul':('The hub with the big map, the truck stop and the road. Runs in New Vegas on the flat screen.',['The stories of the other lands on the map','The stop\'s diner, housing, own room and map game','The accidents that throw you into each land','Anything in the headset']),
-'High Water':('The squad story in flooded Miami. Runs in New Vegas.',['The first mission from start to finish','The squad\'s voices','Anything in the headset']),
+'King Tide':('The squad story in flooded Miami. Runs in New Vegas.',['The first mission from start to finish','The squad\'s voices','Anything in the headset']),
 'Fighting ring':('Side-on fights with brutal endings and comic hits.',['Everything. The moves work in a first test in New Vegas, but no fight is filmed yet']),
 'Pinball and arcade':("Astr0's Funhouse, the Mojave in miniature under glass.",['The other pinball and arcade machines','The room at the stop where they stand']),
 'Filthy Casuals in VR':('The headset mod for Tale of Two Wastelands. Filmed in the headset simulator, not in a real headset.',['The same films for New Vegas in the headset without Tale of Two Wastelands']),
@@ -13,7 +13,7 @@ ABOUT={
 'Older worlds':('Fallout 1, 2, Tactics and The Waste rebuilt inside New Vegas.',['Tactics as one big land, filmed from the ground','A quest played from start to finish on film']),
 'Models and faces':('People, weapons and things we made ourselves.',[]),
 'OpenNV the program':('Our own program that reads your game files. It comes last.',['Fallout 3 from Vault 101 to Megaton on film','Goodsprings to Primm on film']),
-'Packages to install':('What can be put into Mod Organizer 2 today.',['The Long Haul as a package','High Water as a package','Filthy Casuals for New Vegas in the headset']),
+'Packages to install':('What can be put into Mod Organizer 2 today.',['The Long Haul as a package','King Tide as a package','Filthy Casuals for New Vegas in the headset']),
 }
 V=('.mp4','.webm'); I=('.jpg','.png'); body=[]; nav=[]; counts=[0,0,0]
 for d in [*ABOUT,*sorted(x for x in os.listdir(R) if os.path.isdir(R+x) and x[0]!='.' and x not in ABOUT)]:

@@ -1,0 +1,79 @@
+; The way of a pelican through the air, on every frame. It jumps off, climbs, glides, and brakes before it lands.
+; *KTPhase: 0 it does what it likes, 1 it jumps, 2 it flies, 3 it lands.
+ref rBird
+ref rGoal
+ref rIdle
+int iPhase
+float fTime
+float fTakes
+float fPart
+float fFrom
+float fX
+float fY
+float fZ
+float fRise
+float fFar
+float fHeading
+float fTurn
+begin function {}
+    let rBird := player.AuxVarGetRef "*KTBird"
+    if eval !(IsReference rBird)
+        return
+    endif
+    let iPhase := rBird.AuxVarGetFlt "*KTPhase"
+    if iPhase == 0
+        return
+    endif
+    if rBird.GetDead
+        ; A shot bird falls.
+        rBird.SetRestrained 0
+        rBird.AuxVarSetFlt "*KTPhase" 0
+        return
+    endif
+    let rGoal := rBird.AuxVarGetRef "*KTGoal"
+    let fTime := (rBird.AuxVarGetFlt "*KTTime") + GetSecondsPassed
+    rBird.AuxVarSetFlt "*KTTime" fTime
+    let fX := (rGoal.GetPos X) - (rBird.AuxVarGetFlt "*KTFromX")
+    let fY := (rGoal.GetPos Y) - (rBird.AuxVarGetFlt "*KTFromY")
+    let fFar := sqrt (fX * fX + fY * fY)
+    ; It looks where it flies, and turns there while it crouches.
+    let fHeading := 57.29578 * (ATan2 fX fY)
+    let fTurn := fHeading - (rBird.GetAngle Z)
+    while fTurn > 180
+        let fTurn -= 360
+    loop
+    while fTurn < -180
+        let fTurn += 360
+    loop
+    let fTurn := (rBird.GetAngle Z) + fTurn * (1 - 2.718 ^ (-9 * GetSecondsPassed))
+    if iPhase == 1
+        rBird.SetAngleEx 0 0 fTurn
+        if fTime < 0.55
+            return
+        endif
+        let iPhase := 2
+        let rIdle := rBird.AuxVarGetRef "_KTFly"
+        rBird.PlayIdleEx rIdle
+        rBird.AuxVarSetFlt "*KTPhase" 2
+    endif
+    let fTakes := 1.1 + fFar / 430
+    let fPart := (fTime - 0.55) / fTakes
+    if fPart > 1
+        let fPart := 1
+    endif
+    ; Slow at both ends, level speed between them.
+    let fPart := fPart + 0.5 * (fPart * fPart * (3 - 2 * fPart) - fPart)
+    let fRise := 90 + fFar * 0.07
+    let fZ := (rBird.AuxVarGetFlt "*KTFromZ") + ((rGoal.GetPos Z) - (rBird.AuxVarGetFlt "*KTFromZ")) * fPart * fPart * (3 - 2 * fPart) + fRise * (sin (180 * (fPart ^ 0.8)))
+    rBird.SetPosEx ((rBird.AuxVarGetFlt "*KTFromX") + fX * fPart) ((rBird.AuxVarGetFlt "*KTFromY") + fY * fPart) fZ
+    rBird.SetAngleEx 0 0 fTurn
+    if iPhase == 2 && fTime > 0.55 + fTakes - 0.55
+        let rIdle := rBird.AuxVarGetRef "_KTArrive"
+        rBird.PlayIdleEx rIdle
+        rBird.AuxVarSetFlt "*KTPhase" 3
+    elseif iPhase == 3 && fTime > 0.55 + fTakes + 0.35
+        rBird.SetRestrained 0
+        rBird.AuxVarSetFlt "*KTPhase" 0
+        rBird.AuxVarSetFlt "*KTLandings" ((rBird.AuxVarGetFlt "*KTLandings") + 1)
+    endif
+end

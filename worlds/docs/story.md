@@ -151,6 +151,28 @@ They have a boat and no light. You have a light and no boat.
 - **Checkout.** Room 1101, made up for two hundred years, one towel folded into a swan. In the register your name and another. The robot at the desk asks how the
   drive was. There is a bill for the sign, and the pool is open, and nobody has ever been in it.
 
+- **Valet Parking.** What one really drives that far for; nobody crosses a continent for petrol. The voice on the radio adds one thing: "And your car is ready,
+  sir. It has been ready." In the hotel's garage, under eleven metres of water, behind a door that held, stands the only supercar left, and on its engine the
+  only supercharger in America. The ticket for it hangs on the second hook of the night desk, under the second name of Room 1101. The garage has to be dry
+  for one night, so *High and Dry* decides whether one gets it: keep the garage dry, and somebody upstairs is not. One hears the whine of the blower before
+  one sees the car. It comes up the ramp with fish in the footwell. The robot holds out its hand for the tip.
+  - **Its name is the King Tide.** It says so in chrome on the fender, the K and the T twice as tall as the rest. The whole story of Florida carries the
+    car's name from its first title card on, and there everybody takes it for the sea: a king tide is the highest water of the year. The name was in front of
+    one all along.
+  - **It is the only one.** No trader has it, no raider drives it, no wreck holds it. It is a cut above everything else on the road.
+  - **It opens a garage of its own.** Behind the car's bay is the hotel's speed shop, untouched since 2077: a lift, an engine stand, a dynamometer, and a board
+    with the work somebody had planned for this car. The board is the upgrade list, and it goes on to the end of the game: bigger blowers, armour, guns,
+    ram, wheels, whatever one has stripped off raiders. The last builds are madness, and they are meant to be. The home garage gets the same bench once one has
+    been here, so that nobody must cross the country to turn a bolt.
+  - **The empty bay.** At the truck stop, beside the salvage garage, one bay is always kept free. The floor is swept, two spotlights point at the middle of it, by
+    day too, and the current to it is never cut, not even when the diner goes dark. Nothing says what it is for. Whoever is asked changes the subject,
+    each in their own way. One knows from the first day that it matters, and only in Miami, at the foot of the ramp, what it was waiting for.
+  - **Katie.** Mags calls the bay "Katie's". June and Harlan have heard of Katie, nobody has met her, and somebody has paid for her lights every month since the
+    war. On the bench lies the booking: held for *K. T.*, from October 22, 2077, until collected, "keep it dry". Somebody has written under it: *Who is Katie?*
+    And somebody else: *Wrong question.* K. T. is no woman. It is the plate on the fender. Nobody at the stop ever explains it, before or after.
+  - **It fits everything else.** The car runs on the same system as the rest (New Vegas Drivables) and parks in the same garage. The supercharger comes off at the
+    salvage garage and goes on whatever one owns: truck 77, a raider's car, the gyro plane. One supercharger, so one has to choose what wears it today.
+
 **On the map:** FLORIDA, a dark coast, and then one pink light the size of a match head.
 
 ### Vault 13: the wrong box

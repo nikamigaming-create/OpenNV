@@ -16,7 +16,7 @@ installations are read-only. Frame recording is off unless you supply `-Film`.
 | 7 | Southern California | Shady Sands |
 | 8 | Fallout 2 | Arroyo Village |
 | 9 | Tactics | Brahmin Wood |
-| 10 | High Water | Miami |
+| 10 | King Tide | Miami |
 | 11 | The Long Haul | Freight Yard |
 
 Use `-Steam` to select the common installation folder. Entries 7–11 also need the

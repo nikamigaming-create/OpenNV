@@ -217,7 +217,7 @@ class Frame:
             ours = re.fullmatch(r'FCVault/(\w+)\.txt', given[0])
             if ours:
                 return ours[1]
-            assert given[0] in ('FCSquad/Rest.txt', 'HighWater/Away.txt'), given[0]
+            assert given[0] in ('FCSquad/Rest.txt', 'KingTide/Away.txt'), given[0]
             return given[0] if given[0] in road.addons else 0
         if command == 'IsFormValid':
             return isinstance(given[0], Thing) or given[0] in road.addons
@@ -322,7 +322,7 @@ class Arrival(unittest.TestCase):
         events = []
         road.addons = {
             'FCSquad/Rest.txt': lambda on: events.append(('rest', on, len(road.moved))),
-            'HighWater/Away.txt': lambda: events.append(('away', len(road.moved))),
+            'KingTide/Away.txt': lambda: events.append(('away', len(road.moved))),
         }
         self.assertEqual(road.call('LiveStart', road.there), 1)
         self.assertEqual(events, [('rest', 1, 0), ('away', 0)])

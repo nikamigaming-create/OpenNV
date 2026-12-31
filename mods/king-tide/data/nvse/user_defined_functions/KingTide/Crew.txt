@@ -1,0 +1,34 @@
+; The squad comes aboard, one after the other: Brill, Pardo, Sato. _KTCrew: how many are made. _KTAboard: how many stand in the boat.
+; The game breaks when somebody is moved whose body it is still loading. So nobody is touched before their body is there.
+ref rSoldier
+ref rMate
+int iMade
+int iAboard
+float fClock
+begin function { fClock }
+    let iAboard := player.AuxVarGetFlt "_KTAboard"
+    if iAboard > 2
+        return
+    endif
+    let iMade := player.AuxVarGetFlt "_KTCrew"
+    if iMade == iAboard
+        if iMade == 0
+            let rSoldier := GetFormFromMod "KingTide.esp" "001B10"
+        elseif iMade == 1
+            let rSoldier := GetFormFromMod "KingTide.esp" "001B11"
+        else
+            let rSoldier := GetFormFromMod "KingTide.esp" "001B12"
+        endif
+        let rMate := player.PlaceAtMe rSoldier 1 100
+        player.AuxVarSetRef "_KTNew" rMate
+        player.AuxVarSetFlt "_KTCrew" (iMade + 1)
+        player.AuxVarSetFlt "*KTMadeAt" fClock
+        return
+    endif
+    let rMate := player.AuxVarGetRef "_KTNew"
+    if fClock > (player.AuxVarGetFlt "*KTMadeAt") + 0.5 && (rMate.GetNifBlockScale "Bip01") > 0
+        rMate.SetRestrained 1
+        player.AuxVarSetRef "_KTMate" rMate iAboard
+        player.AuxVarSetFlt "_KTAboard" (iAboard + 1)
+    endif
+end

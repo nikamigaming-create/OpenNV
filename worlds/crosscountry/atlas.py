@@ -329,13 +329,16 @@ class Surface:
         d=m
         height,ridges,self.grass=landforms.escarpment(r,x,y,shoulder)
         self.grass*=ease(pad/370)*ease(self.lots/370)
-        height+=np.minimum(1100,np.maximum(0,np.abs(y)-r.bound+540)*.33)
-        height+=np.minimum(1200,np.maximum(0,np.maximum((lo+1)*CELL-x,x-(hi-1)*CELL))*.31)
+        # The edges of a stretch rise too, but not along a ruler.
+        drift=landforms.bands(height.shape,r.seed*67+13)(7300,6100)
+        height+=landforms.swell(r,height.shape,shoulder)
+        height+=np.minimum(1100+500*drift,np.maximum(0,np.abs(y)-r.bound+540)*.33)
+        height+=np.minimum(1200+700*drift,np.maximum(0,np.maximum((lo+1)*CELL-x,x-(hi-1)*CELL)+2600*np.maximum(0,drift))*.31)
         # End zones are true cuts. The dead-end cannot quietly turn into
         # a second through road beyond the turnaround.
         height+=ease((relx-TIP-2700)/2800)*535
-        height+=ease(np.clip(shoulder+470,0,1220)/1220)*(
-            22*np.sin(x/252+y/190)+11*np.sin(x/80-y/191)+15*np.cos(y/192+x/171))
+        height+=ease(np.clip(shoulder+470,0,1220)/1220)*34*landforms.rough(r,height.shape)
+        height+=landforms.rained(r,dz+height,shoulder)
         # Keep all four support corners level inside every parcel.
         flat=ease(-pad/400)
         height*=1-np.maximum(flat,ease(-self.lots/400))
@@ -347,15 +350,21 @@ class Surface:
         if r.bridge is not None:
             # The deck keeps the high road at grade above the riverbed.
             # Ease to a rock wall before reaching the separate haul road.
-            channel=y-r.bridge-275*np.sin(x/1650)
-            cut=ease((2432-np.abs(channel))/1420)*ease((6800-relx)/2600)
+            wander=landforms.bands(height.shape,r.seed*83+7);far=ease((np.abs(x)-1300)/3600)
+            channel=y-r.bridge-275*np.sin(x/1650)-2100*far*wander(5200,90000)
+            cut=ease((2432+900*far*wander(1500,1700)-np.abs(channel))/(1420+500*far*wander(2300,1100)))*ease((6800-relx)/2600)
             floor=r.water-270 if r.water>-4096 else r.ridge-830
             bed=bed*(1-cut)+(floor+64*np.sin(y/256+x/520))*cut
         flyovers.finish(self,bed,x,y)
         from . import mainstreet
         mainstreet.seat(self,bed,segment)
+        from . import blasts,passes
+        passes.rise(self,x,y,bed)
+        self.blast=blasts.press(self,x,y,bed)
         self.heights=np.rint(bed/8).astype('int16')
         self.normals=self.make_normals()
+        self.stone=landforms.stony(r,self.heights.shape)
+        self.growth=landforms.thick(r,self.heights.shape)
         self.paint(x,y,ridges)
 
     def trunk_profile(self,y,parts):
@@ -382,6 +391,7 @@ class Surface:
         return np.rint(np.stack((k*nx,k*ny,k),axis=2)).astype('i1')
 
     def paint(self,x,y,a):
+        from . import blasts
         r=self.r
         patch,grain=landforms.mottling(r,self.heights.shape)
         self.hills=np.clip(ease(self.shoulder/2500)*.62+patch,0,1)
@@ -401,7 +411,8 @@ class Surface:
         shade+=border*(.14+.12*patch)+walk*.11
         tint=np.array([(251,236,212),(247,218,201),(248,234,215),(241,233,209),
                        (214,231,223),(224,230,229),(215,223,233),(228,223,216)])[r.number-1]
-        self.color=np.rint(np.clip(shade[:,:,None]*tint,82,255)).astype('u1')
+        shade=blasts.scorch(self,x,y,shade)
+        self.color=np.rint(np.clip(shade[:,:,None]*tint,46,255)).astype('u1')
 
     def route(self,y,branch=False,alt=False):
         axes=(self.detour if alt else self.branch,self.low) if branch else (self.alt if alt else self.main,self.level)
@@ -414,6 +425,16 @@ class Surface:
         if i<0 or j<0 or i>=self.onroad.shape[1] or j>=self.onroad.shape[0]:return True
         return min(self.parcel[j,i],self.lots[j,i])<pad+92
 
+    def stony(self,x,y):
+        """How rocky the ground is here: 0 for open ground, up to 1 in the middle of a field of rocks."""
+        return min(1.,max(0.,2.4*self.at(self.stone,x,y)))
+    def thicket(self,x,y):
+        """How close plants stand here, from 0 to 1."""
+        return self.at(self.growth,x,y)
+    def at(self,field,x,y):
+        rows,cols=field.shape
+        v,u=round((y-self.y0)/128)+1,round((x-self.x0)/128)+1
+        return float(field[min(rows-1,max(0,v)),min(cols-1,max(0,u))])
     def clearance(self,x,y):
         i=round((x-self.x0)/128)+1
         j=round((y-self.y0)/128)+1

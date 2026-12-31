@@ -63,7 +63,7 @@ A file check identifies a route that could work. An assisted run shows only the 
 | Fallout | The build has 40 objectives. Of 31 journal entries, 19 have possible start and finish paths. Twelve lack a complete original path. Junktown adds nine separate steps. The Water Chip reached the Overseer and the Pip-Boy marked it complete with 31 assists and mortality on. | Repeat unaided. The separate signed journey to Vault 13 crashed collecting parts. Prove the other entries, the Junktown branches and the endings individually. |
 | Fallout 2 | The build has 110 objectives on 118 floors. The file check found 77 possible starts, 67 possible finishes and 60 with both. Four gaps correspond to entries without a source finish. Another 46 need investigation. Native compilation accepted 4,682 of 4,697 functions. | Fix all 15 failures, including timed events and map entry. Verify Vortis in conversation, Temple to Arroyo and Klamath, and each quest. No full quest credited. |
 | Tactics | Three separate New Vegas missions have 17 goals. In Brahmin Wood the squad crossed the gorge and returned. Freeport showed goals 10, 20, 40 and 50 after staged approaches. The player died on the exit walk. Earlier Rock Falls checks included assistance. | Finish Horus and get out, bring Charon to safety, rescue Diesoon and leave Rock Falls. All three debriefings, later missions and the home drive remain open. |
-| High Water | A signed TTW test reached the Keys, continued to Miami, collected three parts by key and got 77 home. The test moved the boat to the raft, skipped scenes and shortened the return. | Play the storm, Glades and Miami with the squad, drive the boat by hand, recover the parts, take the whole road back and reload at the yard. |
+| King Tide | A signed TTW test reached the Keys, continued to Miami, collected three parts by key and got 77 home. The test moved the boat to the raft, skipped scenes and shortened the return. | Play the storm, Glades and Miami with the squad, drive the boat by hand, recover the parts, take the whole road back and reload at the yard. |
 | Travel | The guided road has controls and a clock. A train reloaded with gear. The Kestrel landed and the driver walked to a boat. A separate boat reached the Keys. In a private test the optional Drivables controller ran a flatbed, pickup and two cut-down cars on the regraded road. | Connect departures to free driving and staged travel, then prove a full journey, attacks, damage, branching and returns. The cab needs input and sight-line checks. Boat spray, bridges, distant transitions and long flight remain open. |
 | OpenNV and VR | OpenNV is a separate C# and Godot runtime. It reads owned worlds, runs movement and camera tests and supplies survey data to the builders. The vehicle movies run in New Vegas. TTW stereo simulator checks are separate. | No live OpenNV handoff or verified campaign completion. No physical headset acceptance for these trips. The ordinary release inventory still rejects 732 project models. A local supplemental inventory passed an earlier gate only. |
 
@@ -75,10 +75,10 @@ The current build counts are scoped to the selected private plugins. Test setups
 
 | Line | Owns | Now | Next |
 | --- | --- | --- | --- |
-| The Long Haul | `worlds/crosscountry`, `worlds/vault/map-world`, `worlds/classic`, `worlds/tactics` | Every road end and stretch has its own landmark. The clock no longer jumps. A Drivables flatbed driven through a gate comes along: nine gates crossed at the wheel in one private flat run, seated, on the mark and with its fuel. | Drive the other 27 gates at the wheel, then the montage with nine reviewers, then every start and crossing. |
+| The Long Haul | `worlds/crosscountry`, `worlds/vault/map-world`, `worlds/classic`, `worlds/tactics` | All 36 gates crossed at the wheel of a Drivables flatbed in private flat runs, seated, on the mark and with its fuel. Those runs were on the land as it was before 31 December. Since then: hills cut by rain, real mountains over the tunnels, bomb craters with a story for each stretch, pieces of the towns strewn and mixed along the way, road signs made of the game's own signs, occlusion planes in the hills. Not yet seen in the game. | Judge every square from north, south, east, west and all the way round (`worlds/inspector/looks.py`), three levels, mend, look again. Then the empty bay at the stop, the ledger of every asset we made, the montage with nine reviewers, a sample of gates driven again, every start and crossing. |
 | Graphics | `worlds/vault/flat-dxvk`, `worlds/vault/smooth-land` | Our DXVK build for flat with tighter texture packing. Land streaming through the game's own memory calls. | The list below, in order. |
 | Fallout, Fallout 2 and Tactics | `worlds/classic`, `worlds/tactics` | Nobody works on them today. Their state is in the tables below. | Order steps 3 and 4: three Tactics missions in sequence, then each classic story from its own beginning. |
-| Florida | `mods/high-water`, `mods/squad` | Nobody works on it today. One staged run reached Miami and got 77 home. | Order step 2: the full loop without staged steps. |
+| Florida | `mods/king-tide`, `mods/squad` | Nobody works on it today. One staged run reached Miami and got 77 home. | Order step 2: the full loop without staged steps. |
 | Boston proof | Nothing yet | Nothing is converted, measured or proven. | The proof below. |
 
 **The Fallout 4 proof.** Wanted by the owner on 31 December 2026, and it decides whether Boston becomes a line of its own. It converts on the player's PC from the player's own Fallout 4, like Tale of Two Wastelands does. Two parts, in order:
@@ -114,7 +114,7 @@ Work in the order below. Close the listed failure cases before claiming each mil
 | Order | Deliverable | Exit test and primary owner |
 | --- | --- | --- |
 | 1 | The complete Mojave loop | `worlds/vault/map-world` owns New, skip, license, dispatch, the last hill, wake-up, bag, parts, repair, return and revisit. Fix sleeve contact first. Drive the full road, fire a real weapon, lose a load, reload during travel and reload after parking. Prove another departure from that save. |
-| 2 | A full Florida loop with the same driver | `mods/high-water` owns water, boat, storm, hotel and landings. `mods/squad` owns orders, combat, takeover, injuries and reunion. Walk, board, steer, disembark, die and recover. Check passenger and inventory counts before and after every transition. |
+| 2 | A full Florida loop with the same driver | `mods/king-tide` owns water, boat, storm, hotel and landings. `mods/squad` owns orders, combat, takeover, injuries and reunion. Walk, board, steer, disembark, die and recover. Check passenger and inventory counts before and after every transition. |
 | 3 | Three Tactics missions in sequence | `worlds/tactics` uses the same squad. Complete all 17 goals across the appropriate branches. Save before the exits, earn the next briefing, take the crew home and return. Keep optional goals optional. |
 | 4 | Classic stories | `worlds/classic` owns records, quest translation and dialogue. Close the Fallout journal and Junktown tests, then the Fallout 2 compiler failures and play checks. Start each story independently. Keep a separate ledger for source entries with no original solution. |
 | 5 | Capital Wasteland and all six returns | Test the TTW start and original station round trip on a clean save. Check every destination from New and again as a known place. Log an ordinary return, failure, recovery and working reload for each. No dependency on an unowned optional game. |
@@ -165,7 +165,7 @@ These are required checks. The private vehicle tests have not passed them. If a 
 ### Decisions still open
 
 1. Keep source journal behavior by default. The optional list for deeds the original never ticks needs the owner's decision.
-2. Keep the four proposed High Water endings in design until the owner settles Full Service, Last Number, Open Port and High Water.
+2. Keep the four proposed King Tide endings in design until the owner settles Full Service, Last Number, Open Port and King Tide. The story was called High Water until 31 December 2026; the owner dropped that name because a DLC uses it. King Tide is also the name of the car in "Valet Parking".
 3. Hold mass recording for the owner's verdict on the twelve local samples. No alternative voice service.
 4. The exact Florida orientation, regional distribution and vehicle examples below are working proposals. Equal squad play area, dangerous crossings and protected campaigns are requirements. Fallout 4 and 76 stay outside scope. The Fallout 4 VR measurement is a scale reference only.
 5. Boston in New Vegas's engine is wanted as a later optional add-on (31 December 2026). Nothing was converted or measured. After the four stories hold, start with one downtown block from the player's own Fallout 4 and measure memory and worst frames before promising a map. It would reach the player the way TTW does: an installer that reads their own copy and builds the files on their PC. Fallout 4's meshes, materials, archives and scripts are in newer formats, so they need translating, not only copying. Land and buildings come before any quest. Fallout 4's quest scripts would then be rewritten for New Vegas, never shipped.
@@ -191,7 +191,7 @@ The player needs Tale of Two Wastelands for the first release. The classics and 
 | The fighting ring | Four fighters, six endings, bets, announcer and voices run in the game. The last 32 lines and louder voices were not heard there yet. No person has played it | The last build in the game, then real keys and the door from the vault |
 | Pinball and the arcade | Two pinball tables and two boxing robots play flat; five more machines are designed | The Funhouse's room, then its broken machines |
 | Filthy Casuals' own features | Races, bottles, recipes, Easy Pete and passengers pass flat in both games. In the simulated headset most pass on an older package | One package from today's source, then its whole test sheet |
-| High Water | The seat now carries the driver without fatal damage in the six second run. The three companions stayed behind and rejoined in the staged raft test | Verify the full boat story, the Glades transition and the return road |
+| King Tide | The seat now carries the driver without fatal damage in the six second run. The three companions stayed behind and rejoined in the staged raft test | Verify the full boat story, the Glades transition and the return road |
 | The lands of Fallout and Fallout 2 in New Vegas | Vault 13's floors, doors and ways out were seen; its lift asks nothing. Arroyo and Klamath are built, not seen | The walk to Shady Sands, then town by town |
 | Classic characters, dialogue and quests | The Water Chip advanced through the Overseer with assistance. Other quests remain open. | Check faces and voice at conversation distance during the quest playthroughs |
 | Tactics in New Vegas | The first three missions and recruits have 171 checked human faces, unique within each group. | Finish the rescue and extraction using ordinary input |
@@ -799,9 +799,9 @@ The driver can skip the opening and must sign a license before picking a first d
 | Vault 13 | Fallout's own: sent out for a water chip | That world is installed |
 | Arroyo | Fallout 2's own: the Temple of Trials | That world is installed |
 | The Brotherhood of the Midwest | Tactics' own first missions | That world is installed |
-| High Water | A storm takes the truck and the driver wakes with a squad in Florida | New Vegas and High Water |
+| King Tide | A storm takes the truck and the driver wakes with a squad in Florida | New Vegas and King Tide |
 
-The same squad travels through Tactics, High Water and our roads. Keep its equipment, health and state in the save. In solo campaigns the crew waits outside the protected story. Any later cross-campaign companion option requires separate checks for six people, doorways, small rooms, fast travel and local companions.
+The same squad travels through Tactics, King Tide and our roads. Keep its equipment, health and state in the save. In solo campaigns the crew waits outside the protected story. Any later cross-campaign companion option requires separate checks for six people, doorways, small rooms, fast travel and local companions.
 
 **New in The Long Haul** starts with the skippable map intro at the vault under a roadside stop. The license machine comes next. Once the driver sets out, the way back has to be earned. The stop has a rusted pole with THE LONG HAUL in failing neon, a truck out front, a counter and junk with stories behind it. The vault is below. The design needs the base game alone and must work with and without Tale of Two Wastelands, flat and in the headset.
 
@@ -1004,21 +1004,21 @@ Build a physical fork, a wrong way with a visible end and an exit under player c
 | --- | --- | --- |
 | Road | The installed Uhmatt Drivable Cars 8b pack includes a Corvega, pickup, Roadster, van and trucks. Compare native New Vegas vehicles, the complete project Fleet 77 and the pack. | Confirm actual rig, controls and license to use locally. The pack is outside this driving test profile. Fit the complete body, suspension and seated driver. Compare contact at all four wheels, slopes, turns and braking. Test a second distinct vehicle and a working bus. |
 | Rail | New Vegas has locomotive and boxcar records. TTW has Union A&P Station, the Capital terminal, engines, passenger cars and power and travel quests. | Keep the original train working. Offer a clearly separate optional freight departure at the perimeter when eligible. No free unlock, replaced train or bypass of an unpaid fare. Verify ordinary TTW travel before and after. Test visible trailing cars on curves, coupling, reversing and switching. |
-| Sea | Keep the working High Water airboat as the hull reference. Inspect the owned small boat, larger boat and barge records. | Distinguish a fast shallow skiff, a hauler and pursuing craft. Match the waterline, crew stance, fan and rudder. Anchor foam to the water, fade it with distance and speed and compare turns and stopping against native water. |
+| Sea | Keep the working King Tide airboat as the hull reference. Inspect the owned small boat, larger boat and barge records. | Distinguish a fast shallow skiff, a hauler and pursuing craft. Match the waterline, crew stance, fan and rudder. Anchor foam to the water, fade it with distance and speed and compare turns and stopping against native water. |
 | Air | Inspect the small prop plane, B-29 parts, wrecks, motorcycle chassis and working engine parts. Keep quest aircraft, including Vertibirds, intact. | Start with an original open-frame gyroplane. Exposed seat, a rear propeller, unpowered overhead rotor and landing wheels. Needs forward travel and clear ground. Trade range for a second seat or cargo. The complete Kestrel measures the old route only. |
 
 ### Matching the squad campaigns
 
 Use two independent measurements. The campaign frame sets the room for travel. The connected ground, water routes, elevations and objectives determine what a squad can actually do. Match the amount of usable play as well as the outer extent. Counting ocean, background terrain, repeated trips or a second camera angle cannot close the gap.
 
-| Level | Tactics | High Water |
+| Level | Tactics | King Tide |
 | --- | --- | --- |
 | Country | The war room locates the Midwest and the road to D8. The arch is an oversized marker. | F9 Panhandle, F10 Jacksonville and the launch pads, G9 Tampa and the Gulf, G10 Glades and Miami, H10 Keys. The Keys on the through route and their own story district are separate deliverables. |
 | Campaign | The exported province spans 4,875 × 2,550 chart units at 3 m each. Its 14.625 × 7.650 km bounds contain 111.88125 km². A chart is not continuous playable ground. | Proposed 7.650 × 14.625 km, the same frame turned north to south. The inland fork, Atlantic route, docks and Keys must link without requiring a single loaded world. |
 | District | St. Louis and Brahmin Wood each have a 1.536 km square OpenNV survey. Mission 09 measures about 196 × 261 m inside the St. Louis district. The truck stop has a reserved 117 m lot on the fringe. | Use one comparably detailed district as the first target. Keep the Glades and Miami. Expand dry routes through the pump works, waterfront and connected hotel interiors with flooded ways around them. Count the wet and dry routes separately. |
 | Measured floor | The three New Vegas maps contain about 34,314 m², 39,527 m² and 66,228 m² of projected navigation floor. Combined 140,069 m². | The Glades have 51,773 m² and Miami has 788 m². Combined 52,561 m², about 37.5% of the current Tactics sample. Add about 87,508 m² to match that sample, then recalculate as both grow. |
 
-Run the module `worlds.tests.compare_squad_maps` with `<FCTactics.esp> <HighWater.esp> <world/province.json>` on the selected private builds. The measure counts stacked floors separately and verifies reciprocal navigation links. Record the largest connected area, routes from entry to objectives and extraction, time on foot and by boat, optional spaces, retreats and squad path failures. Play both directions with the same squad and comparable equipment. Only traversed, useful ground earns approval. Keep new Tactics content outside original mission triggers even where the national map overlaps.
+Run the module `worlds.tests.compare_squad_maps` with `<FCTactics.esp> <KingTide.esp> <world/province.json>` on the selected private builds. The measure counts stacked floors separately and verifies reciprocal navigation links. Record the largest connected area, routes from entry to objectives and extraction, time on foot and by boat, optional spaces, retreats and squad path failures. Play both directions with the same squad and comparable equipment. Only traversed, useful ground earns approval. Keep new Tactics content outside original mission triggers even where the national map overlaps.
 
 ### Route times and evidence
 
@@ -1048,7 +1048,7 @@ Distances measure the travel axis. Steering adds lateral travel.
 | Night Mail | Sandy Valley to Capital Terminal | 21.59 km | 7m 14s | 3h 37m | All eight regions in 433.8s. Observed 332 distinct cells and a return with gear. |
 | Kestrel | Sandy Valley to Capital Terminal | 21.59 km | 4m 10s | 2h 05m | Landed in 249.8s, all eight regions and the same gear. |
 | On foot | Capital Terminal to Capital Pier | 0.14 km | 30s observed | — | Reached the berth by walking the physical ramp and boarded. |
-| Atlantic skiff | Capital Pier to Keys Landing | 8.66 km | 8m 16s | 4h 08m | Reached the Keys in 496.2s, all eight regions. A signed TTW driver continued to High Water and got home. |
+| Atlantic skiff | Capital Pier to Keys Landing | 8.66 km | 8m 16s | 4h 08m | Reached the Keys in 496.2s, all eight regions. A signed TTW driver continued to King Tide and got home. |
 
 The flat diagnostic supplies a key and gear at the apron, selects the departure
 in the menu and holds the game's movement controls. The aircraft and skiff assist
@@ -1077,7 +1077,7 @@ place worth going to; all others belong to the road.
 | Fallout Tactics | 2197 | C8 to D4 | The New Vegas build has three missions. The separate OpenNV district survey includes St. Louis and Mardin. |
 | New Vegas | 2281 | D2, with Zion in D3 | Finished by its makers. Used as it is |
 | Fallout 3 | 2277 | D10, with C10 and D11 | Finished by its makers. Used through Tale of Two Wastelands |
-| Our High Water story | after 2281 | F9, F10, G9, G10, H10 | Miami and the Glades have local builds. The Gulf, northern districts and Keys campaign still need playable connections. |
+| Our King Tide story | after 2281 | F9, F10, G9, G10, H10 | Miami and the Glades have local builds. The Gulf, northern districts and Keys campaign still need playable connections. |
 | None: ours | after 2281 | The East Coast (B11, B12 and its neighbours), D9 and the rest | The East Coast beyond the Capital Wasteland, the mountain country around D9 and every square not named here. Our own names, places, people and stories, nothing taken from a game |
 
 Two facts shape the joining:
@@ -1289,7 +1289,7 @@ Use the same route at the same settings in New Vegas flat, TTW flat and on a phy
 | How fast ours streams | The same stretch in OpenNV: picture times, memory, what pops in | Whether our streaming is worth carrying over |
 | The change | Our land for theirs and back, twenty times, at speed | Good if nobody sees a jump, hits something that is not drawn, or loses state |
 
-## High Water
+## King Tide
 
 Our story in Florida, played like Tactics: a squad in a flooded Miami. The name, the place, the squad and
 everything under "Decided" are the owner's words of 27 and 28 December 2026. The city, the swamp, the boat and the
@@ -1322,7 +1322,7 @@ later games, from a cancelled sequel or from another mod about Miami. The target
 4. Landing on the hotel's roof. One plastic flamingo looks the wrong way.
 5. A pelican steals the player's gear and flaps to the next roof. The player wants it back.
 6. On the walkway gators attack: the first real fight of the squad.
-7. Pink lights in the fog: one, five, thirty flamingos. The title: HIGH WATER.
+7. Pink lights in the fog: one, five, thirty flamingos. The title: KING TIDE.
 
 It needs one flooded street, two roofs, a gator, a pelican, a flamingo, Old Glory swimming past, the plastic flamingo, the sign and an
 airboat.
@@ -1338,7 +1338,7 @@ airboat.
 
 **One more question: taking over a trooper.** The player looks at somebody of the squad, presses a key and is that person: their place, eyes,
 gun, health and what they carry; the one left behind goes on under orders. The game knows only one player, so the two trade places, faces,
-clothes, gear and health, which looks the same from inside. `mods/high-water/trials/switch.py` counts it.
+clothes, gear and health, which looks the same from inside. `mods/king-tide/trials/switch.py` counts it.
 
 Test pieces for these questions stay in the test world and never ship.
 
@@ -1355,7 +1355,7 @@ Test pieces for these questions stay in the test world and never ship.
 
 Miami has fourteen hotels of its own, a broken causeway, a drowned bus and the hotel with the pool. The Everglades have nineteen shapes of
 tree, an airboat stand, a gator's nest, a camp and a visitors' walk. Both are photographed square by square with
-`mods/high-water/trials/grid.py`, and people who have never seen them write down what is wrong. Both run at 80 pictures a second and more
+`mods/king-tide/trials/grid.py`, and people who have never seen them write down what is wrong. Both run at 80 pictures a second and more
 on this PC. Still open: the opening played by a person, everything in VR, the ray-traced pictures, and an ear for the sounds.
 
 **After the opening: the rest of Florida.** The order and the places are suggested, not decided. Each is built like the street, one finished
@@ -1373,7 +1373,7 @@ another. An area is built only when its part of the story is written.
 
 **Suggested, not decided:** the squad belongs to the Brotherhood of the Midwest and looks for a lost airship crew; its base is the top of
 the hotel; hotel robots, ghoul retirees and smugglers are the groups; the pumps can keep one tower standing and the player chooses whose;
-flamingos keep away from places marked with plastic ones. On the map in the vault the peninsula says FLORIDA, and HIGH WATER goes up when
+flamingos keep away from places marked with plastic ones. On the map in the vault the peninsula says FLORIDA, and KING TIDE goes up when
 there is something to play.
 
 ## OpenNV runtime backlog

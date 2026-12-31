@@ -10,6 +10,7 @@ from .spurs import lots
 from .records import SELF,marker
 from .towns import KIT
 from .survey_streets import overlap,rect
+from .roadside import TRACK,RAILHEAD
 
 FITTINGS={
  'mast':(0x15795,1235,348,348),'watch':(0xad6c9,-3,405,392),
@@ -187,9 +188,7 @@ def survey(scene,p):
             scene.stat(0x3c73,x,y,z+145)
         if name=='lamp':scene.stat(0x3bf5,x-92*p.side,y,z+411)
         if name in ('carriage','train','engine'):
-            scene.stat(SELF+0x1150,x,y,z-2)
-            for d in (-1,1):
-                scene.stat(SELF+0x1151,x,y+d*(544 if name=='carriage' else 612),z-2,scale=.94 if name=='carriage' else 1)
+            for along in range(-768,769,512):scene.stat(TRACK,x,y+along,z-RAILHEAD)
     for item in PLANS[p.plan]+layouts.get((r.number,p.plan),[]):place(*item)
     # Public lockers face the gravel, tucked in the lee of the painted sign.
     # Protect the turning circle. Protect the bed of the through lane as well.
@@ -207,7 +206,7 @@ def survey(scene,p):
     scene.pick(0x6a0+n,SELF+0xa00+panel(r,p),'Outfit'+str(n),*xy,angle)
     xy=p.location(-1140,576)
     service(*xy[:2],146)
-    scene.sign(board(r,p),*xy[:2],angle,1.03)
+    scene.sign(board(r,p),*xy[:2],angle)
     scene.stat(0x3c73,*p.location(-952,646,166))
     scene.pick(0x6b0+n,0x34,'StaffHome'+str(n),*p.location(-562,871,14),angle)
     scene.pick(0x6c0+n,r.world+0x54+n,'Staff'+str(n),*p.location(-562,871,14),angle,
