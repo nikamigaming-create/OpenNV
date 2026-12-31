@@ -1,5 +1,6 @@
 """The same trip through plain New Vegas on Windows' own Direct3D 9 or on another one, and what each of them costs.
 
+FC_TRAVERSAL_XR=1 takes the same trip in TTWVR and the simulated headset, seen from outside only, through the settings of stream_wire.
 FC_GRAPHICS names a 32-bit d3d9.dll for the disposable game (DXVK, for example). Without it the game draws through Windows. Both runs use the
 same display layer. It measures the game's address space, video memory and main-loop intervals, not GPU presentation.
 """
@@ -25,6 +26,12 @@ PLACES = (('Goodsprings', 'cow WastelandNV -18 0'), ('Primm', 'cow WastelandNV -
           ('Boulder City', 'cow WastelandNV 17 -1'), ('Outer Vegas', 'cow WastelandNV 3 8'), ('North Vegas', 'cow WastelandNV 0 14'))
 FLIGHTS = ((2, 2000, stream_wire.LOOP), (1, 4000, stream_wire.START), (1, 8000, stream_wire.START))
 MB = 1 << 20
+RENDERER = stream_wire.RENDERER
+if RENDERER:
+    if CHOSEN:
+        raise RuntimeError('TTWVR brings its own graphics layer')
+    DISPLAY, WISHES = stream_wire.DISPLAY, stream_wire.WISHES
+    launch_environment = stream_wire.launch_environment
 
 
 class Region(ctypes.Structure):
@@ -82,6 +89,8 @@ def say(*words):
 
 
 def prepare(root):
+    if RENDERER:
+        return stream_wire.prepare(root)
     shutil.copyfile(LAYER, root / 'game/d3d9.dll')
     (root / 'checks').mkdir(exist_ok=True)
     os.environ.pop('FC_DIRECT3D', None)
@@ -93,6 +102,9 @@ def prepare(root):
 
 
 def report_worker(root):
+    if RENDERER:
+        stream_wire.report_worker(root)
+        return
     for log in (root / 'checks').glob('*d3d9.log'):
         lines = log.read_text(errors='replace').splitlines()
         for line in lines:
@@ -120,9 +132,11 @@ def intervals(pid, seconds=6):
 
 
 def run(profile):
+    if RENDERER:
+        stream_wire.settle(profile)
     room.enter('Goodsprings')
     pid = int(wire.state()['process'])
-    say('graphics', CHOSEN or 'Windows', loaded_modules(pid))
+    say('graphics', 'TTWVR' if RENDERER else CHOSEN or 'Windows', loaded_modules(pid))
     stream_wire.checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13', 'DisablePlayerControls 1 1 1 1 1 1 1',
                         f'let rFly := CompileScript "{stream_wire.FLY}"', 'SetGameMainLoopCallback rFly 1 1 1', refs='ref rFly\n')
     measure(pid, 'start')

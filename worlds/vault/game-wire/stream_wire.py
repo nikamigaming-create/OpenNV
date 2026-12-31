@@ -188,15 +188,20 @@ def visits(selection):
     raise ValueError(f'Unknown traversal selection: {selection}')
 
 
+def settle(profile):
+    """Wait until the simulated headset and its renderer are ready."""
+    if profile.name != 'ttw':
+        raise RuntimeError('Expected a private TTW simulation')
+    rt_trial.settled_title(wire.WIRE.parent)
+    if rt_trial.TRACING:
+        rt_trial.wait_for_renderer(wire.WIRE.parent, wire.WIRE.parent / 'renderer' / rt_trial.renderer.INI)
+    say('simulator', rt_trial.snapshot(wire.WIRE.parent))
+
+
 def run(profile):
     blocks = visits(os.environ.get('FC_TRAVERSAL', 'all'))
     if RENDERER:
-        if profile.name != 'ttw':
-            raise RuntimeError('Expected a private TTW simulation')
-        rt_trial.settled_title(wire.WIRE.parent)
-        if rt_trial.TRACING:
-            rt_trial.wait_for_renderer(wire.WIRE.parent, wire.WIRE.parent / 'renderer' / rt_trial.renderer.INI)
-        say('simulator', rt_trial.snapshot(wire.WIRE.parent))
+        settle(profile)
     room.enter('Goodsprings')
     checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13',
             'DisablePlayerControls 1 1 1 1 1 1 1', f'let rFly := CompileScript "{FLY}"',
