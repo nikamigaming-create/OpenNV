@@ -28,7 +28,7 @@ LOOKS = 480                                     # ways out of each pair of eyes
 REACH = 1400                                    # as far as they compare
 APART = 70                                      # a metre between the two is a fault
 LOOSE = GLASS | LEAF | WATER                    # leaves, glass and water need not be solid
-MOST = 60000                                    # places in one step
+MOST = 15000                                    # places in one step
 
 
 @dataclass
@@ -96,7 +96,9 @@ def scan(scene, at, only=None):
             whose, whose_solid = scene.rays.whose(first), scene.rays.whose(second)
             back = back.reshape(len(eyes), -1)
             within = back.mean(1) > .6
-            for k in np.flatnonzero(within):
+            # Closed in by the solid shape as well, nobody ever gets there, and it is no fault.
+            closed = ((solid < drawn + APART) & (second >= 0)).reshape(back.shape).mean(1) > .6
+            for k in np.flatnonzero(within & ~closed):
                 owner = np.bincount(whose.reshape(back.shape)[k][back[k]] + 2).argmax() - 2
                 _note(faults, bad, scene, 'INSIDE', owner, 100., eyes[k], eyes[k], spots[k])
             steady = np.repeat(~within, len(way) // len(eyes))

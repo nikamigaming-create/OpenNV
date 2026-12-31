@@ -161,6 +161,7 @@ SCENES=((dry_tower,drowned_street),(arches,intake),(listening,spires),(elevators
 # The rock over the tunnels: how large it stands there, less in the plains than in the mountains.
 CREST=(1.1,1.3,1.35,.62,1.,.7,1.3,.75)
 
+CLEAR=520
 def tunnel(size):
     """Where the road comes from. The pass lies behind the traveller."""
     yield TUNNEL,-1000,0,-20,90,1.3
@@ -168,7 +169,8 @@ def tunnel(size):
     for v,turn in ((1420,40),(-1440,215)):yield 0x119884,-1150,v*(.75+.25*size),330*size-60,turn,1.25*size
     yield 0x11988e,-1300,2750,300*size,-78,1.5*size
     yield 0x11988c,-1350,-2750,320*size,-104,1.45*size
-    yield 0x11988d,-1750,60,1180+380*(size-1),-90,1.3*size
+    # Over the road this one hangs 855 below its own middle, and more as it grows. A loaded truck and the eyes behind it pass below.
+    yield 0x11988d,-1750,60,CLEAR+855*size,-90,1.3*size
 
 def frame(r,end,low):
     """From (into the district, to the right, turn) at one mouth to places and headings on the map."""

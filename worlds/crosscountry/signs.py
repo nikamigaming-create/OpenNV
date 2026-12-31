@@ -17,6 +17,7 @@ from .records import sub,rec,P,DATA,SELF,WORK
 from .atlas import REGIONS
 
 FOLDER='FCTheLongHaul'
+HAVOK=6.999125                           # game units to one of the physics
 MESH=DATA/'meshes'/FOLDER
 TEX=DATA/'textures'/FOLDER
 INK=(30,32,27)
@@ -216,6 +217,45 @@ def mesh():
     data.roots=[root]
     return data,root
 
+def solid(root,boxes):
+    """What one bumps into: a body that never moves, made of plain boxes."""
+    shapes=N.bhkListShape()
+    shapes.material.material=5
+    shapes.num_sub_shapes=shapes.num_unknown_ints=len(boxes)
+    shapes.sub_shapes.update_size()
+    shapes.unknown_ints.update_size()
+    for i,(low,high) in enumerate(boxes):
+        low,high=np.divide(low,HAVOK),np.divide(high,HAVOK)
+        box=N.bhkConvexVerticesShape()
+        box.material.material=5
+        box.radius=.02
+        box.num_vertices,box.num_normals=8,6
+        box.vertices.update_size()
+        box.normals.update_size()
+        for k,corner in enumerate(box.vertices):
+            corner.x,corner.y,corner.z=((high if k>>axis&1 else low)[axis] for axis in range(3))
+        for k,side in enumerate(box.normals):
+            way=[0,0,0]
+            way[k//2]=1 if k%2 else -1
+            side.x,side.y,side.z=way
+            side.w=-(high if k%2 else low)[k//2]*way[k//2]
+        shapes.sub_shapes[i]=box
+    marks=N.BSXFlags()
+    marks.name,marks.integer_data=b'BSX',2
+    root.add_extra_data(marks)
+    hit=N.bhkCollisionObject()
+    hit.target,hit.flags=root,1
+    root.collision_object=hit
+    body=hit.body=N.bhkRigidBody()
+    body.shape=shapes
+    body.havok_col_filter.layer=body.havok_col_filter_copy.layer=1
+    body.collision_response=body.collision_response_2=1
+    body.process_contact_callback_delay=body.process_contact_callback_delay_2=0xffff
+    body.linear_damping,body.angular_damping,body.friction,body.restitution=.1,.05,.5,.4
+    body.max_linear_velocity,body.max_angular_velocity,body.penetration_depth=104.4,31.57,.15
+    body.motion_system,body.deactivator_type,body.solver_deactivation,body.quality_type=7,1,1,1
+    body.rotation.w=1
+
 def nif(tex,*,directory=MESH,folder=FOLDER):
     data,root=mesh()
     boxes=[((-129,-6,103),(129,-2,233))]
@@ -224,6 +264,8 @@ def nif(tex,*,directory=MESH,folder=FOLDER):
                       ((x-7,7,-50),(x+7,9,232))])
     for z in (115,220):
         boxes.append(((-121,-2,z-3),(121,0,z+3)))
+    # The panel and the two posts. The thin bars behind them need none of their own.
+    solid(root,[boxes[0],*(((x-7,-2,-50),(x+7,9,232)) for x in (-92,92))])
     root.add_child(frames('Stamped channel',boxes,folder=folder))
     root.add_child(geometry('Enamel',[(-128,-6.6,104),(128,-6.6,104),(128,-6.6,232),(-128,-6.6,232)],
                 [(0,-1,0)]*4,[(0,1,2),(0,2,3)],[(0,1),(1,1),(1,0),(0,0)],tex,.06,folder=folder))
