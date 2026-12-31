@@ -22,14 +22,15 @@ internal partial class RuntimeNativePlayer
             if (!weapon.IsNonDischargeAction)
             {
                 var prepared = FalloutWeaponShot.Read(_presentationRecords!, weapon.Form,
-                    _weaponHandling!.Ammunition(weapon), weapon.HasAmmunitionSource);
+                    // An empty weapon is made ready for the round it would take first.
+                    _weaponHandling!.Ammunition(weapon) ?? (weapon.HasAmmunitionSource && weapon.Ammunition.Count > 0 ? weapon.Ammunition[0] : null), weapon.HasAmmunitionSource);
                 prepared = FalloutWeaponModifications.Apply(_presentationRecords!, prepared, _presentationInventory!.WeaponModMask(weapon.Form));
                 prepared.RequireRuntimeAttackOwner();
                 _shot = prepared;
                 PrepareAutoAimShapes(_shot);
                 PrepareWeaponMuzzle(_shot.Projectile);
             }
-            _ = PrepareAttackVariants(weapon, weapon.AttackGroup);
+            if (weapon.IsMine || IsMeleeWeapon(weapon) || _firstPerson!.CanAct(weapon.AttackGroup)) _ = PrepareAttackVariants(weapon, weapon.AttackGroup);
             // Visual-only fixtures may omit the campaign audio owner. Firing
             // still requires it; preparation never invents another one.
             if (_weaponSoundOwner is not null)
@@ -71,7 +72,9 @@ internal partial class RuntimeNativePlayer
     private void PrepareWeaponMuzzle(FalloutProjectile projectile)
     {
         if (_muzzleOwner == _firstPerson!.GetInstanceId() && _muzzleProjectile == projectile.Form) return;
-        _muzzleOwner = _firstPerson.GetInstanceId(); _muzzleProjectile = projectile.Form; _muzzleError = null;
+        _muzzleOwner = _firstPerson.GetInstanceId();
+        _muzzleProjectile = projectile.Form;
+        _muzzleError = null;
         try
         {
             if (_weaponSoundOwner is not null) EnsureWeaponSounds();

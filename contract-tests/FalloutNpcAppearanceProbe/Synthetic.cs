@@ -194,11 +194,14 @@ internal static class Synthetic
                 fields.Add(Field("MODL", Z($"{label}/{sex}/body{part}." + (part == 3 ? "egt" : "nif"))));
             }
         }
-        fields.Add(Field("HNAM", U32(0x300))); fields.Add(Field("ENAM", U32(0x310)));
+        fields.Add(Field("HNAM", U32(0x300)));
+        fields.Add(Field("ENAM", U32(0x310)));
         foreach (var sex in new[] { "MNAM", "FNAM" })
         {
-            fields.Add(Field(sex, [])); fields.Add(Field("FGGS", new byte[200]));
-            fields.Add(Field("FGGA", new byte[120])); fields.Add(Field("FGTS", new byte[200]));
+            fields.Add(Field(sex, []));
+            fields.Add(Field("FGGS", new byte[200]));
+            fields.Add(Field("FGGA", new byte[120]));
+            fields.Add(Field("FGTS", new byte[200]));
         }
         return Record("RACE", id, fields.ToArray());
     }
@@ -223,15 +226,29 @@ internal static class Synthetic
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var length = new byte[2]; BinaryPrimitives.WriteUInt16LittleEndian(length, checked((ushort)data.Length));
+        var length = new byte[2];
+        BinaryPrimitives.WriteUInt16LittleEndian(length, checked((ushort)data.Length));
         return Combine(Encoding.ASCII.GetBytes(signature), length, data);
     }
-    private static byte[] U32(uint value) { var data = new byte[4]; BinaryPrimitives.WriteUInt32LittleEndian(data, value); return data; }
-    private static byte[] F32(float value) { var data = new byte[4]; BinaryPrimitives.WriteSingleLittleEndian(data, value); return data; }
+    private static byte[] U32(uint value)
+    {
+        var data = new byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, value);
+        return data;
+    }
+    private static byte[] F32(float value)
+    {
+        var data = new byte[4];
+        BinaryPrimitives.WriteSingleLittleEndian(data, value);
+        return data;
+    }
     private static byte[] Z(string text) => Encoding.UTF8.GetBytes(text + '\0');
     private static byte[] Combine(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static FalloutFormKey Key(uint id) => new("base.esm", id);
-    private static void Require(bool condition, string name) { if (!condition) throw new InvalidOperationException(name); }
+    private static void Require(bool condition, string name)
+    {
+        if (!condition) throw new InvalidOperationException(name);
+    }
     private static void Throws(Action action, string name)
     {
         try { action(); }

@@ -15,7 +15,8 @@ internal static class FalloutInventoryScriptEvents
     internal static int Dispatch(FalloutPluginStack records, FalloutPluginRecord item, string eventName,
         FalloutFormKey recipient, FalloutInventoryScriptExecution execution)
     {
-        ArgumentNullException.ThrowIfNull(records); ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(records);
+        ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(execution);
         if (!FalloutReferenceWorld.IsInventoryItem(item.Signature))
             throw new InvalidDataException("Inventory event source is not an item definition.");
@@ -27,7 +28,8 @@ internal static class FalloutInventoryScriptEvents
         if (source.Length != 1) throw new NotSupportedException("Inventory event requires an unambiguous source script.");
         var bindings = new FalloutScriptBindings(records, item, script, fields);
         var blocks = FalloutGameModeProgram.ReadEvents(FalloutDialogueTopic.ScriptText(source[0].Data.Span));
-        var budget = execution.Budget ?? new FalloutScriptExecutionBudget(); var executed = 0;
+        var budget = execution.Budget ?? new FalloutScriptExecutionBudget();
+        var executed = 0;
         foreach (var block in blocks)
         {
             if (!block.Event.Equals(eventName, StringComparison.OrdinalIgnoreCase)) continue;

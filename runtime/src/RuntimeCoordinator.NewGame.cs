@@ -56,7 +56,11 @@ public partial class RuntimeCoordinator
         _nativeBootstrapMovieOwner = movie;
         _nativeBootstrapMovie = true;
         movie.Configure(FalloutMovieCommand.FromScript(command + " " + string.Join(' ', arguments)).Single(),
-            _ => Callable.From(() => { _nativeBootstrapMovie = false; _nativeBootstrapMovieOwner = null; }).CallDeferred());
+            _ => Callable.From(() =>
+            {
+                _nativeBootstrapMovie = false;
+                _nativeBootstrapMovieOwner = null;
+            }).CallDeferred());
         AddChild(movie);
     }
 

@@ -13,6 +13,12 @@ public partial class RuntimeCoordinator
             _nativeReferences is not { } references || references.PlayerMoves.Next is not { } move ||
             _nativePlayer is not { } player || _nativeOpeningStageDriver is not { } driver || _nativeActiveCell is not { } active)
             return;
+        if (_nativePluginStack!.RuntimeFormId(move.Destination) != 0x14 && references.Get(move.Destination) is { Deleted: true } or { DeletePending: true })
+        {
+            GD.PushError($"OPENNV_NATIVE_PLAYER_MOVETO_NOWHERE source={move.Source} target={move.Destination}");
+            references.PlayerMoves.Drop(move);
+            return;
+        }
         _nativePlayerMoveRead = ConsumeNativePlayerMove(references, player, driver, active, move);
     }
 
@@ -26,9 +32,8 @@ public partial class RuntimeCoordinator
         {
             var destination = _nativePluginStack!.RuntimeFormId(move.Destination) == 0x14 ? active.Cell.FormKey : references.Placement(move.Destination).Cell;
             if (destination != active.Cell.FormKey) await ShowNativeLoadingScreens(destination);
-            await RuntimeNativePlayerMoves.ApplyNextAsync(references, player, active.Cell.FormKey, StreamNativePlayerMove);
+            await RuntimeNativePlayerMoves.ApplyNextAsync(references, player, active.Cell.FormKey, StreamNativePlayerMove, MoveNativePlayerByScript);
             CompleteDiagnosticPlayerMove(references, move, null);
-            driver.FastTravel.CompleteRelocation();
             GD.Print($"OPENNV_NATIVE_PLAYER_MOVETO source={move.Source} target={move.Destination} " +
                 $"from={active.Cell.FormKey} to={driver.ActiveCell} owner=queued-source-command parity=unverified");
         }
@@ -38,6 +43,8 @@ public partial class RuntimeCoordinator
             CompleteDiagnosticPlayerMove(references, move, error);
             SetMeta("opennv_player_move_error", error.Message);
             GD.PushError($"OPENNV_NATIVE_PLAYER_MOVETO_FAIL source={move.Source} target={move.Destination} {error}");
+            // The place the player left is whole again: the transfer was taken back.
+            if (ReferenceEquals(_nativeActiveCell, active)) references.PlayerMoves.Recover(move);
         }
         finally
         {
@@ -47,10 +54,15 @@ public partial class RuntimeCoordinator
         }
     }
 
-    private Task StreamNativePlayerMove(FalloutReferencePlacement placement, Transform3D transform) =>
-        StreamNativePlayerMove(placement, transform, transferFollowers: false);
+    // A step to one side leaves everybody where they are. Across a place, those who follow come along.
+    private async Task MoveNativePlayerByScript(FalloutReferencePlacement placement, Transform3D transform)
+    {
+        const float acrossThePlace = 20;
+        if (_nativePlayer!.GlobalPosition.DistanceTo(transform.Origin) < acrossThePlace) _nativePlayer.Teleport(transform);
+        else await MoveNativePlayerWithFollowers(placement, transform);
+    }
 
-    private async Task StreamNativePlayerMove(FalloutReferencePlacement placement, Transform3D transform, bool transferFollowers)
+    private async Task StreamNativePlayerMove(FalloutReferencePlacement placement, Transform3D transform)
     {
         var current = _nativeCurrentCellRoot ?? throw new InvalidOperationException("Player MoveTo has no resident CELL root.");
         var active = _nativeActiveCell ?? throw new InvalidOperationException("Player MoveTo has no active CELL.");
@@ -61,8 +73,8 @@ public partial class RuntimeCoordinator
         var previousScriptMode = scripts.ProcessMode;
         var scene = FalloutCellSceneReader.Read(_nativePluginStack!, placement.Cell);
         var grid = scene.Cell.Worldspace is { } world ? ResolveExterior(world, placement.Position) : null;
-        IReadOnlyList<TravelFollower> followers = transferFollowers ? BeginFollowerTransfer(current, placement) : [];
-        Node3D? root = null;
+        var followers = BeginFollowerTransfer(current, placement);
+        SceneGraph.NativeCellRoot? root = null;
         var previousPresentation = _nativeReferencePresentation!;
         FalloutReferenceWorld.RegionCellEntry? regionEntry = null;
         IReadOnlyList<(FalloutFormKey Reference, Transform3D Pose, Vector3 Velocity)> retiredActors = [];
@@ -70,6 +82,7 @@ public partial class RuntimeCoordinator
         try
         {
             regionEntry = _nativeReferences!.BeginRegionCellEntry((grid?.Scene ?? scene).Cell, placement.Position);
+            SettleNativeRoutines(grid?.Scene ?? scene, grid?.Cells);
             scene = _nativeReferences!.ComposeResidency(grid?.Scene ?? scene, _configuration.World.GameUnitsToMeters, grid?.Cells);
             if (grid is not null) grid = grid with { Scene = scene };
             sky.EnterCell(scene.Cell, _nativeGlobals, placement.Position);
@@ -90,7 +103,7 @@ public partial class RuntimeCoordinator
             if (grid is not null)
             {
                 SetLoadingStatus("Preparing the distant world");
-                await root.GetChildren().OfType<Presentation.Rendering.RuntimeNativeExteriorLod>().Single().PrepareInitialSelection(transform.Origin);
+                await root.DistantLand!.PrepareInitialSelection(transform.Origin);
             }
             CommitNativeWorldTransfer(current, active, root, scene, transform);
             regionEntry.Commit();
@@ -108,12 +121,14 @@ public partial class RuntimeCoordinator
         catch (Exception error)
         {
             regionEntry?.Dispose();
+            if (root is not null) DetachDistantLand(root);
             var retirementError = DiscardNativeStagedSubtree(root);
+            ReturnDistantLand(current, active);
             sky.Restore(previousSky);
             // Staged environment construction also changes shared material
             // uniforms. Republish their surviving source owner on rollback.
             current.GetChildren().OfType<RuntimeNativeCellLighting>().SingleOrDefault()?.Publish();
-            current.GetChildren().OfType<RuntimeNativeExteriorEnvironment>().SingleOrDefault()?.Republish();
+            current.Environment?.Republish();
             RollbackFollowerTransfer(followers);
             previousPresentation.RestoreRetiredActors(retiredActors);
             current.GetChildren().OfType<RuntimeNativeReferenceEvents>().Single().SetResidency(active, current);
@@ -124,16 +139,19 @@ public partial class RuntimeCoordinator
                 throw new AggregateException("Player transfer and staged actor retirement failed after rollback.", error, retirementError);
             throw;
         }
-        finally { regionEntry?.Dispose(); scripts.ProcessMode = previousScriptMode; }
+        finally
+        {
+            regionEntry?.Dispose();
+            scripts.ProcessMode = previousScriptMode;
+        }
         foreach (var (body, mode) in arrivalCollision) body.DisableMode = mode;
     }
 
-    private void CommitNativeWorldTransfer(Node3D current, FalloutCellScene active,
-        Node3D root, FalloutCellScene scene, Transform3D transform)
+    private void CommitNativeWorldTransfer(SceneGraph.NativeCellRoot current, FalloutCellScene active,
+        SceneGraph.NativeCellRoot root, FalloutCellScene scene, Transform3D transform)
     {
         var player = _nativePlayer!;
-        if (player.FurnitureActive)
-            throw new NotSupportedException("Moving an active furniture interaction requires its interruption owner.");
+        player.LeaveFurnitureAtOnce(standBeside: false);
         var previous = player.GlobalTransform;
         var rotation = previous.Basis.GetRotationQuaternion().Normalized();
         var pitch = player.ViewPitchRadians;
@@ -144,7 +162,7 @@ public partial class RuntimeCoordinator
             player.Teleport(transform);
             driver.EnterWorldCell(scene.Cell.FormKey);
             SetNativeActiveCell(root, scene);
-            driver.FastTravel.CompleteRelocation();
+            driver.FastTravel.CompleteRelocation(intoTheOpen: active.Cell.Worldspace is null && scene.Cell.Worldspace is not null);
         }
         catch
         {
@@ -165,14 +183,15 @@ public partial class RuntimeCoordinator
             // exit order cannot provide a live physics continuation during Free.
             try { current.GetChildren().OfType<RuntimeNativeReferencePresentation>().Single().RetireBindings(); }
             catch (Exception error) { retirementFailure ??= error; }
-            try { RetireNativeActorBindings(current); }
-            catch (Exception error) { retirementFailure ??= error; }
+            // The traveller has arrived. Whoever could not put away what they were doing is named, and starts afresh next time.
+            ReleaseNativeActorBindings(current);
             try { NativeOwnedAnimationSoundPlayer.UnloadSourceLoops(current); }
             catch (Exception error) { retirementFailure ??= error; }
         }
         finally
         {
             current.ProcessMode = ProcessModeEnum.Disabled;
+            DetachDistantLand(current);
             current.QueueFree();
         }
         if (retirementFailure is not null)

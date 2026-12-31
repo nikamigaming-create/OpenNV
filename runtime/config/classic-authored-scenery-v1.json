@@ -20,6 +20,73 @@
     "Specular": 0.20
   },
   "Bindings": [
+    {
+      "Art": "firepit.frm", "Model": "architecture/hearth.glb",
+      "UseSourcePalette": false, "OwnedSurface": "outdoor",
+      "Mount": {
+        "SourceFrame": {"Width":91, "Height":54, "DirectionX":0, "DirectionY":3, "FrameX":0, "FrameY":0, "FramesPerDirection":12, "Rotation":0},
+        "AnimatedOverlay": true
+      }
+    },
+    {
+      "Art": "firpit01.frm", "Model": "architecture/standing_brazier.glb",
+      "UseSourcePalette": false, "OwnedSurface": "outdoor",
+      "Mount": {
+        "SourceFrame": {"Width":59, "Height":55, "DirectionX":11, "DirectionY":0, "FrameX":0, "FrameY":0, "FramesPerDirection":12, "Rotation":0},
+        "AnimatedOverlay": true
+      }
+    },
+    {
+      "Art": "firpit02.frm", "Model": "architecture/standing_brazier.glb",
+      "UseSourcePalette": false, "OwnedSurface": "outdoor",
+      "Mount": {
+        "SourceFrame": {"Width":59, "Height":55, "DirectionX":-4, "DirectionY":-3, "FrameX":0, "FrameY":0, "FramesPerDirection":12, "Rotation":0},
+        "AnimatedOverlay": true
+      }
+    },
+    {
+      "Art": "v13secr3.frm", "Model": "architecture/pressure_jamb.glb",
+      "UseSourcePalette": false, "OwnedSurface": "vault",
+      "Mount": {
+        "SourceFrame": {"Width":342, "Height":224, "DirectionX":60, "DirectionY":79, "FrameX":0, "FrameY":0, "FramesPerDirection":1, "Rotation":0}
+      }
+    },
+    {
+      "Art": "v13secr2.frm", "Model": "architecture/pressure_wheel.glb",
+      "UseSourcePalette": false, "OwnedSurface": "vault",
+      "Mount": {
+        "SourceFrame": {"Width":189, "Height":157, "DirectionX":73, "DirectionY":46, "FrameX":0, "FrameY":0, "FramesPerDirection":15, "Rotation":0},
+        "Poses": [
+          {"X":0, "Y":1.65, "Z":2.39, "Roll":0.000},
+          {"X":0, "Y":1.65, "Z":2.54, "Roll":0.000},
+          {"X":0, "Y":1.65, "Z":2.7, "Roll":0.000},
+          {"X":0, "Y":1.65, "Z":2.77, "Roll":0.000},
+          {"X":0, "Y":1.65, "Z":2.9, "Roll":0.000},
+          {"X":0, "Y":1.65, "Z":3.03, "Roll":0.000},
+          {"X":0, "Y":1.65, "Z":3.1, "Roll":0.000},
+          {"X":0, "Y":1.65, "Z":3.1, "Roll":0.000},
+          {"X":0, "Y":1.65, "Z":3.1, "Roll":0.000},
+          {"X":-0.45, "Y":1.65, "Z":3.1, "Roll":0.303},
+          {"X":-1.06, "Y":1.65, "Z":3.1, "Roll":0.714},
+          {"X":-1.47, "Y":1.65, "Z":3.1, "Roll":0.990},
+          {"X":-1.91, "Y":1.65, "Z":3.1, "Roll":1.286},
+          {"X":-2.49, "Y":1.65, "Z":3.1, "Roll":1.677},
+          {"X":-2.96, "Y":1.65, "Z":3.1, "Roll":1.993}
+        ]
+      }
+    },
+    { "Art": "car1.frm", "Model": "vehicles/forties_coupe.glb", "YawDegrees": 180 },
+    { "Art": "car2.frm", "Model": "vehicles/finned_saloon.glb", "YawDegrees": 180 },
+    { "Art": "car3.frm", "Model": "vehicles/open_roadster.glb", "YawDegrees": -120 },
+    { "Art": "car4.frm", "Model": "vehicles/forties_open.glb", "YawDegrees": 180 },
+    { "Art": "car5.frm", "Model": "vehicles/gutted_van.glb", "YawDegrees": 60 },
+    { "Art": "carspec1.frm", "Model": "vehicles/highwayman.glb", "YawDegrees": 60 },
+    { "Art": "carspec2.frm", "Model": "vehicles/highwayman_wreck.glb", "YawDegrees": 180 },
+    { "Art": "cartrunk.frm", "Model": "vehicles/highwayman_trunk.glb", "YawDegrees": 60 },
+    { "Art": "truck2.frm", "Model": "vehicles/tanker_truck.glb", "YawDegrees": 0 },
+    { "Art": "truck3.frm", "Model": "vehicles/hauler_truck.glb", "YawDegrees": 180 },
+    { "Art": "cvcolum1.frm", "Model": "geology/flowstone_1.glb", "UseSourcePalette": false, "OwnedSurface": "cave" },
+    { "Art": "cvcolum2.frm", "Model": "geology/flowstone_2.glb", "UseSourcePalette": false, "OwnedSurface": "cave" },
     { "Art": "vbed.frm", "Model": "furniture/vault_bed.glb" },
     { "Art": "tbl3000.frm", "Model": "furniture/vault_table.glb" },
     { "Art": "chr1000.frm", "Model": "furniture/vault_chair.glb" },
@@ -44,14 +111,14 @@
     { "Art": "table5.frm", "Model": "furniture/table_broken_b.glb" },
     { "Art": "table6.frm", "Model": "furniture/dining_table.glb" },
     { "Art": "table7.frm", "Model": "furniture/canteen_table.glb", "YawDegrees": 120 },
-    {"Art": "temple01.frm", "Model": "arroyo/temple01.glb", "UseSourcePalette": false, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": -136.0, "Y": -169.0, "Width": 248, "Height": 196}, "AuthoredElevationMeters": 0.0, "SourceFrame": {"Width": 248, "Height": 196, "DirectionX": 48, "DirectionY": 2, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
-    {"Art": "temple02.frm", "Model": "arroyo/temple02.glb", "UseSourcePalette": false, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": -282.5, "Y": -298.0, "Width": 151, "Height": 121}, "AuthoredElevationMeters": 3.841400623321533, "SourceFrame": {"Width": 151, "Height": 121, "DirectionX": -19, "DirectionY": 38, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
-    {"Art": "temple03.frm", "Model": "arroyo/temple03.glb", "UseSourcePalette": false, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": -282.5, "Y": -177.0, "Width": 151, "Height": 164}, "AuthoredElevationMeters": 0.0, "SourceFrame": {"Width": 151, "Height": 164, "DirectionX": -19, "DirectionY": 82, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
-    {"Art": "temple04.frm", "Model": "arroyo/temple04.glb", "UseSourcePalette": false, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": -131.5, "Y": -298.0, "Width": 241, "Height": 198}, "AuthoredElevationMeters": 3.259999990463257, "SourceFrame": {"Width": 241, "Height": 198, "DirectionX": 17, "DirectionY": 115, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
-    {"Art": "temple05.frm", "Model": "arroyo/temple05.glb", "UseSourcePalette": false, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": 109.5, "Y": -298.0, "Width": 67, "Height": 183}, "AuthoredElevationMeters": 3.259999990463257, "SourceFrame": {"Width": 67, "Height": 183, "DirectionX": 11, "DirectionY": 76, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
-    {"Art": "temple06.frm", "Model": "arroyo/temple06.glb", "UseSourcePalette": false, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": 172.0, "Y": -298.0, "Width": 282, "Height": 166}, "AuthoredElevationMeters": 0.0, "SourceFrame": {"Width": 282, "Height": 166, "DirectionX": -11, "DirectionY": 59, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
-    {"Art": "temple07.frm", "Model": "arroyo/temple07.glb", "UseSourcePalette": false, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": 0.0, "Y": -127.0, "Width": 110, "Height": 103}, "AuthoredElevationMeters": 0.0, "SourceFrame": {"Width": 110, "Height": 103, "DirectionX": -13, "DirectionY": 23, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
-    {"Art": "temple08.frm", "Model": "arroyo/temple08.glb", "UseSourcePalette": false, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": 0.0, "Y": -122.0, "Width": 110, "Height": 98}, "AuthoredElevationMeters": 0.0, "SourceFrame": {"Width": 110, "Height": 98, "DirectionX": -13, "DirectionY": -1, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
-    {"Art": "sklpole3.frm", "Model": "arroyo/sklpole3.glb", "UseSourcePalette": false}
+    {"Art": "temple01.frm", "Model": "arroyo/temple01.glb", "UseSourcePalette": true, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": -136.0, "Y": -169.0, "Width": 248, "Height": 196}, "AuthoredElevationMeters": 0.0, "SourceFrame": {"Width": 248, "Height": 196, "DirectionX": 48, "DirectionY": 2, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
+    {"Art": "temple02.frm", "Model": "arroyo/temple02.glb", "UseSourcePalette": true, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": -282.5, "Y": -298.0, "Width": 151, "Height": 121}, "AuthoredElevationMeters": 3.841400623321533, "SourceFrame": {"Width": 151, "Height": 121, "DirectionX": -19, "DirectionY": 38, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
+    {"Art": "temple03.frm", "Model": "arroyo/temple03.glb", "UseSourcePalette": true, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": -282.5, "Y": -177.0, "Width": 151, "Height": 164}, "AuthoredElevationMeters": 0.0, "SourceFrame": {"Width": 151, "Height": 164, "DirectionX": -19, "DirectionY": 82, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
+    {"Art": "temple04.frm", "Model": "arroyo/temple04.glb", "UseSourcePalette": true, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": -131.5, "Y": -298.0, "Width": 241, "Height": 198}, "AuthoredElevationMeters": 3.259999990463257, "SourceFrame": {"Width": 241, "Height": 198, "DirectionX": 17, "DirectionY": 115, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
+    {"Art": "temple05.frm", "Model": "arroyo/temple05.glb", "UseSourcePalette": true, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": 109.5, "Y": -298.0, "Width": 67, "Height": 183}, "AuthoredElevationMeters": 3.259999990463257, "SourceFrame": {"Width": 67, "Height": 183, "DirectionX": 11, "DirectionY": 76, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
+    {"Art": "temple06.frm", "Model": "arroyo/temple06.glb", "UseSourcePalette": true, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": 172.0, "Y": -298.0, "Width": 282, "Height": 166}, "AuthoredElevationMeters": 0.0, "SourceFrame": {"Width": 282, "Height": 166, "DirectionX": -11, "DirectionY": 59, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
+    {"Art": "temple07.frm", "Model": "arroyo/temple07.glb", "UseSourcePalette": true, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": 0.0, "Y": -127.0, "Width": 110, "Height": 103}, "AuthoredElevationMeters": 0.0, "SourceFrame": {"Width": 110, "Height": 103, "DirectionX": -13, "DirectionY": 23, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
+    {"Art": "temple08.frm", "Model": "arroyo/temple08.glb", "UseSourcePalette": true, "VisualPlacement": {"Schema": "opennv-classic-reference-canvas/v1", "Canvas": {"X": 0.0, "Y": -122.0, "Width": 110, "Height": 98}, "AuthoredElevationMeters": 0.0, "SourceFrame": {"Width": 110, "Height": 98, "DirectionX": -13, "DirectionY": -1, "FrameX": 0, "FrameY": 0, "FramesPerDirection": 1, "Rotation": 0}, "SourceRotation": 0, "PixelsPerMeter": 43.114646, "YawDegrees": 0}},
+    {"Art": "sklpole3.frm", "Model": "arroyo/skull_standard.glb", "UseSourcePalette": false}
   ]
 }

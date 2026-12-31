@@ -1,0 +1,25 @@
+; Limit the bedside handoff to a signed first arrival in this room.
+; At the name, mirror and form pauses the driver owns the next input.
+ref rQuest
+ref rDoor
+ref rCard
+int iStep
+int iStage
+begin function {rQuest, iStage}
+    if player.AuxVarGetFlt "_FCTripPhase" != 8 || player.AuxVarGetFlt "_FCTripTo" != 1 || player.AuxVarGetFlt "_FCTripOrigin"
+        return
+    endif
+    let rDoor := GetFormFromMod "FalloutNV.esm" "103E61"
+    let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+    if eval rQuest != (GetFormFromMod "FalloutNV.esm" "104C1C") || (player.GetParentCell) != (rDoor.GetParentCell)
+        return
+    endif
+    if player.AuxVarGetFlt "_FCLIssued" != 1 || player.GetItemCount rCard != 1 || player.AuxVarGetFlt "_FCLTray"
+        return
+    endif
+    let iStep := player.AuxVarGetFlt "_FCClinicStep"
+    if (iStage == 10 && iStep == 2) || (iStage == 30 && iStep == 3) || (iStage == 98 && iStep == 8)
+        SetVariable "bRunTimer" 0 rQuest
+        player.AuxVarSetFlt "_FCClinicMark" iStage
+    endif
+end

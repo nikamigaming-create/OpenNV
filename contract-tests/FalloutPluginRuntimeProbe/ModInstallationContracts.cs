@@ -44,7 +44,8 @@ internal static class ModInstallationContracts
             }
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                schema = "opennv-mod-script-execution-audit/v1", setup.Id,
+                schema = "opennv-mod-script-execution-audit/v1",
+                setup.Id,
                 plugins = records.Plugins.Select(plugin => new { name = plugin.Plugin.Name, plugin.Sha256 }),
                 scriptSources = records.EffectiveRecords("SCPT").Where(script => script.Plugin.Name == setup.EntryPlugin)
                     .Select(script => new
@@ -178,22 +179,35 @@ internal static class ModInstallationContracts
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
             { failure = error.Message; }
-            return new { editorId = Encoding.Latin1.GetString(editorId.Span).TrimEnd('\0'), form = record.RawFormId,
-                parserAccepted = failure is null, failure };
+            return new
+            {
+                editorId = Encoding.Latin1.GetString(editorId.Span).TrimEnd('\0'),
+                form = record.RawFormId,
+                parserAccepted = failure is null,
+                failure
+            };
         }).ToArray();
         using var content = setup.OpenSource();
         content.ArchiveWarmup.GetAwaiter().GetResult();
         using var stack = FalloutPluginStack.Load(content.PluginSources);
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            schema = "opennv-mod-source-audit/v1", setup.Id, setup.SelectedRoot,
+            schema = "opennv-mod-source-audit/v1",
+            setup.Id,
+            setup.SelectedRoot,
             engine = setup.BaseInstallation.Game.ToString(),
-            setup.ContentRoots, setup.EntryPlugin, setup.ActivePlugins, content.SaveCompatibilityId,
+            setup.ContentRoots,
+            setup.EntryPlugin,
+            setup.ActivePlugins,
+            content.SaveCompatibilityId,
             plugins = stack.Plugins.Select(value => new { name = value.Plugin.Name, value.Sha256 }),
             archives = content.ArchivePaths,
             dependencies = setup.Dependencies,
             missingPackages = setup.MissingDependencies.Select(value => value.LogicalPath),
-            scripts, runtimeReady = false, gameplay = "unverified", parity = "unverified",
+            scripts,
+            runtimeReady = false,
+            gameplay = "unverified",
+            parity = "unverified",
         }, new JsonSerializerOptions { WriteIndented = true }));
     }
 
@@ -211,12 +225,18 @@ internal static class ModInstallationContracts
         Require(restored.TryGet("jam", out var saved) && saved.InstallRoot == jam && saved.BaseInstallRoot == game &&
             saved.DependencyRoots!.SequenceEqual([packages]) && saved.SavePath == jamProfile.SavePath,
             "Mod folder, base installation, dependencies or save path were lost after restart.");
-        File.WriteAllText(file, JsonSerializer.Serialize(new { schema = "opennv-godot-launcher-profiles/v1",
-            profiles = new Dictionary<string, GodotLauncherProfile> { ["newvegas"] = standalone } }));
+        File.WriteAllText(file, JsonSerializer.Serialize(new
+        {
+            schema = "opennv-godot-launcher-profiles/v1",
+            profiles = new Dictionary<string, GodotLauncherProfile> { ["newvegas"] = standalone }
+        }));
         Require(GodotLauncherProfileStore.Open(file, saves).TryGet("newvegas", out var legacy) && legacy == standalone,
             "Existing PascalCase v1 registrations were not recovered.");
-        File.WriteAllText(file, JsonSerializer.Serialize(new { schema = "opennv-godot-launcher-profiles/v1",
-            profiles = new Dictionary<string, object> { ["jam"] = ttwProfile, ["newvegas"] = new { CampaignId = "newvegas", InstallRoot = 4 } } }));
+        File.WriteAllText(file, JsonSerializer.Serialize(new
+        {
+            schema = "opennv-godot-launcher-profiles/v1",
+            profiles = new Dictionary<string, object> { ["jam"] = ttwProfile, ["newvegas"] = new { CampaignId = "newvegas", InstallRoot = 4 } }
+        }));
         Require(!GodotLauncherProfileStore.Open(file, saves).TryGet("jam", out _), "A mismatched campaign registration was accepted.");
         Reject(() => store.Save("../outside", game));
     }

@@ -30,8 +30,13 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     node.SetMeta("opennv_addon_sound_object", sound.ObjectId);
                     node.SetMeta("opennv_addon_audio_unbound", sound.ToString());
                 }
-                NodeCount += scene.Nodes; SurfaceCount += scene.Surfaces; VertexCount += scene.Vertices; TriangleCount += scene.Triangles;
-                CollisionBodyCount += scene.CollisionBodies; CollisionShapeCount += scene.CollisionShapes; CollisionTriangleCount += scene.CollisionTriangles;
+                NodeCount += scene.Nodes;
+                SurfaceCount += scene.Surfaces;
+                VertexCount += scene.Vertices;
+                TriangleCount += scene.Triangles;
+                CollisionBodyCount += scene.CollisionBodies;
+                CollisionShapeCount += scene.CollisionShapes;
+                CollisionTriangleCount += scene.CollisionTriangles;
             }
             finally { AddonAncestors.Remove(value.Value); }
         }

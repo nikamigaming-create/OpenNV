@@ -30,7 +30,11 @@ internal sealed partial class RuntimeNativeInputControls(FalloutInputControls co
         foreach (var index in changed)
             foreach (var action in Actions(index))
             {
-                if (InputMap.HasAction(action)) { Input.ActionRelease(action); InputMap.EraseAction(action); }
+                if (InputMap.HasAction(action))
+                {
+                    Input.ActionRelease(action);
+                    InputMap.EraseAction(action);
+                }
                 InputMap.AddAction(action);
                 foreach (var input in events[index])
                 {

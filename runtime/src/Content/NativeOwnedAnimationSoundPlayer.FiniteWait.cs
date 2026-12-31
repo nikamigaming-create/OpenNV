@@ -7,9 +7,16 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
     private void PlayVoice(Node node)
     {
         if (node is AudioStreamPlayer3D spatial)
-        { spatial.Finished += () => FinishVoice(node); spatial.Play(); }
+        {
+            spatial.Finished += () => FinishVoice(node);
+            spatial.Play();
+        }
         else
-        { var flat = (AudioStreamPlayer)node; flat.Finished += () => FinishVoice(node); flat.Play(); }
+        {
+            var flat = (AudioStreamPlayer)node;
+            flat.Finished += () => FinishVoice(node);
+            flat.Play();
+        }
         var voice = _voices[node];
         if (voice.Pcm is not null && voice.Generation is { } pcmGeneration)
             _events!.BindPlayback(pcmGeneration, () => CapturePcmVoice(node, voice));

@@ -32,7 +32,8 @@ internal static partial class RuntimeKnowledgeGraph
         foreach (var family in Families)
             if (Regex.IsMatch(path, family.Pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
             {
-                graph.Edge(id, "candidate-family", "family:" + family.Name, "path-name-heuristic"); matched = true;
+                graph.Edge(id, "candidate-family", "family:" + family.Name, "path-name-heuristic");
+                matched = true;
             }
         if (!matched) graph.Edge(id, "unclassified-family", "family:unclassified", "unknown");
     }

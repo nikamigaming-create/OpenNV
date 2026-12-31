@@ -24,6 +24,11 @@ internal sealed partial class RuntimeNativeDestructible : Node
     private long _hits, _stageEvents;
     internal Action? ModelChanged { get; set; }
     internal FalloutDestructionState State => _state.Destruction!;
+    internal FalloutFormKey Reference => _state.Reference;
+    internal FalloutFormKey Source => _source.Form;
+    internal Node3D Body => _root;
+    /// <summary>Whether its record lets it be aimed at.</summary>
+    internal bool Aimable => (_source.Flags & 1) != 0;
     internal object Observation => new { reference = _state.Reference.ToString(), state = State, hits = _hits, stageEvents = _stageEvents };
 
     internal static RuntimeNativeDestructible? Find(Node node)
@@ -39,7 +44,11 @@ internal sealed partial class RuntimeNativeDestructible : Node
         return null;
     }
 
-    public override void _EnterTree() => _root.SetMeta(OwnerMeta, this);
+    public override void _EnterTree()
+    {
+        _root.SetMeta(OwnerMeta, this);
+        AddToGroup(RuntimeNativePlayer.AimableGroup);
+    }
     public override void _ExitTree() => _root.RemoveMeta(OwnerMeta);
 
     internal static RuntimeNativeDestructible? Attach(Node3D root, FalloutReferenceInstance state,
@@ -62,7 +71,8 @@ internal sealed partial class RuntimeNativeDestructible : Node
             _context = context
         };
         owner._effects = new(records, content, units, null, mask);
-        root.AddChild(owner); owner.AddChild(owner._effects);
+        root.AddChild(owner);
+        owner.AddChild(owner._effects);
         // Cold restoration selects the last replacement without replaying blasts.
         if (source.Stages.Take(state.Destruction.Stage + 1).LastOrDefault(stage => stage.Model is not null)?.Model is { } model)
             owner.ReplaceModel(model);
@@ -91,11 +101,11 @@ internal sealed partial class RuntimeNativeDestructible : Node
         {
             foreach (var stage in entered)
             {
+                _state.Happen("OnDestructionStageChange", stage: stage.Index + 1);
                 SelectModelStage(stage.ModelStage);
                 var point = BlastPoint(stage.ModelStage);
                 if (stage.Model is { } model) ReplaceModel(model);
-                if (stage.Debris is not null && stage.DebrisCount > 0)
-                    throw new NotSupportedException($"Destruction {_source.Form}/{stage.Index} needs its source DEBR spawner.");
+                if (stage.Debris is { } debris && stage.DebrisCount > 0) _effects.Pieces(debris, stage.DebrisCount, 1, point);
                 if (stage.Explosion is { } key)
                 {
                     var explosion = FalloutExplosion.Read(_records, key);
@@ -149,7 +159,8 @@ internal sealed partial class RuntimeNativeDestructible : Node
             var range = node.GetMeta("opennv_nif_range").AsInt32Array();
             var active = stage >= range[0] && stage <= range[1];
             GamebryoReferenceEnableRuntime.Apply(node, active);
-            range[2] = stage; node.SetMeta("opennv_nif_range", range);
+            range[2] = stage;
+            node.SetMeta("opennv_nif_range", range);
         }
     }
 
@@ -175,7 +186,11 @@ internal sealed partial class RuntimeNativeDestructible : Node
         try { replacement = prototype.InstantiatePlaced(Transform3D.Identity); }
         finally { prototype.Scene.Root.Free(); }
         _root.AddChild(replacement);
-        foreach (var old in _model) { _root.RemoveChild(old); old.QueueFree(); }
+        foreach (var old in _model)
+        {
+            _root.RemoveChild(old);
+            old.QueueFree();
+        }
         _model = [replacement];
         _root.SetMeta("opennv_source_model", path);
         SelectModelStage(State.ModelStage);

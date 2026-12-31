@@ -22,9 +22,13 @@ internal static class OwnedLoadingScreenProbe
         }
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            schema = "opennv-owned-loading-screen-audit/v1", marker = marker.FormKey, cell = cell.FormKey,
+            schema = "opennv-owned-loading-screen-audit/v1",
+            marker = marker.FormKey,
+            cell = cell.FormKey,
             eligible = screens.Select(screen => new { screen.Identity, screen.Type, descriptionLength = screen.Description.Length }).ToArray(),
-            sourceTextureReads = true, sourceTipLayouts = true, recording = false,
+            sourceTextureReads = true,
+            sourceTipLayouts = true,
+            recording = false,
             boundary = "owned-component-fixture; native-loading-menu-and-campaign-parity-unverified"
         }));
     }

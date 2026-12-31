@@ -27,8 +27,10 @@ internal sealed record FalloutImpactDecal(float MinimumWidth, float MaximumWidth
         var result = new FalloutImpactDecal(FalloutProjectile.Number(data, 0), FalloutProjectile.Number(data, 4),
             FalloutProjectile.Number(data, 8), FalloutProjectile.Number(data, 12), FalloutProjectile.Number(data, 16),
             FalloutProjectile.Number(data, 20), FalloutProjectile.Number(data, 24), data[28], data[29], data[32], data[33], data[34], diffuse, normal);
-        if (result.MinimumWidth <= 0 || result.MaximumWidth < result.MinimumWidth || result.MinimumHeight <= 0 ||
-            result.MaximumHeight < result.MinimumHeight || result.Depth <= 0 || result.Shininess < 0)
+        // Both games ship scorch marks whose widths are written the wrong way round. A size between the two is meant either way.
+        if (result.MaximumWidth < result.MinimumWidth) result = result with { MinimumWidth = result.MaximumWidth, MaximumWidth = result.MinimumWidth };
+        if (result.MaximumHeight < result.MinimumHeight) result = result with { MinimumHeight = result.MaximumHeight, MaximumHeight = result.MinimumHeight };
+        if (result.MinimumWidth <= 0 || result.MinimumHeight <= 0 || result.Depth <= 0 || result.Shininess < 0)
             throw new InvalidDataException("Decal dimensions or shininess are invalid.");
         return result;
     }

@@ -19,7 +19,8 @@ internal sealed class FalloutHitReactionTree
         var directory = skeletonPath[..skeletonPath.LastIndexOf('/')];
         var index = Indexes.GetOrCreateValue(records).GetOrAdd((directory.ToLowerInvariant(), contextFunction),
             _ => new(() => BuildIndex(records, directory, contextFunction), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
-        _roots = index.Roots; _children = index.Children;
+        _roots = index.Roots;
+        _children = index.Children;
     }
 
     private static Index BuildIndex(FalloutPluginStack records, string directory, ushort contextFunction)

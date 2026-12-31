@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
@@ -29,7 +28,8 @@ internal sealed partial class RuntimeNativeCreature : CharacterBody3D
     {
         if (!float.IsFinite(turnDegreesPerSecond) || turnDegreesPerSecond <= 0)
             throw new InvalidDataException("Creature dialogue turn speed must be positive.");
-        _conversationTarget = target; _conversationTurnSpeed = Mathf.DegToRad(turnDegreesPerSecond);
+        _conversationTarget = target;
+        _conversationTurnSpeed = Mathf.DegToRad(turnDegreesPerSecond);
         _conversationScale = GlobalBasis.Scale;
     }
 
@@ -38,7 +38,8 @@ internal sealed partial class RuntimeNativeCreature : CharacterBody3D
     private void AdvanceConversationFacing(float delta)
     {
         if (_conversationTarget is null) return;
-        var direction = _conversationTarget() - GlobalPosition; direction.Y = 0;
+        var direction = _conversationTarget() - GlobalPosition;
+        direction.Y = 0;
         if (direction.LengthSquared() < .000001f) return;
         var current = GlobalBasis.Orthonormalized().GetRotationQuaternion();
         var target = Basis.LookingAt(direction.Normalized(), Vector3.Up).GetRotationQuaternion();
@@ -76,64 +77,42 @@ internal sealed partial class RuntimeNativeCreature : CharacterBody3D
     };
 
     internal static RuntimeNativeCreature Create(FalloutPluginStack stack, RuntimeLiveContentSource content,
-        FalloutPlacedReference reference, FalloutReferenceInstance state, float unitsToMetres, bool tracePreparation = false,
-        PreparedGeometry? preparedGeometry = null)
+        FalloutPlacedReference reference, FalloutReferenceInstance state, float unitsToMetres, Body? body = null)
     {
-        var stepStarted = Stopwatch.GetTimestamp();
-        void Mark(string stage)
-        {
-            if (!tracePreparation) return;
-            var now = Stopwatch.GetTimestamp();
-            var milliseconds = Stopwatch.GetElapsedTime(stepStarted, now).TotalMilliseconds;
-            if (milliseconds > 16.667)
-                GD.Print($"OPENNV_NATIVE_CREATURE_PREPARATION_SLOW reference={reference.FormKey} stage={stage} milliseconds={milliseconds:F3}");
-            stepStarted = now;
-        }
         if (state.Reference != reference.FormKey || state.Base != reference.Base)
             throw new InvalidDataException("Creature presentation is bound to a different reference state.");
         var appearance = FalloutCreatureAppearanceResolver.Resolve(stack, reference.Base, reference.FormKey, state.Templates);
-        Mark("source-appearance");
         var actor = new RuntimeNativeCreature { Name = $"Reference_{reference.FormKey}", Appearance = appearance, _clock = state.Animation, _content = content };
         try
         {
             actor.PrepareSandboxAdmissionSource(state);
             actor.PreparePendingSandboxStartSource(stack, state);
-            Mark("sandbox-source");
             actor.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
             actor.SetMeta("opennv_creature_form_key", reference.Base.ToString());
             actor.SetMeta("opennv_source_form", appearance.ModelOwner.ToString());
             actor.SetMeta("opennv_source_skeleton", appearance.SkeletonPath);
-            if (preparedGeometry is null)
+            body ??= Build(appearance, content, unitsToMetres);
+            using (body)
             {
-                var preparedSource = PreparedSource.Read(appearance, content, unitsToMetres, CancellationToken.None);
-                using var assembly = new GeometryAssembly(preparedSource, content, unitsToMetres);
-                while (!assembly.Advance()) { }
-                preparedGeometry = assembly.Take();
-            }
-            using (preparedGeometry)
-            {
-                var preparedAppearance = preparedGeometry.Source.Appearance;
-                if (preparedGeometry.Source.UnitsToMetres != unitsToMetres || preparedAppearance.Creature != appearance.Creature || preparedAppearance.Reference != appearance.Reference ||
+                var preparedAppearance = body.Appearance;
+                if (body.Skeleton.UnitsToMetres != unitsToMetres || preparedAppearance.Creature != appearance.Creature || preparedAppearance.Reference != appearance.Reference ||
                     preparedAppearance.ModelOwner != appearance.ModelOwner || preparedAppearance.StatsOwner != appearance.StatsOwner ||
                     preparedAppearance.SkeletonPath != appearance.SkeletonPath || preparedAppearance.BaseScale != appearance.BaseScale ||
                     preparedAppearance.ModelFlags != appearance.ModelFlags || !preparedAppearance.Models.SequenceEqual(appearance.Models) ||
                     !preparedAppearance.AnimationFiles.SequenceEqual(appearance.AnimationFiles))
                     throw new InvalidDataException("Prepared creature appearance no longer matches its source selection.");
-                actor.Skeleton = preparedGeometry.Skeleton;
-                preparedGeometry.Adopt(actor);
-                actor.Parts = preparedGeometry.Parts;
+                actor.Skeleton = body.Skeleton;
+                body.Adopt(actor);
+                actor.Parts = body.Parts;
             }
             var parts = actor.Parts;
-            var idle = preparedGeometry.Source.Idle;
-            var animation = preparedGeometry.Source.Animation;
-            var sequence = preparedGeometry.Source.Sequence;
-            Mark("prepared-geometry");
+            var (idle, animation, sequence, _) = body.Idle;
             if (parts.Count == 0 && actor.Skeleton.GeometryAttachments.Count == 0)
                 throw new InvalidDataException("CREA has no source body geometry.");
             if ((appearance.ModelFlags & (1u << 19)) != 0)
                 foreach (var mesh in actor.FindChildren("*", "", true, false).OfType<GeometryInstance3D>())
                     mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            var attachments = preparedGeometry.AttachmentTargets;
+            var attachments = body.AttachmentTargets;
             var sourceTargets = attachments.Keys.ToHashSet(StringComparer.Ordinal);
             sourceTargets.UnionWith(sequence.ControlledBlocks.Select(link => link.NodeName).Where(name =>
                 actor.Skeleton.HasSourceTarget(name) || actor.Skeleton.MaterialChannels.HasSourceTarget(name)));
@@ -144,43 +123,53 @@ internal sealed partial class RuntimeNativeCreature : CharacterBody3D
                 var restored = new NativeActorCombatAnimation(actor._clock.Resource, content, actor.Skeleton, null, true);
                 if (!restored.Hash.Equals(actor._clock.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Retained creature base differs from its winning animation.");
-                actor._animation = restored.Animation; idle = restored.Path;
-                animation = restored.Animation.Source; sequence = restored.Animation.Sequence;
+                actor._animation = restored.Animation;
+                idle = restored.Path;
+                animation = restored.Animation.Source;
+                sequence = restored.Animation.Sequence;
             }
             else actor._animation = new(animation, sequence, actor.Skeleton, link => actor.BindAttachment(animation, link, attachments),
                 externalObjectTargets: sourceTargets);
+            actor._animation.RegisterAttachmentTransforms(attachments);
             actor._textKeys = new(actor._animation.TextKeys, sequence.StartTime, sequence.StopTime, sequence.CycleType, sequence.Frequency);
             actor._clock.Bind(idle, animation.Sha256);
             if (sequence.CycleType == 0 && state.PackageMotion?.AnimationLayers is not { OwnsIdleClock: true })
                 actor._clock.StartAmbientLoop(reference.FormKey, (sequence.StopTime - sequence.StartTime) / sequence.Frequency);
             actor.Skeleton.Node.SetBonePose(actor.Skeleton.BoneIndex(sequence.TargetName), Transform3D.Identity);
             actor._animation.ApplySourceTime(actor.SourceSeconds);
-            Mark("animation-binding");
             actor.Skeleton.BindSoundSource(actor);
             actor._sounds = new(stack, content, actor, unitsToMetres, state.SoundRandom, state.AnimationSoundEvents, appearance.Creature);
             actor.AddChild(actor._sounds);
-            Mark("sound-owner");
             actor._unbound.UnionWith(["creature-package-procedures-and-special-idle-selection", "combat-and-actor-controller-dynamics",
                 "retail-animation-phase-and-blending", "creature-enum-impact-and-sound-events",
                 "attachment-controller-and-particle-cold-state", "shaderless-material-lighting-parity"]);
+            NativeNifMaterialEnvironment.RetainActor(actor);
             actor.SetMeta("opennv_selected_animation", idle);
             return actor;
         }
-        catch { actor.Free(); throw; }
+        catch
+        {
+            actor.Free();
+            throw;
+        }
 
     }
 
     public override void _Process(double delta)
     {
         using var frameWork = OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Measure(OpenNV.Runtime.Diagnostics.RuntimeFrameWork.Owner.CreatureAnimation);
-        if ((AmbientIdleActive || EatIdleActive) && (Combat?.Dead == true || Combat?.OwnsPose == true || _creatureEatRetiring))
-        { ObserveAmbientInterruption(delta); return; }
+        if ((AmbientIdleActive || EatIdleActive || MarkerIdleActive) && (Combat?.Dead == true || Combat?.OwnsPose == true || _creatureEatRetiring))
+        {
+            ObserveAmbientInterruption(delta);
+            return;
+        }
         if (HasDetachedPendingSandboxStart || Combat?.Dead == true || Combat?.OwnsPose == true) return;
         if (Error is not null) return;
         if (_aiState?.ScriptError is not null) return;
         try
         {
             AdvanceConversationFacing((float)delta);
+            if (_conversationTarget is null) Combat?.AdvanceBodyLook(delta);
             AdvanceAutomaticIdle(delta);
             if (AdvanceScriptIdle(delta)) return;
             if (AdvanceEventIdle(delta)) return;

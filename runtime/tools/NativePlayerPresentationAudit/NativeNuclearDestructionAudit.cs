@@ -21,7 +21,8 @@ public partial class NativePlayerPresentationAudit
         if (!content.TryRead(modelPath, null, out var bytes, out _)) throw new FileNotFoundException(modelPath);
         var prototype = new RuntimeNativeNifPrototype(bytes, .0142875f);
         var car = prototype.InstantiatePlaced(new(Basis.Identity, new(0, 1, -15)));
-        prototype.Scene.Root.Free(); AddChild(car);
+        prototype.Scene.Root.Free();
+        AddChild(car);
         try
         {
             var context = new NativeActorCombatContext(() => player, () => vitals.State, (_, _) => { }, (_, _) => [], _ => true,
@@ -38,12 +39,14 @@ public partial class NativePlayerPresentationAudit
             for (var frame = 0; frame < 180; frame++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             using var reloadPress = new InputEventKey { PhysicalKeycode = Key.R, Pressed = true };
             using var reloadRelease = new InputEventKey { PhysicalKeycode = Key.R, Pressed = false };
-            player._UnhandledInput(reloadPress); player._UnhandledInput(reloadRelease);
+            player._UnhandledInput(reloadPress);
+            player._UnhandledInput(reloadRelease);
             for (var frame = 0; frame < 240; frame++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             var beforeAmmo = inventory.Item(fatman.Ammunition[0])!.Count;
             using var firePress = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true };
             using var fireRelease = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false };
-            player._UnhandledInput(firePress); player._UnhandledInput(fireRelease);
+            player._UnhandledInput(firePress);
+            player._UnhandledInput(fireRelease);
             for (var frame = 0; frame < 480; frame++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             var firing = JsonSerializer.SerializeToElement(player.FiringState);
             GD.Print("OPENNV_NUCLEAR_CONTROL_STATE " + JsonSerializer.Serialize(new { effects = firing.GetProperty("effects"), error = firing.GetProperty("error"), effectErrors = firing.GetProperty("effectErrors") }));
@@ -58,7 +61,8 @@ public partial class NativePlayerPresentationAudit
                 throw new InvalidOperationException("Nuclear blast did not damage, explode and replace the source car.");
             CheckDestructionOwner(car, destructible);
             var snapshot = world.Capture();
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(snapshot);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(snapshot);
             if (cold.Get(reference.FormKey).Destruction != state.Destruction)
                 throw new InvalidOperationException("Cold world lost destruction health, stage or source identity.");
             GD.Print("OPENNV_NUCLEAR_DESTRUCTION_PASS fatman=true ammo=true carBlast=true wreckage=true coldState=true fixture=true");

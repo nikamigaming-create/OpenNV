@@ -58,14 +58,17 @@ internal sealed class FalloutTriFile
         for (var index = 0; index < surfaceLabels; index++)
         {
             _ = Indices(1, faces.Length);
-            reader.Float(); reader.Float(); reader.Float();
+            reader.Float();
+            reader.Float();
+            reader.Float();
             reader.Label((flags & 2) != 0, false);
         }
         if ((flags & 1) != 0)
         {
             for (var index = 0; index < (uvCount == 0 ? vertexCount : uvCount); index++)
             {
-                reader.Float(); reader.Float();
+                reader.Float();
+                reader.Float();
             }
             if (uvCount != 0)
                 foreach (var face in faces) _ = Indices(face.Length, uvCount);

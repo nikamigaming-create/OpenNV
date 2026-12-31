@@ -11,7 +11,8 @@ internal sealed partial class NativeOwnedPcmVoicePause : Node
 
     internal NativeOwnedPcmVoicePause(Node voice, NativeOwnedPcmStream pcm)
     {
-        _voice = voice; _pcm = pcm;
+        _voice = voice;
+        _pcm = pcm;
         Name = "OwnedPcmPause";
         ProcessMode = ProcessModeEnum.Inherit;
         _pcm.SetSuspended(!voice.CanProcess());

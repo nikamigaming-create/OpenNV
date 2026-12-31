@@ -1,0 +1,17 @@
+; Hold only the vault's own exits. Don't undo another script's lock.
+ref rDoor
+int iLocked
+begin function {rDoor, iLocked}
+    if IsFormValid rDoor == 0
+        return
+    endif
+    if iLocked
+        if rDoor.GetInteractionDisabled == 0
+            rDoor.SetInteractionDisabled 1
+            rDoor.AuxVarSetFlt "*FCLHeld" 1
+        endif
+    elseif rDoor.AuxVarGetFlt "*FCLHeld"
+        rDoor.SetInteractionDisabled 0
+        rDoor.AuxVarErase "*FCLHeld"
+    endif
+end

@@ -2,9 +2,10 @@ namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
 internal sealed partial class ClassicInventory
 {
-    internal ClassicInventoryState State => new(_changes.Values.OrderBy(row => row.Origin.Map).ThenBy(row => row.Origin.Serial)
+    internal ClassicInventoryState State => new(_changes.Values.OrderBy(row => row.Origin.Map, StringComparer.Ordinal).ThenBy(row => row.Origin.Serial)
         .Select(row => row with { Stacks = row.Stacks.Select(stack => stack with { InstanceValues = (int[])stack.InstanceValues.Clone() }).ToArray() }).ToArray(),
-        LeftHand, RightHand, Armor, ActiveHand, _nextId, _expenditures.ToArray());
+        LeftHand, RightHand, Armor, ActiveHand, _nextId, _expenditures.ToArray(), _grants.Count == 0 ? null : _grants.ToArray(),
+        _residentHands.Count == 0 ? null : new(_residentHands, StringComparer.Ordinal), _programs.Count == 0 ? null : new(_programs, StringComparer.Ordinal));
 
     private void Transfer(ClassicInventoryEntry entry, ClassicItemLocation destination, int amount)
     {
@@ -27,20 +28,29 @@ internal sealed partial class ClassicInventory
             }
         }
         var before = State;
+        var beforeWeight = Weight;
         try
         {
-            var stacks = Touch(entry.Origin); var current = stacks.Single(row => row.Id == entry.Id);
+            var stacks = Touch(entry.Origin);
+            var current = stacks.Single(row => row.Id == entry.Id);
             if (current.Amount == amount) stacks.Remove(current);
             else stacks[stacks.IndexOf(current)] = current with { Amount = current.Amount - amount };
             var moved = current with { Id = current.Amount == amount ? current.Id : NewId(entry.Origin), Location = destination, Amount = amount };
             var existing = stacks.FirstOrDefault(row => row.Location == destination && row.AmmoPid == moved.AmmoPid && row.InstanceValues.SequenceEqual(moved.InstanceValues));
             if (existing is null) stacks.Add(moved);
             else stacks[stacks.IndexOf(existing)] = existing with { Amount = checked(existing.Amount + moved.Amount) };
-            Set(entry.Origin, stacks); ValidateOwnership();
-            if (Weight > Capacity) throw new InvalidOperationException("You cannot carry that much.");
+            Set(entry.Origin, stacks);
+            ValidateOwnership();
+            // A script can hand over more than the player can lift. Putting
+            // some of it down must still work.
+            if (Weight > Capacity && Weight > beforeWeight) throw new InvalidOperationException("You cannot carry that much.");
             ClearAbsentEquipment();
         }
-        catch { RestoreUnchecked(before); throw; }
+        catch
+        {
+            RestoreUnchecked(before);
+            throw;
+        }
         Changed?.Invoke();
         if (LeftHand != before.LeftHand || RightHand != before.RightHand || Armor != before.Armor) EquipmentChanged?.Invoke();
     }
@@ -59,7 +69,7 @@ internal sealed partial class ClassicInventory
         void Ammunition(int pid, long amount)
         {
             if (amount == 0) return;
-            if (Definition(pid).Ammo is null) throw new InvalidDataException("Loaded rounds have no ammunition prototype.");
+            if (pid >= 0 && Definition(pid).Ammo is null) throw new InvalidDataException("Loaded rounds have no ammunition prototype.");
             ammunitionBalance[pid] = checked(ammunitionBalance.GetValueOrDefault(pid) + amount);
         }
         foreach (var change in _changes.Values)
@@ -70,23 +80,23 @@ internal sealed partial class ClassicInventory
             if (total > initial.Amount || originalDefinition.Ammo is null && total != initial.Amount)
                 throw new InvalidDataException("Saved item quantities do not conserve their original source stack.");
             if (originalDefinition.Ammo is not null) Ammunition(change.Origin.Pid, -initial.Amount);
-            if (originalDefinition.Weapon is not null) Ammunition(initial.InstanceValues[1], -(long)initial.InstanceValues[0] * initial.Amount);
+            if (originalDefinition.Weapon is { } source) Ammunition(source.Rounds(initial.InstanceValues[1]), -(long)initial.InstanceValues[0] * initial.Amount);
             foreach (var stack in change.Stacks)
             {
                 if (stack.Origin != change.Origin || stack.Amount <= 0 || !ids.Add(stack.Id) || string.IsNullOrWhiteSpace(stack.Id))
                     throw new InvalidDataException("Saved item stack identity/quantity is invalid.");
                 var original = Original(stack.Origin).Object;
                 var definition = Definition(stack.AmmoPid ?? original.Pid);
-                if (stack.AmmoPid is not null && (originalDefinition.Weapon is not { } sourceWeapon || definition.Ammo?.Caliber != sourceWeapon.Caliber))
+                if (stack.AmmoPid is not null && (originalDefinition.Weapon is null || !Holds(stack.Origin, stack.AmmoPid.Value)))
                     throw new InvalidDataException("Unloaded ammunition has no compatible source weapon origin.");
                 if (stack.InstanceValues.Length != (stack.AmmoPid is null ? original.InstanceValues.Count : 1)) throw new InvalidDataException("Item instance payload size changed.");
                 if (definition.Weapon is { } weapon && (stack.InstanceValues.Length != 2 || stack.InstanceValues[0] < 0 || stack.InstanceValues[0] > weapon.Capacity))
                     throw new InvalidDataException("Weapon magazine state is invalid.");
                 if (definition.Weapon is { } loadedWeapon)
                 {
-                    if (stack.InstanceValues[0] > 0 && Definition(stack.InstanceValues[1]).Ammo?.Caliber != loadedWeapon.Caliber)
-                        throw new InvalidDataException("Loaded ammunition has the wrong caliber.");
-                    Ammunition(stack.InstanceValues[1], (long)stack.InstanceValues[0] * stack.Amount);
+                    var rounds = loadedWeapon.Rounds(stack.InstanceValues[1]);
+                    if (stack.InstanceValues[0] > 0 && !Holds(stack.Origin, rounds)) throw new InvalidDataException("Loaded ammunition has the wrong caliber.");
+                    Ammunition(rounds, (long)stack.InstanceValues[0] * stack.Amount);
                 }
                 else if (stack.AmmoPid is null && !stack.InstanceValues.SequenceEqual(initial.InstanceValues)) throw new InvalidDataException("Unsupported item payload change.");
                 if (definition.Ammo is not null) Ammunition(definition.Pid, stack.Amount);
@@ -95,7 +105,9 @@ internal sealed partial class ClassicInventory
                     (!long.TryParse(stack.Id[prefix.Length..], out var suffix) || suffix < 1 || suffix > _nextId))
                     throw new InvalidDataException("Saved stack identifier is outside its allocation sequence.");
                 if (stack.Location.Kind == "player")
-                { if (stack.Location != ClassicItemLocation.Player) throw new InvalidDataException("Player item has invalid location fields."); }
+                {
+                    if (stack.Location != ClassicItemLocation.Player) throw new InvalidDataException("Player item has invalid location fields.");
+                }
                 else if (stack.Location.Kind == "ground")
                 {
                     if (stack.Location.Map is null || stack.Location.Host is not null || stack.Location.Tile is not (>= 0 and < 40000) ||
@@ -106,11 +118,13 @@ internal sealed partial class ClassicInventory
                 {
                     if (stack.Location.Map is null || stack.Location.Host is null || stack.Location.Tile is not null || stack.Location.Elevation is not null)
                         throw new InvalidDataException("Container item location is invalid.");
+                    // A character born in the same event joins the map right before its belongings do.
+                    if (stack.Location.Map == player.MapPath && _expected.Contains(stack.Location.Host.Value + 1)) continue;
                     var host = FindHost(stack.Location.Map, stack.Location.Host.Value);
                     if (host.Prototype.ObjectType != 1 && (host.Prototype.ObjectType != 0 || Definition(host).Subtype != 1))
                         throw new InvalidDataException("Saved item owner cannot contain items.");
                 }
-                else throw new InvalidDataException("Unknown item location.");
+                else if (stack.Location != ClassicItemLocation.Removed) throw new InvalidDataException("Unknown item location.");
             }
         }
         long previousAction = -1;
@@ -118,7 +132,7 @@ internal sealed partial class ClassicInventory
         {
             if (spent.ActionSequence <= previousAction || spent.Rounds <= 0 ||
                 !_changes.ContainsKey(Key(spent.Origin)) || !spent.WeaponId.StartsWith(Key(spent.Origin) + ":", StringComparison.Ordinal) ||
-                Definition(spent.Origin.Pid).Weapon is not { } weapon || Definition(spent.AmmoPid).Ammo?.Caliber != weapon.Caliber)
+                Definition(spent.Origin.Pid).Weapon is null || !Holds(spent.Origin, spent.AmmoPid))
                 throw new InvalidDataException("Saved shot expenditure has no ordered compatible source weapon.");
             previousAction = spent.ActionSequence;
             Ammunition(spent.AmmoPid, spent.Rounds);
@@ -136,6 +150,7 @@ internal sealed partial class ClassicInventory
         {
             var initial = Initial(origin) with { Location = ClassicItemLocation.Player };
             if (!_changes.TryAdd(Key(origin), new(origin, [initial]))) throw new InvalidDataException("Saved source stack is duplicated.");
+            Moved();
         }
         ValidateOwnership();
         if (Weight > Capacity) throw new InvalidDataException("Saved carried weight exceeds capacity.");
@@ -143,16 +158,29 @@ internal sealed partial class ClassicInventory
     private void RestoreUnchecked(ClassicInventoryState state)
     {
         _changes.Clear();
+        Moved();
+        RestoreGrants(state.Grants ?? []);
         foreach (var change in state.Changes)
             _changes.Add(Key(change.Origin), change with { Stacks = change.Stacks.Select(stack => stack with { InstanceValues = (int[])stack.InstanceValues.Clone() }).ToArray() });
-        LeftHand = state.LeftHand; RightHand = state.RightHand; Armor = state.Armor; ActiveHand = state.ActiveHand; _nextId = state.NextId;
-        _expenditures.Clear(); _expenditures.AddRange(state.Expenditures ?? []);
+        Moved();
+        LeftHand = state.LeftHand;
+        RightHand = state.RightHand;
+        Armor = state.Armor;
+        ActiveHand = state.ActiveHand;
+        _nextId = state.NextId;
+        _expenditures.Clear();
+        _expenditures.AddRange(state.Expenditures ?? []);
+        _residentHands.Clear();
+        foreach (var (key, id) in state.Hands ?? []) _residentHands[key] = id;
+        _programs.Clear();
+        foreach (var (id, program) in state.Programs ?? []) _programs[id] = program;
     }
     internal void Restore(ClassicInventoryState state)
     {
         if (_changes.Count != 0) throw new InvalidOperationException("Inventory restore requires an empty owner.");
-        RestoreUnchecked(state); ValidateOwnership();
-        if (_nextId < 0 || ActiveHand is < 0 or > 1 || Weight > Capacity) throw new InvalidDataException("Saved inventory/equipment is invalid.");
+        RestoreUnchecked(state);
+        ValidateOwnership();
+        if (_nextId < 0 || ActiveHand is < 0 or > 1) throw new InvalidDataException("Saved inventory/equipment is invalid.");
         var equipment = new[] { LeftHand, RightHand, Armor }.Where(id => id is not null).ToArray();
         foreach (var id in equipment)
             if (!Carried.Any(row => row.Id == id)) throw new InvalidDataException("Equipped item is not carried.");

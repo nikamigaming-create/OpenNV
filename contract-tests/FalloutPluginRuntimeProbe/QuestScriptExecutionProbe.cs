@@ -55,8 +55,10 @@ internal static class QuestScriptExecutionProbe
             scripts.AdvanceClaimed(quest.FormKey, 0.025, Host(state));
             var savedQuests = JsonSerializer.Deserialize<FalloutQuestSnapshot[]>(JsonSerializer.Serialize(state.Capture()))!;
             var savedScripts = JsonSerializer.Deserialize<FalloutQuestScriptsSnapshot>(JsonSerializer.Serialize(scripts.Capture()))!;
-            var restoredState = new FalloutQuestState(records); restoredState.Restore(savedQuests);
-            var restoredScripts = Scripts(restoredState); restoredScripts.Restore(savedScripts);
+            var restoredState = new FalloutQuestState(records);
+            restoredState.Restore(savedQuests);
+            var restoredScripts = Scripts(restoredState);
+            restoredScripts.Restore(savedScripts);
             for (var frame = 0; frame < 30; frame++)
             {
                 scripts.AdvanceClaimed(quest.FormKey, 0.025, Host(state));
@@ -91,7 +93,8 @@ internal static class QuestScriptExecutionProbe
                 commaScripts.Capture().Instances.Single().Clock!.HasSameBits(commaInitial.Instances.Single().Clock!),
                 "Legacy parser migration reset quest locals or invented script executions/timing.");
             Reject(() => CommaScripts().Restore(commaInitial with { Instances = [] }));
-            var commaCold = CommaScripts(); commaCold.Restore(commaScripts.Capture());
+            var commaCold = CommaScripts();
+            commaCold.Restore(commaScripts.Capture());
             Require(JsonSerializer.Serialize(commaCold.Capture()) == JsonSerializer.Serialize(commaScripts.Capture()),
                 "Migrated script owners did not survive a current-version cold restore.");
             NumericColdState(directory);
@@ -158,7 +161,8 @@ internal static class QuestScriptExecutionProbe
             new FalloutPlayerInventory(), defaultProcessingDelay: 1);
         var initial = Scripts().Capture();
         var legacy = initial with { ParserVersion = 1 };
-        var restored = Scripts(); restored.Restore(legacy);
+        var restored = Scripts();
+        restored.Restore(legacy);
         Require(restored.Capture().Instances.SequenceEqual(legacy.Instances) && state.Variable(quest, 2) == 123.5,
             "Branch parser changes rejected or reset an existing quest script owner.");
         foreach (var version in new[] { 3, 4, 9, 10 })
@@ -182,7 +186,8 @@ internal static class QuestScriptExecutionProbe
         cold.Restore(JsonSerializer.Deserialize<FalloutQuestScriptsSnapshot>(JsonSerializer.Serialize(restored.Capture()))!);
         for (var frame = 0; frame < 8; ++frame)
         {
-            restored.Advance(.25); cold.Advance(.25);
+            restored.Advance(.25);
+            cold.Advance(.25);
         }
         Require(restored.Capture().Instances.Single().Executions > 2 &&
             JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(restored.Capture()) &&
@@ -300,8 +305,10 @@ internal static class QuestScriptExecutionProbe
 
     private static byte[] Quest()
     {
-        var data = new byte[8]; BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 0.05f);
-        var header = new byte[20]; BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), 1);
+        var data = new byte[8];
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 0.05f);
+        var header = new byte[20];
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), 1);
         return Record("QUST", 0x100, Field("EDID", Text("ProbeQuest")).Concat(Field("DATA", data))
             .Concat(Field("SCRI", BitConverter.GetBytes(0x200u))).Concat(Field("INDX", BitConverter.GetBytes((short)0)))
             .Concat(Field("SCHR", header)).Concat(Field("SCTX", Text("set ProbeQuest.timer to 0.15\nset ProbeQuest.active to 1\nset ProbeQuest.result to 0")))
@@ -310,14 +317,16 @@ internal static class QuestScriptExecutionProbe
     }
     private static byte[] Script(string body, uint[] indices)
     {
-        var header = new byte[20]; header[16] = 1;
+        var header = new byte[20];
+        header[16] = 1;
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), 2);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 3);
         var fields = Field("SCHR", header).Concat(Field("SCTX", Text("begin GameMode\n" + body + "\nend")))
             .Concat(Field("SCRO", BitConverter.GetBytes(0x100u))).Concat(Field("SCRO", BitConverter.GetBytes(0x14u)));
         foreach (var (name, index) in new[] { "active", "timer", "result" }.Zip(indices))
         {
-            var declaration = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(declaration, index);
+            var declaration = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(declaration, index);
             fields = fields.Concat(Field("SLSD", declaration)).Concat(Field("SCVR", Text(name)));
         }
         return Record("SCPT", 0x200, fields.ToArray());
@@ -325,14 +334,16 @@ internal static class QuestScriptExecutionProbe
 
     private static byte[] StringQuest()
     {
-        var data = new byte[8]; BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 0.05f);
+        var data = new byte[8];
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 0.05f);
         return Record("QUST", 0x100, Field("EDID", Text("StringQuest")).Concat(Field("DATA", data))
             .Concat(Field("SCRI", BitConverter.GetBytes(0x200u))).ToArray());
     }
 
     private static byte[] StringScript()
     {
-        var header = new byte[20]; header[16] = 1;
+        var header = new byte[20];
+        header[16] = 1;
         var source = "string_var text\nstring_var copy\nshort index\nbegin GameMode\n" +
             "set index to 7\nset text to \"Start/\" + $index + \"/enabled\"\n" +
             "set copy to text\nset text to text + \"/changed\"\nset discard to text\nsv_Destruct discard\nend";
@@ -340,14 +351,16 @@ internal static class QuestScriptExecutionProbe
         var fields = Field("SCHR", header).Concat(Field("SCTX", Text(source)));
         foreach (var (name, index) in new[] { ("text", 11u), ("copy", 12u), ("index", 13u), ("discard", 14u) })
         {
-            var declaration = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(declaration, index);
+            var declaration = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(declaration, index);
             fields = fields.Concat(Field("SLSD", declaration)).Concat(Field("SCVR", Text(name)));
         }
         return Record("SCPT", 0x200, fields.ToArray());
     }
     private static byte[] Header(string? master = null)
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         var fields = Field("HEDR", header);
         if (master is not null) fields = fields.Concat(Field("MAST", Text(master))).Concat(Field("DATA", new byte[8])).ToArray();
         return Record("TES4", 0, fields);
@@ -355,16 +368,25 @@ internal static class QuestScriptExecutionProbe
     private static byte[] Text(string text) => Encoding.ASCII.GetBytes(text + '\0');
     private static byte[] Field(string signature, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string signature, uint form, byte[] data)
     {
-        var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), form); data.CopyTo(result, 24); return result;
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), form);
+        data.CopyTo(result, 24);
+        return result;
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

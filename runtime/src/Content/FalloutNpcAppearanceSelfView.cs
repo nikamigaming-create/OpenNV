@@ -7,7 +7,11 @@ internal static class FalloutNpcAppearanceSelfView
     private const uint HeadSlots = 0x00017e03;
 
     internal static bool IsHead(FalloutNpcAppearancePart part) =>
-        (part.BipedSlots & HeadSlots) != 0 || part.Role is "head" or "hair" or "ears" or "mouth" or
+        (part.BipedSlots & HeadSlots) != 0 || IsOfTheHead(part.Role);
+
+    /// <summary>Whether a part with this role is some of the head itself, not something worn on it.</summary>
+    internal static bool IsOfTheHead(string role) =>
+        role is "head" or "hair" or "ears" or "mouth" or
             "teeth-lower" or "teeth-upper" or "tongue" or "eye-left" or "eye-right" or "head-addon";
 
     internal static bool RequireWholePartHead(FalloutNpcAppearancePart part)

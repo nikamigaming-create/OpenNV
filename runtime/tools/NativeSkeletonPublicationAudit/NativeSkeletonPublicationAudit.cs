@@ -34,7 +34,11 @@ public partial class NativeSkeletonPublicationAudit : Node
             GD.Print($"OPENNV_NATIVE_SKELETON_PUBLICATION_PASS bones={node.GetBoneCount()} initialCache=true authoredPoseRetained=true reentry=true pixels=unverified");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
         finally { skeleton?.Node.Free(); }
     }
 }

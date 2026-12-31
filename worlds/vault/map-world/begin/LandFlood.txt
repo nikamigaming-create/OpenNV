@@ -1,0 +1,53 @@
+; Florida. The causeway is under water and so is the engine. The truck floats, a motel sign goes by and is still lit.
+; The driver opens the door, or the water does. _FCLandBeat: 0 afloat, 1 black. Gives 1 at the end.
+float fTime
+float fRise
+int iBeat
+int iPkg
+ref rCall
+ref rWater
+ref rSign
+ref rHandle
+ref rSound
+begin function {fTime}
+    SetFunctionValue 0
+    let iPkg := GetModIndex "OpenNV.esp"
+    let iBeat := player.AuxVarGetFlt "_FCLandBeat"
+    let rWater := BuildRef iPkg 7714
+    let rSign := BuildRef iPkg 7715
+    let rHandle := BuildRef iPkg 7241
+    let rCall := CompileScript "FCVault/HillPin.txt"
+    if iBeat
+        Call rCall 0 0 161.4 1
+        if fTime > 0.6
+            SetFunctionValue 1
+        endif
+        return
+    endif
+    if player.AuxVarGetFlt "*FCLandKnock" == 0
+        player.AuxVarSetFlt "*FCLandKnock" 1
+        player.AuxVarSetFlt "*FCRoadLoop" 0
+        let rSound := GetFormFromMod "FalloutNV.esm" "16AEDD"
+        player.PlaySound3D rSound
+        rHandle.SetPosEx (0 - 33) 22 122
+        EnablePlayerControls 0 0 0 0 0 1 0
+    endif
+    ; Nothing holds her any more: the road slides away under her, sideways too.
+    player.AuxVarSetFlt "*FCRoadSpeed" 70
+    let rCall := CompileScript "FCVault/Road.txt"
+    Call rCall 0 (3 * (sin (24 * fTime)))
+    let fRise := 52 + 3.6 * fTime + 3 * (sin (80 * fTime))
+    rWater.SetPosEx 0 0 fRise
+    if fTime > 1.5 && (fTime < 1.6 || fTime > 1.75) && (fTime < 2 || fTime > 2.4)
+        rSign.SetPosEx (0 - 260 + 26 * fTime) (760 - 14 * fTime) (fRise + 34)
+        rSign.SetAngleEx 0 (4 * (sin (60 * fTime))) (8 * (sin (33 * fTime)))
+    else
+        rSign.SetPosEx 0 0 (0 - 900)
+    endif
+    let rCall := CompileScript "FCVault/LandUse.txt"
+    if eval (Call rCall rHandle) || fRise > 118
+        DisablePlayerControls 1 1 1 0 0 1 1
+        player.AuxVarSetFlt "_FCLandBeat" 1
+        player.AuxVarSetFlt "_FCTripTime" 0
+    endif
+end

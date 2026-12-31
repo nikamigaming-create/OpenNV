@@ -1,0 +1,50 @@
+; Configure the two-region start after the license and arrival preflight.
+ref rBase
+ref rQuest
+ref rRadio
+ref rThing
+ref rEast
+ref rWest
+begin function {rBase}
+	SetFunctionValue 0
+	if rBase != (GetFormFromMod "OpenNV.esp" "0009A0") && rBase != (GetFormFromMod "OpenNV.esp" "0009A1")
+		return
+	endif
+	; This callback also precompiles in a plain New Vegas install.
+	if GetModIndex "TaleOfTwoWastelands.esm" == 255 || GetModIndex "Fallout3.esm" == 255
+		return
+	endif
+	if GetCommandOpcode "TTW_EnableRadioFix" == 0 || FileExists "NVSE\plugins\scripts\FCVaultRadio.txt" == 0
+		return
+	endif
+	let rEast := GetFormFromMod "TaleOfTwoWastelands.esm" "001E0F"
+	let rWest := GetFormFromMod "TaleOfTwoWastelands.esm" "00DFAA"
+	if IsFormValid rEast == 0 || IsFormValid rWest == 0
+		return
+	endif
+	; The gifts of the four packs stay stopped: its own first question stops them too.
+	ToggleFirstPerson 1
+	let rRadio := GetFormFromMod "FalloutNV.esm" "16B74C"
+	if rBase == (GetFormFromMod "OpenNV.esp" "0009A1")
+		rRadio.Disable
+		SetGlobalValue "bInDCWasteland" 1
+		SetGlobalValue "bInNVWasteland" 0
+	else
+		SetGlobalValue "bInDCWasteland" 0
+		SetGlobalValue "bInNVWasteland" 1
+		let rThing := GetFormFromMod "Fallout3.esm" "0A6A47"
+		player.AddItem rThing 1
+		let rQuest := GetFormFromMod "Fallout3.esm" "014E87"
+		StartQuest rQuest
+		rRadio.Enable
+		player.AuxVarSetFlt "_FCTripHour" 12
+		set GameYear to 2281
+		set GameMonth to 9
+		set GameDay to 12
+		let rThing := GetFormFromMod "Fallout3.esm" "067944"
+		rThing.SetVariable "DoOnce" 1
+		let rThing := GetFormFromMod "Fallout3.esm" "0ACD96"
+		rThing.SetVariable "DoOnce" 1
+	endif
+	SetFunctionValue (RunBatchScript "Data/NVSE/plugins/scripts/FCVaultRadio.txt")
+end

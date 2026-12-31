@@ -26,7 +26,11 @@ public partial class NativeNifInstanceAudit
                 externalObjectTargets: new HashSet<string>(StringComparer.Ordinal) { "OtherModelPart" });
             if (declared.UnboundChannels.Count != 1 || declared.AbsentSourceTargets.Count != 0)
                 throw new InvalidDataException("Declared external target without an owner was silently discarded.");
-            try { declared.ApplySourceTime(.5f); throw new InvalidDataException("Incomplete animation was applied."); }
+            try
+            {
+                declared.ApplySourceTime(.5f);
+                throw new InvalidDataException("Incomplete animation was applied.");
+            }
             catch (NotSupportedException) { }
             ExerciseAccumulationLayers();
             ExerciseExternalControllerSlots();
@@ -45,17 +49,20 @@ public partial class NativeNifInstanceAudit
             RuntimeNativeNifAnimation Layer(FalloutNifFile source, byte priority) => new(source,
                 new(source.Blocks[0], "SourceRoot", [new("ArbitraryNode", "", "NiTransformController", "", "", 2, -1, priority)],
                     1, -1, 0, 1, 0, 1, -1, "ArbitraryNode", -1, null), skeleton, externalAccumulationRoot: true);
-            var movement = Layer(movingSource, 30); var idle = Layer(idleSource, 32);
+            var movement = Layer(movingSource, 30);
+            var idle = Layer(idleSource, 32);
             Vector3 Step(float movementTime, float idleTime, float ease) => RuntimeNativeNifAnimation.ConsumeAccumulationLayers(
                 [(movement, movementTime, 1), (idle, idleTime, ease)], []);
-            movement.RestoreAccumulationTime(0); idle.RestoreAccumulationTime(0);
+            movement.RestoreAccumulationTime(0);
+            idle.RestoreAccumulationTime(0);
             var suppressed = Step(.2f, .2f, 1);
             if (!suppressed.IsZeroApprox() || movement.AccumulationTime != 0 || idle.AccumulationTime != .2f)
                 throw new InvalidDataException("Higher priority authored stationary root did not own actual accumulation.");
             var faded = Step(.3f, .3f, .5f);
             if (!faded.IsEqualApprox(new Vector3(0, 0, -2)))
                 throw new InvalidDataException("Accumulation did not use actual source priorities/ease and last contributing sample.");
-            var cold = Layer(movingSource, 30); cold.RestoreAccumulationTime(movement.AccumulationTime);
+            var cold = Layer(movingSource, 30);
+            cold.RestoreAccumulationTime(movement.AccumulationTime);
             var coldMotion = RuntimeNativeNifAnimation.ConsumeAccumulationLayers([(cold, .4f, 1)], []);
             if (!coldMotion.IsEqualApprox(new Vector3(0, 0, -1)))
                 throw new InvalidDataException("Cold accumulation repeated or lost its consumed source phase.");

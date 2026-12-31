@@ -6,28 +6,28 @@ internal static class ConvexListContracts
     internal static void Run()
     {
         foreach (var version in new uint[] { 21, 30, 31, 32, 33, 34 })
-        foreach (var cached in new[] { false, true })
-        {
-            var bytes = FalloutConvexListFixture.Create(cachedAabb: cached, version2: version);
-            var observed = new List<FalloutNifReadRange>();
-            var file = FalloutNifFile.Read(bytes, observed.Add);
-            var shape = (FalloutNifConvexListShape)file.ReadObject(3);
-            Require(shape.Children.SequenceEqual([4, 5]) && shape.Material == 7 && shape.Radius == .05f &&
-                shape.UnknownInteger == 0x12345678U && shape.UnknownFloatBits == 0x7fc12345U &&
-                shape.ChildProperty == new FalloutNifHavokProperty(0x11111111U, 0x22222222U, 0xa0000022U) &&
-                shape.UseCachedAabb == cached && shape.ClosestPointMinDistance == .75f,
-                "Convex list changed a declared field, opaque bits or ordered child identity.");
-            Require(Encode(shape).AsSpan().SequenceEqual(shape.SourceBytes.Span), "Convex list lost a source byte.");
-            var rows = observed.Where(row => row.Owner == "NIF block 3 (bhkConvexListShape)").ToArray();
-            Require(rows.Sum(row => row.Length) == 45 && rows.First().Offset == shape.Block.Offset &&
-                rows.Last().Offset + rows.Last().Length == shape.Block.Offset + shape.Block.Size,
-                "Convex list has no complete independent field-read coverage.");
-            var body = (FalloutNifRigidBody)file.ReadObject(2);
-            Require(body.Filter == new FalloutNifCollisionFilter(7, 0x24, 0x4567) &&
-                body.InfoFilter == new FalloutNifCollisionFilter(8, 0x31, 0x1234) && body.Shape == 3,
-                "Convex list substituted its parent body/filter ownership.");
-            Require(ReferenceEquals(shape, file.ReadObject(3)), "Immutable decoded list was not reused.");
-        }
+            foreach (var cached in new[] { false, true })
+            {
+                var bytes = FalloutConvexListFixture.Create(cachedAabb: cached, version2: version);
+                var observed = new List<FalloutNifReadRange>();
+                var file = FalloutNifFile.Read(bytes, observed.Add);
+                var shape = (FalloutNifConvexListShape)file.ReadObject(3);
+                Require(shape.Children.SequenceEqual([4, 5]) && shape.Material == 7 && shape.Radius == .05f &&
+                    shape.UnknownInteger == 0x12345678U && shape.UnknownFloatBits == 0x7fc12345U &&
+                    shape.ChildProperty == new FalloutNifHavokProperty(0x11111111U, 0x22222222U, 0xa0000022U) &&
+                    shape.UseCachedAabb == cached && shape.ClosestPointMinDistance == .75f,
+                    "Convex list changed a declared field, opaque bits or ordered child identity.");
+                Require(Encode(shape).AsSpan().SequenceEqual(shape.SourceBytes.Span), "Convex list lost a source byte.");
+                var rows = observed.Where(row => row.Owner == "NIF block 3 (bhkConvexListShape)").ToArray();
+                Require(rows.Sum(row => row.Length) == 45 && rows.First().Offset == shape.Block.Offset &&
+                    rows.Last().Offset + rows.Last().Length == shape.Block.Offset + shape.Block.Size,
+                    "Convex list has no complete independent field-read coverage.");
+                var body = (FalloutNifRigidBody)file.ReadObject(2);
+                Require(body.Filter == new FalloutNifCollisionFilter(7, 0x24, 0x4567) &&
+                    body.InfoFilter == new FalloutNifCollisionFilter(8, 0x31, 0x1234) && body.Shape == 3,
+                    "Convex list substituted its parent body/filter ownership.");
+                Require(ReferenceEquals(shape, file.ReadObject(3)), "Immutable decoded list was not reused.");
+            }
         var original = FalloutConvexListFixture.Create();
         void Refuse(byte[] bytes)
         {
@@ -62,11 +62,23 @@ internal static class ConvexListContracts
 
     private static byte[] Encode(FalloutNifConvexListShape shape)
     {
-        using var output = new MemoryStream(); using var writer = new BinaryWriter(output);
-        writer.Write(shape.Children.Length); foreach (var child in shape.Children) writer.Write(child);
-        writer.Write(shape.Material); writer.Write(shape.Radius); writer.Write(shape.UnknownInteger); writer.Write(shape.UnknownFloatBits);
-        writer.Write(shape.ChildProperty.Data); writer.Write(shape.ChildProperty.Size); writer.Write(shape.ChildProperty.CapacityAndFlags);
-        writer.Write(shape.UseCachedAabb); writer.Write(shape.ClosestPointMinDistance); return output.ToArray();
+        using var output = new MemoryStream();
+        using var writer = new BinaryWriter(output);
+        writer.Write(shape.Children.Length);
+        foreach (var child in shape.Children) writer.Write(child);
+        writer.Write(shape.Material);
+        writer.Write(shape.Radius);
+        writer.Write(shape.UnknownInteger);
+        writer.Write(shape.UnknownFloatBits);
+        writer.Write(shape.ChildProperty.Data);
+        writer.Write(shape.ChildProperty.Size);
+        writer.Write(shape.ChildProperty.CapacityAndFlags);
+        writer.Write(shape.UseCachedAabb);
+        writer.Write(shape.ClosestPointMinDistance);
+        return output.ToArray();
     }
-    private static void Require(bool pass, string message) { if (!pass) throw new InvalidDataException(message); }
+    private static void Require(bool pass, string message)
+    {
+        if (!pass) throw new InvalidDataException(message);
+    }
 }

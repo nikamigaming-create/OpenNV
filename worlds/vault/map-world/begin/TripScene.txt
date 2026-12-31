@@ -1,0 +1,51 @@
+; The entire incident shares one coordinate frame in the headlights.
+; Use the same lateral displacement as the scenery, even on a hard turn.
+int iScene
+float fDist
+float fLane
+float fBeat
+int iShow
+int iCount
+ref rParts
+ref rCast
+ref rCable
+int iActive
+begin function {iScene fDist fLane fBeat}
+    let rCast := CompileScript "FCVault/Cast.txt"
+    let rCable := CompileScript "FCVault/Ambush.txt"
+    if iScene == 0 || (iScene == 1 && player.AuxVarGetFlt "_FCTripChoice" == 2)
+        Call rCable 0 0 0 0
+    elseif iScene == 1
+        let iActive := Call rCable 1 fDist fLane fBeat
+        if player.AuxVarGetFlt "*FCTrapParts" != iActive
+            player.AuxVarSetFlt "*FCTrapParts" iActive
+        endif
+    endif
+    if iScene == 0
+        let rParts := CompileScript "FCVault/HillClear.txt"
+        Call rParts
+        let rParts := CompileScript "FCVault/BirthClear.txt"
+        Call rParts
+        let rParts := CompileScript "FCVault/Hazard.txt"
+        Call rParts 0 0 0 0
+        let rParts := CompileScript "FCVault/Crossing.txt"
+        Call rParts 0 0 0 0
+        Call rCast 0 0 0 0
+        return
+    endif
+    if iScene <= 2
+        let rParts := CompileScript "FCVault/Hazard.txt"
+        let iShow := iScene
+    else
+        let rParts := CompileScript "FCVault/Crossing.txt"
+        let iShow := iScene - 2
+    endif
+    let iCount := Call rParts iShow fDist fLane fBeat
+    let iShow := Call rCast iScene fDist fLane fBeat
+    if player.AuxVarGetFlt "*FCTripActors" != iShow
+        player.AuxVarSetFlt "*FCTripActors" iShow
+    endif
+    if player.AuxVarGetFlt "*FCTripParts" != iCount
+        player.AuxVarSetFlt "*FCTripParts" iCount
+    endif
+end

@@ -5,12 +5,15 @@ internal static partial class ScriptSoundContracts
 {
     private static void InventoryBatch(FalloutPluginStack records)
     {
-        var menus = new FalloutScriptMenus(); menus.Publish(true);
+        var menus = new FalloutScriptMenus();
+        menus.Publish(true);
         var sounds = new FalloutScriptSounds(records, menus, 19);
         var prepared = new List<(FalloutScriptSoundRequest Request, Voice Voice)>();
         using var binding = sounds.Bind(_ => ["sound/fx/variants/a.wav", "sound/fx/variants/b.wav"], request =>
         {
-            var voice = new Voice(); prepared.Add((request, voice)); return voice.Prepare(request);
+            var voice = new Voice();
+            prepared.Add((request, voice));
+            return voice.Prepare(request);
         }, true);
         var before = JsonSerializer.Serialize(sounds.State);
         using (sounds.PrepareInventorySounds([new(Key(0x601), Key(0x105))]))
@@ -30,7 +33,8 @@ internal static partial class ScriptSoundContracts
             "Inventory sound rollback retained a voice, request, RNG draw or last-request receipt.");
         using (var committed = sounds.PrepareInventorySounds([new(Key(0x601), Key(0x105))]))
         {
-            committed.Commit(); committed.Complete();
+            committed.Commit();
+            committed.Complete();
             Require(prepared[2].Voice.Starts == 1 && sounds.ActiveVoices == 1,
                 "Successful inventory sound publication did not start its one prepared stream.");
         }

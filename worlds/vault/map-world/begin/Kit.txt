@@ -1,0 +1,88 @@
+; The driver's kit. 0: put it on, as long as nobody has worn it yet. 1: the way out of the Mojave's beginning. 2: out of Vault 101.
+; A beginning takes the kit away and gives its own clothes. The kit waits in a bag at the door, worn by the road, with Wren's note.
+int iPlace
+int iPiece
+ref rThing
+ref rBag
+ref rMark
+ref rGoal
+ref rRoom
+ref rCase
+ref rKey
+int iState
+int iPack
+begin function {iPlace}
+	if iPlace == 0
+		let iPiece := 0
+		while iPiece < 3
+			let rThing := GetFormFromMod "OpenNV.esp" ("000B1" + $iPiece)
+			if player.AuxVarGetFlt "*FCKit" == 0 && player.AuxVarGetFlt "_FCKitGiven" == 0
+				player.AddItem rThing 1 1
+			endif
+			if player.GetEquipped rThing == 0 && player.GetItemCount rThing
+				player.EquipItem rThing 0 1
+			endif
+			let iPiece += 1
+		loop
+		if player.AuxVarGetFlt "*FCKit" == 0
+			player.AuxVarSetFlt "*FCKit" 1
+			player.AuxVarSetFlt "_FCKitGiven" 1
+		endif
+		return
+	endif
+    if player.AuxVarGetFlt "_FCDPacked"
+        return
+    endif
+    if player.AuxVarGetFlt "_FCTripPhase" == 8
+        let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+        let rCase := CompileScript "FCVault/DriverQuests.txt"
+        let iPack := Call rCase 10 rBag
+        if iPack != 1
+            return
+        endif
+        ; A stolen battery, a crushed nose, a flooded cab or a frozen reefer.
+        ; Whoever drove on over the cable at the last hill has the nose crushed. Waking the other driver gives the rig a chance.
+        let iState := player.AuxVarGetFlt "_FCTripScene"
+        if iState == 1 && player.AuxVarGetFlt "_FCTripChoice" == 2
+            let iState := 2
+        elseif iState == 2 && player.AuxVarGetFlt "_FCTripChoice" == 2
+            let iState := 0
+        endif
+        player.AuxVarSetFlt "_FCTruckState" iState
+        let rKey := GetFormFromMod "OpenNV.esp" "000D01"
+        player.AuxVarSetRef "_FCTruckHome" rKey
+    endif
+	let iPiece := 0
+	while iPiece < 3
+		let rThing := GetFormFromMod "OpenNV.esp" ("000B1" + $iPiece)
+		player.RemoveItem rThing (player.GetItemCount rThing) 1
+		let iPiece += 1
+	loop
+	let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+	let rMark := GetFormFromMod "OpenNV.esp" "000B1A"
+	if iPlace == 1
+		; What a doctor lends to somebody who came to him without anything.
+		let rThing := GetFormFromMod "FalloutNV.esm" "05BB6F"
+		player.AddItem rThing 1 1
+		player.EquipItem rThing 0 1
+		; Beside his front door, inside. The way out of Goodsprings is its old gas station, under the roof of the pumps.
+		let rGoal := GetFormFromMod "FalloutNV.esm" "103E61"
+		rBag.MoveTo rGoal -320 -4 1
+		let rGoal := GetFormFromMod "FalloutNV.esm" "109040"
+		rMark.MoveTo rGoal 1376 -302 -43
+		let rThing := GetFormFromMod "OpenNV.esp" "000B1B"
+	else
+		; Beside the last door of Vault 101. Whoever is born there grows into other clothes first. The road is the one through Springvale.
+		let rGoal := GetFormFromMod "Fallout3.esm" "024720"
+		rBag.MoveTo rGoal -90 -75 0
+		let rGoal := GetFormFromMod "Fallout3.esm" "01D4E3"
+		rMark.MoveTo rGoal
+		let rThing := GetFormFromMod "OpenNV.esp" "000B1D"
+	endif
+	rBag.AddItem rThing 1 1
+	player.AuxVarSetFlt "*FCKitPlace" iPlace
+	; The player's own room under the stop looks like where they came from.
+	let rRoom := CompileScript "FCVault/OwnRoom.txt"
+	Call rRoom iPlace
+	player.AuxVarSetFlt "*FCKit" 2
+end

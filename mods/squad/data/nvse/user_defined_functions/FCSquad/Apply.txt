@@ -1,0 +1,30 @@
+; Gives a soldier the package of their order, and their stance. After a load too, because the place of a package is not saved.
+ref rWho
+ref rPost
+ref rPack
+ref rOld
+ref rOrders
+int iSlot
+int iMove
+int iLow
+begin function { rWho, iSlot }
+    let rOrders := rWho.AuxVarGetRef "_FCSqOrders"
+    let iMove := rWho.AuxVarGetFlt "_FCSqMove"
+    let rPack := ListGetNthForm rOrders (iMove - 1)
+    if iMove > 1
+        ; Everybody has a package of their own for it, with a place of their own.
+        let rPack := ListGetNthForm rPack (iSlot - 1)
+        let rPost := rWho.AuxVarGetRef "_FCSqPost"
+        SetPackageLocationReference rPack rPost
+    endif
+    let rOld := rWho.AuxVarGetRef "_FCSqPackage"
+    if eval (IsFormValid rOld) && (rWho.GetCurrentStablePackage) == rOld
+        rWho.RemoveScriptPackage
+    endif
+    rWho.AuxVarSetRef "_FCSqPackage" rPack
+    rWho.AddScriptPackage rPack
+    rWho.EvaluatePackage
+    ; A new package lets the soldier stand up, so the stance comes last.
+    let iLow := rWho.AuxVarGetFlt "_FCSqLow"
+    rWho.SetForceSneak iLow
+end

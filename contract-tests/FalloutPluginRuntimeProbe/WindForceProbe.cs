@@ -26,7 +26,10 @@ internal static class WindForceProbe
         Console.WriteLine("OPENNV_WIND_FORCE_CONTRACT_PASS calm=true cap=true normalizedWeather=true horizontalGusts=true simulationStep=true invalidRefused=true");
     }
 
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

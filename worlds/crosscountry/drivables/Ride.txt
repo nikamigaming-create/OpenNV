@@ -1,0 +1,127 @@
+; Optional interface. This file is compiled only with Drivables active.
+; 5 awaits the exterior, 6 is on foot, 7 is riding. Never write a transform.
+int iStage
+int iArea
+int iEnd
+int iPressed
+int iUse
+int iReady
+float fSpeed
+float fDelta
+float fTime
+float fY
+ref rCar
+ref rBase
+ref rMounted
+ref rGate
+ref rCall
+ref rRegion
+begin function {iStage}
+    let rMounted := DrvGetPlayerVehicle
+    let rCar := player.AuxVarGetRef "_FCRoadPickup"
+    if iStage == 5
+        ; The stop issues the existing parked pickup once. Never recreate
+        ; a vehicle already released to its driver.
+        if player.AuxVarGetFlt "_FCRoadIssued" == 0 && player.AuxVarGetFlt "*FCHighwayReady" == 0
+            let rBase := GetFormFromMod "FCRoadCars.esp" "000801"
+            let rCall := CompileScript "FCRoadCars/Inspect.txt"
+            if eval IsFormValid rCall
+                let iReady := Call rCall rBase
+            endif
+            if iReady == 0
+                let rCall := CompileScript "FCHighway/Leave.txt"
+                Call rCall 1
+                MessageEx "Pickup unavailable. Check the road car model and its wheel assembly."
+                return
+            endif
+            player.AuxVarSetFlt "*FCHighwayReady" 1
+            player.AuxVarErase "*FCHighwayWait"
+            return
+        endif
+        let fTime := (player.AuxVarGetFlt "*FCHighwayWait") + GetSecondsPassed
+        player.AuxVarSetFlt "*FCHighwayWait" fTime
+        if fTime < 2
+            return
+        endif
+        if player.AuxVarGetFlt "_FCRoadIssued" == 0
+            let rBase := GetFormFromMod "FCRoadCars.esp" "000801"
+            let rCar := GetFormFromMod "FCRoadCars.esp" "000840"
+            if eval (IsReference rCar) && (rCar.GetBaseObject == rBase) && (rCar.GetDisabled)
+                rCar.Enable
+                player.AuxVarSetRef "_FCRoadPickup" rCar
+                player.AuxVarSetFlt "_FCRoadIssued" 1
+            else
+                let rCall := CompileScript "FCHighway/Leave.txt"
+                Call rCall 1
+                MessageEx "Pickup unavailable. Check its parking bay."
+                return
+            endif
+        endif
+        if eval IsReference rCar
+            player.AuxVarSetFlt "_FCRoadBeginY" (rCar.GetPos Y)
+            MessageEx "Approach the driver's door. Use to drive."
+        endif
+        player.AuxVarErase "*FCHighwayWait"
+        player.AuxVarSetFlt "_FCHighway" 6
+    endif
+    if eval !(IsReference rCar)
+        let rCall := CompileScript "FCHighway/Leave.txt"
+        Call rCall 1
+        MessageEx "Unable to locate the pickup. Check the road garage."
+        return
+    endif
+    let iUse := IsControlPressed 5
+    let iPressed := iUse && (player.AuxVarGetFlt "*FCHighwayUse") == 0
+    player.AuxVarSetFlt "*FCHighwayUse" iUse
+    let fSpeed := 0
+    let iEnd := 0
+    let fY := rCar.GetPos Y
+    let rRegion := CompileScript "FCHighway/Region.txt"
+    let iArea := Call rRegion fY
+    if iArea < 1 || iArea > 8
+        return
+    endif
+    if eval (IsReference rMounted) && (rMounted == rCar)
+        let fSpeed := abs (rCar.DrvGetVehicleSpeed)
+        let rGate := GetFormFromMod "FCHighway.esp" "000806"
+        if eval (IsReference rGate) && fY <= (rGate.GetPos Y) && (abs (rCar.GetPos X)) <= 600
+            let iEnd := 1
+        endif
+        player.AuxVarSetFlt "_FCHighway" 7
+    else
+        player.AuxVarSetFlt "_FCHighway" 6
+    endif
+    player.AuxVarSetFlt "_FCHighwayY" fY
+    player.AuxVarSetFlt "_FCHighwaySpeed" (fSpeed * 70)
+    ; Suspension settling and getting into the seat are not travel. Start
+    ; at the first metre along the road. Stops still cost time after that.
+    let fDelta := abs (fY - (player.AuxVarGetFlt "_FCRoadBeginY"))
+    if player.AuxVarGetFlt "_FCHighwayStarted" || (fDelta >= 70 && fSpeed > 0.2)
+        let rCall := CompileScript "FCHighway/Timer.txt"
+        Call rCall fSpeed iArea iEnd
+    endif
+    if player.AuxVarGetFlt "_FCHighwayStarted" && iArea != player.AuxVarGetFlt "_FCHighwayRegion"
+        player.AuxVarSetFlt "_FCHighwayRegion" iArea
+        let rCall := CompileScript "FCHighway/Sign.txt"
+        Call rCall iArea
+    endif
+    ; Only a driver on foot can use the apron. Never consume the native
+    ; mount or dismount press. Leave the parked pickup, fuel and cargo alone.
+    if eval (IsReference rMounted) || player.IsInCombat
+        return
+    endif
+    let rGate := GetFormFromMod "FCHighway.esp" "000805"
+    if eval (IsReference rGate) && (player.GetDistance rGate) < 225
+        if player.AuxVarGetFlt "*FCRoadGate" == 0
+            player.AuxVarSetFlt "*FCRoadGate" 1
+            MessageEx "Sandy Valley   /   Use to return to the stop. Your pickup stays here."
+        endif
+        if iPressed
+            player.AuxVarErase "*FCRoadGate"
+            let rCall := CompileScript "FCHighway/Leave.txt"
+            Call rCall 1
+        endif
+    else
+        player.AuxVarErase "*FCRoadGate"
+    endif
+end

@@ -54,15 +54,21 @@ internal static partial class QuestStagePersistenceContracts
                 "Closed nested failure lost an exact step count or source error.");
             var questSnapshot = Copy(quests.Capture().ToArray());
             using var coldWorld = new FalloutReferenceWorld(records);
-            var coldQuests = new FalloutQuestState(records); coldQuests.Restore(questSnapshot);
-            var restoredCalls = 0; var restoredConditions = 0;
+            var coldQuests = new FalloutQuestState(records);
+            coldQuests.Restore(questSnapshot);
+            var restoredCalls = 0;
+            var restoredConditions = 0;
             FalloutQuestStages? coldStages = null;
             var coldScripts = new FalloutReferenceScripts(records, coldWorld, coldQuests, new((_, _) => false, effect =>
             {
                 ++restoredCalls;
                 coldStages!.Enter(effect.Target!.Value, effect.Stage);
             }, Command: (_, _, _, _) => ++restoredCalls));
-            coldStages = new(records, coldQuests, coldScripts.StageSteps, _ => { ++restoredConditions; return 0; });
+            coldStages = new(records, coldQuests, coldScripts.StageSteps, _ =>
+            {
+                ++restoredConditions;
+                return 0;
+            });
             coldStages.RestoreResults(saved);
             Require(JsonSerializer.Serialize(saved) == JsonSerializer.Serialize(coldStages.CaptureResults()),
                 "Cold result receipt changed its winning identity, exact progress or failure.");
@@ -103,24 +109,34 @@ internal static partial class QuestStagePersistenceContracts
             Require(coldQuests.Variable(Key(0x20), 1) == afterCompleted,
                 "Completed nonrepeatable source stage replayed its result.");
 
-            var changedDirectory = Path.Combine(directory, "changed"); Directory.CreateDirectory(changedDirectory);
+            var changedDirectory = Path.Combine(directory, "changed");
+            Directory.CreateDirectory(changedDirectory);
             var changedPath = Path.Combine(changedDirectory, "Base.esm");
             try
             {
                 File.WriteAllBytes(changedPath, Source(2));
                 using var changedRecords = FalloutPluginStack.Load(changedDirectory, ["Base.esm"]);
-                var changedQuests = new FalloutQuestState(changedRecords); changedQuests.Restore(questSnapshot);
+                var changedQuests = new FalloutQuestState(changedRecords);
+                changedQuests.Restore(questSnapshot);
                 var changedStages = new FalloutQuestStages(changedRecords, changedQuests,
                     (_, _, _) => throw new InvalidDataException("Source-drift restore executed a result."),
                     _ => throw new InvalidDataException("Source-drift restore executed a condition."));
                 Reject(() => changedStages.RestoreResults(saved));
                 Require(changedStages.CaptureResults().Count == 0, "Changed source restored a historical failure latch.");
             }
-            finally { File.Delete(changedPath); Directory.Delete(changedDirectory); }
+            finally
+            {
+                File.Delete(changedPath);
+                Directory.Delete(changedDirectory);
+            }
             IndependentPendingFailure(records);
             FailureStageContracts(directory);
         }
-        finally { File.Delete(path); Directory.Delete(directory); }
+        finally
+        {
+            File.Delete(path);
+            Directory.Delete(directory);
+        }
         Console.WriteLine("OPENNV_QUEST_STAGE_PERSISTENCE_CONTRACT_PASS syntheticFullReader=true nestedConsumedPrefix=true exactClosedFailure=true coldNoReplay=true pendingRefused=true malformedAtomic=true sourceDrift=true completedOnce=true untouchedPendingRetained=true");
     }
 
@@ -134,7 +150,11 @@ internal static partial class QuestStagePersistenceContracts
             _ => throw new InvalidDataException("Unexpected independent-stage fixture effect."), Command: (_, _, command, _) =>
             {
                 calls.Add(command);
-                if (command == "Hold") { paused = true; return; }
+                if (command == "Hold")
+                {
+                    paused = true;
+                    return;
+                }
                 throw new NotSupportedException("Original independent-stage failure: " + command);
             }));
         var stages = new FalloutQuestStages(records, quests, scripts.StageSteps,
@@ -160,7 +180,8 @@ internal static partial class QuestStagePersistenceContracts
             "Independent continuation failed to resume its original suffix exactly once or replayed a failed prefix.");
         var before = JsonSerializer.Serialize(quests.Capture());
         var journal = JsonSerializer.Serialize(results);
-        stages.Continue(); stages.Enter(Key(0x41), 0);
+        stages.Continue();
+        stages.Enter(Key(0x41), 0);
         Require(Reject(() => stages.Enter(Key(0x40), 0)) == failure && before == JsonSerializer.Serialize(quests.Capture()) &&
             journal == JsonSerializer.Serialize(stages.CaptureResults()) && calls.Count == 3,
             "Settled independent stages replayed their prefixes, suffixes or retained failure.");
@@ -168,7 +189,8 @@ internal static partial class QuestStagePersistenceContracts
 
     private static byte[] Source(int firstIncrement)
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         return Record("TES4", 0, Field("HEDR", header))
             .Concat(Record("QUST", 0x20, Field("EDID", Text("First")), Field("SCRI", BitConverter.GetBytes(30u)),
                 Field("DATA", new byte[8]), Field("INDX", BitConverter.GetBytes((short)0)), Field("QSDT", [0]),
@@ -194,12 +216,16 @@ internal static partial class QuestStagePersistenceContracts
 
     private static byte[] Script(uint id)
     {
-        var local = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(local, 1);
+        var local = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(local, 1);
         return Record("SCPT", id, Field("SLSD", local), Field("SCVR", Text("value")));
     }
     private static FalloutFormKey Key(uint id) => new("Base.esm", id);
     private static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value))!;
-    private static void Require(bool condition, string error) { if (!condition) throw new InvalidDataException(error); }
+    private static void Require(bool condition, string error)
+    {
+        if (!condition) throw new InvalidDataException(error);
+    }
     private static string Reject(Action action)
         => CaptureFailure(action).Message;
     private static Exception CaptureFailure(Action action)
@@ -211,14 +237,20 @@ internal static partial class QuestStagePersistenceContracts
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
         var data = fields.SelectMany(field => field).ToArray();
-        var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
 }

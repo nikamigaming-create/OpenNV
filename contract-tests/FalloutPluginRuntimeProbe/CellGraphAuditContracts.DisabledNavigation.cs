@@ -7,13 +7,16 @@ internal static partial class CellGraphAuditContracts
     private static void DisabledNavigationDeclarations()
     {
         var directory = Path.Combine(Path.GetTempPath(), "opennv-disabled-navm-" + Guid.NewGuid().ToString("N"));
-        var game = Path.Combine(directory, "Game"); var data = Path.Combine(game, "Data");
+        var game = Path.Combine(directory, "Game");
+        var data = Path.Combine(game, "Data");
         Directory.CreateDirectory(data);
         try
         {
             var plugin = Path.Combine(data, Plugin);
-            var archive = Path.Combine(data, "FalloutNV.bsa"); ModContentContracts.WriteArchive(archive, "unused authored fixture member");
-            var ini = Path.Combine(directory, "archives.ini"); File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
+            var archive = Path.Combine(data, "FalloutNV.bsa");
+            ModContentContracts.WriteArchive(archive, "unused authored fixture member");
+            var ini = Path.Combine(directory, "archives.ini");
+            File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
             var configuration = Path.Combine(directory, "runtime.json");
             File.WriteAllText(configuration, "{\"schema\":\"opennv-runtime-configuration/v1\",\"world\":{\"gameUnitsToMeters\":0.1}}");
             var cases = new[]
@@ -52,7 +55,8 @@ internal static partial class CellGraphAuditContracts
                 Require(!CellGraphAudit.RunComponent(source, records, options, .1f, before[configuration]),
                     "A structural NAVM check invented native navigation readiness.");
                 using var report = Read(Path.Combine(output, "component.private.json"));
-                var root = report.RootElement; var graph = root.GetProperty("sourceGraph");
+                var root = report.RootElement;
+                var graph = root.GetProperty("sourceGraph");
                 var rows = graph.GetProperty("rows").EnumerateArray().ToArray();
                 var subject = rows.Single(row => row.GetProperty("identity").GetString() == Key(0x810).ToString());
                 var failures = subject.GetProperty("failures").EnumerateArray().ToArray();
@@ -109,11 +113,13 @@ internal static partial class CellGraphAuditContracts
 
     private static byte[] DisabledNavigationFixture(int mode, bool disabled)
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         byte[] Navigation(uint id, int shape, bool off)
         {
             var paired = shape is 2 or 3 or 4;
-            var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, 0x800);
+            var data = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(data, 0x800);
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), shape == 3 ? 5U : paired ? 4U : 3U);
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), paired ? 2U : 1U);
             if (shape is 6 or 7 or 8) BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), 1);
@@ -139,7 +145,8 @@ internal static partial class CellGraphAuditContracts
                 Field("NVVX", vertices), Field("NVTR", triangles) };
             if (shape is 6 or 7 or 8)
             {
-                var external = new byte[10]; BinaryPrimitives.WriteUInt32LittleEndian(external.AsSpan(4), 0x811);
+                var external = new byte[10];
+                BinaryPrimitives.WriteUInt32LittleEndian(external.AsSpan(4), 0x811);
                 BinaryPrimitives.WriteUInt16LittleEndian(external.AsSpan(8), shape == 8 ? (ushort)0 : (ushort)9);
                 fields.Add(Field("NVEX", external));
             }

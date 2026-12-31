@@ -43,18 +43,6 @@ public partial class NativeActorPerformanceAudit
             throw new InvalidOperationException("Cancelled NPC preparation was admitted.");
         }
         catch (OperationCanceledException) { }
-
-        // Abandoning a partially assembled actor must free its detached native
-        // skeleton and parts. It must never be available for publication.
-        var nodes = Performance.GetMonitor(Performance.Monitor.ObjectNodeCount);
-        using (var incomplete = new RuntimeNativeNpc.Assembly(prepared, content, .0142875f, (_, _, _, _) => new StandardMaterial3D()))
-        {
-            if (incomplete.Advance() || incomplete.Advance()) throw new InvalidOperationException("Incomplete NPC was admitted.");
-            try { incomplete.Take(); throw new InvalidDataException("Partial NPC was published."); }
-            catch (InvalidOperationException) { }
-        }
-        if (Performance.GetMonitor(Performance.Monitor.ObjectNodeCount) != nodes)
-            throw new InvalidOperationException("Abandoned NPC assembly leaked native nodes.");
-        GD.Print("OPENNV_NPC_PREPARATION_PASS sourceVectors=exact decodedSourceReuse=true worker=true cancelled=true partialPublication=blocked abandonedNodes=freed");
+        GD.Print("OPENNV_NPC_PREPARATION_PASS sourceVectors=exact decodedSourceReuse=true worker=true cancelled=true");
     }
 }

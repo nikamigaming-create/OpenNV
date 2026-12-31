@@ -45,7 +45,8 @@ internal static class OwnedGeneratorActivationProbe
                 "Activation changed generator locals/world/quests instead of only requesting its authored message.");
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
             using var cold = new FalloutReferenceWorld(records);
-            cold.Restore(saved); cold.LoadCell(cell);
+            cold.Restore(saved);
+            cold.LoadCell(cell);
             Require(before == JsonSerializer.Serialize(cold.Capture()), "Generator state changed on cold restore.");
             var coldEffects = new List<FalloutReferenceScriptEffect>();
             var coldScripts = new FalloutReferenceScripts(records, cold, new(records), new((_, _) => false, coldEffects.Add));
@@ -67,5 +68,8 @@ internal static class OwnedGeneratorActivationProbe
     }
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
 }

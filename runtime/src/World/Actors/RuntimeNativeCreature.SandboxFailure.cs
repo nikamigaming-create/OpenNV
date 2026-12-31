@@ -46,7 +46,9 @@ internal sealed partial class RuntimeNativeCreature
         var package = _aiPackage ?? throw new InvalidOperationException("Stopped Sandbox has no source package.");
         var events = _packageEvents ?? throw new InvalidOperationException("Stopped Sandbox has no source lifecycle.");
         var prefix = _sandboxMotionException?.Prefix ?? _restoredSandboxMotion!.Prefix;
-        var position = GlobalPosition; var basis = GlobalBasis; var velocity = Velocity;
+        var position = GlobalPosition;
+        var basis = GlobalBasis;
+        var velocity = Velocity;
         var bones = new List<FalloutActorResidualBonePose>();
         for (var index = 0; index < Skeleton.Node.GetBoneCount(); ++index)
         {
@@ -90,13 +92,18 @@ internal sealed partial class RuntimeNativeCreature
             throw new InvalidDataException("Stopped Sandbox source event history was not restored exactly.");
         Activity.Restore(saved.Activity);
         _restoredSandboxMotion = saved.Copy();
-        _aiPackage = package; _sandboxPackage = sandbox;
+        _aiPackage = package;
+        _sandboxPackage = sandbox;
         _sandboxWander = saved.Prefix.Copy().Wander;
-        _aiError = saved.Error; _failedPackage = saved.Package;
-        _initialPackageSelected = true; _packageSelectionAttempted = true;
+        _aiError = saved.Error;
+        _failedPackage = saved.Package;
+        _initialPackageSelected = true;
+        _packageSelectionAttempted = true;
         _packageSelectionAttempts = saved.SelectionAttempts;
-        _evaluateRequested = false; _packageClock = saved.PollRemaining;
-        _aiScheduleTime = saved.ScheduleTime; _aiQuestRevision = saved.QuestRevision;
+        _evaluateRequested = false;
+        _packageClock = saved.PollRemaining;
+        _aiScheduleTime = saved.ScheduleTime;
+        _aiQuestRevision = saved.QuestRevision;
         state.ProcedureCaptureBlocker = saved.CaptureBlocker;
         if (IsNodeReady()) PublishSandboxMotionPose();
     }
@@ -120,13 +127,17 @@ internal sealed partial class RuntimeNativeCreature
     {
         if (_restoredSandboxMotion is not { } saved || _sandboxMotionPosePublished) return;
         ValidateSandboxMotionPose(saved);
-        var p = saved.Position; var b = saved.Basis; var v = saved.Velocity;
+        var p = saved.Position;
+        var b = saved.Basis;
+        var v = saved.Velocity;
         GlobalTransform = new(new Basis(new Vector3(b[0], b[1], b[2]), new Vector3(b[3], b[4], b[5]),
             new Vector3(b[6], b[7], b[8])), new(p[0], p[1], p[2]));
         Velocity = new(v[0], v[1], v[2]);
         foreach (var bone in saved.Pose.Bones)
         {
-            var position = bone.Position!; var rotation = bone.Rotation!; var scale = bone.Scale!;
+            var position = bone.Position!;
+            var rotation = bone.Rotation!;
+            var scale = bone.Scale!;
             Skeleton.Node.SetBonePosePosition(bone.Index, new(position[0], position[1], position[2]));
             Skeleton.Node.SetBonePoseRotation(bone.Index, new(rotation[0], rotation[1], rotation[2], rotation[3]));
             Skeleton.Node.SetBonePoseScale(bone.Index, new(scale[0], scale[1], scale[2]));

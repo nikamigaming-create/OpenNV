@@ -43,6 +43,8 @@ internal sealed class FalloutDialogueConditions(FalloutPluginStack records, Fall
         InZone = referenceInZone,
         Cell = currentCell is null ? null : (_, condition) => currentCell(condition),
         RandomPercent = randomPercent,
+        PlayerPlacement = () => world?.LivePlayer?.Invoke(),
+        UnitsToMetres = () => world?.LiveUnitsToMetres?.Invoke() ?? 1,
         Global = runtime,
         Native = (subject, condition) => world is not null ? world.QueryNativeCondition(subject, condition) :
             subject == records.RuntimeFormKey(0x14) ? (runtime ?? throw new NotSupportedException("Dialogue has no player query owner."))(condition.Declaration) :

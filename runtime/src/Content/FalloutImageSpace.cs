@@ -9,8 +9,6 @@ internal sealed record FalloutImageSpace(
     float? SkinDimmer, Vector4 Cinematic, Vector4 Tint, byte[] ReservedData)
 {
     internal float TargetLuminance => RawTraits[4];
-    internal float BrightScale => RawTraits[6];
-    internal float BrightClamp => RawTraits[7];
     internal float GrassDimmer => RawTraits[12];
 }
 

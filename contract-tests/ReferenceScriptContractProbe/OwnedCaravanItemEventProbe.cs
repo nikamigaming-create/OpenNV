@@ -9,7 +9,8 @@ internal static class OwnedCaravanItemEventProbe
             activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(game), includeImplicitPlugins: false);
         using var content = RuntimeLiveContentSource.Current!;
         using var records = FalloutPluginStack.Load(content.PluginSources);
-        var player = records.RuntimeFormKey(0x14); var inspected = 0;
+        var player = records.RuntimeFormKey(0x14);
+        var inspected = 0;
         foreach (var item in records.EffectiveRecords("CCRD"))
         {
             var calls = new List<string>();

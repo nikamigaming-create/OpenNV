@@ -39,7 +39,11 @@ internal sealed class RuntimeNativePlayerPackage
         FalloutScriptSession session, FalloutReferenceWorld world, Func<FalloutFormKey> cell,
         FalloutPlayerPackageAudioSnapshot? audio = null)
     {
-        _stack = stack; _player = player; _session = session; _world = world; _cell = cell;
+        _stack = stack;
+        _player = player;
+        _session = session;
+        _world = world;
+        _cell = cell;
         // The engine player reference exists independently of placed ACHR
         // records. Its audio history outlives every individual package.
         _soundEvents = new(stack.RuntimeFormKey(0x14), () => world.IsEnabled(stack.RuntimeFormKey(0x14)));
@@ -48,6 +52,8 @@ internal sealed class RuntimeNativePlayerPackage
         {
             if (_soundRandom is not null && _soundRandom.State != audio.RandomState)
                 throw new InvalidDataException("Player package and audio random state disagree.");
+            if (_package is null && audio.Events.Events.Any(entry => entry.Playback?.PlayerCamera == true))
+                throw new InvalidDataException("Saved camera sound lacks an assigned player package.");
             _soundRandom = new(audio.RandomState);
             _soundEvents.Restore(audio.Events, stack);
             if (_soundEvents.Events.Count != 0 || _soundEvents.OwnedLanes.Any()) EnsureSounds();
@@ -63,6 +69,18 @@ internal sealed class RuntimeNativePlayerPackage
         _sounds?.CanAwaitFiniteCompletion == true ? _sounds.PendingFiniteVoices : null;
     internal string? AudioSaveBlocker => AudioCaptureReady ? null :
         PendingFiniteAudio is { Count: > 0 } ? "source-finite-audio" : "player-audio-continuation";
+
+    internal void ReportAudioBlocker()
+    {
+        var diagnostic = _soundEvents.ObserveCaptureDiagnostic(false);
+        GD.Print($"OPENNV_SAVE_AUDIO_PLAYER owner={_package?.Form} ready={_soundEvents.CanCapture} " +
+            $"capture={_sounds?.CaptureDiagnostic} reason={diagnostic.OpaqueError} " +
+            $"voices={string.Join(',', diagnostic.Unsettled.Select(voice =>
+                $"{voice.Sound}/{voice.Generation}/{voice.End}/{voice.Error ?? _soundEvents.PlaybackBlocker(voice.Generation)}"))}");
+        foreach (var entry in _soundEvents.ActiveEvents)
+            GD.Print($"OPENNV_SAVE_AUDIO_KEY id={entry.Generation} sound={entry.Sound} key={entry.TextKey} " +
+                $"bound={_soundEvents.HasPlaybackBinding(entry.Generation)} live={_soundEvents.HasLivePlayback(entry.Generation)}");
+    }
 
     internal FalloutPlayerPackageAudioSnapshot CaptureAudio()
     {
@@ -109,12 +127,19 @@ internal sealed class RuntimeNativePlayerPackage
             // Removal clears the script assignment, including an uncommitted
             // replacement. A completed outgoing clip must not reinstall it.
             // Validate the reached exit behavior before discarding that state.
-            _pendingPackage = null; _pendingPackageHash = null;
+            _pendingPackage = null;
+            _pendingPackageHash = null;
             _package = null;
             _packageHash = null;
-            _animation = null; _playback = null;
+            _animation = null;
+            _playback = null;
             _idle = null;
-            _cursor = 0; _eventKind = null; _complete = false; _elapsed = 0; _wait = 0;
+            _cursor = 0;
+            _eventKind = null;
+            _complete = false;
+            _elapsed = 0;
+            _wait = 0;
+            _sounds?.EndPlayerCamera();
             _player.ReleaseSourceCamera();
             _session.PublishPlayerPackage(null);
             return;
@@ -122,13 +147,15 @@ internal sealed class RuntimeNativePlayerPackage
         var record = _stack.GetEffective(form.Value);
         var package = FalloutScriptPackage.Read(record);
         RequirePackage(package);
-        var hash = Convert.ToHexString(SHA256.HashData(record.ReadData()));
+        var hash = record.ReadDataHash();
         // A later request replaces the one pending script assignment without
         // restarting the already reached outgoing change event.
         if (_pendingPackage is not null)
         {
             if (_package!.Form != package.Form) PrepareEvent(package, "POBA");
-            _pendingPackage = package; _pendingPackageHash = hash; Publish();
+            _pendingPackage = package;
+            _pendingPackageHash = hash;
+            Publish();
             return;
         }
         if (_package is not null)
@@ -138,14 +165,21 @@ internal sealed class RuntimeNativePlayerPackage
             {
                 _ = Clip(change);
                 if (_package.Form != package.Form) PrepareEvent(package, "POBA");
-                _pendingPackage = package; _pendingPackageHash = hash;
-                _complete = false; _wait = 0;
+                _pendingPackage = package;
+                _pendingPackageHash = hash;
+                _complete = false;
+                _wait = 0;
                 var previous = _package.Form;
-                Start(change, "POCA", retainSameIdle: _playback?.Endless == true); Publish();
+                Start(change, "POCA", retainSameIdle: _playback?.Endless == true);
+                Publish();
                 // A forever-loop event is a pose, not an assignment barrier.
                 // The next package can own that same live IDLE without replaying
                 // its intro, travel or sound keys.
-                if (_playback!.Endless) { CommitPending(true); Publish(); }
+                if (_playback!.Endless)
+                {
+                    CommitPending(true);
+                    Publish();
+                }
                 GD.Print($"OPENNV_NATIVE_PLAYER_PACKAGE_CHANGE source={previous} next={package.Form} idle={change} owner=source-poca-clock parity=unmeasured");
                 return;
             }
@@ -181,7 +215,14 @@ internal sealed class RuntimeNativePlayerPackage
             _cursor = package.Idles.ToList().IndexOf(current) + 1;
             _eventKind = null;
         }
-        else { _animation = null; _playback = null; _idle = null; _elapsed = 0; _eventKind = null; }
+        else
+        {
+            _animation = null;
+            _playback = null;
+            _idle = null;
+            _elapsed = 0;
+            _eventKind = null;
+        }
         GD.Print($"OPENNV_NATIVE_PLAYER_PACKAGE source={package.Form} event={eventName} idles={package.Idles.Count} owner=source-pack-idle-kf");
     }
 
@@ -225,7 +266,7 @@ internal sealed class RuntimeNativePlayerPackage
         var record = _stack.GetEffective(saved.Package);
         var package = FalloutScriptPackage.Read(record);
         RequirePackage(package);
-        var hash = Convert.ToHexString(SHA256.HashData(record.ReadData()));
+        var hash = record.ReadDataHash();
         if (!hash.Equals(saved.PackageSha256, StringComparison.OrdinalIgnoreCase) || saved.Cursor > package.Idles.Count ||
             saved.Wait > package.IdleTimer || saved.Complete && !package.DoOnce || saved.Idle is not null && saved.Wait != 0)
             throw new InvalidDataException("Saved player package differs from its winning source.");
@@ -269,18 +310,27 @@ internal sealed class RuntimeNativePlayerPackage
         if (saved.PendingPackage is { } next)
         {
             var nextRecord = _stack.GetEffective(next);
-            pending = FalloutScriptPackage.Read(nextRecord); RequirePackage(pending);
-            if (!Convert.ToHexString(SHA256.HashData(nextRecord.ReadData())).Equals(saved.PendingPackageSha256, StringComparison.OrdinalIgnoreCase))
+            pending = FalloutScriptPackage.Read(nextRecord);
+            RequirePackage(pending);
+            if (!nextRecord.ReadDataHash().Equals(saved.PendingPackageSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Saved pending player package differs from its winning source.");
             if (pending.Form != package.Form) PrepareEvent(pending, "POBA");
         }
         var soundRandom = saved.SoundRandomState is { } soundState ? new FalloutSoundRandomState(soundState) : _soundRandom;
         // All saved source, event and clock validation completes before any live
         // assignment changes. An existing sound child retains this RNG object.
-        _package = package; _packageHash = hash; _idle = saved.Idle; _cursor = saved.Cursor;
-        _animation = animation; _playback = playback;
-        _eventKind = saved.Phase; _pendingPackage = pending; _pendingPackageHash = saved.PendingPackageSha256;
-        _complete = saved.Complete; _elapsed = saved.Elapsed; _wait = saved.Wait;
+        _package = package;
+        _packageHash = hash;
+        _idle = saved.Idle;
+        _cursor = saved.Cursor;
+        _animation = animation;
+        _playback = playback;
+        _eventKind = saved.Phase;
+        _pendingPackage = pending;
+        _pendingPackageHash = saved.PendingPackageSha256;
+        _complete = saved.Complete;
+        _elapsed = saved.Elapsed;
+        _wait = saved.Wait;
         if (_soundRandom is not null && soundRandom is not null) _soundRandom.Restore(soundRandom.State);
         else _soundRandom = soundRandom;
         if (_animation is not null) ApplySample(_playback!.SourceSeconds);
@@ -289,7 +339,12 @@ internal sealed class RuntimeNativePlayerPackage
 
     private void NextIdle()
     {
-        if (_package is null || _package.Idles.Count == 0 || _complete) { _animation = null; _playback = null; return; }
+        if (_package is null || _package.Idles.Count == 0 || _complete)
+        {
+            _animation = null;
+            _playback = null;
+            return;
+        }
         RequireLocation();
         if (!_package.RunInSequence && _package.Idles.Count > 1)
             throw new NotSupportedException("Random package idle selection needs the authoritative RNG owner.");
@@ -314,7 +369,7 @@ internal sealed class RuntimeNativePlayerPackage
             if (!source.TryRead(selected.AnimationPath, null, out var bytes, out _))
                 throw new FileNotFoundException("Source player animation resource is missing.", selected.AnimationPath);
             clip = new(new(_skeleton, FalloutNifFile.Read(bytes), "Camera1st"), Convert.ToHexString(SHA256.HashData(bytes)),
-                Convert.ToHexString(SHA256.HashData(record.ReadData())), timing);
+                record.ReadDataHash(), timing);
             var sequence = clip.Animation.Sequence;
             if (!float.IsFinite(sequence.Frequency) || sequence.Frequency <= 0 || !float.IsFinite(sequence.StartTime) ||
                 !float.IsFinite(sequence.StopTime) || sequence.StopTime <= sequence.StartTime)
@@ -336,7 +391,11 @@ internal sealed class RuntimeNativePlayerPackage
 
     private void Start(FalloutFormKey idle, string? eventKind, bool retainSameIdle = false)
     {
-        if (retainSameIdle && _idle == idle && _playback is { Complete: false }) { _eventKind = eventKind; return; }
+        if (retainSameIdle && _idle == idle && _playback is { Complete: false })
+        {
+            _eventKind = eventKind;
+            return;
+        }
         var clip = Clip(idle);
         var animation = clip.Animation;
         var playback = Clock(clip, clip.Timing.SelectAdditionalLoops(_world.ScriptValues.RandomBounded));
@@ -372,7 +431,11 @@ internal sealed class RuntimeNativePlayerPackage
         {
             if (_animation is null)
             {
-                if (_wait <= 0) { NextIdle(); if (_animation is null) return; }
+                if (_wait <= 0)
+                {
+                    NextIdle();
+                    if (_animation is null) return;
+                }
                 else
                 {
                     var waited = Math.Min(_wait, delta);
@@ -389,21 +452,32 @@ internal sealed class RuntimeNativePlayerPackage
             delta = remaining;
             ApplySample(playback.SourceSeconds);
             if (!playback.Complete) return;
-            _animation = null; _playback = null;
+            _animation = null;
+            _playback = null;
             if (_package is null) return;
             if (_eventKind == "POCA")
             {
                 CommitPending(false);
                 continue;
             }
-            if (_eventKind is not null) { _eventKind = null; NextIdle(); continue; }
-            if (_package.RunInSequence && _cursor < _package.Idles.Count) { NextIdle(); continue; }
+            if (_eventKind is not null)
+            {
+                _eventKind = null;
+                NextIdle();
+                continue;
+            }
+            if (_package.RunInSequence && _cursor < _package.Idles.Count)
+            {
+                NextIdle();
+                continue;
+            }
             if (_package.DoOnce)
             {
                 _package.EventPrograms.GetValueOrDefault("POEA")?.RequireEmptyScript();
                 if (_package.Events.GetValueOrDefault("POEA") is not null)
                     throw new NotSupportedException("Completing a player package with an end animation requires its deferred completion owner.");
-                _complete = true; return;
+                _complete = true;
+                return;
             }
             _cursor = 0;
             _wait = _package.IdleTimer;
@@ -415,7 +489,9 @@ internal sealed class RuntimeNativePlayerPackage
     {
         var next = _pendingPackage ?? throw new InvalidDataException("Player change animation lost its pending assignment.");
         var nextHash = _pendingPackageHash!;
-        _pendingPackage = null; _pendingPackageHash = null; _eventKind = null;
+        _pendingPackage = null;
+        _pendingPackageHash = null;
+        _eventKind = null;
         if (next.Form == _package!.Form)
         {
             _cursor = 0;
@@ -425,7 +501,12 @@ internal sealed class RuntimeNativePlayerPackage
                 var index = next.Idles.ToList().IndexOf(idle);
                 if (index >= 0) _cursor = index + 1;
             }
-            else { _animation = null; _playback = null; NextIdle(); }
+            else
+            {
+                _animation = null;
+                _playback = null;
+                NextIdle();
+            }
         }
         else Assign(next, nextHash, "POBA", retainCamera);
     }
@@ -447,7 +528,7 @@ internal sealed class RuntimeNativePlayerPackage
                 if (!structural && (value.StartsWith("Sound:", StringComparison.OrdinalIgnoreCase) ||
                     value.StartsWith("Enum: StopSounds", StringComparison.OrdinalIgnoreCase)))
                 {
-                    disposition = EnsureSounds().Dispatch(new FalloutNifTextKeyEvent(_playback!.CompletedRepeats, index, key.Time, value));
+                    disposition = EnsureSounds().DispatchPlayerCamera(value);
                 }
                 if (disposition.Contains("unbound", StringComparison.Ordinal)) _unboundTextKeys.Add(value);
                 _textKeyEvents.Add(new

@@ -30,7 +30,11 @@ internal sealed class FalloutScriptStorage
             name => FalloutInstallationSettings.Read(source) is var settings && settings.Contains("Controls", name)
                 ? settings.Require("Controls", name) : null,
             path, source.Game == RuntimeLiveContentSource.FalloutNewVegasGame,
-            name => { var value = FalloutInstallationSettings.Read(source).ControlDefault(name); return new(value.Keyboard, value.Mouse); });
+            name =>
+            {
+                var value = FalloutInstallationSettings.Read(source).ControlDefault(name);
+                return new(value.Keyboard, value.Mouse);
+            });
 }
 
 internal enum FalloutAuxiliaryValueKind
@@ -52,7 +56,10 @@ internal readonly record struct FalloutAuxiliaryValue
         if (!double.IsFinite(number)) throw new InvalidDataException("Auxiliary value is non-finite.");
         if (text is not null && (text.Contains('\0') || text.Length > FalloutScriptValue.MaximumStringLength))
             throw new InvalidDataException("Auxiliary string exceeds its extent or contains a null.");
-        Kind = kind; Number = number; Form = form; Text = text;
+        Kind = kind;
+        Number = number;
+        Form = form;
+        Text = text;
     }
 
     internal static FalloutAuxiliaryValue Float(double value) => new(FalloutAuxiliaryValueKind.Float, value, null, null);

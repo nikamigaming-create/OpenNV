@@ -37,7 +37,8 @@ internal static class OwnedReputationProbe
         var selected = sources[0].FormKey;
         using var legacy = new FalloutReferenceWorld(records);
         legacy.RestoreReputations(restored.State.Reputations);
-        Reject(() => legacy.Reputation(selected, 0)); Reject(() => legacy.Reputation(selected, 1));
+        Reject(() => legacy.Reputation(selected, 0));
+        Reject(() => legacy.Reputation(selected, 1));
         legacy.SetReputation(selected, 1, -17.125);
         Require(legacy.Reputation(selected, 1) == -17.125f, "Owned direct setter clamped or changed its finite source float.");
         Reject(() => legacy.Reputation(selected, 0));
@@ -56,7 +57,10 @@ internal static class OwnedReputationProbe
                 "Actual campaign cold reputation lost its explicit axis or unknown baseline.");
             Reject(() => world.Reputation(selected, 0));
         }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
         for (var index = 0; index < sources.Count; index++)
             Require(SHA256.HashData(sources[index].ReadData()).SequenceEqual(hashes[index]), "Owned reputation source changed.");
         Require(File.ReadAllBytes(savePath).SequenceEqual(bytes), "Original campaign bytes changed.");
@@ -115,7 +119,9 @@ internal static class OwnedReputationProbe
                     Require(cold.EvaluateReputationCondition(condition) == expected &&
                         JsonSerializer.Serialize(world.CaptureReputations()) == before,
                         "Actual owned CTDA changed state or lost its cold axis.");
-                    count++; selectors.Add(condition.Argument2); kinds.Add(kind);
+                    count++;
+                    selectors.Add(condition.Argument2);
+                    kinds.Add(kind);
                 }
                 Require(SHA256.HashData(owner.ReadData()).SequenceEqual(hash), "Owned condition record changed.");
             }
@@ -146,7 +152,10 @@ internal static class OwnedReputationProbe
         return mode == 0 ? 3 : mode is 1 or 2 ? 2 : 1;
     }
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (NotSupportedException) { return; }

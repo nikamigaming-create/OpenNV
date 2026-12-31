@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -64,13 +63,15 @@ internal sealed class FalloutHitReactionFaults(FalloutFormKey reference)
     {
         var snapshot = new FalloutHitReactionFaultsSnapshot(reference, _attempts, fault.Error, _faults.Append(fault).ToArray());
         ValidateSource(snapshot, records, reference);
-        _faults.Add(fault.Copy()); CurrentError = fault.Error;
+        _faults.Add(fault.Copy());
+        CurrentError = fault.Error;
     }
 
     internal FalloutHitReactionFaultsSnapshot Capture()
     {
         var snapshot = new FalloutHitReactionFaultsSnapshot(reference, _attempts, CurrentError, _faults.Select(fault => fault.Copy()).ToArray());
-        snapshot.Validate(); return snapshot;
+        snapshot.Validate();
+        return snapshot;
     }
 
     internal void Restore(FalloutHitReactionFaultsSnapshot snapshot, FalloutPluginStack records)
@@ -78,11 +79,13 @@ internal sealed class FalloutHitReactionFaults(FalloutFormKey reference)
         if (_attempts != 0 || _faults.Count != 0 || CurrentError is not null)
             throw new InvalidDataException("Cannot replace existing hit-reaction history.");
         ValidateSource(snapshot, records, reference);
-        _faults.AddRange(snapshot.Faults.Select(fault => fault.Copy())); _attempts = snapshot.Attempts; CurrentError = snapshot.CurrentError;
+        _faults.AddRange(snapshot.Faults.Select(fault => fault.Copy()));
+        _attempts = snapshot.Attempts;
+        CurrentError = snapshot.CurrentError;
     }
 
     internal static FalloutHitReactionSource Source(FalloutPluginRecord record) =>
-        new(record.FormKey, Convert.ToHexString(SHA256.HashData(record.ReadData())));
+        new(record.FormKey, record.ReadDataHash());
 
     internal static int Ordinal(FalloutCondition condition)
     {

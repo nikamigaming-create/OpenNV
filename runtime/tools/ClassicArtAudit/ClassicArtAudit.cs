@@ -40,6 +40,10 @@ public sealed partial class ClassicArtAudit : Node
             }
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 }

@@ -2,6 +2,7 @@ using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -57,8 +58,15 @@ internal partial class RuntimeNativePlayer
             FalloutWeaponDamage? damage, FalloutWeaponDamage? explosionDamage, RuntimeNativeActorCombat? combat, FalloutFormKey attacker,
             int? attackerLevel, FalloutGlobalState? globals, PlayerProjectileTrace trace)
         {
-            Records = records; Shot = shot; Damage = damage; ExplosionDamage = explosionDamage; Combat = combat; Attacker = attacker;
-            AttackerLevel = attackerLevel; Globals = globals; Trace = trace;
+            Records = records;
+            Shot = shot;
+            Damage = damage;
+            ExplosionDamage = explosionDamage;
+            Combat = combat;
+            Attacker = attacker;
+            AttackerLevel = attackerLevel;
+            Globals = globals;
+            Trace = trace;
             RemainingSeconds = trace.DamageDelaySeconds;
         }
     }
@@ -100,7 +108,7 @@ internal partial class RuntimeNativePlayer
                 continue;
             }
 
-            var exclusions = new Godot.Collections.Array<Rid>();
+            var exclusions = NativeHold.Keep(new Godot.Collections.Array<Rid>());
             foreach (var body in SelfQueryBodies) exclusions.Add(body);
             var start = origin;
             int? terminalHavokLayer = null;
@@ -170,6 +178,8 @@ internal partial class RuntimeNativePlayer
         FalloutWeaponDamage? explosionDamage = shot.Projectile.ExplosionSource is { } explosion
             ? (_damage ?? throw new InvalidOperationException("Player damage owner is absent.")).Resolve(shot, explosion.Damage)
             : null;
+        var speed = shot.Projectile.Type == 2 ? PerkValue(FalloutPerkPoint.ThrowSpeed, shot.Projectile.Speed, shot.Weapon) : shot.Projectile.Speed;
+        if (vatsOwner is null && _firstPerson?.Weapon is { IsThrownWeapon: true }) speed *= _throwSpeed;
         try
         {
             for (var index = 0; index < shot.Projectiles; index++)
@@ -177,7 +187,7 @@ internal partial class RuntimeNativePlayer
                 var projectileDirection = FalloutWeaponSpread.Deviate(
                     direction, medianSpreadDegrees, _weaponHandling!.NextShotRandomUnit);
                 projectileDirection = VatsMissDirection(origin, projectileDirection);
-                var flight = effects.PrepareProjectile(shot.Projectile,
+                var flight = effects.PrepareProjectile(shot.Projectile with { Speed = speed },
                     _configuration.Simulation.GravityMetersPerSecondSquared,
                     origin, projectileDirection, CollisionMask | CollisionLayer, SelfQueryBodies);
                 flight.OnContact = contact =>
@@ -185,6 +195,12 @@ internal partial class RuntimeNativePlayer
                     ApplyProjectileFlightContact(shot, damage, contact, vatsOwner);
                     if (vatsOwner is not null && _damageError is { } error) throw new InvalidOperationException(error);
                 };
+                // What was well thrown goes off where it arrives.
+                if (vatsOwner is { Attack: { Success: true, Target: var meant } } && shot.Projectile.Type == 2 && shot.Projectile.ExplosionSource is not null)
+                {
+                    var near = _presentationRecords!.NumericSettings.Float("fVATSGrenadeSuccessMaxDistance") * UnitsToMeters;
+                    flight.Arrived = at => TryVatsAimPoint(meant.Reference, meant.Part, out var body) && at.DistanceTo(body) <= near;
+                }
                 if (shot.Projectile.ExplosionSource is not null)
                     flight.OnDetonate = point =>
                     {
@@ -207,6 +223,7 @@ internal partial class RuntimeNativePlayer
         _damageError = null;
         if (shot.Projectile.ExplosionSource is not null) return;
         var hitReference = HitReference(contact.Collider);
+        Impact(shot, hitReference, contact.Point);
         var destructible = contact.Collider is { } objectCollider ? RuntimeNativeDestructible.Find(objectCollider) : null;
         FalloutActorHit? actorHit = null;
         if (contact.Collider is { } collider && RuntimeNativeActorCombat.Find(collider) is { } combat)
@@ -216,6 +233,7 @@ internal partial class RuntimeNativePlayer
                 actorHit = combat.Hit(collider, damage, _presentationRecords!.RuntimeFormKey(0x14),
                     _combatLevel!(), _combatGlobals!, shot.OnHitBehavior, _weaponHandling!.NextShotRandomUnit,
                     hitWeapon: shot.Weapon, hitKind: FalloutReferenceHitKind.Projectile);
+                combat.NailLimbs(shot.Projectile, actorHit, contact.Direction);
                 GD.Print($"OPENNV_WEAPON_PROJECTILE_ACTOR_HIT projectile={shot.Projectile.Form} reference={actorHit.Reference} part={actorHit.Part} damage={actorHit.HealthDamage:R}");
             }
             catch (Exception error)
@@ -238,7 +256,11 @@ internal partial class RuntimeNativePlayer
         if (destructible is not null)
         {
             try { destructible.Hit(damage.Amount, _presentationRecords!.RuntimeFormKey(0x14)); }
-            catch (Exception error) { _damageError = error.Message; GD.PushError("OPENNV_OBJECT_DAMAGE_UNBOUND " + error.Message); }
+            catch (Exception error)
+            {
+                _damageError = error.Message;
+                GD.PushError("OPENNV_OBJECT_DAMAGE_UNBOUND " + error.Message);
+            }
         }
         if (actorHit is null && _damageError is null)
             if (!MarkWeaponHit(hitReference, _presentationRecords!.RuntimeFormKey(0x14), shot.Weapon, FalloutReferenceHitKind.Projectile) &&
@@ -249,8 +271,9 @@ internal partial class RuntimeNativePlayer
     private void ApplyProjectileFlightDetonation(FalloutWeaponShot shot, FalloutWeaponDamage blastDamage, Vector3 point)
     {
         if (shot.Projectile.ExplosionSource is not { } explosion) return;
+        Impact(shot, null, point);
         TryShotEffect("explosion", () => _shotEffects!.Explosion(explosion, point));
-        _lastExplosion = RuntimeNativeExplosionCombat.Detonate(this, this, _presentationRecords!, explosion,
+        _lastExplosion = RuntimeNativeExplosionCombat.Detonate(this, this, _presentationRecords!, Widened(explosion),
             blastDamage, point, CollisionMask | CollisionLayer, _configuration.World.GameUnitsToMeters,
             _presentationRecords!.RuntimeFormKey(0x14), _combatLevel!(), _combatGlobals!, this,
             _damageSelf ?? throw new InvalidOperationException("Player self-damage owner is absent."),
@@ -302,7 +325,11 @@ internal partial class RuntimeNativePlayer
 
             var applied = CompleteProjectileImpact(trace, actorDamage ? combat : null,
                 actorDamage || objectDamage ? resolvedDamage : (FalloutWeaponDamage?)null, explosionDamage, impactSet, records, shot, attacker, level, globals);
-            if (applied is { } hit) { lastDamage = hit; actorHitCount++; }
+            if (applied is { } hit)
+            {
+                lastDamage = hit;
+                actorHitCount++;
+            }
         }
         return new(hitCount, actorHitCount, pendingActorHits, pendingEvents, impactRequests, lastDamage);
     }
@@ -312,9 +339,14 @@ internal partial class RuntimeNativePlayer
         FalloutFormKey attacker, int? level, FalloutGlobalState? globals)
     {
         FalloutActorHit? actorHit = null;
+        if (shot.Projectile.ExplosionSource is null) Impact(shot, trace.HitReference, trace.Point);
         var destructible = trace.Collider is { } objectCollider ? RuntimeNativeDestructible.Find(objectCollider) : null;
         try { RuntimeNativeProjectileImpulse.Apply(records, shot.Projectile, trace.Collider, trace.Point, trace.Direction, UnitsToMeters); }
-        catch (Exception error) { _damageError = error.Message; GD.PushError("OPENNV_PROJECTILE_IMPULSE_UNBOUND " + error.Message); }
+        catch (Exception error)
+        {
+            _damageError = error.Message;
+            GD.PushError("OPENNV_PROJECTILE_IMPULSE_UNBOUND " + error.Message);
+        }
         if (trace.Collider is { } collider && combat is not null && damage is { } resolvedDamage)
         {
             try
@@ -324,6 +356,7 @@ internal partial class RuntimeNativePlayer
                     globals ?? throw new InvalidOperationException("Projectile impact has no global state."),
                     shot.OnHitBehavior, _weaponHandling!.NextShotRandomUnit,
                     hitWeapon: shot.Weapon, hitKind: FalloutReferenceHitKind.Projectile);
+                combat.NailLimbs(shot.Projectile, actorHit, trace.Direction);
                 trace.ActorHit = actorHit;
                 trace.HitEventMarked = true;
                 GD.Print($"OPENNV_WEAPON_PROJECTILE_ACTOR_HIT projectile={shot.Projectile.Form} reference={actorHit.Reference} part={actorHit.Part} damage={actorHit.HealthDamage:R} delayed={trace.DamageDelaySeconds:R}");
@@ -349,8 +382,16 @@ internal partial class RuntimeNativePlayer
         }
         if (destructible is not null && damage is { } objectDamage)
         {
-            try { destructible.Hit(objectDamage.Amount, attacker); trace.ObjectDamageApplied = true; }
-            catch (Exception error) { _damageError = error.Message; GD.PushError("OPENNV_OBJECT_DAMAGE_UNBOUND " + error.Message); }
+            try
+            {
+                destructible.Hit(objectDamage.Amount, attacker);
+                trace.ObjectDamageApplied = true;
+            }
+            catch (Exception error)
+            {
+                _damageError = error.Message;
+                GD.PushError("OPENNV_OBJECT_DAMAGE_UNBOUND " + error.Message);
+            }
         }
         if (actorHit is null && _damageError is null)
         {

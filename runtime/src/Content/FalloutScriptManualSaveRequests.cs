@@ -41,7 +41,10 @@ internal sealed class FalloutScriptManualSaveRequests(FalloutPluginStack records
         private bool _finished;
 
         internal Invocation(FalloutScriptManualSaveRequests owner, Entered entered)
-        { _owner = owner; _entered = entered; }
+        {
+            _owner = owner;
+            _entered = entered;
+        }
 
         internal void Complete() => Finish(null);
         internal void Stop(Exception failure) => Finish(failure.Message);
@@ -116,13 +119,13 @@ internal sealed class FalloutScriptManualSaveRequests(FalloutPluginStack records
             !(caller == program.FormKey && program.Signature == "SCPT"))
             throw new InvalidDataException("Script save invocation caller has no source instance.");
         var winning = records.GetEffective(program.FormKey);
-        if (!(winning.Signature is "SCPT" or "QUST" or "INFO" or "PACK" or "TERM" ||
+        if (!(winning.Signature is "SCPT" or "QUST" or "INFO" or "PACK" or "TERM" or "PERK" or "IDLE" ||
             winning.Signature == "REFR" && winning.ReadSubrecords().Count(field => field.Signature == "XPPA") == 1) ||
             winning.Plugin != program.Plugin || winning.HeaderOffset != program.HeaderOffset)
             throw new InvalidDataException("Script save invocation differs from its winning program owner.");
         if (!_recordHashes.TryGetValue(program.FormKey, out var recordHash))
             _recordHashes.Add(program.FormKey, recordHash =
-                Convert.ToHexString(SHA256.HashData(program.ReadData())).ToLowerInvariant());
+                program.ReadDataHash().ToLowerInvariant());
         var entered = new Entered(caller, program.FormKey, recordHash,
             programHash, checked(++_invocation), inventory);
         _entered.Add(entered.Invocation);
@@ -147,7 +150,11 @@ internal sealed class FalloutScriptManualSaveRequests(FalloutPluginStack records
                 invocation.Stop(error);
                 throw;
             }
-            if (!advanced) { invocation.Complete(); yield break; }
+            if (!advanced)
+            {
+                invocation.Complete();
+                yield break;
+            }
             yield return enumerator.Current;
         }
     }
@@ -210,13 +217,22 @@ internal sealed class FalloutScriptManualSaveRequests(FalloutPluginStack records
         ArgumentNullException.ThrowIfNull(normalSaveBlocker);
         if (!Pending) return false;
         if (CurrentPhase <= _receipt!.RequestedPhase || _entered.Count != 0 || _unclosedRequests.Count != 0)
-        { DeferredBy = "source-script-execution"; return false; }
+        {
+            DeferredBy = "source-script-execution";
+            return false;
+        }
         string? blocker;
         try { blocker = normalSaveBlocker(); }
         catch (Exception error) when (RetainableFailure(error))
-        { Fail(error.Message); return false; }
+        {
+            Fail(error.Message);
+            return false;
+        }
         if (blocker is not null)
-        { DeferredBy = blocker; return false; }
+        {
+            DeferredBy = blocker;
+            return false;
+        }
         _writing = true;
         try
         {

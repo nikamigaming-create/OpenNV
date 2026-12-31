@@ -65,7 +65,11 @@ internal sealed partial class RuntimeNativeShotEffects
                 unbound = "retail-fade-curve-and-pixel-parity"
             };
         }
-        catch { root.Free(); throw; }
+        catch
+        {
+            root.Free();
+            throw;
+        }
     }
 
     internal void PrepareBeam(FalloutProjectile source)
@@ -110,7 +114,11 @@ internal sealed partial class RuntimeNativeShotEffects
             _beamPath = path;
             return path;
         }
-        catch { root.Free(); throw; }
+        catch
+        {
+            root.Free();
+            throw;
+        }
     }
 
     private Effect BuildBeamEffect(FalloutProjectile source, EffectKey key)
@@ -124,7 +132,11 @@ internal sealed partial class RuntimeNativeShotEffects
             var recyclable = !root.FindChildren("*", "", true, false).Any(node => node is CollisionObject3D);
             return new(root, source.FadeSeconds, playback, recyclable ? key : null);
         }
-        catch { root.Free(); throw; }
+        catch
+        {
+            root.Free();
+            throw;
+        }
     }
 
     private static Transform3D BeamLocalTransform(Node3D node, Node3D root)

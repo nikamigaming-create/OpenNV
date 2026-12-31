@@ -20,12 +20,7 @@ for (ushort body = 1; body <= 14; body++)
     Require(!FalloutNifHardwareSkin.VisibleAfterSevering((ushort)(1000 * body), severed), "Severed connecting torso section remains.");
     Require(!FalloutNifHardwareSkin.VisibleAfterSevering((ushort)(100 + body), []), "An unrelated wound cap was exposed.");
 }
-try
-{
-    FalloutNifHardwareSkin.VisibleOnIntactBody(new(0, 99));
-    throw new InvalidOperationException("Unknown body-part layout was accepted.");
-}
-catch (NotSupportedException) { }
+Require(FalloutNifHardwareSkin.VisibleOnIntactBody(new(0, 99)), "A piece no limb owns was hidden on an intact actor.");
 var partition = decoded.Partitions.Single();
 Require(partition.Strips is { Length: 2 } && partition.Strips[0].SequenceEqual(new ushort[] { 0, 1, 2, 3 }), "Original strips lost.");
 Require(partition.Triangles.SequenceEqual(new FalloutNifTriangle[] { new(0, 1, 2), new(2, 1, 3), new(1, 3, 0) }),
@@ -165,7 +160,9 @@ static byte[] PartitionBytes()
     writer.Write(true);
     for (var row = 0; row < 4; row++)
         foreach (var value in new float[] { 0.75f, 0.25f, -0.0f, 0.0f }) writer.Write(value);
-    writer.Write((ushort)4); writer.Write((ushort)3); writer.Write(true);
+    writer.Write((ushort)4);
+    writer.Write((ushort)3);
+    writer.Write(true);
     foreach (var value in new ushort[] { 0, 1, 2, 3, 1, 3, 0 }) writer.Write(value);
     writer.Write(true);
     for (var row = 0; row < 4; row++) writer.Write(new byte[] { 0, 1, 0, 0 });
@@ -177,11 +174,23 @@ static byte[] Wrap(byte[] body, string type)
     using var stream = new MemoryStream();
     using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
     writer.Write(Encoding.ASCII.GetBytes("Gamebryo File Format, Version 20.2.0.7\n"));
-    writer.Write(FalloutNifFile.Version); writer.Write((byte)1); writer.Write(FalloutNifFile.UserVersion);
-    writer.Write(1U); writer.Write(34U); writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
-    writer.Write((ushort)1); writer.Write(type.Length); writer.Write(Encoding.ASCII.GetBytes(type));
-    writer.Write((ushort)0); writer.Write(body.Length); writer.Write(0U); writer.Write(0U); writer.Write(0U);
-    writer.Write(body); writer.Write(1U); writer.Write(0);
+    writer.Write(FalloutNifFile.Version);
+    writer.Write((byte)1);
+    writer.Write(FalloutNifFile.UserVersion);
+    writer.Write(1U);
+    writer.Write(34U);
+    writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+    writer.Write((ushort)1);
+    writer.Write(type.Length);
+    writer.Write(Encoding.ASCII.GetBytes(type));
+    writer.Write((ushort)0);
+    writer.Write(body.Length);
+    writer.Write(0U);
+    writer.Write(0U);
+    writer.Write(0U);
+    writer.Write(body);
+    writer.Write(1U);
+    writer.Write(0);
     return stream.ToArray();
 }
 

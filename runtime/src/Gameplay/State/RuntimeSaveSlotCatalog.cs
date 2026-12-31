@@ -14,6 +14,16 @@ internal sealed record RuntimeSaveSlotMetadata(
 
 internal sealed class RuntimeSaveSlotCatalog
 {
+    internal static (int Index, RuntimeSaveSlotMetadata[] Visible, string? Selected) Page(
+        IReadOnlyList<RuntimeSaveSlotMetadata> slots, int index, int pageSize, string? selected)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
+        index = Math.Clamp(index, 0, Math.Max(0, (slots.Count - 1) / pageSize));
+        var visible = slots.Skip(index * pageSize).Take(pageSize).ToArray();
+        if (!visible.Any(slot => slot.Id == selected)) selected = visible.FirstOrDefault()?.Id;
+        return (index, visible, selected);
+    }
+
     internal const string SlotDirectorySuffix = ".slots-v1";
     private readonly string _canonicalSavePath;
     private readonly string _slotDirectory;
@@ -95,7 +105,10 @@ internal sealed class RuntimeSaveSlotCatalog
                 }
             }
             catch (Exception rollback) { rollbackErrors.Add(rollback); }
-            try { if (committed) File.Delete(target); }
+            try
+            {
+                if (committed) File.Delete(target);
+            }
             catch (Exception rollback) { rollbackErrors.Add(rollback); }
             try
             {
@@ -163,7 +176,11 @@ internal sealed class RuntimeSaveSlotCatalog
             if (!File.Exists(_canonicalSavePath) || !File.ReadAllBytes(_canonicalSavePath).AsSpan().SequenceEqual(selected))
                 throw new IOException("Continue changed while a selected load was pending; the newer save was preserved.");
             if (previous is null) File.Delete(_canonicalSavePath);
-            else { AtomicWrite(_canonicalSavePath, previous); File.SetLastWriteTimeUtc(_canonicalSavePath, written!.Value); }
+            else
+            {
+                AtomicWrite(_canonicalSavePath, previous);
+                File.SetLastWriteTimeUtc(_canonicalSavePath, written!.Value);
+            }
         });
     }
 
@@ -248,5 +265,10 @@ internal sealed class RuntimeSaveSlotActivation(RuntimeSaveSlotMetadata slot, by
             throw new InvalidDataException("Selected save changed before its native world was restored.");
     }
     internal void Commit() => _settled = true;
-    public void Dispose() { if (_settled) return; rollback(); _settled = true; }
+    public void Dispose()
+    {
+        if (_settled) return;
+        rollback();
+        _settled = true;
+    }
 }

@@ -21,7 +21,8 @@ public partial class NativeNifInstanceAudit
         var instances = new List<Node3D>();
         try
         {
-            AddChild(exterior); AddChild(interior);
+            AddChild(exterior);
+            AddChild(interior);
             for (var index = 0; index < 4; index++)
             {
                 var instance = prototype.InstantiatePlaced(new(Basis.Identity, new(index * 5, 5, 0)));
@@ -29,7 +30,8 @@ public partial class NativeNifInstanceAudit
                 instances.Add(instance);
                 var body = instance.FindChildren("*", "", true, false).OfType<RuntimeNifRigidBody>().Single();
                 Require(body.RespondsToWind, "Owned body did not retain its wind flag after cloning.");
-                body.GravityScale = 0; body.Sleeping = true;
+                body.GravityScale = 0;
+                body.Sleeping = true;
                 bodies.Add(body);
             }
             bodies[2].Freeze = true;
@@ -55,18 +57,28 @@ public partial class NativeNifInstanceAudit
             await Frames(30);
             Require(bodies[0].GlobalPosition.DistanceTo(stopped) > .1f, "A reactivated reference failed to resume wind.");
             speed = 0;
-            bodies[0].LinearVelocity = Vector3.Zero; bodies[0].AngularVelocity = Vector3.Zero; bodies[0].Sleeping = true;
+            bodies[0].LinearVelocity = Vector3.Zero;
+            bodies[0].AngularVelocity = Vector3.Zero;
+            bodies[0].Sleeping = true;
             await Frames(10);
             Require(bodies[0].Sleeping, "Calm weather did not release the wake policy.");
             GD.Print($"OPENNV_OWNED_WIND_PASS model={model} clones=true wake=true independentGusts=true frozenExcluded=true interiorExcluded=true disabledStops=true warmResumes=true calmSleeps=true coldPhysicsPersistence=unverified");
         }
-        finally { exterior.Free(); interior.Free(); prototype.Scene.Root.Free(); }
+        finally
+        {
+            exterior.Free();
+            interior.Free();
+            prototype.Scene.Root.Free();
+        }
 
         async Task Frames(int count)
         {
             for (var frame = 0; frame < count; frame++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
-        static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+        static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidDataException(message);
+        }
     }
 }

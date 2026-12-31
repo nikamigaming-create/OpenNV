@@ -1,0 +1,23 @@
+; The inside of the cab with its wheel, the light of its lamps on the road and the glow of its dials: 1 shows them, 0 hides them.
+int iShow
+int iPart
+int iPkg
+ref rThing
+begin function {iShow}
+    let iPkg := GetModIndex "OpenNV.esp"
+    let iPart := 0
+    while iPart < 4
+        let rThing := BuildRef iPkg (2593 + iPart)
+        if iPart == 3
+            let rThing := BuildRef iPkg 2620
+        endif
+        if eval IsReference rThing
+            if iShow && rThing.GetDisabled
+                rThing.Enable 0
+            elseif iShow == 0 && rThing.GetDisabled == 0
+                rThing.Disable 0
+            endif
+        endif
+        let iPart += 1
+    loop
+end

@@ -34,7 +34,9 @@ internal sealed class FalloutDynamicMineReference : IFalloutMineReference
 
     internal FalloutDynamicMineReference(FalloutReferenceWorld world, FalloutPluginStack records, FalloutDynamicMineSnapshot saved)
     {
-        _world = world; _records = records; Saved = saved.Copy();
+        _world = world;
+        _records = records;
+        Saved = saved.Copy();
         SoundRandom = new(saved.SoundRandomState);
         AnimationSoundEvents = new(Identity, () => Live);
         AnimationSoundEvents.Restore(saved.Sounds, records);
@@ -47,7 +49,6 @@ internal sealed class FalloutDynamicMineReference : IFalloutMineReference
         if (!Live || !source.Projectile.CanBePickedUp || Mine.Phase == FalloutMinePhase.Detonated ||
             source.Projectile.CanBeDisabled && Mine.Phase != FalloutMinePhase.Disabled || Mine.Error is not null)
             throw new InvalidOperationException("Dynamic mine is not available for pickup.");
-        FalloutReferenceWorld.RequirePlayerItemAcquisition(_records, _records.GetEffective(Saved.Weapon), Saved.Creator);
         var before = Saved;
         using var lease = new FalloutInventoryChangeLease(() =>
         {
@@ -56,7 +57,7 @@ internal sealed class FalloutDynamicMineReference : IFalloutMineReference
             // the last fallible operation. No new inventory identity is minted.
             Saved = Saved with { Taken = true };
         }, () => Saved = before, () => _world.RuntimeReferences.Retire(Saved.RuntimeId));
-        inventory.AddWithPreparedOwner(_records, Saved.Weapon, 1, level, false, lease, globals, Saved.Item);
+        inventory.AddWithPreparedOwner(_records, Saved.Weapon, 1, level, false, lease, globals, Saved.Item, told: _records.RuntimeFormKey(0x14));
     }
 
     internal FalloutDynamicMineSnapshot Capture()

@@ -8,7 +8,7 @@ internal partial class RuntimeNativeExteriorEnvironment
     private FalloutFormKey? _grassWeather;
     private float _grassWind;
 
-    internal RuntimeNativeGrassFrame GrassFrame(Camera3D camera, FalloutInstallationSettings settings, float start, float fade)
+    internal RuntimeNativeGrassFrame GrassFrame(Camera3D camera, FalloutInstallationSettings settings)
     {
         var weather = _sky.ActiveWeather;
         if (_grassWeather != weather.Form)
@@ -27,7 +27,7 @@ internal partial class RuntimeNativeExteriorEnvironment
         // weather cross-fade support remains a shared sky capability gap.
         return new(hour, new(0, 1), minimum + (maximum - minimum) * _grassWind,
             _ambient, new(-ray.X, -ray.Y, -ray.Z), new(color[0], color[1], color[2]), ImageSpace?.GrassDimmer ?? 1,
-            _fog, new(_range.Y, _range.Y - _range.X, _range.Z), new(start, fade),
+            _fog, new(_range.Y, _range.Y - _range.X, _range.Z),
             new(camera.Near / _units, camera.Far / _units));
     }
 }

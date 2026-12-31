@@ -79,11 +79,11 @@ internal static class UnloadedActorPackageContracts
             PackageAssignment = snapshot.PackageAssignment is { } assignment ? assignment with { Sha256 = new string('0', 64) } : null
         }).ToArray()));
         world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x880)));
-        Reject(() => world.CurrentPackage(actor));
+        Check(world.CurrentPackage(actor) == (state.PackageAssignment is { Done: false } given ? given.Package : null), "Somebody without a live owner was not said to be in the routine last given.");
         state.QueryCurrentPackage = () => native.Active?.Form;
         Check(world.CurrentPackage(actor) == Key(0x8f6), "Resident package query did not use the actual native owner.");
         Reject(() => world.CurrentPackage(Key(0x903)));
-        Console.WriteLine("OPENNV_UNLOADED_PACKAGE_CONTRACT_PASS sourceSelection=true liveQuest=true sourceEvents=true noArrival=true deferredCold=true deferredHistory=true residentBoundary=true nativeHandoff=true earlyNativeCompleted=true coldAssignment=true sourceDriftRefused=true missingResidentOwnerRefused=true fixture=assignment-native-lifecycle-no-body");
+        Console.WriteLine("OPENNV_UNLOADED_PACKAGE_CONTRACT_PASS sourceSelection=true liveQuest=true sourceEvents=true noArrival=true deferredCold=true deferredHistory=true residentBoundary=true nativeHandoff=true earlyNativeCompleted=true coldAssignment=true sourceDriftRefused=true missingResidentOwnerGiven=true fixture=assignment-native-lifecycle-no-body");
     }
 
     private static void CheckDeferredCold(FalloutPluginStack records, FalloutQuestState quests, FalloutFormKey actor,
@@ -228,25 +228,34 @@ internal static class UnloadedActorPackageContracts
             byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
             byte[] Field(string name, byte[] data)
             {
-                var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+                var bytes = new byte[6 + data.Length];
+                Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
                 BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
-                data.CopyTo(bytes, 6); return bytes;
+                data.CopyTo(bytes, 6);
+                return bytes;
             }
             byte[] Record(string name, uint id, params byte[][] fields)
             {
-                var data = Join(fields); var bytes = new byte[24 + data.Length];
+                var data = Join(fields);
+                var bytes = new byte[24 + data.Length];
                 Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
                 BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-                BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+                BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+                data.CopyTo(bytes, 24);
+                return bytes;
             }
             var references = Join(Record("ACHR", 0x900, Field("NAME", BitConverter.GetBytes(0x700u)), Field("DATA", new byte[24])),
                 Record("REFR", 0x901, Field("NAME", BitConverter.GetBytes(0x710u)), Field("DATA", new byte[24])));
-            var group = new byte[24 + references.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+            var group = new byte[24 + references.Length];
+            Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800);
-            BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6); references.CopyTo(group, 24);
-            var packageData = new byte[12]; packageData[4] = 12;
-            var location = new byte[12]; location[0] = 3;
+            BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+            references.CopyTo(group, 24);
+            var packageData = new byte[12];
+            packageData[4] = 12;
+            var location = new byte[12];
+            location[0] = 3;
             File.WriteAllBytes(Path.Combine(directory, "MarkerHistory.esm"), Join(
                 Record("TES4", 0, Field("HEDR", new byte[12])), Record("NPC_", 0x700),
                 Record("PACK", 0x720, Field("EDID", Encoding.ASCII.GetBytes("MarkerHistorySandbox\0")),
@@ -257,7 +266,9 @@ internal static class UnloadedActorPackageContracts
             using var world = new FalloutReferenceWorld(records);
             FalloutFormKey Key(uint id) => new("MarkerHistory.esm", id);
             string Hash(uint id) => FalloutActorFurnitureContinuation.RecordHash(records.GetEffective(Key(id)));
-            var actor = Key(0x900); var marker = Key(0x901); var state = world.Get(actor);
+            var actor = Key(0x900);
+            var marker = Key(0x901);
+            var state = world.Get(actor);
             var packages = new FalloutUnloadedActorPackages(records, world, new(records), null, null,
                 (_, _) => throw new InvalidDataException("Marker handoff replayed source effects."), () => 1);
             world.UnloadedPackages = packages;
@@ -265,7 +276,8 @@ internal static class UnloadedActorPackageContracts
             events.Change(FalloutScriptPackage.Read(records.GetEffective(Key(0x720))));
             var assignment = FalloutActorPackageAssignment.Capture(records, events)!;
             state.PackageAssignment = assignment;
-            state.Animation.Change("meshes/fixture/idle.kf", new('a', 64)); state.Animation.Advance(.5);
+            state.Animation.Change("meshes/fixture/idle.kf", new('a', 64));
+            state.Animation.Advance(.5);
             state.PackageMotion = new(assignment.Package, assignment.Sha256, "meshes/fixture/idle.kf", new('a', 64),
                 .5, false, [0, 0, 0], [0, 0, 0, 1], Sandbox: new(FalloutSandboxActivity.IdleMarker, 9, 1,
                     new FalloutSandboxPreferences().Capture(), marker));
@@ -301,13 +313,17 @@ internal static class UnloadedActorPackageContracts
 
     internal static byte[] StageCondition(uint quest)
     {
-        var data = new byte[28]; data[0] = 128;
+        var data = new byte[28];
+        data[0] = 128;
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 1);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), 58);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), quest);
         return data;
     }
-    private static void Check(bool value, string error) { if (!value) throw new InvalidDataException(error); }
+    private static void Check(bool value, string error)
+    {
+        if (!value) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

@@ -19,7 +19,8 @@ internal static class UiAnimationProbe
                 "UI interpolation or dependent source traits read a stale value.");
         }
         store.SetFloatGradual(path, 0, 10, 2);
-        Advance(0.5, 2.5f); Advance(1.5, 10);
+        Advance(0.5, 2.5f);
+        Advance(1.5, 10);
         var projection = new XElement(document.Elements().Single());
         var tile = projection.Elements().Single();
         Require(NativeOwnedMenuTree.SourcePath(projection, tile) == "StartMenu/Animator" &&
@@ -27,18 +28,30 @@ internal static class UiAnimationProbe
             !store.TryFloatOverride("StartMenu/Animator/Missing/value", out _) &&
             NativeOwnedMenuTree.SourcePath(projection, new XElement("rect", new XAttribute("name", "Detached"))) is null,
             "Native tile projection lost canonical script values or invented a source path.");
-        var duplicate = new XElement(tile); projection.Add(duplicate);
+        var duplicate = new XElement(tile);
+        projection.Add(duplicate);
         Require(NativeOwnedMenuTree.SourcePath(projection, duplicate) == "StartMenu/Animator:1",
             "Native projection lost duplicate source component ordinals.");
         var revision = store.Revision;
         Advance(100, 10);
         Require(store.Revision == revision, "Finished animation kept advancing its menu state.");
         store.SetFloatGradual(path, 0, 6, 6, 1);
-        Advance(0.5, 3); Advance(0.5, 6); Advance(4, 6); Advance(0.5, 3); Advance(0.5, 0); Advance(1, 0);
+        Advance(0.5, 3);
+        Advance(0.5, 6);
+        Advance(4, 6);
+        Advance(0.5, 3);
+        Advance(0.5, 0);
+        Advance(1, 0);
         store.SetFloatGradual(path, -2, 2, 2, 2);
-        Advance(0.5, 0); Advance(0.5, 2); Advance(0.5, 0); Advance(0.5, -2); Advance(100.5, 0);
+        Advance(0.5, 0);
+        Advance(0.5, 2);
+        Advance(0.5, 0);
+        Advance(0.5, -2);
+        Advance(100.5, 0);
         store.SetFloatGradual(path, 0, 4, 2, 3);
-        Advance(1, 2); Advance(1, 0); Advance(0.5, 1);
+        Advance(1, 2);
+        Advance(1, 0);
+        Advance(0.5, 1);
         store.SetFloatGradual(path);
         Advance(10, 1);
         store.SetFloatGradual(path, 0, 10, 2);
@@ -52,7 +65,8 @@ internal static class UiAnimationProbe
         Advance(0, 9);
         Require(!store.SetFloatGradual("StartMenu/Missing/value", 0, 10, 1), "Missing source tile created an animation.");
         store.SetFloatGradual(path, -float.MaxValue, float.MaxValue, double.MaxValue, 2);
-        store.AdvanceAnimations(1.2e308); store.AdvanceAnimations(1.2e308);
+        store.AdvanceAnimations(1.2e308);
+        store.AdvanceAnimations(1.2e308);
         Require(float.IsFinite(store.GetFloat(path)), "Finite endpoints or repeated elapsed time overflowed interpolation.");
         store.Unload("StartMenu/Animator");
         Advance(100, 0);
@@ -85,7 +99,9 @@ internal static class UiAnimationProbe
         var outside = root.Elements().Single(tile => (string?)tile.Attribute("name") == "Outside");
         Reject(() => resolver.Resolve(outside, "chance_bracket"));
         Reject(() => resolver.Resolve(outside, "absent"));
-        var ambiguous = rows[0]; ambiguous.Row.Add(new XElement(ambiguous.Bracket)); resolver.Clear();
+        var ambiguous = rows[0];
+        ambiguous.Row.Add(new XElement(ambiguous.Bracket));
+        resolver.Clear();
         Reject(() => resolver.Resolve(ambiguous.Text, "chance_bracket"));
         foreach (var row in rows) row.Row.Remove();
         resolver.Clear();
@@ -101,7 +117,8 @@ internal static class UiAnimationProbe
     {
         var arrays = new FalloutScriptArrayStore();
         using var scope = arrays.BeginExecution();
-        var list = arrays.Construct("array"); arrays.Append(list, 4);
+        var list = arrays.Construct("array");
+        arrays.Append(list, 4);
         var values = new FalloutScriptValueContext(name => name == "items" ? list : name == "offset" ? 2 :
             throw new InvalidDataException("Unknown signed argument."), (_, _) => throw new InvalidOperationException(), Arrays: arrays);
         var args = FalloutGameModeProgram.ResolveCommandArguments(FalloutGameModeProgram.Tokens(
@@ -111,7 +128,10 @@ internal static class UiAnimationProbe
         Reject(() => FalloutGameModeProgram.ResolveCommandArguments(FalloutGameModeProgram.Tokens("-(items)"), values));
     }
 
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

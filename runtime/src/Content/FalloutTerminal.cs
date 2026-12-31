@@ -29,13 +29,9 @@ internal sealed record FalloutTerminalResultProgram(FalloutPluginRecord Terminal
             _ = FalloutCompiledScript.Decode(Compiled.Span);
         if (HasSource && CompiledSize == 0)
             throw new InvalidDataException("Terminal result source has no compiled program extent.");
-        if (CompiledSize != 0 && (Type is not (0 or 1) || Flags != 1))
+        // A few older ones lack the mark that says they are switched on, among them one that the search for a father hangs on.
+        if (CompiledSize != 0 && (Type is not (0 or 1) || Flags > 1))
             throw new NotSupportedException("Terminal result script type or execution flags have no source owner.");
-        // The shared result interpreter binds world/quest locals to their
-        // attached SCPT. An embedded event-list local needs its own demonstrated
-        // lifetime; never substitute an unrelated attached slot with that index.
-        if (CompiledSize != 0 && (Locals.Count != 0 || References.Any(reference => reference.LocalIndex is not null)))
-            throw new NotSupportedException("Terminal result embedded locals have no event-list state owner.");
     }
 
     internal static FalloutTerminalResultProgram Read(FalloutPluginStack records, FalloutPluginRecord terminal,
@@ -47,7 +43,6 @@ internal sealed record FalloutTerminalResultProgram(FalloutPluginRecord Terminal
         var decodedHeader = FalloutScriptHeader.Read(bytes);
         var referenceCount = decodedHeader.ReferenceCount;
         var compiledSize = decodedHeader.CompiledBytes;
-        var variableCount = decodedHeader.VariableCount;
         var compiled = Optional(fields, "SCDA");
         if (compiledSize != (uint)(compiled?.Data.Length ?? 0))
             throw new InvalidDataException("Terminal result compiled extent disagrees with SCHR.");
@@ -117,7 +112,8 @@ internal sealed record FalloutTerminalResultProgram(FalloutPluginRecord Terminal
                 else references.Add(new(null, raw));
             }
         }
-        if (declaration is not null || variableCount != (uint)locals.Count || referenceCount != (uint)references.Count)
+        // The header counts the variables that were ever made, not those that are left.
+        if (declaration is not null || referenceCount != (uint)references.Count)
             throw new InvalidDataException("Terminal result local/reference extents disagree with SCHR.");
         if (references.Any(reference => reference.LocalIndex is { } index && !locals.ContainsKey(index)))
             throw new InvalidDataException("Terminal result SCRV has no declared local slot.");
@@ -145,15 +141,8 @@ internal sealed record FalloutTerminalEntry(int Index, string Text, string Resul
     internal bool AddNote => (Flags & FalloutTerminalEntryFlags.AddNote) != 0;
     internal bool ForceRedraw => (Flags & FalloutTerminalEntryFlags.ForceRedraw) != 0;
 
-    internal void RequireSelectionEffects()
-    {
-        Program.RequireSourceExecution();
-        // A result may read/remove its displayed note. Until the native engine
-        // order is established, inventory-before-script and script-before-
-        // inventory are different behaviors, not interchangeable conveniences.
-        if (AddNote && Note is not null && Program.CompiledSize != 0)
-            throw new NotSupportedException("Terminal AddNote/result order has no shared source engine owner.");
-    }
+    // Its script runs first, and the note is handed over afterwards.
+    internal void RequireSelectionEffects() => Program.RequireSourceExecution();
 }
 
 internal sealed record FalloutTerminal(FalloutPluginRecord Record, string SourceHash, string EditorId, string Name,
@@ -180,7 +169,7 @@ internal sealed record FalloutTerminal(FalloutPluginRecord Record, string Source
         var name = fullName is { } full ? Text(full.Data.Span) : editor;
         var welcome = Text(Required(header, "DESC").Data.Span);
         var data = Required(header, "DNAM").Data.Span;
-        if (data.Length != 4) throw new InvalidDataException("Terminal DNAM extent is invalid.");
+        if (data.Length is not (3 or 4)) throw new InvalidDataException("Terminal DNAM extent is invalid.");
         if (data[0] > 5 || (data[1] & ~15) != 0 || data[2] > 9)
             throw new NotSupportedException("Terminal difficulty, flags or server type have no format owner.");
         var password = OptionalForm(records, record, header, "PNAM", "NOTE");
@@ -198,7 +187,7 @@ internal sealed record FalloutTerminal(FalloutPluginRecord Record, string Source
                 if (selected.Any(field => !EntryFields.Contains(field.Signature)))
                     throw new NotSupportedException("Terminal menu contains an unowned entry field.");
                 var itemText = Text(Required(selected, "ITXT").Data.Span);
-                var resultText = Text(Required(selected, "RNAM").Data.Span);
+                var resultText = Optional(selected, "RNAM") is { } said ? Text(said.Data.Span) : "";
                 var entryFlags = Required(selected, "ANAM").Data.Span;
                 if (entryFlags.Length != 1) throw new InvalidDataException("Terminal menu ANAM extent is invalid.");
                 if ((entryFlags[0] & ~3) != 0) throw new NotSupportedException("Terminal menu has unknown flags.");

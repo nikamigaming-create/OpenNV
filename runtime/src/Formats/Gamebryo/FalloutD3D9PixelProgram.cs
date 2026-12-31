@@ -29,16 +29,27 @@ internal sealed record FalloutD3D9PixelProgram(string GodotSource, IReadOnlyList
         var literalValues = new Dictionary<int, Vector4>();
         var operations = new List<Operation>();
         var initialized = new Dictionary<string, uint> { ["t0"] = 15 };
-        var referenced = new HashSet<int>(); var samplers = new HashSet<int>();
-        var body = new StringBuilder(); var partial = false; var ended = false;
+        var referenced = new HashSet<int>();
+        var samplers = new HashSet<int>();
+        var body = new StringBuilder();
+        var partial = false;
+        var ended = false;
         string Register(uint token)
         {
             if ((token & 0x80000000) == 0 || (token & 0x2000) != 0)
                 throw new NotSupportedException("Pixel register token or relative addressing is unbound.");
             var type = ((token >> 28) & 7) | ((token >> 8) & 0x18);
             var index = (int)(token & 0x7ff);
-            if (type == 2) { referenced.Add(index); return $"c{index}"; }
-            if (type == 10) { samplers.Add(index); return $"s{index}"; }
+            if (type == 2)
+            {
+                referenced.Add(index);
+                return $"c{index}";
+            }
+            if (type == 10)
+            {
+                samplers.Add(index);
+                return $"s{index}";
+            }
             var name = type switch
             {
                 0 => $"r{index}",
@@ -65,11 +76,17 @@ internal sealed record FalloutD3D9PixelProgram(string GodotSource, IReadOnlyList
         }
         for (var at = 1; at < words.Length;)
         {
-            var instruction = words[at++]; var opcode = instruction & 0xffff;
-            if (opcode == 0xffff) { ended = at == words.Length; break; }
+            var instruction = words[at++];
+            var opcode = instruction & 0xffff;
+            if (opcode == 0xffff)
+            {
+                ended = at == words.Length;
+                break;
+            }
             var count = opcode == 0xfffe ? (int)((instruction >> 16) & 0x7fff) : (int)((instruction >> 24) & 15);
             if (count > words.Length - at) throw new InvalidDataException("Pixel instruction is truncated.");
-            var arguments = words.AsSpan(at, count).ToArray(); at += count;
+            var arguments = words.AsSpan(at, count).ToArray();
+            at += count;
             if (opcode == 0xfffe) continue;
             if ((instruction & 0xf0ff0000) != 0) throw new NotSupportedException("Pixel instruction controls are unbound.");
             if (opcode == 31)
@@ -103,7 +120,8 @@ internal sealed record FalloutD3D9PixelProgram(string GodotSource, IReadOnlyList
             var destinationMask = (arguments[0] >> 16) & 15;
             for (var operand = 1; operand < arguments.Length; operand++)
             {
-                var token = arguments[operand]; var register = Register(token);
+                var token = arguments[operand];
+                var register = Register(token);
                 if (opcode == 66 && operand == 2)
                 {
                     if (!register.StartsWith('s')) throw new InvalidDataException("Texture instruction requires a sampler register.");
@@ -258,7 +276,8 @@ internal sealed record FalloutD3D9PixelProgram(string GodotSource, IReadOnlyList
         var baseline = Evaluate(coordinate, constants, (index, uv) =>
         {
             if (index != sampler) return otherSample(index, uv);
-            coordinates.Add(uv); return Vector4.Zero;
+            coordinates.Add(uv);
+            return Vector4.Zero;
         });
         Vector2? selected = null;
         for (var candidate = 0; candidate < coordinates.Count; candidate++)

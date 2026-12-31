@@ -35,6 +35,8 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
     internal long Revision { get; private set; }
     // Bot progress excludes recurring variable/timer writes and stage reentry.
     internal long ProgressRevision { get; private set; }
+    /// <summary>How many of the quests that the player is told about are done, and done well.</summary>
+    internal int CompletedCount => _states.Values.Count(state => state.Completed && !state.Failed && state.Objectives.Count != 0);
     internal event Action<FalloutQuestObjectiveChange>? ObjectiveChanged;
 
     internal object ProgressState => _states.Where(pair => pair.Value.Stages.Count != 0)
@@ -197,15 +199,19 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
         // Native failure does not turn a previously completed quest into failure.
         // Its running bit and source objectives have independent owners.
         if (state.Completed) return;
-        state.Failed = true; state.Completed = true;
-        ++Revision; ++ProgressRevision;
+        state.Failed = true;
+        state.Completed = true;
+        ++Revision;
+        ++ProgressRevision;
     }
 
     internal void ClearActive(FalloutFormKey quest)
     {
         var state = Require(quest);
         if (!state.Active) return;
-        state.Active = false; ++Revision; ++ProgressRevision;
+        state.Active = false;
+        ++Revision;
+        ++ProgressRevision;
     }
 
     internal static IReadOnlyList<FalloutQuestObjectiveCommand> ReadObjectiveCommands(string source)
@@ -239,19 +245,26 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
         // Source declaration order controls reminder order. Hidden objectives
         // also complete; completion does not change their displayed state.
         foreach (var index in Require(quest).Objectives.Keys.ToArray())
-            ApplyObjective(quest, index, display: false, value: true);
+            ApplyObjective(quest, index, display: false, value: true, all: true);
     }
 
     internal void KillQuestUpdates() => notifications?.RequestQuestUpdateCancellation();
 
-    internal void ApplyObjective(FalloutFormKey quest, uint index, bool display, bool value)
+    internal void ApplyObjective(FalloutFormKey quest, uint index, bool display, bool value, bool all = false)
     {
         var state = Require(quest);
+        // The goals of a quest that is over stay as they were, except that all of them can be ticked off together.
+        if (state.Completed && !all) return;
         // Owned commands may retain a removed objective index. The engine
         // completes that command without creating an objective or stopping
         // the result script; only declared objectives have mutable state.
         if (!state.Objectives.TryGetValue(index, out var before)) return;
-        var after = display ? before with { Displayed = value } : before with { Completed = value };
+        // Taking either mark away clears the goal altogether, and showing a goal
+        // that was not shown begins it anew, whatever it was before.
+        var after = !value ? before with { Displayed = false, Completed = false } :
+            !display ? before with { Completed = true } : before.Displayed ? before : before with { Displayed = true, Completed = false };
+        // A goal shown to the player starts the quest it belongs to.
+        if (display && value) SetRunning(quest, true);
         if (after == before) return;
         state.Objectives[index] = after;
         Revision++;
@@ -267,13 +280,35 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
     internal bool IsCompleted(FalloutFormKey quest) => Require(quest).Completed;
     internal bool IsFailed(FalloutFormKey quest) => Require(quest).Failed;
     internal FalloutFormKey? ActiveQuest => _states.Where(pair => pair.Value.Active).Select(pair => (FalloutFormKey?)pair.Key).SingleOrDefault();
+    internal string? ActiveObjectiveText()
+    {
+        // Before a map marker is selected, tutorials often have one visible
+        // objective. Never choose a quest on the player's behalf.
+        State? current = ActiveQuest is { } key ? Require(key) : null;
+        if (current is null)
+        {
+            foreach (var candidate in _states.Values)
+            {
+                if (!candidate.Running || candidate.Completed || candidate.Failed ||
+                    !candidate.Objectives.Values.Any(objective => objective.Displayed && !objective.Completed)) continue;
+                if (current is not null) return null;
+                current = candidate;
+            }
+            if (current is null) return null;
+        }
+        if (current.Completed || current.Failed) return null;
+        foreach (var objective in current.Objectives.Values)
+            if (objective.Displayed && !objective.Completed) return current.ObjectiveText[objective.Index];
+        return null;
+    }
     internal string ObjectiveText(FalloutFormKey quest, uint index) => Require(quest).ObjectiveText[index];
     internal void ForceActive(FalloutFormKey quest)
     {
         var selected = Require(quest);
         if (selected.Active) return;
         foreach (var state in _states.Values) state.Active = false;
-        selected.Active = true; ++Revision;
+        selected.Active = true;
+        ++Revision;
         ProgressRevision++;
     }
     internal void SetNextQuest(FalloutFormKey quest, FalloutFormKey next)
@@ -291,6 +326,16 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
         Revision++;
         ProgressRevision++;
     }
+    /// <summary>Puts a quest back to how the game's file begins it: its stages, objectives and variables, and whether it runs.</summary>
+    internal void Reset(FalloutFormKey quest)
+    {
+        _ = Require(quest);
+        _states.Remove(quest);
+        _ = Require(quest);
+        Revision++;
+        ProgressRevision++;
+    }
+
     internal bool StageDone(FalloutFormKey quest, short stage) => Require(quest).Stages.Contains(stage);
 
     internal object VariableState => _states.Where(pair => pair.Value.Variables.Count != 0).Select(pair => new
@@ -313,6 +358,8 @@ internal sealed partial class FalloutQuestState(FalloutPluginStack stack, Fallou
 
     internal bool ObjectiveCompleted(FalloutFormKey quest, uint index) =>
         Require(quest).Objectives.TryGetValue(index, out var objective) && objective.Completed;
+
+    internal bool Declares(FalloutFormKey quest, uint index) => Require(quest).Variables.ContainsKey(index);
 
     internal double Variable(FalloutFormKey quest, uint index) => Require(quest).Variables.TryGetValue(index, out var value)
         ? value : throw new NotSupportedException($"Quest {quest} has no declared variable {index}.");

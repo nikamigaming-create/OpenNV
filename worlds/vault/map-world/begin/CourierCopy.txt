@@ -1,0 +1,39 @@
+; The torn transfer is kept with the license. Reading it never writes
+; a stage in the local campaign. A cigarette or lighter alone is ambiguous.
+ref rTops
+ref rNote
+ref rCard
+ref rPick
+int iKnown
+string_var sDriver
+begin function {}
+    player.AuxVarErase "*FCCopyNext"
+    if player.AuxVarGetFlt "_FCTripOrigin" != 1 || player.AuxVarGetFlt "_FCClinicAsk" < 1 || player.AuxVarGetFlt "_FCClinicStep" != 9
+        return
+    endif
+    let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+    if player.GetItemCount rCard != 1 || player.AuxVarGetFlt "_FCLIssued" != 1
+        return
+    endif
+    let rTops := GetFormFromMod "FalloutNV.esm" "11345D"
+    let rNote := GetFormFromMod "FalloutNV.esm" "116FF9"
+    if IsFormValid rTops
+        if GetObjectiveDisplayed rTops 10 || GetObjectiveCompleted rTops 10
+            let iKnown := 1
+        endif
+    endif
+    if IsFormValid rNote && GetNoteRead rNote
+        let iKnown := 1
+    endif
+    let rPick := CompileScript "FCVault/ClinicPick.txt"
+    player.AuxVarSetFlt "*FCClinicPage" 3
+    player.AuxVarSetFlt "*FCClinicPaint" 1
+    player.AuxVarSetFlt "*FCCopyKnown" iKnown
+    let sDriver := player.AuxVarGetStr "_FCLName"
+    if iKnown
+        MessageBoxExAlt rPick "%z   /   COURIER SIX%rThe check in the clip. Benny at the Tops.|Fold it behind the license" sDriver
+    else
+        MessageBoxExAlt rPick "%z   /   COURIER SIX%rA black and white thread caught in the clip.|Fold it behind the license" sDriver
+    endif
+    sv_Destruct sDriver
+end

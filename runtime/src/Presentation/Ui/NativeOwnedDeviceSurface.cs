@@ -23,7 +23,9 @@ internal sealed class NativeOwnedDeviceSurface
     {
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned device content is absent.");
         if (!content.TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException(path);
-        _source = FalloutNifFile.Read(bytes); _pickModel = model; ScreenName = screenName;
+        _source = FalloutNifFile.Read(bytes);
+        _pickModel = model;
+        ScreenName = screenName;
         _geometry = model.FindChildren("*", "", true, false).OfType<MeshInstance3D>()
             .Where(mesh => mesh.HasMeta("opennv_nif_source_name"))
             .ToLookup(mesh => mesh.GetMeta("opennv_nif_source_name").AsString(), StringComparer.Ordinal);
@@ -68,30 +70,42 @@ internal sealed class NativeOwnedDeviceSurface
             })).ToArray();
     internal Vector2? PickScreen(Vector3 origin, Vector3 direction, IReadOnlySet<MeshInstance3D>? interactive = null)
     {
-        PickedGeometry = null; PickedWorldPosition = null; PickedDistance = 0;
+        PickedGeometry = null;
+        PickedWorldPosition = null;
+        PickedDistance = 0;
         direction = direction.Normalized();
         if (direction.LengthSquared() < .99f) return null;
-        var distance = float.PositiveInfinity; Vector2? result = null;
+        var distance = float.PositiveInfinity;
+        Vector2? result = null;
         var screen = _screen;
         foreach (var surface in PickSurfaces.Where(surface => surface.Mesh.IsVisibleInTree() &&
                      (surface.Mesh == screen || surface.Occludes || interactive?.Contains(surface.Mesh) == true)))
         {
             var mesh = surface.Mesh;
             var inverse = mesh.GlobalTransform.AffineInverse();
-            var localOrigin = inverse * origin; var localDirection = inverse.Basis * direction;
-            var vertices = surface.Vertices; var indices = surface.Indices; var uvs = surface.Uvs;
+            var localOrigin = inverse * origin;
+            var localDirection = inverse.Basis * direction;
+            var vertices = surface.Vertices;
+            var indices = surface.Indices;
+            var uvs = surface.Uvs;
             for (var triangle = 0; triangle < indices.Length; triangle += 3)
             {
-                var a = indices[triangle]; var b = indices[triangle + 1]; var c = indices[triangle + 2];
-                var first = vertices[b] - vertices[a]; var second = vertices[c] - vertices[a];
-                var cross = localDirection.Cross(second); var determinant = first.Dot(cross);
+                var a = indices[triangle];
+                var b = indices[triangle + 1];
+                var c = indices[triangle + 2];
+                var first = vertices[b] - vertices[a];
+                var second = vertices[c] - vertices[a];
+                var cross = localDirection.Cross(second);
+                var determinant = first.Dot(cross);
                 if (MathF.Abs(determinant) < 1e-8f) continue;
                 // Godot's front-face triangle winding is clockwise.
                 if (surface.Cull == BaseMaterial3D.CullModeEnum.Back && determinant > 0 ||
                     surface.Cull == BaseMaterial3D.CullModeEnum.Front && determinant < 0) continue;
-                var offset = localOrigin - vertices[a]; var u = offset.Dot(cross) / determinant;
+                var offset = localOrigin - vertices[a];
+                var u = offset.Dot(cross) / determinant;
                 if (u is < 0 or > 1) continue;
-                var q = offset.Cross(first); var v = localDirection.Dot(q) / determinant;
+                var q = offset.Cross(first);
+                var v = localDirection.Dot(q) / determinant;
                 if (v < 0 || u + v > 1) continue;
                 var hit = second.Dot(q) / determinant;
                 if (hit < 0 || hit >= distance) continue;

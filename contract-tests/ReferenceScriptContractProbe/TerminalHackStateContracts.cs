@@ -22,7 +22,11 @@ internal static class TerminalHackStateContracts
             using var flags = new FalloutReferenceWorld(records);
             flags.Restore([snapshot]);
             var calls = 0;
-            var locked = flags.TerminalHackLockedOut(target, () => { ++calls; return 0; });
+            var locked = flags.TerminalHackLockedOut(target, () =>
+            {
+                ++calls;
+                return 0;
+            });
             Require(locked == ((raw & 0x7f) != 0) && calls == ((raw & 0x7f) == 1 ? 1 : 0) &&
                 flags.TerminalHackResult(target).Hacked == ((raw & 0x80) != 0),
                 "Result flag, masked lockout or perk-call cardinality changed.");
@@ -108,7 +112,10 @@ internal static class TerminalHackStateContracts
     private static void Reject(Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is ArgumentException or InvalidDataException or InvalidOperationException or NotSupportedException) { return; }
+        catch (Exception error) when (error is ArgumentException or InvalidDataException or InvalidOperationException or NotSupportedException)
+        {
+            return;
+        }
         throw new InvalidOperationException("Unqualified terminal result state was admitted.");
     }
 }

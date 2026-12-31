@@ -40,15 +40,24 @@ internal sealed record ClassicCharacterDraft(string Schema, string Campaign, str
     {
         if (!File.Exists(path)) return null;
         var result = JsonSerializer.Deserialize<ClassicCharacterDraft>(File.ReadAllBytes(path)) ?? throw new InvalidDataException("Character choice is empty.");
-        result.Validate(campaign, profile, premades); return result;
+        result.Validate(campaign, profile, premades);
+        return result;
     }
 
     internal void Save(string path, IReadOnlyList<ClassicPremade> premades)
     {
         Validate(Campaign, ClassicProfileId, premades);
-        var target = Path.GetFullPath(path); Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        var target = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var temporary = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try { File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(this)); File.Move(temporary, target, overwrite: true); }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        try
+        {
+            File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(this));
+            File.Move(temporary, target, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
     }
 }

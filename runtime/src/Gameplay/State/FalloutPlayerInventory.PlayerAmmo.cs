@@ -8,7 +8,8 @@ internal sealed partial class FalloutPlayerInventory
     private IFalloutFormLists? _playerAmmoLists;
     internal void BindPlayerEquipmentProcess(IFalloutFormLists formLists)
     {
-        _playerProcessEquipment = true; _playerAmmoLists = formLists;
+        _playerProcessEquipment = true;
+        _playerAmmoLists = formLists;
     }
 
     // Actual WEAP selection invokes the source's unanimated process-ammo

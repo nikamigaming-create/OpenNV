@@ -79,60 +79,153 @@ public partial class NativeNifInstanceAudit
     private static byte[] ActorSkinFixture(string rootName, bool mesh, string jointName = "Joint", bool nestedRoot = false)
     {
         static void Transform(BinaryWriter writer)
-        { foreach (var value in new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1 }) writer.Write(value); }
+        {
+            foreach (var value in new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1 }) writer.Write(value);
+        }
         static void SkinTransform(BinaryWriter writer)
-        { foreach (var value in new float[] { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }) writer.Write(value); }
+        {
+            foreach (var value in new float[] { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }) writer.Write(value);
+        }
         static void Object(BinaryWriter writer, int name)
-        { writer.Write(name); writer.Write(0); writer.Write(-1); writer.Write(14U); Transform(writer); writer.Write(0); writer.Write(-1); }
+        {
+            writer.Write(name);
+            writer.Write(0);
+            writer.Write(-1);
+            writer.Write(14U);
+            Transform(writer);
+            writer.Write(0);
+            writer.Write(-1);
+        }
         var blocks = new List<(string Type, byte[] Bytes)>
         {
-            ("NiNode", Bytes(writer => { Object(writer, 0); writer.Write(mesh ? 2 : 1); writer.Write(1); if (mesh) writer.Write(2); writer.Write(0); })),
-            ("NiNode", Bytes(writer => { Object(writer, 1); writer.Write(0); writer.Write(0); })),
+            ("NiNode", Bytes(writer =>
+            {
+                Object(writer, 0);
+                writer.Write(mesh ? 2 : 1);
+                writer.Write(1);
+                if (mesh) writer.Write(2);
+                writer.Write(0);
+            })),
+            ("NiNode", Bytes(writer =>
+            {
+                Object(writer, 1);
+                writer.Write(0);
+                writer.Write(0);
+            })),
         };
         if (mesh) blocks.AddRange([
-            ("NiTriShape", Bytes(writer => { Object(writer, 2); writer.Write(3); writer.Write(4); writer.Write(0); writer.Write(-1); writer.Write((byte)0); })),
+            ("NiTriShape", Bytes(writer =>
+            {
+                Object(writer, 2);
+                writer.Write(3);
+                writer.Write(4);
+                writer.Write(0);
+                writer.Write(-1);
+                writer.Write((byte)0);
+            })),
             ("NiTriShapeData", Bytes(writer =>
             {
-                writer.Write(0); writer.Write((ushort)3); writer.Write((ushort)0); writer.Write((byte)1);
+                writer.Write(0);
+                writer.Write((ushort)3);
+                writer.Write((ushort)0);
+                writer.Write((byte)1);
                 foreach (var value in new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }) writer.Write(value);
-                writer.Write((ushort)0); writer.Write((byte)0);
-                writer.Write(0f); writer.Write(0f); writer.Write(0f); writer.Write(2f); writer.Write((byte)0);
-                writer.Write((ushort)0); writer.Write(-1); writer.Write((ushort)1); writer.Write(3U); writer.Write((byte)1);
-                writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)2); writer.Write((ushort)0);
+                writer.Write((ushort)0);
+                writer.Write((byte)0);
+                writer.Write(0f);
+                writer.Write(0f);
+                writer.Write(0f);
+                writer.Write(2f);
+                writer.Write((byte)0);
+                writer.Write((ushort)0);
+                writer.Write(-1);
+                writer.Write((ushort)1);
+                writer.Write(3U);
+                writer.Write((byte)1);
+                writer.Write((ushort)0);
+                writer.Write((ushort)1);
+                writer.Write((ushort)2);
+                writer.Write((ushort)0);
             })),
-            ("NiSkinInstance", Bytes(writer => { writer.Write(5); writer.Write(6); writer.Write(0); writer.Write(1); writer.Write(1); })),
+            ("NiSkinInstance", Bytes(writer =>
+            {
+                writer.Write(5);
+                writer.Write(6);
+                writer.Write(0);
+                writer.Write(1);
+                writer.Write(1);
+            })),
             ("NiSkinData", Bytes(writer =>
             {
-                SkinTransform(writer); writer.Write(1); writer.Write((byte)0); SkinTransform(writer);
-                writer.Write(0f); writer.Write(0f); writer.Write(0f); writer.Write(2f); writer.Write((ushort)0);
+                SkinTransform(writer);
+                writer.Write(1);
+                writer.Write((byte)0);
+                SkinTransform(writer);
+                writer.Write(0f);
+                writer.Write(0f);
+                writer.Write(0f);
+                writer.Write(2f);
+                writer.Write((ushort)0);
             })),
             ("NiSkinPartition", Bytes(writer =>
             {
-                writer.Write(1); foreach (var value in new ushort[] { 3, 1, 1, 0, 4, 0 }) writer.Write(value);
-                writer.Write((byte)1); writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)2);
-                writer.Write((byte)1); for (var row = 0; row < 3; row++) foreach (var value in new float[] { 1, 0, 0, 0 }) writer.Write(value);
-                writer.Write((byte)1); writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)2);
-                writer.Write((byte)1); writer.Write(new byte[12]);
+                writer.Write(1);
+                foreach (var value in new ushort[] { 3, 1, 1, 0, 4, 0 }) writer.Write(value);
+                writer.Write((byte)1);
+                writer.Write((ushort)0);
+                writer.Write((ushort)1);
+                writer.Write((ushort)2);
+                writer.Write((byte)1);
+                for (var row = 0; row < 3; row++) foreach (var value in new float[] { 1, 0, 0, 0 }) writer.Write(value);
+                writer.Write((byte)1);
+                writer.Write((ushort)0);
+                writer.Write((ushort)1);
+                writer.Write((ushort)2);
+                writer.Write((byte)1);
+                writer.Write(new byte[12]);
             })),
         ]);
         var root = 0;
         if (nestedRoot)
         {
             root = blocks.Count;
-            blocks.Add(("NiNode", Bytes(writer => { Object(writer, 3); writer.Write(1); writer.Write(0); writer.Write(0); })));
+            blocks.Add(("NiNode", Bytes(writer =>
+            {
+                Object(writer, 3);
+                writer.Write(1);
+                writer.Write(0);
+                writer.Write(0);
+            })));
         }
         string[] names = [rootName, jointName, "Surface", "ModelWrapper"];
         return Bytes(writer =>
         {
-            writer.Write("Gamebryo File Format, Version 20.2.0.7\n"u8); writer.Write(FalloutNifFile.Version); writer.Write((byte)1); writer.Write(FalloutNifFile.UserVersion);
-            writer.Write(blocks.Count); writer.Write(34U); writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 }); writer.Write((ushort)blocks.Count);
-            foreach (var block in blocks) { writer.Write(block.Type.Length); writer.Write(Encoding.ASCII.GetBytes(block.Type)); }
+            writer.Write("Gamebryo File Format, Version 20.2.0.7\n"u8);
+            writer.Write(FalloutNifFile.Version);
+            writer.Write((byte)1);
+            writer.Write(FalloutNifFile.UserVersion);
+            writer.Write(blocks.Count);
+            writer.Write(34U);
+            writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+            writer.Write((ushort)blocks.Count);
+            foreach (var block in blocks)
+            {
+                writer.Write(block.Type.Length);
+                writer.Write(Encoding.ASCII.GetBytes(block.Type));
+            }
             for (var index = 0; index < blocks.Count; index++) writer.Write((ushort)index);
             foreach (var block in blocks) writer.Write(block.Bytes.Length);
-            writer.Write(names.Length); writer.Write(names.Max(name => name.Length));
-            foreach (var name in names) { writer.Write(name.Length); writer.Write(Encoding.ASCII.GetBytes(name)); }
-            writer.Write(0U); foreach (var block in blocks) writer.Write(block.Bytes);
-            writer.Write(1U); writer.Write(root);
+            writer.Write(names.Length);
+            writer.Write(names.Max(name => name.Length));
+            foreach (var name in names)
+            {
+                writer.Write(name.Length);
+                writer.Write(Encoding.ASCII.GetBytes(name));
+            }
+            writer.Write(0U);
+            foreach (var block in blocks) writer.Write(block.Bytes);
+            writer.Write(1U);
+            writer.Write(root);
         });
     }
 }

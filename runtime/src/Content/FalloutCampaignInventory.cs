@@ -40,7 +40,11 @@ internal sealed record FalloutCampaignInventory(
     IReadOnlyList<FalloutCampaignItem> Items,
     FalloutCampaignWeapon? EquippedWeapon,
     IReadOnlyList<FalloutInventoryScriptOrderEntry>? ScriptOrder = null,
-    IReadOnlyList<FalloutInventoryScriptInitialization>? ScriptInitializations = null);
+    IReadOnlyList<FalloutInventoryScriptInitialization>? ScriptInitializations = null,
+    IReadOnlyList<FalloutPartedScript>? PartedScripts = null);
+
+/// <summary>The script of something that was taken away while it was worn, and that has yet to hear that it came off.</summary>
+internal sealed record FalloutPartedScript(FalloutFormKey Item, FalloutInventoryScriptState State);
 
 internal sealed record FalloutOpeningInventoryGrant(
     FalloutCampaignInventory Inventory,

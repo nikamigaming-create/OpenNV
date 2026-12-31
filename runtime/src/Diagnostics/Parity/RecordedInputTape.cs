@@ -35,7 +35,8 @@ internal sealed record RecordedInputTape(RecordedInputHeader Header, IReadOnlyLi
 
     internal static void RequireBinding(RecordedInputBinding expected, RecordedInputBinding actual)
     {
-        ValidateBinding(expected); ValidateBinding(actual);
+        ValidateBinding(expected);
+        ValidateBinding(actual);
         if (!expected.CheckpointSha256.Equals(actual.CheckpointSha256, StringComparison.OrdinalIgnoreCase) ||
             expected.StateKey != actual.StateKey || expected.Plugins.Count != actual.Plugins.Count ||
             expected.Plugins.Where((plugin, index) =>
@@ -138,7 +139,8 @@ internal sealed record RecordedInputTape(RecordedInputHeader Header, IReadOnlyLi
         var first = reader.ReadLine() ?? throw new InvalidDataException("Recorded input is empty.");
         using (var value = JsonDocument.Parse(first)) RequireUniqueFields(value.RootElement);
         var header = JsonSerializer.Deserialize<RecordedInputHeader>(first, Json) ?? throw new InvalidDataException("Recorded header is absent.");
-        ValidateHeader(header); AppendHash(digest, first);
+        ValidateHeader(header);
+        AppendHash(digest, first);
         var inputs = new List<RecordedInputStep>();
         RecordedInputFooter? footer = null;
         while (reader.ReadLine() is { } line)
@@ -153,7 +155,9 @@ internal sealed record RecordedInputTape(RecordedInputHeader Header, IReadOnlyLi
                 var step = JsonSerializer.Deserialize<RecordedInputStep>(line, Json) ?? throw new InvalidDataException("Recorded step is absent.");
                 if (step.Ordinal != inputs.Count + 1 || step.Microseconds < (inputs.LastOrDefault()?.Microseconds ?? 0) ||
                     string.IsNullOrWhiteSpace(step.StateKey)) throw new InvalidDataException("Recorded input lost its ordinal, clock or scene.");
-                ValidateInput(step.Input); inputs.Add(step); AppendHash(digest, line);
+                ValidateInput(step.Input);
+                inputs.Add(step);
+                AppendHash(digest, line);
             }
         }
         if (footer is null || !footer.Complete || footer.Error is not null || footer.Inputs != inputs.Count ||
@@ -196,14 +200,23 @@ internal sealed class RecordedInputWriter : IDisposable
             _writer = new(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read), new UTF8Encoding(false))
             { AutoFlush = true };
             try { WriteHashed(header); }
-            catch { _writer.Dispose(); throw; }
+            catch
+            {
+                _writer.Dispose();
+                throw;
+            }
         }
-        catch { _digest.Dispose(); throw; }
+        catch
+        {
+            _digest.Dispose();
+            throw;
+        }
     }
     private void WriteHashed<T>(T value)
     {
         var line = JsonSerializer.Serialize(value, RecordedInputTape.Json);
-        _writer.WriteLine(line); RecordedInputTape.AppendHash(_digest, line);
+        _writer.WriteLine(line);
+        RecordedInputTape.AppendHash(_digest, line);
     }
     internal void Append(long microseconds, string stateKey, JsonElement input)
     {
@@ -219,7 +232,9 @@ internal sealed class RecordedInputWriter : IDisposable
         if (microseconds < _lastMicroseconds) throw new InvalidDataException("Input recording footer precedes delivered input.");
         _writer.WriteLine(JsonSerializer.Serialize(new RecordedInputFooter(_inputs, microseconds,
             Convert.ToHexString(_digest.GetHashAndReset()), error is null, error), RecordedInputTape.Json));
-        _finished = true; _writer.Dispose(); _digest.Dispose();
+        _finished = true;
+        _writer.Dispose();
+        _digest.Dispose();
     }
     public void Dispose()
     {

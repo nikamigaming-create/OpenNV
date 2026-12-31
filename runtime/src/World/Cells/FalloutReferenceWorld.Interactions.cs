@@ -17,14 +17,27 @@ internal sealed partial class FalloutReferenceWorld
             ((declaration?.Flags ?? 0) & 4) != 0) : null;
     }
 
+    // A TERM can name a NOTE in PNAM. Once collected the password
+    // lives on the Notes page, independent of the physical key ring.
+    internal bool PlayerHasKey(FalloutFormKey key, FalloutPlayerInventory player) =>
+        player.Item(key) is not null || records.GetEffective(key).Signature == "NOTE" && PlayerNotes.Contains(key);
+
     internal bool UnlockWithKey(FalloutFormKey reference, FalloutPlayerInventory player)
     {
         var (state, declaration) = EffectiveLock(reference);
         if (state?.Locked != true) return true;
-        if (declaration?.Key is not { } key || player.Item(key) is null) return false;
+        if (declaration?.Key is not { } key || !PlayerHasKey(key, player)) return false;
         UnlockReference(reference);
         return true;
     }
+
+    // An OnActivate result can pass through the originating switch. It
+    // operates the leaf, and cannot use keys, pick locks or transfer cells.
+    internal bool CanSwitchOpenDoor(FalloutFormKey reference, FalloutFormKey activator) =>
+        records.GetEffective(Get(activator).Base).Signature == "ACTI" && CanActivate(activator) &&
+        records.GetEffective(Get(reference).Base).Signature == "DOOR" && CanActivate(reference) &&
+        !records.GetEffective(reference).ReadSubrecords().Any(field => field.Signature == "XTEL") &&
+        GetLocked(reference) == 0;
 
     internal bool CanNpcOpenDoor(FalloutFormKey reference, FalloutFormKey actor)
     {
@@ -42,13 +55,7 @@ internal sealed partial class FalloutReferenceWorld
             if (flags.Length != 24) throw new InvalidDataException("Creature door flags have an invalid extent.");
             if ((BinaryPrimitives.ReadUInt32LittleEndian(flags.Span) & 0x00400000) != 0) return false;
         }
-        if (GetLocked(reference) == 0) return true;
-        var owner = Ownership(reference);
-        // A declared NPC/base or exact actor owner can use its own door.
-        // This permission does not unlock it for another caller. Conditional
-        // faction/global ownership and NPC key use need their separate owners.
-        return owner.Global is null && owner.FactionRank is null &&
-            (owner.Owner == activator.Base || owner.Owner == actor);
+        return GetLocked(reference) == 0 || AdmitsThroughLock(reference, actor);
     }
 
     internal void Take(FalloutFormKey reference, FalloutPlayerInventory player, int level, FalloutGlobalState? globals)
@@ -56,18 +63,17 @@ internal sealed partial class FalloutReferenceWorld
         var instance = Get(reference);
         if (!CanActivate(reference)) throw new InvalidOperationException("Item is no longer available.");
         if (!IsInventoryItem(records.GetEffective(instance.Base).Signature)) throw new InvalidDataException("Reference is not an inventory item.");
-        var source = records.GetEffective(reference);
-        var fields = source.ReadSubrecords().ToArray();
-        var countField = fields.SingleOrDefault(field => field.Signature == "XCNT").Data;
-        if (!countField.IsEmpty && countField.Length != 4) throw new InvalidDataException("Item count has an invalid extent.");
-        var count = countField.IsEmpty ? 1 : BinaryPrimitives.ReadInt32LittleEndian(countField.Span);
-        var conditionField = fields.SingleOrDefault(field => field.Signature == "XHLP").Data;
-        if (!conditionField.IsEmpty && conditionField.Length != 4) throw new InvalidDataException("Item health has an invalid extent.");
-        float? condition = conditionField.IsEmpty ? null : BinaryPrimitives.ReadSingleLittleEndian(conditionField.Span) / 100;
+        var variant = PlacedStack(reference);
+        var count = variant.Count;
         var ownership = Ownership(reference);
-        var variant = new FalloutItemVariant(count, condition, ownership.Owner, ownership.Global, ownership.FactionRank);
         if (TakeWithInventoryEvent(reference, instance, player, level, globals, variant)) return;
-        RequirePlayerItemAcquisition(records, records.GetEffective(instance.Base), records.RuntimeFormKey(0x14));
+        // A note is known from then on and is no thing in the bag; one that is known already is picked up all the same.
+        if (records.GetEffective(instance.Base).Signature == "NOTE")
+        {
+            AcquirePlayerNote(instance.Base, player.Notifications);
+            instance.Taken = true;
+            return;
+        }
         var changed = false;
         using var lease = new FalloutInventoryChangeLease(() =>
         {
@@ -75,7 +81,24 @@ internal sealed partial class FalloutReferenceWorld
                 throw new InvalidOperationException("Item or ownership changed during pickup.");
             instance.Taken = true;
             changed = true;
-        }, () => { if (changed) instance.Taken = false; });
-        player.AddWithPreparedOwner(records, instance.Base, count, level, false, lease, globals, variant);
+        }, () =>
+        {
+            if (changed) instance.Taken = false;
+        });
+        player.AddWithPreparedOwner(records, instance.Base, count, level, false, lease, globals, variant, told: records.RuntimeFormKey(0x14));
+    }
+
+    // What its script had worked out while it stood in the world goes into the bag with it.
+    private FalloutInventoryScriptState? Remembered(FalloutReferenceInstance instance)
+    {
+        if (instance.Script is not { } own || FalloutScriptLocals.AttachedScript(records, records.GetEffective(instance.Base))?.FormKey != own.Record.FormKey) return null;
+        var state = FalloutInventoryScriptState.Prepare(records, records.GetEffective(instance.Base), new(1))!;
+        var locals = state.Resolve(own.Record);
+        foreach (var (name, declaration) in own.Declarations)
+        {
+            var value = instance.Read(declaration.Index);
+            locals.Write(name, declaration.Kind == FalloutScriptLocalKind.Form ? FalloutScriptValue.Form(value) : value);
+        }
+        return state with { Locals = locals.Capture() };
     }
 }

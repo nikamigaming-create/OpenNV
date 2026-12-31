@@ -1,0 +1,81 @@
+; 1 loads the medicine, 2 hands it over, 0 abandons a delivery.
+; Issue supplies only once. A failed run can never take doses the driver
+; had before departure. A successful handover needs three actual doses.
+int iAction
+int iJob
+int iCount
+int iCaps
+int iTake
+ref rDose
+ref rMoney
+ref rCall
+begin function {iAction}
+    SetFunctionValue 0
+    let iJob := player.AuxVarGetFlt "_FCRoadJob"
+    if iJob < 1 || iJob > 5
+        return
+    endif
+    let rDose := GetFormFromMod "FalloutNV.esm" "0E2C6F"
+    let rMoney := GetFormFromMod "FalloutNV.esm" "00000F"
+    let iCount := player.GetItemCount rDose
+    if iAction == 1
+        if iJob > 2 || player.AuxVarGetFlt "_FCRoadLoaded"
+            return
+        endif
+        player.AddItem rDose 3 1
+        if player.GetItemCount rDose != (iCount + 3)
+            player.AuxVarSetFlt "_FCRoadJob" 7
+            MessageEx "The clinic could not load its shipment."
+            return
+        endif
+        player.AuxVarSetFlt "_FCRoadStock" iCount
+        player.AuxVarSetFlt "_FCRoadLoaded" 1
+        MessageEx "Three doses aboard. Take them to the tire stop."
+    elseif iAction == 2
+        if iJob != 5 || player.AuxVarGetFlt "_FCRoadLoaded" != 1
+            return
+        endif
+        if iCount < 3
+            MessageEx "The clinic needs three doses. Bring replacements."
+            return
+        endif
+        let iCaps := player.GetItemCount rMoney
+        player.RemoveItem rDose 3 1
+        if player.GetItemCount rDose != (iCount - 3)
+            return
+        endif
+        player.AddItem rMoney 80 1
+        if player.GetItemCount rMoney != (iCaps + 80)
+            player.AddItem rDose 3 1
+            MessageEx "No payment. You keep the antivenom."
+            return
+        endif
+        player.AuxVarSetFlt "_FCRoadJob" 6
+        player.AuxVarErase "_FCRoadLoaded"
+        MessageEx "Medicine delivered. 80 caps paid. The tires are yours to salvage."
+    elseif iAction == 0
+        if IsModLoaded "FCRoadCars.esp"
+            let rCall := CompileScript "FCRoadCars/StandDown.txt"
+            if eval IsFormValid rCall
+                Call rCall
+            endif
+        endif
+        if player.AuxVarGetFlt "_FCRoadLoaded" == 0
+            player.AuxVarErase "_FCRoadJob"
+            return
+        endif
+        let iTake := iCount - (player.AuxVarGetFlt "_FCRoadStock")
+        if iTake > 3
+            let iTake := 3
+        endif
+        if iTake > 0
+            player.RemoveItem rDose iTake 1
+        endif
+        player.AuxVarErase "_FCRoadLoaded"
+        player.AuxVarSetFlt "_FCRoadJob" 7
+        MessageEx "The shipment is lost. No delivery fee."
+    else
+        return
+    endif
+    SetFunctionValue 1
+end

@@ -128,7 +128,8 @@ internal static partial class FalloutExecutableStringTable
             {
                 var selected = literal(U32(factory, 10));
                 if (selected is null || template is not null) throw new NotSupportedException("Owned subtitle text template is missing or ambiguous.");
-                template = selected; continue;
+                template = selected;
+                continue;
             }
             if (factory.Length < 28 || !factory[..3].SequenceEqual(new byte[] { 0x6a, 0, 0x68 }) ||
                 !factory.Slice(7, 2).SequenceEqual(new byte[] { 0x8b, 0x15 }) || U32(factory, 9) != subtitle.Global ||
@@ -173,7 +174,8 @@ internal static partial class FalloutExecutableStringTable
         }
         if (widths.Count != 1 || bottoms.Count != 1 || widths[0].Screen == bottoms[0].Screen)
             throw new NotSupportedException("Owned subtitle screen-cache association is missing or ambiguous.");
-        var width = widths[0]; var bottom = bottoms[0];
+        var width = widths[0];
+        var bottom = bottoms[0];
         // The screen getters publish two adjacent Float32 locals before the
         // integer caches. Tie both later placements to those same owners.
         var getters = 0;

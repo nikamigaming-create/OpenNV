@@ -29,10 +29,11 @@ internal sealed partial class FalloutReferenceScripts
         entry.Program.RequireSourceExecution();
         if (entry.Program.CompiledSize == 0) return;
         var bindings = Bindings(reference, current.Record, entry.Program.Fields);
+        var own = FalloutScriptEffectLocals.OfResult(current.Record.FormKey, entry.Program.Fields);
         if (entry.Program.HasSource)
         {
             var program = FalloutGameModeProgram.Read("begin Result\n" + entry.Program.Source + "\nend", "Result");
-            try { Execute(selection.Reference, bindings, program, null, 0); }
+            try { Execute(selection.Reference, bindings, program, null, 0, own: own); }
             catch (Exception error)
             {
                 _terminalResultFailure = new(selection, program.LastStatement, program.StatementCount, error);
@@ -42,7 +43,7 @@ internal sealed partial class FalloutReferenceScripts
         else
         {
             var compiled = new FalloutCompiledScriptVm(entry.Program.Compiled.Span);
-            try { ExecuteCompiled(selection.Reference, bindings, compiled, null, 0); }
+            try { ExecuteCompiled(selection.Reference, bindings, compiled, null, 0, own); }
             catch (Exception error)
             {
                 _terminalResultFailure = new(selection, compiled.LastStatement, compiled.StatementCount, error);

@@ -19,10 +19,10 @@ internal static class ClassicMessageProbe
         if (handle == messages.Handle(2, 100) || messages.Resolve(handle, null, null).Text != "First line\nsecond line" ||
             Open().Resolve(handle, null, null).Text != "First line\nsecond line")
             throw new InvalidOperationException("Script message identity, multiline text or cold handle resolution drifted.");
-        Reject(() => messages.Handle(1, 999));
-        Reject(() => messages.Handle(3, 100));
-        Reject(() => messages.Handle(0, 100));
-        Reject(() => messages.Resolve(int.MinValue, null, null));
+        // What the installed text does not have reads as the original's "Error".
+        int[] absent = [messages.Handle(1, 999), messages.Handle(3, 100), messages.Handle(0, 100), int.MinValue];
+        if (absent.Any(missing => messages.Resolve(missing, null, null).Text != "Error") || messages.AbsentLines.Count == 0)
+            throw new InvalidOperationException("A missing source message was not shown as missing.");
 
         var variables = new Dictionary<int, int>();
         var source = new ClassicIntProcedureState(variables, new Dictionary<int, int>(), new Dictionary<int, int>(),
@@ -45,14 +45,7 @@ internal static class ClassicMessageProbe
         var literalResult = ClassicIntProcedureVm.Execute(literal, "event", source, Context(), ClassicIntWorldObjectState.Empty, null, 100);
         if (literalResult.MessageEffects is not [{ Text: "Source literal" }])
             throw new InvalidOperationException("Literal INT display message was lost.");
-        Console.WriteLine("PASS source message list joins, multiline text, missing-message rejection, literal text and cold INT message handles.");
-    }
-
-    private static void Reject(Action action)
-    {
-        try { action(); }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
-        throw new InvalidOperationException("Invalid source message was accepted.");
+        Console.WriteLine("PASS source message list joins, multiline text, missing messages, literal text and cold INT message handles.");
     }
 
     private static ClassicIntProgram Program(params (ushort Opcode, int? Value)[] body)

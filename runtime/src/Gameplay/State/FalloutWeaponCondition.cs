@@ -19,37 +19,42 @@ internal static class FalloutWeaponCondition
     internal static float SelectedCondition(FalloutCampaignItem item) => SelectVariant(item).Condition;
 
     internal static FalloutCampaignItem AfterShot(FalloutPluginStack records, FalloutWeaponPresentation weapon,
-        FalloutWeaponShot shot, FalloutCampaignItem item)
+        FalloutWeaponShot shot, FalloutCampaignItem item, float wear = 1)
     {
         if (shot.Weapon != weapon.Form || item.FormKey != weapon.Form || item.RecordType != "WEAP" || item.Count <= 0)
             throw new InvalidDataException("Weapon condition update differs from the fired instance.");
         if (!CanUse(weapon, item)) throw new InvalidOperationException("A broken weapon cannot be fired.");
 
-        var loss = ItemHealthLoss(records, weapon.Form, shot.AmmoEffects);
+        var loss = ItemHealthLoss(records, weapon.Form, shot.AmmoEffects) * wear;
         return ApplyLoss(weapon, item, loss);
     }
 
     internal static FalloutCampaignItem AfterMeleeStrike(FalloutPluginStack records,
-        FalloutWeaponPresentation weapon, FalloutCampaignItem item)
+        FalloutWeaponPresentation weapon, FalloutCampaignItem item, float wear = 1)
     {
         if (!weapon.IsMeleeWeapon)
             throw new InvalidDataException("Melee condition update requires a source melee equipment type.");
         if (item.FormKey != weapon.Form || item.RecordType != "WEAP" || item.Count <= 0)
             throw new InvalidDataException("Melee condition update differs from the equipped weapon instance.");
         if (!CanUse(weapon, item)) throw new InvalidOperationException("A broken weapon cannot attack.");
-        return ApplyLoss(weapon, item, ItemHealthLoss(records, weapon.Form, []));
+        return ApplyLoss(weapon, item, ItemHealthLoss(records, weapon.Form, []) * wear);
     }
 
     private static FalloutCampaignItem ApplyLoss(FalloutWeaponPresentation weapon,
         FalloutCampaignItem item, float loss)
     {
         if (loss == 0) return item;
+        if (SelectVariant(item).Condition <= 0) throw new InvalidOperationException("A broken weapon cannot lose more condition.");
+        return AfterLoss(item, weapon.ConditionHealth, loss);
+    }
+
+    /// <summary>A thing in use after it has lost some of its health; what more of its kind is carried stays as it was.</summary>
+    internal static FalloutCampaignItem AfterLoss(FalloutCampaignItem item, float health, float loss)
+    {
+        if (!float.IsFinite(health) || health <= 0 || !float.IsFinite(loss) || loss < 0) throw new InvalidDataException("Item wear is invalid.");
         var selected = SelectVariant(item);
-        if (selected.Condition <= 0) throw new InvalidOperationException("A broken weapon cannot lose more condition.");
-        var current = selected.Condition;
-        var remainingHealth = Math.Max(0, current * weapon.ConditionHealth - loss);
-        var condition = (float)(remainingHealth / weapon.ConditionHealth);
-        if (!float.IsFinite(condition)) throw new InvalidDataException("Weapon condition loss is not finite.");
+        if (loss == 0 || selected.Condition <= 0) return item;
+        var condition = Math.Max(0, selected.Condition * health - loss) / health;
         var worn = selected.Variant with { Count = 1, Condition = condition };
         var variants = new List<FalloutItemVariant>(selected.Variants.Count + 1);
         for (var index = 0; index < selected.Variants.Count; index++)

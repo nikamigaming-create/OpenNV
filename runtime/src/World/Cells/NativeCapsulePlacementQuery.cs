@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.World.Cells;
@@ -23,17 +24,21 @@ internal sealed class NativeCapsulePlacementQuery(CharacterBody3D body) : IDispo
 
     private bool Query(Vector3 point)
     {
-        using var ray = PhysicsRayQueryParameters3D.Create(point + Vector3.Up * .6f,
+        using var ray = NativeRays.Between(point + Vector3.Up * .6f,
             point - Vector3.Up * .6f, body.CollisionMask, [body.GetRid()]);
         using var floor = body.GetWorld3D().DirectSpaceState.IntersectRay(ray);
         var floorCosine = MathF.Cos(body.FloorMaxAngle);
         if (floor.Count == 0 || floor["normal"].AsVector3().Dot(Vector3.Up) < floorCosine) return false;
-        _parameters.From = new(body.GlobalBasis, floor["position"].AsVector3() + Vector3.Up * body.SafeMargin * 4);
+        _parameters.From = new(body.GlobalBasis, floor["position"].AsVector3() + Vector3.Up * (body.SafeMargin * 4 - NativeCharacterStep.RootContactOffset(body)));
         _parameters.Motion = Vector3.Down * body.SafeMargin * 8;
         if (!PhysicsServer3D.BodyTestMotion(body.GetRid(), _parameters, _result)) return false;
         return _result.GetCollisionCount() != 0 && Enumerable.Range(0, _result.GetCollisionCount())
             .All(index => _result.GetCollisionNormal(index).Dot(Vector3.Up) >= floorCosine);
     }
 
-    public void Dispose() { _parameters.Dispose(); _result.Dispose(); }
+    public void Dispose()
+    {
+        _parameters.Dispose();
+        _result.Dispose();
+    }
 }

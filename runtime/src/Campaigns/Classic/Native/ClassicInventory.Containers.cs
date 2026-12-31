@@ -25,8 +25,6 @@ internal sealed partial class ClassicInventory
         void Check(ClassicInventoryEntry container)
         {
             if (!ancestors.Add(Key(container.Origin))) throw new InvalidDataException("Container ownership has a cycle.");
-            if (container.Object.ScriptId != uint.MaxValue || container.Definition.Script != -1)
-                throw new NotSupportedException("This container requires its source script.");
             var flags = container.Object.InstanceFlags;
             if ((flags & 0x02000000) != 0) throw new InvalidOperationException("That container is locked.");
             if ((flags & 0x04000000) != 0) throw new InvalidOperationException("That lock is jammed.");
@@ -45,14 +43,16 @@ internal sealed partial class ClassicInventory
             if (host.Prototype.ObjectType == 1)
             {
                 if (location.Map != player.MapPath) throw new InvalidOperationException("The containing character is on another map.");
-                CheckAccess(host.Serial); return;
+                CheckAccess(host.Serial);
+                return;
             }
             var key = location.Map + ":" + location.Host;
             var parent = _changes.TryGetValue(key, out var change)
                 ? Entry(change.Stacks.Single(row => row.AmmoPid is null)) : Locate(key + ":source");
             Check(parent);
         }
-        Check(entry); return entry;
+        Check(entry);
+        return entry;
     }
 
     internal IReadOnlyList<ClassicInventoryEntry> ContainerContents(string id)

@@ -29,17 +29,24 @@ internal static class ReferenceIdentityQueryContracts
         Query(world, "GetIsReference player", false);
         Query(world, "( GetSelf ).GetIsReference player", false);
         Query(world, "GetIsReference player == 0 || ( SourceMapMarker.GetIsReference OtherMapMarker == 1 && GetIsReference player )", true);
-        foreach (var (condition, caller) in new[] { ("GetIsReference CreatureLoot", 0x904u),
-            ("GetIsReference UncompiledMarker", 0x904u), ("GetIsReference player", 0x871u) })
+        // A kind of thing is no one either.
+        Query(world, "GetIsReference CreatureLoot", false, 0x904u);
         {
-            try { Query(world, condition, false, caller); throw new InvalidDataException("Reference query accepted a missing calling/compiled reference."); }
+            try
+            {
+                Query(world, "GetIsReference UncompiledMarker", false, 0x904u);
+                throw new InvalidDataException("Reference query accepted a missing calling/compiled reference.");
+            }
             catch (Exception error) when (error is NotSupportedException ||
-                error is InvalidDataException && error.Message == "Reference comparison has no winning placed source.") { }
+                error is InvalidDataException && error.Message == "Reference comparison has no winning placed source.")
+            { }
         }
+        // A quest is no one, so it is not the player, nor anybody else.
+        Query(world, "GetIsReference player", false, 0x871);
         using var cold = new FalloutReferenceWorld(records);
         cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!);
         Query(cold, "SourceMapMarker.GetIsReference OtherMapMarker", false);
         Query(cold, "player.GetIsReference player", true);
-        Console.WriteLine("OPENNV_REFERENCE_IDENTITY_QUERY_PASS implicitCaller=true explicitCaller=true typedReceiver=true distinctBase=true compiledOnly=true absentCallerRefused=true cold=true");
+        Console.WriteLine("OPENNV_REFERENCE_IDENTITY_QUERY_PASS implicitCaller=true explicitCaller=true typedReceiver=true distinctBase=true compiledOnly=true absentCallerIsNobody=true cold=true");
     }
 }

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Godot;
+using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Diagnostics.Parity;
 
 namespace OpenNV.Runtime;
@@ -7,6 +8,17 @@ namespace OpenNV.Runtime;
 public partial class RuntimeCoordinator
 {
     private readonly ParityObservationRegistry _parityObservations = new();
+
+    /// <summary>What was placed is compared with what stands there only where a tool reads the result; a player's game does without.</summary>
+    private bool ParityObserved => _options.ContainsKey("live-harness") || _options.ContainsKey("parity-channel") ||
+        _options.ContainsKey("development-gallery") || _options.ContainsKey("post-screenshots");
+
+    private void ObserveNativeReference(FalloutCellScene cell, FalloutPlacedReference reference, string disposition)
+    {
+        if (ParityObserved) _parityObservations.Observe("world/active-cell", $"{cell.Cell.FormKey}/{reference.FormKey}",
+            NativeReferenceState(reference, cell.BaseObjects[reference.Base], disposition));
+    }
+
     private static readonly ulong ConfigurationField =
         ParityStableId.FromName("execution.configuration.sha256");
     private static readonly ulong CellField = ParityStableId.FromName("world.cell.form-key");

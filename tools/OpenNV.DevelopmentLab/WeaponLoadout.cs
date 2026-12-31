@@ -42,7 +42,9 @@ internal static class WeaponLoadout
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             diagnostic = "inventory-only loadout; not an earned campaign inventory",
-            checkpointSha256 = Convert.ToHexString(SHA256.HashData(input)).ToLowerInvariant(), destination, added
+            checkpointSha256 = Convert.ToHexString(SHA256.HashData(input)).ToLowerInvariant(),
+            destination,
+            added
         }));
         return 0;
     }

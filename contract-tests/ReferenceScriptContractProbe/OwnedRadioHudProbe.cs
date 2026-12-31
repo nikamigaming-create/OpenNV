@@ -31,11 +31,20 @@ internal static class OwnedRadioHudProbe
                 throw new InvalidDataException("Radio audit changed its read-only executable.");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                schema = "opennv-owned-radio-hud-declaration/v1", game = source.Game, stack = source.StackId,
-                executableSha256 = Convert.ToHexString(before), declaration, inventoryNotice, inventoryLabels,
-                sound = sound.FormKey, soundPath, soundSha256 = Convert.ToHexString(SHA256.HashData(audio)),
+                schema = "opennv-owned-radio-hud-declaration/v1",
+                game = source.Game,
+                stack = source.StackId,
+                executableSha256 = Convert.ToHexString(before),
+                declaration,
+                inventoryNotice,
+                inventoryLabels,
+                sound = sound.FormKey,
+                soundPath,
+                soundSha256 = Convert.ToHexString(SHA256.HashData(audio)),
                 iconSha256 = Convert.ToHexString(SHA256.HashData(icon)),
-                inventoryIconSha256 = Convert.ToHexString(SHA256.HashData(inventoryIcon)), sourceReadOnly = true, recording = false,
+                inventoryIconSha256 = Convert.ToHexString(SHA256.HashData(inventoryIcon)),
+                sourceReadOnly = true,
+                recording = false,
                 boundary = "selected-source-declarations-and-media;ordinary-discovery-and-retail-audio-pixels-independent"
             }));
         }

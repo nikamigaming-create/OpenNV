@@ -15,19 +15,29 @@ internal static class TutorialActorQueryContracts
         var targets = new List<FalloutFormKey>();
         var executor = new FalloutReferenceScripts(fixture.Records, fixture.World, quests,
             new((_, _) => false, _ => throw new InvalidDataException("Actor query emitted an effect."),
-                IsDead: actor => { targets.Add(actor); return dead; },
-                HealthPercentage: actor => { targets.Add(actor); return health; }));
+                IsDead: actor =>
+                {
+                    targets.Add(actor);
+                    return dead;
+                },
+                HealthPercentage: actor =>
+                {
+                    targets.Add(actor);
+                    return health;
+                }));
         void Execute(string body) => executor.ExecuteProgram(fixture.Records.GetEffective(fixture.Quest),
             fixture.Records.GetEffective(new("Saves.esm", 0x51)), FalloutGameModeProgram.Read("begin GameMode\n" + body + "\nend"), 0);
         Execute("if player.GetDead == 1\nreturn\nendif\nset saved to saved + 1\nset suffix to player.GetHealthPercentage");
         Require(quests.Variable(fixture.Quest, 1) == 1 && quests.Variable(fixture.Quest, 2) == health &&
             targets.SequenceEqual(new[] { fixture.Player, fixture.Player }),
             "Living player queries did not reach the engine-created player's authoritative owners.");
-        dead = true; targets.Clear();
+        dead = true;
+        targets.Clear();
         Execute("if player.GetDead == 1\nreturn\nendif\nset saved to saved + 1\nset suffix to player.GetHealthPercentage");
         Require(quests.Variable(fixture.Quest, 1) == 1 && targets.SequenceEqual(new[] { fixture.Player }),
             "Dead player query did not stop the authored tutorial prefix.");
-        targets.Clear(); health = .125f;
+        targets.Clear();
+        health = .125f;
         Execute("set saved to Other.GetDead\nset suffix to Other.GetHealthPercentage");
         Require(quests.Variable(fixture.Quest, 1) == 1 && quests.Variable(fixture.Quest, 2) == health &&
             targets.SequenceEqual(new[] { new FalloutFormKey("Saves.esm", 0x91), new FalloutFormKey("Saves.esm", 0x91) }),
@@ -97,7 +107,8 @@ internal static class TutorialActorQueryContracts
         var savedQuests = JsonSerializer.Deserialize<FalloutQuestSnapshot[]>(JsonSerializer.Serialize(quests.Capture()))!;
         using var coldWorld = new FalloutReferenceWorld(fixture.Records);
         coldWorld.LoadCell(FalloutCellSceneReader.Read(fixture.Records, fixture.Cell));
-        var coldQuests = new FalloutQuestState(fixture.Records); coldQuests.Restore(savedQuests);
+        var coldQuests = new FalloutQuestState(fixture.Records);
+        coldQuests.Restore(savedQuests);
         var cold = new FalloutQuestScripts(fixture.Records, coldQuests, new HashSet<FalloutFormKey>(), new(),
             references: coldWorld, defaultProcessingDelay: 0);
         cold.Restore(savedScripts);
@@ -118,7 +129,7 @@ internal static class TutorialActorQueryContracts
             Require(state.Variable(fixture.Quest, 1) == 1 && state.Variable(fixture.Quest, 2) == 0 &&
                 stopped.Error == legacy && stopped.PendingCommand is null && stopped.Executions == 0 &&
                 stopped.Continuations is { Count: 1 } receipts && receipts[0] is
-                    { Statement: 0, Disposition: "tail-stopped-prefix-retained", LegacySourceUnverified: true } && receipts[0].Error == legacy,
+                { Statement: 0, Disposition: "tail-stopped-prefix-retained", LegacySourceUnverified: true } && receipts[0].Error == legacy,
                 "Same-error suffix recovery replayed its mutation prefix or lost the persisted refusal receipt.");
         }
     }

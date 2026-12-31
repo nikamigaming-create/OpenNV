@@ -10,13 +10,22 @@ internal static class DialoguePackageContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
-            var waitLocation = new byte[12]; BinaryPrimitives.WriteUInt32LittleEndian(waitLocation.AsSpan(4), 0x300);
-            var currentLocation = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(currentLocation, 2);
-            var editorTrigger = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(editorTrigger, 3);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var waitLocation = new byte[12];
+            BinaryPrimitives.WriteUInt32LittleEndian(waitLocation.AsSpan(4), 0x300);
+            var currentLocation = new byte[12];
+            BinaryPrimitives.WriteInt32LittleEndian(currentLocation, 2);
+            var editorTrigger = new byte[12];
+            BinaryPrimitives.WriteInt32LittleEndian(editorTrigger, 3);
             BinaryPrimitives.WriteInt32LittleEndian(editorTrigger.AsSpan(8), 140);
-            var editorWait = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(editorWait, 3);
-            var radiusWait = (byte[])currentLocation.Clone(); BinaryPrimitives.WriteInt32LittleEndian(radiusWait.AsSpan(8), 100);
+            var targetArea = new byte[12];
+            BinaryPrimitives.WriteUInt32LittleEndian(targetArea.AsSpan(4), 0x301);
+            BinaryPrimitives.WriteInt32LittleEndian(targetArea.AsSpan(8), 33);
+            var editorWait = new byte[12];
+            BinaryPrimitives.WriteInt32LittleEndian(editorWait, 3);
+            var radiusWait = (byte[])currentLocation.Clone();
+            BinaryPrimitives.WriteInt32LittleEndian(radiusWait.AsSpan(8), 100);
             File.WriteAllBytes(Path.Combine(directory, "Dialogue.esm"), Join(Record("TES4", 0, Field("HEDR", header)),
                 Package(1), Package(2, type: 0, topic: 0, location: waitLocation), Package(3, distance: 0),
                 Package(4, type: 2), Package(5, topic: 0), Package(6, location: new byte[11]),
@@ -24,7 +33,9 @@ internal static class DialoguePackageContracts
                 Package(10, type: 0, topic: 0, location: currentLocation, trigger: editorTrigger, duplicateTrigger: true),
                 Package(11, trigger: new byte[11]), Package(12, trigger: editorTrigger, conflictingTrigger: true),
                 Package(13, flags: 1), Package(14, flags: 0x100), Package(15, flags: 0x101),
-                Package(16, location: editorWait, trigger: editorTrigger), Package(17, location: radiusWait, trigger: editorTrigger)));
+                Package(16, location: editorWait, trigger: editorTrigger), Package(17, location: radiusWait, trigger: editorTrigger),
+                Package(18, location: waitLocation, trigger: targetArea, flags: 0x100),
+                Package(19, location: waitLocation, trigger: targetArea)));
             using var records = FalloutPluginStack.Load(directory, ["Dialogue.esm"]);
             FalloutPluginRecord Source(uint id) => records.GetEffective(new("Dialogue.esm", id));
             var speech = FalloutDialoguePackage.Read(Source(1));
@@ -35,7 +46,9 @@ internal static class DialoguePackageContracts
             var conversation = FalloutDialoguePackage.Read(Source(2));
             if (conversation.Type != 0 || conversation.Topic is not null || FalloutScriptPackage.Read(Source(2)).LocationType != 0)
                 throw new InvalidDataException("Conversation lost its optional topic or authored location.");
-            foreach (var id in Enumerable.Range(3, 7)) Reject(() => FalloutDialoguePackage.Read(Source((uint)id)));
+            if (FalloutDialoguePackage.Read(Source(3)).ActivationDistance != FalloutPackageParts.SpeakingDistance)
+                throw new InvalidDataException("Dialogue that names no distance is not held at the distance people talk.");
+            foreach (var id in Enumerable.Range(4, 6)) Reject(() => FalloutDialoguePackage.Read(Source((uint)id)));
             var trigger = FalloutDialoguePackage.Read(Source(10)).TriggerLocation;
             if (trigger is not { Type: 3, Radius: 140, Reference: null } || FalloutScriptPackage.Read(Source(10)).LocationType != 2)
                 throw new InvalidDataException("Dialogue lost the current wait location or repeated source editor trigger.");
@@ -45,7 +58,29 @@ internal static class DialoguePackageContracts
             foreach (var id in new uint[] { 1, 2, 17 })
                 if (FalloutDialoguePackage.Read(Source(id)).WaitsForTarget(FalloutScriptPackage.Read(Source(id))))
                     throw new InvalidDataException("Dialogue without a trigger or with a positive wait radius stopped target pursuit.");
-            Reject(() => FalloutDialoguePackage.Read(Source(11))); Reject(() => FalloutDialoguePackage.Read(Source(12)));
+            var chair = new FalloutFormKey("Dialogue.esm", 0x300);
+            var seat = FalloutScriptPackage.Read(Source(2));
+            if (FalloutDialoguePackage.ReadSeated(Source(2), seat, chair) != conversation)
+                throw new InvalidDataException("A seated speaker with no second location lost its activation range.");
+            _ = FalloutDialoguePackage.ReadSeated(Source(2), seat with { LocationRadius = 5 }, chair);
+            Reject(() => FalloutDialoguePackage.ReadSeated(Source(2), seat, speech.Target));
+            _ = FalloutDialoguePackage.ReadSeated(Source(19), FalloutScriptPackage.Read(Source(19)), chair);
+            _ = FalloutDialoguePackage.ReadSeated(Source(18), FalloutScriptPackage.Read(Source(18)), chair);
+            var stationary = FalloutDialoguePackage.Read(Source(18));
+            var wait = FalloutScriptPackage.Read(Source(18));
+            if (!stationary.WaitsForTarget(wait) || !stationary.RequiresTriggerRegion(wait) ||
+                stationary.RequiresTriggerRegion(wait with { LocationReference = stationary.TriggerLocation!.Reference }) ||
+                FalloutDialoguePackage.Read(Source(10)).RequiresTriggerRegion(FalloutScriptPackage.Read(Source(10))) ||
+                !FalloutDialoguePackage.Read(Source(17)).RequiresTriggerRegion(FalloutScriptPackage.Read(Source(17))))
+                throw new InvalidDataException("An independent listener region was conflated with the speaker's movement radius.");
+            var ranged = FalloutScriptPackage.Read(Source(17));
+            if (!FalloutDialoguePackage.SupportsWait(ranged) ||
+                !FalloutDialoguePackage.SupportsWait(ranged with { LocationType = 3 }) ||
+                !FalloutDialoguePackage.SupportsWait(ranged with { LocationType = 0 }) ||
+                FalloutDialoguePackage.SupportsWait(ranged with { LocationRadius = -1 }))
+                throw new InvalidDataException("Dialogue conflated an editor/current region with a fixed reference wait.");
+            Reject(() => FalloutDialoguePackage.Read(Source(11)));
+            Reject(() => FalloutDialoguePackage.Read(Source(12)));
             if (!FalloutDialoguePackage.Read(Source(13)).ControlsTargetMovement ||
                 FalloutDialoguePackage.Read(Source(14)).ControlsTargetMovement ||
                 FalloutDialoguePackage.Read(Source(15)).ControlsTargetMovement)
@@ -74,11 +109,18 @@ internal static class DialoguePackageContracts
         byte[]? location = null, bool duplicateLocation = false, float fov = 100, int targetType = 0,
         byte[]? trigger = null, bool duplicateTrigger = false, bool conflictingTrigger = false, uint flags = 0)
     {
-        var data = new byte[12]; BinaryPrimitives.WriteUInt32LittleEndian(data, 0x802000); data[4] = 15; data[5] = 0xcd;
-        var target = new byte[16]; BinaryPrimitives.WriteInt32LittleEndian(target, targetType);
-        BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), 0x14); BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(8), distance);
-        var dialogue = new byte[24]; BinaryPrimitives.WriteSingleLittleEndian(dialogue, fov);
-        BinaryPrimitives.WriteUInt32LittleEndian(dialogue.AsSpan(4), topic); BinaryPrimitives.WriteUInt32LittleEndian(dialogue.AsSpan(16), type);
+        var data = new byte[12];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, 0x802000);
+        data[4] = 15;
+        data[5] = 0xcd;
+        var target = new byte[16];
+        BinaryPrimitives.WriteInt32LittleEndian(target, targetType);
+        BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(4), 0x14);
+        BinaryPrimitives.WriteInt32LittleEndian(target.AsSpan(8), distance);
+        var dialogue = new byte[24];
+        BinaryPrimitives.WriteSingleLittleEndian(dialogue, fov);
+        BinaryPrimitives.WriteUInt32LittleEndian(dialogue.AsSpan(4), topic);
+        BinaryPrimitives.WriteUInt32LittleEndian(dialogue.AsSpan(16), type);
         BinaryPrimitives.WriteUInt32LittleEndian(dialogue.AsSpan(8), flags);
         // Nonzero compiler padding is retained; it is not a new behavior flag.
         dialogue[12] = 0xcc;
@@ -88,7 +130,8 @@ internal static class DialoguePackageContracts
         if (duplicateTrigger) triggerFields = Join(triggerFields, Field("PLD2", trigger!));
         if (conflictingTrigger)
         {
-            var conflicting = (byte[])trigger!.Clone(); conflicting[8]++;
+            var conflicting = (byte[])trigger!.Clone();
+            conflicting[8]++;
             triggerFields = Join(triggerFields, Field("PLD2", conflicting));
         }
         return Record("PACK", id, Field("EDID", Encoding.ASCII.GetBytes("SourceDialogue\0")), Field("PKDT", data), Field("PTDT", target), Field("PKDD", dialogue), wait, triggerFields);
@@ -139,14 +182,21 @@ internal static class DialoguePackageContracts
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static void Reject(Action action)
     {

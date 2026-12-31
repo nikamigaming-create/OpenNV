@@ -1,0 +1,80 @@
+; A drive to a land one knows. rThere is where one gets out at the other end. Two or three things happen on the way.
+; What happened last on the drive before does not come first on this one, and nothing comes twice in one drive.
+ref rThere
+ref rRows
+ref rCall
+int iKinds
+int iCount
+int iSlot
+int iPick
+int iTry
+int iSame
+int iOld
+ref rRest
+begin function {rThere}
+    SetFunctionValue 0
+    if player.AuxVarGetFlt "_FCLiveOn" || player.AuxVarGetFlt "_FCTripPhase"
+        return
+    endif
+    if eval !(IsReference rThere)
+        return
+    endif
+    let rRows := CompileScript "FCVault/LiveRows.txt"
+    let iKinds := Call rRows 0
+    let iCount := 2 + (GetRandomPercent >= 50)
+    if iCount > iKinds
+        let iCount := iKinds
+    endif
+    player.AuxVarErase "_FCLiveKind"
+    while iSlot < iCount
+        let iPick := 1 + Floor (GetRandomPercent * iKinds / 100)
+        let iTry := 0
+        while iTry < iKinds
+            ; Take the next free one.
+            let iSame := iSlot == 0 && iKinds > 1 && iPick == player.AuxVarGetFlt "_FCLiveLast"
+            let iOld := 0
+            while iOld < iSlot
+                if iPick == player.AuxVarGetFlt "_FCLiveKind" iOld
+                    let iSame := 1
+                endif
+                let iOld += 1
+            loop
+            if iSame
+                let iPick += 1
+                if iPick > iKinds
+                    let iPick := 1
+                endif
+            endif
+            let iTry += 1
+        loop
+        player.AuxVarSetFlt "_FCLiveKind" iPick iSlot
+        let iSlot += 1
+    loop
+    player.AuxVarSetFlt "_FCLiveLast" iPick
+    player.AuxVarSetFlt "_FCLiveCount" iCount
+    player.AuxVarSetFlt "_FCLiveRow" 0
+    player.AuxVarSetFlt "_FCLiveStep" 0
+    player.AuxVarSetFlt "_FCLiveTime" 0
+    player.AuxVarSetFlt "_FCLiveDist" 0
+    player.AuxVarSetFlt "_FCLiveHurt" 0
+    player.AuxVarSetFlt "_FCLiveLeft" (32000 * iCount + 14000)
+    player.AuxVarSetFlt "_FCLiveNext" 11000
+    player.AuxVarSetRef "_FCLiveTo" rThere
+    player.AuxVarSetFlt "_FCLiveOn" 1
+    player.AuxVarSetFlt "_FCLiveHour" GameHour
+    let rCall := GetFormFromMod "OpenNV.esp" "000A01"
+    ToggleFirstPerson 1
+    DisablePlayerControls 1 1 1 1 1 1 1
+    ; Whoever follows the driver in this land stays in it. Only the lands with a squad have this script.
+    let rRest := CompileScript "FCSquad/Rest.txt"
+    if IsFormValid rRest
+        Call rRest 1
+    endif
+    ; Whoever sits in the airboat of High Water is tied to it, and would be pulled back from anywhere.
+    let rRest := CompileScript "HighWater/Away.txt"
+    if IsFormValid rRest
+        Call rRest
+    endif
+    player.MoveTo rCall
+    SetFunctionValue 1
+end

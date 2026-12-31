@@ -1,0 +1,76 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/talk.commands/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/talk.commands/v1.0"
+  },
+  "Commands": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Code": {
+      "type": "string"
+     },
+     "With": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Answers": {
+      "type": "boolean"
+     },
+     "Does": {
+      "type": "string"
+     },
+     "Only": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Name",
+     "Code",
+     "With",
+     "Answers",
+     "Does"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Words": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "Means": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "Name",
+     "Means"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Commands",
+  "Words"
+ ],
+ "additionalProperties": false
+}

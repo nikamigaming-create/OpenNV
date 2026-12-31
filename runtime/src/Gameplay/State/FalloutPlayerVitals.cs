@@ -19,14 +19,27 @@ internal sealed partial class FalloutPlayerVitals
     {
         get
         {
-            if (_actorValues is not null) SetDerived(GameplayVitals.Derive(_baseHealth, _state.Level,
-                _actorValues.ReadPermanent(7), _actorValues.ReadBoundedCurrent(10), _healthEndurance, _healthLevel,
-                _apBase, _apAgility, _state.ExperiencePoints, _xpBase, _xpBump));
+            // What a body is whole may hang on how it is now; asked from inside that question, it is as it was.
+            if (_deriving) return _state;
+            _deriving = true;
+            try
+            {
+                if (_actorValues is not null) SetDerived(GameplayVitals.Derive(Whole(16, _baseHealth), _state.Level,
+                    _actorValues.ReadPermanent(7), _actorValues.ReadBoundedCurrent(10), _healthEndurance, _healthLevel,
+                    Whole(12, _apBase), _apAgility, _state.ExperiencePoints, _xpBase, _xpBump));
+            }
+            finally { _deriving = false; }
             return _state;
         }
     }
-    internal void Damage(float amount) => _state = State.Damage(amount);
-    internal void Damage(float amount, byte part, float limbMultiplier) => _state = State.Damage(amount, part, limbMultiplier);
+    /// <summary>The level alone, which unlike the rest of the state does not have to be derived.</summary>
+    internal int Level => _state.Level;
+    /// <summary>For the player of a test, who is to see the end of a quest: no wound is the last one.</summary>
+    internal bool Unfelled { get; set; }
+    private GameplayVitals Kept(GameplayVitals hurt) => Unfelled && hurt.ExactHitPoints < 1 ? hurt with { HitPoints = hurt.MaximumHitPoints, HitPointFraction = 0 } : hurt;
+    internal void Damage(float amount) => _state = Kept(State.Damage(amount));
+    internal void Damage(float amount, byte part, float limbMultiplier) => _state = Kept(State.Damage(amount, part, limbMultiplier));
+    internal void Damage(float amount, IReadOnlyDictionary<byte, float> parts) => _state = Kept(State.Damage(amount, parts));
     internal void ResetHealth()
     {
         var current = State;
@@ -34,12 +47,22 @@ internal sealed partial class FalloutPlayerVitals
             throw new NotSupportedException("ResetHealth cannot substitute for the player resurrection owner.");
         Publish(current with { HitPoints = current.MaximumHitPoints, HitPointFraction = 0, LimbDamage = null });
     }
-    internal void Publish(GameplayVitals state) { state.Validate(); _state = state; }
+    private bool _deriving;
+    internal float RadiationRads => _state.RadiationRads;
+    /// <summary>What everything at work on the player adds to health or action points when whole.</summary>
+    internal Func<int, float>? Extra { get; set; }
+    private double Whole(int value, double basis) => Math.Max(1, basis + Math.Truncate(Extra?.Invoke(value) ?? 0));
+
+    internal void Publish(GameplayVitals state)
+    {
+        state.Validate();
+        _state = state;
+    }
     internal void RequireLevelUpOwner()
     {
         var current = State;
         if (current.ExperiencePoints < ExperienceThreshold(checked(current.Level + 1))) return;
-        var cap = unchecked((int)FalloutGameSettingIntegers.Read(_records, "iMaxCharacterLevel"));
+        var cap = FalloutPlayerLevelCap.Read(_records);
         if (cap is < 1 or > ushort.MaxValue) throw new InvalidDataException("Player level cap exceeds source storage.");
         if (current.Level >= cap) return;
         (_requestAdvancement ?? throw new NotSupportedException(
@@ -53,6 +76,31 @@ internal sealed partial class FalloutPlayerVitals
         _requestAdvancement = requestAdvancement;
     }
 
+    /// <summary>Another level at once, with whatever harm was done before still done.</summary>
+    internal void SetLevel(int level)
+    {
+        if (_advancing) throw new InvalidOperationException("Player level advancement is already publishing.");
+        var before = State;
+        var derived = DerivedAt(level, ExperienceThreshold(level));
+        Publish(before with
+        {
+            Level = level,
+            ExperiencePoints = derived.ExperiencePoints,
+            NextLevelExperiencePoints = derived.NextLevelExperiencePoints,
+            MaximumHitPoints = derived.MaximumHitPoints,
+            MaximumActionPoints = derived.MaximumActionPoints,
+            HitPoints = before.HitPoints <= 0 ? before.HitPoints : Math.Clamp(before.HitPoints + derived.MaximumHitPoints - before.MaximumHitPoints, 1, derived.MaximumHitPoints),
+            HitPointFraction = 0,
+            ActionPoints = Math.Min(before.ActionPoints, derived.MaximumActionPoints),
+        });
+        if (before.Level != level) LevelChanged?.Invoke(before.Level, level);
+    }
+
+    private GameplayVitals DerivedAt(int level, int points) => _actorValues is { } values ? GameplayVitals.Derive(Whole(16, _baseHealth), level,
+        values.ReadPermanent(7), values.ReadBoundedCurrent(10), _healthEndurance, _healthLevel,
+        Whole(12, _apBase), _apAgility, points, _xpBase, _xpBump) :
+        Derive(_lastSpecial ?? throw new InvalidOperationException("Player SPECIAL is absent."), level, points);
+
     // The caller owns the qualified level-induced healing/AP effects. Source
     // maximums are derived here; no default heal or discarded earned XP is used.
     internal void AdvanceLevel(int level,
@@ -61,14 +109,11 @@ internal sealed partial class FalloutPlayerVitals
         ArgumentNullException.ThrowIfNull(applyLevelEffects);
         if (_advancing) throw new InvalidOperationException("Player level advancement is already publishing.");
         var before = State;
-        var cap = unchecked((int)FalloutGameSettingIntegers.Read(_records, "iMaxCharacterLevel"));
+        var cap = FalloutPlayerLevelCap.Read(_records);
         if (cap is < 1 or > ushort.MaxValue || level != checked(before.Level + 1) || level > cap ||
             before.ExperiencePoints < ExperienceThreshold(level))
             throw new InvalidOperationException("Player level advancement has no earned single-level transition.");
-        var derived = _actorValues is { } values ? GameplayVitals.Derive(_baseHealth, level,
-            values.ReadPermanent(7), values.ReadBoundedCurrent(10), _healthEndurance, _healthLevel,
-            _apBase, _apAgility, before.ExperiencePoints, _xpBase, _xpBump) :
-            Derive(_lastSpecial ?? throw new InvalidOperationException("Player SPECIAL is absent."), level, before.ExperiencePoints);
+        var derived = DerivedAt(level, before.ExperiencePoints);
         _advancing = true;
         try
         {

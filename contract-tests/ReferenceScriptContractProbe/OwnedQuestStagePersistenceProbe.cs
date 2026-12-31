@@ -43,8 +43,11 @@ internal static class OwnedQuestStagePersistenceProbe
         var savedValues = Copy(world.ScriptValues.Capture());
         var savedOverrides = Copy(world.CaptureActorOverrides().ToArray());
         using var coldWorld = new FalloutReferenceWorld(records);
-        coldWorld.ScriptValues.Restore(savedValues); coldWorld.Restore(savedReferences); coldWorld.RestoreActorOverrides(savedOverrides);
-        var coldQuests = new FalloutQuestState(records); coldQuests.Restore(savedQuests);
+        coldWorld.ScriptValues.Restore(savedValues);
+        coldWorld.Restore(savedReferences);
+        coldWorld.RestoreActorOverrides(savedOverrides);
+        var coldQuests = new FalloutQuestState(records);
+        coldQuests.Restore(savedQuests);
         var coldStages = new FalloutQuestStages(records, coldQuests,
             (_, _, _) => throw new InvalidDataException("Cold closed source receipt replayed a result body."),
             _ => throw new InvalidDataException("Cold closed source receipt reevaluated a predicate."), evaluateRunOn: true);
@@ -69,11 +72,17 @@ internal static class OwnedQuestStagePersistenceProbe
             content.SaveCompatibilityId,
             runtimeMvid = typeof(FalloutQuestStages).Assembly.ManifestModule.ModuleVersionId,
             selected = new { quest = quest.ToString(), stage, winner = record.Plugin.Name, sha256 = hash },
-            results, driver, nativeEffectsReached = effects.Select(effect => effect.Kind.ToString()).ToArray(),
+            results,
+            driver,
+            nativeEffectsReached = effects.Select(effect => effect.Kind.ToString()).ToArray(),
             exactClosedSourceFailure = failed.Message,
             proof = "unchanged source program at explicit native component boundary; not actual later campaign GetDetected reproduction",
-            coldResultAndPredicateReplay = false, consumedQuestWorldRandomAndSourceRetained = true,
-            sourceReadOnly = true, nativeExecution = false, campaignCheckpoint = false, parity = "unverified"
+            coldResultAndPredicateReplay = false,
+            consumedQuestWorldRandomAndSourceRetained = true,
+            sourceReadOnly = true,
+            nativeExecution = false,
+            campaignCheckpoint = false,
+            parity = "unverified"
         }));
     }
 

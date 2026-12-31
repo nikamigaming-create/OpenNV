@@ -1,0 +1,33 @@
+; A menu callback only requests an action. The main loop rechecks location
+; and eligibility when the player is back in the world.
+int iButton
+int iRoute
+begin function {iButton}
+    let iRoute := player.AuxVarGetFlt "*FCHighwayCard"
+    player.AuxVarErase "*FCHighwayCard"
+    player.AuxVarErase "*FCRoadOffer"
+    if iRoute == 98
+        if iButton == 0 || iButton == 1
+            player.AuxVarSetFlt "*FCRoadOffer" (iButton + 1)
+            player.AuxVarSetFlt "*FCHighwayNext" (0 - @PICKUP@)
+        else
+            player.AuxVarSetFlt "*FCHighwayNext" @PICKUP@
+        endif
+    elseif iRoute == 99
+        if iButton >= 0 && iButton < @ROUTES@
+            player.AuxVarSetFlt "*FCHighwayNext" (iButton + 1)
+        endif
+    elseif iRoute > 100
+        player.AuxVarSetFlt "*FCHighwayNext" (iRoute - 100)
+    elseif iRoute > 0
+        if iButton == 0
+            player.AuxVarSetFlt "*FCHighwayNext" (0 - iRoute)
+        elseif iButton == 1
+            player.AuxVarSetFlt "*FCHighwayNext" (100 + iRoute)
+        elseif iButton == 2 && iRoute == @PICKUP@
+            player.AuxVarSetFlt "*FCHighwayNext" 98
+        else
+            player.AuxVarSetFlt "*FCHighwayNext" 99
+        endif
+    endif
+end

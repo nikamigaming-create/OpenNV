@@ -11,7 +11,8 @@ internal static class FalloutNifQuaternionCurve
     // These are mathematical interpolation contracts, not a retail timing claim.
     internal static Quaternion Sample(FalloutNifQuaternionKey[] keys, int index, float amount)
     {
-        var first = Value(keys[index]); var last = Align(first, Value(keys[index + 1]));
+        var first = Value(keys[index]);
+        var last = Align(first, Value(keys[index + 1]));
         var delta = Log(Quaternion.Conjugate(first) * last);
         var interval = keys[index + 1].Time - keys[index].Time;
         var outgoing = Tangent(keys, index, interval, true);
@@ -45,7 +46,8 @@ internal static class FalloutNifQuaternionCurve
     private static Vector3 Log(Quaternion value)
     {
         value = Quaternion.Normalize(value);
-        var vector = new Vector3(value.X, value.Y, value.Z); var length = vector.Length();
+        var vector = new Vector3(value.X, value.Y, value.Z);
+        var length = vector.Length();
         return length < 1e-7f ? vector : vector * (MathF.Atan2(length, value.W) / length);
     }
     private static Quaternion Exp(Vector3 value)

@@ -28,6 +28,28 @@ internal sealed partial class NativeNifWorldAxes : Node3D
         return owner;
     }
 
+    /// <summary>
+    /// What stands for a source node in the scene, found once. The nearest world-axis node at or above it is remembered, so that asking again
+    /// costs no walk up the tree. It has to be found anew when the node gets another parent.
+    /// </summary>
+    internal readonly struct Binding
+    {
+        private readonly Node3D _effective;
+        private readonly NativeNifWorldAxes? _nearest;
+
+        internal Binding(Node3D source)
+        {
+            _nearest = Owners.TryGetValue(source, out var owner) ? owner : NearestAbove(source);
+            _effective = owner ?? source;
+        }
+
+        internal Node3D Refresh()
+        {
+            _nearest?.Publish();
+            return _effective;
+        }
+    }
+
     internal static Node3D Effective(Node3D source)
     {
         RefreshAncestors(source);
@@ -36,10 +58,13 @@ internal sealed partial class NativeNifWorldAxes : Node3D
         return owner;
     }
 
-    internal static void RefreshAncestors(Node source)
+    internal static void RefreshAncestors(Node source) => NearestAbove(source)?.Publish();
+
+    private static NativeNifWorldAxes? NearestAbove(Node source)
     {
         for (var parent = source.GetParent(); parent is not null; parent = parent.GetParent())
-            if (parent is NativeNifWorldAxes owner) { owner.Publish(); break; }
+            if (parent is NativeNifWorldAxes owner) return owner;
+        return null;
     }
 
     // Works before scene admission as well as while live. Parent owners publish

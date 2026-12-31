@@ -12,7 +12,8 @@ public partial class NativeActorPerformanceAudit
     private async Task SavedStoppedCorpse(string game, string mod, string root, string path,
         string actorId, string attackerId, string[] dependencies, bool pendingSelection = false, bool equipmentContinuation = false)
     {
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         try
         {
             var installation = new FalloutModStackSelection([new(mod, root, dependencies)]).Resolve(game);
@@ -41,7 +42,8 @@ public partial class NativeActorPerformanceAudit
                 return fields.Length == 2 ? new(fields[0], Convert.ToUInt32(fields[1], 16)) :
                     throw new ArgumentException("Corpse fixture identities require plugin:hex-object-id.");
             }
-            var caller = Identity(actorId); var attacker = Identity(attackerId);
+            var caller = Identity(actorId);
+            var attacker = Identity(attackerId);
             if (records.GetEffective(caller).Signature != "ACHR")
                 throw new InvalidDataException("Selected corpse fixture is not a winning ACHR.");
             if (records.GetEffective(attacker).Signature is not ("ACHR" or "ACRE"))
@@ -52,16 +54,23 @@ public partial class NativeActorPerformanceAudit
                 original.Ragdoll is not null)
                 throw new InvalidDataException("Selected genuine checkpoint has no living stopped-binding source fixture.");
             var sourceFailure = original.PackageBindingFailure;
-            var quests = new FalloutQuestState(records); quests.Restore(campaign.Quests!);
-            var globals = FalloutGlobalState.Read(records); globals.Restore(campaign.Globals!);
+            var quests = new FalloutQuestState(records);
+            quests.Restore(campaign.Quests!);
+            var globals = FalloutGlobalState.Read(records);
+            globals.Restore(campaign.Globals!);
             var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records),
-                FalloutCalendar.Read(Path.Combine(game, "FalloutNV.exe"))); clock.Restore(campaign.GameTime!);
+                FalloutCalendar.Read(Path.Combine(game, "FalloutNV.exe")));
+            clock.Restore(campaign.GameTime!);
             using var world = new FalloutReferenceWorld(records);
-            world.RestoreEncounterZones(campaign.EncounterZones); world.Restore(sourceReferences);
-            world.RestoreActorOverrides(campaign.ActorOverrides); world.RestoreFactionRelations(campaign.FactionRelations);
-            var cell = FalloutCellSceneReader.Read(records, world.Placement(caller).Cell); world.LoadCell(cell);
+            world.RestoreEncounterZones(campaign.EncounterZones);
+            world.Restore(sourceReferences);
+            world.RestoreActorOverrides(campaign.ActorOverrides);
+            world.RestoreFactionRelations(campaign.FactionRelations);
+            var cell = FalloutCellSceneReader.Read(records, world.Placement(caller).Cell);
+            world.LoadCell(cell);
             var placed = cell.References.Single(value => value.FormKey == caller);
-            var config = RuntimeConfiguration.Load(); var units = config.World.GameUnitsToMeters;
+            var config = RuntimeConfiguration.Load();
+            var units = config.World.GameUnitsToMeters;
             var vitals = campaign.Vitals ?? throw new InvalidDataException("Reached save has no player vitals.");
             var level = vitals.Level;
             var context = new NativeActorCombatContext(() => null, () => vitals,
@@ -89,13 +98,21 @@ public partial class NativeActorPerformanceAudit
                     actor.Combat = RuntimeNativeActorCombat.Attach(actor, actor.Skeleton, actor.Appearance.SkeletonPath,
                         owner, owner.Get(caller), records, content, 2, 3, context);
                     actor.ConfigureAi(records, quests, cell, Placement, clock: clock, globals: globals, world: owner);
-                    fixture.AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false);
-                    actor.Combat.SetProcess(false); actor.Combat.SetPhysicsProcess(false);
+                    fixture.AddChild(actor);
+                    actor.SetProcess(false);
+                    actor.SetPhysicsProcess(false);
+                    actor.Combat.SetProcess(false);
+                    actor.Combat.SetPhysicsProcess(false);
                     return actor;
                 }
-                catch { actor.Free(); throw; }
+                catch
+                {
+                    actor.Free();
+                    throw;
+                }
             }
-            var warm = Assemble(world); using var warmLifetime = new PackageFixtureLifetime(warm);
+            var warm = Assemble(world);
+            using var warmLifetime = new PackageFixtureLifetime(warm);
             if (JsonSerializer.Serialize(world.Get(caller).Capture()) != JsonSerializer.Serialize(original))
                 throw new InvalidDataException("Source cold attachment changed the selected genuine pre-hit checkpoint.");
             if (pendingSelection) warm.EvaluatePackages(false);
@@ -147,7 +164,8 @@ public partial class NativeActorPerformanceAudit
             var deadRagdoll = dead.Ragdoll!;
             if (deadRagdoll.Bodies.Count == 0 || deadRagdoll.Bodies.Any(body => body.Transform.Any(value => !float.IsFinite(value))))
                 throw new InvalidDataException("Corpse fixture lacks the complete native source rig.");
-            fixture.RemoveChild(warm); world.UnloadCell(cell.Cell.FormKey);
+            fixture.RemoveChild(warm);
+            world.UnloadCell(cell.Cell.FormKey);
             var retired = world.Get(caller);
             if (retired.CaptureEngagement is not null || retired.CaptureRagdoll is not null ||
                 retired.CaptureCorpseEquipment is not null || retired.CanCaptureCorpseEquipment is not null ||
@@ -161,15 +179,19 @@ public partial class NativeActorPerformanceAudit
             using var cold = new FalloutReferenceWorld(records);
             cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(afterUnload))!);
             cold.RestoreActorOverrides(equipment is null ? campaign.ActorOverrides : world.CaptureActorOverrides());
-            cold.RestoreFactionRelations(campaign.FactionRelations); cold.LoadCell(cell);
-            var resumed = Assemble(cold); using var resumedLifetime = new PackageFixtureLifetime(resumed);
+            cold.RestoreFactionRelations(campaign.FactionRelations);
+            cold.LoadCell(cell);
+            var resumed = Assemble(cold);
+            using var resumedLifetime = new PackageFixtureLifetime(resumed);
             if (cold.Get(caller).PackageBindingFailureCaptureReady || cold.PendingProcedureCaptureCount == 0)
                 throw new InvalidDataException("Cold corpse was admitted before its deferred physical owner existed.");
-            var initialized = new TaskCompletionSource(); Callable.From(() => initialized.SetResult()).CallDeferred();
+            var initialized = new TaskCompletionSource();
+            Callable.From(() => initialized.SetResult()).CallDeferred();
             await initialized.Task;
             if (resumed.Combat!.Error is not null || !resumed.Combat.StoppedAiPoseCaptureReady || cold.PendingProcedureCaptureCount != 0)
                 throw new InvalidDataException("Cold corpse did not acquire the real deferred native physical owner: " + resumed.Combat.Error);
-            var actual = cold.Get(caller).Capture(); RequireStoppedCorpse(actual, original, sourceFailure);
+            var actual = cold.Get(caller).Capture();
+            RequireStoppedCorpse(actual, original, sourceFailure);
             if (equipment is not null) RequireCorpseEquipmentConservation(actual, equipment);
             RequireCorpsePose(actual.Ragdoll!, deadRagdoll);
             if (JsonSerializer.Serialize(actual with { Ragdoll = deadRagdoll }) != JsonSerializer.Serialize(dead))
@@ -184,7 +206,8 @@ public partial class NativeActorPerformanceAudit
                 throw new InvalidDataException("Cold corpse has no complete live source body graph.");
             foreach (var delta in new[] { 0d, .125, .25 })
             {
-                resumed._Process(delta); resumed.Combat._PhysicsProcess(delta);
+                resumed._Process(delta);
+                resumed.Combat._PhysicsProcess(delta);
                 if (resumed.AiError != sourceFailure.Error || cold.Get(caller).PackageBindingFailure is null ||
                     JsonSerializer.Serialize(cold.Get(caller).Capture() with { Ragdoll = deadRagdoll }) != JsonSerializer.Serialize(dead))
                     throw new InvalidDataException("Stopped cold corpse resumed living selection or replayed consumed source effects.");
@@ -216,7 +239,10 @@ public partial class NativeActorPerformanceAudit
                 "sourceFaultAndConsumedPrefix=true combatHistory=true childFirstRetirement=true nativeCold=true deferredCaptureGuard=true " +
                 "randomAndClocks=true deathNotRepeated=true sourceDriftAtomic=true fixture=owned-component campaignAndPixels=unverified recording=false");
         }
-        finally { if (GodotObject.IsInstanceValid(fixture)) fixture.Free(); }
+        finally
+        {
+            if (GodotObject.IsInstanceValid(fixture)) fixture.Free();
+        }
     }
 
     private static void RequireStoppedCorpse(FalloutReferenceSnapshot dead, FalloutReferenceSnapshot original,
@@ -262,6 +288,7 @@ public partial class NativeActorPerformanceAudit
             }
             else result.Add(new { path, warm = first.GetRawText(), cold = second.GetRawText() });
         }
-        Compare(warm, cold, "reference"); return result;
+        Compare(warm, cold, "reference");
+        return result;
     }
 }

@@ -129,24 +129,34 @@ internal static class FalloutNpcAppearanceResolver
                 (part.BipedSlots & (primarySlots & ~armor.BipedSlots)) == 0)).ToArray();
             foreach (var armorPart in armorParts.Where(part => part.ModelPath is null && part.BipedSlots != 0))
                 blockers.Add($"sex-specific-equipped-model-absent:{armorPart.Source}");
-            var slots = armorParts.Aggregate(0u, (mask, part) => mask | part.BipedSlots);
+            var slots = armorParts.Where(part => part.ModelPath is not null).Aggregate(0u, (mask, part) => mask | part.BipedSlots);
             occupied |= slots;
             parts.AddRange(armorParts.Where(part => part.ModelPath is not null));
         }
-        // Body slots are explicit in both RACE INDX and ARMO/ARMA BMDT.
-        // Head-addon hiding needs the runtime's head-part policy; do not guess.
-        if ((occupied & 1) != 0)
-            blockers.Add("head-equipment-visibility-policy-required");
-        if ((occupied & 2) != 0) parts.RemoveAll(part => part.Role == "hair");
+        parts.RemoveAll(part => ReplacesHeadPart(part, occupied));
         parts.RemoveAll(part => Same(part.Source, race.FormKey) &&
             part.Role is "body" or "hand-left" or "hand-right" && (part.BipedSlots & occupied) != 0);
         return new FalloutNpcAppearance(npc.FormKey, reference, traits.FormKey, model.FormKey, inventoryOwner.FormKey,
-            female, race.FormKey, PathField(model, "MODL", "meshes", required: true)!,
+            female, race.FormKey, Bones(PathField(model, "MODL", "meshes", required: false)),
             Float(raceData, female ? 20 : 16, race), Float(raceData, female ? 28 : 24, race),
             OptionalBytes(traits, "NAM6", 4), OptionalBytes(traits, "NAM7", 4),
             appearanceState?.HairColor ?? Bytes(model, "HCLR", 4), appearanceState?.HairLength ?? OptionalBytes(model, "LNAM", 4),
             appearanceState?.FaceGen ?? ReadFaceGen(model, model.ReadSubrecords().ToArray()),
             raceFace, raceParts, parts, inventory, armors, selected, blockers, hair, eye, appearanceState is not null, appearanceState?.Height);
+    }
+
+    // Some people who fill themselves from a template name only the editor's marker as their model. Every person stands on the same bones.
+    private static string Bones(string? path) => path is null || path.EndsWith("marker_creature.nif", StringComparison.OrdinalIgnoreCase)
+        ? "meshes/Characters/_Male/skeleton.nif" : path;
+
+    // BMDT bit 0 replaces the race head. The face meshes, recursive HDPT
+    // attachments and hair need that head, even when the helmet omits bit 1.
+    // Hair-only equipment leaves the race face and its attachments in place.
+    internal static bool ReplacesHeadPart(FalloutNpcAppearancePart part, uint occupied)
+    {
+        if (part.Role is "armor" or "armor-addon") return false;
+        if (part.Role == "hair") return (occupied & 3) != 0;
+        return (occupied & 1) != 0 && (part.Role == "head-addon" || (part.BipedSlots & 1) != 0);
     }
 
     internal static FalloutPluginRecord TemplateOwner(FalloutPluginStack stack, FalloutPluginRecord record, ushort group)
@@ -174,9 +184,18 @@ internal static class FalloutNpcAppearanceResolver
                 sectionFemale = row.Signature == "FNAM";
                 continue;
             }
-            if (row.Signature is "HNAM" or "ENAM") { section = "face"; sectionFemale = null; continue; }
+            if (row.Signature is "HNAM" or "ENAM")
+            {
+                section = "face";
+                sectionFemale = null;
+                continue;
+            }
             if (sectionFemale != female) continue;
-            if (section == "face" && row.Signature is "FGGS" or "FGGA" or "FGTS") { faceRows.Add(row); continue; }
+            if (section == "face" && row.Signature is "FGGS" or "FGGA" or "FGTS")
+            {
+                faceRows.Add(row);
+                continue;
+            }
             if (row.Signature != "INDX" || section is not ("NAM0" or "NAM1")) continue;
             var partIndex = UInt32(row.Data.Span, race, "INDX");
             var roles = section == "NAM0" ? HeadRoles : BodyRoles;
@@ -238,7 +257,11 @@ internal static class FalloutNpcAppearanceResolver
     private static void CollectPossibleArmor(FalloutPluginStack stack, FalloutPluginRecord record,
         List<FalloutFormKey> result, HashSet<string> ancestors)
     {
-        if (record.Signature == "ARMO") { result.Add(record.FormKey); return; }
+        if (record.Signature == "ARMO")
+        {
+            result.Add(record.FormKey);
+            return;
+        }
         if (record.Signature != "LVLI") return;
         if (!ancestors.Add(record.FormKey.ToString())) throw Error(record, "leveled inventory cycle");
         foreach (var row in record.ReadSubrecords().Where(row => row.Signature == "LVLO"))
@@ -256,7 +279,7 @@ internal static class FalloutNpcAppearanceResolver
         {
             var source = Require(stack, armor.Source, "ARMO");
             if (OptionalForm(source, "BIPL") is not { } list) continue;
-            if (!FalloutFormList.Entries(stack, list, formLists).SequenceEqual(
+            if (!FalloutFormList.Entries(stack, list, formLists).Where(entry => entry is { } member && stack.GetEffective(member).Signature == "ARMA").SequenceEqual(
                 armor.Addons.Select(part => (FalloutFormKey?)part.Source))) return false;
         }
         return true;
@@ -278,6 +301,7 @@ internal static class FalloutNpcAppearanceResolver
             foreach (var entry in FalloutFormList.Entries(stack, listKey, formLists))
             {
                 if (entry is not { } member) throw new InvalidDataException("Armor addon list has a null member.");
+                if (stack.GetEffective(member).Signature != "ARMA") continue; // Tesla armour lists a whole suit among its parts
                 var addon = Require(stack, member, "ARMA");
                 var addonMask = BinaryPrimitives.ReadUInt32LittleEndian(Bytes(addon, "BMDT", 8));
                 addons.Add(ReadModel(stack, addon, "armor-addon", female ? "MOD3" : "MODL", female ? "MO3S" : "MODS",
@@ -312,11 +336,15 @@ internal static class FalloutNpcAppearanceResolver
         {
             var start = offset;
             if (data.Length - offset < 4) throw Error(owner, "alternate texture name length is absent");
-            var length = BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]); offset += 4;
+            var length = BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
+            offset += 4;
             if (length > data.Length - offset - 8) throw Error(owner, "alternate texture entry is truncated");
-            var name = Encoding.UTF8.GetString(data.Slice(offset, checked((int)length))).TrimEnd('\0'); offset += (int)length;
-            var textureKey = owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(data[offset..])); offset += 4;
-            var shapeIndex = BinaryPrimitives.ReadInt32LittleEndian(data[offset..]); offset += 4;
+            var name = Encoding.UTF8.GetString(data.Slice(offset, checked((int)length))).TrimEnd('\0');
+            offset += (int)length;
+            var textureKey = owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]));
+            offset += 4;
+            var shapeIndex = BinaryPrimitives.ReadInt32LittleEndian(data[offset..]);
+            offset += 4;
             var texture = Require(stack, textureKey, "TXST");
             var paths = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var row in texture.ReadSubrecords().Where(row => row.Signature.StartsWith("TX0", StringComparison.Ordinal)))
@@ -333,7 +361,8 @@ internal static class FalloutNpcAppearanceResolver
     internal static FalloutNpcFaceGen ReadRaceFaceGen(FalloutPluginRecord race, bool female)
     {
         if (race.Signature != "RACE") throw new InvalidDataException("Face geometry default is not RACE.");
-        bool? section = null; var faces = new List<FalloutPluginSubrecord>();
+        bool? section = null;
+        var faces = new List<FalloutPluginSubrecord>();
         foreach (var field in race.ReadSubrecords())
         {
             if (field.Signature is "MNAM" or "FNAM") section = field.Signature == "FNAM";

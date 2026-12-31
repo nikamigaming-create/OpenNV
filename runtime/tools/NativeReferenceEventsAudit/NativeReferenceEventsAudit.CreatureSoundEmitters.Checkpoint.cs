@@ -67,7 +67,11 @@ public partial class NativeReferenceEventsAudit
             }
             return world;
         }
-        catch { world.Dispose(); throw; }
+        catch
+        {
+            world.Dispose();
+            throw;
+        }
     }
 
     private static void RequireCheckpointCreature(CreatureEmitterCheckpoint checkpoint,

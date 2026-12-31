@@ -90,9 +90,13 @@ internal sealed class NativeXrHandContact : IDisposable
 
     internal Transform3D Resolve(Transform3D target, bool tracked, bool resident, double delta = 0)
     {
-        Blocked = false; Collider = 0; Normal = Vector3.Zero; Queries = 0;
+        Blocked = false;
+        Collider = 0;
+        Normal = Vector3.Zero;
+        Queries = 0;
         _target = target;
-        _pushBody = null; PushImpulse = 0;
+        _pushBody = null;
+        PushImpulse = 0;
         if (_handShapes == 0) throw new InvalidOperationException("Tracked hand has no authored contact shape.");
         if (!tracked || !resident || !target.Origin.IsFinite() || !target.Basis.IsFinite())
         {
@@ -135,6 +139,7 @@ internal sealed class NativeXrHandContact : IDisposable
                 }
             }
         }
+        if (Wedged(current, target)) current = target;
         _pose = current;
         ErrorMeters = current.Origin.DistanceTo(target.Origin);
         // Occupancy also catches a newly equipped shape or a moving obstacle.
@@ -146,18 +151,50 @@ internal sealed class NativeXrHandContact : IDisposable
         return current;
     }
 
+    // A long gun whose end rests on the floor cannot be turned on the spot, and would stay wedged for good. Where the hand by itself gets to where it
+    // is wanted, and nothing is in the way of the gun there, it comes free. One that reaches through a wall is still in the way of itself.
+    private bool Wedged(Transform3D current, Transform3D target)
+    {
+        if (!_weaponEnabled || _shapes.Count == _handShapes) return false;
+        if (current.Origin.DistanceTo(target.Origin) < .01f && current.Basis.GetRotationQuaternion().AngleTo(target.Basis.GetRotationQuaternion()) < Mathf.DegToRad(3)) return false;
+        var (blocked, collider, normal, pushed) = (Blocked, Collider, Normal, _pushBody);
+        if (Test(target, Vector3.Zero, true))
+        {
+            (Blocked, Collider, Normal, _pushBody) = (blocked, collider, normal, pushed);
+            return false;
+        }
+        SetWeaponEnabled(false);
+        var free = !Test(current, target.Origin - current.Origin, false);
+        SetWeaponEnabled(true);
+        if (free)
+        {
+            Blocked = false;
+            Collider = 0;
+            Normal = Vector3.Zero;
+            _pushBody = null;
+        }
+        else (Blocked, Collider, Normal, _pushBody) = (blocked, collider, normal, pushed);
+        return free;
+    }
+
     private bool Test(Transform3D from, Vector3 motion, bool recovery)
     {
-        _query.From = from; _query.Motion = motion; _query.RecoveryAsCollision = recovery;
+        _query.From = from;
+        _query.Motion = motion;
+        _query.RecoveryAsCollision = recovery;
         Queries++;
         var hit = PhysicsServer3D.BodyTestMotion(_body, _query, _result);
         if (hit && _result.GetCollisionCount() != 0)
         {
-            Blocked = true; Collider = _result.GetColliderId(); Normal = _result.GetCollisionNormal();
+            Blocked = true;
+            Collider = _result.GetColliderId();
+            Normal = _result.GetCollisionNormal();
             if (_result.GetCollider() is RigidBody3D { Freeze: false } dynamic)
             {
-                _pushBody = dynamic; _pushPoint = _result.GetCollisionPoint();
-                _pushNormal = Normal; _pushVelocity = _result.GetColliderVelocity();
+                _pushBody = dynamic;
+                _pushPoint = _result.GetCollisionPoint();
+                _pushNormal = Normal;
+                _pushVelocity = _result.GetColliderVelocity();
             }
         }
         return hit;
@@ -182,6 +219,8 @@ internal sealed class NativeXrHandContact : IDisposable
     public void Dispose()
     {
         PhysicsServer3D.FreeRid(_body);
-        _query.Dispose(); _result.Dispose(); _shapes.Clear();
+        _query.Dispose();
+        _result.Dispose();
+        _shapes.Clear();
     }
 }

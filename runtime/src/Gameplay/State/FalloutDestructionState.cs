@@ -48,7 +48,11 @@ internal sealed record FalloutDestructionState(string SourceSha256, float Health
                 Destroyed = state.Destroyed || stage.Destroy,
                 Disabled = state.Disabled || stage.Disable
             };
-            if (stage.CapDamage || stage.Disable) { health = threshold; break; }
+            if (stage.CapDamage || stage.Disable)
+            {
+                health = threshold;
+                break;
+            }
         }
         state = state with { Health = health, Destroyed = state.Destroyed || health == 0 };
         return (state, entered.ToArray());

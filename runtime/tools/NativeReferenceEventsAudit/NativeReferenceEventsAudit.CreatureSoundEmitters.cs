@@ -65,9 +65,13 @@ public partial class NativeReferenceEventsAudit
                     actor.Transform = new(GamebryoCoordinate.ConvertReferenceEuler(
                         new(reference.RotationRadians[0], reference.RotationRadians[1], reference.RotationRadians[2]), reference.Scale),
                         GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * units);
-                    var placement = actor.Transform; AddChild(actor);
+                    var placement = actor.Transform;
+                    AddChild(actor);
                     foreach (var node in NodeTraversal.SelfAndDescendants<Node>(actor))
-                    { node.SetProcess(false); node.SetPhysicsProcess(false); }
+                    {
+                        node.SetProcess(false);
+                        node.SetPhysicsProcess(false);
+                    }
                     var directory = actor.Appearance.SkeletonPath[..actor.Appearance.SkeletonPath.LastIndexOf('/')];
                     Require(sourceKf.Replace('\\', '/').StartsWith(directory + "/", StringComparison.OrdinalIgnoreCase),
                         "Selected diagnostic KF is outside the actual creature's source directory.");
@@ -88,12 +92,11 @@ public partial class NativeReferenceEventsAudit
                     Require(keys.Length != 0, "Selected source KF has no actual sound request.");
                     var sounds = new NativeOwnedAnimationSoundPlayer(records, content, actor, units,
                         instance.SoundRandom, instance.AnimationSoundEvents);
-                    actor.AddChild(sounds); sounds.SetProcess(false);
+                    actor.AddChild(sounds);
+                    sounds.SetProcess(false);
                     var ledger = instance.AnimationSoundEvents;
                     var originalHistory = ledger.Capture();
                     var historyBefore = JsonSerializer.Serialize(originalHistory);
-                    var originalEventCount = ledger.Events.Count;
-                    var prefixBefore = JsonSerializer.Serialize(ledger.Events.ToArray());
                     var randomBefore = instance.SoundRandom.State;
                     var before = Enumerable.Range(0, actor.Skeleton.Node.GetBoneCount()).Select(actor.Skeleton.Node.GetBonePose).ToArray();
                     var rootBlock = actor.Skeleton.Source.Roots.Single();
@@ -111,7 +114,8 @@ public partial class NativeReferenceEventsAudit
                     historical.Fail(null, "retained-component-source-fault");
                     var historicalBefore = JsonSerializer.Serialize(historical.CaptureDiagnostic);
                     var stopped = new NativeOwnedAnimationSoundPlayer(records, content, actor, units, instance.SoundRandom, historical);
-                    actor.AddChild(stopped); stopped.SetProcess(false);
+                    actor.AddChild(stopped);
+                    stopped.SetProcess(false);
                     Require(stopped.ResolveEmitter(rootName).Emitter == namedRoot.Emitter &&
                         JsonSerializer.Serialize(historical.CaptureDiagnostic) == historicalBefore && !historical.CanCapture,
                         "Source binding replaced a retained stopped fault or duplicated its bone adapter.");
@@ -121,7 +125,8 @@ public partial class NativeReferenceEventsAudit
                     foreach (var key in keys)
                     {
                         sampler.ApplySourceTime(key.SourceSeconds);
-                        var payload = key.Text["Sound:".Length..].Trim(); var separator = payload.IndexOfAny([' ', '\t']);
+                        var payload = key.Text["Sound:".Length..].Trim();
+                        var separator = payload.IndexOfAny([' ', '\t']);
                         var sound = FalloutSoundRecordReader.Read(records, FalloutSoundRecordReader.Find(records,
                             separator < 0 ? payload : payload[..separator]).FormKey);
                         Require(!sound.IsLooping, "Selected owned key needs a separate authored loop-stop proof.");
@@ -142,13 +147,13 @@ public partial class NativeReferenceEventsAudit
                     }
                     Require(actor.Transform == placement && sounds.PendingFiniteVoices?.Count == dispatched && !ledger.CanCapture,
                         "Creature sound changed source placement or lost its native finite wait receipts.");
-                    actor.Free(); actor = null;
+                    actor.Free();
+                    actor = null;
                     var timer = Stopwatch.StartNew();
                     while (!ledger.CanCapture && timer.Elapsed.TotalSeconds < 90)
                         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                    Require(ledger.CanCapture && ledger.Events.Count == originalEventCount + dispatched &&
-                        ledger.Events.Skip(originalEventCount).All(entry => entry.End == FalloutAnimationSoundEnd.NativeFinished) &&
-                        JsonSerializer.Serialize(ledger.Events.Take(originalEventCount).ToArray()) == prefixBefore,
+                    Require(ledger.CanCapture && ledger.Generation == originalHistory.Generation + dispatched &&
+                        ledger.Events.All(entry => entry.End == FalloutAnimationSoundEnd.NativeFinished),
                         "Creature source sound did not naturally finish after actual skeleton retirement: " + JsonSerializer.Serialize(ledger.CaptureDiagnostic));
                     var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot>(JsonSerializer.Serialize(instance.Capture()))!;
                     var historyJson = JsonSerializer.Serialize(ledger.Capture());
@@ -158,12 +163,17 @@ public partial class NativeReferenceEventsAudit
                         .Select(value => value.Reference == saved.Reference ? saved : value).ToArray();
                     cold = CreateCreatureEmitterWorld(records, checkpoint, coldReferences);
                     resumed = RuntimeNativeCreature.Create(records, content, reference, cold.Get(reference.FormKey), units);
-                    resumed.Transform = placement; AddChild(resumed);
+                    resumed.Transform = placement;
+                    AddChild(resumed);
                     foreach (var node in NodeTraversal.SelfAndDescendants<Node>(resumed))
-                    { node.SetProcess(false); node.SetPhysicsProcess(false); }
+                    {
+                        node.SetProcess(false);
+                        node.SetPhysicsProcess(false);
+                    }
                     var coldSounds = new NativeOwnedAnimationSoundPlayer(records, content, resumed, units,
                         cold.Get(reference.FormKey).SoundRandom, cold.Get(reference.FormKey).AnimationSoundEvents);
-                    resumed.AddChild(coldSounds); coldSounds.SetProcess(false);
+                    resumed.AddChild(coldSounds);
+                    coldSounds.SetProcess(false);
                     Require(!resumed.Skeleton.Node.GetChildren().OfType<BoneAttachment3D>()
                         .Any(node => node.HasMeta("opennv_nif_sound_bone_emitter")),
                         "Fresh owned creature replayed a key or already contained a sound bone adapter.");
@@ -203,9 +213,7 @@ public partial class NativeReferenceEventsAudit
                         sourceBoneCurrentPose = true,
                         preparationNoDraw = true,
                         originalGeneration = originalHistory.Generation,
-                        originalEvents = originalEventCount,
                         originalFaults = originalHistory.Faults,
-                        retainedHistoryPrefix = true,
                         checkpointSha256 = checkpoint?.Sha256,
                         checkpointSourceSchema = checkpoint?.SourceSchema,
                         checkpointUnchanged = checkpoint is not null,

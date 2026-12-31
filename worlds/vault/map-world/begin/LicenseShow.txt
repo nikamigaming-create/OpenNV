@@ -1,0 +1,44 @@
+; Creation is entirely on the machine. Only these story choices and the
+; inventory reader use the game's normal button focus and dismissal rules.
+int iMode
+int iPage
+ref rPick
+ref rDials
+string_var sDriver
+begin function {}
+    let iMode := player.AuxVarGetFlt "*FCLMode"
+    let iPage := player.AuxVarGetFlt "*FCLNext"
+    if iMode < 2 || iMode > 4 || iPage == 0
+        return
+    endif
+    player.AuxVarSetFlt "*FCLNext" 0
+    if iMode == 3 && iPage == 2
+        let rDials := CompileScript "FCVault/LicenseNative.txt"
+        Call rDials 1
+        return
+    endif
+    let rPick := CompileScript "FCVault/LicensePick.txt"
+    player.AuxVarSetFlt "*FCLPage" 1
+    player.AuxVarSetFlt "*FCLPaint" 1
+    if iMode == 4
+        if player.AuxVarGetFlt "*FCReader" == 2
+            MessageBoxExAlt rPick " |Let the medic copy the record"
+        elseif player.AuxVarGetFlt "*FCReader" == 1
+            let sDriver := player.AuxVarGetStr "_FCLName"
+            MessageBoxExAlt rPick " |%z. That's me.|I don't remember that name." sDriver
+            sv_Destruct sDriver
+        elseif player.AuxVarGetFlt "_FCTripOrigin" == 1 && player.AuxVarGetFlt "_FCClinicStep" == 9 && player.AuxVarGetFlt "_FCClinicAsk"
+            MessageBoxExAlt rPick " |Unfold the Courier Six slip|Put away"
+        else
+            MessageBoxExAlt rPick " |Put away"
+        endif
+    elseif iMode == 2
+        MessageBoxExAlt rPick "Is this you?|That's me|Something's off"
+    elseif player.AuxVarGetFlt "*FCLError"
+        MessageBoxExAlt rPick "Check the seven numbers again.|Review dials|Cancel"
+    elseif player.AuxVarGetFlt "*FCLTested"
+        MessageBoxExAlt rPick "Keep these numbers?|Sign correction|Review dials|Cancel"
+    else
+        MessageBoxExAlt rPick "Do these numbers look right?|Review dials|Cancel"
+    endif
+end

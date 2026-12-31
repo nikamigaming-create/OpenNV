@@ -3,7 +3,7 @@ using System.Text;
 
 namespace OpenNV.Runtime.Content;
 
-internal sealed record FalloutLandscapeOpacity(
+internal readonly record struct FalloutLandscapeOpacity(
     ushort VertexIndex,
     ushort Unknown,
     float Opacity);
@@ -106,11 +106,49 @@ internal static class FalloutLandscapeTransportResolver
     internal static FalloutLandscapeTransport? ResolveCell(FalloutPluginStack stack, FalloutCellDefinition cell, FalloutFormKey persistentCell,
         FalloutLandscapeTexture? defaultTexture = null)
     {
-        var records = stack.EffectiveCellChildren(cell.FormKey, new HashSet<string> { "LAND" }).ToArray();
-        if (records.Length != 1) throw new InvalidDataException($"Exterior CELL {cell.FormKey} has {records.Length} LAND records.");
-        return ReadLandscape(stack, records[0], persistentCell, cell.FormKey,
+        if (LandOf(stack, cell.FormKey, cell.Worldspace, cell.Coordinates) is not { } land) return null;
+        return ReadLandscape(stack, land, persistentCell, cell.FormKey,
             cell.Coordinates ?? throw new InvalidDataException("Landscape CELL has no grid coordinates."),
             cell.Worldspace ?? throw new InvalidDataException("Landscape CELL has no worldspace."), defaultTexture);
+    }
+
+    private static readonly HashSet<string> LandOnly = ["LAND"];
+
+    /// <summary>
+    /// The record that says what the ground of a cell is like. Streets, forts and other built-up places are laid on models and own none.
+    /// A land that borrows its ground takes the parent's only where it has none itself.
+    /// </summary>
+    internal static FalloutPluginRecord? LandOf(FalloutPluginStack stack, FalloutFormKey cell, FalloutFormKey? world, (int X, int Y)? at)
+    {
+        var own = stack.EffectiveCellChildren(cell, LandOnly);
+        if (own.Count > 1) throw new InvalidDataException($"Exterior CELL {cell} has {own.Count} LAND records.");
+        if (own.Count == 1) return own[0];
+        return LandParent(stack, world) is { } parent && at is { } place && FalloutExteriorGrid.CellAt(stack, parent, place) is { } lender
+            ? stack.EffectiveCellChildren(lender, LandOnly).FirstOrDefault() : null;
+    }
+
+    /// <summary>Whether the land has a shape of its own. Colours and textures may be there without one, and then there is nothing to put them on.</summary>
+    internal static bool HasShape(FalloutPluginRecord record, IReadOnlyList<FalloutPluginSubrecord> fields)
+    {
+        var data = RequiredSingle(fields, "DATA", record);
+        if (data.Length != sizeof(uint)) throw Error(record, "DATA must contain one uint32 flag field");
+        return (BinaryPrimitives.ReadUInt32LittleEndian(data.Span) & VertexDataFlag) != 0;
+    }
+
+    /// <summary>How high every point is, in game units.</summary>
+    internal static float[] ReadHeights(FalloutPluginRecord record, IReadOnlyList<FalloutPluginSubrecord> fields) =>
+        ReadHeights(RequiredSingle(fields, "VHGT", record), record);
+
+    /// <summary>The upward direction of every point, three numbers each.</summary>
+    internal static float[] ReadNormals(FalloutPluginRecord record, IReadOnlyList<FalloutPluginSubrecord> fields) =>
+        ReadNormals(RequiredSingle(fields, "VNML", record), record);
+
+    /// <summary>The colour of every point, three bytes each. White where the land does not say.</summary>
+    internal static byte[] ReadColors(FalloutPluginRecord record, IReadOnlyList<FalloutPluginSubrecord> fields)
+    {
+        var rows = fields.Where(value => value.Signature == "VCLR").ToArray();
+        if (rows.Length > 1) throw Error(record, $"contains {rows.Length} VCLR subrecords");
+        return rows.Length == 0 ? Enumerable.Repeat(byte.MaxValue, ColorBytes).ToArray() : ReadColors(rows[0].Data, record);
     }
 
     private static FalloutLandscapeTransport? ReadLandscape(
@@ -122,65 +160,18 @@ internal static class FalloutLandscapeTransportResolver
         FalloutFormKey worldspace,
         FalloutLandscapeTexture? defaultTexture)
     {
-        RequireOwnLandData(stack, worldspace);
         var source = record.ReadSubrecords().ToArray();
         var data = RequiredSingle(source, "DATA", record);
         if (data.Length != sizeof(uint))
             throw Error(record, "DATA must contain one uint32 flag field");
         var flags = BinaryPrimitives.ReadUInt32LittleEndian(data.Span);
-        var geometry = (flags & VertexDataFlag) != 0;
+        var geometry = HasShape(record, source);
         if (!geometry && source.Any(field => field.Signature is "VHGT" or "VNML"))
             throw Error(record, "geometry-free DATA conflicts with authored vertex geometry");
         var heights = geometry ? ReadHeights(RequiredSingle(source, "VHGT", record), record) : [];
         var normals = geometry ? ReadNormals(RequiredSingle(source, "VNML", record), record) : [];
-        var colorRows = source.Where(value => value.Signature == "VCLR").ToArray();
-        if (colorRows.Length > 1)
-            throw Error(record, $"contains {colorRows.Length} VCLR subrecords");
-        var colors = colorRows.Length == 0
-            ? geometry ? Enumerable.Repeat(byte.MaxValue, ColorBytes).ToArray() : []
-            : ReadColors(colorRows[0].Data, record);
-        var authoredBases = source.Where(value => value.Signature == "BTXT")
-            .Select(value => ReadLayerHeader(record, value.Data, "BTXT", baseLayer: true))
-            .ToArray();
-        if (authoredBases.Select(value => value.Quadrant).Distinct().Count() != authoredBases.Length)
-            throw Error(record, "duplicates a BTXT quadrant");
-        var baseByQuadrant = authoredBases.ToDictionary(value => value.Quadrant);
-        // An omitted (or null) BTXT selects the installation's Landscape defaults.
-        // It does not remove the quadrant's geometry or its authored alpha layers.
-        for (byte quadrant = 0; quadrant < 4; quadrant++)
-            baseByQuadrant.TryAdd(quadrant, new(new(record.Plugin.Name, 0), quadrant, 0, 0, true, []));
-        var baseLayers = baseByQuadrant.Values.OrderBy(value => value.Quadrant).ToArray();
-        var alphaLayers = new List<FalloutLandscapeLayer>();
-        FalloutLandscapeLayer? pending = null;
-        foreach (var subrecord in source)
-        {
-            if (subrecord.Signature == "ATXT")
-            {
-                if (pending is not null)
-                    throw Error(record, "ATXT is missing its VTXT rows");
-                pending = ReadLayerHeader(record, subrecord.Data, "ATXT", baseLayer: false);
-            }
-            else if (subrecord.Signature == "VTXT")
-            {
-                if (pending is null)
-                    throw Error(record, "VTXT has no preceding ATXT");
-                var effectiveTexture = pending.Texture.ObjectId == 0
-                    ? baseByQuadrant[pending.Quadrant].Texture
-                    : pending.Texture;
-                alphaLayers.Add(pending with
-                {
-                    Texture = effectiveTexture,
-                    UsesQuadrantDefault = pending.Texture.ObjectId == 0,
-                    Opacities = ReadOpacities(record, subrecord.Data),
-                });
-                pending = null;
-            }
-        }
-        if (pending is not null)
-            throw Error(record, "ATXT is missing its VTXT rows");
-        if (alphaLayers.Select(value => (value.Quadrant, value.LayerIndex)).Distinct().Count() !=
-            alphaLayers.Count)
-            throw Error(record, "duplicates an ATXT quadrant/layer index");
+        var colors = geometry || source.Any(value => value.Signature == "VCLR") ? ReadColors(record, source) : [];
+        var (baseLayers, alphaLayers) = ReadLayers(stack, record, source);
         // Colors and texture metadata may exist without height/normal geometry.
         // They do not authorize a fabricated surface or inherited height field.
         if (!geometry) return null;
@@ -200,14 +191,71 @@ internal static class FalloutLandscapeTransportResolver
             heights,
             normals,
             colors,
-            baseLayers.OrderBy(value => value.Quadrant).ToArray(),
-            alphaLayers.OrderBy(value => value.Quadrant).ThenBy(value => value.LayerIndex).ToArray(),
+            baseLayers,
+            alphaLayers,
             textures);
     }
 
-    private static void RequireOwnLandData(FalloutPluginStack stack, FalloutFormKey worldspace)
+    /// <summary>What lies under everything in each quadrant, in their order, and what is painted over it, lowest first.</summary>
+    internal static (FalloutLandscapeLayer[] Bases, FalloutLandscapeLayer[] Painted) ReadLayers(FalloutPluginStack stack, FalloutPluginRecord record,
+        IReadOnlyList<FalloutPluginSubrecord> source)
     {
-        var world = stack.GetEffective(worldspace);
+        var authoredBases = source.Where(value => value.Signature == "BTXT")
+            .Select(value => ReadLayerHeader(record, value.Data, "BTXT", baseLayer: true))
+            .ToArray();
+        if (authoredBases.Select(value => value.Quadrant).Distinct().Count() != authoredBases.Length)
+            throw Error(record, "duplicates a BTXT quadrant");
+        var baseByQuadrant = authoredBases.ToDictionary(value => value.Quadrant);
+        // An omitted (or null) BTXT selects the installation's Landscape defaults.
+        // It does not remove the quadrant's geometry or its authored alpha layers.
+        for (byte quadrant = 0; quadrant < 4; quadrant++)
+            baseByQuadrant.TryAdd(quadrant, new(new(record.Plugin.Name, 0), quadrant, 0, 0, true, []));
+        var baseLayers = baseByQuadrant.Values.OrderBy(value => value.Quadrant).ToArray();
+        // A few shipped layers name something that is no ground texture at all; those fall back like an empty name.
+        bool Paints(FalloutFormKey key) => key.ObjectId == 0 || stack.TryGetEffective(key, out var named) && named.Signature == "LTEX";
+        for (var index = 0; index < baseLayers.Length; index++)
+            if (!Paints(baseLayers[index].Texture))
+                baseLayers[index] = baseByQuadrant[baseLayers[index].Quadrant] = baseLayers[index] with { Texture = new(record.Plugin.Name, 0), UsesQuadrantDefault = true };
+        var alphaLayers = new List<FalloutLandscapeLayer>();
+        FalloutLandscapeLayer? pending = null;
+        foreach (var subrecord in source)
+        {
+            if (subrecord.Signature == "ATXT")
+            {
+                if (pending is not null)
+                    throw Error(record, "ATXT is missing its VTXT rows");
+                pending = ReadLayerHeader(record, subrecord.Data, "ATXT", baseLayer: false);
+            }
+            else if (subrecord.Signature == "VTXT")
+            {
+                if (pending is null)
+                    throw Error(record, "VTXT has no preceding ATXT");
+                if (!Paints(pending.Texture)) pending = pending with { Texture = new(record.Plugin.Name, 0) };
+                var effectiveTexture = pending.Texture.ObjectId == 0
+                    ? baseByQuadrant[pending.Quadrant].Texture
+                    : pending.Texture;
+                alphaLayers.Add(pending with
+                {
+                    Texture = effectiveTexture,
+                    UsesQuadrantDefault = pending.Texture.ObjectId == 0,
+                    Opacities = ReadOpacities(record, subrecord.Data),
+                });
+                pending = null;
+            }
+        }
+        if (pending is not null)
+            throw Error(record, "ATXT is missing its VTXT rows");
+        if (alphaLayers.Select(value => (value.Quadrant, value.LayerIndex)).Distinct().Count() !=
+            alphaLayers.Count)
+            throw Error(record, "duplicates an ATXT quadrant/layer index");
+        return (baseLayers, [.. alphaLayers.OrderBy(value => value.Quadrant).ThenBy(value => value.LayerIndex)]);
+    }
+
+    /// <summary>The land whose ground this one borrows, if it says so.</summary>
+    private static FalloutFormKey? LandParent(FalloutPluginStack stack, FalloutFormKey? worldspace)
+    {
+        if (worldspace is null) return null;
+        var world = stack.GetEffective(worldspace.Value);
         if (world.Signature != "WRLD") throw new InvalidDataException("LAND world owner is not WRLD.");
         var fields = world.ReadSubrecords().ToArray();
         var parents = fields.Where(field => field.Signature == "WNAM").ToArray();
@@ -215,13 +263,11 @@ internal static class FalloutLandscapeTransportResolver
         if (parents.Length > 1 || parents.Length == 1 && parents[0].Data.Length != 4 ||
             flags.Length > 1 || flags.Length == 1 && flags[0].Data.Length != 2)
             throw new InvalidDataException("WRLD LAND parent has malformed WNAM/PNAM.");
-        if (parents.Length == 0) return;
-        if (flags.Length != 1) throw new NotSupportedException("WRLD LAND parent has no qualified PNAM flags.");
+        if (parents.Length == 0 || flags.Length == 0 || (BinaryPrimitives.ReadUInt16LittleEndian(flags[0].Data.Span) & 1) == 0) return null;
         var parent = world.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(parents[0].Data.Span));
         if (parent is not null && stack.GetEffective(parent.Value).Signature != "WRLD")
             throw new InvalidDataException("WRLD LAND parent is not WRLD.");
-        if ((BinaryPrimitives.ReadUInt16LittleEndian(flags[0].Data.Span) & 1) != 0)
-            throw new NotSupportedException($"WRLD {worldspace} LAND inheritance requires its native consumer owner.");
+        return parent;
     }
 
     private static FalloutLandscapeLayer ReadLayerHeader(
@@ -337,7 +383,7 @@ internal static class FalloutLandscapeTransportResolver
         return data.ToArray();
     }
 
-    private static FalloutLandscapeTexture ReadTexture(FalloutPluginStack stack, FalloutFormKey key)
+    internal static FalloutLandscapeTexture ReadTexture(FalloutPluginStack stack, FalloutFormKey key)
     {
         var ltex = stack.GetEffective(key);
         if (ltex.Signature != "LTEX")

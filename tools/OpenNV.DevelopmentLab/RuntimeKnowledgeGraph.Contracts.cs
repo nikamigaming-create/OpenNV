@@ -31,7 +31,7 @@ internal static partial class RuntimeKnowledgeGraph
                 var id = graph.Node("contract:" + contract.Id, "reviewed-contract", contract.Label,
                     new
                     {
-                        document = "docs/compiled-script-contracts.md",
+                        document = "docs/plan.md",
                         contract.Boundary,
                         provenance = "neutral-behavior-contract-no-reference-code-import"
                     });
@@ -45,7 +45,7 @@ internal static partial class RuntimeKnowledgeGraph
         {
             if (!files.Contains(contract.OwnerFile, StringComparer.Ordinal) || !files.Contains(contract.TestFile, StringComparer.Ordinal)) continue;
             var id = graph.Node("contract:" + contract.Id, "reviewed-contract", contract.Label,
-                new { document = "docs/compiled-script-contracts.md", contract.Boundary });
+                new { document = "docs/plan.md", contract.Boundary });
             graph.Edge(id, "implemented-contract-owner", "opennv-file:" + contract.OwnerFile, "reviewed-bounded-contract-only");
             graph.Edge(id, "contract-test-source", "opennv-file:" + contract.TestFile, "source-reference-not-test-result");
         }

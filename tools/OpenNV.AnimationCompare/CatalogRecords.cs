@@ -31,7 +31,8 @@ internal static partial class Catalog
                     var counts = new Dictionary<string, int>(StringComparer.Ordinal);
                     foreach (var field in fields)
                     {
-                        var occurrence = counts.GetValueOrDefault(field.Signature); counts[field.Signature] = occurrence + 1;
+                        var occurrence = counts.GetValueOrDefault(field.Signature);
+                        counts[field.Signature] = occurrence + 1;
                         if (field.Signature == "EDID") editor = Encoding.Latin1.GetString(field.Data.Span).TrimEnd('\0');
                         if (field.Signature is not ("MODL" or "MOD2" or "MOD3" or "MOD4" or "MOD5" or "MNAM" or "FNAM" or "NIFZ" or "KFFZ")) continue;
                         if (field.Data.IsEmpty || field.Data.Span[^1] != 0) continue; // Non-string use of a context-dependent tag.
@@ -62,7 +63,9 @@ internal static partial class Catalog
                 catch (Exception error) when (SourceError(error)) { failures.Add(Failure("record", key.ToString(), error)); }
                 Row(rows, new CatalogRecord(key.ToString(), records.RuntimeFormId(key), record.Signature, record.Plugin.Name,
                     hash, record.IsDeleted, editor.Length == 0 ? null : editor, declarations, failures));
-                _failures.AddRange(failures); _recordCount++; if (record.IsDeleted) _deletedCount++;
+                _failures.AddRange(failures);
+                _recordCount++;
+                if (record.IsDeleted) _deletedCount++;
                 if (_recordCount % 10000 == 0) progress?.Invoke($"Catalog winning records {_recordCount}/{keys.Length}; explicit failures {_failures.Count}.");
             }
             foreach (var path in _modelOwners.Keys.Order(StringComparer.Ordinal)) ReadResource(path);

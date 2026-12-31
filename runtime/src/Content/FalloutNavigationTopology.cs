@@ -9,10 +9,18 @@ internal static class FalloutNavigationTopology
         {
             var repeated = false;
             for (var previous = 0; previous < index; ++previous)
-                if (first[previous] == first[index]) { repeated = true; break; }
+                if (first[previous] == first[index])
+                {
+                    repeated = true;
+                    break;
+                }
             if (repeated) continue;
             for (var other = 0; other < second.Count; ++other)
-                if (first[index] == second[other]) { ++count; break; }
+                if (first[index] == second[other])
+                {
+                    ++count;
+                    break;
+                }
         }
         return count;
     }

@@ -20,14 +20,22 @@ internal static class InputControlContracts
                 reads++;
                 return name switch
                 {
-                    "Forward" => "0011FF13", "Back" => "001FFF14", "Activate" => "0012FF0A",
-                    "Use" => "00FF0011", "Block" => "00380110", _ => "00FFFFFF",
+                    "Forward" => "0011FF13",
+                    "Back" => "001FFF14",
+                    "Activate" => "0012FF0A",
+                    "Use" => "00FF0011",
+                    "Block" => "00380110",
+                    _ => "00FFFFFF",
                 };
             }
             var controls = new FalloutInputControls(Source, profile);
             var defaultReads = 0;
             var fresh = new FalloutInputControls(name => name == "Forward" ? "002AFF00" : null,
-                defaults: _ => { defaultReads++; return new(61, 255); });
+                defaults: _ =>
+                {
+                    defaultReads++;
+                    return new(61, 255);
+                });
             Require(fresh.Get(0) == 42 && fresh.Get(1) == 61 && defaultReads == 27,
                 "An absent control failed to read its source default, or a file override lost precedence.");
             Reject(() => new FalloutInputControls(_ => null).Get(0));
@@ -41,7 +49,10 @@ internal static class InputControlContracts
             Require(controls.Get(4, 1) == 257 && controls.Get(6, 1) == 256 && controls.Get(6) == 56,
                 "Mouse swap changed the keyboard lane or its DirectInput offset.");
             var version = controls.Revision;
-            void RejectNativeKey() { if (controls.Get(0) == 250) throw new NotSupportedException("Unbound physical key."); }
+            void RejectNativeKey()
+            {
+                if (controls.Get(0) == 250) throw new NotSupportedException("Unbound physical key.");
+            }
             controls.Changed += RejectNativeKey;
             Reject(() => controls.Set(0, 250));
             controls.Changed -= RejectNativeKey;
@@ -52,7 +63,8 @@ internal static class InputControlContracts
                 () => FalloutInputControls.Index(.5), () => FalloutInputControls.Index(double.NaN) }) Reject(action);
             Require(controls.Get(0) == 31 && controls.Revision == version, "Invalid input mutated control settings.");
 
-            var header = new byte[20]; header[16] = 1;
+            var header = new byte[20];
+            header[16] = 1;
             BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 2);
             var bytes = Join(Record("TES4", 0, Field("HEDR", new byte[12])),
                 Record("QUST", 0x10, Field("EDID", Text("ControlQuest")), Field("DATA", [1, 0, 0, 0, 0, 0, 0, 0]),
@@ -62,7 +74,8 @@ internal static class InputControlContracts
                         "SetAltControl 4 258\nset seen to GetControl 16 + GetAltControl 4\n" +
                         "if (IsControlPressed 16 2) && (IsKeyPressed (GetControl 16)) && (IsControlPressed 4) && (GetNumKeysPressed == 1)\n" +
                         "set once to 1\nendif\nendif\nend"))));
-            var path = Path.Combine(directory, "Controls.esm"); File.WriteAllBytes(path, bytes);
+            var path = Path.Combine(directory, "Controls.esm");
+            File.WriteAllBytes(path, bytes);
             using var records = FalloutPluginStack.Load(directory, ["Controls.esm"]);
             using var world = new FalloutReferenceWorld(records, controls: controls);
             var quests = new FalloutQuestState(records);
@@ -71,7 +84,8 @@ internal static class InputControlContracts
             FalloutFormKey Key(uint id) => new("Controls.esm", id);
             var executor = new FalloutReferenceScripts(records, world, quests,
                 new((_, _) => false, _ => throw new InvalidOperationException("Input commands invented presentation effects."), Events: events));
-            var script = records.GetEffective(Key(0x11)); var quest = records.GetEffective(Key(0x10));
+            var script = records.GetEffective(Key(0x11));
+            var quest = records.GetEffective(Key(0x10));
             void Run(string body) => executor.ExecuteProgram(quest, script,
                 FalloutGameModeProgram.Read("begin GameMode\n" + body + "\nend"), 0);
             Run("SetControl (16) (44)\nSetControl 4 256 1\nset seen to GetControl 16 + GetControl 4 1");
@@ -116,21 +130,32 @@ internal static class InputControlContracts
     private static byte[] Join(params byte[][] fields) => fields.SelectMany(value => value).ToArray();
     private static byte[] Local(uint index, string name)
     {
-        var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, index);
+        var data = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, index);
         return Join(Field("SLSD", data), Field("SCVR", Text(name)));
     }
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException or JsonException) { return; }

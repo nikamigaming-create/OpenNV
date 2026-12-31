@@ -18,7 +18,8 @@ internal static class OwnedDialogueInventoryProbe
         var conditions = topic.Infos.SelectMany(info => info.Conditions.Select(data => FalloutCondition.Read(info.Record, data)))
             .Where(condition => condition.Function == 47).ToArray();
         if (conditions.Length == 0) throw new InvalidDataException("Source topic has no inventory conditions.");
-        var player = new FalloutPlayerInventory(123); var playerReference = records.RuntimeFormKey(0x14);
+        var player = new FalloutPlayerInventory(123);
+        var playerReference = records.RuntimeFormKey(0x14);
         var commands = new FalloutInventoryCommands(records, world, player, () => 1);
         var fixtureItems = conditions.SelectMany(condition => Entries(condition.FormArgument1)).Distinct()
             .Where(key => records.GetEffective(key).Signature is "MISC" or "ALCH" or "WEAP" or "ARMO" or "KEYM" or "AMMO").ToArray();
@@ -37,7 +38,12 @@ internal static class OwnedDialogueInventoryProbe
             var subjectInventory = expectedSubject == playerReference ? player : world.Inventory(expectedSubject, 1).Contents;
             var snapshot = JsonSerializer.Serialize(subjectInventory.Capture());
             FalloutFormKey? queried = null, argument = null;
-            double Query(FalloutFormKey reference, FalloutFormKey item) { queried = reference; argument = item; return commands.ItemCount(reference, item); }
+            double Query(FalloutFormKey reference, FalloutFormKey item)
+            {
+                queried = reference;
+                argument = item;
+                return commands.ItemCount(reference, item);
+            }
             var context = new FalloutDialogueConditions(records, quests, actor.FormKey, identity,
                 runtime: _ => throw new InvalidOperationException("Inventory query escaped its state owner."), itemCount: Query);
             var expected = Total(subjectInventory, condition.FormArgument1);

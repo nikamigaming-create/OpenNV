@@ -15,22 +15,26 @@ public partial class NativePlayerPresentationAudit : Node3D
             if (args is ["--owned-object-physics", var physicsRoot])
             {
                 await AuditOwnedObjectPhysics(physicsRoot);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--owned-grab", var grabRoot])
             {
                 await AuditOwnedGrab(grabRoot);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args.Length >= 6 && args[0] == "--owned-weapon-action")
             {
                 await AuditOwnedWeaponAction(args[1], args[2], args[3], args[4], args[5], args.Skip(6).ToArray());
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args is ["--owned-weapon-action-installed", var installedGame, var installedCheckpoint, var installedWeapon])
             {
                 await AuditOwnedWeaponAction(installedGame, null, null, installedCheckpoint, installedWeapon, []);
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args.Length != 2 && !(args.Length == 4 && args[2] == "--weapon-coverage") &&
                 !(args.Length == 3 && args[2] is "--combat-controls" or "--xr-weapon-controls" or "--weapon-preparation"))
@@ -43,7 +47,8 @@ public partial class NativePlayerPresentationAudit : Node3D
             {
                 if (args[2] == "--weapon-preparation") await AuditWeaponPreparation(records, saved);
                 else await AuditCombatControls(records, content, saved, args[2] == "--xr-weapon-controls");
-                GetTree().Quit(); return;
+                GetTree().Quit();
+                return;
             }
             if (args.Length == 4)
             {
@@ -63,7 +68,8 @@ public partial class NativePlayerPresentationAudit : Node3D
                     RuntimeNativePlayerActor? actor = null;
                     try
                     {
-                        actor = new(records, content, appearance, weapon, first, .0142875f, Colors.White); AddChild(actor);
+                        actor = new(records, content, appearance, weapon, first, .0142875f, Colors.White);
+                        AddChild(actor);
                         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                         actor.Advance(.2, Vector3.Zero, true, false);
                         if (actor.Error is not null) throw new NotSupportedException(actor.Error);
@@ -83,7 +89,8 @@ public partial class NativePlayerPresentationAudit : Node3D
                             actor.PosePipBoy(actor.PipBoyDuration);
                             RemoveChild(actor);
                             var device = new NativeOwnedRenderedDevice("meshes/pipboy3000/pipboyarm.nif", FalloutInstallationSettings.Read(content), true, actor);
-                            AddChild(device); device.Size = new(1280, 720);
+                            AddChild(device);
+                            device.Size = new(1280, 720);
                             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                             device.PosePipBoy(actor.PipBoyDuration);
                             var screen = device.Geometry(device.ScreenName);
@@ -95,7 +102,8 @@ public partial class NativePlayerPresentationAudit : Node3D
                                 new Vector2(points.Max(point => point.X) - points.Min(point => point.X), points.Max(point => point.Y) - points.Min(point => point.Y)));
                             GD.Print("OPENNV_PIPBOY_SCREEN_PROJECTION " + rect);
                             if (!new Rect2(0, 0, 1280, 720).Encloses(rect)) throw new InvalidOperationException("Raised Pip-Boy screen is outside the source camera viewport.");
-                            device.Free(); actor = null;
+                            device.Free();
+                            actor = null;
                         }
                         if (actor is not null)
                         {
@@ -110,7 +118,10 @@ public partial class NativePlayerPresentationAudit : Node3D
                                     {
                                         shot.RequireInstantRay();
                                         try { actor.PrepareMuzzle(shot.Projectile); }
-                                        catch (NotSupportedException error) { GD.Print($"OPENNV_MUZZLE_PRESENTATION_UNBOUND weapon={held.Form} error={error.Message}"); }
+                                        catch (NotSupportedException error)
+                                        {
+                                            GD.Print($"OPENNV_MUZZLE_PRESENTATION_UNBOUND weapon={held.Form} error={error.Message}");
+                                        }
                                         var muzzle = actor.ProjectileTransform();
                                         if (!muzzle.Origin.IsFinite() || !muzzle.Basis.IsFinite()) throw new InvalidDataException("Source projectile transform is invalid.");
                                         actor.FlashMuzzle();
@@ -127,8 +138,11 @@ public partial class NativePlayerPresentationAudit : Node3D
                                         if (actor.Error is not null) throw new NotSupportedException(actor.Error);
                                         GD.Print($"OPENNV_PLAYER_ACTION_BOUND first={first} weapon={held.Form} group={group} keys={action.TextKeys.Count}");
                                     }
-                                actor.SetAction(null, 0); actor.SetDrawn(false); actor.Advance(0, Vector3.Zero, true, false);
-                                actor.SetDrawn(true); actor.Advance(0, Vector3.Zero, true, false);
+                                actor.SetAction(null, 0);
+                                actor.SetDrawn(false);
+                                actor.Advance(0, Vector3.Zero, true, false);
+                                actor.SetDrawn(true);
+                                actor.Advance(0, Vector3.Zero, true, false);
                             }
                             foreach (var motion in new[] { Vector3.Forward, Vector3.Back, Vector3.Left, Vector3.Right })
                             {
@@ -143,8 +157,13 @@ public partial class NativePlayerPresentationAudit : Node3D
                     finally { actor?.Free(); }
                 }
             if (failures.Count != 0) throw new NotSupportedException(string.Join("\n", failures));
-            GD.Print("OPENNV_NATIVE_PLAYER_PRESENTATION_AUDIT_PASS recording=off visual-and-controls-acceptance=separate"); GetTree().Quit();
+            GD.Print("OPENNV_NATIVE_PLAYER_PRESENTATION_AUDIT_PASS recording=off visual-and-controls-acceptance=separate");
+            GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 }

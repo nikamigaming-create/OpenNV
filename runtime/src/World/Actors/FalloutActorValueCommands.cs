@@ -20,6 +20,14 @@ internal static class FalloutActorValueCommands
     // Float for Damage/Restore. Integer extraction truncates toward zero;
     // float extraction rounds once to Float32. Keep normalized integers in
     // Double until the value owner writes Float32, including Int32.MaxValue.
+    /// <summary>Harm below nothing heals, and healing below nothing harms.</summary>
+    internal static (string Name, double Value) Directed(string name, double value) => !(value < 0) ? (name, value) : Operation(name) switch
+    {
+        FalloutActorValueOperation.Damage => ("restoreactorvalue", -value),
+        FalloutActorValueOperation.Restore => ("damageactorvalue", -value),
+        _ => (name, value),
+    };
+
     internal static double Argument(string name, double value)
     {
         var operation = Operation(name) ?? throw new NotSupportedException($"Actor-value command {name} is unbound.");

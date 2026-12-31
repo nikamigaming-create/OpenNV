@@ -1,5 +1,4 @@
 using OpenNV.Runtime.Content;
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.World.Cells;
 
@@ -11,6 +10,8 @@ internal sealed partial class FalloutReferenceWorld
     internal FalloutFormKey? CurrentPackage(FalloutFormKey reference)
     {
         var instance = Get(reference);
+        // A talking tree or an intercom keeps to no routine.
+        if (IsTalkingActivator(reference)) return null;
         if (records.GetEffective(reference).Signature is not ("ACHR" or "ACRE"))
             throw new InvalidDataException($"Current-package target {reference} is not an actor.");
         if (instance.QueryCurrentPackage is { } query) return query();
@@ -27,7 +28,7 @@ internal sealed partial class FalloutReferenceWorld
                 assignment.Validate();
                 motion.Validate();
                 var source = records.GetEffective(assignment.Package);
-                var hash = Convert.ToHexString(SHA256.HashData(source.ReadData()));
+                var hash = source.ReadDataHash();
                 if (!hash.Equals(assignment.Sha256, StringComparison.OrdinalIgnoreCase) ||
                     !hash.Equals(motion.PackageSha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Portal handoff package differs from its winning source.");
@@ -36,7 +37,8 @@ internal sealed partial class FalloutReferenceWorld
                 else motion.AccompanyPortal!.Validate(records, this, reference, source);
                 return assignment.Package;
             }
-            throw new NotSupportedException($"Resident actor {reference} has no active reference package owner.");
+            // Between two routines, or with one that could not begin: what they were last given still names it.
+            return instance.PackageAssignment is { Done: false } given ? given.Package : null;
         }
         return (UnloadedPackages ?? throw new NotSupportedException($"Actor {reference} has no active reference package owner."))
             .CurrentPackage(reference);

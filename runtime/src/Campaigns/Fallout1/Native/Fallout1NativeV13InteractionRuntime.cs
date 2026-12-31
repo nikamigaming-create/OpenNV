@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using System.Security.Cryptography;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Fallout1.Native;
 
@@ -222,6 +223,6 @@ internal sealed partial class Fallout1NativeV13InteractionRuntime : Node3D
                 };
             })
             .ToArray();
-        return new ConvexPolygonShape3D { Points = points };
+        return NativeHold.Keep(new ConvexPolygonShape3D { Points = points });
     }
 }

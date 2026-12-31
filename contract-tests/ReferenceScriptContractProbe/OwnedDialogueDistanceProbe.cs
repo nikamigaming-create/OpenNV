@@ -28,7 +28,8 @@ internal static class OwnedDialogueDistanceProbe
         var questState = JsonSerializer.Serialize(quests.Capture());
         var sourceActor = world.Placement(actor.FormKey);
         var sourceMarker = world.Placement(marker.FormKey);
-        sourceActor.Validate(); sourceMarker.Validate();
+        sourceActor.Validate();
+        sourceMarker.Validate();
         if (sourceActor.Cell != sourceMarker.Cell)
             throw new InvalidDataException("Selected range source references no longer share an interior cell.");
         var queries = 0;

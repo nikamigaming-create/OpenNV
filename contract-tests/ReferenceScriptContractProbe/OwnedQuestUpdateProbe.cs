@@ -19,7 +19,8 @@ internal static class OwnedQuestUpdateProbe
             var quest = FalloutDialogueTopic.Find(records, "QUST", questId);
             var hash = SHA256.HashData(quest.ReadData());
             var fields = quest.ReadSubrecords().ToArray();
-            var samples = new List<object>(); short stage = -1;
+            var samples = new List<object>();
+            short stage = -1;
             for (var index = 0; index < fields.Length; index++)
             {
                 if (fields[index].Signature == "INDX") stage = BinaryPrimitives.ReadInt16LittleEndian(fields[index].Data.Span);
@@ -37,7 +38,8 @@ internal static class OwnedQuestUpdateProbe
                     commands[1].Equals("AutoDisplayObjectives 0", StringComparison.OrdinalIgnoreCase) &&
                     commands[2].Equals("KillQuestUpdates", StringComparison.OrdinalIgnoreCase),
                     "Selected source quest-update sequence needs a different component audit.");
-                var queue = new FalloutHudNotifications(); var quests = new FalloutQuestState(records, queue);
+                var queue = new FalloutHudNotifications();
+                var quests = new FalloutQuestState(records, queue);
                 _ = quests.Stage(quest.FormKey);
                 var declared = quests.Capture().Single().Objectives!;
                 Require(declared.Count >= 2, "Owned objective audit requires displayed and hidden source objectives.");
@@ -53,7 +55,8 @@ internal static class OwnedQuestUpdateProbe
                         quests.Capture().Single().Objectives!.All(value => value.Completed) &&
                         !queue.Capture().QuestUpdateCancellationRequested,
                         "Owned objective commands lost source order before the HUD cancellation request.");
-                    session.AutoDisplayObjectives = effect.Enable; autoCalls++;
+                    session.AutoDisplayObjectives = effect.Enable;
+                    autoCalls++;
                 }));
                 executor.ExecuteStage(quest, entry, string.Join('\n', commands));
                 var after = quests.Capture().Single();
@@ -63,7 +66,8 @@ internal static class OwnedQuestUpdateProbe
                     autoCalls == 1 && !session.AutoDisplayObjectives && queue.Capture().QuestUpdateCancellationRequested,
                     "Owned command slice changed quest progress, display flags or session policy.");
                 var saved = JsonSerializer.Deserialize<FalloutHudNotificationsSnapshot>(JsonSerializer.Serialize(queue.Capture()))!;
-                var coldQueue = new FalloutHudNotifications(); coldQueue.Restore(saved);
+                var coldQueue = new FalloutHudNotifications();
+                coldQueue.Restore(saved);
                 var coldQuests = new FalloutQuestState(records, coldQueue);
                 coldQuests.Restore(JsonSerializer.Deserialize<FalloutQuestSnapshot[]>(JsonSerializer.Serialize(quests.Capture()))!);
                 var coldSession = new FalloutScriptSession();
@@ -71,21 +75,38 @@ internal static class OwnedQuestUpdateProbe
                 Require(coldQueue.ConsumeQuestUpdateCancellation(false) && coldQueue.Capture().Pending.Count == 0 &&
                     !coldSession.AutoDisplayObjectives && JsonSerializer.Serialize(coldQuests.Capture()) == JsonSerializer.Serialize(quests.Capture()),
                     "Cold restoration lost a pending cancellation, objective flags or session policy.");
-                samples.Add(new { sourceStage = stage, declaredObjectives = declared.Count, selectedCommands = commands.Length,
-                    completed = after.Objectives!.Count, displayed = after.Objectives.Count(value => value.Displayed) });
+                samples.Add(new
+                {
+                    sourceStage = stage,
+                    declaredObjectives = declared.Count,
+                    selectedCommands = commands.Length,
+                    completed = after.Objectives!.Count,
+                    displayed = after.Objectives.Count(value => value.Displayed)
+                });
             }
             Require(samples.Count != 0 && SHA256.HashData(quest.ReadData()).AsSpan().SequenceEqual(hash),
                 "No owned completion sequence was audited or its source bytes changed.");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                schema = "opennv-owned-quest-updates-audit/v1", quest = quest.FormKey, winner = quest.Plugin.Name,
-                samples, sourceOrder = true, questProgressRetained = true, displayRetained = true,
-                coldCancellation = true, sessionPolicyRetained = true, sourceReadOnly = true, recording = false,
+                schema = "opennv-owned-quest-updates-audit/v1",
+                quest = quest.FormKey,
+                winner = quest.Plugin.Name,
+                samples,
+                sourceOrder = true,
+                questProgressRetained = true,
+                displayRetained = true,
+                coldCancellation = true,
+                sessionPolicyRetained = true,
+                sourceReadOnly = true,
+                recording = false,
                 boundary = "isolated-owned-result-command-slice;stage-entry-ordinary-input-HUD-pixels-and-retail-parity-unverified"
             }));
         }
         finally { RuntimeLiveContentSource.Clear(); }
     }
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

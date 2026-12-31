@@ -24,7 +24,8 @@ public partial class NativeDialogueMenuAudit : Node
             var speaker = FalloutDialogueTopic.Find(records, "ACHR", "DocMitchellREF");
             var npc = records.GetEffective(FalloutDialogueTopic.RequiredForm(speaker, "NAME"));
             var slots = FalloutScriptLocals.Read(FalloutScriptLocals.AttachedScript(records, quest)!);
-            quests.EnterStage(quest.FormKey, 80); quests.ApplyObjective(quest.FormKey, 40, true, true);
+            quests.EnterStage(quest.FormKey, 80);
+            quests.ApplyObjective(quest.FormKey, 40, true, true);
             quests.SetVariable(quest.FormKey, slots["bGiveTest"], 1);
             var scripts = new FalloutReferenceScripts(records, world, quests, new((_, _) => false, effect =>
             {
@@ -41,7 +42,8 @@ public partial class NativeDialogueMenuAudit : Node
             AddChild(menu);
             var name = FalloutDialogueTopic.Text(npc.ReadSubrecords().Single(field => field.Signature == "FULL").Data.Span);
             conversation.Start(npc.FormKey, FalloutDialogueTopic.Find(records, "DIAL", "GREETING").FormKey);
-            var selections = 0; var responses = 0;
+            var selections = 0;
+            var responses = 0;
             while (conversation.Phase != "closed" && selections < 64 && responses < 256)
             {
                 menu.Show(name, conversation, conversation.Choose);
@@ -62,6 +64,10 @@ public partial class NativeDialogueMenuAudit : Node
             menu.Free();
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 }

@@ -15,8 +15,10 @@ public partial class NativeNifInstanceAudit
         var second = prototype.InstantiatePlaced(Transform3D.Identity);
         try
         {
-            AddChild(first); AddChild(second);
-            first.ProcessMode = ProcessModeEnum.Disabled; second.ProcessMode = ProcessModeEnum.Disabled;
+            AddChild(first);
+            AddChild(second);
+            first.ProcessMode = ProcessModeEnum.Disabled;
+            second.ProcessMode = ProcessModeEnum.Disabled;
             var controllers = first.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>()
                 .Where(controller => controller.HasTextKeys).ToArray();
             if (controllers.Length == 0) throw new InvalidDataException("Source has no controller text-key owner.");
@@ -29,7 +31,11 @@ public partial class NativeNifInstanceAudit
                     var keys = ((FalloutNifTextKeyExtraData)source.ReadObject(sequence.TextKeys)).Keys
                         .Where(key => key.Time >= sequence.StartTime && key.Time <= sequence.StopTime).OrderBy(key => key.Time).ToArray();
                     var actual = new List<FalloutNifTextKeyEvent>();
-                    controller.TextKeyHandler = key => { actual.Add(key); return "audit-observed-source-event"; };
+                    controller.TextKeyHandler = key =>
+                    {
+                        actual.Add(key);
+                        return "audit-observed-source-event";
+                    };
                     controller.PlaySourceSequence(name);
                     var duration = (sequence.StopTime - sequence.StartTime) / sequence.Frequency;
                     controller._Process(duration);
@@ -49,6 +55,11 @@ public partial class NativeNifInstanceAudit
                 throw new InvalidDataException("Advancing one controller published another instance's source events.");
             GD.Print($"OPENNV_OWNED_TEXT_KEYS_PASS model={model} controllers={controllers.Length} events={events} sourceOrder=true independent=true seekNoReplay=true audioOutput=unverified");
         }
-        finally { first.Free(); second.Free(); prototype.Scene.Root.Free(); }
+        finally
+        {
+            first.Free();
+            second.Free();
+            prototype.Scene.Root.Free();
+        }
     }
 }

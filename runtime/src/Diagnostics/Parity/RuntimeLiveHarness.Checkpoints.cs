@@ -73,7 +73,11 @@ internal sealed partial class RuntimeLiveHarness
             ordinaryInput = false,
             owner = "shared-campaign-save-preparation"
         };
-        if (receipt.Disposition != "pending") { _lastCheckpoint = observed; _pendingCheckpoint = null; }
+        if (receipt.Disposition != "pending")
+        {
+            _lastCheckpoint = observed;
+            _pendingCheckpoint = null;
+        }
         return observed;
     }
 }

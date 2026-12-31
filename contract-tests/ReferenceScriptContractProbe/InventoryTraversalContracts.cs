@@ -30,7 +30,8 @@ internal static partial class IngestibleContracts
     {
         FalloutFormKey Key(uint id) => new("Test.esm", id);
         using var world = new FalloutReferenceWorld(records);
-        var actor = Key(0x97); var inventory = world.Inventory(actor, 1).Contents;
+        var actor = Key(0x97);
+        var inventory = world.Inventory(actor, 1).Contents;
         var order = inventory.CaptureTraversal()!;
         Check(order.SourceOwner == Key(0x23) && order.Forms.SequenceEqual(new[] { Key(0x18), Key(8), Key(6) }) &&
             inventory.Items.Select(item => item.FormKey).SequenceEqual(new[] { Key(6), Key(8), Key(0x18) }),
@@ -41,17 +42,33 @@ internal static partial class IngestibleContracts
         Check(duplicated.Item(Key(6))?.Count == 2 && duplicated.TraversalItems is null,
             "Duplicated direct food counts were discarded or admitted with an unowned flattened count policy.");
         var draws = 0;
-        var plain = FalloutLeveledItems.Resolve(records, Key(0x161), 1, 1, _ => { ++draws; return 0; });
+        var plain = FalloutLeveledItems.Resolve(records, Key(0x161), 1, 1, _ =>
+        {
+            ++draws;
+            return 0;
+        });
         var previousDraws = draws;
-        var native = FalloutLeveledItems.Resolve(records, Key(0x161), 1, 1, _ => { ++draws; return 0; }, nativeContainerOrder: true);
+        var native = FalloutLeveledItems.Resolve(records, Key(0x161), 1, 1, _ =>
+        {
+            ++draws;
+            return 0;
+        }, nativeContainerOrder: true);
         Check(draws == previousDraws * 2 && native.Select(item => item.Form).SequenceEqual(new[] { Key(8), Key(6), Key(0x18) }) &&
             plain.GroupBy(item => item.Form).All(group => group.Sum(item => item.Variant.Count) ==
                 native.Where(item => item.Form == group.Key).Sum(item => item.Variant.Count)),
             "Native traversal reordered random draws, lost nested order or changed counts.");
         draws = 0;
-        var rolled = FalloutLeveledItems.Resolve(records, Key(0x162), 3, 1, _ => { ++draws; return 0; });
+        var rolled = FalloutLeveledItems.Resolve(records, Key(0x162), 3, 1, _ =>
+        {
+            ++draws;
+            return 0;
+        });
         previousDraws = draws;
-        var nativeRolled = FalloutLeveledItems.Resolve(records, Key(0x162), 3, 1, _ => { ++draws; return 0; }, nativeContainerOrder: true);
+        var nativeRolled = FalloutLeveledItems.Resolve(records, Key(0x162), 3, 1, _ =>
+        {
+            ++draws;
+            return 0;
+        }, nativeContainerOrder: true);
         Check(previousDraws == 3 && draws == 6 && rolled.Sum(item => item.Variant.Count) == nativeRolled.Sum(item => item.Variant.Count),
             "Retaining materialized order consumed another random roll or changed repeated-list counts.");
         var extras = FalloutLeveledItems.Resolve(records, Key(0x163), 1, 1, _ => 0, nativeContainerOrder: true);
@@ -80,7 +97,8 @@ internal static partial class IngestibleContracts
         }
         Reject(() => inventory.RestoreTraversal(records, order with { SourceSha256 = new string('0', 64) }));
         Reject(() => inventory.RestoreTraversal(records, order with { Forms = [Key(8), Key(8), Key(6)] }));
-        var detached = order.Copy(); ((FalloutFormKey[])detached.Forms)[0] = Key(1);
+        var detached = order.Copy();
+        ((FalloutFormKey[])detached.Forms)[0] = Key(1);
         Check(inventory.CaptureTraversal()!.Forms[0] == Key(0x18), "Traversal snapshots share mutable order arrays.");
         var recipient = world.Inventory(Key(0x91), 1).Contents;
         inventory.TransferTo(recipient, Key(8), 1);
@@ -124,8 +142,11 @@ internal static partial class IngestibleContracts
                 cold.LeveledItems.Additions(Key(0x160)).Count == 2,
                 "Cold inventory selection lost its world mutation owner or collapsed duplicate entries.");
             var beforeChanges = JsonSerializer.Serialize(cold.LeveledItems.Capture());
-            Reject(() => cold.LeveledItems.Restore(saved with { Lists = saved.Lists.Select((list, index) =>
-                index == 0 ? list with { Sha256 = new string('0', 64) } : list).ToArray() }));
+            Reject(() => cold.LeveledItems.Restore(saved with
+            {
+                Lists = saved.Lists.Select((list, index) =>
+                index == 0 ? list with { Sha256 = new string('0', 64) } : list).ToArray()
+            }));
             Check(beforeChanges == JsonSerializer.Serialize(cold.LeveledItems.Capture()), "Rejected leveled state restore partially published entries.");
             Reject(() => mutable.LeveledItems.Add(Key(0x162), Key(8), 1, 1, 101));
             Reject(() => mutable.LeveledItems.Add(Key(8), Key(6), 1, 1, 100));

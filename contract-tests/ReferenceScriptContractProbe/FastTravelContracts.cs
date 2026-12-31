@@ -14,15 +14,20 @@ internal static class FastTravelContracts
         Check(policy.State == new FalloutFastTravelSnapshot(true, true, false), "Initial travel policy differs.");
         policy.Apply(["0"]);
         Check(policy.State == new FalloutFastTravelSnapshot(false, true, false), "Optional wait/keep defaults differ.");
-        policy.CompleteRelocation();
-        Check(policy.State.CanTravel, "Temporary travel disable survived a cell transition.");
-        policy.Apply(["0", "0", "0"]); policy.CompleteRelocation();
+        policy.CompleteRelocation(intoTheOpen: false);
+        Check(!policy.State.CanTravel, "A move that did not lead out of a building lifted the ban on travel.");
+        policy.CompleteRelocation(intoTheOpen: true);
+        Check(policy.State.CanTravel, "The ban on travel outlasted the way into the open.");
+        policy.Apply(["0", "0", "0"]);
+        policy.CompleteRelocation(intoTheOpen: true);
         Check(policy.State.CanTravel && !policy.State.CanWait, "Cell transition changed the separate wait permission.");
-        policy.Apply(["0", "0", "1"]); policy.Apply(["0", "1", "0"]); policy.CompleteRelocation();
+        policy.Apply(["0", "0", "1"]);
+        policy.Apply(["0", "1", "0"]);
+        policy.CompleteRelocation(intoTheOpen: true);
         Check(policy.State == new FalloutFastTravelSnapshot(false, true, true), "Persistent disable was cleared by a later temporary disable.");
         var cold = new FalloutFastTravel();
         cold.Restore(JsonSerializer.Deserialize<FalloutFastTravelSnapshot>(JsonSerializer.Serialize(policy.State))!);
-        cold.CompleteRelocation();
+        cold.CompleteRelocation(intoTheOpen: true);
         Check(cold.State == policy.State, "Cold restore lost persistent travel policy.");
         cold.Apply(["1", "0"]);
         Check(cold.State == new FalloutFastTravelSnapshot(true, true, false), "Enabling travel did not enable waiting and clear persistence.");
@@ -75,7 +80,8 @@ internal static class FastTravelContracts
         float[] values = [2281, 0, 31, 23.5f, 30, 30];
         var globals = new FalloutGlobalState(keys.Select((key, index) => new FalloutGlobal(key, "Time" + index, (byte)'f', values[index], "synthetic")));
         var clock = new FalloutGameTime(globals, forms, new([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], "synthetic"));
-        var before = globals.Capture(); var beforeClock = clock.Capture();
+        var before = globals.Capture();
+        var beforeClock = clock.Capture();
         clock.ValidateFastTravel(2);
         Check(before.Values.SequenceEqual(globals.Capture().Values) && beforeClock == clock.Capture(),
             "Travel preflight advanced the live clock before arrival committed.");
@@ -84,9 +90,12 @@ internal static class FastTravelContracts
             "Successful travel did not advance the authoritative calendar across month rollover.");
         var saved = JsonSerializer.Deserialize<FalloutGameTimeSnapshot>(JsonSerializer.Serialize(clock.Capture()))!;
         var savedGlobals = JsonSerializer.Deserialize<FalloutGlobalStateSnapshot>(JsonSerializer.Serialize(globals.Capture()))!;
-        var coldGlobals = new FalloutGlobalState(globals.Sources); coldGlobals.Restore(savedGlobals);
+        var coldGlobals = new FalloutGlobalState(globals.Sources);
+        coldGlobals.Restore(savedGlobals);
         var cold = new FalloutGameTime(coldGlobals, forms, new([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], "synthetic"));
-        cold.Restore(saved); cold.AdvanceFastTravel(.25f); clock.AdvanceFastTravel(.25f);
+        cold.Restore(saved);
+        cold.AdvanceFastTravel(.25f);
+        clock.AdvanceFastTravel(.25f);
         Check(clock.Hour == 1.75f && globals.Capture().Values.SequenceEqual(coldGlobals.Capture().Values) && clock.Capture() == cold.Capture(),
             "Travel clock lost exact cold fractional continuation.");
     }
@@ -109,7 +118,8 @@ internal static class FastTravelContracts
                 if (words.Length == 0 || !new[] { "EnableFastTravel", "EnableFast" }.Contains(words[0], StringComparer.OrdinalIgnoreCase)) continue;
                 var arguments = words[1..];
                 if (!arguments.All(value => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))) continue;
-                var policy = new FalloutFastTravel(); policy.Apply(arguments);
+                var policy = new FalloutFastTravel();
+                policy.Apply(arguments);
                 var cold = new FalloutFastTravel();
                 cold.Restore(JsonSerializer.Deserialize<FalloutFastTravelSnapshot>(JsonSerializer.Serialize(policy.State))!);
                 Check(cold.State == policy.State, "Owned command lost its policy on cold restore.");
@@ -120,7 +130,10 @@ internal static class FastTravelContracts
         Console.WriteLine($"OPENNV_OWNED_FAST_TRAVEL_POLICY_PASS commands={matched} sourceReadonly=true vanillaSelection=true campaign=unverified parity=unverified");
     }
 
-    private static void Check(bool valid, string message) { if (!valid) throw new InvalidDataException(message); }
+    private static void Check(bool valid, string message)
+    {
+        if (!valid) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (InvalidDataException) { return; }

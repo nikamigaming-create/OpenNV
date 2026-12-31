@@ -11,10 +11,13 @@ public partial class NativeReferenceEventsAudit
     private static byte[] FiniteSoundFixture()
     {
         static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
-        var data = new byte[36]; data[0] = 1; data[1] = 10;
+        var data = new byte[36];
+        data[0] = 1;
+        data[1] = 10;
         var spatial = Record("SOUN", 0xb60, Field("EDID", Text("FixtureFiniteSound")),
             Field("FNAM", Text("fixture/finite.wav")), Field("SNDD", data));
-        var flatData = (byte[])data.Clone(); flatData[4] = (byte)FalloutSoundFlags.TwoDimensional;
+        var flatData = (byte[])data.Clone();
+        flatData[4] = (byte)FalloutSoundFlags.TwoDimensional;
         return spatial.Concat(Record("SOUN", 0xb61, Field("EDID", Text("FixtureFlatFiniteSound")),
             Field("FNAM", Text("fixture/finite.wav")), Field("SNDD", flatData))).ToArray();
     }
@@ -22,7 +25,8 @@ public partial class NativeReferenceEventsAudit
     private async Task FiniteSoundLifetime(FalloutPluginStack records, bool completionEdge = false, bool pausedSave = false)
     {
         using var world = new FalloutReferenceWorld(records);
-        var root = new Node3D(); AddChild(root);
+        var root = new Node3D();
+        AddChild(root);
         root.AddChild(new Camera3D { Position = new(2, 4, -4), Current = true });
         using var stream = new AudioStreamWav
         {
@@ -34,12 +38,16 @@ public partial class NativeReferenceEventsAudit
         stream.SetMeta("opennv_owned_media_sha256", Convert.ToHexString(SHA256.HashData(stream.Data)));
         var source = FalloutSoundRecordReader.Read(records, Key(0xb60));
         var random = new FalloutSoundRandomState(123);
-        var nativeFinished = 0; var sourceStops = 0; var cancellations = 0;
+        var nativeFinished = 0;
+        var sourceStops = 0;
+        var cancellations = 0;
         var leases = new List<IDisposable>();
         Node3D Emitter(FalloutFormKey reference)
         {
             var node = new Node3D { Position = new(2.5f, 3, -4) };
-            node.SetMeta("opennv_reference_form_key", reference.ToString()); root.AddChild(node); return node;
+            node.SetMeta("opennv_reference_form_key", reference.ToString());
+            root.AddChild(node);
+            return node;
         }
         (Node Node, FalloutAnimationSoundEvents Ledger, long Generation,
             NativeOwnedFiniteSoundHost.Attachment Attachment) Start(Node3D emitter, FalloutFormKey reference,
@@ -55,27 +63,36 @@ public partial class NativeReferenceEventsAudit
             var nativeEmitter = emitter.GetInstanceId();
             var receipt = new OpenNV.Runtime.Content.FalloutFiniteSoundVoice(nativeEmitter, reference,
                 generation, descriptor.FormKey, ledger.Events.Last().SoundSha256, selected.Path!, ledger.Events.Last().MediaSha256!);
-            NativeOwnedFiniteSoundHost.Attachment? attachment = null; IDisposable? registration = null;
+            NativeOwnedFiniteSoundHost.Attachment? attachment = null;
+            IDisposable? registration = null;
             FalloutFiniteSoundCompletionWait? completion = null;
             NativeOwnedFiniteSoundSaveDrain? saveDrain = null;
             var settled = false;
             void Release()
             {
-                registration?.Dispose(); attachment?.Dispose();
+                registration?.Dispose();
+                attachment?.Dispose();
                 if (!GodotObject.IsInstanceValid(node)) return;
                 if (node is AudioStreamPlayer3D spatial) spatial.Stream = null;
                 else ((AudioStreamPlayer)node).Stream = null;
                 node.QueueFree();
             }
-            void Stop() { if (node is AudioStreamPlayer3D spatial) spatial.Stop(); else ((AudioStreamPlayer)node).Stop(); }
+            void Stop()
+            {
+                if (node is AudioStreamPlayer3D spatial) spatial.Stop(); else ((AudioStreamPlayer)node).Stop();
+            }
             void Cancel()
             {
-                if (settled) return; settled = true; cancellations++;
+                if (settled) return;
+                settled = true;
+                cancellations++;
                 ledger.Cancel(generation, "Synthetic actual native voice retired.");
-                if (GodotObject.IsInstanceValid(node)) Stop(); Release();
+                if (GodotObject.IsInstanceValid(node)) Stop();
+                Release();
             }
             attachment = NativeOwnedFiniteSoundHost.Attach(records, ledger, generation, node, emitter,
-                FalloutSoundLoop.Read(descriptor), Cancel, () => { }, followEmitter); leases.Add(attachment);
+                FalloutSoundLoop.Read(descriptor), Cancel, () => { }, followEmitter);
+            leases.Add(attachment);
             FalloutFiniteSoundVoice? Pending()
             {
                 if (saveDrain is not null) return saveDrain.PendingVoice;
@@ -89,25 +106,42 @@ public partial class NativeReferenceEventsAudit
             registration = records.SoundVoices.Register(descriptor.FormKey, !flat && followEmitter ? reference : null, "synthetic-native-lifetime", () =>
                 GodotObject.IsInstanceValid(node) && NativeFinitePlaying(node), () =>
                 {
-                    if (settled) return; settled = true; sourceStops++;
-                    Stop(); ledger.Complete(generation, FalloutAnimationSoundEnd.SourceStopped); Release();
+                    if (settled) return;
+                    settled = true;
+                    sourceStops++;
+                    Stop();
+                    ledger.Complete(generation, FalloutAnimationSoundEnd.SourceStopped);
+                    Release();
                 }, Cancel, reference, Pending, () => completion?.State, () =>
                 {
                     var wait = completion ?? throw new NotSupportedException("Fixture has no original observed native playback.");
                     saveDrain = new NativeOwnedFiniteSoundSaveDrain(records, ledger, receipt, node, wait,
                         () => !settled && attachment is { Alive: true }, () => saveDrain = null);
                     return saveDrain;
-                }); leases.Add(registration);
+                });
+            leases.Add(registration);
             node.TreeExiting += Cancel;
             void Finished()
             {
                 if (suppressSourceFinished) return;
                 saveDrain?.NativeFinished();
-                if (settled) return; settled = true; nativeFinished++;
-                ledger.Complete(generation, FalloutAnimationSoundEnd.NativeFinished); Release();
+                if (settled) return;
+                settled = true;
+                nativeFinished++;
+                ledger.Complete(generation, FalloutAnimationSoundEnd.NativeFinished);
+                Release();
             }
-            if (node is AudioStreamPlayer3D positioned) { positioned.Finished += Finished; positioned.Play(); }
-            else { var unpositioned = (AudioStreamPlayer)node; unpositioned.Finished += Finished; unpositioned.Play(); }
+            if (node is AudioStreamPlayer3D positioned)
+            {
+                positioned.Finished += Finished;
+                positioned.Play();
+            }
+            else
+            {
+                var unpositioned = (AudioStreamPlayer)node;
+                unpositioned.Finished += Finished;
+                unpositioned.Play();
+            }
             if (NativeFinitePlayback(node) is { } initial)
             {
                 completion = new(receipt, node.GetInstanceId(), initial.GetInstanceId(), stream.GetInstanceId());
@@ -131,13 +165,15 @@ public partial class NativeReferenceEventsAudit
                 foreach (var flat in new[] { false, true })
                     foreach (var alreadyPaused in new[] { false, true })
                     {
-                        var emitter = Emitter(Key(0x901)); var active = Start(emitter, Key(0x901), flat: flat);
+                        var emitter = Emitter(Key(0x901));
+                        var active = Start(emitter, Key(0x901), flat: flat);
                         results.Add(await ProvePausedFiniteSave(records, world, [active.Node], "synthetic-native-fixture", alreadyPaused));
                     }
                 foreach (var alreadyPaused in new[] { false, true })
                 {
                     var emitter = Emitter(Key(0x901));
-                    var spatial = Start(emitter, Key(0x901)); var flat = Start(emitter, Key(0x901), flat: true);
+                    var spatial = Start(emitter, Key(0x901));
+                    var flat = Start(emitter, Key(0x901), flat: true);
                     results.Add(await ProvePausedFiniteSave(records, world, [spatial.Node, flat.Node],
                         "synthetic-native-fixture", alreadyPaused));
                 }
@@ -153,7 +189,8 @@ public partial class NativeReferenceEventsAudit
                 foreach (var failSource in new[] { false, true })
                 {
                     using var orderedWorld = new FalloutReferenceWorld(records);
-                    var emitter = Emitter(Key(0x901)); var active = Start(emitter, Key(0x901), sourceWorld: orderedWorld);
+                    var emitter = Emitter(Key(0x901));
+                    var active = Start(emitter, Key(0x901), sourceWorld: orderedWorld);
                     results.Add(await ProvePausedFiniteSave(records, orderedWorld, [active.Node], "synthetic-native-fixture", true,
                         expectedDisposition: failSource ? "failed" : "cancelled",
                         afterBegin: failSource ? null : transaction => transaction.Cancel("Actual ordered user cancel."),
@@ -163,17 +200,20 @@ public partial class NativeReferenceEventsAudit
                 foreach (var flat in new[] { false, true })
                     foreach (var alreadyPaused in new[] { false, true })
                     {
-                        var emitter = Emitter(Key(0x901)); var active = Start(emitter, Key(0x901), flat: flat);
+                        var emitter = Emitter(Key(0x901));
+                        var active = Start(emitter, Key(0x901), flat: flat);
                         results.Add(await ProvePausedFiniteSave(records, world, [active.Node], "synthetic-native-fixture", alreadyPaused,
                             expectedDisposition: "cancelled", afterBegin: transaction => transaction.Cancel("Actual player cancel.")));
                         await Finish(active.Ledger, active.Generation);
                     }
                 {
-                    var emitter = Emitter(Key(0x901)); var active = Start(emitter, Key(0x901));
+                    var emitter = Emitter(Key(0x901));
+                    var active = Start(emitter, Key(0x901));
                     var unknown = new AudioStreamPlayer { Stream = stream };
                     NativeOwnedSoundVoice.Bind(records, unknown, source.FormKey, () => Key(0x901),
                         "actual-native-opaque-save-fixture", () => unknown.Playing, unknown.Stop);
-                    root.AddChild(unknown); unknown.Play();
+                    root.AddChild(unknown);
+                    unknown.Play();
                     try
                     {
                         results.Add(await ProvePausedFiniteSave(records, world, [active.Node], "synthetic-native-fixture", true,
@@ -183,7 +223,8 @@ public partial class NativeReferenceEventsAudit
                     await Finish(active.Ledger, active.Generation);
                 }
                 {
-                    var emitter = Emitter(Key(0x901)); var active = Start(emitter, Key(0x901));
+                    var emitter = Emitter(Key(0x901));
+                    var active = Start(emitter, Key(0x901));
                     (Node Node, FalloutAnimationSoundEvents Ledger, long Generation,
                         NativeOwnedFiniteSoundHost.Attachment Attachment)? added = null;
                     results.Add(await ProvePausedFiniteSave(records, world, [active.Node], "synthetic-native-fixture", false,
@@ -193,19 +234,22 @@ public partial class NativeReferenceEventsAudit
                     await Finish(extra.Ledger, extra.Generation);
                 }
                 {
-                    var emitter = Emitter(Key(0x901)); var active = Start(emitter, Key(0x901));
+                    var emitter = Emitter(Key(0x901));
+                    var active = Start(emitter, Key(0x901));
                     results.Add(await ProvePausedFiniteSave(records, world, [active.Node], "synthetic-native-fixture", true,
                         expectedDisposition: "failed", independentBlocker: "unowned-actor/movement/conversation/source-continuation"));
                     await Finish(active.Ledger, active.Generation);
                 }
                 {
-                    var emitter = Emitter(Key(0x901)); var active = Start(emitter, Key(0x901), flat: true);
+                    var emitter = Emitter(Key(0x901));
+                    var active = Start(emitter, Key(0x901), flat: true);
                     results.Add(await ProvePausedFiniteSave(records, world, [active.Node], "synthetic-native-fixture", false,
                         expectedDisposition: "failed", maximumWaitMilliseconds: 1));
                     await Finish(active.Ledger, active.Generation);
                 }
                 {
-                    var emitter = Emitter(Key(0x901)); var active = Start(emitter, Key(0x901));
+                    var emitter = Emitter(Key(0x901));
+                    var active = Start(emitter, Key(0x901));
                     string? changed = null;
                     results.Add(await ProvePausedFiniteSave(records, world, [active.Node], "synthetic-native-fixture", true,
                         expectedDisposition: "cancelled", afterBegin: _ => changed = "Actual native session/source/death generation changed.",
@@ -213,7 +257,8 @@ public partial class NativeReferenceEventsAudit
                     await Finish(active.Ledger, active.Generation);
                 }
                 {
-                    var emitter = Emitter(Key(0x901)); var active = Start(emitter, Key(0x901), flat: true);
+                    var emitter = Emitter(Key(0x901));
+                    var active = Start(emitter, Key(0x901), flat: true);
                     var replacement = new AudioStreamWav
                     {
                         Format = stream.Format,
@@ -229,7 +274,8 @@ public partial class NativeReferenceEventsAudit
                     }
                     finally
                     {
-                        active.Node.Free(); replacement.Dispose();
+                        active.Node.Free();
+                        replacement.Dispose();
                     }
                     Require(active.Ledger.Events.Last().End == FalloutAnimationSoundEnd.Cancelled,
                         "Native replacement/retirement was erased or fabricated as Finished.");
@@ -252,7 +298,8 @@ public partial class NativeReferenceEventsAudit
                 var proofs = new List<object>();
                 foreach (var flat in new[] { false, true })
                 {
-                    var edgeEmitter = Emitter(Key(0x901)); var edge = Start(edgeEmitter, Key(0x901), flat: flat);
+                    var edgeEmitter = Emitter(Key(0x901));
+                    var edge = Start(edgeEmitter, Key(0x901), flat: flat);
                     proofs.Add(new { flat, proof = await ProveFiniteCompletionEdge(records, world, [edge.Node], "synthetic-native-fixture") });
                 }
                 Require(nativeFinished == 2 && sourceStops == 0 && cancellations == 0,
@@ -260,10 +307,13 @@ public partial class NativeReferenceEventsAudit
                 GD.Print("OPENNV_NATIVE_FINITE_COMPLETION_EDGE_PASS " + JsonSerializer.Serialize(proofs));
                 return;
             }
-            var retiredEmitter = Emitter(Key(0x901)); var retiredVoice = Start(retiredEmitter, Key(0x901));
-            var last = new Vector3(3.25f, 4.5f, -2); retiredEmitter.GlobalPosition = last;
+            var retiredEmitter = Emitter(Key(0x901));
+            var retiredVoice = Start(retiredEmitter, Key(0x901));
+            var last = new Vector3(3.25f, 4.5f, -2);
+            retiredEmitter.GlobalPosition = last;
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            root.RemoveChild(retiredEmitter); retiredEmitter.Free();
+            root.RemoveChild(retiredEmitter);
+            retiredEmitter.Free();
             Require(retiredVoice.Attachment.EmitterRetired && retiredVoice.Attachment.Alive && retiredVoice.Node.IsInsideTree() &&
                 ((AudioStreamPlayer3D)retiredVoice.Node).GlobalPosition == last && retiredVoice.Attachment.LastRealPosition == last &&
                 retiredVoice.Ledger.Events.Last().End == FalloutAnimationSoundEnd.Active && !retiredVoice.Ledger.CanCapture &&
@@ -278,7 +328,8 @@ public partial class NativeReferenceEventsAudit
                 nativeFinished == 1 && sourceStops == 0 && cancellations == 0,
                 "Cold settled native audio replayed playback, changed history or invented source stop.");
 
-            var positionEmitter = Emitter(Key(0x901)); var initial = positionEmitter.GlobalPosition;
+            var positionEmitter = Emitter(Key(0x901));
+            var initial = positionEmitter.GlobalPosition;
             var positional = Start(positionEmitter, Key(0x901), followEmitter: false);
             positionEmitter.GlobalPosition += new Vector3(3, 2, 1);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -289,18 +340,21 @@ public partial class NativeReferenceEventsAudit
             positionEmitter.Free();
             await Finish(positional.Ledger, positional.Generation);
 
-            var stoppedEmitter = Emitter(Key(0x901)); var stopped = Start(stoppedEmitter, Key(0x901));
+            var stoppedEmitter = Emitter(Key(0x901));
+            var stopped = Start(stoppedEmitter, Key(0x901));
             records.SoundVoices.Stop(source.FormKey, Key(0x901));
             Require(stopped.Ledger.Events.Last().End == FalloutAnimationSoundEnd.SourceStopped && sourceStops == 1,
                 "Authored StopSound lost its independent native receipt.");
 
-            var invalidEmitter = Emitter(Key(0x900)); var invalid = Start(invalidEmitter, Key(0x900));
+            var invalidEmitter = Emitter(Key(0x900));
+            var invalid = Start(invalidEmitter, Key(0x900));
             invalid.Node.Free();
             Require(invalid.Ledger.Events.Last().End == FalloutAnimationSoundEnd.Cancelled && !invalid.Ledger.CanCapture,
                 "Actual audio-node destruction was mistaken for native Finished.");
             Reject(() => invalid.Ledger.Complete(invalid.Generation, FalloutAnimationSoundEnd.NativeFinished));
 
-            var graphEmitter = Emitter(Key(0x901)); var graph = Start(graphEmitter, Key(0x901));
+            var graphEmitter = Emitter(Key(0x901));
+            var graph = Start(graphEmitter, Key(0x901));
             var entry = graph.Ledger.Events[0];
             var negative = new FalloutAnimationSoundEvents(Key(0x901));
             var selected = FalloutAnimationSound.Select(source, [source.LogicalPath], new(71), true, true);

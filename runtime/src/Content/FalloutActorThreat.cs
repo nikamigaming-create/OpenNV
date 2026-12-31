@@ -93,4 +93,20 @@ internal sealed record FalloutActorThreat(FalloutFormKey Owner, byte Aggression,
         // neutral. Keep validating every admitted pair before selecting it.
         return reactions.Contains(2) ? 2u : reactions.Contains(3) ? 3u : reactions.Contains(1) ? 1u : 0u;
     }
+
+    /// <summary>
+    /// What somebody makes of the player, from what each of their groups does, in the order in which their record names them. A group that is an ally
+    /// wins, which is how a disguise works; otherwise the first that is a friend or an enemy decides. This rests on watching how a few people behave.
+    /// </summary>
+    internal static uint Standing(IEnumerable<uint> groups)
+    {
+        var first = 0u;
+        foreach (var reaction in groups)
+        {
+            if (reaction > 3) throw new InvalidDataException("Faction combat relation is invalid.");
+            if (reaction == 2) return 2;
+            if (first == 0) first = reaction;
+        }
+        return first;
+    }
 }

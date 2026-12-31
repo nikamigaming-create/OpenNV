@@ -1,0 +1,22 @@
+{
+ "files": {
+  "clothes": {
+   "path": "runtime/config/classic-humanoids-v1.json",
+   "sha256": "543a940ca6deb10932228bf66bb57fbc2fb5821592b962c5c86c47a50ad1d34e"
+  },
+  "cast": {
+   "path": "runtime/config/classic-cast-v1.json",
+   "sha256": "19f170c3b96a403e5fecbf972662c4b52a41b10ea17bbae69ab5b4d944ca9000"
+  },
+  "voices": {
+   "path": "art/voices/cast.json",
+   "sha256": "b2a4cd35ae87cb6e2d113264415fdc52b50641ed5294a1a05ff8a5dcfc0e15cf"
+  }
+ },
+ "assets": {
+  "gizmo_desk": {
+   "path": "runtime/assets/classic/props/gizmo_desk.glb",
+   "sha256": "3a76ade032b1094dca5173b00e5550acc37bda529c6d8e38365eb1cef4e11b60"
+  }
+ }
+}

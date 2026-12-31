@@ -33,10 +33,12 @@ internal partial class RuntimeNifHingeJoint : Node
     internal void Configure(FalloutNifHingeConstraint source, PhysicsBody3D first, PhysicsBody3D second, float unitsToMetres)
     {
         Name = $"NifHinge{source.Header.Block.Index}";
-        _first = first; _second = second;
+        _first = first;
+        _second = second;
         _frameA = Frame(source.AxisA, source.PerpendicularA1, source.PivotA, unitsToMetres);
         _frameB = Frame(source.AxisB, source.PerpendicularB1, source.PivotB, unitsToMetres);
-        _minimum = source.Minimum; _maximum = source.Maximum;
+        _minimum = source.Minimum;
+        _maximum = source.Maximum;
         _friction = source.Friction * MathF.Pow(7 * unitsToMetres, 2);
         SetMeta("opennv_nif_constraint", source.Header.Block.Index);
     }
@@ -46,7 +48,8 @@ internal partial class RuntimeNifHingeJoint : Node
         static Vector3 Convert(FalloutNifVector3 value) => GamebryoCoordinate.ConvertVector(new(value.X, value.Y, value.Z));
         // Godot's hinge rotates about local Z. The source's declared
         // perpendicular and axis define its proper orthonormal frame.
-        var x = Convert(perpendicular).Normalized(); var z = Convert(axis).Normalized();
+        var x = Convert(perpendicular).Normalized();
+        var z = Convert(axis).Normalized();
         return new(new Basis(x, z.Cross(x).Normalized(), z), Convert(pivot) * (7 * units));
     }
 
@@ -59,8 +62,10 @@ internal partial class RuntimeNifHingeJoint : Node
                 throw new NotSupportedException("Nonuniform model hinge scale is unsupported.");
             return scale.X;
         }
-        var first = _frameA; first.Origin *= UniformScale(_first);
-        var second = _frameB; second.Origin *= UniformScale(_second);
+        var first = _frameA;
+        first.Origin *= UniformScale(_first);
+        var second = _frameB;
+        second.Origin *= UniformScale(_second);
         _joint = PhysicsServer3D.JointCreate();
         try
         {

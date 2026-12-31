@@ -38,7 +38,9 @@ internal static class DirectionalLightProbe
         var ray = FalloutCellDirectionalLight.RayDirection(lighting.DirectionalXDegrees, lighting.DirectionalZDegrees);
         Console.WriteLine("OPENNV_OWNED_DIRECTIONAL_LIGHT " + JsonSerializer.Serialize(new
         {
-            cell = scene.Cell.FormKey.ToString(), x = lighting.DirectionalXDegrees, z = lighting.DirectionalZDegrees,
+            cell = scene.Cell.FormKey.ToString(),
+            x = lighting.DirectionalXDegrees,
+            z = lighting.DirectionalZDegrees,
             ray = new[] { ray.X, ray.Y, ray.Z },
             rayBits = new[] { ray.X, ray.Y, ray.Z }.Select(BitConverter.SingleToUInt32Bits).ToArray(),
             observation = "source-derived-emitted-ray;native-transform-and-pixels-require-independent-comparison",

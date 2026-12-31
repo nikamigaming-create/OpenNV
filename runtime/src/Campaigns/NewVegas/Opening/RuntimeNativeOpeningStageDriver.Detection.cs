@@ -28,11 +28,9 @@ internal partial class RuntimeNativeOpeningStageDriver
             return world.DetectionPlacement(reference, new(_activeCell, [position.X, -position.Z, position.Y], [0, 0, 0]), _player.UnitsToMeters);
         }, actor =>
         {
-            // The source player class owns a HighProcess. Other actor process
-            // tiers remain unknown until a separate shared process owner binds
-            // them; presentation residency cannot prove those source classes.
-            if (actor == _pluginStack.RuntimeFormKey(0x14) && _player.IsInsideTree()) return FalloutDetectionProcessLevel.High;
-            return null;
+            // Only those who are here in the flesh can be heard here.
+            return actor == _pluginStack.RuntimeFormKey(0x14) ? _player.IsInsideTree() ? FalloutDetectionProcessLevel.High : null :
+                world.IsResident(actor) ? FalloutDetectionProcessLevel.High : FalloutDetectionProcessLevel.Low;
         });
         _speech!.CanResumeSourceCompletion = receipt => _resultScripts!.CanResumeSpeechCompletion(receipt);
         _speech.ResumeSourceCompletion = receipt =>
@@ -40,7 +38,13 @@ internal partial class RuntimeNativeOpeningStageDriver
             var result = _resultScripts!.ResumeSpeechCompletion(receipt);
             if (result.Error is { } error) throw new NotSupportedException($"Source SayToDone actor {receipt.Speaker} failed: {error}");
         };
-        _speech.RestoreState(_restoreFinishedSpeech);
+    }
+
+    internal void RestoreResidentSpeech()
+    {
+        // Active broadcasts have saved sample cursors. Resolve their station
+        // and receiver nodes only once the initial CELL has been published.
+        _speech!.RestoreState(_restoreFinishedSpeech);
         if (_restoreFinishedSpeechStage is { } stage)
         {
             var fields = _pluginStack.GetEffective(stage.Quest).ReadSubrecords().Where(field => field.Signature == "EDID").ToArray();

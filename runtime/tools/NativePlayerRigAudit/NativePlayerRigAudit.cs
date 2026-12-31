@@ -14,7 +14,9 @@ public partial class NativePlayerRigAudit : Node3D
             var args = OS.GetCmdlineUserArgs();
             if (args is ["--materials", .. var materialArgs])
             {
-                await AuditMaterials(materialArgs); GetTree().Quit(); return;
+                await AuditMaterials(materialArgs);
+                GetTree().Quit();
+                return;
             }
             if (args.Length is not (4 or 5)) throw new ArgumentException("Expected owned Data, native save, weapon editor ID, private report path and optional private capture directory.");
             RuntimeLiveContentSource.Configure(args[0], RuntimeLiveContentSource.FalloutNewVegasGame);
@@ -30,7 +32,8 @@ public partial class NativePlayerRigAudit : Node3D
                     .Equals(args[2], StringComparison.OrdinalIgnoreCase))).FormKey;
             var first = new RuntimeNativePlayerActor(records, content, appearance, weapon, true, .0142875f, Colors.White);
             var body = new RuntimeNativePlayerActor(records, content, appearance, weapon, false, .0142875f, Colors.White);
-            AddChild(first); AddChild(body);
+            AddChild(first);
+            AddChild(body);
             Camera3D? camera = null;
             if (args.Length == 5)
             {
@@ -52,18 +55,25 @@ public partial class NativePlayerRigAudit : Node3D
                 });
             }
             var frames = new List<object>();
-            first.SetDrawn(true); body.SetDrawn(true);
-            first.Advance(0, Vector3.Zero, true, false); body.Advance(0, Vector3.Zero, true, false);
+            first.SetDrawn(true);
+            body.SetDrawn(true);
+            first.Advance(0, Vector3.Zero, true, false);
+            body.Advance(0, Vector3.Zero, true, false);
             await Frames();
-            frames.Add(Observe(first, "source-aim-first", camera is not null)); frames.Add(Observe(body, "source-aim-world", camera is not null));
-            first.EnableTrackedArms(); body.EnableTrackedArms(first); body.ShowTrackedBody(first);
+            frames.Add(Observe(first, "source-aim-first", camera is not null));
+            frames.Add(Observe(body, "source-aim-world", camera is not null));
+            first.EnableTrackedArms();
+            body.EnableTrackedArms(first);
+            body.ShowTrackedBody(first);
             var head = new Transform3D(Basis.Identity, new(0, 1.68f, 0));
             foreach (var pose in new[] { (Name: "forward", Grip: new Vector3(.15f, 1.4f, -.35f)),
                 (Name: "near-eye", Grip: new Vector3(.1f, 1.58f, -.11f)), (Name: "crossed", Grip: new Vector3(-.15f, 1.5f, -.25f)) })
                 foreach (var angle in new[] { 0f, .7f, -.7f })
                 {
-                    first.Advance(0, Vector3.Zero, true, false); body.Advance(0, Vector3.Zero, true, false);
-                    body.SetTrackedBodyFrame(Basis.Identity, Vector3.Zero); body.PrepareTrackedBody(head);
+                    first.Advance(0, Vector3.Zero, true, false);
+                    body.Advance(0, Vector3.Zero, true, false);
+                    body.SetTrackedBodyFrame(Basis.Identity, Vector3.Zero);
+                    body.PrepareTrackedBody(head);
                     first.AdoptTrackedTorso(body);
                     var aim = new Basis(Vector3.Forward, angle);
                     var right = new Transform3D(aim, pose.Grip);
@@ -72,17 +82,23 @@ public partial class NativePlayerRigAudit : Node3D
                     var rightContact = first.XrRightArm.ConstrainHandTarget(first.XrRightArm.HandTarget(right, aim));
                     first.PoseTrackedArms(1, head, left, right, true, true, 1, 1, 1, 1, true, true, true, aim, leftContact, rightContact, supporting: first.XrSupportGrip is not null, bodyPrepared: true);
                     body.PoseTrackedArms(1, head, left, right, true, true, 1, 1, 1, 1, true, true, true, aim, leftContact, rightContact, supporting: first.XrSupportGrip is not null, bodyPrepared: true);
-                    CheckSegments(first); CheckSegments(body);
+                    CheckSegments(first);
+                    CheckSegments(body);
                     if (first.ProjectileTransform().Basis.Z.Normalized().Dot(aim.Z) < .999f)
                         throw new InvalidDataException("Tracked source muzzle left the supplied aim frame.");
                     await Frames();
-                    frames.Add(Observe(first, $"{pose.Name}-first-{angle:R}", camera is not null)); frames.Add(Observe(body, $"{pose.Name}-world-{angle:R}", camera is not null));
+                    frames.Add(Observe(first, $"{pose.Name}-first-{angle:R}", camera is not null));
+                    frames.Add(Observe(body, $"{pose.Name}-world-{angle:R}", camera is not null));
                     if (camera is not null && angle == 0)
                     {
                         foreach (var view in new[] { "eye", "front" })
                         {
                             camera.GlobalTransform = head;
-                            if (view == "front") { camera.GlobalPosition = new(.9f, 1.5f, -1.1f); camera.LookAt(new(0, 1.4f, -.2f)); }
+                            if (view == "front")
+                            {
+                                camera.GlobalPosition = new(.9f, 1.5f, -1.1f);
+                                camera.LookAt(new(0, 1.4f, -.2f));
+                            }
                             for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                             using var pixels = GetViewport().GetTexture().GetImage();
@@ -95,10 +111,15 @@ public partial class NativePlayerRigAudit : Node3D
             File.WriteAllText(args[3], JsonSerializer.Serialize(new { weapon = weapon.ToString(), first = first.State, body = body.State, frames },
                 new JsonSerializerOptions { WriteIndented = true }));
             GD.Print("OPENNV_PLAYER_RIG_DIAGNOSTIC_COMPLETE report=" + args[3] + " sourceLengths=true changedLengthNegative=true muzzleAim=true componentPoses=9 finalEyes=unverified physicalHeadset=unverified recording=off");
-            first.Free(); body.Free();
+            first.Free();
+            body.Free();
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError("OPENNV_PLAYER_RIG_DIAGNOSTIC_FAIL " + error); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError("OPENNV_PLAYER_RIG_DIAGNOSTIC_FAIL " + error);
+            GetTree().Quit(1);
+        }
     }
 
     private async Task Frames()
@@ -125,11 +146,14 @@ public partial class NativePlayerRigAudit : Node3D
 
     private static void CheckSegmentNegative(RuntimeNativePlayerActor actor)
     {
-        var skeleton = actor.Skeleton.Node; var bone = actor.Skeleton.BoneIndex("Bip01 R Forearm");
+        var skeleton = actor.Skeleton.Node;
+        var bone = actor.Skeleton.BoneIndex("Bip01 R Forearm");
         var retained = skeleton.GetBonePose(bone);
         try
         {
-            var moved = retained; moved.Origin *= 1.5f; skeleton.SetBonePose(bone, moved);
+            var moved = retained;
+            moved.Origin *= 1.5f;
+            skeleton.SetBonePose(bone, moved);
             try { CheckSegments(actor); }
             catch (InvalidDataException) { return; }
             throw new InvalidOperationException("Changed-length negative fixture was accepted.");
@@ -177,11 +201,13 @@ public partial class NativePlayerRigAudit : Node3D
                     var influences = arrays[(int)Mesh.ArrayType.Bones].AsInt32Array();
                     var weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array();
                     var extent = weights.Length / vertices.Length;
-                    var posed = new Vector3[vertices.Length]; var neutral = new Vector3[vertices.Length];
+                    var posed = new Vector3[vertices.Length];
+                    var neutral = new Vector3[vertices.Length];
                     for (var vertex = 0; vertex < vertices.Length; vertex++)
                         for (var input = 0; input < extent; input++)
                         {
-                            var offset = vertex * extent + input; var bind = influences[offset];
+                            var offset = vertex * extent + input;
+                            var bind = influences[offset];
                             posed[vertex] += palette[bind] * vertices[vertex] * weights[offset];
                             neutral[vertex] += rest[bind] * vertices[vertex] * weights[offset];
                         }
@@ -189,7 +215,8 @@ public partial class NativePlayerRigAudit : Node3D
                     for (var triangle = 0; triangle < indices.Length; triangle += 3)
                         for (var corner = 0; corner < 3; corner++)
                         {
-                            var a = indices[triangle + corner]; var b = indices[triangle + (corner + 1) % 3];
+                            var a = indices[triangle + corner];
+                            var b = indices[triangle + (corner + 1) % 3];
                             var length = neutral[a].DistanceTo(neutral[b]);
                             if (length > .0001f) edges.Add((a, b, length, posed[a].DistanceTo(posed[b])));
                         }

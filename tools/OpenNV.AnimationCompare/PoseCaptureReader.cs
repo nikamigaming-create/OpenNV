@@ -46,7 +46,8 @@ internal static class PoseCaptureReader
             var row = document.RootElement;
             var currentProcess = Long(row, "processId");
             var currentGeneration = Long(row, "generation");
-            process ??= currentProcess; generation ??= currentGeneration;
+            process ??= currentProcess;
+            generation ??= currentGeneration;
             if (process != currentProcess || generation != currentGeneration)
                 throw new InvalidDataException("Native file mixes processes or request generations.");
             if (Long(row, "readFailures") != 0 || !Boolean(row, "withinTraversalBounds"))
@@ -160,12 +161,17 @@ internal static class PoseCaptureReader
                 if (current >= names.Length || !visited.Add(current)) throw new InvalidDataException("Invalid skeleton hierarchy.");
                 pathNames.Add(names[current]);
             }
-            pathNames.Reverse(); keys[bone] = string.Join('\u001f', pathNames);
+            pathNames.Reverse();
+            keys[bone] = string.Join('\u001f', pathNames);
         }
         foreach (var sample in root.GetProperty("samples").EnumerateArray())
         {
             if (Text(sample, "step") != stage) continue;
-            if (Boolean(sample, "sceneTreePaused")) { problems.Add("paused-samples-excluded"); continue; }
+            if (Boolean(sample, "sceneTreePaused"))
+            {
+                problems.Add("paused-samples-excluded");
+                continue;
+            }
             var values = Floats(sample.GetProperty("bones"));
             if (values.Length != names.Length * 12) throw new InvalidDataException("Bone matrix count differs.");
             var bones = new Dictionary<string, ObservedTransform>(StringComparer.Ordinal);

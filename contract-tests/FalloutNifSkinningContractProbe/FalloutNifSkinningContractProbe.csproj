@@ -6,6 +6,7 @@
   <ItemGroup>
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.ConvexLists.cs" Link="FalloutNifFile.ConvexLists.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.Particles.cs" Link="FalloutNifFile.Particles.cs" />
+    <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.Extras.cs" Link="FalloutNifFile.Extras.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.ParticleShapesColors.cs" Link="FalloutNifFile.ParticleShapesColors.cs" />
     <Compile Include="..\..\runtime\src\Formats\Gamebryo\FalloutNifFile.cs" Link="FalloutNifFile.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.Physics.cs" Link="FalloutNifFile.Physics.cs" />
@@ -14,6 +15,7 @@
     <Compile Include="..\..\runtime\src\Formats\Gamebryo\FalloutNifHardwareSkin.cs" Link="FalloutNifHardwareSkin.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutBsaArchive.cs" Link="FalloutBsaArchive.cs" />
     <Compile Include="../../runtime/src/Content/FalloutDeflateExtent.cs" Link="FalloutDeflateExtent.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutZlibFrame.cs" Link="FalloutZlibFrame.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutNpcFaceAttachment.cs" Link="FalloutNpcFaceAttachment.cs" />
   </ItemGroup>
 </Project>

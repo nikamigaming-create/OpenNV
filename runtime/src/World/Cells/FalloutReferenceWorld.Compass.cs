@@ -10,8 +10,30 @@ internal sealed record FalloutCompassMarker(FalloutFormKey Reference, string Kin
 internal sealed record FalloutCompassFrame(float? HeadingRadians, float? StripOffset,
     IReadOnlyList<FalloutCompassMarker> Markers, IReadOnlyList<string> Unbound);
 
+// Who shows on the compass is worked out a few times a second; where their mark stands follows every frame.
+internal sealed class FalloutCompassActors
+{
+    private const double RefreshSeconds = 0.125;
+    private long _read;
+    private FalloutReferenceWorld? _world;
+    internal IReadOnlyList<(FalloutFormKey Reference, bool Hostile)> Included { get; private set; } = [];
+    internal IReadOnlyList<string> Unbound { get; private set; } = [];
+
+    internal bool Fresh(FalloutReferenceWorld world) => ReferenceEquals(world, _world) &&
+        System.Diagnostics.Stopwatch.GetElapsedTime(_read).TotalSeconds < RefreshSeconds;
+
+    internal void Hold(FalloutReferenceWorld world, IReadOnlyList<(FalloutFormKey, bool)> included, IReadOnlyList<string> unbound)
+    {
+        _world = world;
+        Included = included;
+        Unbound = unbound;
+        _read = System.Diagnostics.Stopwatch.GetTimestamp();
+    }
+}
+
 internal sealed partial class FalloutReferenceWorld
 {
+    private const float KeenReach = 2;
     private readonly Dictionary<FalloutFormKey, FalloutReferencePlacement> _compassSourcePlacements = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutQuestTarget>> _compassQuestTargets = [];
     private readonly Dictionary<FalloutFormKey, float> _compassNorthRotations = [];
@@ -22,13 +44,13 @@ internal sealed partial class FalloutReferenceWorld
     // locations, awards experience, changes objectives or admits actor targets.
     internal FalloutCompassFrame Compass(FalloutReferencePlacement player, float unitsToMetres,
         float stripWidth, FalloutQuestState quests, Func<FalloutFormKey, FalloutCondition, float> evaluate,
-        Func<FalloutFormKey, bool?>? sight = null)
+        Func<FalloutFormKey, bool?>? sight = null, FalloutCompassActors? heldActors = null)
     {
         player.Validate();
         if (!float.IsFinite(stripWidth) || stripWidth <= 70)
             throw new InvalidDataException("Source compass strip has no positive heading band.");
         var cell = FalloutCellSceneReader.ReadDefinition(records, player.Cell);
-        var unbound = new List<string> { "player-placed-marker" };
+        var unbound = new List<string>();
         var world = cell.Worldspace;
         var north = world is null ? CompassNorthRotation(player.Cell, unbound) : 0;
         if (north is null) return new(null, null, [], unbound);
@@ -37,7 +59,14 @@ internal sealed partial class FalloutReferenceWorld
         phase -= MathF.Floor(phase);
         var halfBand = (int)(stripWidth / 2) - 35;
         var markers = new List<FalloutCompassMarker>();
-        AddActorTicks();
+        if (heldActors?.Fresh(this) == true) AddHeldActorTicks(heldActors);
+        else
+        {
+            var firstUnbound = unbound.Count;
+            var included = new List<(FalloutFormKey, bool)>();
+            AddActorTicks(included);
+            heldActors?.Hold(this, included, unbound.Skip(firstUnbound).ToArray());
+        }
         var maximumDistance = unchecked((int)records.NumericSettings.IntegerBits("iMapMarkerVisibleDistance"));
         if (maximumDistance < 0) throw new InvalidDataException("Source compass marker distance is negative.");
         foreach (var source in FalloutWorldMap.SourceMarkers(records))
@@ -101,6 +130,16 @@ internal sealed partial class FalloutReferenceWorld
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
             { unbound.Add($"quest:{quest}:{error.Message}"); }
         }
+        if (world is { } land)
+            try
+            {
+                if (OwnMarkerFrom(land, player.Position[0], player.Position[1]) is { } way)
+                {
+                    var mark = new FalloutReferencePlacement(player.Cell, [player.Position[0] + way.X, player.Position[1] + way.Y, player.Position[2]], [0, 0, 0]);
+                    Add(OwnMarker!.World, "own", mark, DistanceTo(mark, true), false, true);
+                }
+            }
+            catch (Exception error) when (error is InvalidDataException or InvalidOperationException) { unbound.Add($"own-marker:{error.Message}"); }
         return new(heading, phase, markers, unbound);
 
         bool SameSpace(FalloutReferencePlacement placement) => placement.Cell == player.Cell ||
@@ -125,7 +164,21 @@ internal sealed partial class FalloutReferenceWorld
                 BlinkDistanceSquared: kind == "actor" || !distanceBlink ? null : DistanceTo(placement, horizontal: false, squared: true)));
         }
 
-        void AddActorTicks()
+        void AddHeldActorTicks(FalloutCompassActors held)
+        {
+            unbound.AddRange(held.Unbound);
+            foreach (var (reference, hostile) in held.Included)
+            {
+                if (!IsEnabled(reference) || IsDead(reference)) continue;
+                var placement = SpatialPlacement(reference, player, unitsToMetres);
+                if (!SameSpace(placement)) continue;
+                var count = markers.Count;
+                Add(reference, "actor", placement, DistanceTo(placement, false), false, false);
+                if (markers.Count != count) markers[^1] = markers[^1] with { Hostile = hostile };
+            }
+        }
+
+        void AddActorTicks(List<(FalloutFormKey, bool)> included)
         {
             // Compass detection is independent of collision LOS. Native sound
             // and visual contributions are nonnegative. Source perception,
@@ -143,11 +196,13 @@ internal sealed partial class FalloutReferenceWorld
                     new FalloutCondition(owner, 0, 0, (ushort)FalloutConditionFunction.GetActorValue, (uint)FalloutActorValueId.Perception, 0, 0, 0));
                 int Integer(string name) => unchecked((int)records.NumericSettings.IntegerBits(name));
                 var maximum = Setting("fSneakMaxDistance") * (world is null ? 1 : Setting("fSneakExteriorDistanceMult"));
+                // A companion's sensors reach farther and are not fooled by a cloak. How much farther is our own.
+                var keen = Perks.Has(Gameplay.State.FalloutPerkPoint.KeenSenses, playerReference);
+                if (keen) maximum *= KeenReach;
                 var exponent = Setting("fSneakDistanceAttenuationExponent");
-                var improvedDistance = Math.Max(1, Setting("fImprovedDetectModifier"));
+                // Fallout 3 knows no such setting.
+                var improvedDistance = records.IsStandaloneFallout3 ? 1 : Math.Max(1, Setting("fImprovedDetectModifier"));
                 var skillMultiplier = Setting("fSneakSkillMult");
-                var perceptionMinimum = Setting("fSneakPerceptionSkillMin");
-                var perceptionMaximum = Setting("fSneakPerceptionSkillMax");
                 var inCombat = QueryNativeCondition(playerReference,
                     new FalloutCondition(owner, 0, 0, (ushort)FalloutConditionFunction.IsInCombat, 0, 0, 0, 0));
                 var sitting = QueryNativeCondition(playerReference,
@@ -155,7 +210,7 @@ internal sealed partial class FalloutReferenceWorld
                 var activityMinimum = 1 + (inCombat != 0 ? Setting("fSneakAlertMod") + Math.Min(0, Setting("fSneakCombatMod")) : 0) +
                     (sitting == 9 ? Setting("fSneakSleepBonus") : 0) +
                     Math.Min(0, Math.Min(Setting("fSneakAmbushTargetMod"), Setting("fSneakAmbushNonTargetMod")));
-                var perceptionSkill = perceptionMinimum + (perceptionMaximum - perceptionMinimum) * MathF.Truncate(perception) / 10;
+                var perceptionSkill = DetectionRules.PerceptionSkill(MathF.Truncate(perception));
                 var baseline = Setting("fSneakBaseValue");
                 var threshold = Setting("fPlayerDetectActorValue");
                 var cap = unchecked((int)records.NumericSettings.IntegerBits("iHUDMaxCompassNPCTicks"));
@@ -165,7 +220,7 @@ internal sealed partial class FalloutReferenceWorld
                     !float.IsFinite(baseline) || !float.IsFinite(threshold) || cap < 0)
                     throw new NotSupportedException("Source detection signs do not admit the nonnegative contribution proof.");
                 var candidates = new List<(FalloutReferenceInstance Actor, FalloutReferencePlacement Placement, float Distance)>();
-                foreach (var actor in _instances.Values.ToArray())
+                foreach (var actor in _actorInstances.ToArray())
                 {
                     if (actor.Reference == playerReference || actor.QueryNativeCondition is null || actor.QuerySpatialPlacement is null ||
                         records.GetEffective(actor.Base).Signature is not ("NPC_" or "CREA") || !IsEnabled(actor.Reference)) continue;
@@ -186,23 +241,23 @@ internal sealed partial class FalloutReferenceWorld
                             if (field.Data.Length != 4) throw new InvalidDataException("Actor ability identity extent is invalid.");
                             var spell = effects.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span));
                             if (!_perkAbilities.TryGetConstantModifiers(spell, out var modifiers) || _perkAbilities.Scripts(spell).Count != 0 ||
-                                modifiers.Any(modifier => modifier.ActorValue is 42 or 48 or 49))
+                                modifiers.Any(modifier => modifier.ActorValue is 42 or 48 or 49) && !keen)
                                 throw new NotSupportedException("Actor visibility ability requires its active effect owner.");
                         }
-                        if (AcquiredPerks(actor.Reference).Count != 0 ||
+                        if (!keen && (AcquiredPerks(actor.Reference).Count != 0 ||
                             actor.Ingestibles is { Effects.Count: > 0 } or { Failure: not null } ||
-                            actor.ActorValues.Keys.Any(name => name.Equals("invisibility", StringComparison.OrdinalIgnoreCase) || name.Equals("chameleon", StringComparison.OrdinalIgnoreCase)))
+                            actor.ActorValues.Keys.Any(name => name.Equals("invisibility", StringComparison.OrdinalIgnoreCase) || name.Equals("chameleon", StringComparison.OrdinalIgnoreCase))))
                             throw new NotSupportedException("Visibility effects require their active spell/equipment/perk owner.");
                         var equipment = RequireCompassEquipmentVisibility(actor);
                         var sneaking = QueryNativeCondition(actor.Reference,
                             new FalloutCondition(basis, 0, 0, (ushort)FalloutConditionFunction.IsSneaking, 0, 0, 0, 0));
-                        if (sneaking != 0) throw new NotSupportedException("Stealth target requires complete detection inputs.");
+                        if (sneaking != 0 && !keen) throw new NotSupportedException("Stealth target requires complete detection inputs.");
                         var moving = QueryNativeCondition(actor.Reference,
                             new FalloutCondition(basis, 0, 0, (ushort)FalloutConditionFunction.IsMoving, 0, 0, 0, 0));
                         // Only actual sneaking enables the native effective-Sneak
                         // deduction. Ordinary movement owns boot noise, not this
                         // deduction; sneaking was separately refused above.
-                        var attenuation = MathF.Pow(Math.Max(0, (maximum - distance * improvedDistance) / maximum), exponent);
+                        var attenuation = DetectionRules.Near(distance * improvedDistance, maximum);
                         var minimumScore = baseline + skillMultiplier * (perceptionSkill * activityMinimum * attenuation);
                         if (moving != 0 && Math.Floor(minimumScore) < threshold)
                         {
@@ -244,7 +299,9 @@ internal sealed partial class FalloutReferenceWorld
                     proven.ContainsKey(value.Actor.Reference) ? true : null)).ToArray(), cap);
                 foreach (var reference in selection.Included)
                 {
-                    var value = proven[reference]; var count = markers.Count;
+                    var value = proven[reference];
+                    var count = markers.Count;
+                    included.Add((reference, value.Hostile));
                     Add(reference, "actor", value.Placement, value.Distance, false, false);
                     if (markers.Count != count) markers[^1] = markers[^1] with { Hostile = value.Hostile };
                 }
@@ -320,6 +377,9 @@ internal sealed partial class FalloutReferenceWorld
     // CELL initialization derives north from its engine NorthMarker reference,
     // with the opposite sign to the placed clockwise Z angle. No marker means
     // the native extra-data getter returns zero; lighting rotation is unrelated.
+    /// <summary>How far a room's own north marker turns its compass; nothing out of doors or where no single marker says.</summary>
+    internal float NorthTurn(FalloutFormKey? cell) => cell is not { } place || FalloutCellSceneReader.ReadDefinition(records, place).Worldspace is not null ? 0 : CompassNorthRotation(place, []) ?? 0;
+
     private float? CompassNorthRotation(FalloutFormKey cell, List<string> unbound)
     {
         if (_compassNorthFailures.TryGetValue(cell, out var failure))

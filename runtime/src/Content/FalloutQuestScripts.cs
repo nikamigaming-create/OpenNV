@@ -11,6 +11,7 @@ internal sealed record FalloutSourceMessage(FalloutFormKey Form, string Title, s
 {
     internal static FalloutSourceMessage Read(FalloutPluginRecord record)
     {
+        if (record.Signature == "REPU") return new(record.FormKey, "", "", true, []);
         if (record.Signature != "MESG") throw new InvalidDataException("ShowMessage target is not MESG.");
         var fields = record.ReadSubrecords().ToArray();
         string Text(string name, bool required = false)
@@ -19,7 +20,9 @@ internal sealed record FalloutSourceMessage(FalloutFormKey Form, string Title, s
             if (matches.Length > 1 || required && matches.Length != 1) throw new InvalidDataException($"MESG {name} is ambiguous or missing.");
             return matches.Length == 0 ? "" : FalloutDialogueTopic.Text(matches[0].Data.Span);
         }
-        var flags = fields.Single(field => field.Signature == "DNAM").Data;
+        // A few messages say nothing of how they are shown; those come up as a box, as the editor makes them.
+        var flags = fields.SingleOrDefault(field => field.Signature == "DNAM").Data;
+        if (flags.IsEmpty) flags = new byte[] { 1, 0, 0, 0 };
         if (flags.Length != 4) throw new InvalidDataException("MESG flag extent is invalid.");
         var bits = BinaryPrimitives.ReadUInt32LittleEndian(flags.Span);
         if ((bits & ~3u) != 0)
@@ -37,6 +40,10 @@ internal sealed record FalloutSourceMessage(FalloutFormKey Form, string Title, s
             ConditionalButtons: fields.Any(field => field.Signature == "CTDA"));
     }
 
+    /// <summary>The box as it was asked for, with words of its own where it has some. What people think of the player has a heading over them.</summary>
+    internal FalloutSourceMessage Worded(FalloutMessageRequest request, string signature) => signature == "REPU" && request.Words?.Split('\n', 2) is [var title, var text]
+        ? this with { Request = request, Title = title, Text = text } : this with { Request = request, Text = request.Words ?? Text };
+
     internal FalloutSourceMessage ResolveButtons(FalloutPluginStack records, Func<FalloutCondition, float> evaluate)
     {
         if (!ConditionalButtons) return this;
@@ -50,7 +57,7 @@ internal sealed record FalloutSourceMessage(FalloutFormKey Form, string Title, s
             groups[^1].Add(FalloutCondition.Read(record, field.Data.Span));
         }
         if (groups.Count != Buttons.Count) throw new InvalidDataException("Message button/source count differs.");
-        var visible = Enumerable.Range(0, groups.Count).Where(index => FalloutCondition.AllPass(groups[index], evaluate)).ToArray();
+        var visible = Enumerable.Range(0, groups.Count).Where(index => FalloutCondition.AllPass(groups[index], evaluate, evaluateRunOn: true)).ToArray();
         if (visible.Length == 0) throw new InvalidOperationException("Message has no eligible source buttons.");
         return this with { Buttons = visible.Select(index => Buttons[index]).ToArray(), ButtonIndices = visible };
     }
@@ -66,7 +73,9 @@ internal sealed record FalloutQuestScriptsSnapshot(IReadOnlyList<FalloutQuestScr
     IReadOnlyList<FalloutFormKey>? SaidInfos = null, int ParserVersion = 0,
     FalloutScriptValueStoreSnapshot? Values = null, FalloutAuxiliaryStoreSnapshot? Auxiliary = null,
     FalloutChallengesSnapshot? Challenges = null, FalloutRadioStationsSnapshot? Radio = null,
-    FalloutMiscStatisticsSnapshot? MiscStatistics = null, IReadOnlyList<FalloutFormKey>? AddedTopics = null)
+    FalloutMiscStatisticsSnapshot? MiscStatistics = null, IReadOnlyList<FalloutFormKey>? AddedTopics = null, long? SaidDay = null,
+    FalloutCasinoWinningsSnapshot? CasinoWinnings = null, IReadOnlyList<FalloutFormKey>? HeardInfos = null,
+    IReadOnlyList<FalloutFormKey>? HelpShown = null)
 {
     internal void Validate()
     {
@@ -84,6 +93,10 @@ internal sealed record FalloutQuestScriptsSnapshot(IReadOnlyList<FalloutQuestScr
         FalloutQuestObjectFlags.ValidateSnapshot(Session?.QuestObjects);
         if (SaidInfos is { } said && (said.Distinct().Count() != said.Count || said.Any(key => key.ObjectId == 0 || string.IsNullOrWhiteSpace(key.OwnerPlugin))))
             throw new InvalidDataException("Saved dialogue history is invalid or duplicated.");
+        if (HeardInfos is { } heard && (heard.Distinct().Count() != heard.Count || heard.Any(key => key.ObjectId == 0 || string.IsNullOrWhiteSpace(key.OwnerPlugin))))
+            throw new InvalidDataException("Saved dialogue choices are invalid or duplicated.");
+        if (HelpShown is { } help && (help.Distinct().Count() != help.Count || help.Any(key => key.ObjectId == 0 || string.IsNullOrWhiteSpace(key.OwnerPlugin))))
+            throw new InvalidDataException("Saved pages of help are invalid or duplicated.");
         if (AddedTopics is { } topics && (topics.Distinct().Count() != topics.Count ||
             topics.Any(key => key.ObjectId == 0 || string.IsNullOrWhiteSpace(key.OwnerPlugin))))
             throw new InvalidDataException("Saved dialogue topics are invalid or duplicated.");
@@ -127,7 +140,12 @@ internal sealed class FalloutScriptSession(FalloutNoActivationSound? noActivatio
     internal bool PlayerYoung { get; private set; }
     internal bool PlayerToddler { get; private set; }
     internal float PlayerScale { get; private set; } = 1;
-    internal void SetPlayerToddler(bool enabled) => PlayerToddler = enabled;
+    internal void SetPlayerToddler(bool enabled)
+    {
+        if (PlayerToddler == enabled) return;
+        PlayerToddler = enabled;
+        PlayerAppearanceRevision++;
+    }
     internal void SetPlayerScale(double value) => PlayerScale = PlayerScaleValue(value);
     internal static float PlayerScaleValue(double value)
     {
@@ -189,14 +207,16 @@ internal sealed class FalloutScriptSession(FalloutNoActivationSound? noActivatio
             throw new NotSupportedException("Saved quest-object changes have no shared form owner.");
         questObjects?.Restore(state.QuestObjects);
         noActivationSound?.Restore(state.NoActivationSound);
-        Hardcore = state.Hardcore; AutoDisplayObjectives = state.AutoDisplayObjectives;
+        Hardcore = state.Hardcore;
+        AutoDisplayObjectives = state.AutoDisplayObjectives;
         LocationSpecificLoadScreensOnly = state.LocationSpecificLoadScreensOnly;
         InCharGen = state.InCharGen;
         SetPlayerYoung(state.PlayerYoung);
         SetPlayerToddler(state.PlayerToddler);
         SetPlayerScale(state.PlayerScale);
         PlayerPackage = state.PlayerPackage;
-        _achievements.Clear(); _achievements.UnionWith(state.Achievements);
+        _achievements.Clear();
+        _achievements.UnionWith(state.Achievements);
     }
 }
 
@@ -264,9 +284,24 @@ internal sealed partial class FalloutQuestScripts
         (_scriptManualSaves ??= new(_records));
     internal FalloutChallenges Challenges { get; }
     internal FalloutMiscStatistics MiscStatistics { get; }
+    internal FalloutCasinoWinnings CasinoWinnings { get; } = new();
     internal FalloutRadioStations? Radio { get; }
     internal FalloutScriptEvents Events { get; }
     internal HashSet<FalloutFormKey> SaidInfos { get; } = [];
+    /// <summary>The lines that the player's own choices have led to, which are shown dimmed when they are offered again.</summary>
+    internal HashSet<FalloutFormKey> HeardInfos { get; } = [];
+    /// <summary>The pages of help that came up by themselves, which each does once.</summary>
+    internal HashSet<FalloutFormKey> HelpShown { get; } = [];
+    private long? _saidDay;
+
+    /// <summary>What may be said once a day can be said again on the next. That a day begins at midnight is our own.</summary>
+    internal void BeginDay(long day)
+    {
+        if (_saidDay == day) return;
+        if (_saidDay is not null)
+            SaidInfos.RemoveWhere(info => _records.GetEffective(info).ReadSubrecords().Single(field => field.Signature == "DATA").Data.Span is { Length: 4 } data && (data[2] & 4) == 0 && (data[3] & 1) != 0);
+        _saidDay = day;
+    }
     internal HashSet<FalloutFormKey> AddedTopics { get; } = [];
     internal double Variable(FalloutFormKey owner, uint index) => References?.ReadVariable(_quests, owner, index) ?? _quests.Variable(owner, index);
     internal void SetVariable(FalloutFormKey owner, uint index, double value)
@@ -332,7 +367,7 @@ internal sealed partial class FalloutQuestScripts
     {
         ArgumentNullException.ThrowIfNull(request);
         if (_presentedMessage?.Request != request) return false;
-        MessageResults.PublishButton(button);
+        if (_records.GetEffective(request.Form).Signature != "REPU") MessageResults.PublishButton(button);
         _presentedMessage = null;
         return true;
     }
@@ -344,18 +379,32 @@ internal sealed partial class FalloutQuestScripts
         if (presented?.Request != request) return;
         var pending = _messages.ToArray();
         _messages.EnsureCapacity(checked(pending.Length + 1));
-        _messages.Clear(); _messages.Enqueue(presented!);
+        _messages.Clear();
+        _messages.Enqueue(presented!);
         foreach (var message in pending) _messages.Enqueue(message);
         _presentedMessage = null;
     }
 
-    internal void ShowMessage(FalloutFormKey form, FalloutFormKey? script = null, FalloutFormKey? caller = null)
+    internal void ShowMessage(FalloutFormKey form, FalloutFormKey? script = null, FalloutFormKey? caller = null, string? words = null)
     {
         var message = FalloutSourceMessage.Read(_records.GetEffective(form));
         var owner = MessageCaller(script, caller);
-        message = message with { Request = MessageResults.Begin(form, owner) };
+        message = message with { Request = MessageResults.Begin(form, owner) with { Words = words }, Text = words ?? message.Text };
         if (message.Modal) _messages.Enqueue(message);
-        else _inventory.Notifications.Publish([new(FalloutHudEventKind.Message, message.Form, 0, Script: script)]);
+        else _inventory.Notifications.Publish([new(FalloutHudEventKind.Message, message.Form, 0, Script: script, Text: words)]);
+    }
+
+    /// <summary>People think otherwise of the player than before, and the game says what they think now.</summary>
+    internal void ShowStanding(FalloutFormKey people, int fame, int infamy)
+    {
+        var standing = FalloutStanding.Read(_records, people, fame, infamy);
+        var request = MessageResults.Unasked(people, standing.Title + "\n" + standing.Description);
+        _messages.Enqueue(FalloutSourceMessage.Read(_records.GetEffective(people)).Worded(request, "REPU"));
+    }
+
+    internal void SetDelay(FalloutFormKey quest, double seconds)
+    {
+        foreach (var instance in _instances.Where(instance => instance.Quest.FormKey == quest)) instance.Clock.SetDelay((float)seconds);
     }
 
     internal FalloutQuestScriptsSnapshot Capture(FalloutSourceMessage? displayed = null)
@@ -372,7 +421,9 @@ internal sealed partial class FalloutQuestScripts
             .Concat(_messages.Select(message => message.Request!)).ToArray(),
         _inventory.Notifications.Capture(), MessageResults.Capture(), Session.Capture(), SaidInfos.OrderBy(key => _records.RuntimeFormId(key)).ToArray(),
         FalloutGameModeProgram.ParserVersion, ScriptValues.Capture(), Auxiliary.CapturePermanent(), Challenges.Capture(), Radio?.Capture(),
-        MiscStatistics.Capture(), AddedTopics.OrderBy(key => _records.RuntimeFormId(key)).ToArray());
+        MiscStatistics.Capture(), AddedTopics.OrderBy(key => _records.RuntimeFormId(key)).ToArray(), _saidDay, CasinoWinnings.Capture(),
+        HeardInfos.OrderBy(key => _records.RuntimeFormId(key)).ToArray(),
+        HelpShown.OrderBy(key => _records.RuntimeFormId(key)).ToArray());
     }
 
     internal void Restore(FalloutQuestScriptsSnapshot snapshot)
@@ -382,6 +433,7 @@ internal sealed partial class FalloutQuestScripts
         snapshot.Validate();
         Challenges.Restore(snapshot.Challenges);
         MiscStatistics.Restore(snapshot.MiscStatistics);
+        CasinoWinnings.Restore(snapshot.CasinoWinnings);
         Radio?.Restore(snapshot.Radio);
         ScriptValues.Restore(snapshot.Values);
         Auxiliary.RestorePermanent(snapshot.Auxiliary);
@@ -404,15 +456,26 @@ internal sealed partial class FalloutQuestScripts
             if (state.PendingCommand is { } pending && pending.SourceSha256 != ScriptHash(instance))
                 throw new InvalidDataException("Saved command continuation differs from its winning script source.");
         }
-        var messages = snapshot.Messages.Select(request => FalloutSourceMessage.Read(_records.GetEffective(request.Form)) with { Request = request }).ToArray();
+        var messages = snapshot.Messages.Select(request => FalloutSourceMessage.Read(_records.GetEffective(request.Form)).Worded(request, _records.GetEffective(request.Form).Signature)).ToArray();
         if (messages.Any(message => !message.Modal)) throw new NotSupportedException("Saved message needs a timed HUD owner.");
         if (snapshot.Notifications is { } notifications) _inventory.Notifications.Restore(notifications);
         if (snapshot.MessageResults is { } results) MessageResults.Restore(results);
         if (snapshot.Session is { } session) Session.Restore(session);
+        _saidDay = snapshot.SaidDay;
         foreach (var info in snapshot.SaidInfos ?? [])
         {
             if (_records.GetEffective(info).Signature != "INFO") throw new InvalidDataException("Saved dialogue history contains a non-INFO source.");
             SaidInfos.Add(info);
+        }
+        foreach (var info in snapshot.HeardInfos ?? [])
+        {
+            if (_records.GetEffective(info).Signature != "INFO") throw new InvalidDataException("Saved dialogue choices contain a non-INFO source.");
+            HeardInfos.Add(info);
+        }
+        foreach (var page in snapshot.HelpShown ?? [])
+        {
+            if (_records.GetEffective(page).Signature != "MESG") throw new InvalidDataException("Saved pages of help contain something that is no message.");
+            HelpShown.Add(page);
         }
         foreach (var topic in snapshot.AddedTopics ?? [])
         {
@@ -470,6 +533,7 @@ internal sealed partial class FalloutQuestScripts
         Session = new(NoActivationSound, records.QuestObjects);
         Challenges = new(records, inventory.Notifications);
         MiscStatistics = new((index, amount) => Challenges.IncrementStatistic(checked((ushort)index), amount));
+        Challenges.CountCompleted = () => MiscStatistics.TryIncrement(27);
         Radio = references is null ? null : new(records, references, inventory.Notifications);
         ScreenBlood = references?.ScreenBlood ?? new(records);
         Events = events ?? new();
@@ -512,16 +576,25 @@ internal sealed partial class FalloutQuestScripts
         foreach (var instance in _instances)
         {
             if (instance.Claimed) continue;
-            if (instance.Error is not null)
-            {
-                if (gameMode && execute && _quests.IsRunning(instance.Quest.FormKey)) ContinueMissingCommand(instance, Host);
-                continue;
-            }
             var program = gameMode ? instance.Program : instance.MenuProgram;
             try
             {
+                if (instance.Error is { } failure)
+                {
+                    // IsRunning constructs the quest's locals. Keep rejected
+                    // declarations latched without interrupting other quests.
+                    if (gameMode && execute &&
+                        (MissingCommand(failure) || failure == $"No record exists for {_records.RuntimeFormKey(0x14)}.") &&
+                        _quests.IsRunning(instance.Quest.FormKey))
+                        ContinueMissingCommand(instance, Host);
+                    continue;
+                }
                 if (!_quests.IsRunning(instance.Quest.FormKey) || !instance.Clock.Advance((float)seconds)) continue;
-                if (execute && (gameMode || program.HasStatements)) { Execute(instance, Host, program); ++instance.Executions; }
+                if (execute && (gameMode || program.HasStatements))
+                {
+                    Execute(instance, Host, program);
+                    ++instance.Executions;
+                }
                 instance.Clock.CompleteInvocation();
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or KeyNotFoundException or OverflowException)
@@ -583,7 +656,13 @@ internal sealed partial class FalloutQuestScripts
             return;
         }
         FalloutPluginRecord? TryForm(string name) => instance.Bindings.TryForm(name);
-        FalloutPluginRecord Form(string name) => instance.Bindings.Form(name);
+        // A form that is written out, or that one of the script's own variables holds.
+        FalloutPluginRecord Form(string name)
+        {
+            if (TryForm(name) is not null || !instance.Bindings.HasVariable(name)) return instance.Bindings.Form(name);
+            var held = Read(name);
+            return held == 0 ? throw new FalloutScriptNoReferenceException(name) : _records.GetEffective(_records.RuntimeFormKey(checked((uint)held)));
+        }
         (FalloutFormKey Owner, uint Index) Variable(string name) => instance.Bindings.Variable(name);
         FalloutFormKey? Global(string name)
         {
@@ -624,7 +703,7 @@ internal sealed partial class FalloutQuestScripts
             }
             var key = Variable(name);
             var previous = this.Variable(key.Owner, key.Index);
-            var raw = ScriptValues.Write(instance.Bindings.VariableKind(name), previous, value,
+            var raw = ScriptValues.Write(instance.Bindings.VariableKind(name), previous, instance.Bindings.Kept(name, value),
                 instance.Bindings.Source.OwnerPlugin, $"{key.Owner}:{key.Index}");
             SetVariable(key.Owner, key.Index, raw);
         }
@@ -728,8 +807,12 @@ internal sealed partial class FalloutQuestScripts
             }
             if (parts.Length <= 2 && operation == "placeatme")
                 return (References ?? throw new NotSupportedException("PlaceAtMe has no reference world."))
-                    .TransientExplosions.Function(() => caller?.FormKey(_records) ??
-                        (parts.Length == 1 ? instance.Quest.FormKey : instance.Bindings.Reference(parts[0])));
+                    .PlaceAtMe(() => caller?.FormKey(_records) ??
+                        (parts.Length == 1 ? instance.Quest.FormKey : instance.Bindings.Reference(parts[0])), () => Conditions(host).PlayerPlacement?.Invoke(), () => Conditions(host).UnitsToMetres());
+            if (parts.Length <= 2 && operation == "placeatreticle")
+                return (References ?? throw new NotSupportedException("PlaceAtReticle has no reference world.")).PlaceAtReticle();
+            if (parts.Length <= 2 && operation == "additem" && (caller is not null || parts.Length == 2))
+                return FalloutInventoryCommands.Adding(() => host?.Inventory, _records, () => caller?.FormKey(_records) ?? instance.Bindings.Reference(parts[0]));
             if (parts.Length == 1 && FalloutSoundCommands.Function(_records, operation) is { } soundFunction)
                 return soundFunction;
             if (parts.Length == 1 && operation == "menumode")
@@ -939,7 +1022,7 @@ internal sealed partial class FalloutQuestScripts
                 return;
             }
 
-            if (parts.Length <= 2 && operation == "placeatme")
+            if (parts.Length <= 2 && operation is "placeatme" or "placeatreticle")
             {
                 _ = FalloutNvseNumericExpression.EvaluateValue([command, .. rawArguments], values, Function);
                 return;
@@ -1149,6 +1232,13 @@ internal sealed partial class FalloutQuestScripts
                     .Set(arguments[0], NumberArgument(arguments[1]));
                 return;
             }
+            if (parts.Length == 1 && operation == "ttw_enableradiofix")
+            {
+                if (arguments.Count != 1) throw new InvalidDataException("TTW_EnableRadioFix requires one flag.");
+                (Radio ?? throw new NotSupportedException("Radio reception has no world owner."))
+                    .SetChildWorldReception(NumberArgument(arguments[0]));
+                return;
+            }
             if (parts.Length <= 2 && operation == "setbroadcaststate")
             {
                 if (arguments.Count != 1) throw new InvalidDataException("SetBroadcastState requires one state.");
@@ -1260,7 +1350,9 @@ internal sealed partial class FalloutQuestScripts
                 case "sv_destruct" when arguments.Count > 0:
                     foreach (var argument in arguments) DestroyString(argument);
                     break;
-                case "short" or "int" or "long" or "float" when arguments.Count == 1: _ = Variable(arguments[0]); break;
+                case "short" or "int" or "long" or "float" when arguments.Count == 1:
+                    _ = Variable(arguments[0]);
+                    break;
                 case "showmessage" when arguments.Count == 1:
                     ShowMessage(Form(arguments[0]).FormKey, instance.Script.FormKey);
                     break;
@@ -1291,7 +1383,7 @@ internal sealed partial class FalloutQuestScripts
                 case "killquestupdates" or "kqu" when arguments.Count == 0:
                     _quests.KillQuestUpdates();
                     break;
-                case "player.additem" when arguments.Count is 2 or 3:
+                case "player.additem" when arguments.Count >= 2:
                     if (!instance.Bindings.HasPlayerReference)
                         throw new InvalidDataException("Player command has no bound engine reference in SCRO.");
                     var item = Form(arguments[0]);
@@ -1305,9 +1397,9 @@ internal sealed partial class FalloutQuestScripts
                     if (item.Signature == "NOTE")
                     {
                         (References ?? throw new NotSupportedException("Note acquisition has no shared world owner."))
-                            .AcquirePlayerNote(item.FormKey, _inventory.Notifications); break;
+                            .AcquirePlayerNote(item.FormKey, _inventory.Notifications);
+                        break;
                     }
-                    FalloutReferenceWorld.RequirePlayerItemAcquisition(_records, item, _records.RuntimeFormKey(0x14));
                     if (item.Signature == "LVLI")
                     {
                         (host?.Inventory ?? throw new NotSupportedException("Fallback leveled item additions require the current player-level owner."))
@@ -1319,7 +1411,7 @@ internal sealed partial class FalloutQuestScripts
                     _inventory.Notifications.RequirePublish(notices);
                     // Direct forms do not use level selection; the shared item
                     // owner retains existing variants and equipment locks.
-                    _inventory.Add(_records, item.FormKey, count, 1, silent: true);
+                    _inventory.Add(_records, item.FormKey, count, 1, silent: true, told: _records.RuntimeFormKey(0x14));
                     _inventory.Notifications.Publish(notices);
                     break;
                 case "setstage" when arguments.Count == 2:

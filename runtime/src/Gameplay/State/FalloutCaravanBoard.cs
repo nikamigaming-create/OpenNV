@@ -38,7 +38,8 @@ internal sealed class FalloutCaravanBoard
         if (_used.Count != 0 || _lanes.Cast<Lane>().Any(lane => lane.Entries.Count != 0))
             throw new InvalidOperationException("Caravan board restoration requires a fresh board.");
         if (lanes is null || lanes.Count != 6) throw new InvalidDataException("Caravan board requires six retained lanes.");
-        var next = new Lane[6]; var used = new HashSet<CardIdentity>();
+        var next = new Lane[6];
+        var used = new HashSet<CardIdentity>();
         for (var index = 0; index < lanes.Count; ++index)
         {
             var lane = lanes[index] ?? throw new InvalidDataException("Saved Caravan lane is absent.");
@@ -70,7 +71,8 @@ internal sealed class FalloutCaravanBoard
     internal void PlayNumber(int player, int caravan, CardIdentity identity, FalloutCaravanRules.NumberCard card)
     {
         var lane = GetLane(player, caravan);
-        card.Validate(); RequireUnused(identity);
+        card.Validate();
+        RequireUnused(identity);
         if (lane.Entries.Count != 0)
         {
             var previous = lane.Entries[^1].Number;
@@ -132,17 +134,21 @@ internal sealed class FalloutCaravanBoard
         if (jokerTarget is { } target && (target.Index < 0 || target.Index >= GetLane(target.Player, target.Caravan).Entries.Count ||
             selected.Contains(target) || joker is null))
             throw new InvalidDataException("Caravan joker target cannot be removed.");
-        var next = new Lane[2, 3]; var removed = new List<CardIdentity>();
+        var next = new Lane[2, 3];
+        var removed = new List<CardIdentity>();
         for (var player = 0; player < 2; ++player)
             for (var caravan = 0; caravan < 3; ++caravan)
             {
-                var entries = new List<Entry>(); var lane = _lanes[player, caravan];
+                var entries = new List<Entry>();
+                var lane = _lanes[player, caravan];
                 for (var index = 0; index < lane.Entries.Count; ++index)
                 {
-                    var position = new FalloutCaravanRules.Position(player, caravan, index); var entry = lane.Entries[index];
+                    var position = new FalloutCaravanRules.Position(player, caravan, index);
+                    var entry = lane.Entries[index];
                     if (selected.Contains(position))
                     {
-                        removed.Add(entry.Identity); removed.AddRange(entry.Modifiers.Select(value => value.Identity));
+                        removed.Add(entry.Identity);
+                        removed.AddRange(entry.Modifiers.Select(value => value.Identity));
                     }
                     else if (jokerTarget == position)
                         entries.Add(entry with { Modifiers = Array.AsReadOnly(entry.Modifiers.Append(new Modifier(joker!.Value, ModifierKind.Joker, null)).ToArray()) });

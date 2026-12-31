@@ -14,6 +14,9 @@ internal sealed record FalloutNote(FalloutPluginRecord Record, string SourceHash
         ?? throw new InvalidDataException("Text note has no source text.") :
         throw new NotSupportedException($"NOTE {Record.FormKey} {Kind} content has no terminal presentation owner.");
 
+    /// <summary>What a computer writes when it is asked for this note. Pictures and recordings are announced by name; a recording is played as well.</summary>
+    internal string RequireContent() => Kind == FalloutNoteKind.Text ? RequireText() : Name;
+
     internal static FalloutNote Read(FalloutPluginStack records, FalloutFormKey form)
     {
         var record = records.GetEffective(form);

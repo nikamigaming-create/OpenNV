@@ -34,9 +34,6 @@ internal sealed partial class RuntimeNativeCreature
         else
         {
             if (!IsInsideTree()) throw new NotSupportedException("Find Food needs its live source start pose.");
-            if (!_initialPackageSelected && state.PackageAssignment is { Done: false } assignment && assignment.Package == record.FormKey &&
-                !IsFirstResidentProcedureAdmission(record))
-                throw new InvalidDataException("Saved active Find Food has no retained procedure continuation.");
             _aiWorld!.CaptureActorPackageStartLocation(actor, Skeleton.UnitsToMetres);
             _findFoodProgress = new(source.Declaration.Location(_aiRecords!, _aiWorld, actor).Cell);
         }

@@ -26,6 +26,14 @@ internal static class FalloutLandscapeMaterialInputs
                 result[layer + 1][row.VertexIndex] = row.Opacity;
             }
         }
+        return NormalizeWeights(result);
+    }
+
+    internal static float[][] NormalizeWeights(float[][] result)
+    {
+        const int vertices = FalloutLandscapeTransportResolver.QuadrantVertexSide * FalloutLandscapeTransportResolver.QuadrantVertexSide;
+        if (result.Length == 0 || result.Any(row => row.Length != vertices))
+            throw new InvalidDataException("LAND weight grids have different dimensions.");
         for (var vertex = 0; vertex < vertices; vertex++)
         {
             var sum = 0f;
@@ -51,7 +59,9 @@ internal static class FalloutLandscapeMaterialInputs
         var faces = new int[indices.Length / 3];
         for (var face = 0; face < faces.Length; face++)
         {
-            var a = vertices[indices[face * 3]]; var b = vertices[indices[face * 3 + 1]]; var c = vertices[indices[face * 3 + 2]];
+            var a = vertices[indices[face * 3]];
+            var b = vertices[indices[face * 3 + 1]];
+            var c = vertices[indices[face * 3 + 2]];
             faces[face] = a == b && a == c ? a : -1;
         }
         // A texture blend may contain several collision materials. Keep that

@@ -74,11 +74,19 @@ internal sealed class RecordedInputPlayback
                 var actual = stateKey();
                 if (!_unjoinedDiagnostic && step.StateKey != actual)
                     throw new InvalidDataException($"Recorded input {step.Ordinal} expected scene {step.StateKey}; observed {actual}.");
-                AttemptedOrdinal = step.Ordinal; DeliveryEntered = true; DeliveryReturned = false;
-                deliver(step.Input); DeliveryReturned = true; DeliveryReturnedOrdinal = step.Ordinal; ++Cursor;
+                AttemptedOrdinal = step.Ordinal;
+                DeliveryEntered = true;
+                DeliveryReturned = false;
+                deliver(step.Input);
+                DeliveryReturned = true;
+                DeliveryReturnedOrdinal = step.Ordinal;
+                ++Cursor;
             }
             if (Cursor == _tape.Inputs.Count && microseconds >= _tape.Footer.Microseconds)
-            { release(); Complete = true; }
+            {
+                release();
+                Complete = true;
+            }
         }
         catch (Exception error)
         { Stop(error.Message, release); }
@@ -96,6 +104,7 @@ internal sealed class RecordedInputPlayback
     {
         // Input already returned; evidence retirement cannot turn that prefix
         // into a replayable cursor or a successful complete receipt.
-        Error = error; Complete = false;
+        Error = error;
+        Complete = false;
     }
 }

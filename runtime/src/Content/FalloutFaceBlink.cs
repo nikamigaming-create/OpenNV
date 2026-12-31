@@ -66,8 +66,10 @@ internal sealed class FalloutFaceBlink
         if (snapshot.Settings != Settings) throw new NotSupportedException("Saved blink settings differ from the winning source.");
         _targets.Clear();
         foreach (var target in snapshot.Targets) _targets.Enqueue((target.Weight, target.Duration));
-        Weight = snapshot.Weight; _elapsed = snapshot.ElapsedSeconds;
-        Cycles = snapshot.Cycles; DelaySeconds = snapshot.DelaySeconds;
+        Weight = snapshot.Weight;
+        _elapsed = snapshot.ElapsedSeconds;
+        Cycles = snapshot.Cycles;
+        DelaySeconds = snapshot.DelaySeconds;
     }
 
     internal void Advance(double seconds, float lookDown)
@@ -85,7 +87,11 @@ internal sealed class FalloutFaceBlink
             _targets.Enqueue((0, Settings.UpSeconds));
             Cycles++;
         }
-        if (_targets.Count == 0) { _elapsed = 0; return; }
+        if (_targets.Count == 0)
+        {
+            _elapsed = 0;
+            return;
+        }
         _elapsed += (float)seconds;
         while (_targets.TryPeek(out var target))
         {

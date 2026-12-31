@@ -55,8 +55,12 @@ internal sealed partial class FalloutReferenceWorld
             {
                 if (!IsEnabled(actorReference) || !ActorMayEatWorldFood(actorReference, foodReference) || Ownership(foodReference) != ownership)
                     throw new InvalidOperationException("Actor food source changed during pickup publication.");
-                food.Taken = true; marked = true;
-            }, () => { if (marked) food.Taken = false; });
+                food.Taken = true;
+                marked = true;
+            }, () =>
+            {
+                if (marked) food.Taken = false;
+            });
             inventory.AddWithPreparedOwner(records, item.FormKey, count, level, true, lease, globals, variant);
         });
     }
@@ -105,7 +109,8 @@ internal sealed partial class FalloutReferenceWorld
         var selected = variants[variantIndex];
         if (selected.Owner is not null || selected.Global is not null || selected.FactionRank is not null)
             throw new NotSupportedException("Owned food variants need their transfer access owner.");
-        var sourceRevision = source.Revision; var destinationRevision = destination.Revision;
+        var sourceRevision = source.Revision;
+        var destinationRevision = destination.Revision;
         var used = false;
         return new(actorReference, holderReference, itemForm, count, () =>
         {

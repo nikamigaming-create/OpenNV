@@ -81,7 +81,10 @@ internal static class PackageBindingFailureContracts
         Console.WriteLine("OPENNV_PACKAGE_BINDING_FAILURE_CONTRACT_PASS faultVisible=true poseClockRandomPoll=true consumedRetirement=true noBeginReplay=true unloadedIdentity=true sourceDriftAtomic=true activeContinuationRefused=true fixture=synthetic-stopped-initialization");
     }
 
-    private static void Check(bool value, string error) { if (!value) throw new InvalidDataException(error); }
+    private static void Check(bool value, string error)
+    {
+        if (!value) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

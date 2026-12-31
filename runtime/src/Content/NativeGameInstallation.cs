@@ -6,6 +6,7 @@ internal enum NativeGame
     Fallout2,
     Fallout3,
     FalloutNewVegas,
+    FalloutTactics,
 }
 
 internal sealed record NativeGameInstallation(NativeGame Game, string InstallRoot, string ContentRoot)
@@ -35,6 +36,8 @@ internal sealed record NativeGameInstallation(NativeGame Game, string InstallRoo
             ContainsFile(installRoot, "critter.dat") &&
             ContainsFile(installRoot, "master.dat"))
             return NativeGame.Fallout2;
+        if (ContainsFile(installRoot, "BOS.exe") && FindDirectory(installRoot, "core") is not null)
+            return NativeGame.FalloutTactics;
         if (ContainsFile(installRoot, "critter.dat") && ContainsFile(installRoot, "master.dat"))
             return NativeGame.Fallout1;
         // TTW uses the New Vegas engine even though its output also contains
@@ -44,7 +47,7 @@ internal sealed record NativeGameInstallation(NativeGame Game, string InstallRoo
         if (ContainsFile(contentRoot, "Fallout3.esm"))
             return NativeGame.Fallout3;
         throw new InvalidDataException(
-            "The selected folder is not a recognized Fallout 1, Fallout 2, Fallout 3, or Fallout: New Vegas installation.");
+            "The selected folder is not a recognized Fallout 1, Fallout 2, Fallout 3, Fallout: New Vegas or Fallout Tactics installation.");
     }
 
     private static string? FindDirectory(string root, string name) =>

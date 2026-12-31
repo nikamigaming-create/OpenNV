@@ -25,6 +25,10 @@ internal static class ClassicIntEvents
         return campaign == "fallout-2" && action == 3 ? "description_p_proc" : Names[action];
     }
 
+    /// <summary>Whether the engine runs a procedure of this name by itself.</summary>
+    internal static bool IsEvent(string campaign, string procedure) =>
+        Enumerable.Range(1, campaign == "fallout-1" ? 23 : 27).Any(action => ClassicIntExportNames.Equal(Name(campaign, action), procedure));
+
     private static int Index(ClassicIntProgram program, string campaign, int action)
     {
         var name = Name(campaign, action);
@@ -33,7 +37,23 @@ internal static class ClassicIntEvents
         return -1;
     }
 
-    internal static bool HasHandler(ClassicIntProgram program, string campaign, int action) => Index(program, campaign, action) > 0;
+    /// <summary>
+    /// Whether a program answers an event, by a procedure of that name or by its opening block asking which event it is.
+    /// Most programs of the first campaign do the latter.
+    /// </summary>
+    internal static bool HasHandler(ClassicIntProgram program, string campaign, int action) =>
+        Index(program, campaign, action) > 0 || Asked.GetValue(program, Asks).Contains(action);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ClassicIntProgram, HashSet<int>> Asked = [];
+    private static HashSet<int> Asks(ClassicIntProgram program)
+    {
+        const ushort action = 0x80c7;
+        var asked = new HashSet<int>();
+        foreach (var steps in program.ProcedureOrder.Select(row => row.Instructions))
+            for (var index = 0; index + 1 < steps.Count; index++)
+                if (steps[index].Opcode == action && steps[index + 1].Operand is { } value) asked.Add(value);
+        return asked;
+    }
 
     internal static string Procedure(ClassicIntProgram program, string campaign, int action)
     {
@@ -45,11 +65,15 @@ internal static class ClassicIntEvents
         return program.ProcedureOrder[index].Name;
     }
 
+    /// <summary>Far beyond any loop the games ship, so only a script that never ends meets it.</summary>
+    internal const int InstructionBudget = 2_000_000;
+
     internal static ClassicIntProcedureResult Execute(ClassicIntProgram program, string campaign, int action,
         ClassicIntProcedureState state, ClassicIntExpressionContext context, ClassicIntWorldObjectState world,
-        ClassicRetailRandomContract? randomContract, int instructionBudget = 100000, bool initializeModule = false)
+        ClassicRetailRandomContract? randomContract, int instructionBudget = InstructionBudget, bool initializeModule = false)
     {
         _ = Name(campaign, action);
+        context = context with { VoidCritterAddTrait = campaign == "fallout-1" };
         ClassicIntProcedureResult? initialized = null;
         if (initializeModule)
         {
@@ -60,7 +84,8 @@ internal static class ClassicIntEvents
             // FO1 schedules the fresh source program with the triggering action.
             // FO2 runs startup at action zero, then explicitly calls the event.
             if (campaign == "fallout-1") return initialized;
-            state = initialized.State; world = initialized.WorldObjects;
+            state = initialized.State;
+            world = initialized.WorldObjects;
             context = context with { ExternalVariables = initialized.ExternalVariables, ExternalOwners = initialized.ExternalOwners };
             instructionBudget -= initialized.ExecutedInstructions;
         }

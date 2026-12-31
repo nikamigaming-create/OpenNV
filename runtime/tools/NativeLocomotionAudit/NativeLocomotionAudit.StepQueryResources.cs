@@ -12,11 +12,14 @@ public partial class NativeLocomotionAudit
 
     private async Task CheckReusableStepQueries()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         StaticBody3D Box(Vector3 position, Vector3 size)
         {
             var box = new StaticBody3D { Position = position };
-            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } }); scene.AddChild(box); return box;
+            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+            scene.AddChild(box);
+            return box;
         }
         Box(new(0, -.5f, -1), new(4, 1, 12));
         Box(new(0, .06f, -2), new(4, .12f, 6));
@@ -76,7 +79,9 @@ public partial class NativeLocomotionAudit
             SameObservedStep(from, motion);
             if (!supported.Accepted || supported.Sweeps < 3 || supported.SupportRays < 2 || supported.Contact is null)
                 throw new InvalidDataException("Reusable step fixture did not exercise a supported riser, headroom and forward sweeps.");
-            var parameters = resources.MotionParameters(body); var result = resources.MotionResult(body); var ray = resources.SupportRay(body);
+            var parameters = resources.MotionParameters(body);
+            var result = resources.MotionResult(body);
+            var ray = resources.SupportRay(body);
             if (Pair(from.Translated(Vector3.Up * .34f), motion) is not { Accepted: false, Reason: "floor-support", Sweeps: 0, SupportRays: 1 } ||
                 Pair(pose, Vector3.Back * .1f) is not { Accepted: false, Reason: "no-obstruction", Sweeps: 1 })
                 throw new InvalidDataException("Reusable query admitted unsupported motion or changed the no-obstruction path.");
@@ -87,7 +92,8 @@ public partial class NativeLocomotionAudit
             GD.Print("OPENNV_OBSTRUCTED_STEP_REUSE_PASS supportedRiser=true lowCeilingRefused=true exactContactAndSupport=true oneSweepRemoved=true marginMismatchFreshQuery=true");
             ceiling.Position = new(0, 2.18f, -1);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            var mask = body.CollisionMask; var margin = body.SafeMargin;
+            var mask = body.CollisionMask;
+            var margin = body.SafeMargin;
             body.CollisionMask = 0;
             if (Pair(from, motion) is not { Accepted: false, Reason: "floor-support" })
                 throw new InvalidDataException("Reusable query retained a stale collision mask.");
@@ -108,7 +114,8 @@ public partial class NativeLocomotionAudit
                 for (var index = 0; index < 256; index++) _ = Query(from, motion, owner);
                 return GC.GetAllocatedBytesForCurrentThread() - before;
             }
-            var freshBytes = Allocated(null); var reusedBytes = Allocated(resources);
+            var freshBytes = Allocated(null);
+            var reusedBytes = Allocated(resources);
             if (reusedBytes >= freshBytes)
                 throw new InvalidDataException($"Reusable step wrappers did not reduce warmed managed allocations: fresh={freshBytes}, reused={reusedBytes}.");
             var other = CorridorBody(scene, new(1, .01f, 2));
@@ -118,7 +125,8 @@ public partial class NativeLocomotionAudit
             if (!mismatchRefused) throw new InvalidDataException("Another body borrowed a planner's step query resources.");
             var offsetBody = new CharacterBody3D { Position = new(-1, .01f, 2), FloorSnapLength = .3f, FloorMaxAngle = FloorAngle };
             var envelope = NativeActorMovementEnvelope.Horizontal(new(0, 0, 35), new(30, 63, 35), 1, .0142875f)!;
-            var offsetShape = new CollisionShape3D(); envelope.Capsules[0].Publish(offsetShape, 1);
+            var offsetShape = new CollisionShape3D();
+            envelope.Capsules[0].Publish(offsetShape, 1);
             offsetBody.AddChild(offsetShape);
             NativeCharacterStep.SetRootContactOffset(offsetBody, envelope.RootContactOffset);
             scene.AddChild(offsetBody);
@@ -135,7 +143,8 @@ public partial class NativeLocomotionAudit
                     throw new InvalidDataException("Source root contact offset fabricated missing floor support.");
             }
             isolatedWorld = new World3D();
-            var isolated = new SubViewport { Size = new(16, 16), World3D = isolatedWorld }; scene.AddChild(isolated);
+            var isolated = new SubViewport { Size = new(16, 16), World3D = isolatedWorld };
+            scene.AddChild(isolated);
             var previousWorld = body.GetWorld3D().GetInstanceId();
             body.Reparent(isolated);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
@@ -153,7 +162,11 @@ public partial class NativeLocomotionAudit
                 $"sourceOffsetRootSupport=true unsupportedRefused=true lowCeilingRefused=true liveMaskMargin=true changedWorldRefused=true bodyMismatchRefused=true disposed=true " +
                 $"warmedQueries=256 freshBytes={freshBytes} reusedBytes={reusedBytes} fixture=synthetic-native-component gameplay=separate");
         }
-        finally { scene.Free(); isolatedWorld?.Dispose(); }
+        finally
+        {
+            scene.Free();
+            isolatedWorld?.Dispose();
+        }
     }
     private static void CheckDeferredNavigationProbe(CharacterBody3D body)
     {
@@ -177,9 +190,14 @@ public partial class NativeLocomotionAudit
             if (refuseLookup) throw new InvalidOperationException("Synthetic source identity lookup refusal.");
             return currentIdentity;
         });
-        var from = parameters.From.Origin; var desired = from + parameters.Motion;
+        var from = parameters.From.Origin;
+        var desired = from + parameters.Motion;
         var count = hit.GetCollisionCount();
-        void Observe() { probe.BeginEdge(); probe.ObserveDownward(hit, from, desired, true); }
+        void Observe()
+        {
+            probe.BeginEdge();
+            probe.ObserveDownward(hit, from, desired, true);
+        }
         Observe();
         var first = probe.FirstDownwardSweep ?? throw new InvalidDataException("First native sweep was not retained.");
         for (var index = 0; index < 64; index++) Observe();
@@ -191,18 +209,21 @@ public partial class NativeLocomotionAudit
         currentIdentity = new("Synthetic.esm", 2);
         // Overwrite the borrowed native result before reading the retained last
         // values; neither fields nor identities may be read lazily from it.
-        parameters.From = body.GlobalTransform; parameters.Motion = Vector3.Up * .01f;
+        parameters.From = body.GlobalTransform;
+        parameters.Motion = Vector3.Up * .01f;
         _ = NativeCharacterStep.TestMotion(body.GetRid(), parameters, hit);
         var last = probe.LastDownwardSweep ?? throw new InvalidDataException("Last native sweep disappeared.");
         if (last.From != first.From || last.Desired != first.Desired || last.Travel != first.Travel ||
             last.Collided != first.Collided || !last.Contacts.SequenceEqual(first.Contacts) ||
             last.Contacts.Any(contact => contact.Reference != firstIdentity))
             throw new InvalidDataException("Deferred probe snapshot changed native values, lookup timing or frozen first receipt.");
-        probe.RejectGuide(); probe.BeginEdge();
+        probe.RejectGuide();
+        probe.BeginEdge();
         if (probe.LastDownwardSweep is not null || !ReferenceEquals(probe.GuideDownwardSweep, last) ||
             !ReferenceEquals(probe.FirstDownwardSweep, first) || !last.Contacts.SequenceEqual(first.Contacts))
             throw new InvalidDataException("The next probe edge mutated a retained immutable receipt.");
-        parameters.From = new(body.GlobalBasis, from); parameters.Motion = desired - from;
+        parameters.From = new(body.GlobalBasis, from);
+        parameters.Motion = desired - from;
         if (!NativeCharacterStep.TestMotion(body.GetRid(), parameters, hit) || hit.GetCollisionCount() == 0)
             throw new InvalidDataException("Probe source-refusal fixture lost its actual native contact.");
         refuseLookup = true;

@@ -45,7 +45,8 @@ internal static partial class ScriptSourceStringProbe
             Reject(() => unowned.IniSettings.Get("fSource:Display"));
             var state = new FalloutQuestState(records);
             var cell = FalloutCellSceneReader.Read(records, Key(0x600));
-            using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
+            using var world = new FalloutReferenceWorld(records);
+            world.LoadCell(cell);
             FalloutReferenceScripts Executor(FalloutReferenceWorld owner) => new(records, owner, state,
                 new((_, _) => false, _ => throw new InvalidDataException("INI reads requested presentation.")));
             var executor = Executor(world);
@@ -55,20 +56,28 @@ internal static partial class ScriptSourceStringProbe
                 world.Get(Key(0x500)).Read(15) == 2 && world.Get(Key(0x500)).Read(16) == 0 && world.Get(Key(0x500)).Read(17) == 1,
                 "Reference INI reads lost typed strings, lazy evaluation or the failed prefix: " + failed.Error);
             using var cold = new FalloutReferenceWorld(records);
-            cold.Restore(RoundTrip(world.Capture().ToArray())); cold.ScriptValues.Restore(RoundTrip(world.ScriptValues.Capture()));
-            cold.ValidateValueHandles(); cold.LoadCell(cell); Executor(cold).Dispatch(Key(0x500), "GameMode");
+            cold.Restore(RoundTrip(world.Capture().ToArray()));
+            cold.ScriptValues.Restore(RoundTrip(world.ScriptValues.Capture()));
+            cold.ValidateValueHandles();
+            cold.LoadCell(cell);
+            Executor(cold).Dispatch(Key(0x500), "GameMode");
             Require(JsonSerializer.Serialize(world.Capture()) == JsonSerializer.Serialize(cold.Capture()),
                 "Cold reference INI failure replayed its prefix.");
-            var questState = new FalloutQuestState(records); questState.SetRunning(Key(0x700), true);
+            var questState = new FalloutQuestState(records);
+            questState.SetRunning(Key(0x700), true);
             FalloutQuestScripts Scripts(FalloutQuestState owner) => new(records, owner, new HashSet<FalloutFormKey>(),
                 new FalloutPlayerInventory(), defaultProcessingDelay: 1);
-            var scripts = Scripts(questState); scripts.Advance(1);
+            var scripts = Scripts(questState);
+            scripts.Advance(1);
             Require(scripts.Capture().Instances.Single().Error is not null && questState.Variable(Key(0x700), 32) == 1 &&
                 questState.Variable(Key(0x700), 33) == 73.25 && questState.Variable(Key(0x700), 34) == 75.25 &&
                 questState.Variable(Key(0x700), 35) == 2 && questState.Variable(Key(0x700), 36) == 0 && questState.Variable(Key(0x700), 37) == 1,
                 "Fallback quest INI reads lost typed strings, lazy evaluation or the failed prefix.");
-            var coldState = new FalloutQuestState(records); coldState.Restore(RoundTrip(questState.Capture()));
-            var coldScripts = Scripts(coldState); coldScripts.Restore(RoundTrip(scripts.Capture())); coldScripts.Advance(1);
+            var coldState = new FalloutQuestState(records);
+            coldState.Restore(RoundTrip(questState.Capture()));
+            var coldScripts = Scripts(coldState);
+            coldScripts.Restore(RoundTrip(scripts.Capture()));
+            coldScripts.Advance(1);
             Require(JsonSerializer.Serialize(questState.Capture()) == JsonSerializer.Serialize(coldState.Capture()) &&
                 JsonSerializer.Serialize(scripts.Capture()) == JsonSerializer.Serialize(coldScripts.Capture()),
                 "Cold fallback INI failure changed its saved handles or replayed the prefix.");

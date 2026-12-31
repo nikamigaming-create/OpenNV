@@ -13,8 +13,10 @@ internal sealed class FalloutHackingLayout
     private FalloutHackingLayout(FalloutHackingCandidates candidates, byte[] display,
         int[] positions, Func<uint, uint> random)
     {
-        Candidates = candidates; _display = display.ToArray();
-        Positions = Array.AsReadOnly(positions.ToArray()); _random = random;
+        Candidates = candidates;
+        _display = display.ToArray();
+        Positions = Array.AsReadOnly(positions.ToArray());
+        _random = random;
     }
 
     internal FalloutHackingTransaction CreateTransaction(Func<byte, bool> alphabetic) =>
@@ -56,7 +58,11 @@ internal sealed class FalloutHackingLayout
                 for (var offset = -2; clear && offset < length + 2; ++offset)
                     if (position + offset >= 0 && display[position + offset] is >= (byte)'A' and <= (byte)'Z')
                         clear = false;
-                if (!clear) { ++misses; continue; }
+                if (!clear)
+                {
+                    ++misses;
+                    continue;
+                }
                 retained.Words[placed].Bytes.CopyTo(display.AsSpan(position, length));
                 positions[placed++] = position;
                 misses = 0;

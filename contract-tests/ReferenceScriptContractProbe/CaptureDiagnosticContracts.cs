@@ -51,7 +51,8 @@ internal static class CaptureDiagnosticContracts
         Require(state.SelectionCaptureDiagnostic?.NativeOwner == 11, "Observer teardown lost the retained native lifetime identity.");
         state.ProcedureCaptureBlocker = null;
         var snapshot = world.Capture();
-        using var cold = new FalloutReferenceWorld(records); cold.Restore(snapshot);
+        using var cold = new FalloutReferenceWorld(records);
+        cold.Restore(snapshot);
         Require(cold.Get(reference).SelectionCaptureDiagnostic is null && cold.PendingProcedureCaptureCount == 0,
             "A diagnostic became saved continuation authority or created a cold capture blocker.");
         SinglePublication(records, reference, cell, retired);
@@ -66,10 +67,20 @@ internal static class CaptureDiagnosticContracts
         var state = world.Get(reference);
         state.ProcedureCaptureBlocker = "Actual independent procedure remains unbound.";
         state.RetiredSelectionCaptureDiagnostic = retired;
-        var idleCalls = 0; var bindingCalls = 0;
-        var idleReady = false; var bindingReady = false;
-        state.CanCaptureIdleRequests = () => { idleCalls++; return idleReady; };
-        state.CanCapturePackageBindingFailure = () => { bindingCalls++; return bindingReady; };
+        var idleCalls = 0;
+        var bindingCalls = 0;
+        var idleReady = false;
+        var bindingReady = false;
+        state.CanCaptureIdleRequests = () =>
+        {
+            idleCalls++;
+            return idleReady;
+        };
+        state.CanCapturePackageBindingFailure = () =>
+        {
+            bindingCalls++;
+            return bindingReady;
+        };
         var random = state.SoundRandom.State;
         var instances = world.InstanceCount;
         var first = world.ObserveCaptureReadiness(includeCorpseReadiness: false);

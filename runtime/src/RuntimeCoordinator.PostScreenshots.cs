@@ -104,7 +104,7 @@ public partial class RuntimeCoordinator
                     ["performanceEvidence"] = false,
                 };
                 rows.Add(row);
-                Node3D? root = null;
+                SceneGraph.NativeCellRoot? root = null;
                 try
                 {
                     var cellKey = ParseGalleryForm(shot.GetProperty("cell").GetString()!);
@@ -168,7 +168,8 @@ public partial class RuntimeCoordinator
                         var intendedEye = intendedFoot + eyeOffset;
                         sourcePosition = new Vector3(intendedEye.X, -intendedEye.Z, intendedEye.Y) / _configuration.World.GameUnitsToMeters;
                     }
-                    _nativeGameTime.SetHour(hour); _nativeGameTime.AdvanceSimulation(0);
+                    _nativeGameTime.SetHour(hour);
+                    _nativeGameTime.AdvanceSimulation(0);
                     FalloutExteriorGridScene? exterior = null;
                     if ((scene.Cell.Flags & 1) == 0)
                         exterior = ResolveExterior(scene.Cell.Worldspace ?? throw new InvalidDataException("Exterior CELL has no worldspace."),
@@ -176,7 +177,8 @@ public partial class RuntimeCoordinator
                     else if (scene.Cell.Lighting is null)
                         throw new NotSupportedException("Interior CELL has no source lighting declaration.");
                     if (exterior is not null) scene = exterior.Scene;
-                    _nativeActorDivergences.Clear(); _nativeReferenceDivergences.Clear();
+                    _nativeActorDivergences.Clear();
+                    _nativeReferenceDivergences.Clear();
                     _nativeSkyLighting!.EnterCell(scene.Cell, _nativeGlobals, [sourcePosition.X, sourcePosition.Y, sourcePosition.Z]);
                     root = BuildNativeCellRoot(scene, null, sourceSide: true, [sourcePosition.X, sourcePosition.Y, sourcePosition.Z]);
                     if (exterior is not null) AddExteriorLandscape(root, exterior);
@@ -184,7 +186,8 @@ public partial class RuntimeCoordinator
                     if (exterior is null) AddNativeCellEnvironment(root, scene); else AddExteriorEnvironment(root, scene.Cell);
                     // Construction can span many native frames. Settle the requested
                     // isolated clock immediately before binding ordinary source events.
-                    _nativeGameTime.SetHour(hour); _nativeGameTime.AdvanceSimulation(0);
+                    _nativeGameTime.SetHour(hour);
+                    _nativeGameTime.AdvanceSimulation(0);
                     SetNativeActiveCell(root, scene);
                     var eventDivergences = new List<string>();
                     _nativeReferenceEvents!.ReportDivergence = message =>
@@ -217,7 +220,8 @@ public partial class RuntimeCoordinator
                     row["cameraAccepted"] = cameraCheck.Passed;
                     row["requestedCellSha256"] = FalloutActorRecordHash(cellRecord);
                     row["anchorRecordSha256"] = FalloutActorRecordHash(anchorRecord);
-                    row["anchorPosition"] = anchor.Position; row["anchorRotationRadians"] = anchor.RotationRadians;
+                    row["anchorPosition"] = anchor.Position;
+                    row["anchorRotationRadians"] = anchor.RotationRadians;
                     row["activeCell"] = scene.Cell.FormKey.ToString();
                     row["activeCellEditorId"] = scene.Cell.EditorId;
                     row["worldspace"] = scene.Cell.Worldspace?.ToString();
@@ -234,7 +238,7 @@ public partial class RuntimeCoordinator
                     GetTree().Paused = true;
                     try
                     {
-                        foreach (var lod in root.GetChildren().OfType<RuntimeNativeExteriorLod>())
+                        if (root.DistantLand is { } lod)
                             await lod.PrepareInitialSelection(camera.GlobalPosition);
                     }
                     finally { GetTree().Paused = previousPause; }
@@ -305,7 +309,9 @@ public partial class RuntimeCoordinator
                         using var image = GetViewport().GetTexture().GetImage();
                         if (image.IsEmpty() || image.SavePng(png) != Error.Ok) throw new IOException("Native viewport PNG could not be saved.");
                         row["status"] = cameraCheck.Passed ? "native-rendered-diagnostic" : "native-rendered-invalid-camera-diagnostic";
-                        row["image"] = Path.GetFileName(png); row["width"] = image.GetWidth(); row["height"] = image.GetHeight();
+                        row["image"] = Path.GetFileName(png);
+                        row["width"] = image.GetWidth();
+                        row["height"] = image.GetHeight();
                         row["pngBytes"] = new FileInfo(png).Length;
                         row["pngSha256"] = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(png)));
                     }
@@ -322,30 +328,43 @@ public partial class RuntimeCoordinator
                         height = window.Size.Y,
                         mouseMode = Input.MouseMode.ToString(),
                     };
-                    row["capturedUtc"] = DateTime.UtcNow; row["drawCount"] = Engine.GetFramesDrawn();
-                    row["requestedCell"] = cellKey.ToString(); row["requestedCellEditorId"] = GalleryRecordText(cellRecord, "EDID");
+                    row["capturedUtc"] = DateTime.UtcNow;
+                    row["drawCount"] = Engine.GetFramesDrawn();
+                    row["requestedCell"] = cellKey.ToString();
+                    row["requestedCellEditorId"] = GalleryRecordText(cellRecord, "EDID");
                     row["requestedCellSha256"] = FalloutActorRecordHash(cellRecord);
-                    row["activeCell"] = scene.Cell.FormKey.ToString(); row["activeCellEditorId"] = scene.Cell.EditorId;
-                    row["worldspace"] = scene.Cell.Worldspace?.ToString(); row["sourceReferenceCount"] = scene.References.Count;
-                    row["anchorReference"] = anchorKey.ToString(); row["anchorRecordSha256"] = FalloutActorRecordHash(anchorRecord);
+                    row["activeCell"] = scene.Cell.FormKey.ToString();
+                    row["activeCellEditorId"] = scene.Cell.EditorId;
+                    row["worldspace"] = scene.Cell.Worldspace?.ToString();
+                    row["sourceReferenceCount"] = scene.References.Count;
+                    row["anchorReference"] = anchorKey.ToString();
+                    row["anchorRecordSha256"] = FalloutActorRecordHash(anchorRecord);
                     row["anchorSourceCell"] = anchorScene.Cell.FormKey.ToString();
-                    row["anchorPosition"] = anchor.Position; row["anchorRotationRadians"] = anchor.RotationRadians;
+                    row["anchorPosition"] = anchor.Position;
+                    row["anchorRotationRadians"] = anchor.RotationRadians;
                     row["cameraOffsetGameUnits"] = new[] { offset.X, offset.Y, offset.Z };
                     row["cameraSourcePosition"] = new[] { sourcePosition.X, sourcePosition.Y, sourcePosition.Z };
                     row["cameraPositionMeters"] = new[] { camera.GlobalPosition.X, camera.GlobalPosition.Y, camera.GlobalPosition.Z };
                     row["cameraForward"] = new[] { -camera.GlobalBasis.Z.X, -camera.GlobalBasis.Z.Y, -camera.GlobalBasis.Z.Z };
-                    row["yawDegrees"] = yaw; row["pitchDegrees"] = pitch; row["fov"] = camera.Fov;
-                    row["nearMeters"] = camera.Near; row["farMeters"] = camera.Far;
-                    row["requestedGameHour"] = hour; row["actualGameHour"] = _nativeGameTime.Hour;
-                    row["skyState"] = _nativeSkyLighting.Capture(); row["visibleGeometryNodes"] = geometry;
-                    row["exteriorLod"] = root.GetChildren().OfType<RuntimeNativeExteriorLod>().SingleOrDefault()?.State;
-                    row["actorDivergences"] = _nativeActorDivergences.ToArray(); row["referenceDivergences"] = _nativeReferenceDivergences.ToArray();
+                    row["yawDegrees"] = yaw;
+                    row["pitchDegrees"] = pitch;
+                    row["fov"] = camera.Fov;
+                    row["nearMeters"] = camera.Near;
+                    row["farMeters"] = camera.Far;
+                    row["requestedGameHour"] = hour;
+                    row["actualGameHour"] = _nativeGameTime.Hour;
+                    row["skyState"] = _nativeSkyLighting.Capture();
+                    row["visibleGeometryNodes"] = geometry;
+                    row["exteriorLod"] = root.DistantLand?.State;
+                    row["actorDivergences"] = _nativeActorDivergences.ToArray();
+                    row["referenceDivergences"] = _nativeReferenceDivergences.ToArray();
                     row["missingRuntimeReferences"] = _parityObservations.Snapshot().Missing.ToArray();
                     GD.Print($"OPENNV_POST_SCREENSHOT_{(assemblyOnly ? "ASSEMBLED" : "CAPTURED")} id={ids[index]} cell={scene.Cell.FormKey} hour={_nativeGameTime.Hour} png={png}");
                 }
                 catch (Exception error)
                 {
-                    row["status"] = "blocked"; row["error"] = error.Message;
+                    row["status"] = "blocked";
+                    row["error"] = error.Message;
                     GD.PushWarning($"OPENNV_POST_SCREENSHOT_BLOCKED id={ids[index]} error={error.Message}");
                 }
                 finally
@@ -353,13 +372,16 @@ public partial class RuntimeCoordinator
                     var retirementError = DiscardNativeStagedSubtree(root);
                     if (retirementError is not null)
                     {
-                        row["status"] = "blocked"; row["retirementError"] = retirementError.Message;
+                        row["status"] = "blocked";
+                        row["retirementError"] = retirementError.Message;
                         GD.PushWarning($"OPENNV_NATIVE_POST_SCREENSHOT_RETIRE_BLOCKED error={retirementError.Message}");
                     }
                     if (_nativeActiveCell is { } active && _nativeReferences!.IsCellResident(active.Cell.FormKey))
                         _nativeReferences.UnloadCell(active.Cell.FormKey);
-                    _nativeCurrentCellRoot = null; _nativeActiveCell = null;
-                    _nativeReferenceEvents = null; _nativeReferencePresentation = null;
+                    _nativeCurrentCellRoot = null;
+                    _nativeActiveCell = null;
+                    _nativeReferenceEvents = null;
+                    _nativeReferencePresentation = null;
                     foreach (var prototype in _nativeNifPrototypes.Values) prototype.Scene.Root.Free();
                     _nativeNifPrototypes.Clear();
                 }
@@ -422,7 +444,7 @@ public partial class RuntimeCoordinator
     }
 
     private static string FalloutActorRecordHash(FalloutPluginRecord record) =>
-        Convert.ToHexString(SHA256.HashData(record.ReadData()));
+        record.ReadDataHash();
 
     private static string PostScreenshotFileHash(string path)
     {

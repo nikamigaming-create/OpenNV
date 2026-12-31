@@ -1,0 +1,38 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/missions.sounds/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/missions.sounds/v1.0"
+  },
+  "Effects": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    }
+   }
+  },
+  "Ambience": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "Music": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Effects",
+  "Ambience",
+  "Music"
+ ],
+ "additionalProperties": false
+}

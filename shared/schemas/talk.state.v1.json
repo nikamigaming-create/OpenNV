@@ -1,0 +1,64 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/talk.state/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/talk.state/v1.0"
+  },
+  "Globals": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Number": {
+      "type": "integer"
+     },
+     "Start": {
+      "type": "integer"
+     },
+     "Name": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Number",
+     "Start"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Maps": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Map": {
+      "type": "string"
+     },
+     "Variables": {
+      "type": "array",
+      "items": {
+       "$ref": "#/properties/Globals/items"
+      }
+     }
+    },
+    "required": [
+     "Map",
+     "Variables"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Globals",
+  "Maps"
+ ],
+ "additionalProperties": false
+}

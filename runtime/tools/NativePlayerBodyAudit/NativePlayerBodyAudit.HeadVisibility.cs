@@ -40,7 +40,11 @@ public partial class NativePlayerBodyAudit
             if (first.CullMask != source || heads.Any(mesh => (mesh.Layers & first.CullMask) == 0))
                 throw new InvalidOperationException("Third-person view did not restore the complete source camera mask.");
         }
-        finally { first.Free(); world.Free(); }
+        finally
+        {
+            first.Free();
+            world.Free();
+        }
 
         var headPart = actor.Appearance.Models.Select((model, index) => (model, index))
             .First(value => FalloutNpcAppearanceSelfView.IsHead(value.model));

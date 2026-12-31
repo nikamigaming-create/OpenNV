@@ -13,7 +13,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         var next = _playerActorValues.PrepareKarmaReward(reward.Amount);
         var descriptor = FalloutKarma.Notice(reward.Notice);
         _karmaNotices ??= FalloutExecutableStringTable.ReadKarmaNotices(
-            (RuntimeLiveContentSource.Current ?? throw new NotSupportedException("Karma feedback has no owned executable.")).FalloutExecutablePath);
+            (RuntimeLiveContentSource.Current ?? throw new NotSupportedException("Karma feedback has no owned executable.")).FalloutExecutablePath, _pluginStack.IsStandaloneFallout3);
         _ = _karmaNotices[descriptor.Text];
         var notice = new FalloutHudEvent(reward.Notice, _playerActorValues.Source.Player, reward.Amount,
             Text: FalloutGameSettingStrings.Read(_pluginStack, descriptor.Text));

@@ -79,7 +79,9 @@ internal static class DefaultLandscapePhysicsContracts
     }
 
     private static void Require(bool condition, string message)
-    { if (!condition) throw new InvalidDataException(message); }
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
 
     private static void Reject(Action action, string message)
     {

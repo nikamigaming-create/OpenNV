@@ -26,8 +26,10 @@ internal sealed class NativeNifEffectPlayback
         NativeOwnedAnimationSoundPlayer? sounds = null, Func<Node3D, Node3D>? soundEmitter = null)
     {
         if (!double.IsFinite(duration) || duration < 0) throw new InvalidDataException("Effect duration is invalid.");
-        _root = root; _duration = duration;
-        _sounds = sounds; _soundEmitter = soundEmitter;
+        _root = root;
+        _duration = duration;
+        _sounds = sounds;
+        _soundEmitter = soundEmitter;
         var nodes = root.FindChildren("*", "", true, false);
         _controllers = nodes.OfType<RuntimeNifControllerPlayer>().ToArray();
         Particles = nodes.OfType<RuntimeNifParticleSystem>().ToArray();
@@ -37,7 +39,12 @@ internal sealed class NativeNifEffectPlayback
                 throw new NotSupportedException("Transient effect has ambiguous source sequence selection.");
             controller.SetProcess(false);
         }
-        foreach (var particle in Particles) { particle.EmissionEnabled = false; particle.SetProcess(false); particle.SetOutputEncoding(encoded); }
+        foreach (var particle in Particles)
+        {
+            particle.EmissionEnabled = false;
+            particle.SetProcess(false);
+            particle.SetOutputEncoding(encoded);
+        }
         // Addon smoke continues after the muzzle mesh's source duration.
         var addons = nodes.Where(node => node.HasMeta("opennv_addon_form")).ToArray();
         _addonSounds = addons.OfType<Node3D>().Where(node => node.HasMeta("opennv_addon_sound_plugin"))
@@ -94,8 +101,14 @@ internal sealed class NativeNifEffectPlayback
             controller.SetProcess(false);
         }
         foreach (var (node, visible) in _surfaces) node.Visible = visible;
-        foreach (var particle in Particles) { particle.EmissionEnabled = _duration > 0; particle.ResetParentMotion(); }
-        _elapsed = 0; Active = true; _root.Visible = true;
+        foreach (var particle in Particles)
+        {
+            particle.EmissionEnabled = _duration > 0;
+            particle.ResetParentMotion();
+        }
+        _elapsed = 0;
+        Active = true;
+        _root.Visible = true;
     }
 
     internal void RestartCompleted()
@@ -133,15 +146,26 @@ internal sealed class NativeNifEffectPlayback
                 if (controller.SecondsToBoundary is > 1e-10 and var boundary)
                     step = Math.Min(step, boundary);
             foreach (var controller in _controllers) controller._Process(step * .5);
-            foreach (var particle in Particles) { particle.EmissionEnabled = emitting; particle.Advance((float)step); }
+            foreach (var particle in Particles)
+            {
+                particle.EmissionEnabled = emitting;
+                particle.Advance((float)step);
+            }
             foreach (var controller in _controllers) controller._Process(step * .5);
-            _elapsed += step; remaining -= step;
+            _elapsed += step;
+            remaining -= step;
         }
-        foreach (var particle in Particles) { particle.EmissionEnabled = _elapsed < _duration; particle.EndParentMotion(); particle.Publish(); }
+        foreach (var particle in Particles)
+        {
+            particle.EmissionEnabled = _elapsed < _duration;
+            particle.EndParentMotion();
+            particle.Publish();
+        }
         if (_elapsed < _duration) return;
         foreach (var (node, _) in _surfaces) node.Visible = false;
         if (Particles.Any(particle => particle.ActiveCount != 0)) return;
         RetireSounds();
-        Active = false; _root.Visible = false;
+        Active = false;
+        _root.Visible = false;
     }
 }

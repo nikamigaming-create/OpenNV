@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Cells;
@@ -7,19 +8,10 @@ namespace OpenNV.Runtime.World.Actors;
 internal sealed partial class RuntimeNativeActorCombat
 {
     private RuntimeNativeActorCombat? _opponent;
-    private IEnumerable<RuntimeNativeActorCombat> CombatActors
-    {
-        get
-        {
-            var nodes = _actor.GetTree().GetNodesInGroup(CombatActorsGroup);
-            using var lifetime = (Godot.Collections.Array)nodes;
-            foreach (var node in nodes)
-                if (node is RuntimeNativeActorCombat actor && ReferenceEquals(actor._world, _world) &&
-                    ReferenceEquals(actor._context, _context) && !actor.IsQueuedForDeletion()) yield return actor;
-        }
-    }
 
-    private Vector3 TargetPosition(RuntimeNativePlayer? player) => _opponent?._actor.GlobalPosition ?? player!.GlobalPosition;
+    /// <summary>Where the foe is, as far as this one knows.</summary>
+    private Vector3 TargetPosition(RuntimeNativePlayer? player) => Astray && _spotSource is not null ? _spot : ActualTargetPosition(player);
+    private Vector3 ActualTargetPosition(RuntimeNativePlayer? player) => _opponent?._actor.GlobalPosition ?? player!.GlobalPosition;
     private float TargetRadius(RuntimeNativePlayer? player) => _opponent?._radius ?? player!.CombatRadius;
     private float TargetMeleeExtent(RuntimeNativePlayer? player) => _opponent?.MeleeSurfaceExtent ?? player!.CombatMeleeExtent;
     private float TargetHealth(RuntimeNativePlayer? player) => _opponent is { } actor
@@ -79,11 +71,12 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         var target = _state.Engagement!.Target;
         _opponent = target == _records.RuntimeFormKey(0x14) ? null :
-            CombatActors.SingleOrDefault(actor => actor._state.Reference == target);
+            CombatActor(target);
         if (_opponent is null && target != _records.RuntimeFormKey(0x14)) return false;
         if (_opponent is null && player is not { CollisionResident: true }) return false;
         if (_opponent is { } resident && !_context!.Resident(resident._actor.GlobalPosition)) return false;
-        if ((_opponent is { } actor && (actor.Dead || !_world.IsEnabled(target))) || TargetHealth(player) <= 0)
+        // Whoever lies knocked out is let be.
+        if ((_opponent is { } actor && (actor.Dead || actor._state.EssentialKnockout is not null || !_world.IsEnabled(target))) || TargetHealth(player) <= 0)
         {
             EndEngagement();
             return false;
@@ -104,7 +97,10 @@ internal sealed partial class RuntimeNativeActorCombat
         }
         CaptureEngagement();
         _state.Engagement = null;
-        Activity.SetCombat(false); Activity.SetAlerted(false); Activity.SetWeaponDrawn(false);
+        ForgetFight();
+        Activity.SetCombat(false);
+        Activity.SetAlerted(false);
+        Activity.SetWeaponDrawn(false);
         Activity.SetMovement(false, false);
         if (_actor is CharacterBody3D body) body.Velocity = Vector3.Zero;
         _previousKnockbackVertical = 0;
@@ -115,20 +111,26 @@ internal sealed partial class RuntimeNativeActorCombat
     private void StopCombat()
     {
         ClearRadiusWarning();
-        _routeSearch?.Dispose(); _routeSearch = null;
-        _pursuitPath = []; _pursuitCursor = 0; _routeDoor = null;
-        _routeClock = 0; _routeFailures = 0; _routeError = null;
+        _routeSearch?.Dispose();
+        _routeSearch = null;
+        _pursuitPath = [];
+        _pursuitCursor = 0;
+        _routeDoor = null;
+        _routeClock = 0;
+        _routeFailures = 0;
+        _routeError = null;
         _opponent = null;
         EndEngagement();
     }
 
+    private bool Following => _actor is RuntimeNativeNpc { FollowsPackageTarget: true } or RuntimeNativeCreature { FollowsPackageTarget: true };
+
     private bool TryCompanionCombat()
     {
-        // Defensive package target protection comes from an actual hit's
-        // assistance notification, not another actor merely choosing a target.
-        if (!_state.PlayerTeammate || !HasUnboundFollowCombat && !PackageAllowsUnprovokedCombat()) return false;
+        // A companion stands by the player against whoever has already gone for them: that is defence, whatever its package says of starting fights.
+        if (!_state.PlayerTeammate || !Following && !PackageAllowsUnprovokedCombat()) return false;
         var playerKey = _records.RuntimeFormKey(0x14);
-        var target = CombatActors.Where(actor => actor != this && !actor.Dead && actor.EffectiveEnabled && !actor._state.PlayerTeammate &&
+        var target = CombatActors.Where(actor => actor != this && !actor.Dead && actor.EffectiveEnabled && actor._state.EssentialKnockout is null && !actor._state.PlayerTeammate &&
                 (actor._state.Engagement?.Target == playerKey ||
                  actor._state.Engagement is { } engagement && CombatActors.Any(friend => friend._state.Reference == engagement.Target && friend._state.PlayerTeammate)))
             .OrderBy(actor => actor._actor.GlobalPosition.DistanceSquaredTo(_actor.GlobalPosition)).FirstOrDefault();
@@ -142,13 +144,16 @@ internal sealed partial class RuntimeNativeActorCombat
         return true;
     }
 
-    private bool CanSeeTarget(RuntimeNativePlayer? player) => CanSeePoint(TargetPoint(player), _opponent);
+    private bool CanSeeTarget(RuntimeNativePlayer? player) => !Astray && CanSeePoint(TargetPoint(player), _opponent);
 
     private int SightBone()
     {
         if (_actor is RuntimeNativeNpc) return _skeleton.BoneIndex("Bip01 Head");
+        // A machine may name the parts of some other body: then its own head or neck looks, and without either the whole of it.
         var parts = _world.BodyParts(_state.Reference).Parts;
-        return _skeleton.BoneIndex((parts.SingleOrDefault(part => part.Type == 1) ?? parts.Single(part => part.Type == 0)).Node);
+        foreach (var name in new[] { parts.SingleOrDefault(part => part.Type == 1)?.Node, parts.SingleOrDefault(part => part.Type == 0)?.Node, "Bip01 Head", "Bip01 Neck" })
+            if (name is not null && _skeleton.TryBoneIndex(name, out var bone)) return bone;
+        return 0;
     }
 
     internal Vector3 DialogueTargetPoint
@@ -156,17 +161,25 @@ internal sealed partial class RuntimeNativeActorCombat
         get
         {
             var bone = SightBone();
-            if (bone < 0) throw new NotSupportedException("Dialogue actor has no source sight bone.");
-            return (_skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(bone)).Origin;
+            var position = (_skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(bone)).Origin;
+            // A body-part node can be the accumulation root at the floor.
+            // In that case frame the posed meshes attached to the part.
+            // This is a camera target only. Sight and hits retain their own rays.
+            if (_actor is RuntimeNativeCreature creature &&
+                (_skeleton.Node.GetBoneParent(bone) < 0 || Math.Abs(position.Y - creature.GlobalPosition.Y) < .01f))
+            {
+                var bounds = creature.CurrentBoneWorldBound(_content, bone) ?? creature.CurrentWorldBound(_content);
+                return new Vector3(bounds.Center.X, bounds.Center.Y, bounds.Center.Z);
+            }
+            return position;
         }
     }
 
     private bool CanSeePoint(Vector3 target, RuntimeNativeActorCombat? actor)
     {
         var head = SightBone();
-        if (head < 0) throw new NotSupportedException("Actor sight requires its source head bone.");
         var eye = (_skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(head)).Origin;
-        using var query = PhysicsRayQueryParameters3D.Create(eye, target, _mask, new(CollisionRids));
+        using var query = NativeRays.Between(eye, target, _mask, CollisionRids);
         using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
         if (hit.Count == 0) return true;
         if (hit["collider"].AsGodotObject() is not Node collider) return false;
@@ -184,7 +197,6 @@ internal sealed partial class RuntimeNativeActorCombat
             if (_actor is RuntimeNativeNpc npc)
                 return npc.HeadTargetPoint ?? throw new NotSupportedException("NPC portal activation has no source head pose.");
             var head = SightBone();
-            if (head < 0) throw new NotSupportedException("Actor sight requires its source head bone.");
             return (_skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(head)).Origin;
         }
     }
@@ -192,7 +204,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private Node? TargetContact(Vector3 origin)
     {
         if (_opponent is null) return null;
-        using var query = PhysicsRayQueryParameters3D.Create(origin, _opponent.BodyTargetPoint(), _mask | _layer, new(CollisionRids));
+        using var query = NativeRays.Between(origin, _opponent.BodyTargetPoint(), _mask | _layer, CollisionRids);
         query.CollideWithAreas = true;
         query.HitFromInside = true;
         using var hit = _actor.GetWorld3D().DirectSpaceState.IntersectRay(query);
@@ -209,7 +221,11 @@ internal sealed partial class RuntimeNativeActorCombat
         var displacement = target - origin;
         var length = displacement.Length();
         var halfAngle = MathF.Abs(launchExtentRadians);
-        if (halfAngle >= MathF.PI / 2) { _friendlySpreadBlocker = "unbounded-spread"; return true; }
+        if (halfAngle >= MathF.PI / 2)
+        {
+            _friendlySpreadBlocker = "unbounded-spread";
+            return true;
+        }
         const int sides = 16;
         // Circumscribe the complete possible source spread, before drawing any
         // shot randomness or consuming ammunition. The native actor volumes
@@ -231,19 +247,29 @@ internal sealed partial class RuntimeNativeActorCombat
             // and incorrectly hold all shots in a densely built cell.
             CollisionMask = _layer | (player?.CollisionLayer ?? 0),
             CollideWithAreas = true,
-            Exclude = new(CollisionRids)
+            Exclude = CollisionRids
         };
         var contacts = _actor.GetWorld3D().DirectSpaceState.IntersectShape(query, 128);
-        if (contacts.Count == 128) { _friendlySpreadBlocker = "contact-query-saturated"; return true; }
+        if (contacts.Count == 128)
+        {
+            _friendlySpreadBlocker = "contact-query-saturated";
+            return true;
+        }
         foreach (var hit in contacts)
         {
             if (hit["collider"].AsGodotObject() is not Node collider) continue;
             if (player is not null && (collider == player || player.IsAncestorOf(collider)) && _state.PlayerTeammate)
-            { _friendlySpreadBlocker = "player"; return true; }
+            {
+                _friendlySpreadBlocker = "player";
+                return true;
+            }
             var other = Find(collider);
             if (other is null || other == this || other == _opponent || other.Dead || !_world.IsEnabled(other._state.Reference)) continue;
             if (_state.PlayerTeammate && other._state.PlayerTeammate || _world.ActorRelation(_state.Reference, other._state.Reference) >= 2)
-            { _friendlySpreadBlocker = other._state.Reference.ToString(); return true; }
+            {
+                _friendlySpreadBlocker = other._state.Reference.ToString();
+                return true;
+            }
         }
         return false;
     }

@@ -13,8 +13,14 @@ internal static partial class CellGraphAudit
         catch (Exception error) when (error is IOException or ArgumentException or JsonException or FormatException or
             InvalidOperationException or NotSupportedException or KeyNotFoundException)
         {
-            Console.Error.WriteLine(JsonSerializer.Serialize(new { audit = "cell-graph-command", exitCode = 2,
-                lane = "command-or-component-failure", error = error.Message, completeComponentInventoryProduced = false }));
+            Console.Error.WriteLine(JsonSerializer.Serialize(new
+            {
+                audit = "cell-graph-command",
+                exitCode = 2,
+                lane = "command-or-component-failure",
+                error = error.Message,
+                completeComponentInventoryProduced = false
+            }));
             return 2;
         }
     }
@@ -78,26 +84,40 @@ internal static partial class CellGraphAudit
                 ? arguments[index] : throw new ArgumentException("Missing value for " + option);
             switch (option)
             {
-                case "--seed": seed = Value(); break;
-                case "--compress-reports": compressReports = true; break;
+                case "--seed":
+                    seed = Value();
+                    break;
+                case "--compress-reports":
+                    compressReports = true;
+                    break;
                 case "--scope":
                     completeSource = Value() switch
                     {
-                        "all" => true, "component" => false,
+                        "all" => true,
+                        "component" => false,
                         _ => throw new ArgumentException("Cell-graph scope must be all or component."),
                     };
                     break;
-                case "--runtime-config": configuration = Value(); break;
-                case "--metadata": metadata = Value(); break;
-                case "--checkpoint": checkpoint = Value(); break;
-                case "--snapshot": snapshot = Value(); break;
+                case "--runtime-config":
+                    configuration = Value();
+                    break;
+                case "--metadata":
+                    metadata = Value();
+                    break;
+                case "--checkpoint":
+                    checkpoint = Value();
+                    break;
+                case "--snapshot":
+                    snapshot = Value();
+                    break;
                 case "--sample-native":
                     sample = new(float.Parse(Value(), CultureInfo.InvariantCulture), float.Parse(Value(), CultureInfo.InvariantCulture),
                         float.Parse(Value(), CultureInfo.InvariantCulture));
                     if (!sample.Value.IsFinite()) throw new ArgumentException("Native sample must be finite.");
                     break;
                 case "--mod" or "--mod-stack" or "--mod-order":
-                    DevelopmentLabSource.ReadOption(arguments, ref index, sourceOptions); break;
+                    DevelopmentLabSource.ReadOption(arguments, ref index, sourceOptions);
+                    break;
                 default: throw new ArgumentException("Unknown cell-graph option: " + option);
             }
         }
@@ -108,8 +128,10 @@ internal static partial class CellGraphAudit
         {
             CompleteSource = completeSource,
             CompressReports = compressReports,
-            Metadata = metadata, Checkpoint = checkpoint is null ? null : Path.GetFullPath(checkpoint),
-            Snapshot = snapshot is null ? null : Path.GetFullPath(snapshot), SampleNative = sample,
+            Metadata = metadata,
+            Checkpoint = checkpoint is null ? null : Path.GetFullPath(checkpoint),
+            Snapshot = snapshot is null ? null : Path.GetFullPath(snapshot),
+            SampleNative = sample,
             SourceSelection = DevelopmentLabSource.ReadSelection(sourceOptions),
         };
     }

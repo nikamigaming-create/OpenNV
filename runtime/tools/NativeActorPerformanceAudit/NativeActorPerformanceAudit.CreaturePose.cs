@@ -33,9 +33,12 @@ public partial class NativeActorPerformanceAudit
         var identity = actorId.Split(':');
         if (identity.Length != 2) throw new ArgumentException("Creature pose audit requires plugin:hex-object-id for a winning ACRE.");
         var caller = new FalloutFormKey(identity[0], Convert.ToUInt32(identity[1], 16));
-        var fixture = new Node3D(); AddChild(fixture);
-        var previousFps = Engine.MaxFps; var previousPhysics = Engine.PhysicsTicksPerSecond;
-        var windowId = GetWindow().GetWindowId(); var previousVsync = DisplayServer.WindowGetVsyncMode(windowId);
+        var fixture = new Node3D();
+        AddChild(fixture);
+        var previousFps = Engine.MaxFps;
+        var previousPhysics = Engine.PhysicsTicksPerSecond;
+        var windowId = GetWindow().GetWindowId();
+        var previousVsync = DisplayServer.WindowGetVsyncMode(windowId);
         FalloutReferenceWorld? world = null;
         FalloutPluginStack? retainedRecords = null;
         RuntimeCreaturePoseStepObserver? observer = null;
@@ -43,22 +46,27 @@ public partial class NativeActorPerformanceAudit
         {
             // These are explicit diagnostic cadence settings, not throughput or
             // display-presentation acceptance. Actual sample counts are reported.
-            Engine.MaxFps = 144; Engine.PhysicsTicksPerSecond = 60;
+            Engine.MaxFps = 144;
+            Engine.PhysicsTicksPerSecond = 60;
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled, windowId);
             RuntimeLiveContentSource.Configure(dataRoot, RuntimeLiveContentSource.FalloutNewVegasGame,
                 activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(dataRoot), includeImplicitPlugins: false);
             var content = RuntimeLiveContentSource.Current!;
-            var records = FalloutPluginStack.Load(content.PluginSources); retainedRecords = records;
+            var records = FalloutPluginStack.Load(content.PluginSources);
+            retainedRecords = records;
             var declaration = records.GetEffective(caller);
             if (declaration.Signature != "ACRE") throw new ArgumentException("Pose subject is not a source ACRE.");
             var sourceHash = SHA256.HashData(declaration.ReadData());
             var cell = FalloutCellSceneReader.Read(records, FalloutCellSceneReader.ParentCell(declaration) ??
                 throw new InvalidDataException("Source creature has no CELL."));
-            world = new(records); world.LoadCell(cell);
+            world = new(records);
+            world.LoadCell(cell);
             if (!world.IsEnabled(caller)) throw new NotSupportedException("The source creature is disabled in this initial-state fixture.");
-            var globals = FalloutGlobalState.Read(records); var quests = new FalloutQuestState(records);
+            var globals = FalloutGlobalState.Read(records);
+            var quests = new FalloutQuestState(records);
             var time = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records), FalloutCalendar.Read(content.FalloutExecutablePath));
-            var state = world.Get(caller); world.InitializeActorTemplates(caller, 1, globals);
+            var state = world.Get(caller);
+            world.InitializeActorTemplates(caller, 1, globals);
             var placed = cell.References.Single(reference => reference.FormKey == caller);
             var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
             Vector3 Source(Vector3 point) => new Vector3(point.X, -point.Z, point.Y) / units;
@@ -69,7 +77,8 @@ public partial class NativeActorPerformanceAudit
             var navigation = CellNavigationGraph.LoadOwned(records, cell.Cell.FormKey);
             var floorPoint = Native(navigation.FindNearestPoint(Source(placement.Origin)));
             var floor = new StaticBody3D { Position = new(placement.Origin.X, floorPoint.Y - .05f, placement.Origin.Z) };
-            floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(200, .1f, 200) } }); fixture.AddChild(floor);
+            floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(200, .1f, 200) } });
+            fixture.AddChild(floor);
             var context = new NativeActorCombatContext(() => null,
                 () => throw new NotSupportedException("Isolated creature pose fixture has no player vitals."),
                 (_, _) => throw new NotSupportedException("Isolated creature pose fixture cannot damage the player."),
@@ -77,7 +86,8 @@ public partial class NativeActorPerformanceAudit
                 _ => true, () => 1, globals, .4f, 9.81f, PlayerCell: () => cell.Cell.FormKey,
                 DialogueBusy: _ => false);
             var actor = RuntimeNativeCreature.Create(records, content, placed, state, units);
-            actor.Transform = placement; fixture.AddChild(actor);
+            actor.Transform = placement;
+            fixture.AddChild(actor);
             var combat = RuntimeNativeActorCombat.Attach(actor, actor.Skeleton, actor.Appearance.SkeletonPath,
                 world, state, records, content, 2, 3, context);
             actor.Combat = combat;
@@ -86,7 +96,8 @@ public partial class NativeActorPerformanceAudit
             actor.ExecutePackageEvent = scripts.ExecutePackageEvent;
             actor.ConfigureAi(records, quests, world, time, globals);
             var camera = new Camera3D { Position = placement.Origin + new Vector3(3, 1.5f, 3), Current = true };
-            fixture.AddChild(camera); camera.LookAt(placement.Origin + Vector3.Up * .5f);
+            fixture.AddChild(camera);
+            camera.LookAt(placement.Origin + Vector3.Up * .5f);
             fixture.AddChild(new DirectionalLight3D { RotationDegrees = new(-45, -30, 0) });
             var skeleton = actor.Skeleton.Node;
             CreaturePoseSample Capture(string step)
@@ -105,12 +116,14 @@ public partial class NativeActorPerformanceAudit
             }
             CreaturePoseDifference Difference(CreaturePoseSample before, CreaturePoseSample after)
             {
-                var largest = -1f; var selected = 0;
+                var largest = -1f;
+                var selected = 0;
                 for (var bone = 0; bone < before.Bones.Length; ++bone)
                 {
                     var delta = Matrix(before.Bones[bone]).Zip(Matrix(after.Bones[bone])).Max(pair => MathF.Abs(pair.First - pair.Second));
                     if (delta <= largest) continue;
-                    largest = delta; selected = bone;
+                    largest = delta;
+                    selected = bone;
                 }
                 return new(selected, skeleton.GetBoneName(selected).ToString(), largest,
                     Matrix(before.Bones[selected]), Matrix(after.Bones[selected]), Matrix(before.Body), Matrix(after.Body));
@@ -125,8 +138,16 @@ public partial class NativeActorPerformanceAudit
                 try
                 {
                     var sample = Capture(step);
-                    if (step == "physics") { active.PhysicsSamples++; active.PhysicsSeconds += delta; }
-                    else { active.RenderSamples++; active.RenderSeconds += delta; }
+                    if (step == "physics")
+                    {
+                        active.PhysicsSamples++;
+                        active.PhysicsSeconds += delta;
+                    }
+                    else
+                    {
+                        active.RenderSamples++;
+                        active.RenderSeconds += delta;
+                    }
                     if (sample.PackageOwnsPose && !sample.Moving) active.StationaryPackageSamples++;
                     if (sample.PackageOwnsPose && sample.EventSeconds is not null) active.EventPackageSamples++;
                     if (sample.ScriptSeconds is not null) active.ScriptSamples++;
@@ -137,7 +158,8 @@ public partial class NativeActorPerformanceAudit
                         if (active.LargestChange is null || difference.MaximumAbsoluteMatrixComponentDelta > active.LargestChange.MaximumAbsoluteMatrixComponentDelta)
                             active.LargestChange = difference;
                     }
-                    active.First ??= sample; active.Last = sample;
+                    active.First ??= sample;
+                    active.Last = sample;
                 }
                 catch (Exception error) { samplingError = error; }
             }
@@ -155,7 +177,8 @@ public partial class NativeActorPerformanceAudit
                 }
                 catch (Exception error) { samplingError = error; }
             };
-            observer.Render = delta => Sample("render", delta); fixture.AddChild(observer);
+            observer.Render = delta => Sample("render", delta);
+            fixture.AddChild(observer);
             async Task ObserveWindow()
             {
                 var timer = Stopwatch.StartNew();
@@ -175,15 +198,18 @@ public partial class NativeActorPerformanceAudit
             else
             {
                 componentPackage = records.GetEffective(selected.Value);
-                actor.SetPhysicsProcess(false); active = packageWindow;
+                actor.SetPhysicsProcess(false);
+                active = packageWindow;
                 try
                 {
                     await ObserveWindow();
-                    active = null; componentPackage = null;
+                    active = null;
+                    componentPackage = null;
                     handoffBefore = Capture("stationary-package-before-zero-time-render");
                     actor._Process(0);
                     retainedPackageRender = Difference(handoffBefore, Capture("stationary-package-after-zero-time-render"));
-                    combat.StopPackageMotion(); actor._Process(0);
+                    combat.StopPackageMotion();
+                    actor._Process(0);
                     handoffAfter = Capture("default-after-zero-time-stop-handoff");
                     handoff = Difference(handoffBefore, handoffAfter);
                 }
@@ -191,9 +217,15 @@ public partial class NativeActorPerformanceAudit
                 {
                     componentUnavailable = error.ToString();
                 }
-                finally { componentPackage = null; actor.SetPhysicsProcess(true); }
+                finally
+                {
+                    componentPackage = null;
+                    actor.SetPhysicsProcess(true);
+                }
             }
-            observer.Physics = null; observer.Render = null; active = null;
+            observer.Physics = null;
+            observer.Render = null;
+            active = null;
             object Summary(CreaturePoseWindow window) => new
             {
                 window.Name,
@@ -239,12 +271,19 @@ public partial class NativeActorPerformanceAudit
         }
         finally
         {
-            if (observer is not null) { observer.Physics = null; observer.Render = null; }
+            if (observer is not null)
+            {
+                observer.Physics = null;
+                observer.Render = null;
+            }
             try { fixture.Free(); }
             finally
             {
-                world?.Dispose(); retainedRecords?.Dispose(); RuntimeLiveContentSource.Clear();
-                Engine.MaxFps = previousFps; Engine.PhysicsTicksPerSecond = previousPhysics;
+                world?.Dispose();
+                retainedRecords?.Dispose();
+                RuntimeLiveContentSource.Clear();
+                Engine.MaxFps = previousFps;
+                Engine.PhysicsTicksPerSecond = previousPhysics;
                 DisplayServer.WindowSetVsyncMode(previousVsync, windowId);
             }
         }

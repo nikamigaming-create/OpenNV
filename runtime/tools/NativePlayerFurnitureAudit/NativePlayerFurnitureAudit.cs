@@ -41,16 +41,24 @@ public partial class NativePlayerFurnitureAudit : Node3D
                 uint.TryParse(args[2], System.Globalization.NumberStyles.HexNumber, null, out var referenceId)
                 ? cell.References.Single(value => records.RuntimeFormId(value.FormKey) == referenceId)
                 : cell.References.Single(value => value.EditorId == args[2]);
-            using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
-            var enable = reference.FormKey; var enabled = true;
-            while (world.Get(enable).EnableParent is { } parent) { enabled ^= parent.Opposite; enable = parent.Reference; }
-            world.SetEnabled(enable, enabled); world.AdvanceEnableChanges(0, new(1, 1), _ => false);
+            using var world = new FalloutReferenceWorld(records);
+            world.LoadCell(cell);
+            var enable = reference.FormKey;
+            var enabled = true;
+            while (world.Get(enable).EnableParent is { } parent)
+            {
+                enabled ^= parent.Opposite;
+                enable = parent.Reference;
+            }
+            world.SetEnabled(enable, enabled);
+            world.AdvanceEnableChanges(0, new(1, 1), _ => false);
             var units = configuration.World.GameUnitsToMeters;
             var position = GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * units;
             var placement = new Transform3D(new Basis(Vector3.Up, -reference.RotationRadians[2]), position);
             if (args.Length >= 4 && args[3] == "--room-collision")
             {
-                room = new Node3D(); AddChild(room);
+                room = new Node3D();
+                AddChild(room);
                 var prototypes = new Dictionary<string, RuntimeNativeNifPrototype>(StringComparer.OrdinalIgnoreCase);
                 foreach (var placed in cell.References.Where(value => world.IsEnabled(value.FormKey)))
                 {
@@ -60,12 +68,15 @@ public partial class NativePlayerFurnitureAudit : Node3D
                     if (!prototypes.TryGetValue(source.ModelPath, out var roomPrototype))
                     {
                         if (!content.TryRead(source.ModelPath, null, out var bytes, out _)) throw new FileNotFoundException(source.ModelPath);
-                        roomPrototype = new(bytes, units); prototypes.Add(source.ModelPath, roomPrototype); roomPrototypes.Add(roomPrototype);
+                        roomPrototype = new(bytes, units);
+                        prototypes.Add(source.ModelPath, roomPrototype);
+                        roomPrototypes.Add(roomPrototype);
                     }
                     var transform = new Transform3D(new Basis(Vector3.Up, -placed.RotationRadians[2]),
                         GamebryoCoordinate.ConvertVector(new(placed.Position[0], placed.Position[1], placed.Position[2])) * units);
                     var node = roomPrototype.InstantiatePlaced(transform);
-                    node.Name = $"Reference_{placed.FormKey}"; room.AddChild(node);
+                    node.Name = $"Reference_{placed.FormKey}";
+                    room.AddChild(node);
                 }
             }
             var creation = FalloutNativeRaceSexResolver.Resolve(records);
@@ -77,13 +88,22 @@ public partial class NativePlayerFurnitureAudit : Node3D
             var viewRotation = placement.Basis.Orthonormalized().GetRotationQuaternion();
             player.RestoreTransform([placement.Origin.X, placement.Origin.Y, placement.Origin.Z],
                 [viewRotation.X, viewRotation.Y, viewRotation.Z, viewRotation.W], -.5f);
-            player.SetPhysicsProcess(false); player.SetProcessUnhandledInput(false);
+            player.SetPhysicsProcess(false);
+            player.SetProcessUnhandledInput(false);
             player.CreateFurnitureBody = () =>
             {
                 var body = RuntimeNativeNpc.Create(appearance with { Reference = records.RuntimeFormKey(0x14) }, content, units,
                     (_, _, _, _) => new StandardMaterial3D());
-                try { body.ConfigureContactShapes(configuration.Player.CollisionLayer); return body; }
-                catch { body.Free(); throw; }
+                try
+                {
+                    body.ConfigureContactShapes(configuration.Player.CollisionLayer);
+                    return body;
+                }
+                catch
+                {
+                    body.Free();
+                    throw;
+                }
             };
             player.ActivateFurniture(records, new(records), reference, placement, cell.Cell.FormKey, world);
             if (args.Length >= 4)
@@ -91,7 +111,8 @@ public partial class NativePlayerFurnitureAudit : Node3D
                 var model = cell.BaseObjects[reference.Base].ModelPath!;
                 if (!content.TryRead(model, null, out var bytes, out _)) throw new FileNotFoundException("Furniture model is absent.", model);
                 prototype = new(bytes, units);
-                furnitureNode = prototype.InstantiatePlaced(placement); AddChild(furnitureNode);
+                furnitureNode = prototype.InstantiatePlaced(placement);
+                AddChild(furnitureNode);
                 var approach = player.FurnitureApproach;
                 // A controlled lab start one stride behind the authored approach;
                 // the real body must still move past the source collision shape.
@@ -148,10 +169,17 @@ public partial class NativePlayerFurnitureAudit : Node3D
             GD.Print($"OPENNV_NATIVE_PLAYER_FURNITURE_AUDIT_PASS reference={reference.FormKey} entry=true body=true loop=true exit=true sittingQuery=true activationPitchReset=true dialogueFocus=true viewRelease=true invalidTargetRefused=true sourceCollision={args.Length >= 4} recording=off ordinary-input-and-pixels=unverified");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
         finally
         {
-            player?.Free(); furnitureNode?.Free(); room?.Free(); prototype?.Scene.Root.Free();
+            player?.Free();
+            furnitureNode?.Free();
+            room?.Free();
+            prototype?.Scene.Root.Free();
             foreach (var item in roomPrototypes) item.Scene.Root.Free();
         }
     }
@@ -175,7 +203,11 @@ public partial class NativePlayerFurnitureAudit : Node3D
             player.PublishDialogueView();
             CheckAim();
         }
-        finally { release(); release(); }
+        finally
+        {
+            release();
+            release();
+        }
         if (!camera.Transform.IsEqualApprox(authored)) throw new InvalidOperationException("Dialogue did not return the authored furniture view.");
         var invalidRefused = false;
         try { _ = player.AcquireDialogueView(() => new(float.NaN, 0, 0)); }

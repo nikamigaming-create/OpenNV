@@ -1,0 +1,25 @@
+; Who lives, is not of the squad, and stands nearest to the line of sight: up to fReach units away and fBest degrees beside it.
+; The crosshair of the game knows only what is close enough to use.
+array_var aAll
+array_var aOne
+ref rOne
+ref rBest
+ref rCall
+float fOff
+float fBest
+float fReach
+begin function { fReach, fBest }
+    let rCall := CompileScript "FCSquad/CanAttack.txt"
+    let aAll := GetActorsByProcessingLevel 0
+    foreach aOne <- aAll
+        let rOne := aOne["value"]
+        if eval Call rCall rOne
+            let fOff := abs (player.GetHeadingAngle rOne)
+            if eval fOff < fBest && (player.GetDistance rOne) < fReach && (player.GetLOS rOne)
+                let fBest := fOff
+                let rBest := rOne
+            endif
+        endif
+    loop
+    SetFunctionValue rBest
+end

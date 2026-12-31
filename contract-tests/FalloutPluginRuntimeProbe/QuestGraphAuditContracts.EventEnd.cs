@@ -139,7 +139,8 @@ internal static partial class QuestGraphAuditContracts
     private static string WriteEventEndInputs(string directory, string name, IReadOnlyList<(string Name, string Source)> cases)
     {
         var game = Path.Combine(directory, name);
-        var data = Path.Combine(game, "Data"); Directory.CreateDirectory(data);
+        var data = Path.Combine(game, "Data");
+        Directory.CreateDirectory(data);
         var scripts = cases.Select((entry, index) =>
         {
             // Independent authored bytes. The static audit never decodes or

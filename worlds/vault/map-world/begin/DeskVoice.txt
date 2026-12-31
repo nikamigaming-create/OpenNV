@@ -1,0 +1,40 @@
+; The spoken instructions follow the actual cabinet. Skip obsolete advice if
+; the driver is quick, and never keep a finished room talking after departure.
+int iSlide
+int iLine
+int iLast
+int iWait
+ref rDispatch
+begin function {}
+    if MenuMode || player.AuxVarGetFlt "_FCTripPhase" || player.AuxVarGetFlt "_FCTripOrigin"
+        return
+    endif
+    let iLast := player.AuxVarGetFlt "_FCDeskLine"
+    let iSlide := player.AuxVarGetFlt "*FCLSlide"
+    if iSlide == 1
+        if iLast == 0
+            let iLine := 1
+        else
+            let iLine := 4
+        endif
+    elseif iSlide > 1 && iSlide < 5
+        let iLine := iSlide + 3
+    elseif iSlide == 7 && player.AuxVarGetFlt "*FCLMode" == 0 && player.AuxVarGetFlt "*FCLInspect" == 0
+        let iLine := 8
+    else
+        return
+    endif
+    if iLine <= iLast || player.AuxVarGetFlt "*FCWrenVoice" > 0
+        return
+    endif
+    let iWait := player.AuxVarGetFlt "*FCWrenBeat"
+    if iWait < 2
+        player.AuxVarSetFlt "*FCWrenBeat" (iWait + 1)
+        return
+    endif
+    let rDispatch := CompileScript "FCVault/Dispatch.txt"
+    if eval Call rDispatch iLine
+        player.AuxVarSetFlt "_FCDeskLine" iLine
+        player.AuxVarSetFlt "*FCWrenBeat" 0
+    endif
+end

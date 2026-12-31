@@ -74,7 +74,11 @@ internal static class PlayerTagSkillContracts
             Console.WriteLine("OPENNV_PLAYER_TAG_SLOTS_CONTRACT_PASS indexedFour=true sparse=true replacement=true winningAvif=true " +
                 "sourceBonus=true membershipOnce=true sharedAndFallbackScripts=true cold=true legacy=true menuCountRetained=true atomicInvalid=true");
         }
-        finally { foreach (var path in Directory.EnumerateFiles(directory)) File.Delete(path); Directory.Delete(directory); }
+        finally
+        {
+            foreach (var path in Directory.EnumerateFiles(directory)) File.Delete(path);
+            Directory.Delete(directory);
+        }
         Fallout3Skills();
     }
 
@@ -105,7 +109,7 @@ internal static class PlayerTagSkillContracts
                 skills.Value("BigGuns") == skills.Value(33), "FO3 skill aliases or source tag bonuses were replaced.");
             Reject(() => tags.Set("Survival", 0));
             Reject(() => tags.Set("Throwing", 0));
-            Reject(() => skills.Value("Guns"));
+            Require(skills.Value("Guns") == skills.Value(41), "The later name of a skill read another one.");
             Reject(() => tags.AcceptMenu(catalog.Take(3).ToArray()));
             tags.AcceptMenu(catalog.Take(2).ToArray(), 2);
             var cold = new FalloutPlayerTagSkills(records, catalog, snapshot: tags.Capture());
@@ -113,14 +117,22 @@ internal static class PlayerTagSkillContracts
                 "FO3 cold tag slots required a New Vegas creation-stage contract.");
             Console.WriteLine("OPENNV_FO3_SKILLS_CONTRACT_PASS activeSlots=true aliases=true sourceBonus=true explicitMenuCount=true cold=true");
         }
-        finally { foreach (var path in Directory.EnumerateFiles(directory)) File.Delete(path); Directory.Delete(directory); }
+        finally
+        {
+            foreach (var path in Directory.EnumerateFiles(directory)) File.Delete(path);
+            Directory.Delete(directory);
+        }
     }
 
     private static byte[] Fixture()
     {
-        var header = new byte[20]; UInt(header, 12, 2); header[16] = 1;
-        var local = new byte[24]; UInt(local, 0, 1);
-        var second = new byte[24]; UInt(second, 0, 2);
+        var header = new byte[20];
+        UInt(header, 12, 2);
+        header[16] = 1;
+        var local = new byte[24];
+        UInt(local, 0, 1);
+        var second = new byte[24];
+        UInt(second, 0, 2);
         return Join(Header(), Join(Names.Select((name, index) => Record("AVIF", (uint)(0x100 + index),
                 Field("EDID", Text("AV" + name)), Field("FULL", Text(name)))).ToArray()),
             Record("NPC_", 7, Field("ACBS", new byte[24])), Record("RACE", 8),
@@ -140,15 +152,26 @@ internal static class PlayerTagSkillContracts
     private static void UInt(byte[] bytes, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
     private static byte[] Field(string name, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        UInt(result, 4, (uint)data.Length); UInt(result, 12, id); data.CopyTo(result, 24); return result;
+        var data = Join(fields);
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        UInt(result, 4, (uint)data.Length);
+        UInt(result, 12, id);
+        data.CopyTo(result, 24);
+        return result;
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

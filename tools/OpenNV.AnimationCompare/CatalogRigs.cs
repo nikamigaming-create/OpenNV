@@ -21,19 +21,23 @@ internal static partial class Catalog
                 _actorRecords.Add(form, actor);
                 try
                 {
-                    string skeleton, family; string[] models, declarations, directories;
+                    string skeleton, family;
+                    string[] models, declarations, directories;
                     var failures = new List<CatalogFailure>();
                     if (actor.Signature == "CREA")
                     {
                         var appearance = FalloutCreatureAppearanceResolver.Resolve(records, actor.FormKey);
-                        skeleton = appearance.SkeletonPath; family = "creature";
-                        models = appearance.Models.ToArray(); declarations = appearance.AnimationFiles.ToArray();
+                        skeleton = appearance.SkeletonPath;
+                        family = "creature";
+                        models = appearance.Models.ToArray();
+                        declarations = appearance.AnimationFiles.ToArray();
                         directories = [Canonical(skeleton[..skeleton.LastIndexOf('/')])];
                     }
                     else
                     {
                         var appearance = FalloutNpcAppearanceResolver.Resolve(records, actor.FormKey);
-                        skeleton = appearance.SkeletonPath; family = "humanoid";
+                        skeleton = appearance.SkeletonPath;
+                        family = "humanoid";
                         models = appearance.Models.Concat(appearance.Armor.SelectMany(armor => armor.Addons.Prepend(armor.Model)))
                             .Where(part => part.ModelPath is not null).Select(part => part.ModelPath!).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                         declarations = [];
@@ -44,7 +48,9 @@ internal static partial class Catalog
                 }
                 catch (Exception error) when (SourceError(error))
                 {
-                    var failure = Failure("actor-rig", form, error); _actorFailures.Add(form, failure); _failures.Add(failure);
+                    var failure = Failure("actor-rig", form, error);
+                    _actorFailures.Add(form, failure);
+                    _failures.Add(failure);
                     // Traits/inventory/appearance selection can fail independently
                     // of the winning model-template group. Retain a qualified
                     // skeleton domain without claiming a complete appearance.

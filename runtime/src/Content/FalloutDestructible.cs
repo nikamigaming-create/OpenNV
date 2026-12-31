@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -29,7 +28,10 @@ internal sealed record FalloutDestructible(FalloutFormKey Form, string Sha256, i
         {
             var data = fields[i].Data.Span;
             if (data.Length != 20) throw new InvalidDataException("DSTD extent is invalid.");
-            var percent = data[0]; var index = data[1]; var modelStage = data[2]; var flags = data[3];
+            var percent = data[0];
+            var index = data[1];
+            var modelStage = data[2];
+            var flags = data[3];
             var dps = BinaryPrimitives.ReadInt32LittleEndian(data[4..]);
             var explosion = record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data[8..]));
             var debris = record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data[12..]));
@@ -57,6 +59,6 @@ internal sealed record FalloutDestructible(FalloutFormKey Form, string Sha256, i
         if (stages.Count != header[4]) throw new InvalidDataException("Destruction stage count differs from DEST.");
         // Only bit zero has declared meaning. Retail writes nonzero padding
         // bits in this byte; preserve them without treating them as enable bits.
-        return new(key, Convert.ToHexString(SHA256.HashData(record.ReadData())).ToLowerInvariant(), health, header[5], stages);
+        return new(key, record.ReadDataHash().ToLowerInvariant(), health, header[5], stages);
     }
 }

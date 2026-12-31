@@ -9,6 +9,7 @@ internal partial class RuntimeNativePlayer
 {
     private readonly List<FalloutExplosionExposure> _explosionExposure = [];
     private readonly Dictionary<FalloutFormKey, FalloutExplosion> _exposureSources = [];
+    private long _exposureSourcesRead;
     private readonly Dictionary<FalloutFormKey, FalloutFormKey> _exposureSpaces = [];
     private Func<FalloutFormKey>? _exposureCell;
     private Action<float>? _applyRadiation;
@@ -19,7 +20,9 @@ internal partial class RuntimeNativePlayer
     internal void ConfigureExplosionExposure(Func<FalloutFormKey> cell, Action<float> radiation,
         FalloutImageSpaceState images, IReadOnlyList<FalloutExplosionExposure>? restore = null)
     {
-        _exposureCell = cell; _applyRadiation = radiation; _explosionImageSpace = images;
+        _exposureCell = cell;
+        _applyRadiation = radiation;
+        _explosionImageSpace = images;
         foreach (var saved in restore ?? [])
         {
             var source = ExposureSource(saved.Explosion);
@@ -52,6 +55,11 @@ internal partial class RuntimeNativePlayer
 
     private FalloutExplosion ExposureSource(FalloutFormKey key)
     {
+        if (_exposureSourcesRead != _presentationRecords!.ChangeRevision)
+        {
+            _exposureSources.Clear();
+            _exposureSourcesRead = _presentationRecords.ChangeRevision;
+        }
         if (!_exposureSources.TryGetValue(key, out var source))
             _exposureSources.Add(key, source = FalloutExplosion.Read(_presentationRecords!, key));
         return source;
@@ -64,18 +72,49 @@ internal partial class RuntimeNativePlayer
         return space;
     }
 
+    /// <summary>What the cells around the player hold; the places that radiate among them are looked up once.</summary>
+    internal Func<IReadOnlyList<FalloutPlacedReference>?>? PlacedAround { get; set; }
+    private IReadOnlyList<FalloutPlacedReference>? _placedAround;
+    private FalloutPlacedReference[] _radiating = [];
+
+    /// <summary>The strongest radiation that reaches the player, in rads a second and before anything of their own keeps it off.</summary>
+    internal float RadiationLevel { get; private set; }
+
+    private float RadiationInTheAir()
+    {
+        if (PlacedAround?.Invoke() is { } around && !ReferenceEquals(around, _placedAround))
+        {
+            _placedAround = around;
+            _radiating = [.. around.Where(place => place is { Radiation: > 0, RadiusAdjustmentGameUnits: > 0 })];
+        }
+        var level = 0f;
+        var at = GlobalPosition / UnitsToMeters;
+        foreach (var place in _radiating)
+        {
+            var here = FalloutRadiationAround.Place(place.Radiation!.Value, at.DistanceTo(new(place.Position[0], place.Position[2], -place.Position[1])), place.RadiusAdjustmentGameUnits!.Value);
+            if (here > level && _hitReferences?.IsEnabled(place.FormKey) != false) level = here;
+        }
+        return level;
+    }
+
     private void AdvanceExplosionExposure(double delta)
     {
+        RadiationLevel = Math.Max(RadiationInTheAir(), RadiationInTheWater());
+        var dose = RadiationLevel * delta;
         for (var index = _explosionExposure.Count - 1; index >= 0; index--)
         {
             var exposure = _explosionExposure[index];
             var source = ExposureSource(exposure.Explosion);
             var step = Math.Min(delta, source.RadiationDissipationSeconds - exposure.ElapsedSeconds);
             if (ExposureSpace(exposure.Cell) == ExposureSpace(_exposureCell!()) && Camera.GlobalPosition.DistanceTo(new(exposure.Position[0], exposure.Position[1], exposure.Position[2])) <= source.RadiationRadius * UnitsToMeters)
-                _applyRadiation!((float)(source.RadiationLevel * step));
+            {
+                RadiationLevel = Math.Max(RadiationLevel, source.RadiationLevel);
+                dose = Math.Max(dose, source.RadiationLevel * step);
+            }
             var elapsed = exposure.ElapsedSeconds + step;
             if (elapsed >= source.RadiationDissipationSeconds) _explosionExposure.RemoveAt(index);
             else _explosionExposure[index] = exposure with { ElapsedSeconds = elapsed };
         }
+        if (dose > 0) _applyRadiation?.Invoke((float)dose);
     }
 }

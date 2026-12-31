@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Globalization;
 using System.Text.Json;
 using Godot;
@@ -26,7 +27,8 @@ public partial class NativeLandscapeTransportAudit
         var source = FalloutLandscapeTransportResolver.ResolveCell(records, cell, persistent);
         if (source is null) throw new InvalidDataException("Selected impact audit CELL has no authored LAND geometry.");
         var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
-        var sourceX = point.X / units; var sourceY = -point.Z / units;
+        var sourceX = point.X / units;
+        var sourceY = -point.Z / units;
         var (quadrant, vertex) = FalloutLandscapeImpactMaterial.Vertex(source.ActiveCoordinates, sourceX, sourceY);
         var basis = source.BaseLayers.Single(layer => layer.Quadrant == quadrant);
         var layers = source.AlphaLayers.Where(layer => layer.Quadrant == quadrant).OrderBy(layer => layer.LayerIndex).ToArray();
@@ -38,15 +40,15 @@ public partial class NativeLandscapeTransportAudit
             throw new InvalidDataException("Default LAND lost its qualified physical declaration.");
 
         RuntimeNativeLandscapeTransport? land = null;
-        var textures = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            using var assembly = new RuntimeNativeLandscapeTransportBuilder.Assembly(source, units, textures);
+            using var assembly = new RuntimeNativeLandscapeTransportBuilder.Assembly(source, units);
             while (!assembly.Advance()) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            land = assembly.Take(); AddChild(land);
+            land = assembly.Take();
+            AddChild(land);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            using var query = PhysicsRayQueryParameters3D.Create(point + Vector3.Up * 2, point + Vector3.Down * 2, 1);
+            using var query = NativeRays.Between(point + Vector3.Up * 2, point + Vector3.Down * 2, 1);
             using var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
             if (hit.Count == 0 || !hit.TryGetValue("position", out var position) ||
                 position.AsVector3().DistanceTo(point) > .02f)
@@ -79,7 +81,6 @@ public partial class NativeLandscapeTransportAudit
         finally
         {
             land?.Free();
-            foreach (var texture in textures.Values.Distinct()) texture.Dispose();
         }
 
         static float Number(string value) => float.Parse(value, CultureInfo.InvariantCulture);

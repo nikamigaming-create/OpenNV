@@ -1,0 +1,295 @@
+{
+ "Schema": "opennv-shared/world.map/v1.0",
+ "Id": "fallout-1/map/sample",
+ "File": "maps/sample.map",
+ "Title": "A sample",
+ "Entrance": {
+  "Floor": 0,
+  "Tile": 20101,
+  "Rotation": 0
+ },
+ "Floors": [
+  {
+   "Floor": 0,
+   "Name": "Sample",
+   "Outdoors": false,
+   "Ground": {
+    "Walkable": {
+     "File": "world/maps/sample.bin",
+     "Offset": 20520,
+     "Count": 2,
+     "Type": "int32"
+    },
+    "Solid": {
+     "File": "world/maps/sample.bin",
+     "Offset": 20528,
+     "Count": 1,
+     "Type": "int32"
+    },
+    "Squares": {
+     "File": "world/maps/sample.bin",
+     "Offset": 520,
+     "Count": 10000,
+     "Type": "uint16"
+    },
+    "Roofs": {
+     "File": "world/maps/sample.bin",
+     "Offset": 520,
+     "Count": 10000,
+     "Type": "uint16"
+    },
+    "Pictures": []
+   },
+   "Things": [
+    {
+     "Id": "fallout-1/placed/sample/0/1",
+     "Kind": "door",
+     "Prototype": 0,
+     "Picture": "sample",
+     "Tile": 20100,
+     "At": [
+      -86.60254,
+      0,
+      100
+     ],
+     "Rotation": 0,
+     "Hidden": false,
+     "Solid": true,
+     "Wide": false,
+     "ShotsPass": false
+    }
+   ],
+   "Dwellers": [],
+   "Seen": [
+    {
+     "Name": "Floor",
+     "Shape": 0,
+     "Place": 6
+    },
+    {
+     "Name": "Door",
+     "Shape": 1,
+     "Place": 6,
+     "Thing": "fallout-1/placed/sample/0/1"
+    }
+   ],
+   "Doors": [
+    {
+     "Thing": "fallout-1/placed/sample/0/1",
+     "Open": false,
+     "Locked": false,
+     "Frame": 0,
+     "Frames": 2,
+     "FreeFrom": 1,
+     "FramesPerSecond": 10,
+     "Shapes": [
+      [
+       1
+      ],
+      [
+       2
+      ]
+     ]
+    }
+   ],
+   "Ways": [
+    {
+     "Kind": "edge",
+     "Tile": 20101
+    },
+    {
+     "Kind": "ladder",
+     "Tile": 20100,
+     "To": {
+      "Floor": 0,
+      "Tile": 20101,
+      "Rotation": 3,
+      "Map": "fallout-1/map/sample"
+     }
+    }
+   ],
+   "Triggers": [],
+   "Lights": [
+    {
+     "Kind": "lamp",
+     "At": [
+      0,
+      2,
+      0
+     ],
+     "Turn": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "Colour": [
+      1,
+      0.8,
+      0.5
+     ],
+     "Energy": 1,
+     "Shadows": false,
+     "Range": 6,
+     "Fade": 1
+    }
+   ],
+   "Air": {
+    "ambient": [
+     0.1,
+     0.1,
+     0.1
+    ]
+   }
+  }
+ ],
+ "Scene": {
+  "Pictures": [],
+  "Surfaces": [
+   {
+    "Kind": "plain",
+    "Sides": "both",
+    "Blend": "solid",
+    "Unlit": false,
+    "Values": {
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Name": "slab",
+    "Tint": [
+     0.4,
+     0.38,
+     0.35,
+     1
+    ],
+    "Roughness": 1,
+    "Metallic": 0
+   },
+   {
+    "Kind": "plain",
+    "Sides": "both",
+    "Blend": "solid",
+    "Unlit": false,
+    "Values": {
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Name": "door",
+    "Tint": [
+     0.3,
+     0.2,
+     0.12,
+     1
+    ],
+    "Roughness": 1,
+    "Metallic": 0
+   }
+  ],
+  "Pieces": [
+   {
+    "Points": {
+     "File": "world/maps/sample.bin",
+     "Offset": 0,
+     "Count": 4,
+     "Type": "float32x3"
+    },
+    "Order": {
+     "File": "world/maps/sample.bin",
+     "Offset": 48,
+     "Count": 6,
+     "Type": "uint16"
+    },
+    "Low": [
+     -1,
+     -0,
+     -1
+    ],
+    "High": [
+     1,
+     0,
+     1
+    ],
+    "Uvs": {
+     "File": "world/maps/sample.bin",
+     "Offset": 60,
+     "Count": 4,
+     "Type": "float32x2"
+    }
+   },
+   {
+    "Points": {
+     "File": "world/maps/sample.bin",
+     "Offset": 92,
+     "Count": 4,
+     "Type": "float32x3"
+    },
+    "Order": {
+     "File": "world/maps/sample.bin",
+     "Offset": 140,
+     "Count": 6,
+     "Type": "uint16"
+    },
+    "Low": [
+     -0.5,
+     -1,
+     -0
+    ],
+    "High": [
+     0.5,
+     1,
+     0
+    ],
+    "Uvs": {
+     "File": "world/maps/sample.bin",
+     "Offset": 152,
+     "Count": 4,
+     "Type": "float32x2"
+    }
+   }
+  ],
+  "Shapes": [
+   [
+    {
+     "Piece": 0,
+     "Place": 0,
+     "Surface": 0,
+     "Count": 4
+    }
+   ],
+   [
+    {
+     "Piece": 1,
+     "Place": 4,
+     "Surface": 1,
+     "Count": 1
+    }
+   ],
+   [
+    {
+     "Piece": 1,
+     "Place": 5,
+     "Surface": 1,
+     "Count": 1
+    }
+   ]
+  ],
+  "Places": {
+   "File": "world/maps/sample.bin",
+   "Offset": 184,
+   "Count": 7,
+   "Type": "float32x12"
+  },
+  "Tones": {
+   "File": "world/maps/sample.bin",
+   "Offset": 520,
+   "Count": 0,
+   "Type": "float32x4"
+  }
+ }
+}

@@ -64,7 +64,9 @@ public partial class NativeNifInstanceAudit
             {
                 Near(skeleton.FloatExtraData.Get("SyntheticRoot", "ArbitraryControl"), extra);
                 var morphs = skeleton.NamedMorphWeights.ToDictionary(value => value.Name, value => value.Weight);
-                Near(morphs["Base"], 1); Near(morphs["ExpressionA"], a); Near(morphs["ExpressionB"], b);
+                Near(morphs["Base"], 1);
+                Near(morphs["ExpressionA"], a);
+                Near(morphs["ExpressionB"], b);
             }
         }
         finally { skeleton.Node.Free(); }
@@ -93,7 +95,8 @@ public partial class NativeNifInstanceAudit
             var pose = Enumerable.Range(0, skeleton.Node.GetBoneCount()).Select(index =>
             {
                 var p = skeleton.Node.GetBonePosePosition(index) / skeleton.UnitsToMetres;
-                var q = skeleton.Node.GetBonePoseRotation(index); var scale = skeleton.Node.GetBonePoseScale(index).X;
+                var q = skeleton.Node.GetBonePoseRotation(index);
+                var scale = skeleton.Node.GetBonePoseScale(index).X;
                 return new FalloutNifAnimationSample(new(p.X, -p.Z, p.Y), new(q.W, q.X, -q.Z, q.Y), scale);
             }).ToArray();
             skeleton.ResetMorphPublication();
@@ -192,7 +195,8 @@ public partial class NativeNifInstanceAudit
                 var animation = new RuntimeNativeNifAnimation(source, sequence, skeleton, link =>
                 {
                     if (link.ControllerType != "NiTransformController" || Target(link) is not { } node) return null;
-                    transforms.Add((link, node)); return _ => { }; // Replaced by the production typed transform binding below.
+                    transforms.Add((link, node));
+                    return _ => { }; // Replaced by the production typed transform binding below.
                 }, externalObjectTargets: nodes.Select(node => node.Name.ToString()).ToHashSet(StringComparer.Ordinal),
                     bindScalarChannel: link => link.ControllerType == "NiVisController" && Target(link) is { } node
                         ? RuntimeNifScalarBinding.Visibility(source, link, () => node.Visible, value => node.Visible = value) : null);
@@ -241,7 +245,10 @@ public partial class NativeNifInstanceAudit
             Require(restoredNode.Visible == authored, "Cold animation-object rebind lost its incoming visibility.");
             GD.Print($"OPENNV_OWNED_OBJECT_VISIBILITY_PASS idle={idle.Form} source={source.Sha256} objects={roots.Count} currentFlag=true hiddenParentLocalFlag=true held=true equalHalfVisible=true completed=true sourceBoundaries=true coldConstants=true coldExternalRebind=true gameplay=separate");
         }
-        finally { foreach (var root in roots) root.Free(); }
+        finally
+        {
+            foreach (var root in roots) root.Free();
+        }
     }
 
     private static void Near(float actual, float expected)

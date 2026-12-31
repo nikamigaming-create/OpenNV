@@ -23,18 +23,15 @@ internal static class FalloutPlayerPerkNumericEffects
         Func<FalloutPerkEntry, bool> activeEntry)
     {
         if (!float.IsFinite(operand)) throw new InvalidDataException("Player perk entry operand is not finite.");
-        var active = entries.Where(entry => entry.Entry == entryPoint).Where(activeEntry).ToArray();
-        if (active.Length > 1)
-            throw new NotSupportedException($"Player perk entry {entryPoint} requires the acquired entry ordering owner.");
-        if (active.Length == 0) return operand;
-        var effect = active[0];
-        var result = effect.Function switch
-        {
-            1 => effect.Value,
-            2 => operand + effect.Value,
-            3 => operand * effect.Value,
-            _ => throw new NotSupportedException($"Player perk entry {entryPoint} function {effect.Function} is unbound."),
-        };
+        var result = operand;
+        foreach (var effect in entries.Where(entry => entry.Entry == entryPoint).Where(activeEntry).OrderBy(entry => entry.Priority))
+            result = effect.Function switch
+            {
+                1 => effect.Value,
+                2 => result + effect.Value,
+                3 => result * effect.Value,
+                _ => throw new NotSupportedException($"Player perk entry {entryPoint} function {effect.Function} is unbound."),
+            };
         return float.IsFinite(result) ? result :
             throw new InvalidDataException($"Player perk entry {entryPoint} result is not finite.");
     }

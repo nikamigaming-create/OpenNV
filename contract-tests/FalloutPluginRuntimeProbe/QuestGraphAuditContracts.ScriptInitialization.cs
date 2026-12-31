@@ -9,7 +9,8 @@ internal static partial class QuestGraphAuditContracts
         var observer = FalloutPluginRecord.ReadObserver;
         try
         {
-            var header = ScriptHeader(); header[16] = 1;
+            var header = ScriptHeader();
+            header[16] = 1;
             var source = Path.Combine(root, "Source.esm");
             File.WriteAllBytes(source, Join(Header(),
                 Record("FUTR", 0x100, 0, Field("SCHR", header), Field("SCHR", header)),
@@ -39,7 +40,11 @@ internal static partial class QuestGraphAuditContracts
                     Require(separate.CountEmbeddedQuestScripts() == 3,
                         "Embedded declaration count escaped its winning source stack.");
                 records.Dispose();
-                try { records.CountEmbeddedQuestScripts(); throw new InvalidDataException("Disposed source count remained usable."); }
+                try
+                {
+                    records.CountEmbeddedQuestScripts();
+                    throw new InvalidDataException("Disposed source count remained usable.");
+                }
                 catch (ObjectDisposedException) { }
             }
             using (var records = FalloutPluginStack.Load(root, ["Source.esm"]))
@@ -71,10 +76,17 @@ internal static partial class QuestGraphAuditContracts
             using (var records = FalloutPluginStack.Load(root, ["Source.esm"]))
             {
                 var reads = 0;
-                FalloutPluginRecord.ReadObserver = (record, _) => { if (record.Signature == "FUTR") reads++; };
+                FalloutPluginRecord.ReadObserver = (record, _) =>
+                {
+                    if (record.Signature == "FUTR") reads++;
+                };
                 for (var attempt = 0; attempt < 2; attempt++)
                 {
-                    try { records.CountEmbeddedQuestScripts(); throw new InvalidDataException("Malformed embedded header passed."); }
+                    try
+                    {
+                        records.CountEmbeddedQuestScripts();
+                        throw new InvalidDataException("Malformed embedded header passed.");
+                    }
                     catch (NotSupportedException error) when (error.Message.Contains("SCHR", StringComparison.Ordinal)) { }
                 }
                 Require(reads == 2, "Failed source scans published a partial cached count.");

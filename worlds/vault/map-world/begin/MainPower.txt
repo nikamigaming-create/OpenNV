@@ -1,0 +1,35 @@
+; Three working machines feed the main switch. The master breaker stays on.
+ref rSwitch
+ref rCaller
+ref rPower
+ref rCabinet
+int iReady
+begin function {rSwitch, rCaller}
+    if rCaller != player
+        return
+    endif
+    let rPower := GetFormFromMod "OpenNV.esp" "001508"
+    if rPower.GetDisabled == 0
+        MessageEx "The house is open."
+        return
+    endif
+    let iReady := 0
+    let rCabinet := GetFormFromMod "FCArcade.esp" "000810"
+    if eval (IsReference rCabinet) && (rCabinet.AuxVarGetFlt "_FCPinballRepaired" == 1)
+        let iReady := iReady + 1
+    endif
+    let rCabinet := GetFormFromMod "FCArcade.esp" "000811"
+    if eval (IsReference rCabinet) && (rCabinet.AuxVarGetFlt "_FCPinballRepaired" == 1)
+        let iReady := iReady + 1
+    endif
+    let rCabinet := GetFormFromMod "FCArcade.esp" "000812"
+    if eval (IsReference rCabinet) && (rCabinet.AuxVarGetFlt "_FCPinballRepaired" == 1)
+        let iReady := iReady + 1
+    endif
+    if iReady == 3
+        rPower.Enable
+        MessageEx "Somebody outside just put down a fork."
+    else
+        MessageEx "The breaker trips. Machines running: %.0f of 3." iReady
+    endif
+end

@@ -1,0 +1,47 @@
+; The squad speaks up by itself, three lines at a time: on the dark water, on the way to the landing, and when the night is over.
+; _HWSaid: how many of the nine lines are over. *HWHush: how many seconds nobody has said anything.
+ref rLines
+ref rLine
+ref rMate
+int iBeat
+int iSaid
+int iWho
+int iFirst
+float fHush
+begin function { iBeat }
+    if (player.AuxVarGetFlt "_HWAboard") < 3
+        return
+    elseif iBeat == 4
+        let iFirst := 3
+    elseif iBeat == 8
+        let iFirst := 6
+    elseif iBeat != 1
+        return
+    endif
+    let iSaid := player.AuxVarGetFlt "_HWSaid"
+    if iSaid < iFirst
+        let iSaid := iFirst
+        player.AuxVarSetFlt "_HWSaid" iSaid
+        player.AuxVarSetFlt "*HWHush" 0
+    endif
+    if iSaid >= iFirst + 3
+        return
+    endif
+    let fHush := (player.AuxVarGetFlt "*HWHush") + GetSecondsPassed
+    player.AuxVarSetFlt "*HWHush" fHush
+    if fHush < 7
+        return
+    endif
+    ; Brill, Pardo, Sato, and Brill again. The dead lose their turn.
+    let iWho := iSaid % 3
+    let rMate := player.AuxVarGetRef "_HWMate" iWho
+    let rLines := GetFormFromMod "HighWater.esp" "002629"
+    let rLine := ListGetNthForm rLines iSaid
+    if IsFormValid rMate && IsFormValid rLine
+        if (rMate.GetDead) == 0 && (rMate.IsInCombat) == 0
+            rMate.Say rLine
+        endif
+    endif
+    player.AuxVarSetFlt "_HWSaid" (iSaid + 1)
+    player.AuxVarSetFlt "*HWHush" 0
+end

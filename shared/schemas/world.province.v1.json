@@ -1,0 +1,242 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/world.province/v1.0",
+ "description": "Where everything lies in a land that is too large to be built as one: every place, every road and the pieces that are built. Places are cells [x, y] of the whole land. A cell is the ground at x * East \u002B y * South metres, where a row [a, b] is a along X and b along Z.",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/world.province/v1.0"
+  },
+  "Width": {
+   "type": "integer"
+  },
+  "Height": {
+   "type": "integer"
+  },
+  "Metres": {
+   "description": "How long a cell is.",
+   "type": "number"
+  },
+  "East": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   }
+  },
+  "South": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   }
+  },
+  "Places": {
+   "type": "array",
+   "items": {
+    "description": "One place of the land. Its axes are those of the land.",
+    "type": "object",
+    "properties": {
+     "Mission": {
+      "description": "The mission that is played there.",
+      "type": "string"
+     },
+     "At": {
+      "description": "Where the middle of the mission lies.",
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "Level": {
+      "description": "The height of its ground.",
+      "type": "number"
+     },
+     "Half": {
+      "description": "Half of what the mission takes up along x and z, in metres.",
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "Origin": {
+      "description": "Where the point 0, 0, 0 of the mission lies, in metres.",
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "Under": {
+      "description": "All of it lies under the ground, and only a way in is seen.",
+      "type": "boolean"
+     },
+     "Gates": {
+      "type": "array",
+      "items": {
+       "description": "A spot at the edge of a place where one gets in from the land.",
+       "type": "object",
+       "properties": {
+        "At": {
+         "type": "array",
+         "items": {
+          "type": "number"
+         }
+        },
+        "Outward": {
+         "description": "Which way one leaves the place there, along x and z.",
+         "type": "array",
+         "items": {
+          "type": "number"
+         }
+        },
+        "Paved": {
+         "description": "Whether the game painted a road there.",
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "At",
+        "Outward",
+        "Paved"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "Name": {
+      "description": "What the game\u0027s own map calls it, if it has a name there.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Mission",
+     "At",
+     "Level",
+     "Half",
+     "Origin",
+     "Under",
+     "Gates"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Roads": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "From": {
+      "type": "string"
+     },
+     "To": {
+      "type": "string"
+     },
+     "Way": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    "required": [
+     "From",
+     "To",
+     "Way"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Leaving": {
+   "description": "The roads that leave the whole land. Each begins at a place or branches off a road.",
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "From": {
+      "type": "string"
+     },
+     "Way": {
+      "type": "array",
+      "items": {
+       "$ref": "#/properties/Roads/items/properties/Way/items"
+      }
+     }
+    },
+    "required": [
+     "Name",
+     "From",
+     "Way"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Pieces": {
+   "type": "array",
+   "items": {
+    "description": "A piece of the land that is built and has a document of its own.",
+    "type": "object",
+    "properties": {
+     "Land": {
+      "type": "string"
+     },
+     "Corner": {
+      "description": "The cell it begins with.",
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "Width": {
+      "type": "integer"
+     },
+     "Height": {
+      "type": "integer"
+     },
+     "Towns": {
+      "description": "The missions that stand in it with their houses.",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Under": {
+      "description": "The missions that lie under it.",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "Land",
+     "Corner",
+     "Width",
+     "Height",
+     "Towns",
+     "Under"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Width",
+  "Height",
+  "Metres",
+  "East",
+  "South",
+  "Places",
+  "Roads",
+  "Leaving",
+  "Pieces"
+ ],
+ "additionalProperties": false
+}

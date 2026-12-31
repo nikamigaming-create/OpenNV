@@ -15,14 +15,22 @@ internal partial class NativeOwnedGameplayHud
     private void AdvanceCompassBlink(float seconds)
     {
         if (_compassWindow is null || _lastCompass is null || _compassError is not null) return;
-        if (_compassBlinkError is not null) { _tiles.Bind(_compassWindow, "visible", 0); return; }
+        if (_compassBlinkError is not null)
+        {
+            _tiles.Bind(_compassWindow, "visible", 0);
+            return;
+        }
         if (_lastCompass.Markers.Count == 0) return;
         try
         {
             if (_compassBlinkSettings is null)
             {
                 var source = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Compass presentation source is absent.");
-                var declaration = FalloutExecutableStringTable.ReadCompassHudDeclaration(source.FalloutExecutablePath);
+                FalloutCompassHudDeclaration declaration;
+                try { declaration = FalloutExecutableStringTable.ReadCompassHudDeclaration(source.FalloutExecutablePath); }
+                // The older program is built differently; its marks fade and blink as the newer one's do.
+                catch (NotSupportedException) { declaration = FalloutExecutableStringTable.OrdinaryCompass; }
+                Godot.GD.Print($"OPENNV_COMPASS_MARKS {declaration}");
                 var opacity = FalloutInstallationSettings.Read(source).Number("Interface", "fHudOpacity");
                 if (!float.IsFinite(opacity) || opacity is < 0 or > 1) throw new InvalidDataException("Source compass opacity is invalid.");
                 _compassBaseAlpha = opacity * 255;
@@ -46,7 +54,8 @@ internal partial class NativeOwnedGameplayHud
                 {
                     // Native actor ticks have source color/heading-edge alpha,
                     // but never enter the distance-blink kernel.
-                    Alpha(tile, edgeAlpha); continue;
+                    Alpha(tile, edgeAlpha);
+                    continue;
                 }
                 if (!_compassBlinkStates.TryGetValue(tile, out var state))
                 {
@@ -59,7 +68,8 @@ internal partial class NativeOwnedGameplayHud
                 if (blink) state.Advance(_compassBlinkSettings, marker.BlinkDistanceSquared!.Value, _compassBaseAlpha,
                     _compassBaseAlpha, seconds, milliseconds);
                 else state.SetAlpha(marker.Kind == "landmark" ? edgeAlpha : _compassBaseAlpha);
-                Alpha(tile, state.Alpha); _tiles.Bind(tile, "_AlphaDown", state.Phase);
+                Alpha(tile, state.Alpha);
+                _tiles.Bind(tile, "_AlphaDown", state.Phase);
             }
             if (changed) QueueRedraw();
         }
@@ -67,7 +77,8 @@ internal partial class NativeOwnedGameplayHud
         {
             _compassBlinkError = error.Message;
             GD.PushError($"OPENNV_GAMEPLAY_COMPASS_FAIL {error.Message}");
-            _tiles.Bind(_compassWindow, "visible", 0); QueueRedraw();
+            _tiles.Bind(_compassWindow, "visible", 0);
+            QueueRedraw();
         }
     }
 }

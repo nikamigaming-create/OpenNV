@@ -1,0 +1,185 @@
+; Seven rockers and RESET edit the draft. The lever signs or requests a correction.
+; Only a completed print may be taken from the tray.
+int iBusy
+int iNative
+int iFrame
+int iResult
+int iPhoto
+int iEdit
+float fKey
+ref rCall
+ref rPiece
+ref rFlash
+begin function {}
+    if player.AuxVarGetFlt "_FCLTray"
+        if player.AuxVarGetFlt "*FCLFeed" < 11
+            let rCall := CompileScript "FCVault/LicenseFeed.txt"
+            Call rCall
+        endif
+        return
+    endif
+    if player.AuxVarGetFlt "*FCLHeld"
+        if player.AuxVarGetFlt "*FCLHeld" == 8
+            let rPiece := GetFormFromMod "OpenNV.esp" "000A77"
+        elseif player.AuxVarGetFlt "*FCLHeld" == 9
+            let rPiece := GetFormFromMod "OpenNV.esp" "000A6C"
+        else
+            let rPiece := BuildRef (GetModIndex "OpenNV.esp") (2659 + player.AuxVarGetFlt "*FCLHeld")
+        endif
+        rPiece.SetAngle X 0
+        player.AuxVarSetFlt "*FCLHeld" 0
+    endif
+    let iEdit := player.AuxVarGetFlt "*FCLMode" == 3 && player.AuxVarGetFlt "*FCLReassign" == 1 && player.AuxVarGetFlt "_FCLIssued"
+    if player.AuxVarGetFlt "*FCLMode" != 1 && iEdit == 0
+        return
+    endif
+    let iNative := player.AuxVarGetFlt "*FCLNative"
+    if iEdit && (iNative || player.AuxVarGetFlt "*FCLSigning" || player.AuxVarGetFlt "*FCLConfirm")
+        return
+    endif
+    let iPhoto := player.AuxVarGetFlt "*FCLPhotoState"
+    if player.AuxVarGetFlt "*FCLNoCamera"
+        ; Good enough to sign: the same as a picture that is already on the card.
+        let iPhoto := 2
+    endif
+    let iFrame := player.AuxVarGetFlt "*FCLWait"
+    if iNative
+        if MenuMode
+            if iNative == 2 && MenuMode 1036
+                player.AuxVarSetFlt "*FCLNative" 12
+            endif
+            return
+        endif
+        if iNative < 10 && iFrame < 12
+            player.AuxVarSetFlt "*FCLWait" (iFrame + 1)
+            return
+        endif
+        if iNative == 2 || iNative == 12
+            let rPiece := GetFormFromMod "OpenNV.esp" "000A73"
+            rPiece.SetPos Y (0 - 1650.35)
+            if iPhoto == 1 || iPhoto == 5
+                let rFlash := GetFormFromMod "OpenNV.esp" "000A71"
+                rFlash.Enable
+                player.AuxVarSetFlt "*FCDeskFX" 2
+                player.AuxVarSetFlt "*FCLFlash" 1
+                player.AuxVarSetRef "*FCLFace" (player.GetRace)
+            elseif player.AuxVarGetFlt "*FCLPhoto" || player.AuxVarGetFlt "*FCLRetake"
+                ; Nobody took the picture, or it failed twice. RobCo prints the card without one rather than lose a customer.
+                player.AuxVarErase "*FCLPhoto"
+                player.AuxVarErase "*FCLRetake"
+                player.AuxVarSetFlt "*FCLNoCamera" 1
+                player.AuxVarSetFlt "*FCDeskFX" 2
+                player.AuxVarSetRef "*FCLFace" (player.GetRace)
+            else
+                player.AuxVarSetFlt "*FCLRetake" 1
+                player.AuxVarSetFlt "*FCLError" 2
+            endif
+        endif
+        player.AuxVarSetFlt "*FCLNative" 0
+        player.AuxVarSetFlt "*FCLWait" 0
+        player.AuxVarSetFlt "*FCLRedraw" 1
+        return
+    endif
+    if player.AuxVarGetFlt "*FCLFlash"
+        let rFlash := GetFormFromMod "OpenNV.esp" "000A71"
+        rFlash.Disable
+        player.AuxVarSetFlt "*FCLFlash" 0
+    endif
+    if MenuMode
+        return
+    endif
+    if player.AuxVarGetFlt "*FCLSigning"
+        if iPhoto != 2 && iPhoto >= 0 && iFrame < 32
+            player.AuxVarSetFlt "*FCLWait" (iFrame + 1)
+            return
+        endif
+        player.AuxVarSetFlt "*FCLWait" 0
+        player.AuxVarSetFlt "*FCLSigning" 0
+        let rCall := CompileScript "FCVault/LicenseSign.txt"
+        let iResult := Call rCall
+        if iResult == 1 || iResult == 3
+            player.AuxVarSetFlt "*FCDeskFX" 3
+            player.AuxVarSetFlt "_FCLResult" iResult
+            player.AuxVarSetFlt "*FCLMode" 0
+            player.AuxVarErase "*FCLBefore"
+            player.AuxVarErase "*FCLDraft"
+            player.AuxVarErase "*FCLLive"
+            player.AuxVarErase "*FCLApplicant"
+            player.AuxVarErase "*FCLTested"
+        else
+            let rPiece := GetFormFromMod "OpenNV.esp" "000A6C"
+            rPiece.SetAngle X 0
+            player.AuxVarSetFlt "*FCLError" 4
+        endif
+        player.AuxVarSetFlt "*FCLRedraw" 1
+        return
+    endif
+    let iBusy := player.AuxVarGetFlt "*FCLBusy"
+    if iBusy == 0
+        return
+    endif
+    player.AuxVarSetFlt "*FCLBusy" 0
+    player.AuxVarSetFlt "*FCLWait" 0
+    if iEdit && iBusy != 3 && iBusy != 4
+        return
+    endif
+    if iBusy == 1
+        let rCall := CompileScript "FCVault/LicenseName.txt"
+        player.AuxVarSetFlt "*FCLPage" 7
+        if eval (ShowTextInputMenu rCall 470 100 "ACROSS AMERICA   /   Driver's name")
+            SetTextInputExtendedProps 0 0 1 24 0
+        else
+            player.AuxVarSetFlt "*FCLPage" 0
+            player.AuxVarSetFlt "*FCLError" 1
+        endif
+    elseif iBusy == 2
+        let rPiece := GetFormFromMod "OpenNV.esp" "000A73"
+        rPiece.SetPos Y (0 - 1649.55)
+        player.AuxVarErase "*FCLNoCamera"
+        player.AuxVarSetFlt "*FCLNative" 2
+        player.AuxVarSetFlt "*FCLPhoto" 1
+        ShowRaceMenu
+    elseif iBusy == 3
+        let rCall := CompileScript "FCVault/DialStep.txt"
+        let fKey := player.AuxVarGetFlt "*FCLKey"
+        if eval fKey > 7 || !(Call rCall fKey)
+            player.AuxVarSetFlt "*FCLError" 4
+        else
+            if fKey == 7
+                let rPiece := GetFormFromMod "OpenNV.esp" "000A77"
+                rPiece.SetAngle X 12
+            else
+                let rPiece := BuildRef (GetModIndex "OpenNV.esp") (2660 + fKey)
+                rPiece.SetAngle X (0 - 34)
+            endif
+            player.AuxVarSetFlt "*FCLHeld" (1 + fKey)
+        endif
+        player.AuxVarSetFlt "*FCLRedraw" 1
+    elseif iBusy == 4
+        let rCall := CompileScript "FCVault/DialStep.txt"
+        if iEdit
+            ; Only the arrival owner can confirm and call LicenseSign in mode 3.
+            if eval Call rCall 8
+                let rPiece := GetFormFromMod "OpenNV.esp" "000A6C"
+                rPiece.SetAngle X (0 - 46)
+                player.AuxVarSetFlt "*FCLHeld" 9
+                player.AuxVarSetFlt "*FCLConfirm" 1
+            else
+                player.AuxVarSetFlt "*FCLError" 3
+            endif
+        elseif player.AuxVarSize "*FCLApplicant" == 0
+            player.AuxVarSetFlt "*FCLError" 1
+        elseif (iPhoto != 1 && iPhoto != 5 && iPhoto != 2) || player.AuxVarGetRef "*FCLFace" != player.GetRace
+            player.AuxVarSetFlt "*FCLError" 2
+        elseif eval player.AuxVarGetFlt "*FCLTested" == 0 || !(Call rCall 8)
+            player.AuxVarSetFlt "*FCLError" 3
+        else
+            let rPiece := GetFormFromMod "OpenNV.esp" "000A6C"
+            rPiece.SetAngle X (0 - 46)
+            player.AuxVarSetFlt "*FCLSigning" 1
+            if iPhoto != 2
+                player.AuxVarSetFlt "*FCLPhoto" 2
+            endif
+        endif
+    endif
+end

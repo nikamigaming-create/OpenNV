@@ -1,0 +1,148 @@
+; Waking up in a land for the first time: 1 at Doc Mitchell's, 2 outside Vault 101, both only for somebody who has been somewhere else before.
+; 3 inside the door of Vault 13 with the people who opened it, 4 in the temple of trials, 5 on the road into Brahmin Wood, 7 beside the airboat of
+; High Water, whose own story starts by itself. A land one knows is reached by the live road and never comes here. Runs while _FCTripPhase is 8.
+int iDest
+int iSeen
+int iOne
+float fX
+float fY
+ref rHere
+ref rRoad
+ref rGoal
+ref rCall
+ref rWho
+begin function {}
+    let iDest := player.AuxVarGetFlt "_FCTripTo"
+    ; One bit for each land one has been to.
+    let iSeen := player.AuxVarGetFlt "_FCLandSeen"
+    let rHere := player.GetParentCell
+    let rRoad := GetFormFromMod "OpenNV.esp" "000A00"
+    if rHere == rRoad
+        if player.AuxVarGetFlt "*FCTripMoving"
+            return
+        endif
+        player.AuxVarSetFlt "*FCTripMoving" 1
+        if iDest == 1
+            let rGoal := GetFormFromMod "FalloutNV.esm" "103E61"
+        elseif iDest == 2
+            let rGoal := GetFormFromMod "Fallout3.esm" "018612"
+        elseif iDest == 3
+            let rGoal := GetFormFromMod "FCFallout1.esp" "57A104"
+        elseif iDest == 4
+            let rGoal := GetFormFromMod "FCFallout2.esp" "406011"
+        elseif iDest == 5
+            let rGoal := GetFormFromMod "FCTactics.esp" "040010"
+        else
+            let rGoal := GetFormFromMod "HighWater.esp" "000A0B"
+        endif
+        if eval !(IsReference rGoal)
+            ; The plugin has lost its beginning. Back to the map, with the truck.
+            let rGoal := GetFormFromMod "OpenNV.esp" "000A62"
+            let iDest := 0
+        endif
+        if player.AuxVarSize "_FCTripHour"
+            set GameHour to player.AuxVarGetFlt "_FCTripHour"
+            player.AuxVarErase "_FCTripHour"
+        endif
+        if iDest == 0
+            let rCall := CompileScript "FCVault/LandClear.txt"
+            Call rCall
+            player.AuxVarErase "*FCTripMoving"
+            player.AuxVarErase "_FCTripTo"
+            player.AuxVarSetFlt "_FCTripPhase" 0
+            EnablePlayerControls 1 0 0 1 1 1 1
+            player.MoveTo rGoal
+            MessageEx "The road is closed. Dispatch has you back at the map."
+            return
+        endif
+        if iDest == 1
+            player.MoveTo rGoal (0 - 452) 16 4
+        elseif iDest == 2
+            player.MoveTo rGoal 107 26 6
+        elseif iDest == 7
+            player.MoveTo rGoal 0 0 60
+        elseif iDest == 5
+            player.MoveTo rGoal
+        elseif iDest == 3
+            player.MoveTo rGoal (0 - 302) 1709 8
+        else
+            player.MoveTo rGoal (0 - 56) (0 - 489) (0 - 115)
+        endif
+        return
+    endif
+
+    player.AuxVarErase "*FCTripMoving"
+    let rCall := CompileScript "FCVault/LandClear.txt"
+    Call rCall
+    EnablePlayerControls 1 1 1 1 1 1 1
+    let rCall := CompileScript "FCVault/LandWorld.txt"
+    Call rCall iDest
+    if iDest == 1
+        ; The doctor has had this patient before, or somebody who looked the same. From here on it is his own farewell.
+        let rWho := GetFormFromMod "FalloutNV.esm" "104C1C"
+        if GetQuestCompleted rWho == 0
+            if GetQuestRunning rWho == 0
+                StartQuest rWho
+            endif
+            if GetStage rWho < 110
+                SetStage rWho 110
+            endif
+        endif
+    elseif iDest == 2
+        ; The machine copied everything that was on the glass, and one of the papers was a father's.
+        player.SetAngle Z 77
+        player.SetAngle X 0
+        let rWho := GetFormFromMod "Fallout3.esm" "014E87"
+        if GetQuestCompleted rWho == 0
+            if GetQuestRunning rWho == 0
+                StartQuest rWho
+            endif
+            if GetStage rWho < 10
+                SetStage rWho 10
+            endif
+        endif
+        let rWho := GetFormFromMod "Fallout3.esm" "0A6A47"
+        if player.GetItemCount rWho == 0
+            player.AddItem rWho 1 1
+        endif
+        MessageEx "Somebody has put you down outside a door that says 101. There is a father's note in your pocket. It is not your father."
+    elseif iDest == 5
+        player.SetAngle Z 47
+        player.SetAngle X 0
+    elseif iDest == 3
+        player.SetAngle Z 0
+        player.SetAngle X 0
+        ; A room full of people, and all of them look at the door.
+        let iOne := 0
+        while iOne < 4
+            let rWho := BuildRef (GetModIndex "FCFallout1.esp") (5745447 + iOne)
+            if eval IsReference rWho
+                let fX := 75 * iOne - 90
+                let fY := 300 + 20 * iOne
+                rWho.MoveTo player fX fY 0
+                rWho.SetAngle Z (165 + 12 * iOne)
+            endif
+            let iOne += 1
+        loop
+    elseif iDest == 4
+        player.SetAngle Z 330
+        player.SetAngle X 14
+        ; It is the same fire. Somebody has built a temple round it.
+        let iOne := 0
+        while iOne < 2
+            let rWho := BuildRef (GetModIndex "OpenNV.esp") (7716 + 7 * iOne)
+            rWho.MoveTo player (0 - 85) 150 (34 + 40 * iOne)
+            if rWho.GetDisabled
+                rWho.Enable 0
+            endif
+            let iOne += 1
+        loop
+    endif
+    let rCall := CompileScript "FCVault/LandGear.txt"
+    Call rCall iDest
+    player.AuxVarSetFlt "_FCLandSeen" (iSeen + (1 << iDest))
+    player.AuxVarSetFlt "_FCTripPhase" 0
+    player.AuxVarErase "_FCTripTo"
+    let rCall := CompileScript "FCVault/Arrived.txt"
+    CallAfterSeconds 4 rCall
+end

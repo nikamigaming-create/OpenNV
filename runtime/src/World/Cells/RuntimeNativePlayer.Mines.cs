@@ -47,7 +47,7 @@ internal partial class RuntimeNativePlayer
             };
         }
         var damage = (_damage ?? throw new InvalidOperationException("Mine damage owner is absent."))
-            .Resolve(shot, shot.Projectile.ExplosionSource!.Damage);
+            .Resolve(shot, shot.Projectile.ExplosionSource?.Damage ?? 0);
         var id = (DeployMine ?? throw new NotSupportedException("Mine world owner is absent."))(shot, damage, release, speed);
         _shotsFired++;
         EnsureWeaponSounds();

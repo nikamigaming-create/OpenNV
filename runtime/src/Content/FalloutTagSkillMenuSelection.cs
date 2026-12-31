@@ -44,8 +44,11 @@ internal sealed class FalloutTagSkillMenuSelection
         if (contract.RequiredCount <= 0 || contract.RequiredCount > contract.Skills.Count ||
             contract.Skills.Select(skill => skill.RuntimeFormId).Distinct().Count() != contract.Skills.Count)
             throw new InvalidDataException("Tag menu count or skill identities are invalid.");
-        _records = records; _contract = contract; _initial = [.. current];
-        _selected = showInitialTaggedSkills ? [.. current] : []; _liveValue = liveValue;
+        _records = records;
+        _contract = contract;
+        _initial = [.. current];
+        _selected = showInitialTaggedSkills ? [.. current] : [];
+        _liveValue = liveValue;
         Choices = contract.Skills.Select(skill =>
         {
             var record = records.GetEffective(records.RuntimeFormKey(skill.RuntimeFormId));
@@ -68,7 +71,8 @@ internal sealed class FalloutTagSkillMenuSelection
         RequireChoice(skill);
         if (_selected.Remove(skill)) return true;
         if (_selected.Count >= Required) return false;
-        _selected.Add(skill); return true;
+        _selected.Add(skill);
+        return true;
     }
     internal void Reset() => _selected.Clear();
     internal IReadOnlyList<FalloutNativeSkillIdentity> Submit()
@@ -93,10 +97,15 @@ internal sealed class FalloutTagSkillMenuSelection
     }
     internal static string FormatCounts(string format, params int[] counts)
     {
-        var output = new StringBuilder(); var index = 0;
+        var output = new StringBuilder();
+        var index = 0;
         for (var at = 0; at < format.Length; at++)
         {
-            if (format[at] != '%') { output.Append(format[at]); continue; }
+            if (format[at] != '%')
+            {
+                output.Append(format[at]);
+                continue;
+            }
             if (++at >= format.Length || format[at] != 'd' || index >= counts.Length)
                 throw new NotSupportedException("Tag menu count string requires another source format owner.");
             output.Append(counts[index++].ToString(CultureInfo.InvariantCulture));

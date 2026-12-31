@@ -42,7 +42,8 @@ internal static partial class EscortContracts
         var pendingSave = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
         using (var pendingCold = new FalloutReferenceWorld(records))
         {
-            pendingCold.Restore(pendingSave); pendingCold.LoadCell(cell);
+            pendingCold.Restore(pendingSave);
+            pendingCold.LoadCell(cell);
             var pendingScripts = new FalloutReferenceScripts(records, pendingCold, quests, new((_, _) => false,
                 _ => throw new InvalidOperationException("Cold pending package fault replayed a native effect.")));
             var pendingReceipt = pendingCold.PackageEvents.SnapshotPending(actor);
@@ -59,7 +60,8 @@ internal static partial class EscortContracts
         world.PackageEvents.Consume(receipt);
         var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
         using var cold = new FalloutReferenceWorld(records);
-        cold.Restore(saved); cold.LoadCell(cell);
+        cold.Restore(saved);
+        cold.LoadCell(cell);
         var restored = cold.Get(actor);
         Require(restored.ScriptError == instance.ScriptError && restored.PackageMotion?.Escort is { TargetAcquired: true, Complete: true } &&
             cold.PendingPackageEventCount == 0 && cold.ActorValue(actor, "Variable05") == 1,
@@ -73,7 +75,8 @@ internal static partial class EscortContracts
             if (source.EventPrograms.GetValueOrDefault(kind) is { } program) coldScripts.ExecutePackageEvent(program, actor);
         });
         lifecycle.Restore(declaration, restored.PackageMotion!.Escort!.Complete);
-        lifecycle.Complete(); lifecycle.Complete();
+        lifecycle.Complete();
+        lifecycle.Complete();
         Require(replayed == 0 && cold.ActorValue(actor, "Variable05") == 1 &&
             coldScripts.Dispatch(actor, "GameMode").Error == instance.ScriptError,
             "Cold completed escort replayed its failed prefix or released its retained fault.");
@@ -97,14 +100,19 @@ internal static partial class EscortContracts
     private static byte[] FaultFixture()
     {
         var source = Package(9, 200);
-        var header = new byte[20]; BitConverter.GetBytes(1u).CopyTo(header, 8);
+        var header = new byte[20];
+        BitConverter.GetBytes(1u).CopyTo(header, 8);
         var result = Join(Field("POEA", []), Field("SCHR", header), Field("SCDA", [0]),
             Field("SCTX", Encoding.ASCII.GetBytes("ModAV Variable05 1\nUnsupportedPackageCommand\0")));
-        var actorData = new byte[24]; actorData[8] = 1;
+        var actorData = new byte[24];
+        actorData[8] = 1;
         var reference = Record("ACRE", 0x90, Field("NAME", BitConverter.GetBytes(0x81u)), Field("DATA", new byte[24]));
-        var group = new byte[24 + reference.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
-        BitConverter.GetBytes((uint)group.Length).CopyTo(group, 4); BitConverter.GetBytes(0x80u).CopyTo(group, 8);
-        BitConverter.GetBytes(6u).CopyTo(group, 12); reference.CopyTo(group, 24);
+        var group = new byte[24 + reference.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        BitConverter.GetBytes((uint)group.Length).CopyTo(group, 4);
+        BitConverter.GetBytes(0x80u).CopyTo(group, 8);
+        BitConverter.GetBytes(6u).CopyTo(group, 12);
+        reference.CopyTo(group, 24);
         return Join(Record("PACK", 9, source[24..], result),
             Record("CREA", 0x81, Field("ACBS", actorData), Field("DATA", new byte[17])),
             Record("CELL", 0x80, Field("DATA", [1])), group);

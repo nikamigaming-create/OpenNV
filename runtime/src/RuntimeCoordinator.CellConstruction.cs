@@ -3,109 +3,12 @@ using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.World.Actors;
+using OpenNV.Runtime.World.Cells;
 
 namespace OpenNV.Runtime;
 
 public partial class RuntimeCoordinator
 {
-    private async Task<double> PlaceNativeCellReferenceResponsive(Node3D root, FalloutCellScene cell,
-        FalloutPlacedReference reference, NativeCellConstructionBudget budget, FalloutNifFile? preparedModel = null)
-    {
-        var started = budget.BeginStep();
-        if (DisplayServer.GetName() != "headless" && preparedModel is not null &&
-            cell.BaseObjects.TryGetValue(reference.Base, out var staticSource) &&
-            staticSource.Signature is not ("NPC_" or "CREA") && staticSource.ModelPath is { } staticPath &&
-            !_nativeNifPrototypes.ContainsKey(staticPath) && _nativeReferences!.IsEnabled(reference.FormKey))
-        {
-            budget.CompleteStep(started);
-            return await PlaceNativeStaticCellReferenceResponsive(root, cell, reference, staticPath, preparedModel, budget);
-        }
-        if (DisplayServer.GetName() == "headless" ||
-            !cell.BaseObjects.TryGetValue(reference.Base, out var source) || source.Signature != "NPC_" ||
-            !_nativeReferences!.IsEnabled(reference.FormKey))
-        {
-            PlaceNativeCellReference(root, cell, reference, preparedModel: preparedModel);
-            return budget.CompleteStep(started);
-        }
-        var previousChildren = root.GetChildCount();
-        ExteriorNpcPreparation? preparation = null;
-        RuntimeNativeNpc? actor = null;
-        double maximumStep = 0;
-        try
-        {
-            // Use the streaming body's worker decode and incremental native
-            // assembly for initial loads and doors as well. No partial actor
-            // enters the scene or receives gameplay/audio callbacks.
-            preparation = PrepareExteriorNpc(reference);
-            if (preparation is not null)
-                GD.Print($"OPENNV_NATIVE_NPC_PREPARING reference={reference.FormKey} source=bounded-worker detached=true");
-            maximumStep = budget.CompleteStep(started);
-            var sliceStarted = Stopwatch.GetTimestamp();
-            while (preparation is not null)
-            {
-                if (_nativeSessionTransitioning || _retiringNativeSession)
-                    throw new OperationCanceledException("NPC construction session retired.");
-                started = budget.BeginStep();
-                var armor = _nativeReferences.EquippedArmor(reference.FormKey,
-                    _nativeOpeningStageDriver?.PlayerLevel ?? _nativeOpeningRestore?.State.Vitals?.Level ?? 1, _nativeGlobals);
-                var appearanceChanged = !armor.SequenceEqual(preparation.Appearance.EquippedArmor);
-                maximumStep = Math.Max(maximumStep, budget.CompleteStep(started));
-                if (appearanceChanged)
-                {
-                    await ReleaseLoadingNpcPreparation(preparation);
-                    started = budget.BeginStep();
-                    preparation = PrepareExteriorNpc(reference);
-                    maximumStep = Math.Max(maximumStep, budget.CompleteStep(started));
-                    continue;
-                }
-                started = budget.BeginStep();
-                var stage = preparation.NextStage;
-                var complete = preparation.Advance(this, cell, out actor);
-                var step = budget.CompleteStep(started);
-                maximumStep = Math.Max(maximumStep, step);
-                if (_options.ContainsKey("live-harness") && step > 16.667)
-                    GD.Print($"OPENNV_NATIVE_NPC_PREPARATION_SLOW reference={reference.FormKey} stage={stage} milliseconds={step:F3}");
-                if (complete) break;
-                // Small detached hierarchy steps may share the existing
-                // loading allowance; pending source work and native operations
-                // that exhaust it yield without publishing a partial actor.
-                if (!preparation.ReadTask.IsCompleted || Stopwatch.GetElapsedTime(sliceStarted).TotalMilliseconds >= 2 ||
-                    budget.RequestYield())
-                {
-                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                    sliceStarted = Stopwatch.GetTimestamp();
-                }
-            }
-            if (budget.RequestYield())
-                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            if (_nativeSessionTransitioning || _retiringNativeSession)
-                throw new OperationCanceledException("NPC construction session retired.");
-            started = budget.BeginStep();
-            PlaceNativeReference(root, cell, reference, preparedNpc: actor);
-            maximumStep = Math.Max(maximumStep, budget.CompleteStep(started));
-        }
-        catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or InvalidOperationException)
-        {
-            RejectNativeCellReference(root, reference, previousChildren, error);
-        }
-        finally
-        {
-            if (GodotObject.IsInstanceValid(actor) && actor!.GetParent() is null) actor.Free();
-            await ReleaseLoadingNpcPreparation(preparation);
-        }
-        return maximumStep;
-    }
-
-    private async Task ReleaseLoadingNpcPreparation(ExteriorNpcPreparation? preparation)
-    {
-        ReleaseExteriorNpc(preparation);
-        if (preparation is null) return;
-        // Keep the loading task alive until cancelled source reads finish.
-        // Session retirement awaits that task before disposing source handles.
-        try { await preparation.ReadTask; }
-        catch (Exception) when (preparation.ReadTask.IsCanceled || preparation.ReadTask.IsFaulted) { }
-    }
-
     private void RejectNativeCellReference(Node3D root, FalloutPlacedReference reference, int previousChildren,
         Exception error)
     {
@@ -114,10 +17,13 @@ public partial class RuntimeCoordinator
         GD.PushError($"OPENNV_NATIVE_REFERENCE_DIVERGENCE reference={reference.FormKey} base={reference.Base}: {error.Message}");
     }
 
-    private async Task AddExteriorLandscapeResponsive(Node3D root, FalloutExteriorGridScene grid)
+    private async Task AddExteriorLandscapeResponsive(SceneGraph.NativeCellRoot root, FalloutExteriorGridScene grid)
     {
-        if (DisplayServer.GetName() == "headless") { AddExteriorLandscape(root, grid); return; }
-        var content = RuntimeLiveContentSource.Current!;
+        if (DisplayServer.GetName() == "headless")
+        {
+            AddExteriorLandscape(root, grid);
+            return;
+        }
         var records = _nativePluginStack!;
         using var cancellation = new CancellationTokenSource();
         var token = cancellation.Token;
@@ -140,12 +46,6 @@ public partial class RuntimeCoordinator
                         token.ThrowIfCancellationRequested();
                         var landscape = FalloutLandscapeTransportResolver.ResolveCell(records, cell, grid.PersistentCell);
                         if (landscape is null) return null;
-                        foreach (var path in landscape.Textures.Values.SelectMany(texture =>
-                            new[] { texture.DiffusePath, texture.NormalPath }).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
-                        {
-                            token.ThrowIfCancellationRequested();
-                            _ = content.TryRead(path, null, out _, out _);
-                        }
                         RuntimeNativeLandscapeTransportBuilder.Prepare(landscape, _configuration.World.GameUnitsToMeters);
                         return landscape;
                     }, token));
@@ -155,7 +55,7 @@ public partial class RuntimeCoordinator
                     throw new OperationCanceledException("Landscape construction session retired.");
                 if (source is null) continue;
                 using var assembly = new RuntimeNativeLandscapeTransportBuilder.Assembly(source,
-                    _configuration.World.GameUnitsToMeters, _nativeLandscapeTextures);
+                    _configuration.World.GameUnitsToMeters);
                 while (true)
                 {
                     if (_nativeSessionTransitioning || _retiringNativeSession)
@@ -163,7 +63,11 @@ public partial class RuntimeCoordinator
                     var started = Stopwatch.GetTimestamp();
                     var complete = assembly.Advance();
                     maximumCellMilliseconds = Math.Max(maximumCellMilliseconds, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-                    if (complete) { root.AddChild(assembly.Take()); break; }
+                    if (complete)
+                    {
+                        root.AddLandscape(assembly.Take());
+                        break;
+                    }
                     if (Stopwatch.GetElapsedTime(slice).TotalMilliseconds < 2) continue;
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     slice = Stopwatch.GetTimestamp();

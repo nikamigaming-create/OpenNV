@@ -13,7 +13,7 @@ internal sealed class FalloutScriptBindings
     private readonly List<(FalloutFormKey? Form, uint? LocalIndex)> _indexedReferences = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyDictionary<string, FalloutScriptLocalDeclaration>> _variables = [];
     private readonly Dictionary<FalloutFormKey, IReadOnlyDictionary<uint, FalloutScriptLocalDeclaration>> _slotsByIndex = [];
-    private readonly Dictionary<string, (FalloutFormKey Owner, uint Index, FalloutScriptLocalKind Kind)> _slots = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (FalloutFormKey Owner, uint Index, FalloutScriptLocalKind Kind, bool Whole)> _slots = new(StringComparer.OrdinalIgnoreCase);
     internal bool HasPlayerReference { get; }
     internal FalloutFormKey Source { get; }
     private readonly FalloutFormKey? _playerReference;
@@ -38,7 +38,12 @@ internal sealed class FalloutScriptBindings
             var form = source.Plugin.AdjustFormId(raw);
             _indexedReferences.Add((form, null));
             var index = _indexedReferences.Count;
-            if (records.RuntimeFormId(form) == 0x14) { HasPlayerReference = true; _playerReference = form; continue; }
+            if (records.RuntimeFormId(form) == 0x14)
+            {
+                HasPlayerReference = true;
+                _playerReference = form;
+                continue;
+            }
             var record = records.GetEffective(form);
             _forms[$"$scro_{index}"] = record;
             var ids = record.ReadSubrecords().Where(value => value.Signature == "EDID").ToArray();
@@ -107,7 +112,22 @@ internal sealed class FalloutScriptBindings
         return (owner.FormKey, declaration.Index, declaration.Kind, isInteger);
     }
 
-    internal FalloutPluginRecord? TryForm(string name) => _forms.GetValueOrDefault(name);
+    internal FalloutPluginRecord? TryForm(string name) => _forms.GetValueOrDefault(name) ??
+        (name.Length > 2 && name[0] == '"' && name[^1] == '"' ? _forms.GetValueOrDefault(name[1..^1]) :
+            // A form written out by its number, which stands beside the text like any other.
+            name.Length is 6 or 8 && uint.TryParse(name, System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out var id)
+                ? Numbered(id) : null);
+
+    // The number counts the files that this script's own file was made with, not the ones that are loaded.
+    private FalloutPluginRecord? Numbered(uint id)
+    {
+        if ((id & 0xffffff) == 0) return null;
+        FalloutFormKey key;
+        try { key = _records.GetEffective(Source).Plugin.AdjustFormId(id); }
+        catch (Exception error) when (error is InvalidDataException or KeyNotFoundException or FalloutPluginFormatException) { return null; }
+        return _records.TryGetEffective(key, out var record) ? record : null;
+    }
+
     internal FalloutPluginRecord Form(string name) => TryForm(name) ??
         throw new NotSupportedException($"Script reference {name} has no compiled binding.");
 
@@ -116,7 +136,7 @@ internal sealed class FalloutScriptBindings
         if (IsPlayer(name))
             return _playerReference ?? throw new NotSupportedException("Player reference has no compiled binding.");
         var record = Form(name);
-        return record.Signature is "REFR" or "ACHR" or "ACRE" ? record.FormKey :
+        return record.Signature is "REFR" or "ACHR" or "ACRE" or "PGRE" or "PMIS" ? record.FormKey :
             throw new NotSupportedException($"Script target {name} is not an admitted placed reference.");
     }
 
@@ -130,6 +150,9 @@ internal sealed class FalloutScriptBindings
     }
 
     internal FalloutScriptLocalKind VariableKind(string name) => Local(name).Kind;
+    /// <summary>The value as this variable keeps it: a short or a long loses its fraction.</summary>
+    internal FalloutScriptValue Kept(string name, FalloutScriptValue value) =>
+        value.Kind == FalloutScriptValueKind.Number && Local(name).Whole ? Math.Truncate(value.Number) : value;
 
     internal bool HasVariable(string name)
     {
@@ -143,7 +166,7 @@ internal sealed class FalloutScriptBindings
         return variables.ContainsKey(parts[^1]);
     }
 
-    private (FalloutFormKey Owner, uint Index, FalloutScriptLocalKind Kind) Local(string name)
+    private (FalloutFormKey Owner, uint Index, FalloutScriptLocalKind Kind, bool Whole) Local(string name)
     {
         if (_slots.TryGetValue(name, out var slot)) return slot;
         var split = name.Split('.');
@@ -160,7 +183,7 @@ internal sealed class FalloutScriptBindings
         }
         if (!variables.TryGetValue(split[^1], out var value))
             throw new NotSupportedException($"Script operand {name} has no variable owner.");
-        slot = (owner.FormKey, value.Index, value.Kind);
+        slot = (owner.FormKey, value.Index, value.Kind, value.IsInteger && value.Kind == FalloutScriptLocalKind.Number);
         _slots.Add(name, slot);
         return slot;
     }

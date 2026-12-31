@@ -1,0 +1,13 @@
+; Gives 1 once if the driver has used this thing since the last time anybody asked. What was used before that is forgotten.
+ref rThing
+ref rUsed
+begin function {rThing}
+    SetFunctionValue 0
+    let rUsed := player.AuxVarGetRef "*FCLandUse"
+    if IsFormValid rUsed
+        player.AuxVarErase "*FCLandUse"
+        if rUsed == rThing
+            SetFunctionValue 1
+        endif
+    endif
+end

@@ -1,0 +1,22 @@
+; A scene needs a soldier for itself: their orders rest while iOn is 1 and go on with 0. rWho is one soldier, or the player for everybody.
+ref rWho
+ref rMember
+ref rCall
+int iOn
+int iSlot
+begin function { rWho, iOn }
+    while iSlot < 5
+        let rMember := player.AuxVarGetRef "_FCSquad" iSlot
+        let iSlot += 1
+        if eval !(IsReference rMember) || (rWho != player && rWho != rMember)
+            continue
+        endif
+        rMember.AuxVarSetFlt "_FCSqScene" iOn
+        if iOn
+            rMember.RemoveScriptPackage
+        else
+            let rCall := CompileScript "FCSquad/Apply.txt"
+            Call rCall rMember iSlot
+        endif
+    loop
+end

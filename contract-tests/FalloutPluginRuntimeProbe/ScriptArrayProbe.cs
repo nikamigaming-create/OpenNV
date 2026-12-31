@@ -43,7 +43,11 @@ internal static class ScriptArrayProbe
 
         var calls = 0;
         FalloutScriptFunction? Function(string name) => name == "Next"
-            ? new([], _ => { ++calls; return 0; }) : null;
+            ? new([], _ =>
+            {
+                ++calls;
+                return 0;
+            }) : null;
         Require(Evaluate("list[Next] += 1", Function).Number == 9 && calls == 1,
             "An indexed compound assignment evaluated its location more than once.");
         Require(Evaluate("0 && (list[Next] := 0)", Function).Number == 0 && calls == 1,
@@ -74,9 +78,12 @@ internal static class ScriptArrayProbe
         var before = JsonSerializer.Serialize(cold.Capture());
         var first = saved.Arrays![0];
         Reject(() => cold.Restore(saved with { Arrays = [first with { Elements = first.Elements.Concat([first.Elements[0]]).ToArray() }] }));
-        Reject(() => cold.Restore(saved with { Arrays = saved.Arrays.Select(array => array.Id == first.Id
+        Reject(() => cold.Restore(saved with
+        {
+            Arrays = saved.Arrays.Select(array => array.Id == first.Id
             ? array with { Elements = [new(new(FalloutScriptValueKind.Number, Number: 0), new(FalloutScriptValueKind.Array, Array: uint.MaxValue - 1))] }
-            : array).ToArray() }));
+            : array).ToArray()
+        }));
         Require(JsonSerializer.Serialize(cold.Capture()) == before, "Malformed array restoration partially replaced live storage.");
         var unowned = new FalloutScriptValueStore();
         unowned.Restore(saved);

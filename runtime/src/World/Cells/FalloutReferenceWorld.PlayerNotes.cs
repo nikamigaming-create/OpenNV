@@ -35,14 +35,24 @@ internal sealed partial class FalloutReferenceWorld
         var fullName = record.ReadSubrecords().SingleOrDefault(field => field.Signature == "FULL").Data;
         var name = fullName.IsEmpty ? string.Empty : FalloutDialogueTopic.Text(fullName.Span);
         var format = FalloutGameSettingStrings.Read(records, "sComputersAddedNote");
-        var text = new System.Text.StringBuilder(); var consumed = false;
+        var text = new System.Text.StringBuilder();
+        var consumed = false;
         for (var index = 0; index < format.Length; ++index)
         {
-            if (format[index] != '%') { text.Append(format[index]); continue; }
+            if (format[index] != '%')
+            {
+                text.Append(format[index]);
+                continue;
+            }
             if (++index == format.Length) throw new InvalidDataException("Note feedback format is incomplete.");
-            if (format[index] == '%') { text.Append('%'); continue; }
+            if (format[index] == '%')
+            {
+                text.Append('%');
+                continue;
+            }
             if (format[index] != 's' || consumed) throw new NotSupportedException("Note feedback format is unsupported.");
-            text.Append(name); consumed = true;
+            text.Append(name);
+            consumed = true;
         }
         if (!consumed) throw new InvalidDataException("Note feedback format omitted its NOTE name.");
         return new FalloutHudEvent(FalloutHudEventKind.NoteAdded, record.FormKey, 0, Text: text.ToString());

@@ -21,6 +21,8 @@ internal sealed partial class FalloutReferenceWorld
 
     internal int MapMarkerVisibility(FalloutFormKey reference)
     {
+        // What is no marker is on no map.
+        if (records.RuntimeFormId(reference) == 0x14 || !records.GetEffective(reference).ReadSubrecords().Any(field => field.Signature == "XMRK")) return 0;
         var state = MapMarker(reference);
         return !state.Visible ? 0 : state.CanTravel ? 2 : 1;
     }

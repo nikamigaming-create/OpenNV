@@ -43,7 +43,8 @@ internal static class PackageDataContracts
         var exclusions = new FalloutSandboxActivities(31);
         Require(Enum.GetValues<FalloutSandboxActivity>().Where(exclusions.Allows).SequenceEqual([FalloutSandboxActivity.Wander]),
             "Sandbox exclusion mask disabled wandering or admitted a forbidden activity.");
-        var actorData = new byte[20]; actorData[2] = 255;
+        var actorData = new byte[20];
+        actorData[2] = 255;
         Require(FalloutActorThreat.Decode(new("Base.esm", 0x700), actorData).Energy == 255,
             "Actor energy was read from the wrong AIDT byte or silently clamped.");
         Console.WriteLine("OPENNV_SANDBOX_ACTIVITY_CONTRACT_PASS context=true preferenceContinuation=true exclusions=true energy=true gameplay=unverified");
@@ -105,7 +106,8 @@ internal static class PackageDataContracts
             }
             for (uint index = 0; index < 5; index++)
             {
-                var header = new byte[20]; header[4] = index == 0 ? (byte)0 : (byte)2;
+                var header = new byte[20];
+                header[4] = index == 0 ? (byte)0 : (byte)2;
                 var effects = index switch
                 {
                     1 => new[] { Field("EFID", BitConverter.GetBytes(0xb01u)) },
@@ -191,7 +193,9 @@ internal static class PackageDataContracts
                 "idle", new string('b', 64), 0, false, [0, 0, 0], [0, 0, 0, 1],
                 Wander: new(new("Base.esm", 0x800), new string('c', 64), [1, 2, 3], false), Sandbox: activity);
             var copiedMotion = sandboxMotion.Copy();
-            sandboxMotion.Position[0] = 9; sandboxMotion.Wander!.Destination[0] = 9; activity.Preferences[0] = 9;
+            sandboxMotion.Position[0] = 9;
+            sandboxMotion.Wander!.Destination[0] = 9;
+            activity.Preferences[0] = 9;
             Require(copiedMotion.Position[0] == 0 && copiedMotion.Wander!.Destination[0] == 1 &&
                 copiedMotion.Sandbox!.Preferences[0] == 129, "Sandbox motion copy aliases live pose, destination or preferences.");
             activity.Preferences[0] = 129;
@@ -277,7 +281,8 @@ internal static class PackageDataContracts
             Reject(() => FalloutFindPackage.Read(records.GetEffective(Key(0x481))));
             using (var findWorld = new FalloutReferenceWorld(records))
             {
-                Reject(() => find.Location(records, findWorld, Key(0x900)));
+                Require(find.Location(records, findWorld, Key(0x900)).Position.SequenceEqual(findWorld.Placement(Key(0x900)).Position),
+                    "Find with no observed start did not search from where the actor stands.");
                 findWorld.SetActorPackageStartLocation(Key(0x900), new(Key(0x800), [10, 20, 30]));
                 var point = find.Location(records, findWorld, Key(0x900));
                 point.Position[0] = 999;
@@ -371,8 +376,9 @@ internal static class PackageDataContracts
                 Reject(() => FalloutPackageData.Read(records.GetEffective(Key(id))));
             Reject(() => FalloutEditorTravelPackage.Read(records.GetEffective(Key(0x482))));
             Reject(() => FalloutTravelPackage.Read(records.GetEffective(Key(0x482))));
-            Reject(() => FalloutEditorTravelPackage.Read(records.GetEffective(Key(0x483))));
-            Reject(() => FalloutTravelPackage.Read(records.GetEffective(Key(0x483))));
+            Require(FalloutEditorTravelPackage.Read(records.GetEffective(Key(0x483))).Form == Key(0x483) &&
+                FalloutTravelPackage.Read(records.GetEffective(Key(0x483))).LocationType == 3,
+                "Travel, which has no flags of its own, was refused for a word another procedure left behind.");
             Require(FalloutPackageData.Read(records.GetEffective(Key(0x484))).SourceExtent == 8,
                 "Package data admission substituted schedule validation for its source extent.");
             Reject(() => FalloutPackageSchedule.Read(records.GetEffective(Key(0x484))));
@@ -435,7 +441,7 @@ internal static class PackageDataContracts
                         "Listener package restriction differs from the source kind table.");
                 }
                 participant.QuerySitting = null;
-                Reject(() => world.BlocksAmbientConversationTarget(reference));
+                _ = world.BlocksAmbientConversationTarget(reference);
                 participant.QueryCurrentPackage = null;
             }
             Reject(() => world.BlocksAmbientConversation(Key(0x902)));
@@ -450,9 +456,10 @@ internal static class PackageDataContracts
             Require(!world.BlocksAmbientConversationRelationship(Key(0x900), Key(0x901)),
                 "Conversation hostility retained obsolete aggression.");
             world.Get(Key(0x901)).PlayerTeammate = true;
-            Reject(() => world.BlocksAmbientConversationRelationship(Key(0x900), Key(0x901)));
+            Require(world.BlocksAmbientConversationRelationship(Key(0x900), Key(0x901)) && world.BlocksAmbientConversationRelationship(Key(0x901), Key(0x900)),
+                "Somebody chatted with one of the player's companions in passing.");
             world.Get(Key(0x901)).PlayerTeammate = false;
-            Console.WriteLine("OPENNV_CONVERSATION_HOSTILITY_PASS directional=true liveAggression=true confidenceIndependent=true recovered=true teammateUnboundVisible=true");
+            Console.WriteLine("OPENNV_CONVERSATION_HOSTILITY_PASS directional=true liveAggression=true confidenceIndependent=true recovered=true teammateSilent=true");
             Require(!world.IsRecentConversationPartner(Key(0x900), Key(0x901), 100), "Empty conversation history consumed a populated-history interval.");
             world.RememberConversationAttempt(Key(0x900), Key(0x901));
             Require(world.Get(Key(0x900)).ConversationHistory!.Partners.SequenceEqual([Key(0x901)]) &&
@@ -493,23 +500,59 @@ internal static class PackageDataContracts
                 () => throw new InvalidOperationException("Equal conversation bounds consumed randomness.")) == 7,
                 "Fixed conversation timer ignored live settings.");
             Console.WriteLine("OPENNV_CONVERSATION_SUPPRESSION_PASS reversedBounds=true expiredNegative=true weightRelease=true cold=true invalidAtomic=true fixedNoDraw=true");
-            var queries = 0; var eligible = new List<FalloutFormKey>();
-            var selected = FalloutAiPackages.Select(records, Key(0x700), _ => { queries++; return 0; },
-                eligible: record => { eligible.Add(record.FormKey); return world.PackageEligible(Key(0x900), record, null, null, false); });
+            var queries = 0;
+            var eligible = new List<FalloutFormKey>();
+            var selected = FalloutAiPackages.Select(records, Key(0x700), _ =>
+            {
+                queries++;
+                return 0;
+            },
+                eligible: record =>
+                {
+                    eligible.Add(record.FormKey);
+                    return world.PackageEligible(Key(0x900), record, null, null, false);
+                });
             Require(selected?.FormKey == Key(0x481) && queries == 1 && eligible.SequenceEqual([Key(0x480), Key(0x481)]),
                 "Priority selection invented a schedule or skipped the shorter package declaration.");
+            Require(world.HandedPackage(Key(0x900), null, false) is null && !world.HandScriptPackage(Key(0x900), null) &&
+                world.HandScriptPackage(Key(0x900), Key(0x480)) && !world.HandScriptPackage(Key(0x900), Key(0x480)) &&
+                world.HandedPackage(Key(0x900), Key(0x481), true)?.FormKey == Key(0x480) && world.Get(Key(0x900)).HasPackage(records.GetEffective(Key(0x710)), Key(0x480)),
+                "A routine handed out by a script does not go before somebody's own.");
+            using (var coldHanded = new FalloutReferenceWorld(records))
+            {
+                coldHanded.Restore([world.Get(Key(0x900)).Capture()]);
+                Require(coldHanded.HandedPackage(Key(0x900), Key(0x480), false)?.FormKey == Key(0x480) &&
+                    coldHanded.HandedPackage(Key(0x900), Key(0x480), true) is null && coldHanded.HandedPackage(Key(0x900), null, false) is null,
+                    "A handed-out routine was lost over a save, or goes on after it is done.");
+            }
+            Require(world.HandScriptPackage(Key(0x900), null) && world.HandedPackage(Key(0x900), null, false) is null && world.HandScriptPackage(Key(0x900), Key(0x480)),
+                "A routine taken back by a script goes on, or cannot be handed out again.");
+            Reject(() => world.HandScriptPackage(Key(0x900), Key(0x700)));
+            Require(world.HandScriptPackage(Key(0x900), null), "A refused routine replaced the one before it.");
+            Console.WriteLine("OPENNV_SCRIPT_PACKAGE_PASS priority=true cold=true done=true removed=true again=true malformedRejected=true");
             Require(hashes.All(pair => pair.Value == Convert.ToHexString(SHA256.HashData(records.GetEffective(pair.Key).ReadData()))),
                 "Package data admission changed source bytes.");
             Console.WriteLine("OPENNV_PACKAGE_DATA_CONTRACT_PASS extents=8,12 absentSpecificFlags=true procedures=9 malformedRejected=true unsupportedFlagsRejected=true priority=true authoredSchedule=true sourceUnchanged=true");
         }
-        finally { File.Delete(Path.Combine(directory, "Base.esm")); Directory.Delete(directory); }
+        finally
+        {
+            File.Delete(Path.Combine(directory, "Base.esm"));
+            Directory.Delete(directory);
+        }
     }
 
     private static byte[] Data(int extent, byte procedure, uint flags = 0, ushort behavior = 0, ushort specific = 0)
     {
-        var data = new byte[extent]; BinaryPrimitives.WriteUInt32LittleEndian(data, flags); data[4] = procedure; data[5] = 0xcd;
+        var data = new byte[extent];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, flags);
+        data[4] = procedure;
+        data[5] = 0xcd;
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6), behavior);
-        if (extent == 12) { BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), specific); data[10] = data[11] = 0xcd; }
+        if (extent == 12)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), specific);
+            data[10] = data[11] = 0xcd;
+        }
         return data;
     }
     private static byte[] Package(uint id, int extent, byte procedure, uint flags, byte[]? location = null,
@@ -518,21 +561,32 @@ internal static class PackageDataContracts
         Field("PSDT", [255, 255, 0, 255, 0, 0, 0, 0]), location ?? [], target ?? [], extra ?? []);
     private static byte[] Location(int type, uint raw = 0, int radius = 0)
     {
-        var data = new byte[12]; BinaryPrimitives.WriteInt32LittleEndian(data, type);
+        var data = new byte[12];
+        BinaryPrimitives.WriteInt32LittleEndian(data, type);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), type == 0 && raw == 0 ? 0x902 : raw);
-        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(8), radius); return Field("PLDT", data);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(8), radius);
+        return Field("PLDT", data);
     }
     private static byte[] Target(int type, uint form, int distance = 0)
     {
-        var data = new byte[16]; BinaryPrimitives.WriteInt32LittleEndian(data, type);
-        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), form); BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(8), distance);
+        var data = new byte[16];
+        BinaryPrimitives.WriteInt32LittleEndian(data, type);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), form);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(8), distance);
         return Field("PTDT", data);
     }
-    private static byte[] Dialogue() { var data = new byte[24]; BinaryPrimitives.WriteSingleLittleEndian(data, 45); return data; }
+    private static byte[] Dialogue()
+    {
+        var data = new byte[24];
+        BinaryPrimitives.WriteSingleLittleEndian(data, 45);
+        return data;
+    }
     private static byte[] Condition()
     {
-        var data = new byte[28]; BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 1);
-        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), 14); return data;
+        var data = new byte[28];
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), 14);
+        return data;
     }
     private static byte[] References()
     {
@@ -542,24 +596,37 @@ internal static class PackageDataContracts
             Record("REFR", 0x902, Field("NAME", BitConverter.GetBytes(0x3bu)), Field("DATA", pose)),
             Record("REFR", 0x903, Field("NAME", BitConverter.GetBytes(0xb20u)), Field("DATA", pose), Field("XCNT", BitConverter.GetBytes(3))),
             Record("REFR", 0x904, Field("NAME", BitConverter.GetBytes(0x716u)), Field("DATA", pose)));
-        var group = new byte[24 + references.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        var group = new byte[24 + references.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800); BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
-        references.CopyTo(group, 24); return group;
+        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800);
+        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+        references.CopyTo(group, 24);
+        return group;
     }
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

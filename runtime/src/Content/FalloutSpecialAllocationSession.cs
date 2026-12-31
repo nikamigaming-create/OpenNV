@@ -22,7 +22,8 @@ internal sealed class FalloutSpecialAllocationSession
             throw new NotSupportedException("Permanent SPECIAL reads and immediate base writes have no bound actor-value owner.");
         if (budget is < AttributeCount * Minimum or > AttributeCount * Maximum)
             throw new NotSupportedException("SPECIAL allocation budget is outside the admitted source range.");
-        Budget = budget; _binding = binding;
+        Budget = budget;
+        _binding = binding;
     }
 
     internal IReadOnlyList<int> Values => Enumerable.Range(FirstActorValue, AttributeCount).Select(Read).ToArray();

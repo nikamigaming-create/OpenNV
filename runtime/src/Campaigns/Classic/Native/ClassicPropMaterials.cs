@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -46,8 +47,70 @@ internal static class ClassicPropMaterials
         using var recolored = Image.CreateFromData(image.GetWidth(), image.GetHeight(), image.HasMipmaps(), Image.Format.Rgba8, bytes);
         recolored.GenerateMipmaps();
         var replacement = (ShaderMaterial)shader.Duplicate();
-        replacement.SetShaderParameter("base_map", ImageTexture.CreateFromImage(recolored));
-        replacement.SetMeta("classic_source_palette", rule.Color); return replacement;
+        replacement.SetShaderParameter("base_map", NativeHold.Keep(ImageTexture.CreateFromImage(recolored)));
+        replacement.SetMeta("classic_source_palette", rule.Color);
+        return NativeHold.Keep(replacement);
+    }
+
+    /// <summary>
+    /// Gives a model the overall colour of its picture and leaves its own markings as they are.
+    /// The tint sets one of a kind apart from the others; white changes nothing.
+    /// </summary>
+    internal static void Tone(Node3D root, Texture2D picture, bool[] shown, Color? tint = null)
+    {
+        static float Light(Vector3 color) => Math.Max(1, color.X * .2126f + color.Y * .7152f + color.Z * .0722f);
+        using var drawn = picture.GetImage();
+        var wanted = Mean(drawn, pixel => shown[pixel]);
+        var done = new Dictionary<Material, Material>();
+        foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Where(mesh => mesh.Mesh is not null))
+            for (var surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
+            {
+                if (mesh.GetActiveMaterial(surface) is not ShaderMaterial source || source.GetShaderParameter("base_map").AsGodotObject() is not Texture2D texture) continue;
+                if (!done.TryGetValue(source, out var toned))
+                {
+                    var own = Overall(texture);
+                    var light = Math.Clamp(Light(wanted) / Light(own), .75f, 1.35f);
+                    var dye = wanted / Light(wanted) / (own / Light(own)).Max(new Vector3(.05f, .05f, .05f));
+                    dye = dye.Clamp(new Vector3(.45f, .45f, .45f), new Vector3(2, 2, 2)) * light;
+                    if (tint is { } hide) dye *= new Vector3(hide.R, hide.G, hide.B);
+                    var copy = (ShaderMaterial)source.Duplicate();
+                    copy.SetShaderParameter("own_dye", dye);
+                    done.Add(source, toned = copy);
+                }
+                mesh.SetSurfaceOverrideMaterial(surface, toned);
+            }
+    }
+
+    /// <summary>The overall colours of pictures that many bodies wear.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture2D, object> Known = [];
+
+    private static Vector3 Overall(Texture2D texture) => (Vector3)Known.GetValue(texture, static worn =>
+    {
+        const int enough = 64;
+        using var whole = worn.GetImage();
+        var level = 0;
+        while (level < whole.GetMipmapCount() && Math.Min(whole.GetWidth(), whole.GetHeight()) >> (level + 1) >= enough) level++;
+        var from = (int)whole.GetMipmapOffset(level);
+        var ends = level < whole.GetMipmapCount() ? (int)whole.GetMipmapOffset(level + 1) : whole.GetData().Length;
+        using var small = Image.CreateFromData(whole.GetWidth() >> level, whole.GetHeight() >> level, false, whole.GetFormat(), whole.GetData()[from..ends]);
+        return Mean(small, _ => true);
+    });
+
+    private static Vector3 Mean(Image image, Func<int, bool> counts)
+    {
+        if (image.IsCompressed() && image.Decompress() != Error.Ok) throw new InvalidDataException("Classic diffuse texture cannot be decoded.");
+        image.ClearMipmaps();
+        image.Convert(Image.Format.Rgba8);
+        var data = image.GetData();
+        var sum = Vector3.Zero;
+        var number = 0;
+        for (var pixel = 0; pixel * 4 < data.Length; pixel++)
+            if (data[pixel * 4 + 3] > 127 && counts(pixel))
+            {
+                sum += new Vector3(data[pixel * 4], data[pixel * 4 + 1], data[pixel * 4 + 2]);
+                number++;
+            }
+        return number == 0 ? Vector3.One : sum / number;
     }
 
     internal static void Apply(Node3D root, FalloutNifFile file, ClassicPropPalette[]? palette)

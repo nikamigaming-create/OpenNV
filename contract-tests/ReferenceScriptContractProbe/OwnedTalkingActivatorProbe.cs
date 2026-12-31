@@ -78,7 +78,8 @@ internal static class OwnedTalkingActivatorProbe
             closing?.Record.FormKey != new FalloutFormKey("Fallout3.esm", 0x031d43) || closing.EndScript.Length == 0 ||
             FalloutNpcDialogueLinks.Candidates(closing.NextSpeaker, closing.Flags, closing.Choices, dad.FormKey, reference.FormKey, goodbye).Count != 0)
             throw new InvalidDataException("Owned NPC links lost their physical speaker alternation, closing result or Goodbye termination.");
-        using var cold = new FalloutReferenceWorld(records); cold.Restore(world.Capture());
+        using var cold = new FalloutReferenceWorld(records);
+        cold.Restore(world.Capture());
         if (cold.DialogueSubject(reference.FormKey) != actor.FormKey || cold.DialogueIdentity(reference.FormKey) != identity)
             throw new InvalidDataException("Talking activator source binding did not restore cold.");
         // Execute the same compiled reference scope with the command's absent

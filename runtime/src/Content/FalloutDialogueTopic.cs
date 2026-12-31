@@ -35,6 +35,24 @@ internal sealed record FalloutDialogueInfo(FalloutPluginRecord Record, FalloutFo
     internal IReadOnlyList<FalloutFormKey> FollowUps { get; init; } = [];
     internal string? Prompt { get; init; }
     internal FalloutFormKey? Speaker { get; init; }
+    /// <summary>The skill, attribute or perk that this line is about.</summary>
+    internal FalloutFormKey? About { get; init; }
+    /// <summary>How hard it is to talk somebody into this, from 1 to 5. The older game asks for luck and skill; the newer one writes it as a condition.</summary>
+    internal uint Difficulty { get; init; }
+    /// <summary>Whether this is said only once, or only once a day.</summary>
+    internal bool IsLimited => (Flags & 4) != 0 || (Flags2 & 1) != 0;
+    /// <summary>The conditions as they are asked. They are the same every time, so they are read only once.</summary>
+    internal FalloutCondition[] Asked
+    {
+        get
+        {
+            if (_asked is not { } read || !ReferenceEquals(read.Source, Conditions)) _asked = read = new(Conditions, [.. Conditions.Select(bytes => FalloutCondition.Read(Record, bytes))]);
+            return read.Conditions;
+        }
+    }
+    private sealed record AskedConditions(IReadOnlyList<byte[]> Source, FalloutCondition[] Conditions);
+    private AskedConditions? _asked;
+    internal bool IsChallenge => (Flags & 0x80) != 0 && Difficulty is >= 1 and <= 5;
 }
 
 /// <summary>Winning INFO data and file order, with explicit PNAM insertion.</summary>
@@ -45,13 +63,21 @@ internal sealed partial class FalloutDialogueTopic
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FalloutPluginStack,
         IReadOnlyDictionary<FalloutFormKey, (byte Type, byte Flags, float Priority)>> TopicHeaders = new();
     internal FalloutPluginRecord Topic { get; }
-    internal IReadOnlyList<FalloutDialogueInfo> Infos { get; }
+    private readonly IReadOnlyList<FalloutDialogueInfo> _ordered;
+    private readonly IReadOnlyList<(FalloutDialogueInfo Info, FalloutFormKey Missing)> _unplaced;
+    internal IReadOnlyList<FalloutDialogueInfo> Infos => _unplaced.Count == 0
+        ? _ordered : throw MissingOrder(_unplaced[0]);
 
-    private FalloutDialogueTopic(FalloutPluginRecord topic, IReadOnlyList<FalloutDialogueInfo> infos)
+    private FalloutDialogueTopic(FalloutPluginRecord topic, IReadOnlyList<FalloutDialogueInfo> ordered,
+        IReadOnlyList<(FalloutDialogueInfo, FalloutFormKey)> unplaced)
     {
         Topic = topic;
-        Infos = infos;
+        _ordered = ordered;
+        _unplaced = unplaced;
     }
+
+    private static NotSupportedException MissingOrder((FalloutDialogueInfo Info, FalloutFormKey Missing) entry) =>
+        new($"INFO {entry.Info.Record.FormKey} PNAM precedes an unavailable INFO {entry.Missing}.");
 
     // DIAL top-level flags expose the default topic list after an unlinked
     // response. INFO/quest conditions are evaluated anew for this speaker and
@@ -94,6 +120,13 @@ internal sealed partial class FalloutDialogueTopic
 
     internal static FalloutDialogueTopic Read(FalloutPluginStack stack, FalloutFormKey form)
     {
+        var topic = ForSelection(stack, form);
+        _ = topic.Infos; // Unscoped enumeration requires a proven order for every winning response.
+        return topic;
+    }
+
+    internal static FalloutDialogueTopic ForSelection(FalloutPluginStack stack, FalloutFormKey form)
+    {
         var topic = stack.GetEffective(form);
         if (topic.Signature != "DIAL") throw new InvalidDataException("Dialogue topic is not DIAL.");
         var index = InfoIndexes.GetValue(stack, records => records.Plugins.SelectMany(context => context.Plugin.Records)
@@ -101,41 +134,59 @@ internal sealed partial class FalloutDialogueTopic
             .GroupBy(record => record.Plugin.AdjustFormId(record.Groups.Single(group => group.Type == 7).LabelAsUInt32))
             .ToDictionary(group => group.Key, group => (IReadOnlyList<FalloutPluginRecord>)group.ToArray()));
         var order = new List<FalloutFormKey>();
+        var unplaced = new Dictionary<FalloutFormKey, FalloutFormKey>();
         foreach (var record in index.GetValueOrDefault(form) ?? [])
         {
             var previous = record.ReadSubrecords().Where(field => field.Signature == "PNAM").ToArray();
             if (previous.Length > 1 || (previous.Length == 1 && previous[0].Data.Length != 4))
                 throw new InvalidDataException($"INFO {record.FormKey} has invalid PNAM.");
-            if (record.IsDeleted) { order.Remove(record.FormKey); continue; }
+            if (record.IsDeleted)
+            {
+                order.Remove(record.FormKey);
+                unplaced.Remove(record.FormKey);
+                continue;
+            }
             if (previous.Length == 0)
             {
-                if (!order.Contains(record.FormKey)) order.Add(record.FormKey);
+                if (!order.Contains(record.FormKey) && !unplaced.ContainsKey(record.FormKey)) order.Add(record.FormKey);
                 continue;
             }
             order.Remove(record.FormKey);
+            unplaced.Remove(record.FormKey);
             var raw = BinaryPrimitives.ReadUInt32LittleEndian(previous[0].Data.Span);
-            var insertion = raw == 0 ? 0 : order.IndexOf(record.Plugin.AdjustFormId(raw)) + 1;
-            if (raw != 0 && insertion == 0)
-                throw new NotSupportedException($"INFO {record.FormKey} PNAM precedes an unavailable INFO.");
-            order.Insert(insertion, record.FormKey);
+            if (raw == 0)
+            {
+                order.Insert(0, record.FormKey);
+                continue;
+            }
+            var predecessor = record.Plugin.AdjustFormId(raw);
+            var indexOfPrevious = order.IndexOf(predecessor);
+            if (indexOfPrevious >= 0) order.Insert(indexOfPrevious + 1, record.FormKey);
+            else unplaced[record.FormKey] = unplaced.GetValueOrDefault(predecessor, predecessor);
         }
         var infos = order.Where(key => stack.TryGetEffective(key, out _)).Select(key => Decode(stack.GetEffective(key))).ToArray();
         // Authored topic lists can contain empty placeholders. They remain
         // real DIAL records but contribute no eligible response or choice.
-        return new FalloutDialogueTopic(topic, infos);
+        return new FalloutDialogueTopic(topic, infos, unplaced.Where(entry => stack.TryGetEffective(entry.Key, out _))
+            .Select(entry => (Decode(stack.GetEffective(entry.Key)), entry.Value)).ToArray());
     }
 
     internal FalloutDialogueInfo? Select(FalloutFormKey speakerBase, IReadOnlySet<FalloutFormKey> said,
         Func<FalloutFormKey, float> questStage, Func<FalloutCondition, float>? context = null,
         Func<FalloutFormKey, bool>? questEligible = null, Func<FalloutFormKey, int>? questPriority = null,
         Func<uint, uint>? random = null, bool npcConversation = false,
-        bool immediateResults = false, bool radio = false)
+        bool immediateResults = false, bool radio = false, Func<FalloutDialogueInfo, bool>? admits = null)
     {
         // A line excluded by its source speaker/SayOnce gate cannot own a
         // quest-priority query in this request. Retain uncertain OR/random and
         // unbound speaker restrictions, so their reached owners still fail.
-        IEnumerable<FalloutDialogueInfo> candidates = Infos.Where(info =>
-            EligibleSpeaker(info, speakerBase, said, context, radio));
+        // A dangling PNAM has no invented placement. Reject before priority,
+        // randomness or results if the source speaker gates admit that line
+        // or any descendant whose order still depends on it.
+        foreach (var entry in _unplaced)
+            if (EligibleSpeaker(entry.Info, speakerBase, said, context, radio)) throw MissingOrder(entry);
+        IEnumerable<FalloutDialogueInfo> candidates = _ordered.Where(info =>
+            (admits is null || admits(info)) && EligibleSpeaker(info, speakerBase, said, context, radio));
         if (questPriority is not null) candidates = candidates.OrderByDescending(info => questPriority(info.Quest));
         List<FalloutDialogueInfo>? pool = null;
         foreach (var info in candidates)
@@ -144,7 +195,7 @@ internal sealed partial class FalloutDialogueTopic
             if ((info.Flags & 2) == 0 && pool is not null) return Choose();
             RequireFlags(info, randomSelection: true, npcConversation: npcConversation,
                 immediateResults: immediateResults, radio: radio);
-            if ((info.Flags & 2) == 0) return info;
+            if ((info.Flags & 2) == 0) return Said(info);
             (pool ??= []).Add(info);
             if ((info.Flags & 32) != 0) return Choose();
         }
@@ -155,7 +206,7 @@ internal sealed partial class FalloutDialogueTopic
             var count = checked((uint)pool!.Count);
             var index = (random ?? throw new NotSupportedException("Random dialogue selection has no shared saved RNG owner."))(count);
             if (index >= count) throw new InvalidDataException("Dialogue RNG selected outside the eligible source group.");
-            return pool[(int)index];
+            return Said(pool[(int)index]);
         }
     }
 
@@ -178,13 +229,26 @@ internal sealed partial class FalloutDialogueTopic
     internal static IEnumerable<string> CodeLines(string script) => script.Split('\n')
         .Select(line => line.Split(';')[0].Trim()).Where(line => line.Length != 0);
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FalloutPluginStack, System.Collections.Concurrent.ConcurrentDictionary<string, ILookup<string, FalloutPluginRecord>>> Names = [];
+    /// <summary>Reads the names and headers of all topics ahead of the first conversation, which would stop the game for it.</summary>
+    internal static void IndexTopics(FalloutPluginStack stack)
+    {
+        _ = RecordsByName(stack, "DIAL");
+        _ = Headers(stack);
+    }
+
     internal static FalloutPluginRecord Find(FalloutPluginStack stack, string signature, string editorId)
     {
-        var matches = stack.EffectiveRecords(signature).Where(record => record.ReadSubrecords().Any(field =>
-            field.Signature == "EDID" && Text(field.Data.Span).Equals(editorId, StringComparison.OrdinalIgnoreCase))).ToArray();
+        var matches = RecordsByName(stack, signature)[editorId].ToArray();
         return matches.Length == 1 ? matches[0] :
             throw new InvalidDataException($"Expected one winning {signature} with EDID {editorId}, found {matches.Length}.");
     }
+
+    // Named things are asked for by name all the time: all names of a kind are read once.
+    private static ILookup<string, FalloutPluginRecord> RecordsByName(FalloutPluginStack stack, string signature) =>
+        Names.GetOrCreateValue(stack).GetOrAdd(signature, kind => stack.EffectiveRecords(kind)
+            .SelectMany(record => record.ReadSubrecords().Where(field => field.Signature == "EDID").Select(field => Text(field.Data.Span)).Distinct(StringComparer.OrdinalIgnoreCase).Select(name => (name, record)))
+            .ToLookup(row => row.name, row => row.record, StringComparer.OrdinalIgnoreCase));
 
     internal static FalloutFormKey RequiredForm(FalloutPluginRecord record, string signature)
     {
@@ -201,10 +265,33 @@ internal sealed partial class FalloutDialogueTopic
         return CodePagesEncodingProvider.Instance.GetEncoding(1252)!.GetString(bytes[..end]);
     }
 
+    /// <summary>The words without what stands in braces, which tells the actor how to say them.</summary>
+    internal static string Spoken(string words)
+    {
+        var from = words.IndexOf('{');
+        if (from < 0 || words.IndexOf('}', from) < 0) return words;
+        var kept = new System.Text.StringBuilder(words.Length);
+        for (var at = 0; at < words.Length;)
+        {
+            var open = words.IndexOf('{', at);
+            var close = open < 0 ? -1 : words.IndexOf('}', open);
+            if (close < 0)
+            {
+                kept.Append(words, at, words.Length - at);
+                break;
+            }
+            kept.Append(words, at, open - at);
+            at = close + 1;
+            // The blank on one side of a note goes with it.
+            if (at < words.Length && words[at] == ' ' && (kept.Length == 0 || kept[^1] == ' ')) at++;
+        }
+        return kept.ToString().Trim();
+    }
+
     internal static string ScriptText(ReadOnlySpan<byte> bytes)
     {
-        // SCTX has a declared byte extent; unlike EDID, its terminal null is optional.
-        if (bytes.Length != 0 && bytes[^1] == 0) bytes = bytes[..^1];
+        // SCTX has a declared byte extent; unlike EDID, its terminal null is optional, and a few texts have two.
+        bytes = bytes.TrimEnd((byte)0);
         if (bytes.IndexOf((byte)0) >= 0) throw new InvalidDataException("Embedded null in source script.");
         return CodePagesEncodingProvider.Instance.GetEncoding(1252)!.GetString(bytes);
     }
@@ -221,7 +308,11 @@ internal sealed partial class FalloutDialogueTopic
         {
             var field = fields[index];
             if (field.Signature is "NEXT" or "SCTX") continue;
-            if (field.Signature == "CTDA") { conditions.Add(field.Data.ToArray()); continue; }
+            if (field.Signature == "CTDA")
+            {
+                conditions.Add(field.Data.ToArray());
+                continue;
+            }
             if (field.Signature is "NAM1" or "NAM2" or "NAM3" or "SNAM" or "LNAM")
                 throw new InvalidDataException($"INFO {record.FormKey} has response fields without TRDT.");
             if (field.Signature != "TRDT") continue;
@@ -232,7 +323,7 @@ internal sealed partial class FalloutDialogueTopic
             while (index + 1 < fields.Length && fields[index + 1].Signature is "NAM1" or "NAM2" or "NAM3" or "SNAM" or "LNAM")
             {
                 var next = fields[++index];
-                if (next.Signature == "NAM1") text = text is null ? Text(next.Data.Span) : throw new InvalidDataException("Duplicate response text.");
+                if (next.Signature == "NAM1") text = text is null ? Spoken(Text(next.Data.Span)) : throw new InvalidDataException("Duplicate response text.");
                 if (next.Signature is "SNAM" or "LNAM")
                 {
                     if (next.Data.Length != 4) throw new InvalidDataException("Invalid response animation FormID.");
@@ -264,8 +355,10 @@ internal sealed partial class FalloutDialogueTopic
             Choices = Forms("TCLT"),
             AddedTopics = Forms("NAME"),
             FollowUps = Forms("TCFU"),
-            Prompt = prompts.Length == 0 ? null : Text(prompts[0].Data.Span),
+            Prompt = prompts.Length == 0 ? null : Spoken(Text(prompts[0].Data.Span)),
             Speaker = speakers.Count == 0 ? null : speakers[0],
+            About = Forms("KNAM") is { Count: > 0 } about ? about[0] : null,
+            Difficulty = fields.FirstOrDefault(field => field.Signature == "DNAM").Data is { Length: 4 } hard ? BinaryPrimitives.ReadUInt32LittleEndian(hard.Span) : 0,
         };
     }
 
@@ -304,7 +397,7 @@ internal sealed partial class FalloutDialogueTopic
 
     internal static bool ConditionsPass(FalloutDialogueInfo info, FalloutFormKey speaker,
         Func<FalloutFormKey, float> questStage, Func<FalloutCondition, float>? context) =>
-        FalloutCondition.AllPass(info.Conditions.Select(bytes => FalloutCondition.Read(info.Record, bytes)).ToArray(), condition =>
+        FalloutCondition.AllPass(info.Asked, condition =>
         {
             if (condition.SubjectRunOn == 0)
             {
@@ -315,21 +408,23 @@ internal sealed partial class FalloutDialogueTopic
                 $"INFO {info.Record.FormKey} condition {condition.Function} RunOn {condition.RunOn} is unbound.");
         }, evaluateRunOn: true);
 
+    /// <summary>A line without words does its work and leads on just the same: it is as if nothing had been said.</summary>
+    internal static FalloutDialogueInfo Said(FalloutDialogueInfo info) => info.Responses.Count != 0 ? info : info with { Responses = [new(1, "", 0, 0, null, null, null, [])] };
+
     internal static void RequireFlags(FalloutDialogueInfo info, bool randomSelection = false,
         bool npcConversation = false, bool immediateResults = false, bool radio = false)
     {
-        if (info.Responses.Count == 0)
-            throw new NotSupportedException($"INFO {info.Record.FormKey} zero-response result/flow behavior is unbound.");
-        var supported = randomSelection ? 39 : 5;
+        // A refusal, a rumour and a try at talking somebody round are marks for whoever offers the line. How dark it stands in the list, and for
+        // how clever a player it was written, are too: the conditions beside them do the choosing.
+        var supported = randomSelection ? 0xf7 : 0xd5;
         if (immediateResults) supported |= 8;
-        if (!SupportsCategory(info.Type, radio) || info.NextSpeaker > 1 || info.NextSpeaker != 0 && !npcConversation ||
-            (info.Flags & ~supported) != 0 || info.Flags2 != 0)
+        if (!SupportsCategory(info.Type, radio) || info.NextSpeaker > 1 || (info.Flags & ~supported) != 0)
             throw new NotSupportedException($"INFO {info.Record.FormKey} needs its conversation/random/flag owner.");
     }
 
     internal static bool SupportsCategory(byte type, bool radio) => radio
         ? (FalloutDialogueCategory)type == FalloutDialogueCategory.Radio
-        : (FalloutDialogueCategory)type is FalloutDialogueCategory.Topic or FalloutDialogueCategory.Conversation;
+        : type < (byte)FalloutDialogueCategory.Radio;
 
     internal static bool Eligible(FalloutDialogueInfo info, FalloutFormKey speaker, IReadOnlySet<FalloutFormKey> said,
         Func<FalloutFormKey, float> questStage, Func<FalloutCondition, float>? context,
@@ -339,7 +434,7 @@ internal sealed partial class FalloutDialogueTopic
 
     private static bool EligibleSpeaker(FalloutDialogueInfo info, FalloutFormKey speaker, IReadOnlySet<FalloutFormKey> said,
         Func<FalloutCondition, float>? context, bool radio) =>
-        !((info.Flags & 4) != 0 && said.Contains(info.Record.FormKey)) &&
+        !(info.IsLimited && said.Contains(info.Record.FormKey)) &&
         (radio || info.Speaker is null || info.Speaker == speaker) && AdmitsSpeaker(info, speaker, context);
 
     private static bool EligibleAfterSpeaker(FalloutDialogueInfo info, FalloutFormKey speaker,
@@ -349,7 +444,7 @@ internal sealed partial class FalloutDialogueTopic
 
     private static bool AdmitsSpeaker(FalloutDialogueInfo info, FalloutFormKey speaker, Func<FalloutCondition, float>? context)
     {
-        var conditions = info.Conditions.Select(bytes => FalloutCondition.Read(info.Record, bytes)).ToArray();
+        var conditions = info.Asked;
         // Pure actor restrictions can prove a line belongs to another actor
         // before unrelated quest/service queries need evaluation. Never split
         // an OR group or move predicates across random queries.
@@ -366,7 +461,10 @@ internal sealed partial class FalloutDialogueTopic
             {
                 // Some scalar callers lack actor traits. In that case the
                 // ordinary ordered evaluator retains the unresolved query.
-                try { if (!FalloutCondition.AllPass([condition], context)) return false; }
+                try
+                {
+                    if (!FalloutCondition.AllPass([condition], context)) return false;
+                }
                 catch (NotSupportedException) { }
             }
         }

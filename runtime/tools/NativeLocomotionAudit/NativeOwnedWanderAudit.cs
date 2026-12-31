@@ -27,7 +27,11 @@ internal static class NativeOwnedWanderAudit
         var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
         var current = placement;
         var spatialQueries = 0;
-        world.Get(actor).QuerySpatialPlacement = () => { spatialQueries++; return current; };
+        world.Get(actor).QuerySpatialPlacement = () =>
+        {
+            spatialQueries++;
+            return current;
+        };
         FalloutWanderTriangle? previous = null;
         for (var sample = 0; sample < 4; sample++)
         {

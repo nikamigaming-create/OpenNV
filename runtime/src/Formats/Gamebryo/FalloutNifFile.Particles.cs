@@ -114,6 +114,10 @@ internal sealed partial class FalloutNifFile
                 return new FalloutNifParticleBounds(header, cursor.ReadUInt16("bound update skip"));
             case "NiPSysPositionModifier":
                 return header;
+            case "BSPSysStripUpdateModifier":
+                // How often the engine rebuilds the ribbon. This one is rebuilt with every picture.
+                _ = cursor.ReadFiniteSingle("strip update seconds");
+                return header;
             case "BSParentVelocityModifier":
                 return new FalloutNifParticleParentVelocity(header, cursor.ReadFiniteSingle("parent velocity damping"));
             case "BSWindModifier":
@@ -125,7 +129,7 @@ internal sealed partial class FalloutNifFile
     private FalloutNifParticleController ReadParticleController(FalloutNifBlock block, ref NifCursor cursor)
     {
         var time = ReadTimeController(ref cursor, "particle controller");
-        if (block.TypeName == "NiPSysUpdateCtlr") return new(block, time, -1, string.Empty, -1);
+        if (block.TypeName is "NiPSysUpdateCtlr" or "NiPSysResetOnLoopCtlr") return new(block, time, -1, string.Empty, -1);
         var interpolator = ReadReference(ref cursor, "particle interpolator");
         var name = ReadStringReference(ref cursor, "controlled particle modifier");
         var active = block.TypeName is "NiPSysEmitterCtlr" or "BSPSysMultiTargetEmitterCtlr"
@@ -165,7 +169,10 @@ internal sealed record FalloutNifParticleSystem(FalloutNifBlock Block, FalloutNi
 internal sealed record FalloutNifParticleData(FalloutNifBlock Block, ushort Maximum, int Group, byte Keep, byte Compress,
     bool HasVertices, ushort Flags, bool HasNormals, FalloutNifVector3 Center, float Radius, bool HasColors,
     ushort Consistency, int Additional, bool HasRadii, ushort Active, bool HasSizes, bool HasRotations,
-    bool HasAngles, bool HasAxes, bool HasTextureIndices, FalloutNifVector4[] Subtextures, bool HasRotationSpeeds) : FalloutNifObject(Block);
+    bool HasAngles, bool HasAxes, bool HasTextureIndices, FalloutNifVector4[] Subtextures, bool HasRotationSpeeds) : FalloutNifObject(Block)
+{
+    internal FalloutNifParticleStrip? Strip { get; init; }
+}
 internal record FalloutNifParticleModifier(FalloutNifBlock Block, string Name, uint Order, int Target, bool Active) : FalloutNifObject(Block);
 internal sealed record FalloutNifParticleColliderManager(FalloutNifParticleModifier Header, int Collider)
     : FalloutNifParticleModifier(Header.Block, Header.Name, Header.Order, Header.Target, Header.Active);

@@ -21,6 +21,20 @@ internal static class FalloutLevelUpSkillBudget
         var initial = (int)MathF.Floor(scaled);
         if (gainedLevel % 2 == 0 && intelligence % 2 == 1) initial++;
 
+        return WithPerks(initial, entries, livePlayerConditions);
+    }
+
+    // The SHA-256 of the rule in words: "Fallout 3 level-up skill points: iLevelUpSkillPointsBase + iLevelUpSkillPointsInterval *
+    // (Intelligence - 1), then perk entry 10". With the game's own 11 and 1 that is the well-known ten and Intelligence.
+    internal const string Fallout3ContractSha256 = "387b31a5c2daf54fe0b702d6403681039cd5a0c83459fb38f953b35096eab4cd";
+
+    internal static int ReadFallout3Budget(FalloutPluginStack records, int permanentIntelligence,
+        IReadOnlyList<FalloutPerkEntry> entries, Func<FalloutCondition, float> livePlayerConditions) =>
+        WithPerks(checked((int)FalloutGameSettingIntegers.Read(records, "iLevelUpSkillPointsBase") +
+            (int)FalloutGameSettingIntegers.Read(records, "iLevelUpSkillPointsInterval") * (Math.Clamp(permanentIntelligence, 1, 10) - 1)), entries, livePlayerConditions);
+
+    private static int WithPerks(int initial, IReadOnlyList<FalloutPerkEntry> entries, Func<FalloutCondition, float> livePlayerConditions)
+    {
         // Numeric perk effects consume the integer award narrowed to Float32.
         // The menu then truncates; it does not round or ceil a fractional perk.
         var adjusted = FalloutPlayerPerkNumericEffects.Apply(10, initial, entries, livePlayerConditions);

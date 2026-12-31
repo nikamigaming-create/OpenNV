@@ -28,7 +28,8 @@ internal static class ManualSaveFiniteVoiceContracts
         Require(world.PendingProcedureFiniteVoiceWait()?.Single() == proof && !state.PackageBindingFailureCaptureReady,
             "Finite wait changed capture readiness or lost its exact generation.");
         Reject(() => world.Capture());
-        var stopped = world.Get(other); stopped.ProcedureCaptureBlocker = "unowned independent pose";
+        var stopped = world.Get(other);
+        stopped.ProcedureCaptureBlocker = "unowned independent pose";
         Require(world.PendingProcedureFiniteVoiceWait() is null, "One known voice waived a second unowned capture owner.");
         stopped.ProcedureCaptureBlocker = null;
         foreach (var invalid in new[] { proof with { Reference = other }, proof with { SoundSha256 = new string('0', 64) },
@@ -43,7 +44,8 @@ internal static class ManualSaveFiniteVoiceContracts
             "A finished generation remained an active wait.");
         state.ProcedureCaptureBlocker = null;
         var snapshot = world.Capture();
-        using var cold = new FalloutReferenceWorld(records); cold.Restore(snapshot);
+        using var cold = new FalloutReferenceWorld(records);
+        cold.Restore(snapshot);
         Require(cold.Get(reference).PendingPackageBindingFiniteVoices is null &&
             JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(snapshot),
             "Cold history created live voice proof or replayed an ended source generation.");
@@ -55,7 +57,8 @@ internal static class ManualSaveFiniteVoiceContracts
             if (cancelled) failed.Cancel(id, "Actual emitter retirement."); else failed.Fail(id, "Actual source failure.");
             Require(!failed.CanAwaitNativeCompletion && !failed.CanCapture, "A cancelled/failed generation became a transient wait.");
         }
-        var opaque = new FalloutAnimationSoundEvents(reference); opaque.Fail(null, "Missing authored emitter.");
+        var opaque = new FalloutAnimationSoundEvents(reference);
+        opaque.Fail(null, "Missing authored emitter.");
         Require(!opaque.CanAwaitNativeCompletion, "Opaque source failure became a finite wait.");
         Console.WriteLine("OPENNV_MANUAL_SAVE_FINITE_VOICE_CONTRACT_PASS exactLiveGeneration=true missingBindingRefused=true independentRefused=true sourceHash=true activeCaptureRefused=true cancelledFailedRefused=true coldNoLiveProof=true campaignAndParity=unverified");
     }
@@ -65,5 +68,8 @@ internal static class ManualSaveFiniteVoiceContracts
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
         throw new InvalidDataException("Invalid finite wait/capture was admitted.");
     }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

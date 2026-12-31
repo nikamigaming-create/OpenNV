@@ -5,11 +5,13 @@ public partial class NativeLocomotionAudit
 {
     private async Task CheckPlayerHalfSpacingRefinement()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         void Box(Vector3 position, Vector3 size)
         {
             var box = new StaticBody3D { Position = position };
-            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } }); scene.AddChild(box);
+            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+            scene.AddChild(box);
         }
         Box(new(0, -.5f, 0), new(6, 1, 10));
         Box(new(-1.615f, 1, 0), new(2.77f, 2, 1));

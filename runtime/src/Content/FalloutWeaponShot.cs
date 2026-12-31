@@ -32,7 +32,7 @@ internal sealed record FalloutWeaponShot(FalloutFormKey Weapon, FalloutFormKey? 
         => Read(records, weapon, ammunition, hasAmmunitionSource: true);
 
     internal static FalloutWeaponShot Read(FalloutPluginStack records, FalloutFormKey weapon,
-        FalloutFormKey? ammunition, bool hasAmmunitionSource)
+        FalloutFormKey? ammunition, bool hasAmmunitionSource, bool nothingLeaves = false)
     {
         var source = records.GetEffective(weapon);
         if (source.Signature != "WEAP") throw new InvalidDataException("Shot needs a WEAP record.");
@@ -47,13 +47,11 @@ internal sealed record FalloutWeaponShot(FalloutFormKey Weapon, FalloutFormKey? 
         if (type is not (3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13))
             throw new NotSupportedException($"Weapon type {type} needs its melee, mine or specialized attack owner.");
         var attackAnimation = data[41];
-        if (type is 10 or 13 && attackAnimation is not (114 or 120 or 126 or 132 or 138 or 150 or 156 or 162))
-            throw new NotSupportedException($"Thrown weapon {weapon} has no source AttackThrow animation.");
         var projectile = source.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data[36..]));
         var count = (int)data[42];
         var ammo = ammunition is { } ammoKey ? records.GetEffective(ammoKey) : null;
-        if (ammo is not null && ammo.Signature != "AMMO") throw new InvalidDataException("Selected shot ammunition is not AMMO.");
-        var extra = ammo is null
+        if (ammo is not null && !FalloutWeaponPresentation.CanLoad(ammo.Signature)) throw new InvalidDataException("Selected shot ammunition is not AMMO.");
+        var extra = ammo is not { Signature: "AMMO" }
             ? ReadOnlySpan<byte>.Empty
             : ammo.ReadSubrecords().SingleOrDefault(field => field.Signature == "DAT2").Data.Span;
         FalloutFormKey? recovered = null;
@@ -76,16 +74,16 @@ internal sealed record FalloutWeaponShot(FalloutFormKey Weapon, FalloutFormKey? 
             }
         }
         // A source modifier can rescue a zero base count; final attack admission follows mods.
-        if (projectile is null) throw new InvalidDataException("Shot has no source projectile.");
+        if (projectile is null && !nothingLeaves) throw new InvalidDataException("Shot has no source projectile.");
         var impact = fields.SingleOrDefault(field => field.Signature == "INAM").Data;
         if (!impact.IsEmpty && impact.Length != 4) throw new InvalidDataException("Weapon impact FormID has an invalid extent.");
-        var effects = ammo?.ReadSubrecords().Where(field => field.Signature == "RCIL").Select(field =>
+        var effects = (ammo is { Signature: "AMMO" } ? ammo : null)?.ReadSubrecords().Where(field => field.Signature == "RCIL").Select(field =>
         {
             if (field.Data.Length != 4) throw new InvalidDataException("AMMO effect FormID has an invalid extent.");
             return FalloutAmmoEffect.Read(records,
                 ammo!.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)));
         }).ToArray() ?? [];
-        var result = new FalloutWeaponShot(weapon, ammunition, FalloutProjectile.Read(records, projectile.Value), count,
+        var result = new FalloutWeaponShot(weapon, ammunition, projectile is { } flies ? FalloutProjectile.Read(records, flies) : null!, count,
             BinaryPrimitives.ReadInt16LittleEndian(item[12..]), FalloutProjectile.Number(data, 16), FalloutProjectile.Number(data, 20),
             recovered, recovery, impact.IsEmpty ? null : source.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(impact.Span)), effects)
         {
@@ -96,7 +94,7 @@ internal sealed record FalloutWeaponShot(FalloutFormKey Weapon, FalloutFormKey? 
             StrengthRequirement = data.Length >= 172 ? checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data[168..])) : 0,
             SkillRequirement = data.Length >= 204 ? checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data[200..])) : 0,
         };
-        if (type is 10 or 13 && result.Projectile.IsInstantRayAttack)
+        if (type is 10 or 13 && !nothingLeaves && result.Projectile.IsInstantRayAttack)
             throw new NotSupportedException($"Thrown weapon {weapon} needs a source projectile flight.");
         if (result.BaseDamage < 0 || result.MinimumSpread < 0 || result.Spread < 0) throw new InvalidDataException("Shot damage/spread is invalid.");
         return result;
@@ -107,7 +105,7 @@ internal sealed record FalloutWeaponShot(FalloutFormKey Weapon, FalloutFormKey? 
         RequirePositiveProjectileCount();
         if (Projectile.Hitscan && Projectile.Speed <= 0)
             throw new InvalidDataException($"Hitscan projectile {Projectile.Form} has no positive source speed for impact timing.");
-        const ushort supportedHitscanFlags = 0x028f;
+        const ushort supportedHitscanFlags = 0x038f;
         if (((Projectile.Flags & 2) != 0) != (Projectile.ExplosionSource is not null))
             throw new InvalidDataException($"Projectile {Projectile.Form} explosion flag and reference disagree.");
         // Beams resolve the same terminal ray contact as Hitscan missiles.
@@ -116,6 +114,7 @@ internal sealed record FalloutWeaponShot(FalloutFormKey Weapon, FalloutFormKey? 
         if (!Projectile.IsInstantRayAttack || Projectile.Type is not (1 or 4 or 8) ||
             (Projectile.Flags & ~supportedHitscanFlags) != 0 ||
             Projectile.HasAlternateTrigger && Projectile.HasAlternateTriggerParameters ||
+            Projectile.PinsLimbs && Projectile.Type != 1 ||
             Projectile.Type == 8 && Projectile.ExplosionSource is not null ||
             Projectile.ExplosionSource is not null &&
                 (Projectile.Type != 4 && (Projectile.Type != 1 || !Projectile.Hitscan) ||
@@ -137,7 +136,6 @@ internal sealed record FalloutWeaponShot(FalloutFormKey Weapon, FalloutFormKey? 
         RequireSupportedAmmoEffects();
         if (Projectile.Type is not (1 or 2 or 8) || Projectile.Speed <= 0 || Projectile.Model is null)
             throw new NotSupportedException($"Projectile {Projectile.Form} needs its source flight, orientation or ammo-effect owner.");
-        Projectile.RequireFlightBounceOwner();
         if (((Projectile.Flags & 2) != 0) != (Projectile.ExplosionSource is not null))
             throw new InvalidDataException($"Projectile {Projectile.Form} explosion flag and reference disagree.");
         if (Projectile.Detonates || Projectile.HasAlternateTrigger && Projectile.ExplosionAltTriggerProximity > 0)

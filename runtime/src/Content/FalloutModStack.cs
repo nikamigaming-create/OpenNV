@@ -82,7 +82,10 @@ internal sealed record FalloutModStackInstallation(
         void Require(string name, string path, string? source) => dependencies[path] = new(name, path, source);
         Require("New Vegas master", "FalloutNV.esm", Resolve("FalloutNV.esm"));
         var active = new List<string>();
-        void Activate(string name) { if (!active.Contains(name, StringComparer.OrdinalIgnoreCase)) active.Add(name); }
+        void Activate(string name)
+        {
+            if (!active.Contains(name, StringComparer.OrdinalIgnoreCase)) active.Add(name);
+        }
         Activate("FalloutNV.esm");
         // NAM activation is part of the same plan, including TTW's bundled
         // patch. Compatibility checks must see the actual effective set.

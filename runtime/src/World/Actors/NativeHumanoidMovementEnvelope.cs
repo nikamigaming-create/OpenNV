@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Actors;
 
@@ -35,22 +36,23 @@ internal sealed class NativeHumanoidMovementEnvelope
         rootContactOffset = 0f
     };
 
-    internal NativeHumanoidMovementEnvelope(float unitsToMetres)
+    internal NativeHumanoidMovementEnvelope(float unitsToMetres, float share = 1)
     {
         if (!float.IsFinite(unitsToMetres) || unitsToMetres <= 0)
             throw new InvalidDataException("Humanoid controller units are invalid.");
         var toMetres = unitsToMetres * HavokToGame;
         var radius = (23f + 17.5f) * .5f * GameToHavok;
-        var halfHeight = 64f * GameToHavok;
+        var halfHeight = 64f * share * GameToHavok;
         var step = Math.Min(31f * GameToHavok, .75f * halfHeight);
         StepHeight = step * toMetres;
-        Radius = radius * toMetres; Height = halfHeight * 2 * toMetres;
+        Radius = radius * toMetres;
+        Height = halfHeight * 2 * toMetres;
         Margin = ConvexRadiusHavok * toMetres;
         // Convert the constructor's centered core plus controller-center offset.
         // The radius outside the bottom core pole places actual support at zero.
         var center = halfHeight + ConvexRadiusHavok;
         // Source endpoint conversion and final stores precede unit conversion.
-        var endpoint = (64f - (23f + 17.5f) * .5f) * GameToHavok;
+        var endpoint = (64f * share - (23f + 17.5f) * .5f) * GameToHavok;
         var bottom = -endpoint - radius;
         var lower = (float)((double)bottom + step + ConvexRadiusHavok);
         var upper = (float)((double)endpoint + radius * .5);
@@ -85,7 +87,7 @@ internal sealed class NativeHumanoidMovementEnvelope
         // Jolt rounds inward from its input hull. Offset its input planes first
         // so inward rounding recovers the source core and its external radius.
         // This is distinct from inflating a movement tolerance or a step limit.
-        var outer = new Godot.Collections.Array<Plane>();
+        var outer = NativeHold.Keep(new Godot.Collections.Array<Plane>());
         foreach (var plane in CorePlanes) outer.Add(new(plane.Normal, plane.D + Margin));
         _outerPoints = Geometry3D.ComputeConvexMeshPoints(outer);
         if (_outerPoints.Length < 4 || _outerPoints.Any(point => !point.IsFinite()))
@@ -118,10 +120,10 @@ internal sealed class NativeHumanoidMovementEnvelope
             ProjectSettings.GetSetting("physics/jolt_physics_3d/collisions/collision_margin_fraction", .08f).AsDouble() < Margin / Radius ||
             _roundingError / actorScale > .05f)
             throw new NotSupportedException("Humanoid source convex radius cannot be retained by the configured physics backend/scale.");
-        return new ConvexPolygonShape3D
+        return NativeHold.Keep(new ConvexPolygonShape3D
         {
             Points = _outerPoints.Select(point => point / actorScale).ToArray(),
             Margin = Margin / actorScale,
-        };
+        });
     }
 }

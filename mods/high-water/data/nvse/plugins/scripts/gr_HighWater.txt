@@ -1,0 +1,11 @@
+; From the start of the program on, the story looks on every frame whether the player is in Miami, the edge of the lands is kept,
+; and the mother of the swamp looks after her nest.
+ref rStory
+ref rEdge
+ref rNest
+let rStory := CompileScript "HighWater/Story.txt"
+SetGameMainLoopCallback rStory 1 1 3
+let rEdge := CompileScript "HighWater/Edge.txt"
+SetGameMainLoopCallback rEdge 1 1 3
+let rNest := CompileScript "HighWater/Nest.txt"
+SetGameMainLoopCallback rNest 1 1 3

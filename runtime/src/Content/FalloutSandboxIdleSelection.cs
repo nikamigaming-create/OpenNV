@@ -27,7 +27,8 @@ internal sealed class FalloutSandboxIdleSelection
         if (Cursor != -1 || SelectedIdle is not null)
             throw new InvalidOperationException("Sandbox idle selection restoration requires a fresh actor process.");
         saved.Validate();
-        Cursor = saved.Cursor; SelectedIdle = saved.SelectedIdle;
+        Cursor = saved.Cursor;
+        SelectedIdle = saved.SelectedIdle;
     }
 
     internal bool TrySelect(byte idleFlags, IReadOnlyList<FalloutFormKey> eligible,

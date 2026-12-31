@@ -29,6 +29,8 @@ internal static class FalloutCreatureAppearanceResolver
         var models = ReadList(model, "NIFZ").Select(path => ModelPath(path, directory)).ToArray();
         if (models.Distinct(StringComparer.OrdinalIgnoreCase).Count() != models.Length)
             throw new InvalidDataException($"CREA {model.FormKey} repeats a body model.");
+        // Ten kinds of ghoul in New Vegas name a second body that was never shipped. They are made of what there is.
+        if (stack.OwnedSource is { } owned && models.Where(path => owned.TryResolve(path, null, out _)).ToArray() is { Length: > 0 } there) models = there;
         var scale = BinaryPrimitives.ReadSingleLittleEndian(Field(stats, "BNAM", 4).Span);
         if (!float.IsFinite(scale) || scale <= 0)
             throw new InvalidDataException($"CREA {stats.FormKey} has an invalid base scale.");

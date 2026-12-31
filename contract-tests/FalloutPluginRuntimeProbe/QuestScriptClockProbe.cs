@@ -25,7 +25,11 @@ internal static class QuestScriptClockProbe
         {
             var due = clock.Advance(0.017f);
             Require(restored.Advance(0.017f) == due, "Cold countdown fired on another frame.");
-            if (due) { clock.CompleteInvocation(); restored.CompleteInvocation(); }
+            if (due)
+            {
+                clock.CompleteInvocation();
+                restored.CompleteInvocation();
+            }
             Require(BitConverter.SingleToInt32Bits(clock.Remaining) == BitConverter.SingleToInt32Bits(restored.Remaining) &&
                 BitConverter.SingleToInt32Bits(clock.Elapsed) == BitConverter.SingleToInt32Bits(restored.Elapsed) &&
                 clock.Invocations == restored.Invocations, "Cold Float32 clock bits diverged.");
@@ -106,7 +110,11 @@ internal static class QuestScriptClockProbe
         {
             if (!clock.Advance(seconds)) return;
             (modal ? menu : game).Execute(name => locals[name], (name, value) => locals[name] = value,
-                (name, _) => { Require(name == "Reached", "An unrelated result was dispatched."); result(); },
+                (name, _) =>
+                {
+                    Require(name == "Reached", "An unrelated result was dispatched.");
+                    result();
+                },
                 name => name == "GetSecondsPassed" ? new([], _ => clock.Elapsed) : null);
             clock.CompleteInvocation();
         }
@@ -143,5 +151,8 @@ internal static class QuestScriptClockProbe
         catch (InvalidDataException) { return; }
         throw new Exception("Invalid quest clock state was accepted.");
     }
-    private static void Require(bool condition, string error) { if (!condition) throw new Exception(error); }
+    private static void Require(bool condition, string error)
+    {
+        if (!condition) throw new Exception(error);
+    }
 }

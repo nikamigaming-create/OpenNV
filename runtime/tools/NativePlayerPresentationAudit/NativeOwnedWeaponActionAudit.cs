@@ -133,7 +133,8 @@ public partial class NativePlayerPresentationAudit
                                 $"sequence={clip.Sequence.Name} channels={clip.TransformChannelCount} absentSourceControllers={clip.AbsentSourceControllers.Count} keys={string.Join('|', keys)} weaponCadence={timeline.UsesWeaponCadence} endpoints=true");
                         }
                     actor.SetAction(null, 0);
-                    actor.SetDrawn(false); AdvanceOwnedWeapon(actor, 0, false);
+                    actor.SetDrawn(false);
+                    AdvanceOwnedWeapon(actor, 0, false);
                     if (!first)
                     {
                         // Independent scene-graph witness: the logical source
@@ -146,7 +147,8 @@ public partial class NativePlayerPresentationAudit
                         if (!actor.ProjectileTransform().IsEqualApprox(sourceSocket.GlobalTransform))
                             throw new InvalidDataException("Holstered source socket disagrees with its actual rendered attachment parent.");
                     }
-                    actor.SetDrawn(true); AdvanceOwnedWeapon(actor, 0, true);
+                    actor.SetDrawn(true);
+                    AdvanceOwnedWeapon(actor, 0, true);
                     foreach (var ammo in held.Ammunition.Count == 0 ? new FalloutFormKey?[] { null } : held.Ammunition.Select(key => (FalloutFormKey?)key))
                     {
                         var shot = FalloutWeaponShot.Read(records, held.Form, ammo, held.HasAmmunitionSource);
@@ -154,11 +156,12 @@ public partial class NativePlayerPresentationAudit
                         actor.PrepareMuzzle(shot.Projectile, sounds);
                         var muzzle = actor.ProjectileTransform();
                         if (!muzzle.Origin.IsFinite() || !muzzle.Basis.IsFinite()) throw new InvalidDataException("Source projectile socket is invalid.");
-                        var beforeAudio = effectEvents.EventCount;
-                        actor.FlashMuzzle(); AdvanceOwnedWeapon(actor, .1, true);
+                        var beforeAudio = effectEvents.Generation;
+                        actor.FlashMuzzle();
+                        AdvanceOwnedWeapon(actor, .1, true);
                         var muzzleState = JsonSerializer.SerializeToElement(actor.MuzzleState);
                         var addons = muzzleState.ValueKind == JsonValueKind.Null ? 0 : muzzleState.GetProperty("addonSounds").GetInt32();
-                        var emitted = effectEvents.Events.Skip(beforeAudio).ToArray();
+                        var emitted = effectEvents.Events.Where(entry => entry.Generation > beforeAudio).ToArray();
                         if (sounds.Unbound.Count != 0 || emitted.Length != addons ||
                             emitted.Any(entry => entry.Error is not null || entry.End is FalloutAnimationSoundEnd.Faulted or FalloutAnimationSoundEnd.Cancelled) ||
                             muzzleState.ValueKind != JsonValueKind.Null && muzzleState.GetProperty("addonAudioError").ValueKind != JsonValueKind.Null)

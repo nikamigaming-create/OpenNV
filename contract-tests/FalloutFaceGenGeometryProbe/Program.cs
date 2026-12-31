@@ -42,12 +42,26 @@ using (var writer = new BinaryWriter(triStream, System.Text.Encoding.Latin1, tru
     foreach (var field in new[] { 3, 1, 0, 0, 0, 0, 0, 1, 1, 1 }) writer.Write(field);
     writer.Write(new byte[16]);
     foreach (var vertex in new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY, new Vector3(2, 3, 4) })
-    { writer.Write(vertex.X); writer.Write(vertex.Y); writer.Write(vertex.Z); }
-    writer.Write(0); writer.Write(1); writer.Write(2);
-    void Label(string value) { var text = System.Text.Encoding.Latin1.GetBytes(value + '\0'); writer.Write(text.Length); writer.Write(text); }
-    Label("SyntheticDelta"); writer.Write(0.5f);
+    {
+        writer.Write(vertex.X);
+        writer.Write(vertex.Y);
+        writer.Write(vertex.Z);
+    }
+    writer.Write(0);
+    writer.Write(1);
+    writer.Write(2);
+    void Label(string value)
+    {
+        var text = System.Text.Encoding.Latin1.GetBytes(value + '\0');
+        writer.Write(text.Length);
+        writer.Write(text);
+    }
+    Label("SyntheticDelta");
+    writer.Write(0.5f);
     foreach (var value in new short[] { -2, 4, 6, 0, 0, 0, 1, -1, 0 }) writer.Write(value);
-    Label("SyntheticTarget"); writer.Write(1); writer.Write(1);
+    Label("SyntheticTarget");
+    writer.Write(1);
+    writer.Write(1);
 }
 var triBytes = triStream.ToArray();
 var tri = FalloutTriFile.Read(triBytes);

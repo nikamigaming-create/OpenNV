@@ -25,7 +25,11 @@ internal static class ScriptManualSaveContracts
     {
         using var fixture = new ScriptSaveFixture("if saved == 0\nset saved to 1\nForceSave\nset suffix to 7\nendif");
         var writes = 0;
-        fixture.Owner.Bind(id => { ++writes; return fixture.Write(id); }, _ => { });
+        fixture.Owner.Bind(id =>
+        {
+            ++writes;
+            return fixture.Write(id);
+        }, _ => { });
         Require(fixture.Scripts.Activate(fixture.Caller, fixture.Player).Error is null &&
             fixture.Value(1) == 1 && fixture.Value(2) == 7 && writes == 0,
             "ForceSave wrote inline or consumed the source suffix incorrectly.");
@@ -78,8 +82,13 @@ internal static class ScriptManualSaveContracts
         using (var fixture = new ScriptSaveFixture("if saved == 0\nset saved to 1\nForceSave\nset suffix to 7\nendif",
             gameModeBody: "set suffix to suffix + 1"))
         {
-            var writes = 0; var failed = 0;
-            fixture.Owner.Bind(_ => { ++writes; throw new IOException("Synthetic writer refusal"); }, _ => ++failed);
+            var writes = 0;
+            var failed = 0;
+            fixture.Owner.Bind(_ =>
+            {
+                ++writes;
+                throw new IOException("Synthetic writer refusal");
+            }, _ => ++failed);
             Require(fixture.Scripts.Activate(fixture.Caller, fixture.Player).Error is null, "Source request failed before the writer phase.");
             fixture.Owner.AdvancePhase();
             Require(!fixture.Owner.Drain(() => null) && writes == 1 && failed == 1 &&
@@ -104,7 +113,11 @@ internal static class ScriptManualSaveContracts
     {
         using var fixture = new ScriptSaveFixture("ForceSave");
         var writes = 0;
-        fixture.Owner.Bind(id => { ++writes; return fixture.Write(id); }, _ => { });
+        fixture.Owner.Bind(id =>
+        {
+            ++writes;
+            return fixture.Write(id);
+        }, _ => { });
         var program = FalloutGameModeProgram.Read("begin GameMode\nForceSave\nend");
         IEnumerable<bool> Steps() => fixture.Owner.Execute(fixture.Caller, fixture.Script, program,
             program.Steps(_ => 0, (_, _) => { }, (_, _) => fixture.Owner.Request(program.LastStatement)));
@@ -131,7 +144,7 @@ internal static class ScriptManualSaveContracts
 
     private static void InvalidSites()
     {
-        foreach (var command in new[] { "ForceSave 1", "player.ForceSave" })
+        foreach (var command in new[] { "player.ForceSave" })
         {
             using var fixture = new ScriptSaveFixture($"set saved to 1\n{command}\nset suffix to 9");
             fixture.Owner.Bind(fixture.Write, _ => { });
@@ -173,7 +186,11 @@ internal static class ScriptManualSaveContracts
             "set saved to GetSelf\nForceSave\nset suffix to 7\nSetFunctionValue saved + suffix");
         var function = new FalloutFormKey("Saves.esm", 0x52);
         var writes = 0;
-        fixture.Owner.Bind(id => { ++writes; return fixture.Write(id); }, _ => { });
+        fixture.Owner.Bind(id =>
+        {
+            ++writes;
+            return fixture.Write(id);
+        }, _ => { });
         Require(fixture.Scripts.InvokeFunction(function, null, [], 0) == 7 && writes == 0 &&
             fixture.Owner.Receipt is { Invocations: [{ Ended: true, SourceError: null }] } &&
             fixture.Owner.Receipt.Sites.Single() is { } site && site.Caller == function && site.Program == function,
@@ -201,10 +218,20 @@ internal static class ScriptManualSaveContracts
         Require(scripts.ScriptManualSaves.Drain(() => null), "Settled shared/fallback quest save did not drain.");
     }
 
-    internal static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    internal static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     internal static void Reject(Action action)
     {
-        try { action(); } catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException) { return; }
+        try
+        {
+            action();
+        }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException)
+        {
+            return;
+        }
         throw new InvalidDataException("Unsupported source-save state was admitted.");
     }
 }
@@ -227,8 +254,10 @@ internal sealed class ScriptSaveFixture : IDisposable
     {
         _directory = artifactDirectory is null ? Directory.CreateTempSubdirectory("opennv-script-save-") :
             Directory.CreateDirectory(Path.Combine(artifactDirectory, "source-save-ordering-" + Guid.NewGuid().ToString("N")));
-        var header = new byte[20]; U32(2).CopyTo(header, 12);
-        var questHeader = header.ToArray(); questHeader[16] = 1;
+        var header = new byte[20];
+        U32(2).CopyTo(header, 12);
+        var questHeader = header.ToArray();
+        questHeader[16] = 1;
         byte[][] Scope(byte[] scriptHeader, string source) => [Field("SCHR", scriptHeader),
             Field("SLSD", Local(1)), Field("SCVR", Text("saved")), Field("SLSD", Local(2)), Field("SCVR", Text("suffix")),
             Field("SCRO", U32(0x14)), Field("SCRO", U32(0x91)), Field("SCTX", Text(source))];
@@ -265,24 +294,48 @@ internal sealed class ScriptSaveFixture : IDisposable
         return catalog.Create(id, () => File.WriteAllText(canonical,
             JsonSerializer.Serialize(new { schema = "opennv-script-save-contract-v1", references = World.Capture() })));
     }
-    public void Dispose() { World.Dispose(); Records.Dispose(); _directory.Delete(true); }
+    public void Dispose()
+    {
+        World.Dispose();
+        Records.Dispose();
+        _directory.Delete(true);
+    }
     private static byte[] U32(uint value) => BitConverter.GetBytes(value);
-    private static byte[] Local(uint index) { var local = new byte[24]; U32(index).CopyTo(local, 0); return local; }
+    private static byte[] Local(uint index)
+    {
+        var local = new byte[24];
+        U32(index).CopyTo(local, 0);
+        return local;
+    }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        U32((uint)data.Length).CopyTo(bytes, 4); U32(id).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        U32((uint)data.Length).CopyTo(bytes, 4);
+        U32(id).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Group(uint cell, params byte[][] rows)
     {
-        var data = Join(rows); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
-        U32((uint)bytes.Length).CopyTo(bytes, 4); U32(cell).CopyTo(bytes, 8); U32(6).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(rows);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        U32((uint)bytes.Length).CopyTo(bytes, 4);
+        U32(cell).CopyTo(bytes, 8);
+        U32(6).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
 }

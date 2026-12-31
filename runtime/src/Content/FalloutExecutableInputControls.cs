@@ -16,13 +16,17 @@ internal static partial class FalloutExecutableStringTable
     internal static IReadOnlyDictionary<string, (byte Keyboard, byte Mouse)> ReadControlDefaults(ReadOnlySpan<byte> code,
         Func<uint, string?> literal, Func<uint, int, byte[]> read, Func<uint, string?> import)
     {
-        uint? table = null; int? mouseBase = null;
+        uint? table = null;
+        int? mouseBase = null;
         for (var at = 110; at <= code.Length - 9; ++at)
         {
             if (code[at] != 0x68 || literal(U32(code, at + 1)) != "Controls" ||
                 !code.Slice(at - 2, 2).SequenceEqual(new byte[] { 0xff, 0x37 }) ||
                 !code.Slice(at + 5, 4).SequenceEqual(new byte[] { 0xff, 0xd5, 0x85, 0xc0 })) continue;
-            uint? names = null; int? lane = null; uint? count = null; string? imported = null;
+            uint? names = null;
+            int? lane = null;
+            uint? count = null;
+            string? imported = null;
             for (var before = at - 110; before < at - 5; ++before)
             {
                 if (code[before] == 0xbf) names = U32(code, before + 1);
@@ -40,7 +44,8 @@ internal static partial class FalloutExecutableStringTable
             if (body.IndexOf(store) < 0 && body.IndexOf(shortStore) < 0)
                 throw new NotSupportedException("Owned input profile byte order is unbound.");
             if (table is not null) throw new InvalidDataException("Owned input profile reader is ambiguous.");
-            table = names; mouseBase = lane;
+            table = names;
+            mouseBase = lane;
         }
         if (table is null || mouseBase is null) throw new NotSupportedException("Owned input profile reader is missing.");
         var pointers = read(table.Value, 28 * sizeof(uint));
@@ -63,20 +68,47 @@ internal static partial class FalloutExecutableStringTable
             next += fill.Length;
             if (next > code.Length - 4 || !code.Slice(next, 4).SequenceEqual(new byte[] { 0xf6, 0x46, 4, 1 })) continue;
             next += 4;
-            var values = Enumerable.Repeat(byte.MaxValue, 56).ToArray(); var written = new bool[56];
-            var begin = next; var stopped = false;
+            var values = Enumerable.Repeat(byte.MaxValue, 56).ToArray();
+            var written = new bool[56];
+            var begin = next;
+            var stopped = false;
             while (next < code.Length - 10 && next - begin < 512)
             {
-                int width, offset, length; uint payload;
+                int width, offset, length;
+                uint payload;
                 if (code[next] == 0xc7 && code[next + 1] == 0x86)
-                { width = 4; offset = BinaryPrimitives.ReadInt32LittleEndian(code[(next + 2)..]); payload = U32(code, next + 6); length = 10; }
+                {
+                    width = 4;
+                    offset = BinaryPrimitives.ReadInt32LittleEndian(code[(next + 2)..]);
+                    payload = U32(code, next + 6);
+                    length = 10;
+                }
                 else if (code.Slice(next, 3).SequenceEqual(new byte[] { 0x66, 0xc7, 0x86 }))
-                { width = 2; offset = BinaryPrimitives.ReadInt32LittleEndian(code[(next + 3)..]); payload = BinaryPrimitives.ReadUInt16LittleEndian(code[(next + 7)..]); length = 9; }
+                {
+                    width = 2;
+                    offset = BinaryPrimitives.ReadInt32LittleEndian(code[(next + 3)..]);
+                    payload = BinaryPrimitives.ReadUInt16LittleEndian(code[(next + 7)..]);
+                    length = 9;
+                }
                 else if (code[next] == 0xc6 && code[next + 1] == 0x86)
-                { width = 1; offset = BinaryPrimitives.ReadInt32LittleEndian(code[(next + 2)..]); payload = code[next + 6]; length = 7; }
+                {
+                    width = 1;
+                    offset = BinaryPrimitives.ReadInt32LittleEndian(code[(next + 2)..]);
+                    payload = code[next + 6];
+                    length = 7;
+                }
                 else if (code[next] == 0x88 && code[next + 1] == 0x8e)
-                { width = 1; offset = BinaryPrimitives.ReadInt32LittleEndian(code[(next + 2)..]); payload = 0; length = 6; }
-                else if (code[next] == 0x74) { stopped = true; break; }
+                {
+                    width = 1;
+                    offset = BinaryPrimitives.ReadInt32LittleEndian(code[(next + 2)..]);
+                    payload = 0;
+                    length = 6;
+                }
+                else if (code[next] == 0x74)
+                {
+                    stopped = true;
+                    break;
+                }
                 else break;
                 var index = offset - mouseBase.Value + 28;
                 if (index < 0 || index + width > values.Length)
@@ -84,7 +116,8 @@ internal static partial class FalloutExecutableStringTable
                 for (var lane = 0; lane < width; ++lane)
                 {
                     if (written[index + lane]) throw new InvalidDataException("Owned input initialization overwrites a byte lane.");
-                    written[index + lane] = true; values[index + lane] = (byte)(payload >> (lane * 8));
+                    written[index + lane] = true;
+                    values[index + lane] = (byte)(payload >> (lane * 8));
                 }
                 next += length;
             }

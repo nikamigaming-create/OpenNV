@@ -8,6 +8,7 @@
 *.gltf text eol=lf
 *.godot text eol=lf
 *.html text eol=lf
+*.import text eol=lf
 *.json text eol=lf
 *.md text eol=lf
 *.mjs text eol=lf
@@ -25,4 +26,5 @@
 *.bin binary
 *.nif binary
 *.png binary
+*.wav binary
 *.zip binary

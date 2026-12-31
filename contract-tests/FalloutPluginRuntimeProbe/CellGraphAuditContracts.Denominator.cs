@@ -8,19 +8,22 @@ internal static partial class CellGraphAuditContracts
     private static void CompleteDenominator()
     {
         var directory = Path.Combine(Path.GetTempPath(), "opennv-cell-denominator-" + Guid.NewGuid().ToString("N"));
-        var game = Path.Combine(directory, "Game"); var data = Path.Combine(game, "Data");
+        var game = Path.Combine(directory, "Game");
+        var data = Path.Combine(game, "Data");
         Directory.CreateDirectory(data);
         try
         {
             File.WriteAllBytes(Path.Combine(data, Plugin), DenominatorFixture(false));
             File.WriteAllBytes(Path.Combine(data, "Overrides.esp"), DenominatorOverrides());
             ModContentContracts.WriteArchive(Path.Combine(data, "FalloutNV.bsa"), "unused fixture member");
-            var archives = Path.Combine(directory, "archives.ini"); File.WriteAllText(archives, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
-            File.WriteAllText(Path.Combine(game, "Fallout_default.ini"), "[TerrainManager]\nfBlockLoadDistance=8192\nfSplitDistanceMult=2\nfBlockMorphDistanceMult=0.5\n[Landscape]\nSDefaultLandDiffuseTexture=fixture.dds\nSDefaultLandNormalTexture=fixture.dds\n");
+            var archives = Path.Combine(directory, "archives.ini");
+            File.WriteAllText(archives, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
+            File.WriteAllText(Path.Combine(game, "Fallout_default.ini"), "[Landscape]\nSDefaultLandDiffuseTexture=fixture.dds\nSDefaultLandNormalTexture=fixture.dds\n");
             foreach (var path in new[] { "box.nif", "creatures/own.nif", "creatures/a/skeleton.nif", "creatures/b/skeleton.nif", "creatures/a/body.nif" })
             {
                 var target = Path.Combine(data, "meshes", path.Replace('/', Path.DirectorySeparatorChar));
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!); File.WriteAllBytes(target, NifFixture());
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.WriteAllBytes(target, NifFixture());
             }
             var configuration = Path.Combine(directory, "runtime.json");
             File.WriteAllText(configuration, "{\"schema\":\"opennv-runtime-configuration/v1\",\"world\":{\"gameUnitsToMeters\":0.1}}");
@@ -48,7 +51,9 @@ internal static partial class CellGraphAuditContracts
             }
             using (var report = Read(first))
             {
-                var root = report.RootElement; var graph = root.GetProperty("sourceGraph"); var totals = graph.GetProperty("denominator");
+                var root = report.RootElement;
+                var graph = root.GetProperty("sourceGraph");
+                var totals = graph.GetProperty("denominator");
                 Require(root.GetProperty("selection").GetProperty("completeSource").GetBoolean() &&
                     root.GetProperty("selection").GetProperty("totalSelectedCells").GetInt32() == 5 &&
                     totals.GetProperty("winningCells").GetInt32() == 6 && totals.GetProperty("deletedCells").GetInt32() == 1 &&
@@ -103,7 +108,8 @@ internal static partial class CellGraphAuditContracts
                     changed.RootElement.GetProperty("sourceGraph").GetProperty("denominator").GetProperty("winningReferences").GetInt32() == 11,
                     "A changed NAME outside declaring master scope was accepted or lost its original source row.");
             }
-            var emptyHeader = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(emptyHeader, 1.34f);
+            var emptyHeader = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(emptyHeader, 1.34f);
             File.WriteAllBytes(Path.Combine(data, Plugin), Join(Record("TES4", 0, 0, Field("HEDR", emptyHeader)), Cell(0x800, "EmptySource")));
             using (var empty = Read(Audit("empty-source", false)))
                 Require(empty.RootElement.GetProperty("coverage").GetProperty("sourceAccountingPassed").GetBoolean() &&
@@ -120,9 +126,7 @@ internal static partial class CellGraphAuditContracts
             string Audit(string name, bool includeOverrides = true, bool compress = false)
             {
                 using var source = RuntimeLiveContentSource.Open(game, RuntimeLiveContentSource.FalloutNewVegasGame,
-                    activePlugins: includeOverrides ? [Plugin, "Overrides.esp"] : [Plugin], archiveIniPath: archives,
-                    settings: [new("TerrainManager", "fBlockLoadDistance", "8192"), new("TerrainManager", "fSplitDistanceMult", "2"),
-                        new("TerrainManager", "fBlockMorphDistanceMult", "0.5")]);
+                    activePlugins: includeOverrides ? [Plugin, "Overrides.esp"] : [Plugin], archiveIniPath: archives);
                 using var records = FalloutPluginStack.Load(source.PluginSources);
                 if (includeOverrides)
                 {
@@ -161,12 +165,17 @@ internal static partial class CellGraphAuditContracts
 
     private static byte[] DenominatorFixture(bool foreignMaster)
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
-        var templateFlags = new byte[24]; BinaryPrimitives.WriteUInt16LittleEndian(templateFlags.AsSpan(22), 66);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var templateFlags = new byte[24];
+        BinaryPrimitives.WriteUInt16LittleEndian(templateFlags.AsSpan(22), 66);
         byte[] Leveled(ushort level, uint actor)
         {
-            var row = new byte[12]; BinaryPrimitives.WriteUInt16LittleEndian(row, level); BinaryPrimitives.WriteUInt32LittleEndian(row.AsSpan(4), actor);
-            BinaryPrimitives.WriteUInt16LittleEndian(row.AsSpan(8), 1); return row;
+            var row = new byte[12];
+            BinaryPrimitives.WriteUInt16LittleEndian(row, level);
+            BinaryPrimitives.WriteUInt32LittleEndian(row.AsSpan(4), actor);
+            BinaryPrimitives.WriteUInt16LittleEndian(row.AsSpan(8), 1);
+            return row;
         }
         byte[] Creature(uint id, string skeleton, bool template = false, params byte[][] extra) => Record("CREA", id, 0,
             new[] { Field("ACBS", template ? templateFlags : new byte[24]), Field("MODL", Text(skeleton)), Field("BNAM", BitConverter.GetBytes(1f)) }.Concat(extra).ToArray());
@@ -174,19 +183,28 @@ internal static partial class CellGraphAuditContracts
         {
             var fields = new List<byte[]> { Field("NAME", BitConverter.GetBytes(basis)), Field("DATA", new byte[malformed ? 4 : 24]) };
             if (teleport is { } target)
-            { var bytes = new byte[32]; BinaryPrimitives.WriteUInt32LittleEndian(bytes, target); fields.Add(Field("XTEL", bytes)); }
+            {
+                var bytes = new byte[32];
+                BinaryPrimitives.WriteUInt32LittleEndian(bytes, target);
+                fields.Add(Field("XTEL", bytes));
+            }
             return Record(signature, id, flags, fields.ToArray());
         }
         byte[] Navigation(uint id, bool wrongAdjacency)
         {
-            var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, 0x803);
-            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 3); BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), 1);
-            var vertices = new byte[36]; BinaryPrimitives.WriteSingleLittleEndian(vertices.AsSpan(12), 10);
+            var data = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(data, 0x803);
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 3);
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), 1);
+            var vertices = new byte[36];
+            BinaryPrimitives.WriteSingleLittleEndian(vertices.AsSpan(12), 10);
             BinaryPrimitives.WriteSingleLittleEndian(vertices.AsSpan(28), 10);
-            var triangle = new byte[16]; BinaryPrimitives.WriteUInt16LittleEndian(triangle.AsSpan(2), 1);
+            var triangle = new byte[16];
+            BinaryPrimitives.WriteUInt16LittleEndian(triangle.AsSpan(2), 1);
             BinaryPrimitives.WriteUInt16LittleEndian(triangle.AsSpan(4), 2);
             BinaryPrimitives.WriteInt16LittleEndian(triangle.AsSpan(6), wrongAdjacency ? (short)9 : (short)-1);
-            BinaryPrimitives.WriteInt16LittleEndian(triangle.AsSpan(8), -1); BinaryPrimitives.WriteInt16LittleEndian(triangle.AsSpan(10), -1);
+            BinaryPrimitives.WriteInt16LittleEndian(triangle.AsSpan(8), -1);
+            BinaryPrimitives.WriteInt16LittleEndian(triangle.AsSpan(10), -1);
             return Record("NAVM", id, 0, Field("NVER", BitConverter.GetBytes(11U)), Field("DATA", data), Field("NVVX", vertices), Field("NVTR", triangle));
         }
         return Join(Record("TES4", 0, 0, Field("HEDR", header)),
@@ -212,7 +230,8 @@ internal static partial class CellGraphAuditContracts
 
     private static byte[] DenominatorOverrides()
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         return Join(Record("TES4", 0, 0, Field("HEDR", header), Field("MAST", Text(Plugin)), Field("DATA", new byte[8])),
             Group(0x800, Record("REFR", 0x814, 0x20)),
             GraphGroup(0x900, 1, Group(0x802, Reference(0x815, 0x101))),
@@ -221,8 +240,13 @@ internal static partial class CellGraphAuditContracts
 
     private static byte[] GraphGroup(uint label, int type, params byte[][] records)
     {
-        var payload = Join(records); var bytes = new byte[24 + payload.Length]; "GRUP"u8.CopyTo(bytes);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), label);
-        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(12), type); payload.CopyTo(bytes, 24); return bytes;
+        var payload = Join(records);
+        var bytes = new byte[24 + payload.Length];
+        "GRUP"u8.CopyTo(bytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), label);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(12), type);
+        payload.CopyTo(bytes, 24);
+        return bytes;
     }
 }

@@ -12,7 +12,8 @@ public partial class NativeActorPerformanceAudit
     private async Task EscortPackage(string baseRoot, string mod, string root, string actorId, string questId,
         short stage, string[] dependencies)
     {
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         RuntimeNativeNpc? actor = null;
         try
         {
@@ -24,9 +25,11 @@ public partial class NativeActorPerformanceAudit
             using var world = new FalloutReferenceWorld(records);
             var caller = FalloutDialogueTopic.Find(records, "ACHR", actorId).FormKey;
             var quest = FalloutDialogueTopic.Find(records, "QUST", questId).FormKey;
-            var quests = new FalloutQuestState(records); quests.EnterStage(quest, stage);
+            var quests = new FalloutQuestState(records);
+            quests.EnterStage(quest, stage);
             var globals = FalloutGlobalState.Read(records);
-            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell); world.LoadCell(cell);
+            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell);
+            world.LoadCell(cell);
             // The stage fixture explicitly enables its source actor; the
             // ordinary source quest program is exercised separately in play.
             world.Get(caller).Enabled = true;
@@ -46,9 +49,12 @@ public partial class NativeActorPerformanceAudit
             var floor = new StaticBody3D { Position = origin - Vector3.Up * .05f };
             floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(100, .1f, 100) } });
             fixture.AddChild(floor);
-            var player = new RuntimeNativePlayer(); fixture.AddChild(player);
+            var player = new RuntimeNativePlayer();
+            fixture.AddChild(player);
             player.Configure(RuntimeConfiguration.Load(), new(Basis.Identity, origin + Vector3.Right));
-            player.SetProcess(false); player.SetPhysicsProcess(false); player.SetProcessUnhandledInput(false);
+            player.SetProcess(false);
+            player.SetPhysicsProcess(false);
+            player.SetProcessUnhandledInput(false);
             var context = new NativeActorCombatContext(() => player, () => new(1, 200, 200, 70, 70, 0, 100),
                 (_, _) => throw new InvalidOperationException("Escort fixture attacked the player."),
                 (from, to) => navigation.FindPath(Source(from), Source(to)).Select(World).ToArray(),
@@ -59,7 +65,9 @@ public partial class NativeActorPerformanceAudit
                 var created = RuntimeNativeNpc.Create(records, content, placed, units, (_, _, _, _) => new StandardMaterial3D(),
                     world.EquippedArmor(caller, 1, globals), templates);
                 created.Transform = new(Placement(placed).Basis, origin + Vector3.Up * .05f);
-                fixture.AddChild(created); created.SetProcess(false); created.SetPhysicsProcess(false);
+                fixture.AddChild(created);
+                created.SetProcess(false);
+                created.SetPhysicsProcess(false);
                 created.ConfigureAi(records, quests, cell, Placement, world: world);
                 created.Combat = RuntimeNativeActorCombat.Attach(created, created.Skeleton, created.Appearance.SkeletonPath,
                     world, world.Get(caller), records, content, 2, 3, context);
@@ -68,7 +76,11 @@ public partial class NativeActorPerformanceAudit
                 return created;
             }
             actor = CreateActor();
-            try { world.Get(caller).Capture(); throw new InvalidDataException("Uninitialized escort snapshot was saveable."); }
+            try
+            {
+                world.Get(caller).Capture();
+                throw new InvalidDataException("Uninitialized escort snapshot was saveable.");
+            }
             catch (NotSupportedException) { }
             var package = records.GetEffective(actor.CurrentPackage ?? throw new InvalidDataException("No selected escort package."));
             var definition = FalloutEscortPackage.Read(package);
@@ -83,7 +95,8 @@ public partial class NativeActorPerformanceAudit
             async Task Frame()
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                actor!._PhysicsProcess(1d / 60); actor._Process(1d / 60);
+                actor!._PhysicsProcess(1d / 60);
+                actor._Process(1d / 60);
                 if (actor.AiError is not null || actor.AnimationError is not null)
                     throw new InvalidDataException(actor.AiError ?? actor.AnimationError);
             }
@@ -99,7 +112,8 @@ public partial class NativeActorPerformanceAudit
 
             var saved = JsonSerializer.Deserialize<FalloutActorPackageMotion>(JsonSerializer.Serialize(world.Get(caller).PackageMotion))!;
             saved.Validate();
-            actor.Free(); actor = null;
+            actor.Free();
+            actor = null;
             world.Get(caller).PackageMotion = saved;
             actor = CreateActor();
             for (var frame = 0; frame < 12; frame++) await Frame();
@@ -135,7 +149,11 @@ public partial class NativeActorPerformanceAudit
                 "ownedNavm=true ownedKf=true nativeCapsule=true wait=true coldWait=true targetAhead=true blockedWall=true " +
                 "arrival=true eventOnce=true recording=false fixture=synthetic-floor-and-target-observations campaign=unverified parity=unverified");
         }
-        finally { fixture.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            fixture.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 
     private static void RequireWait(RuntimeNativeNpc actor, Vector3 before)

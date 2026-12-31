@@ -29,10 +29,17 @@ internal static partial class NumericIniSettingProbe
         var expected = (float)declaration.NumericDefault!.Value;
         var origin = content.StackId + ":" + executable + ":" + executableHash;
         foreach (var path in declaration.Collection == FalloutIniCollection.Prefs ? prefs : main)
-            if (ReadIniFloat(path, identity) is { } value) { expected = value; origin = Path.GetFullPath(path); }
+            if (ReadIniFloat(path, identity) is { } value)
+            {
+                expected = value;
+                origin = Path.GetFullPath(path);
+            }
         foreach (var row in content.Settings)
             if ((row.Key + ":" + row.Section).Equals(identity, StringComparison.OrdinalIgnoreCase))
-            { expected = float.Parse(row.Value, NumberStyles.Float, CultureInfo.InvariantCulture); origin = "profile"; }
+            {
+                expected = float.Parse(row.Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+                origin = "profile";
+            }
         Require(float.IsFinite(expected), "Owned INI input has a non-finite Float32.");
 
         using var records = FalloutPluginStack.Load(content.PluginSources);
@@ -67,8 +74,16 @@ internal static partial class NumericIniSettingProbe
             profile = content.Settings,
             executableSha256 = executableHash,
             iniFiles = iniHashes.Select(pair => new { path = pair.Key, sha256 = Convert.ToHexString(pair.Value).ToLowerInvariant() }),
-            setting = new { name = declaration.Name, kind = declaration.Kind.ToString(), collection = declaration.Collection.ToString(),
-                executableDefault = declaration.NumericDefault, expected, actual, origin },
+            setting = new
+            {
+                name = declaration.Name,
+                kind = declaration.Kind.ToString(),
+                collection = declaration.Collection.ToString(),
+                executableDefault = declaration.NumericDefault,
+                expected,
+                actual,
+                origin
+            },
             sourceReadonly = true,
             coldLookup = true,
             ambientSource = false,
@@ -96,13 +111,19 @@ internal static partial class NumericIniSettingProbe
     {
         var separator = identity.LastIndexOf(':');
         if (!File.Exists(path) || separator <= 0 || separator == identity.Length - 1) return null;
-        var key = identity[..separator]; var wantedSection = identity[(separator + 1)..];
-        var section = ""; float? found = null;
+        var key = identity[..separator];
+        var wantedSection = identity[(separator + 1)..];
+        var section = "";
+        float? found = null;
         foreach (var raw in File.ReadLines(path))
         {
             var line = raw.Trim();
             if (line.Length == 0 || line.StartsWith(';') || line.StartsWith('#')) continue;
-            if (line.StartsWith('[') && line.EndsWith(']')) { section = line[1..^1]; continue; }
+            if (line.StartsWith('[') && line.EndsWith(']'))
+            {
+                section = line[1..^1];
+                continue;
+            }
             var equals = line.IndexOf('=');
             if (equals > 0 && section.Equals(wantedSection, StringComparison.OrdinalIgnoreCase) &&
                 line[..equals].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))

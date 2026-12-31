@@ -42,7 +42,10 @@ internal sealed partial class NativeCombatWheel : Control
         Name = consumables ? "ConsumableWheel" : "WeaponWheel";
         ProcessMode = ProcessModeEnum.Always;
         MouseFilter = MouseFilterEnum.Stop;
-        _consumables = consumables; _xr = xr; _apply = apply; _close = close;
+        _consumables = consumables;
+        _xr = xr;
+        _apply = apply;
+        _close = close;
         _entries = inventory.Items.Where(item => item.RecordType == (consumables ? "ALCH" : "WEAP"))
             .Select(item =>
             {
@@ -55,7 +58,9 @@ internal sealed partial class NativeCombatWheel : Control
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _title = Text(26); _center = Text(20); _hint = Text(17);
+        _title = Text(26);
+        _center = Text(20);
+        _hint = Text(17);
         for (var index = 0; index < Slots; index++) _labels[index] = Text(17);
         Resized += Refresh;
         Refresh();
@@ -72,7 +77,8 @@ internal sealed partial class NativeCombatWheel : Control
         };
         label.AddThemeFontSizeOverride("font_size", fontSize);
         label.AddThemeColorOverride("font_color", new Color(1, .86f, .58f));
-        AddChild(label); return label;
+        AddChild(label);
+        return label;
     }
 
     internal void SelectDirection(Vector2 direction)
@@ -81,13 +87,18 @@ internal sealed partial class NativeCombatWheel : Control
         var selected = direction.Length() < .3f ? -1 :
             Mathf.PosMod((int)MathF.Floor((MathF.Atan2(direction.Y, direction.X) + MathF.PI / 2 + MathF.PI / Slots) / MathF.Tau * Slots), Slots);
         if (_selected == selected) return;
-        _selected = selected; _error = null; Refresh();
+        _selected = selected;
+        _error = null;
+        Refresh();
     }
 
     internal void ChangePage(int delta)
     {
         if (_closed) return;
-        _page = Mathf.PosMod(_page + delta, Pages); _selected = -1; _error = null; Refresh();
+        _page = Mathf.PosMod(_page + delta, Pages);
+        _selected = -1;
+        _error = null;
+        Refresh();
     }
 
     internal void Finish(bool accept)
@@ -130,7 +141,10 @@ internal sealed partial class NativeCombatWheel : Control
             else if (key.Pressed && key.PhysicalKeycode is Key.Pagedown or Key.Pageup)
                 ChangePage(key.PhysicalKeycode == Key.Pagedown ? 1 : -1);
             else if (key.Pressed && key.PhysicalKeycode is >= Key.Key1 and <= Key.Key8)
-            { _selected = (int)(key.PhysicalKeycode - Key.Key1); Refresh(); }
+            {
+                _selected = (int)(key.PhysicalKeycode - Key.Key1);
+                Refresh();
+            }
             else return;
         }
         else return;
@@ -147,20 +161,25 @@ internal sealed partial class NativeCombatWheel : Control
         if (_title is null) return;
         var radius = Radius;
         _title.Text = $"{(_consumables ? "CONSUMABLES" : "WEAPONS")}   {_page + 1}/{Pages}";
-        _title.Position = new(Center.X - radius, Center.Y - radius - 65); _title.Size = new(radius * 2, 48);
+        _title.Position = new(Center.X - radius, Center.Y - radius - 65);
+        _title.Size = new(radius * 2, 48);
         _center.Text = _error is not null ? "Item unavailable\nChoose another item" : Selected is { } entry
             ? $"{entry.Name}\n{(_consumables ? "Use one" : entry.Equipped ? "Equipped" : "Equip")}" :
             _entries.Length == 0 ? "No items" : "Cancel";
-        _center.Position = Center - new Vector2(radius * .34f, 70); _center.Size = new(radius * .68f, 140);
+        _center.Position = Center - new Vector2(radius * .34f, 70);
+        _center.Size = new(radius * .68f, 140);
         _hint.Text = _xr ? "Right stick: select  •  A/B: page  •  Release: confirm  •  Menu: cancel" :
             $"Hold {(_consumables ? "H" : "Q")} • Aim or 1–8 • Release: confirm • Center / Esc: cancel\nScroll / PgUp / PgDn: page";
-        _hint.Position = new(20, Center.Y + radius + 20); _hint.Size = new(Size.X - 40, 60);
+        _hint.Position = new(20, Center.Y + radius + 20);
+        _hint.Size = new(Size.X - 40, 60);
         for (var index = 0; index < Slots; index++)
         {
             var offset = new Vector2(MathF.Sin(index * MathF.Tau / Slots), -MathF.Cos(index * MathF.Tau / Slots)) * radius * .72f;
-            var label = _labels[index]; var itemIndex = _page * Slots + index;
+            var label = _labels[index];
+            var itemIndex = _page * Slots + index;
             label.Text = itemIndex < _entries.Length ? $"{_entries[itemIndex].Name}\n×{_entries[itemIndex].Count}{(_entries[itemIndex].Equipped ? "  •" : "")}" : "—";
-            label.Size = new(radius * .56f, 90); label.Position = Center + offset - label.Size * .5f;
+            label.Size = new(radius * .56f, 90);
+            label.Position = Center + offset - label.Size * .5f;
         }
         SetMeta("opennv_combat_wheel", System.Text.Json.JsonSerializer.Serialize(State));
         QueueRedraw();

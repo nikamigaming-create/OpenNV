@@ -1,0 +1,80 @@
+; Somebody of the last hill stands where he is told and does one movement. Call it on every frame. A movement starts once.
+; Gives 1 as soon as he can be seen there. rMotion zero: he is gone.
+ref rWho
+ref rMotion
+float fX
+float fY
+float fZ
+float fTurn
+float fWait
+float fAsideX
+float fAsideY
+float fOff
+float fGround
+begin function {rWho, rMotion, fX, fY, fZ, fTurn}
+    SetFunctionValue 0
+    if eval !(IsReference rWho)
+        return
+    endif
+    if IsFormValid rMotion == 0
+        if rWho.GetDisabled == 0
+            rWho.SetRestrained 0
+            rWho.SetGhost 0
+            rWho.Disable 0
+        endif
+        rWho.AuxVarErase "*FCHillMotion"
+        return
+    endif
+    if rWho.GetDisabled
+        rWho.Enable 0
+        rWho.SetGhost 1
+        rWho.SetRestrained 1
+        rWho.AuxVarErase "*FCHillMotion"
+        ; The game drops a movement that begins with the restraint or right after somebody appears. The first one waits
+        ; 0.55 seconds and is asked for twice. Then he is left alone for half a second, or his arms stay as they were.
+        ; It also moves nobody's arms outside of the picture. So one stands before the driver's eyes for that long, but
+        ; far off and under the ground, or right beside them in the dark. Arms that are right once stay right.
+        rWho.AuxVarSetFlt "*FCHillWait" 1.25
+    endif
+    let fWait := rWho.AuxVarGetFlt "*FCHillWait"
+    if fWait > 0
+        rWho.AuxVarSetFlt "*FCHillWait" (fWait - GetSecondsPassed)
+    endif
+    if fWait > 0
+        let fAsideX := fX + 1400 * (sin (player.GetAngle Z))
+        let fAsideY := fY + 1400 * (cos (player.GetAngle Z))
+        let fGround := 0 - 396
+        if player.AuxVarGetFlt "_FCHillStep" == 20 && player.AuxVarGetFlt "_FCTripTime" < 1.3
+            ; Before the crosses it is black, and the driver is still on the road. There everybody stands round them as on the hill.
+            let fAsideX := fX
+            let fAsideY := fY + 24000
+            let fGround := 45
+        endif
+        ; Once is enough. Held there on every frame, he does not take up the movement.
+        let fOff := (abs ((rWho.GetPos X) - fAsideX)) + (abs ((rWho.GetPos Y) - fAsideY)) + (abs ((rWho.GetPos Z) - fGround))
+        if fOff > 300
+            rWho.SetPosEx fAsideX fAsideY fGround
+        endif
+    endif
+    if fWait > 0.7
+        return
+    endif
+    if eval (rWho.AuxVarGetRef "*FCHillMotion") != rMotion
+        ; An enabled person can spend a few frames waiting for a skeleton.
+        if (rWho.GetNifScale "Bip01" 1) <= 0
+            return
+        endif
+        rWho.PlayIdleEx rMotion
+        rWho.AuxVarSetRef "*FCHillMotion" rMotion
+    endif
+    if fWait > 0
+        if fWait > 0.5 && fWait <= 0.55
+            rWho.PlayIdleEx rMotion
+            rWho.AuxVarSetFlt "*FCHillWait" 0.5
+        endif
+        return
+    endif
+    rWho.SetAngle Z fTurn
+    rWho.SetPosEx fX fY fZ
+    SetFunctionValue 1
+end

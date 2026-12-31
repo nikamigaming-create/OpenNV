@@ -14,10 +14,16 @@ internal static class CaravanSourceContracts
         MatchRules();
         CollectionSchema();
         var noticeCode = new byte[64];
-        noticeCode[0] = 0xb9; U32(1).CopyTo(noticeCode, 1); noticeCode[5] = 0xe8;
-        noticeCode[10] = 0xd9; noticeCode[11] = 0x05; U32(2).CopyTo(noticeCode, 12);
-        noticeCode[16] = 0x68; U32(3).CopyTo(noticeCode, 17);
-        noticeCode[21] = 0x68; U32(4).CopyTo(noticeCode, 22);
+        noticeCode[0] = 0xb9;
+        U32(1).CopyTo(noticeCode, 1);
+        noticeCode[5] = 0xe8;
+        noticeCode[10] = 0xd9;
+        noticeCode[11] = 0x05;
+        U32(2).CopyTo(noticeCode, 12);
+        noticeCode[16] = 0x68;
+        U32(3).CopyTo(noticeCode, 17);
+        noticeCode[21] = 0x68;
+        U32(4).CopyTo(noticeCode, 22);
         string? Literal(uint pointer) => pointer switch { 3 => "icon.dds", 4 => "UIPopUpFixture", _ => null };
         var notice = FalloutExecutableStringTable.ReadCaravanMinimumNotice(noticeCode, Literal,
             new Dictionary<uint, string> { [1] = "sCardCountText" }, address => address == 2 ? 2 : float.NaN);
@@ -30,31 +36,72 @@ internal static class CaravanSourceContracts
             0x83,0xc4,4,0x50,0x68,0,0,0,0,0x8d,0x45,0xd0,0x50,0xe8,0,0,0,0,0x83,0xc4,0x10,
             0x6a,0,0x51,0xd9,5,0,0,0,0,0xd9,0x1c,0x24,0x6a,0,0x68,0,0,0,0,0x6a,0,0x8d,0x4d,0xd0,
             0xe8,0,0,0,0,0x50,0xe8,0,0,0,0,0x83,0xc4,0x18];
-        unequipShape.CopyTo(unequipCode, 0); U32(1).CopyTo(unequipCode,1); U32(2).CopyTo(unequipCode,25);
-        U32(3).CopyTo(unequipCode,46); U32(4).CopyTo(unequipCode,56);
+        unequipShape.CopyTo(unequipCode, 0);
+        U32(1).CopyTo(unequipCode, 1);
+        U32(2).CopyTo(unequipCode, 25);
+        U32(3).CopyTo(unequipCode, 46);
+        U32(4).CopyTo(unequipCode, 56);
         var unequip = FalloutExecutableStringTable.ReadUnequipItemNotice(unequipCode,
             address => address == 2 ? "%s %s." : address == 4 ? "neutral.dds" : null,
-            new Dictionary<uint,string> { [1] = "sUnequipItemOnPlayer" }, address => address == 3 ? 2 : float.NaN);
+            new Dictionary<uint, string> { [1] = "sUnequipItemOnPlayer" }, address => address == 3 ? 2 : float.NaN);
         if (unequip.Format != "%s %s." || unequip.Icon != "neutral.dds" || unequip.Seconds != 2)
             throw new InvalidDataException("Unequip notice lost its source format/icon/lifetime.");
-        var equipCode = (byte[])unequipCode.Clone(); equipCode[12] = 0x4d; equipCode[14] = 0x51;
-        equipCode[30] = 0x55; equipCode[32] = 0x52;
+        var equipCode = (byte[])unequipCode.Clone();
+        equipCode[12] = 0x4d;
+        equipCode[14] = 0x51;
+        equipCode[30] = 0x55;
+        equipCode[32] = 0x52;
         var equip = FalloutExecutableStringTable.ReadEquipItemNotice(equipCode,
             address => address == 2 ? "%s %s." : address == 4 ? "neutral.dds" : null,
-            new Dictionary<uint,string> { [1] = "sEquipItemOnPlayer" }, address => address == 3 ? 2 : float.NaN);
+            new Dictionary<uint, string> { [1] = "sEquipItemOnPlayer" }, address => address == 3 ? 2 : float.NaN);
         if (equip != unequip) throw new InvalidDataException("Equip declaration lost its actual alternate compiler-register binding.");
+        foreach (var equipping in new[] { true, false })
+        {
+            var direct = new byte[112];
+            var format = equipping ? 28 : 24;
+            direct[0] = 0xff;
+            direct[1] = 0x35;
+            U32(5).CopyTo(direct, 2);
+            byte[] formatter = [0xe8,0,0,0,0,0x83,0xc4,4,0x50,0x8d,0x45,0xcc,0x68,0,0,0,0,0x50,
+                0xe8,0,0,0,0,0x8b,0x75,0xcc,0x83,0xc4,12,0xc7,4,0x24,0,0,0,0,0x6a,0,0x68,0,0,0,0,
+                0x6a,0,0x56,0xe8,0,0,0,0,0x8b,0,0,0,0,0,0x83,0xc4,20];
+            formatter.CopyTo(direct, format - 12);
+            U32(2).CopyTo(direct, format + 1);
+            U32(4).CopyTo(direct, format + 27);
+            BitConverter.GetBytes(2.75f).CopyTo(direct, format + 20);
+            string? DirectLiteral(uint key) => key == 2 ? "%s %s." : key == 4 ? "equipment.dds" : null;
+            var labels = new Dictionary<uint, string> { [1] = equipping ? "sEquipItemOnPlayer" : "sUnequipItemOnPlayer" };
+            FalloutEquipmentItemNotice ReadDirect() => equipping
+                ? FalloutExecutableStringTable.ReadEquipItemNotice(direct, DirectLiteral, labels, _ => float.NaN)
+                : FalloutExecutableStringTable.ReadUnequipItemNotice(direct, DirectLiteral, labels, _ => float.NaN);
+            if (ReadDirect() is not { Icon: "equipment.dds", Seconds: 2.75f })
+                throw new InvalidDataException("Direct equipment message lost the declared resource or duration.");
+            direct[format + 13] = 0xa8;
+            Reject(() => ReadDirect());
+            direct[format + 13] = 0xcc;
+            BitConverter.GetBytes(float.NaN).CopyTo(direct, format + 20);
+            Reject(() => ReadDirect());
+        }
         Reject(() => FalloutInventoryCommands.ReadEquipmentFlag(.5, true));
         if (!FalloutInventoryCommands.ReadEquipmentFlag(2, true) || FalloutInventoryCommands.ReadEquipmentFlag(-1, true) ||
             !FalloutInventoryCommands.ReadEquipmentFlag(-1, false)) throw new InvalidDataException("Equipment flags lost native signed-integer comparisons.");
         unequipCode[64] = 0xd4;
         Reject(() => FalloutExecutableStringTable.ReadUnequipItemNotice(unequipCode, _ => null,
-            new Dictionary<uint,string> { [1] = "sUnequipItemOnPlayer" }, _ => 2));
+            new Dictionary<uint, string> { [1] = "sUnequipItemOnPlayer" }, _ => 2));
         var quickCode = new byte[48];
         byte[] quickPrefix = [0x6a, 0, 0x51, 0xd9, 5, 0, 0, 0, 0, 0xd9, 0x1c, 0x24, 0x6a, 0, 0x68];
-        quickPrefix.CopyTo(quickCode, 0); U32(2).CopyTo(quickCode, 5); U32(3).CopyTo(quickCode, 15);
-        quickCode[19] = 0x6a; quickCode[21] = 0xb9; U32(1).CopyTo(quickCode, 22);
-        quickCode[26] = 0xe8; quickCode[31] = 0x50; quickCode[32] = 0xe8;
-        quickCode[37] = 0x83; quickCode[38] = 0xc4; quickCode[39] = 0x18;
+        quickPrefix.CopyTo(quickCode, 0);
+        U32(2).CopyTo(quickCode, 5);
+        U32(3).CopyTo(quickCode, 15);
+        quickCode[19] = 0x6a;
+        quickCode[21] = 0xb9;
+        U32(1).CopyTo(quickCode, 22);
+        quickCode[26] = 0xe8;
+        quickCode[31] = 0x50;
+        quickCode[32] = 0xe8;
+        quickCode[37] = 0x83;
+        quickCode[38] = 0xc4;
+        quickCode[39] = 0x18;
         var quickNotice = FalloutExecutableStringTable.ReadQuickSaveNotice(quickCode, Literal,
             new Dictionary<uint, string> { [1] = "sQuickSaving" }, address => address == 2 ? 2 : float.NaN);
         if (quickNotice.Setting != "sQuickSaving" || quickNotice.Icon != "icon.dds" || quickNotice.Seconds != 2)
@@ -62,11 +109,35 @@ internal static class CaravanSourceContracts
         quickCode[1] = 1;
         Reject(() => FalloutExecutableStringTable.ReadQuickSaveNotice(quickCode, Literal,
             new Dictionary<uint, string> { [1] = "sQuickSaving" }, _ => 2));
+        var inline = new byte[33];
+        new byte[] { 0x51, 0xc7, 4, 0x24 }.CopyTo(inline, 0);
+        BitConverter.GetBytes(3.25f).CopyTo(inline, 4);
+        new byte[] { 0x8b, 0xf1, 0x6a, 0, 0x68 }.CopyTo(inline, 8);
+        U32(3).CopyTo(inline, 13);
+        new byte[] { 0x6a, 0, 0xff, 0x35 }.CopyTo(inline, 17);
+        U32(5).CopyTo(inline, 21);
+        inline[25] = 0xe8;
+        new byte[] { 0x83, 0xc4, 20 }.CopyTo(inline, 30);
+        FalloutQuickSaveNotice Notice(byte[] form) => FalloutExecutableStringTable.ReadQuickSaveNotice(form, Literal,
+            new Dictionary<uint, string> { [1] = "sQuickSaving" }, _ => throw new InvalidDataException());
+        if (Notice(inline) != new FalloutQuickSaveNotice("sQuickSaving", "icon.dds", 3.25f))
+            throw new InvalidDataException("Direct HUD notice lost its inline duration or bound setting.");
+        Reject(() => Notice(inline[..^1]));
+        var variant = (byte[])inline.Clone();
+        BitConverter.GetBytes(1.5f).CopyTo(variant, 4);
+        Reject(() => Notice(variant.Concat(inline).ToArray()));
+        inline[21]++;
+        Reject(() => Notice(inline));
+        inline[21]--;
+        BitConverter.GetBytes(float.NaN).CopyTo(inline, 4);
+        Reject(() => Notice(inline));
         var menuCode = new byte[512];
         byte[] openingCall = [0x6a, 0, 0x51, 0xd9, 0x45, 0xfc, 0xd9, 0x1c, 0x24,
             0x8b, 0x4d, 0xf8, 0x51, 0x8b, 0x55, 0xec, 0x52, 0x8b, 0x45, 0xf4, 0x50, 0xe8];
-        openingCall.CopyTo(menuCode, 0); BitConverter.GetBytes(300 - 26).CopyTo(menuCode, 22);
-        menuCode[300] = 0x68; U32(99).CopyTo(menuCode, 301);
+        openingCall.CopyTo(menuCode, 0);
+        BitConverter.GetBytes(300 - 26).CopyTo(menuCode, 22);
+        menuCode[300] = 0x68;
+        U32(99).CopyTo(menuCode, 301);
         string? MenuLiteral(uint value) => value == 99 ? "Data\\Menus\\fixture.xml" : null;
         if (FalloutExecutableStringTable.ReadCaravanMenuPath(menuCode, 0, MenuLiteral) != "Menus/fixture.xml")
             throw new InvalidDataException("Caravan menu path did not follow the source command opening call.");
@@ -132,7 +203,8 @@ internal static class CaravanSourceContracts
                 throw new InvalidDataException("Caravan joker did not preserve its unsuited source type.");
             Reject(() => FalloutCaravanCardAdapter.Interpret(card with { SecondIntv = 11 }, 0));
             Reject(() => FalloutCaravanCardAdapter.Interpret(card with { FirstIntv = 6 }, 0));
-            var recipient = Key(0x14); var delivered = new List<string>();
+            var recipient = Key(0x14);
+            var delivered = new List<string>();
             var values = new FalloutScriptValueContext(name => name.Equals("player", StringComparison.OrdinalIgnoreCase)
                     ? FalloutScriptValue.Form(0x14) : throw new NotSupportedException($"Unowned item value {name}."),
                 (_, _) => throw new NotSupportedException("Unowned item local mutation."),
@@ -144,7 +216,8 @@ internal static class CaravanSourceContracts
             if (FalloutInventoryScriptEvents.Dispatch(stack, stack.GetEffective(Key(0x20)), "OnAdd", recipient, itemExecution) != 2 ||
                 !delivered.SequenceEqual(["addcardtoplayer", "removeme"]))
                 throw new InvalidDataException("Inventory event lost source blocks, condition or command order.");
-            recipient = Key(0x900); delivered.Clear();
+            recipient = Key(0x900);
+            delivered.Clear();
             if (FalloutInventoryScriptEvents.Dispatch(stack, stack.GetEffective(Key(0x20)), "OnAdd", recipient, itemExecution) != 1 || delivered.Count != 0)
                 throw new InvalidDataException("Inventory event ignored its recipient filter or executed a returned branch.");
             var deck = FalloutCaravanDeck.Read(stack, stack.GetEffective(Key(0x30)));
@@ -209,7 +282,11 @@ internal static class CaravanSourceContracts
                 stale.LoadCell(FalloutCellSceneReader.Read(stack, Key(0x800)));
                 var inventory = new FalloutPlayerInventory();
                 inventory.PrepareChange = (_, _) => new FalloutInventoryChangeLease(() => stale.Get(Key(0x902)).Enabled = false, () => { });
-                try { stale.Take(Key(0x902), inventory, 1, null); throw new InvalidDataException("Stale scripted pickup was accepted."); }
+                try
+                {
+                    stale.Take(Key(0x902), inventory, 1, null);
+                    throw new InvalidDataException("Stale scripted pickup was accepted.");
+                }
                 catch (InvalidOperationException error) when (error.Message == "Item state changed during pickup.") { }
                 if (stale.Get(Key(0x902)).Taken || stale.Get(Key(0x902)).Enabled != false || inventory.Item(Key(0x25)) is not null ||
                     stale.PlayerCaravanCards.First.Count != 0)
@@ -220,7 +297,11 @@ internal static class CaravanSourceContracts
                 staleOwner.LoadCell(FalloutCellSceneReader.Read(stack, Key(0x800)));
                 var inventory = new FalloutPlayerInventory();
                 inventory.PrepareChange = (_, _) => new FalloutInventoryChangeLease(() => staleOwner.SetOwnership(Key(0x902), Key(7)), () => { });
-                try { staleOwner.Take(Key(0x902), inventory, 1, null); throw new InvalidDataException("Stale scripted ownership was accepted."); }
+                try
+                {
+                    staleOwner.Take(Key(0x902), inventory, 1, null);
+                    throw new InvalidDataException("Stale scripted ownership was accepted.");
+                }
                 catch (InvalidOperationException error) when (error.Message == "Item state changed during pickup.") { }
                 if (staleOwner.Get(Key(0x902)).Taken || inventory.Item(Key(0x25)) is not null ||
                     staleOwner.PlayerCaravanCards.First.Count != 0 || staleOwner.Ownership(Key(0x902)).Owner != Key(7))
@@ -245,7 +326,11 @@ internal static class CaravanSourceContracts
             }
             IReadOnlyList<string>? received = null;
             var executor = new FalloutReferenceScripts(stack, world, new(stack), new((_, _) => false, _ => { },
-                Command: (_, _, _, args) => { received = args.ToArray(); throw new NotSupportedException("Match owner is not bound."); }));
+                Command: (_, _, _, args) =>
+                {
+                    received = args.ToArray();
+                    throw new NotSupportedException("Match owner is not bound.");
+                }));
             var quest = stack.GetEffective(Key(0x40));
             Reject(() => executor.ExecuteStage(quest, quest.ReadSubrecords().ToArray(), "ShowCaravanMenu Deck 1 .25"));
             if (received is null || !received.SequenceEqual(["Deck", "1", "0.25"]))
@@ -256,7 +341,11 @@ internal static class CaravanSourceContracts
             FalloutFormKey? removedReference = null, removedDestination = null;
             var inventoryExecutor = new FalloutReferenceScripts(stack, world, new(stack), new((_, _) => false, _ => { },
                 InventoryContainer: reference => reference == Key(0x900) ? Key(0x900) : null,
-                RemoveInventoryInstance: (reference, destination) => { removedReference = reference; removedDestination = destination; }));
+                RemoveInventoryInstance: (reference, destination) =>
+                {
+                    removedReference = reference;
+                    removedDestination = destination;
+                }));
             inventoryExecutor.ExecuteStage(quest, quest.ReadSubrecords().ToArray(),
                 "if CardReference.GetContainer == CardReference\nCardReference.RemoveMe CardReference\nendif");
             if (removedReference != Key(0x900) || removedDestination != Key(0x900))
@@ -276,8 +365,11 @@ internal static class CaravanSourceContracts
         var upgraded = FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(prior);
         if (upgraded.Schema != FalloutNativeCampaignSave.ExpectedSchema || upgraded.PlayerCaravanCards is not null)
             throw new InvalidDataException("Legacy save admission invented Caravan collection history.");
-        var v62 = upgraded with { Schema = FalloutNativeCampaignSave.BeforeExecutableNoticeSchema,
-            PlayerCaravanCards = new([new("Fixture.esm", 0x20)], []) };
+        var v62 = upgraded with
+        {
+            Schema = FalloutNativeCampaignSave.BeforeExecutableNoticeSchema,
+            PlayerCaravanCards = new([new("Fixture.esm", 0x20)], [])
+        };
         if (FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(v62).PlayerCaravanCards?.First.Count != 1)
             throw new InvalidDataException("Previous save schema lost its known Caravan collection.");
         var notifications = new FalloutHudNotifications();
@@ -285,7 +377,7 @@ internal static class CaravanSourceContracts
         var withNotice = upgraded with { Scripts = new FalloutQuestScriptsSnapshot([], [], notifications.Capture()) };
         var noticeCold = JsonSerializer.Deserialize<FalloutNativeCampaignState>(JsonSerializer.Serialize(withNotice))!;
         var previous = FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(noticeCold with
-            { Schema = FalloutNativeCampaignSave.BeforePackageStartLocationSchema });
+        { Schema = FalloutNativeCampaignSave.BeforePackageStartLocationSchema });
         if (previous.Schema != FalloutNativeCampaignSave.ExpectedSchema || previous.Scripts?.Notifications?.Pending.Count != 1)
             throw new InvalidDataException("Previous save schema lost executable notifications during package-start location admission.");
         var restored = new FalloutHudNotifications();
@@ -293,14 +385,14 @@ internal static class CaravanSourceContracts
         if (restored.Capture().Pending.Single().Event.Text != "sCardCountText")
             throw new InvalidDataException("Cold save lost the source executable notice.");
         Reject(() => FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(withNotice with
-            { Schema = FalloutNativeCampaignSave.BeforeExecutableNoticeSchema }));
+        { Schema = FalloutNativeCampaignSave.BeforeExecutableNoticeSchema }));
         Reject(() => FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(prior with { PlayerCaravanCards = new([], []) }));
         var unknown = upgraded with { PlayerCaravanCards = new([], [], Known: false) };
         var cold = JsonSerializer.Deserialize<FalloutNativeCampaignState>(JsonSerializer.Serialize(unknown))!;
         if (FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(cold).PlayerCaravanCards is not { Known: false, First.Count: 0, Second.Count: 0 })
             throw new InvalidDataException("Campaign save lost unknown Caravan collection history.");
         Reject(() => FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(unknown with
-            { PlayerCaravanCards = new([new("Fixture.esm", 0x20)], [], Known: false) }));
+        { PlayerCaravanCards = new([new("Fixture.esm", 0x20)], [], Known: false) }));
     }
     private static void MatchRules()
     {
@@ -329,7 +421,11 @@ internal static class CaravanSourceContracts
         match.Disband(0);
         if (match.Discarded(0).Count != 2 || match.Lane(0, 0).Entries.Count != 0 || match.CurrentPlayer != 1)
             throw new InvalidDataException("Caravan disband did not transfer its cards to discard.");
-        try { match.PlayNumber(first[4].Identity, 1); throw new InvalidDataException("Opponent hand card was accepted."); }
+        try
+        {
+            match.PlayNumber(first[4].Identity, 1);
+            throw new InvalidDataException("Opponent hand card was accepted.");
+        }
         catch (InvalidOperationException) { }
         if (match.CurrentPlayer != 1 || match.Hand(1).Count != 5)
             throw new InvalidDataException("Rejected action changed Caravan turn or hand.");
@@ -356,7 +452,8 @@ internal static class CaravanSourceContracts
         if (JsonSerializer.Serialize(cold.Capture()) != encoded)
             throw new InvalidDataException("Cold Caravan match lost card zones, lane order or turn state.");
         var nextCard = cold.Hand(cold.CurrentPlayer)[0].Identity;
-        modifiers.Discard(nextCard); cold.Discard(nextCard);
+        modifiers.Discard(nextCard);
+        cold.Discard(nextCard);
         if (JsonSerializer.Serialize(cold.Capture()) != JsonSerializer.Serialize(modifiers.Capture()))
             throw new InvalidDataException("Cold Caravan continuation changed its next transition.");
         Reject(() => FalloutCaravanMatch.Restore(snapshot with { FirstStock = snapshot.FirstStock.Append(snapshot.FirstHand[0]).ToArray() }));
@@ -375,7 +472,11 @@ internal static class CaravanSourceContracts
         if (board.Total(0, 0) != 29 || board.GetLane(0, 0).Direction != FalloutCaravanRules.Direction.Descending ||
             board.GetLane(0, 0).Entries[0].Modifiers[0].Identity != Id(3))
             throw new InvalidDataException("Caravan board lost its ordered cards, modifiers or direction.");
-        try { board.PlayNumber(1, 0, Id(1), new(2, hearts)); throw new InvalidDataException("Duplicate card instance was accepted."); }
+        try
+        {
+            board.PlayNumber(1, 0, Id(1), new(2, hearts));
+            throw new InvalidDataException("Duplicate card instance was accepted.");
+        }
         catch (InvalidOperationException) { }
         if (board.GetLane(1, 0).Entries.Count != 0) throw new InvalidDataException("Rejected card changed the board.");
         var removed = board.Disband(0, 0);
@@ -447,20 +548,30 @@ internal static class CaravanSourceContracts
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Group(uint cell, byte[] data)
     {
-        var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), cell);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 6); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 6);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string name, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
+        var data = Join(fields);
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(result, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id); data.CopyTo(result, 24); return result;
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        data.CopyTo(result, 24);
+        return result;
     }
 }

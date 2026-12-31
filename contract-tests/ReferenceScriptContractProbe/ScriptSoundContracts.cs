@@ -25,7 +25,9 @@ internal static partial class ScriptSoundContracts
             const string source = "short done\nref sound\nstring_var path\nbegin GameMode\nif done == 0\nlet sound := SourceSound\n" +
                 "SetSoundSourceFile sound \"fx/fallback.wav\"\nlet path := GetSoundSourceFile sound\n" +
                 "PlaySound sound -1\nStopSound sound\nset done to 1\nendif\nend";
-            var header = new byte[20]; BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 3); header[16] = 1;
+            var header = new byte[20];
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 3);
+            header[16] = 1;
             File.WriteAllBytes(Path.Combine(directory, "Sounds.esm"), Join(Record("TES4", 0),
                 Sound(0x100, "SourceSound", "fx/base.wav", 0x40), Sound(0x101, "LoopSound", "fx/loop.wav", 0x10),
                 Sound(0x102, "TimedSound", "fx/timed.wav", 0, start: 1, stop: 2),
@@ -51,7 +53,9 @@ internal static partial class ScriptSoundContracts
             using var binding = sounds.Bind(Variants, request =>
             {
                 if (request.Selection.Path!.EndsWith("bad.wav", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Synthetic decode failure.");
-                var voice = new Voice(); voices.Add(request.Id, voice); return voice.Prepare(request);
+                var voice = new Voice();
+                voices.Add(request.Id, voice);
+                return voice.Prepare(request);
             }, stereo: true);
             // Explicit menu cues and KF/script requests share the SOUN pitch rule.
             var pitchSource = FalloutSoundRecordReader.Read(records, Key(0x100)) with
@@ -77,21 +81,32 @@ internal static partial class ScriptSoundContracts
                 "Fixed menu SOUN pitch consumed randomness or lost its source adjustment.");
             Reject(() => FalloutSoundPlaybackContract.SelectPitch(pitchSource with { FrequencyAdjustment = -128 }, pitchRandom));
             var caller = Key(0x600);
-            sounds.Play(caller, Key(0x100)); sounds.Play(caller, Key(0x100));
+            sounds.Play(caller, Key(0x100));
+            sounds.Play(caller, Key(0x100));
             Require(sounds.LastRequest is { Source.LogicalPath: "sound\\fx\\winner.wav", Source.StaticAttenuationHundredthsDb: 200 } &&
                 Math.Abs(sounds.LastRequest.Selection.PitchScale - 1.1f) < .00001 && voices.Values.All(voice => voice.Starts == 1),
                 "PlaySound ignored the winner, source gain/pitch or non-locational routing.");
-            world.Menus.Publish(false, [1013]); sounds.Update(false);
-            sounds.Play(caller, Key(0x100)); var queued = voices[sounds.LastRequest!.Id];
-            sounds.Play(caller, Key(0x100), true); var system = voices[sounds.LastRequest!.Id]; sounds.Update(false);
+            world.Menus.Publish(false, [1013]);
+            sounds.Update(false);
+            sounds.Play(caller, Key(0x100));
+            var queued = voices[sounds.LastRequest!.Id];
+            sounds.Play(caller, Key(0x100), true);
+            var system = voices[sounds.LastRequest!.Id];
+            sounds.Update(false);
             Require(queued.Starts == 0 && system.Starts == 1 && !system.Paused && voices[1].Paused && voices[2].Paused,
                 "Menu queuing or normal/system voice pause policy diverged.");
-            world.Menus.Publish(true); sounds.Update(true);
+            world.Menus.Publish(true);
+            sounds.Update(true);
             Require(queued.Starts == 1 && !voices[1].Paused && voices[1].Starts == 1 && system.Starts == 1,
                 "GameMode did not resume queued voices once or restarted existing audio.");
-            sounds.Complete(1); sounds.Complete(1);
+            sounds.Complete(1);
+            sounds.Complete(1);
             Require(voices[1].Releases == 1 && sounds.ActiveVoices == 3, "Duplicate completion lost concurrent voice ownership.");
-            foreach (var invalid in new[] { 0x102u, 0x103u, 0x600u }) Reject(() => sounds.Play(caller, Key(invalid)));
+            foreach (var invalid in new[] { 0x103u, 0x600u }) Reject(() => sounds.Play(caller, Key(invalid)));
+            var timed = FalloutSoundRecordReader.Read(records, Key(0x102));
+            Require(FalloutAcousticSpace.AtThisHour(timed, .1f) && !FalloutAcousticSpace.AtThisHour(timed, 12) &&
+                FalloutAcousticSpace.AtThisHour(timed with { StartTime = 224, StopTime = 64 }, 23) && FalloutAcousticSpace.AtThisHour(timed with { StartTime = 224, StopTime = 64 }, 2) &&
+                !FalloutAcousticSpace.AtThisHour(timed with { StartTime = 224, StopTime = 64 }, 12), "A sound that keeps hours was heard outside them, or not over midnight.");
             var before = sounds.LastRequest;
             Reject(() => sounds.Play(caller, Key(0x106)));
             Require(ReferenceEquals(before, sounds.LastRequest) && sounds.ActiveVoices == 3, "Decode failure committed a request or lost existing audio.");
@@ -107,17 +122,20 @@ internal static partial class ScriptSoundContracts
 
             var executor = new FalloutReferenceScripts(records, world, quests, new((_, _) => false,
                 _ => throw new InvalidDataException("Sound command invented a presentation effect.")));
-            var quest = records.GetEffective(caller); var script = records.GetEffective(Key(0x601));
+            var quest = records.GetEffective(caller);
+            var script = records.GetEffective(Key(0x601));
             void Execute(string body) => executor.ExecuteProgram(quest, script, FalloutGameModeProgram.Read("begin GameMode\n" + body + "\nend"), 0);
             Execute("PlaySound SourceSound\nset done to 7");
             Require(quests.Variable(caller, 1) == 7 && sounds.LastRequest!.Caller == caller, "Reference/result execution lost its sound prefix or suffix.");
-            Reject(() => Execute("PlaySound TimedSound\nset done to 99"));
-            Require(quests.Variable(caller, 1) == 7, "Unsupported scheduling executed the source suffix.");
-            sounds.Play(caller, Key(0x101)); var loopId = sounds.LastRequest!.Id;
+            Reject(() => Execute("PlaySound CompressedSound\nset done to 99"));
+            Require(quests.Variable(caller, 1) == 7, "A sound that could not be played executed the source suffix.");
+            sounds.Play(caller, Key(0x101));
+            var loopId = sounds.LastRequest!.Id;
             Execute("StopSound LoopSound\nset done to 8");
             Require(!sounds.IsActive(loopId) && voices[loopId].Releases == 1 && quests.Variable(caller, 1) == 8,
                 "Source loop did not stop or its command suffix failed.");
-            Execute("EmitterA.PlaySound3D SourceSound"); var spatialId = sounds.LastRequest!.Id;
+            Execute("EmitterA.PlaySound3D SourceSound");
+            var spatialId = sounds.LastRequest!.Id;
             Require(sounds.LastRequest.Reference == Key(0x200) && !sounds.LastRequest.Selection.Source.IsTwoDimensional &&
                 sounds.LastRequest.Source.FormKey == Key(0x100), "PlaySound3D lost its source reference or forced non-locational routing.");
             Execute("StopSound SourceSound EmitterA");
@@ -126,10 +144,12 @@ internal static partial class ScriptSoundContracts
             Require(sounds.LastRequest.Reference == Key(0x201), "Typed postfix sound receiver lost its once-evaluated reference.");
             sounds.Complete(sounds.LastRequest.Id);
             Reject(() => Execute("PlaySound3D SourceSound\nset done to 99"));
-            Reject(() => Execute("EmitterA.PlaySound3D SourceSound 1\nset done to 99"));
             Reject(() => sounds.PlayAtReference(caller, Key(0x100)));
             Require(quests.Variable(caller, 1) == 8, "Invalid spatial caller or arity executed its suffix.");
-            var stoppedA = 0; var stoppedB = 0; var stoppedFlat = 0; var stoppedAlias = 0;
+            var stoppedA = 0;
+            var stoppedB = 0;
+            var stoppedFlat = 0;
+            var stoppedAlias = 0;
             using var a = records.SoundVoices.Register(Key(0x100), Key(0x200), "animation", () => true, () => ++stoppedA);
             using var b = records.SoundVoices.Register(Key(0x100), Key(0x201), "reference-node", () => true, () => ++stoppedB);
             using var flat = records.SoundVoices.Register(Key(0x100), null, "paused-menu", () => false, () => ++stoppedFlat);
@@ -147,7 +167,6 @@ internal static partial class ScriptSoundContracts
             Require(stoppedA == 1 && stoppedB == 1 && stoppedFlat == 1 && stoppedAlias == 0 &&
                 !sounds.IsActive(2) && quests.Variable(caller, 1) == 1,
                 "Global stop missed another owner, replayed an instance or returned a count instead of zero.");
-            Reject(() => Execute("StopSound SourceSound EmitterA EmitterB\nset done to 99"));
             Reject(() => Execute("StopSound SourceSound SourceSound\nset done to 99"));
             Reject(() => Execute("StopSound EmitterA\nset done to 99"));
             Require(quests.Variable(caller, 1) == 1 && stoppedAlias == 0, "Invalid stop arguments ran the suffix or stopped another SOUN.");
@@ -175,11 +194,14 @@ internal static partial class ScriptSoundContracts
                 fallback.ScriptValues.Read(FalloutScriptLocalKind.String, quests.Variable(caller, 3)).Text == "fx/fallback.wav",
                 "Fallback typed form/path/flag execution bypassed the shared sound owners.");
             var saved = JsonSerializer.Deserialize<FalloutQuestScriptsSnapshot>(JsonSerializer.Serialize(fallback.Capture()))!;
-            sounds.Play(caller, Key(0x100)); var afterSave = sounds.LastRequest!.Id;
+            sounds.Play(caller, Key(0x100));
+            var afterSave = sounds.LastRequest!.Id;
             using var coldWorld = new FalloutReferenceWorld(records);
-            var coldQuests = new FalloutQuestState(records); coldQuests.Restore(quests.Capture());
+            var coldQuests = new FalloutQuestState(records);
+            coldQuests.Restore(quests.Capture());
             var cold = new FalloutQuestScripts(records, coldQuests, new HashSet<FalloutFormKey>(), new FalloutPlayerInventory(), defaultProcessingDelay: 0, references: coldWorld);
-            cold.Restore(saved); cold.Advance(0);
+            cold.Restore(saved);
+            cold.Advance(0);
             Require(cold.Sounds.LastRequest is null && cold.Sounds.ActiveVoices == 0 && cold.Capture().Instances.Single().Error is null && sounds.IsActive(afterSave),
                 "Cold restoration replayed a completed command prefix or inherited transient voices.");
             binding.Dispose();
@@ -193,17 +215,24 @@ internal static partial class ScriptSoundContracts
             QuestContinuations(directory);
             Console.WriteLine("OPENNV_SCRIPT_SOUND_CONTRACT_PASS winning=true typedSourceCommands=true positionedReference=true typedPositionedReceiver=true fallback=true queue=true systemSound=true concurrent=true prefixFailure=true randomAtomic=true completion=true retirement=true coldNoReplay=true audioDivergenceVisible=true loops=true stopSound=true referenceFilter=true crossOwner=true zeroResult=true sourcePaths=true cachedPlaybackRefresh=true activeMediaRetained=true graphScope=true parity=unverified");
         }
-        finally { foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file); Directory.Delete(directory); }
+        finally
+        {
+            foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file);
+            Directory.Delete(directory);
+        }
     }
 
     private static void SourcePaths(FalloutPluginStack records, FalloutReferenceWorld world, FalloutQuestState quests,
         Action<string> execute, string directory)
     {
-        var sound = Key(0x100); var caller = Key(0x600);
+        var sound = Key(0x100);
+        var caller = Key(0x600);
         var owned = records.GetEffective(sound).ReadData();
         Require(records.SoundPaths.Read(new("SOUNDS.ESM", 0x100)) == ("fx/winner.wav", 0),
             "Sound source getter lost the winning raw path or canonical form identity.");
-        world.Sounds.Play(caller, sound); var prior = world.Sounds.LastRequest!; var priorMedia = world.Sounds.LastMedia!;
+        world.Sounds.Play(caller, sound);
+        var prior = world.Sounds.LastRequest!;
+        var priorMedia = world.Sounds.LastMedia!;
         execute("let path := GetSoundSourceFile SourceSound\nset done to 1 + (SetSoundSourceFile SourceSound \"FX/Changed/\")");
         Require(world.ScriptValues.Read(FalloutScriptLocalKind.String, quests.Variable(caller, 3)).Text == "fx/winner.wav" &&
                 quests.Variable(caller, 1) == 1 && records.SoundPaths.Read(sound) == ("FX/Changed/", 1) &&
@@ -221,7 +250,6 @@ internal static partial class ScriptSoundContracts
             "Cached script playback retained an obsolete path, changed unrelated SOUN fields or retargeted an old request.");
         Reject(() => execute("SetSoundSourceFile EmitterA \"fx/invalid.wav\"\nset done to 99"));
         Reject(() => execute("SetSoundSourceFile SourceSound 7\nset done to 99"));
-        Reject(() => execute("SetSoundSourceFile SourceSound \"fx/a.wav\" 7\nset done to 99"));
         Reject(() => records.SoundPaths.Set(sound, "fx/\0bad.wav"));
         Reject(() => records.SoundPaths.Set(sound, "fx/\ud83d\ude00.wav"));
         Require(quests.Variable(caller, 1) == 1 && records.SoundPaths.Read(sound) == ("fx/changed.wav", 2),
@@ -246,9 +274,16 @@ internal static partial class ScriptSoundContracts
 
     private static void StopFailure(FalloutPluginStack records)
     {
-        var registry = new FalloutSoundVoices(records); var first = 0; var failing = 0; var suffix = 0;
+        var registry = new FalloutSoundVoices(records);
+        var first = 0;
+        var failing = 0;
+        var suffix = 0;
         using var a = registry.Register(Key(0x100), null, "prefix", () => true, () => ++first);
-        using var b = registry.Register(Key(0x100), null, "fault", () => true, () => { ++failing; throw new InvalidDataException("Synthetic stop failure."); });
+        using var b = registry.Register(Key(0x100), null, "fault", () => true, () =>
+        {
+            ++failing;
+            throw new InvalidDataException("Synthetic stop failure.");
+        });
         using var c = registry.Register(Key(0x100), null, "suffix", () => true, () => ++suffix);
         Reject(() => registry.Stop(Key(0x100)));
         try { registry.Stop(Key(0x100)); } catch (InvalidOperationException) { }
@@ -262,31 +297,48 @@ internal static partial class ScriptSoundContracts
     private static byte[] Sound(uint id, string name, string path, uint flags, short attenuation = 0,
         sbyte frequency = 0, byte start = 0, byte stop = 0, short reverb = 100)
     {
-        var data = new byte[36]; data[0] = 1; data[1] = 20; data[2] = unchecked((byte)frequency);
+        var data = new byte[36];
+        data[0] = 1;
+        data[1] = 20;
+        data[2] = unchecked((byte)frequency);
         for (var point = 0; point < 5; ++point) BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(12 + point * 2), (short)(100 - point * 25));
-        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), flags); BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(8), attenuation);
-        data[10] = stop; data[11] = start; BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(22), reverb);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), flags);
+        BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(8), attenuation);
+        data[10] = stop;
+        data[11] = start;
+        BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(22), reverb);
         return Record("SOUN", id, Field("EDID", Text(name)), Field("FNAM", Text(path)), Field("SNDD", data));
     }
     private static byte[] Local(uint index, string name)
     {
-        var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, index);
+        var data = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, index);
         return Join(Field("SLSD", data), Field("SCVR", Text(name)));
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
-        data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

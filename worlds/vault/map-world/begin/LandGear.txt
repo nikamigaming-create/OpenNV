@@ -1,0 +1,37 @@
+; What the driver has after waking in another land: the bag with the road gear, a wrist computer, and the list of what 77 needs.
+; The list is a quest and a note, and LandHere.txt gives it.
+int iDest
+ref rThing
+ref rBag
+ref rCall
+ref rBegin
+begin function {iDest}
+    ; The map is behind the driver, as after the first trip to the Mojave.
+    let rBegin := GetFormFromMod "OpenNV.esp" "000B00"
+    StopQuest rBegin
+    player.AuxVarSetFlt "*FCVaultEntered" 3
+    let rThing := GetFormFromMod "FalloutNV.esm" "015038"
+    if player.GetItemCount rThing == 0
+        player.AddItem rThing 1 1
+        player.EquipItem rThing 0 1
+        let rThing := GetFormFromMod "FalloutNV.esm" "025B83"
+        player.AddItem rThing 1 1
+        player.EquipItem rThing 0 1
+    endif
+    ; The bag of the first trip may still wait beside a doctor's door or a vault's. It is given once.
+    let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+    if player.AuxVarGetFlt "_FCTripOrigin" == 0 && player.AuxVarGetFlt "_FCLandGear" == 0
+        player.AuxVarSetFlt "_FCLandGear" 1
+        if iDest == 7
+            ; A bag would sink. The driver has it on.
+            rBag.RemoveAllItems player 1 1
+        else
+            rBag.MoveTo player 40 60 4
+        endif
+    endif
+    if iDest == 7
+        MessageEx "77 went down with the causeway. The sea gives things back on the Low Road, in the Glades. Ground under your feet comes first."
+    endif
+    let rCall := CompileScript "FCVault/LandHere.txt"
+    Call rCall iDest 1
+end

@@ -25,7 +25,8 @@ internal sealed class FalloutWeaponAnimationTimeline
         bool loop = false, bool weaponCadence = false)
     {
         _loop = loop;
-        _start = start; _frequency = frequency;
+        _start = start;
+        _frequency = frequency;
         foreach (var key in keys)
             if (key.Value.StartsWith("a:", StringComparison.OrdinalIgnoreCase) && key.Value.Length >= 3)
             {

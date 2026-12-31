@@ -51,12 +51,15 @@ internal static class FalloutVatsLabelLayout
             for (var i = 0; i < positions.Length; i++)
                 for (var j = i + 1; j < positions.Length; j++)
                 {
-                    var first = positions[i]; var second = positions[j];
+                    var first = positions[i];
+                    var second = positions[j];
                     if (MathF.Abs(first.X - second.X) >= 150 || MathF.Abs(first.Y - second.Y) >= 100) continue;
                     if (first == second) second.X += 1;
                     var midpoint = Vector2.Min(first, second) + Vector2.Abs(first - second) / 2;
-                    var a = first - midpoint; var b = second - midpoint;
-                    var aLength = a.Length(); var bLength = b.Length();
+                    var a = first - midpoint;
+                    var b = second - midpoint;
+                    var aLength = a.Length();
+                    var bLength = b.Length();
                     if (aLength <= 1e-6f || bLength <= 1e-6f)
                         throw new NotSupportedException("VATS label separation reached an unowned degenerate native division.");
                     positions[i] = Vector2.Clamp(midpoint + a / aLength * halfSeparation, minimum, maximum);

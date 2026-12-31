@@ -25,7 +25,10 @@ internal static class OwnedReferenceInteractionProbe
             effects.Add(effect);
             if (effect.Kind == FalloutReferenceEffectKind.SetStage) quests.EnterStage(effect.Target!.Value, effect.Stage);
         }));
-        void Require(bool accepted, string message) { if (!accepted) throw new InvalidDataException(message); }
+        void Require(bool accepted, string message)
+        {
+            if (!accepted) throw new InvalidDataException(message);
+        }
         void Dispatch(FalloutFormKey reference, string name)
         {
             var result = scripts.Dispatch(reference, name, player);
@@ -68,7 +71,8 @@ internal static class OwnedReferenceInteractionProbe
         world.ChangeActorValue(doctor, "Variable01", "modav", 2);
         Require(world.ActorValue(doctor, "Variable01") == 5, "Actor value modifiers replaced the source base.");
         world.ChangeActorValue(doctor, "Variable01", "forceav", 7);
-        using var actorCold = new FalloutReferenceWorld(records); actorCold.Restore(world.Capture());
+        using var actorCold = new FalloutReferenceWorld(records);
+        actorCold.Restore(world.Capture());
         Require(actorCold.ActorValue(doctor, "Variable01") == 7 && actorCold.Get(doctor).ActorValues["variable01"].Base == 3,
             "Cold actor state lost its value or separate modifier pool.");
         using var coldWorld = new FalloutReferenceWorld(records);
@@ -127,8 +131,9 @@ internal static class OwnedReferenceInteractionProbe
         var originalRobotCell = world.Get(repairedRobot).Cell;
         Require(!world.IsEnabled(repairedRobot), "Repair fixture lost the source working actor's initial disabled state.");
         world.MoveTo(repairedRobot, brokenRobot);
-        var repairScene = world.ComposeResidency(FalloutCellSceneReader.Read(records, world.Get(brokenRobot).Cell), .0142875f);
-        world.ReplaceResidentCell(repairScene);
+        var repairArrival = world.CompareResidency(FalloutCellSceneReader.Read(records, world.Get(brokenRobot).Cell), .0142875f, null, null);
+        var repairScene = repairArrival.Scene;
+        world.FollowResidency(repairArrival);
         Require(world.IsResident(repairedRobot) && !world.IsEnabled(repairedRobot) && world.Get(repairedRobot).Cell == originalRobotCell &&
             repairScene.References.Single(reference => reference.FormKey == repairedRobot).Position.SequenceEqual(world.Placement(brokenRobot).Position),
             "Owned MoveTo did not retain the real disabled companion in its destination cell.");

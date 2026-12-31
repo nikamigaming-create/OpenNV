@@ -10,7 +10,10 @@ public partial class NativeNifInstanceAudit
         using var content = OpenConvexListContent(root, options);
         var paths = content.ResourcePathsUnder("meshes").Where(path => path.EndsWith(".nif", StringComparison.OrdinalIgnoreCase)).ToArray();
         if (paths.Length == 0) throw new InvalidDataException("The selected source has no winning NIF models to inspect.");
-        var failures = 0; var inspected = 0; var models = 0; var lists = 0;
+        var failures = 0;
+        var inspected = 0;
+        var models = 0;
+        var lists = 0;
         foreach (var path in paths)
         {
             string? identity = null;
@@ -22,7 +25,8 @@ public partial class NativeNifInstanceAudit
                     .Select(block => (FalloutNifConvexListShape)source.ReadObject(block.Index)).ToArray();
                 ++inspected;
                 if (declarations.Length == 0) continue;
-                ++models; lists += declarations.Length;
+                ++models;
+                lists += declarations.Length;
                 GD.Print("OPENNV_CONVEX_LIST_SOURCE " + JsonSerializer.Serialize(new
                 {
                     path,

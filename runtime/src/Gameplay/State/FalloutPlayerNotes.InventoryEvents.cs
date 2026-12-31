@@ -16,13 +16,20 @@ internal sealed partial class FalloutPlayerNotes
         var started = false;
         void Publish(FalloutPlayerNotes source, long revision)
         {
-            _notes.Clear(); _notes.AddRange(source._notes); Known = source.Known; Revision = revision;
+            _notes.Clear();
+            _notes.AddRange(source._notes);
+            Known = source.Known;
+            Revision = revision;
         }
         return new(() =>
         {
             if (Revision != expectedRevision)
                 throw new InvalidOperationException("Note membership changed during inventory-event preparation.");
-            started = true; Publish(after, after.Revision);
-        }, () => { if (started) Publish(before, expectedRevision); });
+            started = true;
+            Publish(after, after.Revision);
+        }, () =>
+        {
+            if (started) Publish(before, expectedRevision);
+        });
     }
 }

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
@@ -17,7 +18,8 @@ internal sealed partial class NativeOwnedScreenBlood(FalloutScreenBlood owner,
 
     public override void _Ready()
     {
-        ProcessMode = ProcessModeEnum.Always; ProcessPriority = int.MinValue + 2;
+        ProcessMode = ProcessModeEnum.Always;
+        ProcessPriority = int.MinValue + 2;
         _shader = new() { Code = """
             shader_type canvas_item;
             render_mode unshaded, blend_mul;
@@ -45,21 +47,34 @@ internal sealed partial class NativeOwnedScreenBlood(FalloutScreenBlood owner,
         var image = NativeDdsTexture.Load(payload, identity);
         if (image.GetWidth() < 2 || image.GetHeight() < 2)
         {
-            image.Dispose(); throw new InvalidDataException("Owned blood texture cannot contain its source atlas.");
+            image.Dispose();
+            throw new InvalidDataException("Owned blood texture cannot contain its source atlas.");
         }
         texture = new(image, new(path, identity, Convert.ToHexString(SHA256.HashData(payload))));
-        _textures.Add(key, texture); return texture;
+        _textures.Add(key, texture);
+        return texture;
     }
 
     private FalloutScreenBloodPresentation Prepare(FalloutScreenBloodRequest request)
     {
-        var mask = Read(request.Mask); var color = Read(request.Color);
-        var material = new ShaderMaterial { Shader = _shader };
-        material.SetShaderParameter("blood_mask", mask.Image); material.SetShaderParameter("blood_color", color.Image);
+        var mask = Read(request.Mask);
+        var color = Read(request.Color);
+        var material = NativeHold.Keep(new ShaderMaterial { Shader = _shader });
+        material.SetShaderParameter("blood_mask", mask.Image);
+        material.SetShaderParameter("blood_color", color.Image);
         var xr = GetViewport().UseXR;
         var group = new NativeScreenBloodGroup(request.Drops) { Name = $"ScreenBlood_{request.Id}", Material = material, Visible = !xr };
-        try { _layer.AddChild(group); _groups.Add(group); }
-        catch { group.Free(); material.Dispose(); throw; }
+        try
+        {
+            _layer.AddChild(group);
+            _groups.Add(group);
+        }
+        catch
+        {
+            group.Free();
+            material.Dispose();
+            throw;
+        }
         string[] unbound = xr
             ? ["directional-light-color-uv-offset", "directional-light-additive-flare", "source-color-transfer-and-layer-timing", "xr-final-eye-screen-blood-adapter"]
             : ["directional-light-color-uv-offset", "directional-light-additive-flare", "source-color-transfer-and-layer-timing"];
@@ -69,46 +84,31 @@ internal sealed partial class NativeOwnedScreenBlood(FalloutScreenBlood owner,
         return new([mask.Media, color.Media], fade => material.SetShaderParameter("group_fade", fade), () =>
         {
             if (released) return;
-            released = true; _groups.Remove(group);
-            if (IsInstanceValid(group)) { group.Visible = false; group.QueueFree(); }
+            released = true;
+            _groups.Remove(group);
+            if (IsInstanceValid(group))
+            {
+                group.Visible = false;
+                group.QueueFree();
+            }
         }, unbound);
     }
 
     public override void _Process(double delta)
     {
         try { owner.Advance(delta, !GetTree().Paused && menus.Query() == 0); }
-        catch (Exception error) { SetProcess(false); GD.PushError($"OPENNV_SCREEN_BLOOD_FAILURE {error}"); }
+        catch (Exception error)
+        {
+            SetProcess(false);
+            GD.PushError($"OPENNV_SCREEN_BLOOD_FAILURE {error}");
+        }
     }
     public override void _ExitTree()
     {
-        _binding?.Dispose(); _binding = null;
+        _binding?.Dispose();
+        _binding = null;
         foreach (var texture in _textures.Values) texture.Image.Dispose();
-        _textures.Clear(); _shader?.Dispose();
+        _textures.Clear();
+        _shader?.Dispose();
     }
-}
-
-internal sealed partial class NativeScreenBloodGroup(IReadOnlyList<FalloutScreenBloodDrop> drops) : Node2D
-{
-    private Vector2 _size;
-    public override void _Process(double delta)
-    {
-        var size = GetViewportRect().Size;
-        if (_size == size) return;
-        _size = size; QueueRedraw();
-    }
-    public override void _Draw()
-    {
-        var size = GetViewportRect().Size;
-        foreach (var drop in drops)
-        {
-            var center = new Vector2((drop.X * .5f + .5f) * size.X, (.5f - drop.Y * .5f) * size.Y);
-            var radius = drop.HalfSize * size.Y;
-            Vector2[] points = [center + new Vector2(-radius, -radius), center + new Vector2(radius, -radius),
-                center + new Vector2(radius, radius), center + new Vector2(-radius, radius)];
-            Vector2[] uv = [new(drop.AtlasU + .5f, drop.AtlasV + .5f), new(drop.AtlasU, drop.AtlasV + .5f),
-                new(drop.AtlasU, drop.AtlasV), new(drop.AtlasU + .5f, drop.AtlasV)];
-            DrawPolygon(points, [new Color(1, 1, 1, drop.Opacity)], uv);
-        }
-    }
-    public override void _Notification(int what) { if (what == NotificationPredelete) Material?.Dispose(); }
 }

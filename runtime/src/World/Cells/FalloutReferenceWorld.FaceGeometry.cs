@@ -48,7 +48,8 @@ internal sealed partial class FalloutReferenceWorld
         var presetFace = FalloutNpcAppearanceResolver.ReadFaceGen(presetModel, presetModel.ReadSubrecords().ToArray());
         if (_actorOverrides.GetValueOrDefault(preset.FormKey)?.FaceGeometry is { } changedPreset)
             presetFace = presetFace with { SymmetricGeometry = changedPreset.SymmetricGeometry, AsymmetricGeometry = changedPreset.AsymmetricGeometry };
-        var race = RequireRace(ActorRace(target)); var controls = FaceControls;
+        var race = RequireRace(ActorRace(target));
+        var controls = FaceControls;
         var next = FalloutFaceGeometryMatch.Apply(ActorFace(target), ActorFace(source), presetFace,
             FalloutNpcAppearanceResolver.ReadRaceFaceGen(race, false), controls.Model, percentage);
         var model = ActorModel(target);

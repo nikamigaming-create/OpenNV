@@ -1,0 +1,242 @@
+; The recovered truck has to travel. Neither moving into the stop on
+; foot nor riding with a stranger completes the driver's last objective.
+ref rQuest
+ref rKey
+ref rBag
+ref rDoor
+ref rCab
+ref rRoad
+ref rHome
+ref rStop
+ref rYard
+ref rBody
+ref rEvent
+ref rHere
+ref rMarker
+ref rPick
+int iStage
+int iStep
+int iParts
+int iDone
+int iPark
+float fTurn
+float fStep
+float fWait
+begin function {}
+    let fStep := GetSecondsPassed
+    if MenuMode || fStep <= 0 || player.AuxVarGetFlt "_FCTripPhase"
+        return
+    endif
+    ; Enter calls us every ten frames. Loading screens and menus do not
+    ; count toward the stopped-driver prompt or a failed cell change.
+    if fStep > 0.1
+        let fStep := 0.1
+    endif
+    let fWait := (player.AuxVarGetFlt "*FCTruckWait") + fStep * 10
+    let iStep := player.AuxVarGetFlt "_FCTruckDrive"
+    let rHere := player.GetParentCell
+    let rQuest := GetFormFromMod "OpenNV.esp" "001901"
+    let rKey := GetFormFromMod "OpenNV.esp" "001902"
+    let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+    let rDoor := GetFormFromMod "OpenNV.esp" "001961"
+    let rCab := GetFormFromMod "OpenNV.esp" "000A01"
+    let rRoad := GetFormFromMod "OpenNV.esp" "000A00"
+    let rHome := player.AuxVarGetRef "_FCTruckHome"
+    let rStop := GetFormFromMod "OpenNV.esp" "000D00"
+    let rYard := GetFormFromMod "OpenNV.esp" "0019B0"
+    let iStage := GetStage rQuest
+    if iStep == 0
+        if player.AuxVarGetFlt "*FCTruckGo" == 0
+            return
+        endif
+        player.AuxVarErase "*FCTruckGo"
+        if iStage != 40 && iStage != 45
+            return
+        endif
+        if eval !(IsReference rCab) || !(IsReference rHome) || !(IsReference rYard) || !(IsReference rDoor)
+            return
+        endif
+        if eval (rHome.GetParentCell) != rStop || (rYard.GetParentCell) != rStop || (rCab.GetParentCell) != rRoad
+            return
+        endif
+        if eval (player.AuxVarGetRef "_FCDGoal") != rHome || (player.AuxVarGetFlt "_FCTruckState") || rDoor.GetDisabled
+            return
+        endif
+        if player.AuxVarGetFlt "_FCTruckParked" != 6
+            return
+        endif
+        if player.GetItemCount rKey != 1 || rBag.GetItemCount rKey || player.GetDistance rDoor > 225
+            return
+        endif
+        if player.IsInCombat || GetPlayerControlsDisabled 1 0 0 0 0 0 0
+            MessageEx "Get clear before starting the truck."
+            return
+        endif
+        player.AuxVarSetFlt "_FCTruckDrive" 1
+        player.AuxVarSetFlt "_FCTruckRun" 0
+        player.AuxVarErase "*FCTruckWait"
+        player.AuxVarErase "*FCTruckPark"
+        player.AuxVarErase "*FCTruckOffer"
+        ToggleFirstPerson 1
+        DisablePlayerControls 1 0 0 0 0 0 0
+        player.MoveTo rCab
+        return
+    endif
+
+    ; Only steps 1 and 2 own the movement lock. A failed transfer to the
+    ; road must leave the driver free to use the original door again.
+    if iStep == 1 || iStep == 2
+        if rHere != rRoad
+            if fWait < 3
+                player.AuxVarSetFlt "*FCTruckWait" fWait
+                return
+            endif
+            player.AuxVarErase "_FCTruckDrive"
+            player.AuxVarErase "_FCTruckRun"
+            player.AuxVarErase "*FCTruckWheel"
+            player.AuxVarErase "*FCTruckOffer"
+            player.AuxVarErase "*FCTruckPark"
+            player.AuxVarErase "*FCTruckWait"
+            player.AuxVarSetFlt "*FCRoadLoop" 0
+            player.AuxVarSetFlt "*FCRoadSpeed" 0
+            EnablePlayerControls 1 0 0 0 0 0 0
+            MessageEx "The trip was interrupted. Start again at the driver's door."
+            return
+        endif
+        if iStep == 1 || player.AuxVarGetFlt "*FCTruckWheel" == 0
+            if eval !(GetPlayerControlsDisabled 1 0 0 0 0 0 0)
+                DisablePlayerControls 1 0 0 0 0 0 0
+            endif
+            player.AuxVarErase "*FCTruckWait"
+            player.AuxVarSetFlt "*FCTruckWheel" 1
+            player.AuxVarSetFlt "*FCRoadLoop" 1
+            player.AuxVarSetFlt "*FCRoadWheel" 0
+            player.AuxVarSetFlt "*FCRoadSpeed" 0
+            player.AuxVarSetFlt "*FCRoadGone" 0
+            player.AuxVarSetFlt "*FCRoadSide" 0
+            player.AuxVarErase "*FCRoadCount"
+            player.AuxVarSetFlt "*FCRoadPitch" 0.84
+            player.SetAngle X 0
+            player.SetAngle Z 0
+            player.AuxVarSetFlt "_FCTruckDrive" 2
+            MessageEx "Truck 77. Forward for gas, back to brake. Steer left or right. Activate when stopped to park."
+            return
+        endif
+        let iPark := player.AuxVarGetFlt "*FCTruckPark"
+        player.AuxVarErase "*FCTruckPark"
+        if player.AuxVarGetFlt "*FCRoadSpeed" > 1
+            let iPark := 0
+            player.AuxVarErase "*FCTruckWait"
+        elseif iPark
+            let rMarker := GetFormFromMod "OpenNV.esp" "000B1A"
+            if eval !(IsReference rMarker)
+                return
+            endif
+        elseif player.AuxVarGetFlt "_FCTruckRun" < 8500
+            player.AuxVarSetFlt "*FCTruckWait" fWait
+            if eval fWait >= 12 || (fWait >= 1 && (IsControlPressed 5))
+                player.AuxVarErase "*FCTruckWait"
+                player.AuxVarSetFlt "*FCTruckOffer" 1
+                let rPick := CompileScript "FCVault/TruckPick.txt"
+                MessageBoxExAlt rPick "Truck 77 is stopped. Parking leaves it where you found it.|Keep driving|Park and get out"
+            endif
+            return
+        endif
+        if iPark == 0 && player.AuxVarGetFlt "_FCTruckRun" < 8500
+            return
+        endif
+        player.AuxVarSetFlt "*FCRoadLoop" 0
+        player.AuxVarSetFlt "*FCRoadSpeed" 0
+        player.AuxVarErase "*FCTruckWheel"
+        player.AuxVarErase "*FCTruckWait"
+        EnablePlayerControls 1 0 0 0 0 0 0
+        if iPark
+            ; The exterior truck stays in place until the yard handoff.
+            ; Stand clear of the cab at local (-149,14) on the door side.
+            player.AuxVarSetFlt "_FCTruckDrive" 5
+            player.AuxVarSetFlt "_FCTruckRun" 0
+            if player.AuxVarGetFlt "_FCTripOrigin" == 1
+                player.MoveTo rMarker -149 -12 12
+            else
+                player.MoveTo rMarker -149 14 12
+            endif
+            return
+        endif
+        player.AuxVarSetFlt "_FCTruckDrive" 3
+        player.MoveTo rHome
+        return
+    endif
+
+    if (iStep == 3 || iStep == 5) && rHere == rRoad
+        if fWait < 3 || GetPlayerControlsDisabled 1 0 0 0 0 0 0
+            player.AuxVarSetFlt "*FCTruckWait" fWait
+            return
+        endif
+        ; The driver is still in the cab. Offer either exit again without
+        ; making them repeat any distance or trapping them in a move loop.
+        player.AuxVarErase "*FCTruckWait"
+        player.AuxVarSetFlt "_FCTruckDrive" 2
+        player.AuxVarSetFlt "*FCTruckWheel" 1
+        player.AuxVarSetFlt "*FCRoadLoop" 1
+        player.AuxVarSetFlt "*FCTruckOffer" 1
+        DisablePlayerControls 1 0 0 0 0 0 0
+        let rPick := CompileScript "FCVault/TruckPick.txt"
+        MessageBoxExAlt rPick "The road is blocked. Truck 77 is still in the lane.|Keep driving|Park and get out"
+        return
+    endif
+    if iStep == 5
+        player.AuxVarErase "_FCTruckDrive"
+        player.AuxVarErase "_FCTruckRun"
+        player.AuxVarErase "*FCTruckWait"
+        player.AuxVarSetFlt "_FCTruckParked" 0
+        MessageEx "Truck 77 is parked. Use the driver's door when you're ready."
+        return
+    endif
+
+    if eval (iStep != 3 && iStep != 4) || (player.AuxVarGetFlt "_FCTruckRun") < 8500
+        return
+    endif
+    if iStage != 40 && iStage != 45 && iStage != 50
+        return
+    endif
+    if eval !(IsReference rHome) || !(IsReference rYard)
+        return
+    endif
+    if rHere != rStop || player.GetDistance rHome > 250
+        return
+    endif
+    if eval (player.AuxVarGetRef "_FCDGoal") != rHome || (rHome.GetParentCell) != rStop || (rYard.GetParentCell) != rStop
+        return
+    endif
+    if player.GetItemCount rKey != 1 || rBag.GetItemCount rKey
+        return
+    endif
+    ; Place once, then retry the quest event without moving collision
+    ; under the driver's feet. A load requires a fresh physical check.
+    if iStep == 3 || player.AuxVarGetFlt "*FCTruckYard" == 0
+        let rBody := CompileScript "FCVault/TruckBody.txt"
+        let iParts := Call rBody rYard 0 0
+        if iParts != 6
+            return
+        endif
+        player.AuxVarSetFlt "_FCTruckParked" iParts
+        player.AuxVarSetFlt "*FCTruckYard" 1
+        player.AuxVarSetFlt "_FCTruckDrive" 4
+    endif
+    if iStage == 40 || iStage == 45
+        let rEvent := CompileScript "FCVault/DriverQuests.txt"
+        let iDone := Call rEvent 9 rHome
+        if iDone != 50
+            return
+        endif
+    endif
+    if GetStage rQuest == 50 && GetQuestCompleted rQuest
+        player.AuxVarErase "_FCTruckDrive"
+        player.AuxVarErase "*FCTruckWait"
+        player.AuxVarErase "*FCTruckYard"
+        let fTurn := player.GetAngle Z + player.GetHeadingAngle rYard
+        player.SetAngle Z fTurn
+        player.SetAngle X 0
+        MessageEx "Truck 77 is back in the yard. Keep the keys."
+    endif
+end

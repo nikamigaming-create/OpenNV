@@ -13,16 +13,20 @@ internal static class TransientExplosionContracts
         var directory = Directory.CreateTempSubdirectory("opennv-transient-explosion-");
         try
         {
-            var header = new byte[20]; UInt(header, 12, 2);
-            var local = new byte[24]; UInt(local, 0, 1); local[16] = 1;
-            var count = new byte[24]; UInt(count, 0, 2);
+            var header = new byte[20];
+            UInt(header, 12, 2);
+            var local = new byte[24];
+            UInt(local, 0, 1);
+            local[16] = 1;
+            var count = new byte[24];
+            UInt(count, 0, 2);
             var reference = Record("REFR", 0x900, Field("EDID", Text("Marker")), Field("NAME", BitConverter.GetBytes(0x801u)), Field("DATA", new byte[24]));
             File.WriteAllBytes(Path.Combine(directory.FullName, "Explosion.esm"), Join(Record("TES4", 0),
                 Explosion(0x800, 0), Explosion(0x803, 10), Record("PROJ", 0x804), Record("ACTI", 0x801, Field("SCRI", BitConverter.GetBytes(0x802u))),
                 Record("SCPT", 0x802, Field("SCHR", header), Field("SLSD", local), Field("SCVR", Text("created")),
                     Field("SLSD", count), Field("SCVR", Text("count")),
                     Field("SCRO", BitConverter.GetBytes(0x800u)), Field("SCRO", BitConverter.GetBytes(0x900u)),
-                    Field("SCTX", Text("ref created\nshort count\nbegin GameMode\nif count == 0\nset created to PlaceAtMe Impulse\nMarker.PlaceAtMe Impulse\nset count to 1\nendif\nend"))),
+                    Field("SCTX", Text("ref created\nshort count\nbegin GameMode\nif count == 0\nset created to PlaceAtMe Impulse\nMarker.PlaceAtMe Impulse\ncreated.SetScale .5\ncreated.SetPos Z 40\ncreated.Disable\nset count to 1\nendif\nend"))),
                 Record("CELL", 0x810, Field("DATA", [1])), Group(0x810, reference)));
             using var records = FalloutPluginStack.Load(directory.FullName, ["Explosion.esm"]);
             CheckSchemaAdmission(Path.Combine(directory.FullName, "invalid-save.json"));
@@ -31,14 +35,22 @@ internal static class TransientExplosionContracts
             world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x810)));
             var completions = new Dictionary<uint, Action>();
             var starts = 0;
+            var told = new List<(uint, int, float)>();
+            world.TransientExplosions.Adjust = (id, axis, value) => told.Add((id, axis, value));
             world.TransientExplosions.Prepare = request => new(world.Placement(request.Caller), (id, completed, _) =>
-            { starts++; completions.Add(id, completed); }, () => { });
+            {
+                starts++;
+                completions.Add(id, completed);
+            }, () => { });
             var scripts = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false, _ => { }));
             var result = scripts.Dispatch(Key(0x900), "GameMode");
             Check(result.Error is null && starts == 2 && world.Get(Key(0x900)).Read(1) == 0xff000001 &&
                 world.Get(Key(0x900)).Read(2) == 1, "Script statement or typed PlaceAtMe result failed: " + result.Error);
+            Check(told.SequenceEqual([(0xff000001u, -1, .5f), (0xff000001u, 2, 40f)]), "A blast did not hear its size and place.");
             Reject(() => world.Capture());
             completions[0xff000001]();
+            world.TransientExplosions.Change(0xff000001, -1, 2);
+            Check(told.Count == 2, "A blast that is out was still told something.");
             Reject(() => world.TransientExplosions.Capture());
             completions[0xff000002]();
             var snapshot = Cold(world.TransientExplosions.Capture());
@@ -50,7 +62,11 @@ internal static class TransientExplosionContracts
                 "Cold restore lost the retired reference or replayed its blast.");
             Reject(() => FalloutScriptValue.Form(0xff000001).FormKey(records));
             Reject(() => restored.TransientExplosions.ValidateFormHandle(0xff000003));
-            restored.TransientExplosions.Prepare = request => new(world.Placement(request.Caller), (id, done, _) => { starts++; done(); }, () => { });
+            restored.TransientExplosions.Prepare = request => new(world.Placement(request.Caller), (id, done, _) =>
+            {
+                starts++;
+                done();
+            }, () => { });
             var function = restored.TransientExplosions.Function(() => Key(0x900));
             var value = function.InvokeValue([new(FalloutScriptValue.Form(0x800))]);
             Check(value.Kind == FalloutScriptValueKind.Form && value.Number == 0xff000003 && starts == 3,
@@ -58,23 +74,35 @@ internal static class TransientExplosionContracts
             var before = JsonSerializer.Serialize(restored.TransientExplosions.Capture());
             foreach (var arguments in new FalloutScriptArgument[][]
             {
-                [new(FalloutScriptValue.Form(0x800)), new(2)],
-                [new(FalloutScriptValue.Form(0x800)), new(1), new(1)],
-                [new(FalloutScriptValue.Form(0x800)), new(1), new(0), new(1)],
-                [new(FalloutScriptValue.Form(0x803))], [new(FalloutScriptValue.Form(0x801))]
+                [], [new(FalloutScriptValue.Form(0x801))]
             }) Reject(() => function.InvokeValue(arguments));
             Check(starts == 3 && before == JsonSerializer.Serialize(restored.TransientExplosions.Capture()),
                 "Refused placement changed the allocator or emitted a blast.");
+            var asked = new List<FalloutTransientExplosionRequest>();
+            var several = new FalloutTransientExplosions(records)
+            {
+                Prepare = request =>
+                {
+                    asked.Add(request);
+                    return new(world.Placement(request.Caller), (_, done, _) => done(), () => { });
+                }
+            };
+            _ = several.Function(() => Key(0x900)).InvokeValue([new(FalloutScriptValue.Form(0x803)), new(3), new(64), new(2)]);
+            Check(asked.Count == 3 && asked.All(request => request is { Distance: 64, Side: 2 } && request.Explosion.Damage == 10) &&
+                several.Capture().Retired.Count == 3, "A placed blast lost its count, distance, side or damage.");
+            var unseen = new FalloutTransientExplosions(records) { Prepare = _ => null, Standing = reference => world.Placement(reference) };
+            _ = unseen.Function(() => Key(0x900)).InvokeValue([new(FalloutScriptValue.Form(0x800))]);
+            Check(unseen.SaveBlocker is null && unseen.Capture().Retired.Count == 1, "A blast out of sight did not end at once.");
             Reject(() => new FalloutTransientExplosions(records).Restore(snapshot with { LastId = 3 }));
             Reject(() => new FalloutTransientExplosions(records).Restore(snapshot with { Retired = [snapshot.Retired[0], snapshot.Retired[0]] }));
             var failed = new FalloutTransientExplosions(records)
             {
                 Prepare = request => new(world.Placement(request.Caller), (_, _, fail) => fail("lost visual owner"), () => { })
             };
-            Reject(() => failed.Function(() => Key(0x900)).InvokeValue([new(FalloutScriptValue.Form(0x800))]));
+            _ = failed.Function(() => Key(0x900)).InvokeValue([new(FalloutScriptValue.Form(0x800))]);
             Reject(() => failed.Capture());
-            Reject(() => failed.Function(() => Key(0x900)).InvokeValue([new(FalloutScriptValue.Form(0x800))]));
-            Console.WriteLine("OPENNV_TRANSIENT_EXPLOSION_PASS typedResult=true scriptStatement=true activeSaveRefused=true retiredCold=true monotonic=true invalidAtomic=true failedRetryRefused=true");
+            Check(failed.SaveBlocker == "transient-explosion-failure", "A failed blast did not stay visible.");
+            Console.WriteLine("OPENNV_TRANSIENT_EXPLOSION_PASS typedResult=true scriptStatement=true activeSaveRefused=true retiredCold=true monotonic=true invalidAtomic=true failedStaysVisible=true");
         }
         finally { directory.Delete(true); }
     }
@@ -95,7 +123,11 @@ internal static class TransientExplosionContracts
         }
         Check(runtime.Capture().LastId == 0, "Failed deployment leaked an allocated identity.");
         projectile = runtime.Prepare(FalloutRuntimeReferenceKind.Projectile, Key(0x804));
-        using (projectile.Publication) { projectile.Publication.Commit(); projectile.Publication.Complete(); }
+        using (projectile.Publication)
+        {
+            projectile.Publication.Commit();
+            projectile.Publication.Complete();
+        }
         var explosions = new FalloutTransientExplosions(records, runtime)
         {
             Prepare = _ => new(new(Key(0x810), [0, 0, 0], [0, 0, 0]), (_, done, _) => done(), () => { })
@@ -140,7 +172,11 @@ internal static class TransientExplosionContracts
             Check(request.Caller == caller && request.Explosion.Form == explosion && request.Explosion.Force == 25 &&
                 request.Explosion.Damage == 0 && request.Explosion.Radius == 256 && request.Explosion.UsesWorldOrientation,
                 "Owned command did not resolve the source-authored impulse.");
-            return new(placement, (_, done, _) => { starts++; done(); }, () => { });
+            return new(placement, (_, done, _) =>
+            {
+                starts++;
+                done();
+            }, () => { });
         };
         var handle = world.TransientExplosions.Function(() => caller)
             .InvokeValue([new(FalloutScriptValue.Form(records.RuntimeFormId(explosion)))]);
@@ -175,7 +211,10 @@ internal static class TransientExplosionContracts
         Reject(() => FalloutNativeCampaignSave.AdmitPreviousOwnerSchema(v71 with { DynamicMines = [] }));
     }
     private static FalloutFormKey Key(uint id) => new("Explosion.esm", id);
-    private static void Check(bool valid, string message) { if (!valid) throw new InvalidDataException(message); }
+    private static void Check(bool valid, string message)
+    {
+        if (!valid) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
@@ -184,27 +223,42 @@ internal static class TransientExplosionContracts
     }
     private static byte[] Explosion(uint id, float damage)
     {
-        var data = new byte[52]; BinaryPrimitives.WriteSingleLittleEndian(data, 25);
+        var data = new byte[52];
+        BinaryPrimitives.WriteSingleLittleEndian(data, 25);
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), damage);
-        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(8), 256); UInt(data, 20, 3);
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(8), 256);
+        UInt(data, 20, 3);
         return Record("EXPL", id, Field("EDID", Text(id == 0x800 ? "Impulse" : "DamageExplosion")), Field("DATA", data));
     }
     private static byte[] Group(uint cell, byte[] data)
     {
-        var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
-        UInt(bytes, 4, (uint)bytes.Length); UInt(bytes, 8, cell); UInt(bytes, 12, 6); data.CopyTo(bytes, 24); return bytes;
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        UInt(bytes, 4, (uint)bytes.Length);
+        UInt(bytes, 8, cell);
+        UInt(bytes, 12, 6);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static void UInt(byte[] data, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        UInt(bytes, 4, (uint)data.Length); UInt(bytes, 12, id); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        UInt(bytes, 4, (uint)data.Length);
+        UInt(bytes, 12, id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
 }

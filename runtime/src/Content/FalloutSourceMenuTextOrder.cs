@@ -13,7 +13,8 @@ internal static class FalloutSourceMenuTextOrder
         internal static readonly ByteOrder Instance = new();
         public int Compare(byte[]? left, byte[]? right)
         {
-            ArgumentNullException.ThrowIfNull(left); ArgumentNullException.ThrowIfNull(right);
+            ArgumentNullException.ThrowIfNull(left);
+            ArgumentNullException.ThrowIfNull(right);
             return left.AsSpan().SequenceCompareTo(right);
         }
     }

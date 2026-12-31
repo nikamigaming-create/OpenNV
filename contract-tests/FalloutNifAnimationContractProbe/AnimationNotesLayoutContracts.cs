@@ -7,11 +7,25 @@ internal static class AnimationNotesLayoutContracts
     {
         var sequence = Bytes(w =>
         {
-            w.Write(0); w.Write(1); w.Write(0);
-            w.Write(1); w.Write(-1); w.Write((byte)7);
-            w.Write(1); w.Write(-1); w.Write(2); w.Write(-1); w.Write(-1);
-            w.Write(1f); w.Write(-1); w.Write(2U); w.Write(1f);
-            w.Write(.25f); w.Write(1.25f); w.Write(-1); w.Write(1);
+            w.Write(0);
+            w.Write(1);
+            w.Write(0);
+            w.Write(1);
+            w.Write(-1);
+            w.Write((byte)7);
+            w.Write(1);
+            w.Write(-1);
+            w.Write(2);
+            w.Write(-1);
+            w.Write(-1);
+            w.Write(1f);
+            w.Write(-1);
+            w.Write(2U);
+            w.Write(1f);
+            w.Write(.25f);
+            w.Write(1.25f);
+            w.Write(-1);
+            w.Write(1);
             // Streams 24–28 end in a four-byte animation-notes reference,
             // unlike the two-byte trailing field of stream 30 and later.
             w.Write(2);
@@ -26,7 +40,8 @@ internal static class AnimationNotesLayoutContracts
         var source = FalloutNifFile.Read(bytes, reads.Add);
         foreach (var block in source.Blocks)
         {
-            reads.Clear(); _ = source.ReadObject(block.Index);
+            reads.Clear();
+            _ = source.ReadObject(block.Index);
             Require(reads.Sum(read => read.Length) == block.Size && reads.First().Offset == block.Offset &&
                 reads.Zip(reads.Skip(1)).All(pair => pair.First.Offset + pair.First.Length == pair.Second.Offset),
                 "Stream 27 block extents were not consumed exactly.");
@@ -47,7 +62,8 @@ internal static class AnimationNotesLayoutContracts
             var candidate = FalloutNifFile.Read(qualified, reads.Add);
             foreach (var block in candidate.Blocks)
             {
-                reads.Clear(); _ = candidate.ReadObject(block.Index);
+                reads.Clear();
+                _ = candidate.ReadObject(block.Index);
                 Require(reads.Sum(read => read.Length) == block.Size && reads.First().Offset == block.Offset &&
                     reads.Zip(reads.Skip(1)).All(pair => pair.First.Offset + pair.First.Length == pair.Second.Offset),
                     $"Stream {version} block extents were not consumed exactly.");
@@ -80,7 +96,8 @@ internal static class AnimationNotesLayoutContracts
         var source = FalloutNifFile.Read(bytes, reads.Add);
         foreach (var block in source.Blocks)
         {
-            reads.Clear(); _ = source.ReadObject(block.Index);
+            reads.Clear();
+            _ = source.ReadObject(block.Index);
             Require(reads.Sum(read => read.Length) == block.Size && reads.First().Offset == block.Offset &&
                 reads.Zip(reads.Skip(1)).All(pair => pair.First.Offset + pair.First.Length == pair.Second.Offset),
                 "Owned animation block extent differs from its field decode.");
@@ -91,22 +108,51 @@ internal static class AnimationNotesLayoutContracts
 
     private static byte[] File(byte[] sequence, byte[] interpolator, byte[]? notes = null) => Bytes(w =>
     {
-        void Text(string value) { w.Write(value.Length); w.Write(Encoding.ASCII.GetBytes(value)); }
+        void Text(string value)
+        {
+            w.Write(value.Length);
+            w.Write(Encoding.ASCII.GetBytes(value));
+        }
         w.Write(Encoding.ASCII.GetBytes("Gamebryo File Format, Version 20.2.0.7\n"));
-        w.Write(FalloutNifFile.Version); w.Write((byte)1); w.Write(FalloutNifFile.UserVersion);
-        w.Write(3); w.Write(27U); w.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
-        w.Write((ushort)3); Text("NiControllerSequence"); Text("NiTransformInterpolator"); Text("BSAnimNotes");
-        w.Write((ushort)0); w.Write((ushort)1); w.Write((ushort)2);
-        w.Write(sequence.Length); w.Write(interpolator.Length); w.Write(notes?.Length ?? 2);
-        w.Write(3); w.Write(21); Text("response"); Text("root"); Text("NiTransformController"); w.Write(0);
-        w.Write(sequence); w.Write(interpolator); w.Write(notes ?? [0, 0]); w.Write(1); w.Write(0);
+        w.Write(FalloutNifFile.Version);
+        w.Write((byte)1);
+        w.Write(FalloutNifFile.UserVersion);
+        w.Write(3);
+        w.Write(27U);
+        w.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+        w.Write((ushort)3);
+        Text("NiControllerSequence");
+        Text("NiTransformInterpolator");
+        Text("BSAnimNotes");
+        w.Write((ushort)0);
+        w.Write((ushort)1);
+        w.Write((ushort)2);
+        w.Write(sequence.Length);
+        w.Write(interpolator.Length);
+        w.Write(notes?.Length ?? 2);
+        w.Write(3);
+        w.Write(21);
+        Text("response");
+        Text("root");
+        Text("NiTransformController");
+        w.Write(0);
+        w.Write(sequence);
+        w.Write(interpolator);
+        w.Write(notes ?? [0, 0]);
+        w.Write(1);
+        w.Write(0);
     });
     private static byte[] Bytes(Action<BinaryWriter> write)
     {
-        using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream);
-        write(writer); return stream.ToArray();
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        write(writer);
+        return stream.ToArray();
     }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action read)
     {
         try { read(); } catch (InvalidDataException) { return; }

@@ -10,7 +10,11 @@ internal static class IdleAnimationProbe
             "IDLE loop bounds or UInt16 replay delay were decoded from the wrong bytes.");
         Require(FalloutIdleAnimationData.Read([7, 1, 1, 0, 4, 1]).ReplayDelaySeconds == 260,
             "The legacy IDLE delay lost its upper byte.");
-        Require(source.SelectAdditionalLoops(bound => { Require(bound == 4, "Loop range is not upper-exclusive."); return 0; }) == 1 &&
+        Require(source.SelectAdditionalLoops(bound =>
+        {
+            Require(bound == 4, "Loop range is not upper-exclusive.");
+            return 0;
+        }) == 1 &&
             source.SelectAdditionalLoops(_ => 3) == 4, "IDLE selection counted initial playback as an extra repeat.");
         Require(Enumerable.Range(0, 256).Where(value => source.AdmitsAdditionalLoops((byte)value)).SequenceEqual([1, 2, 3, 4]),
             "Cold IDLE admission disagrees with the source upper-exclusive selection range.");

@@ -28,7 +28,8 @@ internal sealed partial class NativeOwnedPipBoyMenu
             var marker = bar.Descendants().SingleOrDefault(tile => (string?)tile.Attribute("name") == "scrollbar_vert_marker");
             if (marker is not null)
             {
-                _tiles.Bind(marker, "dragy", 0); _tiles.Bind(marker, "dragoffsety", 0);
+                _tiles.Bind(marker, "dragy", 0);
+                _tiles.Bind(marker, "dragoffsety", 0);
                 _tiles.Bind(marker, "dragstarty", -1);
             }
             void Publish(float value, bool dragging = false)
@@ -56,12 +57,20 @@ internal sealed partial class NativeOwnedPipBoyMenu
                 {
                     Publish(offset + direction * (page ? visible : smallStep));
                 });
-                AddChild(button); _buttons.Add((tile, button));
+                if (direction > 0 && !page)
+                {
+                    button.SetMeta("opennv_source_choice_kind", "list-further");
+                    button.SetMeta("opennv_source_choice_id", name);
+                }
+                AddChild(button);
+                _buttons.Add((tile, button));
             }
             if (draggable && marker is not null)
             {
                 var thumb = new NativeOwnedTileTarget { Name = "ScrollbarThumb", FocusMode = FocusModeEnum.None };
-                var dragging = false; var startY = 0f; var startValue = offset;
+                var dragging = false;
+                var startY = 0f;
+                var startValue = offset;
                 thumb.GuiInput += input =>
                 {
                     if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left } &&
@@ -71,7 +80,11 @@ internal sealed partial class NativeOwnedPipBoyMenu
                         if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left } mouse)
                         {
                             dragging = mouse.Pressed;
-                            if (dragging) { startY = GetLocalMousePosition().Y; startValue = offset; }
+                            if (dragging)
+                            {
+                                startY = GetLocalMousePosition().Y;
+                                startValue = offset;
+                            }
                             Publish(offset, dragging);
                             thumb.AcceptEvent();
                         }
@@ -84,7 +97,8 @@ internal sealed partial class NativeOwnedPipBoyMenu
                         }
                     });
                 };
-                AddChild(thumb); _buttons.Add((marker, thumb));
+                AddChild(thumb);
+                _buttons.Add((marker, thumb));
             }
         }
     }

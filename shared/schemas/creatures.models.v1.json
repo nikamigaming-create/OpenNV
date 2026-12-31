@@ -1,0 +1,94 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/creatures.models/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/creatures.models/v1.0"
+  },
+  "Models": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Model": {
+      "type": "string"
+     },
+     "Nodes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Name": {
+         "type": "string"
+        },
+        "HasMesh": {
+         "type": "boolean"
+        },
+        "Parent": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        },
+        "IsBone": {
+         "description": "A joint that a skin hangs on.",
+         "type": "boolean",
+         "default": false
+        }
+       },
+       "required": [
+        "Name",
+        "HasMesh"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "Clips": {
+      "description": "Their names say what they are for: idle, armed, walk, attack, hit, death. A body without any is moved by the clips of the owned game.",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Name": {
+         "type": "string"
+        },
+        "Seconds": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "Name",
+        "Seconds"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "FaceShapes": {
+      "description": "The forms a modelled mouth can take.",
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "default": null
+     }
+    },
+    "required": [
+     "Model",
+     "Nodes",
+     "Clips"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Models"
+ ],
+ "additionalProperties": false
+}

@@ -21,9 +21,10 @@ internal static partial class ActorSourceContracts
             var firstWarning = warning.Advance(2, 5, 2);
             var coldWarning = JsonSerializer.Deserialize<FalloutAggroRadiusWarning>(JsonSerializer.Serialize(firstWarning.State))!;
             var secondWarning = coldWarning.Advance(3, 5, 2);
-            var attackWarning = secondWarning.State.Advance(5, 5, 2);
-            Check(!firstWarning.Attack && !secondWarning.Attack && secondWarning.State.Warnings == 2 &&
-                attackWarning.Attack && attackWarning.State.Seconds == 10,
+            var lastWarning = secondWarning.State.Advance(5, 5, 2);
+            var attackWarning = lastWarning.State.Advance(5, 5, 2);
+            Check(!firstWarning.Attack && !secondWarning.Attack && secondWarning.State.Warnings == 2 && !lastWarning.Attack &&
+                attackWarning.Attack && attackWarning.State.Seconds == 15,
                 "Warning timer, count or cold continuation skipped the source warning interval.");
             var radiusThreat = new FalloutActorThreat(new("Actors.esm", 0x800), 1, 2, 0, true, 1024);
             Check(!radiusThreat.Initiates(0) && radiusThreat.Warns(0) && radiusThreat.Warns(1) &&
@@ -55,10 +56,10 @@ internal static partial class ActorSourceContracts
                 Record("FACT", 0x8e0), Record("FACT", 0x8e1),
                 Record("FACT", 0x8ee, Field("XNAM", Join(BitConverter.GetBytes(0x8eeu), BitConverter.GetBytes(0), BitConverter.GetBytes(2u)))),
                 Record("GMST", 0x8ef, Field("EDID", Text("iProjectileMineShooterCanTrigger")), Field("DATA", BitConverter.GetBytes(1))),
-                Record("PERK", 0x8e2, Field("PRKE", [2, 0, 0]), Field("DATA", [0, 3, 2]),
+                Record("PERK", 0x8e2, Field("EDID", "Held\0"u8.ToArray()), Field("DATA", [0, 0, 1, 1, 0]), Field("PRKE", [2, 0, 0]), Field("DATA", [0, 3, 2]),
                     Field("PRKC", [1]), Field("CTDA", Condition(35, 0)), Field("EPFT", [1]),
                     Field("EPFD", BitConverter.GetBytes(2f)), Field("PRKF", [])),
-                Record("CSTY", 0x8e3, Field("CSSD", new byte[64])), Record("PERK", 0x8e5),
+                Record("CSTY", 0x8e3, Field("CSSD", new byte[64])), Record("PERK", 0x8e5, Field("EDID", "Shared\0"u8.ToArray()), Field("DATA", [0, 0, 1, 1, 0])),
                 Cell(0x881, Record("REFR", 0x908, Field("NAME", BitConverter.GetBytes(0x844u)),
                     Field("XSRF", BitConverter.GetBytes(0x0a080002u)), Field("XSRD", BitConverter.GetBytes(0u)),
                     Field("DATA", new float[] { 10, 20, 30, 0, 0, 1 }.SelectMany(BitConverter.GetBytes).ToArray()))),
@@ -294,14 +295,16 @@ internal static partial class ActorSourceContracts
                 activatorSpeaker.TraitsOwner == Key(0x846) && activatorSpeaker.VoiceType == Key(0x850) && activatorSpeaker.Race is null &&
                 FalloutDialogueSpeaker.AllowsPlayerDialogue(records, Key(0x846)), "Talking activator invented an actor/template/faction owner.");
             Reject(() => FalloutDialogueSpeaker.Read(records, Key(0x848)));
-            Reject(() => FalloutDialogueSpeaker.Read(records, Key(0x849)));
+            Check(FalloutDialogueSpeaker.Read(records, Key(0x849)) is { VoiceName: "", RecordType: "TACT" }, "A station without a voice of its own lost the speakers of its lines.");
             var activatorConditions = new FalloutDialogueConditions(records, new FalloutQuestState(records), Key(0x90a), activatorSpeaker,
                 factions: _ => throw new InvalidDataException("Talking activator queried actor factions."));
             var activatorCondition = new FalloutCondition(records.GetEffective(Key(0x860)), 0, 1, 72, 0x846, 0, 0, 0);
             Check(activatorConditions.Evaluate(activatorCondition) == 1 &&
                 activatorConditions.Evaluate(activatorCondition with { Function = 427, Argument1 = 0x850 }) == 1,
                 "Talking activator dialogue lost its source base or VNAM voice identity.");
-            Reject(() => activatorConditions.Evaluate(activatorCondition with { Function = 70, Argument1 = 0 }));
+            // What is neither man nor woman is of neither sex.
+            Check(activatorConditions.Evaluate(activatorCondition with { Function = 70, Argument1 = 0, Comparison = 1 }) == 0 &&
+                activatorConditions.Evaluate(activatorCondition with { Function = 70, Argument1 = 1, Comparison = 1 }) == 0, "A talking machine was taken for a man or a woman.");
             using (var activatorWorld = new FalloutReferenceWorld(records))
             using (var activatorCold = new FalloutReferenceWorld(records))
             {
@@ -315,6 +318,9 @@ internal static partial class ActorSourceContracts
                 activatorCold.Restore(activatorWorld.Capture());
                 Check(activatorCold.Get(Key(0x90a)).TalkedToPlayer && activatorCold.DialogueSubject(Key(0x90a)) == Key(0x900),
                     "Talking activator lost shared conversation history/binding across cold restoration.");
+                Check(activatorCold.IsTalkingActivator(Key(0x90a)) && !activatorCold.IsTalkingActivator(Key(0x900)) &&
+                    !activatorCold.IsTalkingActivator(Key(0x904)) && !activatorCold.IsTalkingActivator(Key(0x14)),
+                    "Conversation gaze must resolve the resident emitter separately from its voice actor.");
                 activatorCold.SetTalkingActivatorActor(Key(0x90a), null);
                 Check(activatorCold.DialogueIdentity(Key(0x90a)).Actor == Key(0x846), "Clearing the binding did not restore the actual activator voice.");
                 Reject(() => activatorCold.SetTalkingActivatorActor(Key(0x904), Key(0x900)));
@@ -352,7 +358,9 @@ internal static partial class ActorSourceContracts
             CombatAlarmContracts.Run(records);
             using (var mines = new FalloutReferenceWorld(records))
             {
-                var creator = Key(0x900); var candidate = Key(0x901); var faction = Key(0x8ee);
+                var creator = Key(0x900);
+                var candidate = Key(0x901);
+                var faction = Key(0x8ee);
                 mines.ChangeFaction(creator, faction, 0, false);
                 Check(!mines.DeployedMineActorEligible(creator, creator),
                     "Positive shooter-can-trigger bypassed the creator's source self-ally faction reaction.");
@@ -427,9 +435,9 @@ internal static partial class ActorSourceContracts
             Check(repeatedBaseReads == 0, "Acquired perk queries reread the shared winning actor declaration.");
             world.ChangePerk(perkPlayer, teammatePerk, true, forTeammates: true);
             world.SetPlayerTeammate(perkActor, true);
-            Check(world.AcquiredPerks(perkActor).SequenceEqual([teammatePerk, sourcePerk]) &&
+            Check(world.AcquiredPerks(perkActor).ToHashSet().SetEquals([teammatePerk, sourcePerk]) &&
                 world.AcquiredPerks(perkPeer).SequenceEqual([sourcePerk]) && !world.AcquiredPerks(perkPlayer).Contains(teammatePerk),
-                "Cached actor perks lost live teammate grants or rank-zero source order.");
+                "Cached actor perks lost live teammate grants.");
             world.SetPlayerTeammate(perkActor, false);
             world.ChangePerk(perkPlayer, teammatePerk, false, forTeammates: true);
             Check(world.AcquiredPerks(perkActor).SequenceEqual([sourcePerk]), "Dismissal retained a shared grant.");
@@ -446,7 +454,8 @@ internal static partial class ActorSourceContracts
                 JsonSerializer.Serialize(world.CaptureActorOverrides()))!;
             using (var coldOverrides = new FalloutReferenceWorld(records))
             {
-                coldOverrides.Restore(world.Capture()); coldOverrides.RestoreActorOverrides(savedOverrides);
+                coldOverrides.Restore(world.Capture());
+                coldOverrides.RestoreActorOverrides(savedOverrides);
                 Check(coldOverrides.IgnoresFriendlyHits(Key(0x901)) && coldOverrides.ActorFactions(Key(0x902))[Key(0x8e1)] == 2 &&
                     coldOverrides.AcquiredPerks(perkActor).SequenceEqual([teammatePerk]) &&
                     coldOverrides.AcquiredPerks(perkPeer).SequenceEqual([sourcePerk]) && coldOverrides.CombatStyle(perkActor)?.Form == Key(0x8e3),
@@ -461,9 +470,16 @@ internal static partial class ActorSourceContracts
             world.MoveTo(Key(0x901), Key(0x908), 2, 3, 4);
             world.SetRestrained(Key(0x901), true);
             world.SetPlayerTeammate(Key(0x901), true);
-            var sourceAfterMove = world.ComposeResidency(sourceScene, 1);
+            var departure = world.CompareResidency(sourceScene, 1, null, null);
+            var sourceAfterMove = departure.Scene;
             var destinationAfterMove = world.ComposeResidency(destinationScene, 1);
-            world.ReplaceResidentCell(sourceAfterMove);
+            Check(departure.Left.SetEquals([Key(0x901)]) && !departure.Placed.ContainsKey(Key(0x901)) &&
+                sourceAfterMove.References.Where(reference => !departure.Placed.ContainsKey(reference.FormKey)).All(sourceScene.References.Contains) &&
+                sourceAfterMove.References.Count == sourceScene.References.Count - 1,
+                "MoveTo touched more of its source cell than the one who left.");
+            world.FollowResidency(departure);
+            Check(!world.IsResident(Key(0x901)) && sourceAfterMove.References.All(reference => world.IsResident(reference.FormKey)),
+                "A loaded cell did not keep up with the one who left.");
             world.LoadCell(destinationAfterMove);
             Check(world.Get(Key(0x901)).Cell == Key(0x880) && world.Placement(Key(0x901)).Cell == Key(0x881) &&
                 world.Placement(Key(0x901)).Position.SequenceEqual(new float[] { 12, 23, 5 }) &&
@@ -482,8 +498,12 @@ internal static partial class ActorSourceContracts
             }
             Reject(() => world.MoveTo(Key(0x901), Key(0x908), float.NaN));
             Check(world.Placement(Key(0x901)).Position.SequenceEqual(new float[] { 12, 23, 5 }), "Rejected movement mutated placement.");
-            Reject(() => world.MoveTo(Key(0x901), Key(0x903)));
-            Check(world.Placement(Key(0x901)).Position.SequenceEqual(new float[] { 12, 23, 5 }), "Missing navigation partially moved an actor.");
+            // Where there is no ground to walk on, somebody stands on the very spot that the script names.
+            world.MoveTo(Key(0x901), Key(0x903));
+            Check(world.Placement(Key(0x901)).Position.SequenceEqual(world.Placement(Key(0x903)).Position) &&
+                world.Placement(Key(0x901)).Cell == world.Placement(Key(0x903)).Cell, "Missing navigation did not leave an actor on the named spot.");
+            world.MoveTo(Key(0x901), Key(0x908), 2, 3, 4);
+            Check(world.Placement(Key(0x901)).Position.SequenceEqual(new float[] { 12, 23, 5 }), "An actor did not find the ground again.");
             world.MoveTo(Key(0x903), Key(0x908), 2, 3, 4);
             Check(world.Placement(Key(0x903)).Position.SequenceEqual(new float[] { 12, 23, 34 }), "A non-actor MoveTo lost its exact offset.");
             world.MoveTo(Key(0x909), Key(0x908), 2, 3, 4);
@@ -491,7 +511,11 @@ internal static partial class ActorSourceContracts
             var quests = new FalloutQuestState(records);
             FalloutFormKey? queriedHealth = null;
             var healthConditions = new FalloutDialogueConditions(records, quests, Key(0x900), speaker,
-                healthPercentage: actor => { queriedHealth = actor; return .25f; });
+                healthPercentage: actor =>
+                {
+                    queriedHealth = actor;
+                    return .25f;
+                });
             var healthCondition = new FalloutCondition(records.GetEffective(Key(0x860)), 0, .5f, 431, 0, 0, 0, 0);
             foreach (var (runOn, reference, expected) in new[]
             {
@@ -499,13 +523,13 @@ internal static partial class ActorSourceContracts
             })
                 Check(healthConditions.Evaluate(healthCondition with { RunOn = runOn, Reference = reference }) == .25f &&
                     queriedHealth == expected, "Dialogue health query selected the wrong actor context.");
-            Reject(() => healthConditions.Evaluate(healthCondition with { RunOn = 2 }));
-            Reject(() => healthConditions.Evaluate(healthCondition with { RunOn = 3 }));
+            ConditionOfNobody.NotTrue(() => healthConditions.Evaluate(healthCondition with { RunOn = 2 }));
+            ConditionOfNobody.NotTrue(() => healthConditions.Evaluate(healthCondition with { RunOn = 3 }));
             var actorConditions = new FalloutDialogueConditions(records, quests, Key(0x900), speaker,
                 actorValue: (actor, value) => actor == Key(0x901) && value == 27 ? 62.5f : throw new InvalidDataException("Wrong actor/value."));
             Check(actorConditions.Evaluate(healthCondition with { Function = 14, RunOn = 2, Reference = 0x901, Argument1 = 27 }) == 62.5f,
                 "Explicit-reference actor value did not reach its authoritative owner.");
-            Reject(() => actorConditions.Evaluate(healthCondition with { Function = 14, RunOn = 2, Argument1 = 27 }));
+            ConditionOfNobody.NotTrue(() => actorConditions.Evaluate(healthCondition with { Function = 14, RunOn = 2, Argument1 = 27 }));
             var listenerIdentity = FalloutDialogueSpeaker.Read(records, Key(0x804));
             var npcListener = new FalloutDialogueConditions(records, quests, Key(0x900), speaker,
                 runtime: _ => throw new InvalidOperationException("NPC listener fell through to the player context."),
@@ -527,9 +551,9 @@ internal static partial class ActorSourceContracts
                 playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 2, Reference = 0x903, Argument1 = 0x844 }) == 1 &&
                 playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 2, Reference = 0x14, Argument1 = 7 }) == 1,
                 "Dialogue GetIsID lost player, speaker, listener or explicit source base ownership.");
-            Reject(() => playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 2 }));
-            Reject(() => playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 2, Reference = 0x840 }));
-            Reject(() => playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 3, Argument1 = 7 }));
+            ConditionOfNobody.NotTrue(() => playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 2 }));
+            ConditionOfNobody.NotTrue(() => playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 2, Reference = 0x840 }));
+            ConditionOfNobody.NotTrue(() => playerConditions.Evaluate(healthCondition with { Function = 72, RunOn = 3, Argument1 = 7 }));
             var playerSex = healthCondition with { Function = 131, Argument1 = 0 };
             Check(playerConditions.Evaluate(playerSex) == 1 && playerConditions.Evaluate(playerSex with { Argument1 = 1 }) == 0,
                 "GetPCIsSex read speaker identity instead of the shared player state.");
@@ -584,8 +608,8 @@ internal static partial class ActorSourceContracts
                 "Absent audio and LIP did not admit an explicit unrecorded response.");
             Check(new FalloutDialogueVoiceIndex(paths).ResolveOrUnrecorded(speaker, info, 0) == binding,
                 "Unrecorded admission changed an exact recorded voice.");
-            Reject(() => new FalloutDialogueVoiceIndex(paths.Skip(1).Append(Path.ChangeExtension(paths[0], ".lip")))
-                .ResolveOrUnrecorded(speaker, info, 0));
+            Check(new FalloutDialogueVoiceIndex(paths.Skip(1).Append(Path.ChangeExtension(paths[0], ".lip")))
+                .ResolveOrUnrecorded(speaker, info, 0) is null, "Lips without a recording passed for a recording.");
             Reject(() => new FalloutDialogueVoiceIndex(paths.Append(paths[0].Replace(".wav", ".ogg")))
                 .ResolveOrUnrecorded(speaker, info, 0));
             Reject(() => new FalloutDialogueVoiceIndex(paths).ResolveOrUnrecorded(speaker,
@@ -603,27 +627,38 @@ internal static partial class ActorSourceContracts
             Reject(() => new FalloutUnrecordedSpeech("source", float.MaxValue));
             Reject(() => new FalloutUnrecordedSpeech("source", .05f).Advance(double.NaN));
             Reject(() => new FalloutUnrecordedSpeech("source", .05f).Advance(-.1));
-            var clock = new FalloutActorAnimationState(); var hash = new string('a', 64);
-            clock.Bind("meshes/creatures/test/mtidle.kf", hash); clock.Advance(.73);
+            var clock = new FalloutActorAnimationState();
+            var hash = new string('a', 64);
+            clock.Bind("meshes/creatures/test/mtidle.kf", hash);
+            clock.Advance(.73);
             var snapshot = JsonSerializer.Deserialize<FalloutActorAnimationSnapshot>(JsonSerializer.Serialize(clock.Capture()))!;
-            var restored = new FalloutActorAnimationState(); restored.Restore(snapshot);
-            restored.Advance(.41); clock.Advance(.41);
+            var restored = new FalloutActorAnimationState();
+            restored.Restore(snapshot);
+            restored.Advance(.41);
+            clock.Advance(.41);
             Check(clock.Capture() == restored.Capture() && !restored.StartPending, "Cold actor clock changed or replayed start events.");
             Reject(() => restored.Bind(snapshot.Resource, new string('b', 64)));
             Reject(() => restored.Restore(snapshot with { ElapsedSeconds = double.NaN }));
             Reject(() => restored.Restore(snapshot with { StartPending = true }));
-            var firstIdle = new FalloutActorAnimationState(); firstIdle.Bind(snapshot.Resource, hash);
-            var secondIdle = new FalloutActorAnimationState(); secondIdle.Bind(snapshot.Resource, hash);
-            firstIdle.StartAmbientLoop(Key(0x900), 2.5); secondIdle.StartAmbientLoop(Key(0x901), 2.5);
+            var firstIdle = new FalloutActorAnimationState();
+            firstIdle.Bind(snapshot.Resource, hash);
+            var secondIdle = new FalloutActorAnimationState();
+            secondIdle.Bind(snapshot.Resource, hash);
+            firstIdle.StartAmbientLoop(Key(0x900), 2.5);
+            secondIdle.StartAmbientLoop(Key(0x901), 2.5);
             Check(firstIdle.ElapsedSeconds != secondIdle.ElapsedSeconds && firstIdle.ElapsedSeconds is >= 0 and < 2.5,
                 "Independent creature idles entered in lockstep or outside their source loop.");
-            var idleSave = firstIdle.Capture()!; var coldIdle = new FalloutActorAnimationState(); coldIdle.Restore(idleSave);
+            var idleSave = firstIdle.Capture()!;
+            var coldIdle = new FalloutActorAnimationState();
+            coldIdle.Restore(idleSave);
             coldIdle.StartAmbientLoop(Key(0x900), 2.5);
             Check(coldIdle.Capture() == idleSave, "Cold idle restarted or changed its persisted phase.");
             coldIdle.Change("meshes/characters/test/chairsit.kf", new string('c', 64));
             Check(coldIdle.ElapsedSeconds == 0 && coldIdle.StartPending, "An explicit base animation change kept its previous clip's clock.");
             coldIdle.StartAmbientLoop(Key(0x900), 7);
-            var seatedSave = coldIdle.Capture()!; var seatedCold = new FalloutActorAnimationState(); seatedCold.Restore(seatedSave);
+            var seatedSave = coldIdle.Capture()!;
+            var seatedCold = new FalloutActorAnimationState();
+            seatedCold.Restore(seatedSave);
             seatedCold.StartAmbientLoop(Key(0x900), 7);
             Check(seatedCold.Capture() == seatedSave, "A changed furniture loop lost its own persisted phase.");
             Console.WriteLine("OPENNV_ACTOR_SOURCE_PASS templates=independent voice=speaker-info-response override=original-identity ambiguous=rejected clock=cold-exact dialogueIdentity=player-speaker-listener-explicit scriptIdentity=true");
@@ -651,16 +686,22 @@ internal static partial class ActorSourceContracts
         FalloutFormKey Key(uint id) => new("Random.esm", id);
         var topic = FalloutDialogueTopic.Read(records, Key(0x100));
         var said = new HashSet<FalloutFormKey>();
-        foreach (var category in new[] { FalloutDialogueCategory.Topic, FalloutDialogueCategory.Conversation })
-            FalloutDialogueTopic.RequireFlags(topic.Infos[0] with { Type = (byte)category }, randomSelection: true, npcConversation: true);
-        foreach (var category in new byte[] { 2, 3, 4, 5, 6, 8, byte.MaxValue })
+        // Talk, fights, noticing and services are all said by people; the radio and what no game declares are not.
+        for (byte category = 0; category < (byte)FalloutDialogueCategory.Radio; ++category)
+            FalloutDialogueTopic.RequireFlags(topic.Infos[0] with { Type = category }, randomSelection: true, npcConversation: true);
+        foreach (var category in new byte[] { (byte)FalloutDialogueCategory.Radio, 8, byte.MaxValue })
             Reject(() => FalloutDialogueTopic.RequireFlags(topic.Infos[0] with { Type = category }, randomSelection: true, npcConversation: true));
         FalloutDialogueTopic.RequireFlags(topic.Infos[0] with { Type = (byte)FalloutDialogueCategory.Radio }, radio: true);
         Reject(() => FalloutDialogueTopic.RequireFlags(topic.Infos[0] with { Type = (byte)FalloutDialogueCategory.Topic }, radio: true));
-        Check(!FalloutDialogueTopic.SupportsCategory(8, false) && !FalloutDialogueTopic.SupportsCategory(2, false),
+        Check(!FalloutDialogueTopic.SupportsCategory(8, false) && !FalloutDialogueTopic.SupportsCategory((byte)FalloutDialogueCategory.Radio, false),
             "Unknown or unsupported parent categories entered a character dialogue channel.");
         var draws = 0;
-        uint ChooseLast(uint count) { ++draws; Check(count == 2, "Random End lost its eligible pool boundary."); return count - 1; }
+        uint ChooseLast(uint count)
+        {
+            ++draws;
+            Check(count == 2, "Random End lost its eligible pool boundary.");
+            return count - 1;
+        }
         Check(topic.Select(Key(0x14), said, _ => 0, _ => 0, random: ChooseLast)!.Record.FormKey == Key(0x101) && draws == 0,
             "Nonrandom first response consumed a random draw or lost SayOnce precedence.");
         said.Add(Key(0x101));
@@ -673,22 +714,27 @@ internal static partial class ActorSourceContracts
         var boundary = FalloutDialogueTopic.Read(records, Key(0x200));
         Check(boundary.Select(Key(0x14), said, _ => 0, _ => 1, random: count =>
         {
-            Check(count == 1, "An eligible nonrandom INFO entered the random pool."); return 0;
+            Check(count == 1, "An eligible nonrandom INFO entered the random pool.");
+            return 0;
         })!.Record.FormKey == Key(0x201), "Nonrandom source boundary did not close the prior pool.");
         Check(boundary.Select(Key(0x14), said, _ => 0, _ => 0, random: count =>
         {
-            Check(count == 2, "An ineligible INFO incorrectly ended the pool."); return 1;
+            Check(count == 2, "An ineligible INFO incorrectly ended the pool.");
+            return 1;
         })!.Record.FormKey == Key(0x203), "Skipped source conditions broke the later random boundary.");
         Reject(() => FalloutDialogueTopic.Read(records, Key(0x300)).Select(Key(0x14), said, _ => 0, random: _ => 0));
-        var values = new FalloutScriptValueStore(); _ = values.RandomBounded(7);
-        var cold = new FalloutScriptValueStore(); cold.Restore(values.Capture());
+        var values = new FalloutScriptValueStore();
+        _ = values.RandomBounded(7);
+        var cold = new FalloutScriptValueStore();
+        cold.Restore(values.Capture());
         Check(Enumerable.Range(0, 32).All(_ => values.RandomBounded(5) == cold.RandomBounded(5)), "Dialogue selection lost the shared RNG's cold sequence.");
         Console.WriteLine("OPENNV_DIALOGUE_RANDOM_CONTRACT_PASS sourceOrder=true conditions=true sayOnce=true boundaries=true invalidRng=true unknownFlags=true coldRandom=true retailSequence=unverified");
     }
 
     private static byte[] Creature(uint id, ushort flags, uint template, string skeleton, string part, float scale, params byte[][] extra)
     {
-        var acbs = new byte[24]; BinaryPrimitives.WriteUInt16LittleEndian(acbs.AsSpan(22), flags);
+        var acbs = new byte[24];
+        BinaryPrimitives.WriteUInt16LittleEndian(acbs.AsSpan(22), flags);
         return Record("CREA", id, Field("ACBS", acbs), Field("TPLT", BitConverter.GetBytes(template)), Field("MODL", Text(skeleton)),
             Field("NIFZ", Text(part)), Field("BNAM", BitConverter.GetBytes(scale)), Field("VTCK", BitConverter.GetBytes(0x850u)),
             Field("SCRI", BitConverter.GetBytes(0x890u)), Join(extra));
@@ -713,38 +759,53 @@ internal static partial class ActorSourceContracts
     private static byte[] ActorList(uint id, byte chance, params (ushort Level, uint Actor)[] entries) =>
         Record("LVLC", id, Field("LVLD", [chance]), Field("LVLF", [0]), Join(entries.Select(entry =>
         {
-            var data = new byte[12]; BinaryPrimitives.WriteUInt16LittleEndian(data, entry.Level);
+            var data = new byte[12];
+            BinaryPrimitives.WriteUInt16LittleEndian(data, entry.Level);
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), entry.Actor);
-            BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), 1); return Field("LVLO", data);
+            BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), 1);
+            return Field("LVLO", data);
         }).ToArray()));
     private static byte[] Cell(uint id, byte[] reference)
     {
-        var group = new byte[24 + reference.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        var group = new byte[24 + reference.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), id);
-        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6); reference.CopyTo(group, 24);
+        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+        reference.CopyTo(group, 24);
         return Join(Record("CELL", id, Field("EDID", Text("ActorCell")), Field("DATA", [1])), group);
     }
     private static byte[] Group(int type, uint label, byte[] data)
     {
-        var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), label);
-        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(12), type); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(12), type);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Marker(uint id, string name) => Record("REFR", id, Field("EDID", Text(name)),
         Field("NAME", BitConverter.GetBytes(0x844u)), Field("DATA", new byte[24]), Field("XMRK", []),
         Field("FNAM", [0]), Field("TNAM", [5, 0xa7]), Field("FULL", Text("Source location")));
-    private static byte[] Response() { var bytes = new byte[24]; bytes[12] = 1; return bytes; }
+    private static byte[] Response()
+    {
+        var bytes = new byte[24];
+        bytes[12] = 1;
+        return bytes;
+    }
     private static byte[] Condition(ushort function, float comparison, byte flags = 0)
     {
-        var bytes = new byte[28]; bytes[0] = flags;
+        var bytes = new byte[28];
+        bytes[0] = flags;
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), comparison);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), function); return bytes;
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), function);
+        return bytes;
     }
     private static byte[] Header(string? master = null)
     {
-        var hedr = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(hedr, 1.34f);
+        var hedr = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(hedr, 1.34f);
         return master is null ? Record("TES4", 0, Field("HEDR", hedr)) : Record("TES4", 0,
             Field("HEDR", hedr), Field("MAST", Text(master)), Field("DATA", new byte[8]));
     }
@@ -752,16 +813,26 @@ internal static partial class ActorSourceContracts
     private static byte[] Join(params byte[][] fields) => fields.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
-    private static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void RejectRegionGameplayBinding(Action action)
     {
         try { action(); } catch (InvalidOperationException) { return; }

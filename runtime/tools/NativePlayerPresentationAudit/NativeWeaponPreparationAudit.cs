@@ -19,7 +19,8 @@ public partial class NativePlayerPresentationAudit
             inventory.Equip(records, weapon.Form);
             var player = new RuntimeNativePlayer();
             player.Configure(RuntimeConfiguration.Load(), Transform3D.Identity);
-            AddChild(player); player.SetPhysicsProcess(false);
+            AddChild(player);
+            player.SetPhysicsProcess(false);
             using var world = new FalloutReferenceWorld(records);
             var package = new RuntimeNativePlayerPackage(records, player, new FalloutScriptSession(), world, () => saved.ActiveCell);
             try
@@ -69,7 +70,8 @@ public partial class NativePlayerPresentationAudit
         if (!invalid || player.AutoAimShape(20, 3).GetRid() != identity)
             throw new InvalidOperationException("Invalid aim settings changed retained geometry.");
 
-        player.SetProcess(false); player.SetPhysicsProcess(false);
+        player.SetProcess(false);
+        player.SetPhysicsProcess(false);
         var body = player.FindChildren("*", "", true, false).OfType<RuntimeNativePlayerActor>()
             .Single(actor => actor.BodyContacts.Count != 0);
         var original = body.GlobalTransform;
@@ -100,7 +102,8 @@ public partial class NativePlayerPresentationAudit
         reference.SetMeta("opennv_reference_form_key", "AimFixture.esm:000001");
         var body = new StaticBody3D { CollisionLayer = player.CollisionMask | player.CollisionLayer };
         body.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = .035f, Height = .2f } });
-        reference.AddChild(body); AddChild(reference);
+        reference.AddChild(body);
+        AddChild(reference);
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
@@ -166,7 +169,11 @@ public partial class NativePlayerPresentationAudit
             throw new InvalidOperationException("Aim-chase cold state, signed decay or crossing clamp changed.");
         var calls = 0;
         var center = new Vector3(.3f, .2f, -.8f).Normalized();
-        var zero = FalloutWeaponSpread.DeviateLaunch(center, 0, () => { calls++; return .5f; });
+        var zero = FalloutWeaponSpread.DeviateLaunch(center, 0, () =>
+        {
+            calls++;
+            return .5f;
+        });
         if (calls != 2 || zero.DistanceTo(center) > 1e-6f)
             throw new InvalidOperationException("Zero launch extent skipped source draws or changed heading.");
         var samples = new Queue<float>([1, .25f]);

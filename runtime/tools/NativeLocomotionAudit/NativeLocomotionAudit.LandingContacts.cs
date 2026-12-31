@@ -10,11 +10,13 @@ public partial class NativeLocomotionAudit
     // floor within snap reach. The geometry is an anonymous synthetic box.
     private async Task CheckRoundedLandingContact()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         LandingBox(scene, new(0, -.5f, 0), new(10, 1, 10));
         var curb = LandingBox(scene, new(-1, .15f, 0), new(2, .3f, 4));
         var body = CorridorBody(scene, CornerPose(.314f));
-        var desired = CornerPose(.26f); var goal = new Vector3(-.7f, .3f, 0);
+        var desired = CornerPose(.26f);
+        var goal = new Vector3(-.7f, .3f, 0);
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
@@ -35,7 +37,8 @@ public partial class NativeLocomotionAudit
                 Math.Abs(support.Floor.Point.Y) > .001f || support.Floor.From.Y - support.Floor.Point.Y > body.FloorSnapLength + body.SafeMargin ||
                 body.GlobalTransform != pose)
                 throw new InvalidOperationException("The rounded-corner query did not retain its steep capsule contact and actual bounded flat root support.");
-            var unavailable = new NativeNavigationProbe(null); var residentRefused = false;
+            var unavailable = new NativeNavigationProbe(null);
+            var residentRefused = false;
             try
             {
                 _ = NativeCapsuleNavigation.Find(body, pose.Origin, desired, .4f, .32f, point => point.X >= .3f,
@@ -75,7 +78,8 @@ public partial class NativeLocomotionAudit
 
     private async Task CheckUnsupportedLandingContact()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         // Start support ends before the target. Keep the same contacted curb
         // corner, but leave a real gap beneath the destination root.
         LandingBox(scene, new(2.65f, -.5f, 0), new(4.7f, 1, 10));
@@ -97,10 +101,10 @@ public partial class NativeLocomotionAudit
                     maximumNodes: 1, probe: probe, corridor: [desired]);
             }
             catch (InvalidOperationException) { refused = true; }
-            if (!refused || probe.GuideDownwardSweep is not { Collided: true, Contacts.Count: > 0 } sweep ||
-                sweep.Contacts.Any(contact => contact.Normal.Dot(Vector3.Up) >= MathF.Cos(body.FloorMaxAngle)) ||
-                NativeCharacterStep.TrySupport(body, sweep.From + sweep.Travel, .4f, out _) ||
-                probe.GuideRejection?.Reason != "landing-slope" || body.GlobalTransform != pose)
+            // The way may be followed a little short of the edge, but never onto it: whatever refused the last of it is the steep curb with nothing under the root.
+            if (!refused || (probe.GuideRejection ?? probe.LastRejection) is not { Reason: "landing-slope", Contact: { From: { } reached, Travel: { } fell } contact } ||
+                contact.Normal.Dot(Vector3.Up) >= MathF.Cos(body.FloorMaxAngle) ||
+                NativeCharacterStep.TrySupport(body, reached + fell, .4f, out _) || body.GlobalTransform != pose)
                 throw new InvalidOperationException($"A rounded edge over a root-floor gap bypassed the mover's real support gate or lost its native contact; refused={refused}. {probe.DescribeFailure()}");
             GD.Print("OPENNV_NATIVE_LANDING_GAP_PASS steepCapsuleContact=true initialRootSupported=true missingDestinationRootRefused=true exactContactRetained=true noQueryMovement=true fixture=synthetic parity=unverified");
         }
@@ -109,12 +113,16 @@ public partial class NativeLocomotionAudit
 
     private async Task CheckWalkableContactGapSupport()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         var first = LandingBox(scene, new(0, -.5f, -1.125f), new(4, 1, 1.75f));
         var second = LandingBox(scene, new(0, -.5f, 1.125f), new(4, 1, 1.75f));
         var envelope = NativeActorMovementEnvelope.Horizontal(new(0, 0, 0), new(20, 100, 20), 1, .01f)!;
         var body = new CharacterBody3D { Position = new(0, 0, -.5f), FloorSnapLength = .32f, FloorMaxAngle = FloorAngle };
-        var shape = new CollisionShape3D(); envelope.Capsules.Single().Publish(shape, 1); body.AddChild(shape); scene.AddChild(body);
+        var shape = new CollisionShape3D();
+        envelope.Capsules.Single().Publish(shape, 1);
+        body.AddChild(shape);
+        scene.AddChild(body);
         try
         {
             await SettleCorridorBody(body);
@@ -151,6 +159,38 @@ public partial class NativeLocomotionAudit
         finally { scene.Free(); }
     }
 
+    /// <summary>Somebody caught between two curbs, with their feet on both sides of a slot, steps out though nothing lies under their middle.</summary>
+    private async Task CheckWayOutOfAWedge()
+    {
+        var scene = new Node3D();
+        AddChild(scene);
+        foreach (var side in new[] { -1, 1 })
+        {
+            LandingBox(scene, new(0, -.5f, side * 2.1f), new(40, 1, 4));
+            LandingBox(scene, new(0, .15f, side * 2.3195f), new(40, .3f, 4));
+        }
+        var body = CorridorBody(scene, new(0, .1f, 0));
+        try
+        {
+            await SettleCorridorBody(body);
+            var pose = body.GlobalTransform;
+            if (!body.IsOnFloor() || NativeCharacterStep.TrySupport(body, pose.Origin, .4f, out _))
+                throw new InvalidOperationException("The wedge fixture does not stand across its slot.");
+            var target = new Vector3(0, .3f, -2);
+            using (var edge = new NativeCapsuleNavigation.EdgeQuery(body, .4f, .3f, _ => true))
+                if (!edge.TrySingleEdge(pose.Origin, pose.Origin + Vector3.Forward * .3f, pose.Basis, out _))
+                    throw new InvalidOperationException($"The first step out of the wedge at {pose.Origin} was refused: {edge.RejectionReason} {edge.RejectedContact}.");
+            var path = NativeCapsuleNavigation.Find(body, pose.Origin, target, .4f, .3f, _ => true);
+            if (body.GlobalTransform != pose) throw new InvalidOperationException("Looking for a way out of the wedge moved the body.");
+            await WalkCorridorBody(body, path, .05f);
+            await SettleCorridorBody(body);
+            if (!body.IsOnFloor() || body.GlobalPosition.DistanceTo(target) > .15f)
+                throw new InvalidOperationException($"The way out of the wedge could not be walked: {body.GlobalPosition}.");
+            GD.Print("OPENNV_NATIVE_WEDGE_PASS feetHold=true nothingUnderTheMiddle=true stepsOut=true walked=true fixture=synthetic");
+        }
+        finally { scene.Free(); }
+    }
+
     private static Vector3 CornerPose(float x)
     {
         const float radius = .32f;
@@ -162,6 +202,7 @@ public partial class NativeLocomotionAudit
     {
         var box = new StaticBody3D { Position = position };
         box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
-        scene.AddChild(box); return box;
+        scene.AddChild(box);
+        return box;
     }
 }

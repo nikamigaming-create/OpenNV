@@ -1,13 +1,17 @@
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
-internal enum FalloutNifScalarKind { FloatExtraData, MorphWeight, Visibility }
+internal enum FalloutNifScalarKind { FloatExtraData, MorphWeight, Visibility, TextureTransform, EmissiveColor }
 internal interface IFalloutNifScalarSampler { float Sample(float sourceTime); }
 internal readonly record struct FalloutNifScalarTarget(FalloutNifScalarKind Kind, string Node, string Name);
 internal sealed record FalloutNifSnapshotScalar(FalloutNifScalarTarget Target, byte Priority, float Value)
 {
     internal void Validate()
     {
-        if (Target.Kind is not (FalloutNifScalarKind.FloatExtraData or FalloutNifScalarKind.MorphWeight or FalloutNifScalarKind.Visibility) ||
+        if (Target.Kind is not (FalloutNifScalarKind.FloatExtraData or FalloutNifScalarKind.MorphWeight or FalloutNifScalarKind.Visibility
+            or FalloutNifScalarKind.TextureTransform or FalloutNifScalarKind.EmissiveColor) ||
+            Target.Kind == FalloutNifScalarKind.EmissiveColor && Target.Name is not ("SELF_ILLUM.R" or "SELF_ILLUM.G" or "SELF_ILLUM.B") ||
+            Target.Kind == FalloutNifScalarKind.TextureTransform && Target.Name is not ("0-0-TT_SCALE_U" or "0-0-TT_SCALE_V" or
+                "0-0-TT_ROTATE" or "0-0-TT_TRANSLATE_U" or "0-0-TT_TRANSLATE_V") ||
             string.IsNullOrWhiteSpace(Target.Node) || string.IsNullOrWhiteSpace(Target.Name) || !float.IsFinite(Value) ||
             Target.Kind == FalloutNifScalarKind.Visibility && Value is not (0 or 1))
             throw new InvalidDataException("Snapshot scalar has an invalid typed target or value.");

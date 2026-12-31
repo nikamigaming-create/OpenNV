@@ -34,6 +34,12 @@ jobs:
           $godot = ./scripts/Install-GodotToolchain.ps1 -Destination $root
           "path=$godot" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
+      - name: Keep our models between runs
+        uses: actions/cache@v4
+        with:
+          path: runtime/assets/**/*.glb
+          key: models-${{ hashFiles('art/models.json') }}
+
       - name: Validate clean Godot runtime
         shell: pwsh
         run: ./scripts/Test-GodotRuntime.ps1 -Godot '${{ steps.godot.outputs.path }}'

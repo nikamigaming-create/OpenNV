@@ -24,14 +24,16 @@ internal partial class RuntimeNativeReferenceEmittance : Node
         _tree = GetTree();
         _color = ReadColor();
         BindExisting(_reference);
-        _tree.NodeAdded += Added;
-        _tree.NodeRemoved += Removed;
+        SceneGraph.SceneTreeWatch.Observe(_tree);
+        SceneGraph.SceneTreeWatch.ListenForMeshesBelow(_reference, Added);
+        SceneGraph.SceneTreeWatch.Left += Removed;
         PublishColor();
     }
 
     public override void _ExitTree()
     {
-        if (_tree is not null) { _tree.NodeAdded -= Added; _tree.NodeRemoved -= Removed; }
+        SceneGraph.SceneTreeWatch.StopListeningBelow(_reference);
+        SceneGraph.SceneTreeWatch.Left -= Removed;
         foreach (var mesh in _meshes) NativeNifEmittanceMaterial.Bind(mesh, null);
         _meshes.Clear();
         _tree = null;
@@ -77,9 +79,9 @@ internal partial class RuntimeNativeReferenceEmittance : Node
         foreach (var child in node.GetChildren()) BindExisting(child);
     }
 
-    private void Added(Node node)
+    private void Added(MeshInstance3D node)
     {
-        if (node is MeshInstance3D && _reference.IsAncestorOf(node) && node.GetViewport() == _reference.GetViewport())
+        if (node.GetViewport() == _reference.GetViewport())
             BindExisting(node);
     }
 

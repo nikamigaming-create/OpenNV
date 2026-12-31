@@ -4,7 +4,9 @@ internal static class PrototypeRetirementProbe
 {
     internal static void Run()
     {
-        var hot = new object(); var cold = new object(); var replacement = new object();
+        var hot = new object();
+        var cold = new object();
+        var replacement = new object();
         var cache = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase) { ["hot"] = hot, ["cold"] = cold };
         var retirement = new NativePrototypeRetirement<object>();
         retirement.EnqueueCold(cache, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "hot" });

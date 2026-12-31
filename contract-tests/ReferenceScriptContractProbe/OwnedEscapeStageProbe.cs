@@ -26,7 +26,8 @@ internal static class OwnedEscapeStageProbe
         var ambushDialogue = FalloutDialoguePackage.Read(ambushRecord);
         if (ambushWait.LocationType != 0 || ambushWait.LocationRadius != 0 ||
             ambushDialogue.TriggerLocation is not { Type: 0, Radius: 500, Reference: { } triggerReference } ||
-            ambushWait.LocationReference == triggerReference || ambushDialogue.ControlsTargetMovement)
+            ambushWait.LocationReference == triggerReference || ambushDialogue.ControlsTargetMovement ||
+            !ambushDialogue.WaitsForTarget(ambushWait) || !ambushDialogue.RequiresTriggerRegion(ambushWait))
             throw new InvalidDataException("Original ambush lost its independent speaker wait and player trigger declarations.");
         var wakeCamera = FalloutScriptPackage.Read(records.GetEffective(new("FalloutNV.esm", 0x09df07)));
         if (wakeEvent.Topic != wakeTopic.FormKey || FalloutDialogueTopic.CodeLines(wakeEvent.Source).Any() ||
@@ -61,7 +62,10 @@ internal static class OwnedEscapeStageProbe
             var admitted = new List<IReadOnlyList<FalloutPluginSubrecord>>();
             var predicates = new List<FalloutCondition>();
             IEnumerable<bool> Inspect(FalloutPluginRecord _, IReadOnlyList<FalloutPluginSubrecord> entry, string source)
-            { admitted.Add(entry); yield return true; }
+            {
+                admitted.Add(entry);
+                yield return true;
+            }
             var stages = new FalloutQuestStages(records, quests, Inspect, condition =>
             {
                 predicates.Add(condition);

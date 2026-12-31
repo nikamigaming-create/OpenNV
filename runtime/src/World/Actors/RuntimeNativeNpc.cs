@@ -26,7 +26,7 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<RuntimeNativeNifAnimation, FalloutIdleGroupTextKeys> _idleGroupKeys = new();
     private readonly List<object> _idleTextKeyEvents = [];
     private readonly List<Node3D> _animationObjects = [];
-    private IReadOnlyList<FalloutActorIdleObjectBinding>? _idleObjectBindings = [];
+    private IReadOnlyList<FalloutActorIdleObjectBinding> _idleObjectBindings = [];
     private NativeOwnedAnimationSoundPlayer? _animationSounds;
     internal event Action? PosePublished;
     internal float BaseSourceSeconds => _baseAnimationSeconds;
@@ -80,7 +80,8 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
             throw new NotSupportedException("Base animation accumulation requires a root-motion owner.");
         Skeleton.Node.SetBonePose(Skeleton.BoneIndex(sequence.TargetName), Transform3D.Identity);
         animation.ApplySourceTime(sequence.StartTime);
-        _baseAnimation = animation; _baseAnimationSeconds = sequence.StartTime;
+        _baseAnimation = animation;
+        _baseAnimationSeconds = sequence.StartTime;
         _baseElapsedSeconds = 0;
         BindBaseClock(source, owner, ambient: sequence.CycleType == 0);
         SetMeta("opennv_base_animation_source", owner);
@@ -122,7 +123,6 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
             throw new InvalidDataException($"IDLE {idle.Form} has an invalid source clock.");
         var created = new List<Node3D>();
         var objectBindings = new List<FalloutActorIdleObjectBinding>();
-        var staticObjects = true;
         var controlledNodes = sequence.ControlledBlocks
             .Where(link => link.ControllerType is "NiTransformController" or "NiVisController" && link.PropertyType.Length == 0 &&
                 link.Variable1.Length == 0 && link.Variable2.Length == 0)
@@ -137,7 +137,6 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
                 var objectSource = FalloutNifFile.Read(model);
                 var binding = new FalloutActorIdleObjectBinding(item.Form,
                     FalloutActorFurnitureContinuation.RecordHash(stack.GetEffective(item.Form)), item.ModelPath, objectSource.Sha256);
-                staticObjects &= FalloutActorIdleObjectBinding.IsStatic(objectSource);
                 if (saved is not null) saved.Objects![objectBindings.Count].ValidateModel(objectSource);
                 objectBindings.Add(binding);
                 var part = NativeNifMeshBuilder.AddActorPart(objectSource, Skeleton, externalTransformTargets: controlledNodes);
@@ -149,16 +148,18 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
             }
             var weapon = Combat?.AnimationWeapon;
             var objectNodes = created.SelectMany(root => root.FindChildren("*", "", true, false).OfType<Node3D>().Prepend(root)).ToArray();
-            var externalTargets = weapon?.Targets.ToHashSet(StringComparer.Ordinal);
-            if (externalTargets is not null)
-                externalTargets.UnionWith(objectNodes.Select(node => node.Name.ToString()));
+            var externalTargets = (weapon?.Targets ?? Enumerable.Empty<string>()).Concat(objectNodes.Select(node => node.Name.ToString())).ToHashSet(StringComparer.Ordinal);
             Action<float>? BindObject(FalloutNifControllerLink link)
             {
                 if (link.ControllerType is not ("NiTransformController" or "NiVisController") || link.PropertyType.Length != 0 ||
                     link.Variable1.Length != 0 || link.Variable2.Length != 0) return null;
                 var matches = objectNodes
                     .Where(node => node.Name.ToString().Equals(link.NodeName, StringComparison.Ordinal)).ToArray();
-                if (matches.Length == 0) return weapon?.Bind(source, link);
+                if (matches.Length == 0)
+                {
+                    if (link.ControllerType == "NiTransformController" && weapon?.Target(link) is { } held) snapshotTargets.Add((link, held));
+                    return weapon?.Bind(source, link);
+                }
                 if (matches.Length != 1) return null;
                 if (link.ControllerType == "NiVisController") return null; // Typed owner below.
                 var sampler = new FalloutNifAnimationSampler(source, link.Interpolator);
@@ -186,13 +187,19 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
                         throw new InvalidOperationException("Animated visibility target was retired.");
                 }
                 return RuntimeNifScalarBinding.Visibility(source, link,
-                    () => { RequireLive(); return target.Visible; }, value => { RequireLive(); target.Visible = value; });
+                    () =>
+                    {
+                        RequireLive();
+                        return target.Visible;
+                    }, value =>
+                    {
+                        RequireLive();
+                        target.Visible = value;
+                    });
             }
             var selected = new RuntimeNativeNifAnimation(source, sequence, Skeleton, BindObject,
                 externalObjectTargets: externalTargets, bindScalarChannel: BindScalar);
-            if (selected.UnboundChannels.Count != 0)
-                throw new NotSupportedException($"IDLE {idle.Form} has unbound source channels: " +
-                    string.Join("; ", selected.UnboundChannels.Select(channel => channel.Source.NodeName + "/" + channel.Reason)));
+            selected.MissUnbound();
             foreach (var target in snapshotTargets) selected.RegisterSnapshotTransformTarget(target.Link, target.Target);
             var clock = new FalloutIdleAnimationPlayback(selected.Sequence.StartTime, selected.Sequence.StopTime,
                 selected.Sequence.Frequency, selected.Sequence.CycleType,
@@ -211,19 +218,21 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
             foreach (var old in _animationObjects) old.Free();
             _animationObjects.Clear();
             _animationObjects.AddRange(created);
-            _idleObjectBindings = staticObjects ? objectBindings.ToArray() : null;
+            _idleObjectBindings = objectBindings.ToArray();
             foreach (var item in created) item.Visible = true;
             _animation = selected;
             _idleData = timing;
             _idlePlayback = clock;
             _animationSeconds = clock.SourceSeconds;
-            _idleAnimationResource = path; _idleAnimationSha256 = source.Sha256;
+            _idleAnimationResource = path;
+            _idleAnimationSha256 = source.Sha256;
             _idleForm = idle.Form;
             _idleOwner = owner;
             request.Activate(selected, path);
             if (_idleEaseIn is not null) request.EaseIn();
             if (snapshot) request.SnapshotBlend();
-            _currentIdleRequest = request; _queuedIdleRequest = null;
+            _currentIdleRequest = request;
+            _queuedIdleRequest = null;
             if (saved is null)
             {
                 _idleRevision++;
@@ -255,13 +264,6 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
         _idleTextKeyEvents.Clear();
         if (Combat?.Dead == true || Combat?.OwnsPose == true || Combat?.Restrained == true)
         {
-            // A retained unbound Follow decision must not prevent actual source
-            // package replacement from retiring that decision's capture owner.
-            // Keep ordinary combat scheduling unchanged; only an explicitly
-            // accepted source reevaluation may enter here.
-            if (Combat is { Dead: false, FollowCombatError: not null } &&
-                _requestedSelection is not null && _conversationTarget is null)
-                AdvanceAi(delta: delta);
             InterruptSandboxFurniture();
             InterruptSleepFurniture();
             InterruptEatFurniture();
@@ -278,6 +280,7 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
         ProcessQueuedIdle();
         AdvanceOutgoingIdles(delta);
         AdvanceConversationFacing((float)delta);
+        if (_conversationTarget is null && _sitting == 0) Combat?.AdvanceBodyLook(delta);
         if ((_animation is null && _baseAnimation is null && _headTargets is null) || AnimationError is not null) return;
         try
         {
@@ -304,6 +307,11 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
             }
             var snapshotHeld = AdvanceIdleSnapshot(delta);
             var idleDelta = snapshotHeld ? 0 : PreparePackageIdle(delta);
+            // Expiring the collection wait can start a new snapshot after
+            // this tick's transition pass. Its remainder belongs to the
+            // blend, never to the held incoming KF or its next text key.
+            if (idleDelta > 0 && IdleSnapshotActive && AdvanceIdleSnapshot(idleDelta))
+                idleDelta = 0;
             while (_animation is { } idle && idleDelta > 0)
             {
                 var clock = _idlePlayback ?? throw new InvalidOperationException("The active IDLE has no source playback clock.");
@@ -328,7 +336,9 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
                 RuntimeNativeNifAnimation.ApplyLayers((_baseAnimation, _baseAnimationSeconds), (_animation, _animationSeconds));
             else if (_baseAnimation is not null) _baseAnimation.ApplySourceTime(_baseAnimationSeconds);
             else _animation?.ApplySourceTime(_animationSeconds);
-            if (_baseAnimation is { Sequence.CycleType: 2 } transition && _baseAnimationSeconds >= transition.Sequence.StopTime)
+            // Getting on or off ends with one round of its picture, also of one that would go on for ever, and at once where there is none.
+            if (_sitting is 2 or 4 && _baseAnimation is { Sequence: var getting } && _queuedIdleRequest is not { Procedure: "furniture" } &&
+                (_furnitureClip?.Standing == true || _baseElapsedSeconds * getting.Frequency >= getting.StopTime - getting.StartTime))
             {
                 if (_sitting == 2) CompleteFurnitureEntry();
                 else if (_sitting == 4) CompleteFurnitureExit();
@@ -352,18 +362,22 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
         var completed = _idleForm;
         var owner = _idleOwner;
         _currentIdleRequest?.Inactivate();
-        _idleEaseIn = null; _currentIdleEaseOut = null; _idleNaturalEndPending = false;
+        _idleEaseIn = null;
+        _currentIdleEaseOut = null;
+        _idleNaturalEndPending = false;
         ClearIdleSnapshot();
         _animation = null;
         _idleData = null;
         _idlePlayback = null;
         _idleForm = null;
         _idleOwner = null;
-        _idleAnimationResource = null; _idleAnimationSha256 = null;
+        _idleAnimationResource = null;
+        _idleAnimationSha256 = null;
         foreach (var item in _animationObjects) item.Free();
         _animationObjects.Clear();
         _idleObjectBindings = [];
-        if (owner == "package-idle") _packageIdles!.Finish();
+        if (owner == "package-idle")
+            (_currentIdleRequest?.Collection ?? throw new InvalidOperationException("Package idle lost its selection owner.")).Finish();
         // Finished one-shots release their bone and ANIO ownership. The base
         // procedure continues on its existing clock on the next publication.
         if (publishBasePose && _baseAnimation is not null) _baseAnimation.ApplySourceTime(_baseAnimationSeconds);
@@ -373,14 +387,18 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
     private void CancelIdle()
     {
         _currentIdleRequest?.Inactivate();
-        _queuedIdleRequest = null; _idleEaseIn = null; _currentIdleEaseOut = null; _idleNaturalEndPending = false;
+        _queuedIdleRequest = null;
+        _idleEaseIn = null;
+        _currentIdleEaseOut = null;
+        _idleNaturalEndPending = false;
         ClearIdleSnapshot();
         _animation = null;
         _idleData = null;
         _idlePlayback = null;
         _idleForm = null;
         _idleOwner = null;
-        _idleAnimationResource = null; _idleAnimationSha256 = null;
+        _idleAnimationResource = null;
+        _idleAnimationSha256 = null;
         foreach (var item in _animationObjects) item.Free();
         _animationObjects.Clear();
         _idleObjectBindings = [];
@@ -430,17 +448,24 @@ internal partial class RuntimeNativeNpc : CharacterBody3D
     {
         var actor = Create(FalloutNpcAppearanceResolver.Resolve(stack, reference.Base, reference.FormKey, equippedArmor, appearanceState, selection, formLists), source,
             unitsToMetres, materialOwner);
-        try { actor.BindSourceBehavior(stack, selection); return actor; }
-        catch { actor.Free(); throw; }
+        try
+        {
+            actor.BindSourceBehavior(stack, selection);
+            return actor;
+        }
+        catch
+        {
+            actor.Free();
+            throw;
+        }
     }
 
     internal static RuntimeNativeNpc Create(FalloutNpcAppearance appearance, RuntimeLiveContentSource source,
         float unitsToMetres,
-        Func<FalloutNpcAppearance, FalloutNpcAppearancePart, FalloutNifFile, FalloutNifGeometry, Material?>? materialOwner = null)
+        Func<FalloutNpcAppearance, FalloutNpcAppearancePart, FalloutNifFile, FalloutNifGeometry, Material?>? materialOwner = null, bool toddler = false)
     {
         var prepared = FalloutNpcPreparedGeometry.Read(appearance, source);
-        using var assembly = new Assembly(prepared, source, unitsToMetres, materialOwner);
-        while (!assembly.Advance()) { }
-        return assembly.Take();
+        if (toddler) prepared = FalloutToddlerFace.Fit(prepared);
+        return Build(prepared, source, unitsToMetres, materialOwner);
     }
 }

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Gameplay.State;
 
@@ -15,7 +14,7 @@ internal sealed partial class FalloutReferenceWorld
             state.ScriptError is not null || state.ProcedureCaptureBlocker is not null ||
             state.PendingPackageSelection is not null || state.PendingSandboxStart is not null ||
             state.DeferredPackageContinuation is not null || state.Engagement is not null || state.HitReaction is not null ||
-            state.AggroWarning is not null || state.HitKnockback is not null || state.Ragdoll is not null ||
+            state.AggroWarning is not null || state.Investigation is not null || state.HitKnockback is not null || state.Ragdoll is not null ||
             state.PackageBindingFailure is not null || state.SelectionFailure is not null ||
             state.SandboxAdmissionFailure is not null || state.SandboxMotionFailure is not null ||
             state.FurnitureContinuation is not null || state.DialogueContinuation is not null || state.PackageIdle is not null)
@@ -24,7 +23,7 @@ internal sealed partial class FalloutReferenceWorld
         if (position is null) return null;
         var source = records.GetEffective(state.PackageAssignment!.Package);
         if (FalloutPackageData.Read(source).Procedure != 6 ||
-            !Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(state.PackageAssignment.Sha256, StringComparison.OrdinalIgnoreCase))
+            !source.ReadDataHash().Equals(state.PackageAssignment.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Retained Follow target differs from its winning completed Travel source.");
         return position;
     }

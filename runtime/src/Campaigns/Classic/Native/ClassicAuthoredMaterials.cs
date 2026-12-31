@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Godot;
 using OpenNV.Runtime.Content;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Campaigns.Classic.Native;
 
@@ -12,21 +13,21 @@ internal sealed record ClassicAuthoredMaterialRecipe(float PaintStrength, float 
 
 internal sealed class ClassicAuthoredMaterials(ClassicAuthoredMaterialRecipe recipe)
 {
-    private readonly record struct ProjectionKey(string Model, Basis Orientation, float Scale, float PixelsPerMeter, int Width, int Height);
+    private readonly record struct ProjectionKey(string Model, Basis Orientation, float Scale, float PixelsPerMeter, int Width, int Height, Vector2? PaintCenter);
     private readonly Dictionary<string, ImageTexture> _paint = [];
     private readonly Dictionary<ProjectionKey, ImageTexture> _depth = [];
     private readonly Dictionary<(string Art, ProjectionKey Projection, string Material, Transform3D Meters, Transform3D Source), ShaderMaterial> _materials = [];
     private readonly Shader _shader = GD.Load<Shader>("res://assets/classic/materials/source-surface.gdshader");
 
     internal void Apply(Node3D instance, Transform3D orientation, ClassicAuthoredSceneryBinding binding,
-        ImageTexture sourceTexture, Fallout1NativeFrmFrame frame, float pixelsPerMeter)
+        ClassicArtCache art, Fallout1NativeFrmFrame frame, float pixelsPerMeter, Vector2? paintCenter)
     {
-        using var image = sourceTexture.GetImage();
+        using var image = art.Decode(frame);
         var colorKey = $"{frame.Width}x{frame.Height}:" + Convert.ToHexString(SHA256.HashData(image.GetData()));
-        var key = new ProjectionKey(binding.Model, orientation.Basis, instance.Scale.X, pixelsPerMeter, frame.Width, frame.Height);
+        var key = new ProjectionKey(binding.Model, orientation.Basis, instance.Scale.X, pixelsPerMeter, frame.Width, frame.Height, paintCenter);
         _depth.TryGetValue(key, out var depth);
         var projection = new ClassicSceneryPaintProjection(instance, orientation, pixelsPerMeter, frame.Width, frame.Height,
-            recipe.DepthTolerancePixels, depth);
+            recipe.DepthTolerancePixels, depth, paintCenter);
         if (depth is null) _depth.Add(key, projection.Depth);
         if (!_paint.TryGetValue(colorKey, out var paint)) _paint.Add(colorKey, paint = PaddedTexture(image));
         foreach (var part in projection.Parts)
@@ -38,7 +39,7 @@ internal sealed class ClassicAuthoredMaterials(ClassicAuthoredMaterialRecipe rec
                 var materialKey = (colorKey, key, name, part.Meters, part.Source);
                 if (!_materials.TryGetValue(materialKey, out var material))
                 {
-                    material = new ShaderMaterial { Shader = _shader, ResourceName = "Classic source surface: " + name };
+                    material = NativeHold.Keep(new ShaderMaterial { Shader = _shader, ResourceName = "Classic source surface: " + name });
                     material.SetShaderParameter("source_art", paint);
                     material.SetShaderParameter("source_depth", projection.Depth);
                     material.SetShaderParameter("base_color", SourceColor(image, name, source?.AlbedoColor ?? new Color("514b41")));
@@ -67,21 +68,29 @@ internal sealed class ClassicAuthoredMaterials(ClassicAuthoredMaterialRecipe rec
 
     private static ImageTexture PaddedTexture(Image source)
     {
-        var width = source.GetWidth(); var height = source.GetHeight();
+        var width = source.GetWidth();
+        var height = source.GetHeight();
         var rgba = source.GetData();
-        var filled = new bool[width * height]; var queue = new Queue<int>();
+        var filled = new bool[width * height];
+        var queue = new Queue<int>();
         for (var pixel = 0; pixel < filled.Length; pixel++)
-            if (rgba[pixel * 4 + 3] > 0) { filled[pixel] = true; queue.Enqueue(pixel); }
+            if (rgba[pixel * 4 + 3] > 0)
+            {
+                filled[pixel] = true;
+                queue.Enqueue(pixel);
+            }
         // Extend RGB beneath transparent pixels before mipmapping, but retain
         // alpha. This removes dark edge fringes without enlarging the artwork.
         while (queue.TryDequeue(out var pixel))
         {
-            var x = pixel % width; var y = pixel / width;
+            var x = pixel % width;
+            var y = pixel / width;
             void Fill(int at)
             {
                 if (filled[at]) return;
                 for (var channel = 0; channel < 3; channel++) rgba[at * 4 + channel] = rgba[pixel * 4 + channel];
-                filled[at] = true; queue.Enqueue(at);
+                filled[at] = true;
+                queue.Enqueue(at);
             }
             if (x > 0) Fill(pixel - 1);
             if (x + 1 < width) Fill(pixel + 1);
@@ -90,7 +99,7 @@ internal sealed class ClassicAuthoredMaterials(ClassicAuthoredMaterialRecipe rec
         }
         using var padded = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
         padded.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(padded);
+        return NativeHold.Keep(ImageTexture.CreateFromImage(padded));
     }
 
     private static Color SourceColor(Image image, string materialName, Color fallback)
@@ -120,5 +129,10 @@ internal sealed class ClassicAuthoredMaterials(ClassicAuthoredMaterialRecipe rec
         name.Contains("leather", StringComparison.OrdinalIgnoreCase) ? 3 :
         new[] { "canvas", "linen", "fabric", "blanket" }.Any(part => name.Contains(part, StringComparison.OrdinalIgnoreCase)) ? 1 : 0;
 
-    internal void Clear() { _materials.Clear(); _paint.Clear(); _depth.Clear(); }
+    internal void Clear()
+    {
+        _materials.Clear();
+        _paint.Clear();
+        _depth.Clear();
+    }
 }

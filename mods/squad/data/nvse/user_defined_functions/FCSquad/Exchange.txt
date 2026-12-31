@@ -1,0 +1,50 @@
+; Trade health fractions, places and facing. The appearance command saves
+; the original face itself. Calling it without a source restores that face.
+ref rWho
+ref rBase
+ref rFace
+float fX
+float fY
+float fZ
+float fWay
+float fToX
+float fToY
+float fToZ
+float fToWay
+float fMine
+float fTheirs
+float fMost
+int iBack
+begin function { rWho, iBack }
+    let fX := player.GetPos X
+    let fY := player.GetPos Y
+    let fZ := player.GetPos Z
+    let fWay := player.GetAngle Z
+    let fToX := rWho.GetPos X
+    let fToY := rWho.GetPos Y
+    let fToZ := rWho.GetPos Z
+    let fToWay := rWho.GetAngle Z
+    let fMine := player.GetHealthPercentage
+    let fTheirs := rWho.GetHealthPercentage
+    let fMost := (player.GetAV Health) / fMine
+    player.RestoreAV Health 10000
+    player.DamageAV Health (fMost * (1 - fTheirs))
+    let fMost := (rWho.GetAV Health) / fTheirs
+    rWho.RestoreAV Health 10000
+    rWho.DamageAV Health (fMost * (1 - fMine))
+    if iBack
+        player.CopyFaceGenFrom
+        rWho.CopyFaceGenFrom
+    else
+        let rBase := rWho.GetBaseObject
+        let rFace := player.AuxVarGetRef "*_FCSqFace"
+        player.CopyFaceGenFrom rBase
+        rWho.CopyFaceGenFrom rFace
+    endif
+    player.SetPosEx fToX fToY fToZ
+    player.SetAngle Z fToWay
+    rWho.SetPosEx fX fY fZ
+    rWho.SetAngleEx 0 0 fWay
+    player.Update3D
+    rWho.Update3D
+end

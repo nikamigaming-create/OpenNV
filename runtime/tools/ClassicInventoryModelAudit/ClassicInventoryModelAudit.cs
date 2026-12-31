@@ -27,7 +27,8 @@ public partial class ClassicInventoryModelAudit : Node
             var bindings = assets.Recipe.Props ?? throw new InvalidDataException("Item bindings are absent.");
             var pids = bindings.Where(row => row.Pids is not null &&
                 (row.Campaigns is null || row.Campaigns.Contains(args[1], StringComparer.Ordinal))).SelectMany(row => row.Pids!).Distinct().Order().ToArray();
-            var failures = new List<string>(); var models = new HashSet<string>();
+            var failures = new List<string>();
+            var models = new HashSet<string>();
             foreach (var pid in pids)
             {
                 Node3D? model = null;
@@ -51,7 +52,8 @@ public partial class ClassicInventoryModelAudit : Node
                         if (firstSkin is not null)
                         {
                             var secondSkin = clone.FindChildren("*", "", true, false).OfType<RuntimeNifEmbeddedSkin>().First();
-                            var firstPose = firstSkin.GetBoneGlobalPose(0); var secondPose = secondSkin.GetBoneGlobalPose(0);
+                            var firstPose = firstSkin.GetBoneGlobalPose(0);
+                            var secondPose = secondSkin.GetBoneGlobalPose(0);
                             if (!firstPose.IsEqualApprox(secondPose)) throw new InvalidDataException("Repeated embedded skins have different initial poses.");
                             secondSkin.GetNode<Node3D>(secondSkin.SourceBones[0]).Position += new Vector3(.125f, .25f, 0);
                             secondSkin.Publish();
@@ -80,19 +82,25 @@ public partial class ClassicInventoryModelAudit : Node
             if (_preview is not null)
             {
                 GetWindow().Size = new Vector2I(1600, 960);
-                var canvas = new Control { Size = new(1600, 960) }; AddChild(canvas);
+                var canvas = new Control { Size = new(1600, 960) };
+                AddChild(canvas);
                 canvas.AddChild(new ColorRect { Size = canvas.Size, Color = new Color("171b19") });
                 var title = new Label { Position = new(24, 14), Text = "Native inventory component — original icons and owned 3D candidates (not campaign acquisition)" };
-                title.AddThemeFontSizeOverride("font_size", 23); canvas.AddChild(title);
-                var views = new ClassicInventoryModels(); views.Configure(new(art.Read("font1.aaf"), art.Read("color.pal"), 992)); canvas.AddChild(views);
+                title.AddThemeFontSizeOverride("font_size", 23);
+                canvas.AddChild(title);
+                var views = new ClassicInventoryModels();
+                views.Configure(new(art.Read("font1.aaf"), art.Read("color.pal"), 992));
+                canvas.AddChild(views);
                 var slots = new List<ClassicInventoryModelSlot>();
                 int[] selected = args.Length == 5 ? args[4].Split(',').Select(int.Parse).ToArray() : [1, 2, 17, 85, 12, 118, 48, 47];
                 if (selected.Length is < 1 or > 8) throw new ArgumentException("A diagnostic page contains one to eight source items.");
                 for (var index = 0; index < selected.Length; index++)
                 {
-                    var pid = selected[index]; var item = definitions.Read(pid);
+                    var pid = selected[index];
+                    var item = definitions.Read(pid);
                     var proto = Fallout1NativeObjectGraphReader.ResolvePrototype(catalog, pid);
-                    var path = Fallout1NativePrototypeReader.ResolveArt(catalog, proto.Fid!.Value); var frame = art.Frame(path).Frame;
+                    var path = Fallout1NativePrototypeReader.ResolveArt(catalog, proto.Fid!.Value);
+                    var frame = art.Frame(path).Frame;
                     var origin = new Vector2((index % 4) * 400, 72 + (index / 4) * 442);
                     canvas.AddChild(new Label { Position = origin + new Vector2(12, 0), Size = new(376, 32), HorizontalAlignment = HorizontalAlignment.Center, Text = item.Name });
                     canvas.AddChild(new TextureRect
@@ -109,7 +117,11 @@ public partial class ClassicInventoryModelAudit : Node
                 views.Display(slots, true, 1);
             }
         }
-        catch (Exception error) { GD.PushError(error.ToString()); _exitCode = 1; }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            _exitCode = 1;
+        }
     }
     public override async void _Process(double delta)
     {
@@ -123,12 +135,15 @@ public partial class ClassicInventoryModelAudit : Node
             using var image = GetViewport().GetTexture().GetImage();
             if (image.SavePng(_preview) != Error.Ok) _exitCode = 1;
             foreach (var child in GetChildren()) child.QueueFree();
-            _preview = null; _frames = 0; return;
+            _preview = null;
+            _frames = 0;
+            return;
         }
         // Release the component run's transient Godot resource wrappers after
         // the owned libraries/prototypes have left their using scopes.
         _finishing = true;
-        GC.Collect(); GC.WaitForPendingFinalizers();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
         // Shape disposal reaches the physics server asynchronously.
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

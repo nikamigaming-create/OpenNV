@@ -1,0 +1,75 @@
+; Called only by the real map, after the starting application closes.
+; One saved draw per destination. Looking away does not change tonight's job.
+ref rBase
+ref rTask
+int iPlace
+int iRoll
+int iFamily
+int iSeen
+begin function {rBase}
+    SetFunctionValue 0
+    if rBase == (GetFormFromMod "OpenNV.esp" "0009A0")
+        let iPlace := 1
+    elseif rBase == (GetFormFromMod "OpenNV.esp" "0009A1") && GetModIndex "TaleOfTwoWastelands.esm" < 255
+        let iPlace := 2
+    else
+        let rTask := CompileScript "FCVault/LandMap.txt"
+        SetFunctionValue (Call rTask rBase)
+        return
+    endif
+    SetFunctionValue 1
+    if player.AuxVarGetFlt "_FCTripPhase" || player.AuxVarGetFlt "*FCRide"
+        return
+    endif
+    let iSeen := player.AuxVarGetFlt "_FCLandSeen"
+    if player.AuxVarGetFlt "_FCTripOrigin" || iSeen || player.AuxVarGetFlt "*FCKitPlace"
+        ; Not the first trip any more. There is one 77, and whoever left her somewhere fetches her first.
+        let rTask := GetFormFromMod "OpenNV.esp" "001901"
+        if player.AuxVarGetFlt "_FCLandTruck" || (player.AuxVarGetFlt "_FCTripOrigin" && GetQuestCompleted rTask == 0)
+            MessageBoxEx "77 is still out there. No truck, no load.|Back to the map"
+            return
+        endif
+        if eval (iSeen & (1 << iPlace)) || (player.AuxVarGetFlt "_FCTripOrigin") == iPlace
+            player.AuxVarSetFlt "*FCRide" (10 + iPlace)
+            return
+        endif
+        ; A land one has not seen has its own way of going down, and LandArrive wakes the same person there. Nobody is a child twice.
+    endif
+    if player.AuxVarGetFlt "_FCLIssued" == 0
+        MessageBoxEx "Sign your license before taking a load.|Back to the map"
+        return
+    endif
+    let rTask := CompileScript "FCVault/Family.txt"
+    let iFamily := Call rTask
+    if iPlace == 1
+        ; The same hill waits for everybody, whoever they are.
+        let iFamily := 0
+        player.AuxVarSetFlt "_FCWestDraw" 1
+    endif
+    if iPlace == 2
+        ; And the same bridge, and the same machine at the other end of it.
+        let iFamily := 0
+        player.AuxVarSetFlt "_FCEastDraw" 1
+    endif
+    player.AuxVarSetFlt "_FCTripFamily" iFamily
+    if iPlace == 1
+        let iRoll := player.AuxVarGetFlt "_FCWestDraw"
+    else
+        let iRoll := player.AuxVarGetFlt "_FCEastDraw"
+    endif
+    if iRoll == 0
+        let iRoll := 1
+        if GetRandomPercent >= 50
+            let iRoll := 2
+        endif
+        if iPlace == 1
+            player.AuxVarSetFlt "_FCWestDraw" iRoll
+        else
+            player.AuxVarSetFlt "_FCEastDraw" iRoll
+        endif
+    endif
+    player.AuxVarSetFlt "_FCTripTo" iPlace
+    player.AuxVarSetFlt "_FCTripDraw" iRoll
+    player.AuxVarErase "*FCTripPage"
+    player.AuxVarSetFlt "_FCTripPhase" 1
+end

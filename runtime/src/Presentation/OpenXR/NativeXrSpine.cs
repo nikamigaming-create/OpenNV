@@ -34,7 +34,9 @@ internal sealed class NativeXrSpine
             if (bone < 0) throw new InvalidDataException("Head has no source spine ancestor.");
             chain.Add(bone);
         }
-        chain.Add(root); chain.Reverse(); _bones = chain.ToArray();
+        chain.Add(root);
+        chain.Reverse();
+        _bones = chain.ToArray();
         _rest = _bones.Select(_skeleton.GetBoneGlobalRest).ToArray();
         _points = new Vector3[_bones.Length];
         _lengths = Enumerable.Range(0, _bones.Length - 1).Select(index => _rest[index].Origin.DistanceTo(_rest[index + 1].Origin)).ToArray();

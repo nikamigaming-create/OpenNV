@@ -1,0 +1,226 @@
+; Two assisted services on the continuous exterior. The pilot owns power
+; and lateral movement. The approach slope, rollout and sea channel are
+; kept inside the surveyed envelope. One collision floor carries the player.
+float fPush
+float fSteer
+float fStep
+float fSpeed
+float fAim
+float fCruise
+float fGain
+float fBrake
+float fCap
+float fWheel
+float fSide
+float fLimit
+float fX
+float fY
+float fZ
+float fEnd
+float fS
+float fTurn
+float fPrev
+float fRoll
+float fPitch
+float fSpin
+float fSeat
+float fLow
+float fHigh
+float fFactor
+float fBank
+float fD
+float fAir
+float fWash
+int iRoute
+int iArea
+int iBayId
+int iPkg
+int iAtEnd
+ref rBody
+ref rDeck
+ref rRegion
+ref rStow
+ref rTimer
+ref rSay
+begin function {fPush, fSteer}
+    SetFunctionValue 0
+    if player.AuxVarGetFlt "_FCHighway" != 2
+        return
+    endif
+    let iRoute := player.AuxVarGetFlt "_FCHighwayRoute"
+    let fY := player.AuxVarGetFlt "_FCHighwayY"
+    let fSpeed := player.AuxVarGetFlt "_FCHighwaySpeed"
+    if iRoute == 2
+        let fEnd := (@EAST@)
+        let fCruise := @SKY@
+        let fGain := @LIFT@
+        let fBrake := @ROLL@
+        let rRegion := CompileScript "FCHighway/Region.txt"
+        let rSay := CompileScript "FCHighway/Sign.txt"
+        if fY > (@WEST@)
+            return
+        endif
+    elseif iRoute == 3
+        let fEnd := (@KEYS@)
+        let fCruise := @SKIFF@
+        let fGain := @FAN@
+        let fBrake := @DRAG@
+        let rRegion := CompileScript "FCHighway/Port.txt"
+        let rSay := CompileScript "FCHighway/Buoy.txt"
+        if fY > (@PORT@)
+            return
+        endif
+    else
+        return
+    endif
+    if eval (fY < fEnd) || !(IsFormValid rRegion) || !(IsFormValid rSay)
+        return
+    endif
+    let fStep := GetSecondsPassed
+    if fStep > 0.10
+        let fStep := 0.10
+    elseif fStep < 0
+        let fStep := 0
+    endif
+    let fAim := fPush * fCruise
+    ; The air service has an approach governor. Throttle back in flight
+    ; to slow to safe airspeed. Brake on either runway to stop completely.
+    if iRoute == 2 && (@WEST@) - fY > 11500 && fY - fEnd > 15500
+        if fAim < 3200
+            let fAim := 3200
+        endif
+    elseif fAim < 0
+        let fAim := 0
+        let fSpeed += fPush * fBrake * fStep
+    endif
+    let fSpeed += (fAim - fSpeed) * (1 - 2.7182818 ^ ((0 - fGain) * fStep))
+    let fCap := (2 * fBrake * (fY - fEnd)) ^ 0.5
+    if fSpeed > fCap
+        let fSpeed := fCap
+    endif
+    if fSpeed < 1 && fAim <= 0
+        let fSpeed := 0
+    endif
+    let fWheel := player.AuxVarGetFlt "_FCHighwayWheel"
+    let fWheel += (fSteer - fWheel) * (1 - 2.7182818 ^ ((0 - 3) * fStep))
+    let fSide := (player.AuxVarGetFlt "_FCHighwaySide") + fWheel * fSpeed * 0.25 * fStep
+    let fY -= fSpeed * fStep
+    let iAtEnd := fY <= fEnd
+    if iAtEnd
+        let fY := fEnd
+        let fSpeed := 0
+    endif
+    let iBayId := @BASE@ + @STRIDE@ * (Floor ((@ORIGIN@ - fY) / @BAY@))
+    let fSpin := (player.AuxVarGetFlt "_FCHighwaySpin") + (18 + 0.157 * fSpeed) * fStep
+    let fSpin -= 360 * (Floor (fSpin / 360))
+    let fPrev := player.AuxVarGetFlt "_FCHighwayHeading"
+    if iRoute == 2
+        let iBayId += 3
+        let fD := (@WEST@) - fY - 11500
+        let fBank := 1
+        if (fY - fEnd - 15500) < fD
+            let fD := fY - fEnd - 15500
+            let fBank := 0 - 1
+        endif
+        let fFactor := fD / 43000
+        if fFactor < 0
+            let fFactor := 0
+        elseif fFactor > 1
+            let fFactor := 1
+        endif
+        let fAir := fFactor * fFactor * (3 - 2 * fFactor)
+        let fLimit := 85 + 3200 * fAir
+        let fZ := 8 + 6550 * fAir
+        let fPitch := (0 - 75) * fBank * fFactor * (1 - fFactor)
+        let fRoll := fAir * fWheel * 18
+        let fTurn := 180 + fWheel * 11 * fAir
+        let fSeat := fZ + 45
+        let fX := 0
+    else
+        let iBayId += 5
+        let fLimit := @CHANNEL@
+        let fD := (@COAST@) - fY
+        let fX := 1250 * (sin (fD * 360 / 81920)) + 550 * (sin (fD * 360 / 32768))
+        let fS := 0.0958738 * (cos (fD * 360 / 81920)) + 0.1054612 * (cos (fD * 360 / 32768))
+        let fTurn := 180 - 57.29578 * (ATan2 fS 1) + fWheel * 11 * fSpeed / @SKIFF@
+        let fZ := (@SEA@) + 4 + 2 * (sin (fSpin * 2))
+        let fPitch := fSpeed * (0 - 0.0025) + 0.6 * (sin fSpin)
+        let fRoll := fWheel * fSpeed * 0.005
+        let fSeat := fZ + 18
+    endif
+    if fSide > fLimit
+        let fSide := fLimit
+    elseif fSide < (0 - fLimit)
+        let fSide := 0 - fLimit
+    endif
+    let fX -= fSide
+    let iPkg := GetModIndex "FCHighway.esp"
+    let rBody := BuildRef iPkg iBayId
+    let rDeck := BuildRef iPkg (iBayId + 1)
+    if eval !(IsReference rBody) || !(IsReference rDeck)
+        return
+    endif
+    if iBayId != player.AuxVarGetFlt "_FCHighwayKit"
+        let rStow := CompileScript "FCHighway/Stow.txt"
+        Call rStow
+        player.AuxVarSetFlt "_FCHighwayKit" iBayId
+    endif
+    if eval !(rDeck.HasLoaded3D) || !(rBody.HasLoaded3D)
+        player.AuxVarSetFlt "*FCHighwayMissing" ((player.AuxVarGetFlt "*FCHighwayMissing") + 1)
+        if rDeck.HasLoaded3D == 0
+            player.AuxVarSetFlt "*FCHighwayMissing" ((player.AuxVarGetFlt "*FCHighwayMissing" 1) + 1) 1
+        endif
+        if rBody.HasLoaded3D == 0
+            player.AuxVarSetFlt "*FCHighwayMissing" ((player.AuxVarGetFlt "*FCHighwayMissing" 3) + 1) 3
+        endif
+    endif
+    ; Each pair already belongs to this two-row bay. Move the loaded
+    ; nodes locally without asking the engine to reparent them each tick.
+    rDeck.SetPosEx fX fY (fSeat - 1)
+    rDeck.SetAngle Z fTurn
+    if iRoute == 2
+        rBody.SetPosEx fX fY fZ
+        rBody.SetAngleEx fPitch fRoll fTurn
+        rBody.SetNifBlockRotation "LeftProp" 0 fSpin 0 0
+        rBody.SetNifBlockRotation "RightProp" 0 (0 - fSpin) 0 0
+        rBody.SetNifBlockRotation "Yoke" 0 (fWheel * 60) 0 0
+        rBody.SetNifBlockRotation "Airspeed" 0 (fSpeed * 270 / @SKY@ - 135) 0 0
+        rBody.SetNifBlockRotation "Altimeter" 0 (fAir * 270 - 135) 0 0
+        rBody.SetNifBlockRotation "Bank" 0 (fRoll * 4) 0 0
+        rBody.SetNifBlockRotation "FuelL" 0 (270 * (fY - fEnd) / ((@WEST@) - fEnd) - 135) 0 0
+        rBody.SetNifBlockRotation "FuelR" 0 (270 * (fY - fEnd) / ((@WEST@) - fEnd) - 135) 0 0
+    else
+        rBody.SetPosEx (fX + 43.4 * (sin fTurn)) (fY + 43.4 * (cos fTurn)) fZ
+        rBody.SetAngleEx fPitch fRoll fTurn
+        rBody.SetNifBlockRotation "Fan" 0 fSpin 0 0
+        rBody.SetNifBlockRotation "RudderL" 0 0 (fWheel * 33) 0
+        rBody.SetNifBlockRotation "RudderR" 0 0 (fWheel * 33) 0
+        ; Drop the crests and spray below the tide as the boat stops.
+        ; The offsets are local to the hull and measured in game units.
+        let fWash := fSpeed / @SKIFF@
+        let fWash := (1 - fWash) * (1 - fWash)
+        rBody.SetNifBlockTranslation "Foam" 0 0 (0 - 94 * fWash + 1.5 * (sin (3 * fSpin))) 1
+        rBody.SetNifBlockTranslation "SprayPort" (0 - 79.1) 123.2 (0 - 8.4 - 70 * fWash) 1
+        rBody.SetNifBlockTranslation "SprayStarboard" 79.1 123.2 (0 - 8.4 - 70 * fWash) 1
+        rBody.SetNifBlockRotation "SprayPort" (4 * fSpin) 0 0 0
+        rBody.SetNifBlockRotation "SprayStarboard" (5 * fSpin) 0 0 0
+    endif
+    player.SetPosEx fX fY fSeat
+    if abs (fTurn - fPrev) > 0.001
+        player.SetAngle Z ((player.GetAngle Z) + fTurn - fPrev)
+    endif
+    player.AuxVarSetFlt "_FCHighwayY" fY
+    player.AuxVarSetFlt "_FCHighwaySide" fSide
+    player.AuxVarSetFlt "_FCHighwaySpeed" fSpeed
+    player.AuxVarSetFlt "_FCHighwayWheel" fWheel
+    player.AuxVarSetFlt "_FCHighwayHeading" fTurn
+    player.AuxVarSetFlt "_FCHighwaySpin" fSpin
+    let iArea := Call rRegion fY
+    let rTimer := CompileScript "FCHighway/Timer.txt"
+    Call rTimer fPush iArea iAtEnd
+    if iArea != player.AuxVarGetFlt "_FCHighwayRegion"
+        player.AuxVarSetFlt "_FCHighwayRegion" iArea
+        Call rSay iArea
+    endif
+    SetFunctionValue 1
+end

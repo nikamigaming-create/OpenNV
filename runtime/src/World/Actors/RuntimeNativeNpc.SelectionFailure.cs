@@ -121,11 +121,15 @@ internal partial class RuntimeNativeNpc
         if (failure.Blink is { } blink)
             (_blink ?? throw new InvalidDataException("Failed selection has no source face owner.")).Restore(blink);
         else if (_blink is not null) throw new InvalidDataException("Failed selection is missing its source blink queue.");
-        _aiError = failure.Error; _failedPackage = null;
-        _sourceSelectionKnown = failure.SourceSelectionKnown; _selectedSourcePackage = null;
+        _aiError = failure.Error;
+        _failedPackage = null;
+        _sourceSelectionKnown = failure.SourceSelectionKnown;
+        _selectedSourcePackage = null;
         _selectionCaptureBlocker = _aiReferenceState!.ProcedureCaptureBlocker;
-        _aiPollRemaining = failure.PollRemaining; _aiScheduleTime = failure.ScheduleTime;
-        _aiQuestRevision = _questState!.ProgressRevision; _aiActivityRevision = Activity.Revision;
+        _aiPollRemaining = failure.PollRemaining;
+        _aiScheduleTime = failure.ScheduleTime;
+        _aiQuestRevision = _questState!.ProgressRevision;
+        _aiActivityRevision = Activity.Revision;
         Transform = ReadFurniturePose(failure.Pose);
     }
 

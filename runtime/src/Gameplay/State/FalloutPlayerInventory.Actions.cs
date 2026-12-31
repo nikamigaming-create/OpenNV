@@ -12,6 +12,9 @@ internal sealed partial class FalloutPlayerInventory
         return (item.Variants ?? [new FalloutItemVariant(item.Count)]).Select((extra, index) => new FalloutInventoryInstance(form, index, extra)).ToArray();
     }
 
+    /// <summary>Counts what the player does with their things.</summary>
+    internal Action<string, int>? Tally { get; set; }
+
     internal void AssignHotkey(FalloutFormKey form, int variant, byte? slot, long revision)
     {
         RequireRevision(revision);
@@ -128,7 +131,8 @@ internal sealed partial class FalloutPlayerInventory
         var minimum = records.NumericSettings.Float("fRepairMin");
         var maximum = records.NumericSettings.Float("fRepairMax");
         var scavenge = records.NumericSettings.Float("fRepairScavengeMult");
-        var a = (selected.Condition ?? 1) * 10; var b = (donor.Condition ?? 1) * 10;
+        var a = (selected.Condition ?? 1) * 10;
+        var b = (donor.Condition ?? 1) * 10;
         var condition = Math.Clamp((Math.Max(a, b) + minimum + (maximum - minimum) * Math.Clamp(skill, 0, 100) / 100 + Math.Min(a, b) * scavenge) / 10, .05f, 1);
         if (!float.IsFinite(condition) || condition <= (selected.Condition ?? 1))
             throw new InvalidOperationException("This repair would not improve the selected item.");
@@ -143,6 +147,21 @@ internal sealed partial class FalloutPlayerInventory
                 staged.ReplaceInstances(target, [(variant, 1)], [selected with { Count = 1, Condition = condition,
                     Instance = Item(target)!.RecordType == "WEAP" ? selected.Instance ?? Guid.NewGuid() : null }]);
             }
+        });
+        Tally?.Invoke("Items Repaired", 1);
+    }
+
+    /// <summary>Somebody else mends one of these, and is paid for it in the same breath.</summary>
+    internal void RepairForMoney(FalloutFormKey target, int variant, float condition, FalloutFormKey money, int price, long revision)
+    {
+        RequireRevision(revision);
+        var selected = Instances(target)[variant].Extra;
+        if (!(condition > (selected.Condition ?? 1)) || condition > 1) throw new InvalidOperationException("This repair would not improve the selected item.");
+        if (price < 0 || (Item(money)?.Count ?? 0) < price) throw new InvalidOperationException("The player cannot pay for this repair.");
+        ApplyRemovalTransaction(null, (staged, _) =>
+        {
+            if (price > 0) staged.ReplaceInstances(money, [(0, price)], []);
+            staged.ReplaceInstances(target, [(variant, 1)], [selected with { Count = 1, Condition = condition }]);
         });
     }
 
@@ -165,6 +184,7 @@ internal sealed partial class FalloutPlayerInventory
             staged.RemoveCore(material.FormKey, 1, true);
             staged.ReplaceInstances(weapon, [(variant, 1)], [selected with { Count = 1, Instance = selected.Instance ?? Guid.NewGuid(), WeaponMods = mask, Magazine = magazine }]);
         });
+        Tally?.Invoke("Weapon Modifications", 1);
     }
 
     internal void DropInstance(FalloutPluginStack records, FalloutFormKey form, int variant, int count,
@@ -185,7 +205,7 @@ internal sealed partial class FalloutPlayerInventory
                     throw new InvalidOperationException("Dropped magazine exceeds carried ammunition.");
                 staged.RemoveCore(magazine.Ammunition, magazine.Loaded, true);
             }
-            if (variant == 0) staged._equipped.Remove(item.RuntimeFormId);
+            if (variant == 0 && count == dropped.Count) staged._equipped.Remove(item.RuntimeFormId);
         }, worldPublication);
     }
 
@@ -217,13 +237,17 @@ internal sealed partial class FalloutPlayerInventory
             nextItems.Add(assigned.Contains(extras[index].Hotkey) ? extras[index] with { Hotkey = null } : extras[index]);
         }
         var next = nextItems.ToArray();
-        if (_equipped.Contains(item.RuntimeFormId) && extras.Any(value => value.ScriptState is { } state &&
-            next.All(after => after.ScriptState?.Identity != state.Identity)))
-            throw new NotSupportedException("Retiring worn scripted equipment needs its native event-list handoff owner.");
+        PartWithWorn(item, extras.Where(value => value.ScriptState is { } state && next.All(after => after.ScriptState?.Identity != state.Identity)));
         if (worn is not null && next.All(extra => extra.Instance != worn)) _equipped.Remove(item.RuntimeFormId);
         var count = next.Sum(extra => extra.Count);
         if (count != item.Count) MarkScriptTraversalMutation();
-        if (count == 0) { ObserveScriptRemoval(item, null); _items.Remove(form); _equipped.Remove(item.RuntimeFormId); ++Revision; }
+        if (count == 0)
+        {
+            ObserveScriptRemoval(item, null);
+            _items.Remove(form);
+            _equipped.Remove(item.RuntimeFormId);
+            ++Revision;
+        }
         else Publish([item with { Count = count, Variants = next }]);
     }
 }

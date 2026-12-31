@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.World.Cells;
@@ -10,7 +11,8 @@ internal static partial class NativeCharacterStep
         if (!float.IsFinite(offset) || offset < 0) throw new InvalidDataException("Character root contact offset is invalid.");
         body.SetMeta(RootContactOffsetKey, offset);
     }
-    private static float RootContactOffset(CharacterBody3D body) => body.HasMeta(RootContactOffsetKey)
+    /// <summary>How far above its root a body touches the ground. Long, low animals hang a little above theirs.</summary>
+    internal static float RootContactOffset(CharacterBody3D body) => body.HasMeta(RootContactOffsetKey)
         ? body.GetMeta(RootContactOffsetKey).AsSingle() : 0;
 
     private static PhysicsRayQueryParameters3D CreateSupportRay(Vector3 from, Vector3 to, uint mask, Rid excluded)
@@ -19,7 +21,7 @@ internal static partial class NativeCharacterStep
         try
         {
             exclusions.Add(excluded);
-            return PhysicsRayQueryParameters3D.Create(from, to, mask, exclusions);
+            return NativeHold.Keep(NativeRays.Between(from, to, mask, exclusions));
         }
         finally
         {
@@ -52,7 +54,8 @@ internal static partial class NativeCharacterStep
         {
             RequireOwner(current);
             _parameters ??= new();
-            _parameters.Margin = current.SafeMargin; _parameters.MaxCollisions = 4;
+            _parameters.Margin = current.SafeMargin;
+            _parameters.MaxCollisions = 4;
             return _parameters;
         }
 
@@ -75,7 +78,9 @@ internal static partial class NativeCharacterStep
         {
             if (_disposed) return;
             _disposed = true;
-            _ray?.Dispose(); _result?.Dispose(); _parameters?.Dispose();
+            _ray?.Dispose();
+            _result?.Dispose();
+            _parameters?.Dispose();
         }
     }
 }

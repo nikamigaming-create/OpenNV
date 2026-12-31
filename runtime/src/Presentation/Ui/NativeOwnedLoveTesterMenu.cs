@@ -35,6 +35,9 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
     private int _page, _index;
     private bool _turning, _accepted;
     internal event Action<FalloutNativeSpecialState>? Accepted;
+    internal (int Page, int Attribute, int Left, int Value, bool Ready) DisplayedValues =>
+        (_page, CurrentAttribute, _contract.RequiredTotal - _state.Values.Sum(),
+            CurrentAttribute < 0 ? 0 : _state.Values[CurrentAttribute], !_accepted && !_turning);
     internal object State => new
     {
         page = _page,
@@ -58,8 +61,12 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
 
     internal NativeOwnedLoveTesterMenu(FalloutNativeVigorContract contract, FalloutNativeSpecialState initial, FalloutPluginStack records)
     {
-        Name = "LoveTesterMenu"; ProcessMode = ProcessModeEnum.Always; MouseFilter = MouseFilterEnum.Stop;
-        _contract = contract; _state = initial; _records = records;
+        Name = "LoveTesterMenu";
+        ProcessMode = ProcessModeEnum.Always;
+        MouseFilter = MouseFilterEnum.Stop;
+        _contract = contract;
+        _state = initial;
+        _records = records;
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned LoveTester content is absent.");
         _settings = FalloutInstallationSettings.Read(content);
         FalloutNifFile ReadModel(string path)
@@ -95,7 +102,8 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
         AddChild(_view);
         _animated = RuntimeNativeNifMeshBuilder.Build(_source, 1).Root;
         _cabinet = RuntimeNativeNifMeshBuilder.Build(ReadModel(_declaration.CabinetModel), 1).Root;
-        _view.AddChild(_animated); _view.AddChild(_cabinet);
+        _view.AddChild(_animated);
+        _view.AddChild(_cabinet);
         _camera = new Camera3D
         {
             Name = "LoveTesterCamera",
@@ -117,23 +125,33 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
             .Where(mesh => mesh.HasMeta("opennv_nif_source_name"))
             .ToDictionary(mesh => mesh.GetMeta("opennv_nif_source_name").AsString(), StringComparer.Ordinal);
         _animation = _animated.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>().Single();
-        _actions.Add(controls[0], () => Turn(1)); _actions.Add(controls[1], () => Turn(-1));
-        _actions.Add(controls[2], () => Change(CurrentAttribute, 1)); _actions.Add(controls[3], () => Change(CurrentAttribute, -1));
-        _actions.Add(controls[4], Submit); _actions.Add(controls[6], () => SelectIndex(-1)); _actions.Add(controls[7], () => SelectIndex(1));
-        _actions.Add("P1_RT_Btn:0", () => Turn(1)); _actions.Add("P1_LT_Btn:0", () => Turn(-1));
-        _actions.Add("P1_Increase_Btn:0", () => Change(CurrentAttribute, 1)); _actions.Add("P1_Decrease_Btn:0", () => Change(CurrentAttribute, -1));
-        _actions.Add("LookInside_Btn:0", () => Turn(1)); _actions.Add("AllDone_Btn:0", Submit);
+        _actions.Add(controls[0], () => Turn(1));
+        _actions.Add(controls[1], () => Turn(-1));
+        _actions.Add(controls[2], () => Change(CurrentAttribute, 1));
+        _actions.Add(controls[3], () => Change(CurrentAttribute, -1));
+        _actions.Add(controls[4], Submit);
+        _actions.Add(controls[6], () => SelectIndex(-1));
+        _actions.Add(controls[7], () => SelectIndex(1));
+        _actions.Add("P1_RT_Btn:0", () => Turn(1));
+        _actions.Add("P1_LT_Btn:0", () => Turn(-1));
+        _actions.Add("P1_Increase_Btn:0", () => Change(CurrentAttribute, 1));
+        _actions.Add("P1_Decrease_Btn:0", () => Change(CurrentAttribute, -1));
+        _actions.Add("LookInside_Btn:0", () => Turn(1));
+        _actions.Add("AllDone_Btn:0", Submit);
         for (var index = 0; index < _state.Values.Count; index++)
         {
-            var attribute = index; var prefix = "Index_" + FalloutNativeVigorResolver.AttributeNames[index];
+            var attribute = index;
+            var prefix = "Index_" + FalloutNativeVigorResolver.AttributeNames[index];
             _actions.Add(prefix + "Increase_Btn:0", () => Change(attribute, 1));
             _actions.Add(prefix + "Decrease_Btn:0", () => Change(attribute, -1));
         }
         foreach (var sourceName in _actions.Keys.Where(name => name.EndsWith(":0", StringComparison.Ordinal)))
             if (!_geometry.ContainsKey(sourceName)) throw new InvalidDataException($"Owned LoveTester target is missing: {sourceName}.");
-        SetMeta("opennv_ui_source", MenuPath); SetMeta("opennv_ui_presentation", "owned-nif-controller-manager-and-dds");
+        SetMeta("opennv_ui_source", MenuPath);
+        SetMeta("opennv_ui_presentation", "owned-nif-controller-manager-and-dds");
         SetMeta("opennv_ui_unbound", "matched-pixels,source-pose-and-framing,alpha-pixel-coverage,unrelated-occluders,shader-draw-order,render-target-postprocessing,gamepad-repeat-timing");
-        Resized += Layout; Refresh();
+        Resized += Layout;
+        Refresh();
     }
 
     private int ReviewPage => _state.Values.Count + 1;
@@ -143,7 +161,8 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
     {
         // The owned initial sequence opens the cover onto the first attribute.
         // Freezing its first frame leaves the menu on an extra, inert cover page.
-        _page = 1; _turning = true;
+        _page = 1;
+        _turning = true;
         _animation.PlaySourceSequence(_declaration.ForwardSequences[0]);
         Refresh();
         Layout();
@@ -152,12 +171,14 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
     private void Layout()
     {
         if (!IsInsideTree() || !_camera.IsInsideTree() || Size.X <= 0 || Size.Y <= 0) return;
-        _view.Size = new(Math.Max(1, (int)Size.X), Math.Max(1, (int)Size.Y)); _pixels.Size = Size;
+        _view.Size = new(Math.Max(1, (int)Size.X), Math.Max(1, (int)Size.Y));
+        _pixels.Size = Size;
         var horizontal = _declaration.HorizontalSlope(_settings.Number("Display", "fDefaultFOV"));
         var verticalSlope = horizontal * Math.Min(Size.Y / Size.X, 3f / 4f);
         _camera.KeepAspect = Camera3D.KeepAspectEnum.Height;
         _camera.Fov = 2 * MathF.Atan(verticalSlope) * 180 / MathF.PI;
-        _camera.Near = _settings.Number("Display", "fNearDistance"); _camera.Far = 5000;
+        _camera.Near = _settings.Number("Display", "fNearDistance");
+        _camera.Far = 5000;
         var angles = _declaration.RotationRadians;
         // NiMatrix33 axis constructors use the engine's row-major signs,
         // independently of the NIF serialization boundary.
@@ -168,7 +189,8 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
         var width = 480 * Size.X / Size.Y;
         var depth = _declaration.DepthForLogicalWidth(width);
         var transform = new Transform3D(basis, GamebryoCoordinate.ConvertVector(new(0, _declaration.VerticalOffset, depth)));
-        _animated.Transform = transform; _cabinet.Transform = transform;
+        _animated.Transform = transform;
+        _cabinet.Transform = transform;
         var radius = FalloutNifBounds.ReadStatic(_source).Radius * _declaration.LightRadiusMultiple;
         var light = new NativeNifPointLight(_camera.GlobalTransform.AffineInverse() * Vector3.Zero,
             Vector3.One * _declaration.LightIntensity, radius);
@@ -183,7 +205,8 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
     public override void _Process(double delta)
     {
         if (!_turning || _animation.IsProcessing()) return;
-        _turning = false; Refresh();
+        _turning = false;
+        Refresh();
     }
 
     public override void _GuiInput(InputEvent input)
@@ -191,7 +214,9 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
         if (_accepted || _turning) return;
         if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
         {
-            var hit = Pick(click.Position); if (hit is not null) _actions[hit](); AcceptEvent();
+            var hit = Pick(click.Position);
+            if (hit is not null) _actions[hit]();
+            AcceptEvent();
         }
     }
 
@@ -216,16 +241,24 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
             _ => null,
         };
         if (route is null || !_input.TryGetValue(route, out var control)) return;
-        _actions[control](); GetViewport().SetInputAsHandled();
+        _actions[control]();
+        GetViewport().SetInputAsHandled();
     }
 
     private void Turn(int direction)
     {
         var next = _page + direction;
-        if (next > ReviewPage) { Submit(); return; }
+        if (next > ReviewPage)
+        {
+            Submit();
+            return;
+        }
         if (next < 0) return;
-        _page = next; _turning = true; _animation.PlaySourceSequence(_declaration.Transition(_page, direction));
-        Play("OBJBookSpecialPageTurn"); Refresh();
+        _page = next;
+        _turning = true;
+        _animation.PlaySourceSequence(_declaration.Transition(_page, direction));
+        Play("OBJBookSpecialPageTurn");
+        Refresh();
     }
 
     private void SelectIndex(int direction)
@@ -233,7 +266,9 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
         if (_page != ReviewPage) return;
         var next = Math.Clamp(_index + direction, 0, _state.Values.Count - 1);
         if (next == _index) return;
-        _index = next; Play("OBJBookSpecialFocus"); Refresh();
+        _index = next;
+        Play("OBJBookSpecialFocus");
+        Refresh();
     }
 
     private void Change(int index, int delta)
@@ -241,14 +276,22 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
         if (index < 0 || index >= _state.Values.Count) return;
         var value = _state.Values[index] + delta;
         if (value < _contract.MinimumAttribute || value > _contract.MaximumAttribute || _state.Values.Sum() + delta > _contract.RequiredTotal) return;
-        _state = _state.WithValue(index, value); Play(delta < 0 ? "OBJBookSpecialNumberDown" : "OBJBookSpecialNumber"); Refresh();
+        _state = _state.WithValue(index, value);
+        Play(delta < 0 ? "OBJBookSpecialNumberDown" : "OBJBookSpecialNumber");
+        Refresh();
     }
 
     private void Submit()
     {
-        if (_state.Values.Sum() != _contract.RequiredTotal) { Play("UIActivateNothing"); return; }
+        if (_state.Values.Sum() != _contract.RequiredTotal)
+        {
+            Play("UIActivateNothing");
+            return;
+        }
         FalloutNativeVigorResolver.Validate(_contract, _state);
-        Play("OBJBookSpecialNumberFinished", surviveMenu: true); _accepted = true; Accepted?.Invoke(_state);
+        Play("OBJBookSpecialNumberFinished", surviveMenu: true);
+        _accepted = true;
+        Accepted?.Invoke(_state);
     }
 
     private void Refresh()
@@ -256,11 +299,13 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
         var remaining = _contract.RequiredTotal - _state.Values.Sum();
         for (var index = 0; index < _state.Values.Count; index++)
         {
-            var prefix = "Index_" + FalloutNativeVigorResolver.AttributeNames[index]; Number(prefix + "PointVal:0", _state.Values[index]);
+            var prefix = "Index_" + FalloutNativeVigorResolver.AttributeNames[index];
+            Number(prefix + "PointVal:0", _state.Values[index]);
             _geometry[prefix + "Increase_Btn:0"].Visible = remaining > 0 && _state.Values[index] < _contract.MaximumAttribute;
             _geometry[prefix + "Decrease_Btn:0"].Visible = _state.Values[index] > _contract.MinimumAttribute;
         }
-        Number("P1_PointsRemainDigit1:0", remaining / 10); Number("P1_PointsRemainDigit2:0", remaining % 10);
+        Number("P1_PointsRemainDigit1:0", remaining / 10);
+        Number("P1_PointsRemainDigit2:0", remaining % 10);
         var selected = _page > 0 && _page < ReviewPage ? _state.Values[_page - 1] : 0;
         foreach (var node in _cabinet.FindChildren("*", "", true, false).OfType<Node3D>())
         {
@@ -274,8 +319,10 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
         foreach (var name in new[] { "P1_RT_Btn:0", "LookInside_Btn:0", "AllDone_Btn:0" })
             Texture(name, "textures/terminals/PC/BBRT" + (_page == ReviewPage && remaining != 0 ? "Off" : "On") + ".dds");
         Texture("P1_LT_Btn:0", "textures/terminals/PC/BBLTOff.dds");
-        SetMeta("opennv_love_tester_page", _page); SetMeta("opennv_love_tester_selected_attribute", current);
-        SetMeta("opennv_love_tester_remaining", remaining); SetMeta("opennv_love_tester_special", _state.Values.ToArray());
+        SetMeta("opennv_love_tester_page", _page);
+        SetMeta("opennv_love_tester_selected_attribute", current);
+        SetMeta("opennv_love_tester_remaining", remaining);
+        SetMeta("opennv_love_tester_special", _state.Values.ToArray());
         SetMeta("opennv_love_tester_turning", _turning);
         SynchronizeChoiceTargets();
     }
@@ -328,7 +375,8 @@ internal sealed partial class NativeOwnedLoveTesterMenu : Control
         var mesh = _geometry[geometry];
         if (mesh.GetActiveMaterial(0) is not ShaderMaterial material || material.ResourceName != NativeNifLightingMaterial.ResourceIdentity)
             throw new NotSupportedException($"LoveTester dynamic texture material is unbound: {geometry}.");
-        material.SetShaderParameter("base_map", texture); material.SetShaderParameter("use_base_map", true);
+        material.SetShaderParameter("base_map", texture);
+        material.SetShaderParameter("use_base_map", true);
         mesh.SetMeta("opennv_love_tester_texture", path);
     }
 

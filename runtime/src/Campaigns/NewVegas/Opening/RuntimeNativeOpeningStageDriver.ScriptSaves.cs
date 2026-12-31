@@ -25,6 +25,7 @@ internal partial class RuntimeNativeOpeningStageDriver
         var world = _scripts.References!;
         if (world.PlayerMoves.Pending) return "player-move";
         if (world.TransientExplosions.SaveBlocker is { } explosion) return explosion;
+        if (world.PendingHitEventCount != 0) return "reference-hit-event";
         if (StageResultsSaveBlocker is { } stage) return stage;
         // Recheck whichever real reference owner blocked the previous attempt
         // before searching unrelated families. This retains no ready result.

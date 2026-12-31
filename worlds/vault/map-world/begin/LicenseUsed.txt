@@ -1,0 +1,9 @@
+; Looking at the card is always safe. Only the story can authorize a correction.
+ref rWho
+ref rItem
+begin function {rItem}
+    let rWho := GetSelf
+    if rWho == player && player.AuxVarGetFlt "_FCLIssued" && player.AuxVarGetFlt "*FCLMode" == 0
+        player.AuxVarSetFlt "*FCLInspect" 1
+    endif
+end

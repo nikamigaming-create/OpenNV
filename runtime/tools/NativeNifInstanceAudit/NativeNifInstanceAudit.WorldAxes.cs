@@ -10,15 +10,18 @@ public partial class NativeNifInstanceAudit
         var second = new Node3D { Transform = new(new Basis(Vector3.Back, -.2f), new(-2, 4, 8)) };
         try
         {
-            parent.AddChild(source); parent.AddChild(second);
+            parent.AddChild(source);
+            parent.AddChild(second);
             var authored = source.Transform;
             var axes = NativeNifWorldAxes.Attach(source, 1);
             var secondAxes = NativeNifWorldAxes.Attach(second, 1);
-            var child = new Node3D { Position = new(2, 3, 4) }; axes.AddChild(child);
+            var child = new Node3D { Position = new(2, 3, 4) };
+            axes.AddChild(child);
             var nested = new Node3D { Transform = new(new Basis(Vector3.Back, .6f), new(3, 1, 2)) };
             axes.AddChild(nested);
             var nestedAxes = NativeNifWorldAxes.Attach(nested, 1);
-            var leaf = new Node3D { Position = Vector3.Right }; nestedAxes.AddChild(leaf);
+            var leaf = new Node3D { Position = Vector3.Right };
+            nestedAxes.AddChild(leaf);
             Check();
             var independent = NativeNifWorldAxes.World(second);
             source.Transform = new(new Basis(Vector3.Back, .9f).Scaled(Vector3.One * 3), new(8, 9, 10));

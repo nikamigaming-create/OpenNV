@@ -1,0 +1,17 @@
+; The driver takes hold of the door handle, or of the boy's lamp, with whatever hand the game gives. LastHill.txt sees it on its next frame.
+ref rThing
+ref rWho
+ref rBase
+ref rDoor
+begin function {rThing, rWho}
+    if rWho == player && player.AuxVarGetFlt "_FCHillStep"
+        ; 1 is the door, 2 the lamp or whoever holds it.
+        let rBase := rThing.GetBaseForm
+        let rDoor := GetFormFromMod "OpenNV.esp" "001C29"
+        if rBase == rDoor
+            player.AuxVarSetFlt "*FCHillUsed" 1
+        else
+            player.AuxVarSetFlt "*FCHillUsed" 2
+        endif
+    endif
+end

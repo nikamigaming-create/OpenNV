@@ -28,10 +28,17 @@ internal sealed partial class RuntimeLiveHarness
                 throw new InvalidOperationException("Finish the ordinary input segment before controlled rig preparation/actions.");
             if (mutating && _inputPlayback?.Active == true)
                 _inputPlayback.Stop("Playback yielded to controlled rig preparation.", ReleaseAll);
-            if (mutating) { _bot?.Stop(); _campaignBot.Stop(); ReleaseAll(); _replayCheckpointPrepared = false; }
+            if (mutating)
+            {
+                _bot?.Stop();
+                _campaignBot.Stop();
+                ReleaseAll();
+                _replayCheckpointPrepared = false;
+            }
             if (operation == "rig.quiesce")
             {
-                _bot?.Stop(); ReleaseAll();
+                _bot?.Stop();
+                ReleaseAll();
                 _objectPoseObservation?.Stop("rig-quiesced");
                 _creaturePoseObservation?.Stop("rig-quiesced");
             }
@@ -105,7 +112,10 @@ internal sealed class RuntimeObjectPoseObservation
 
     internal RuntimeObjectPoseObservation(Node3D root, FalloutFormKey reference, double seconds, Action<object> publish)
     {
-        _root = root; _reference = reference.ToString(); _seconds = seconds; _publish = publish;
+        _root = root;
+        _reference = reference.ToString();
+        _seconds = seconds;
+        _publish = publish;
         var graph = NodeTraversal.SelfAndDescendants<Node>(root).ToArray();
         _nodes = graph.OfType<Node3D>().ToArray();
         _instances = _nodes.Select(node => node.GetInstanceId()).ToArray();
@@ -121,14 +131,22 @@ internal sealed class RuntimeObjectPoseObservation
 
     internal void Start(Node parent)
     {
-        _started = Stopwatch.GetTimestamp(); Active = true;
+        _started = Stopwatch.GetTimestamp();
+        Active = true;
         _root.TreeExiting += RootExiting;
         _observer.TreeExiting += ObserverExiting;
         _observer.Physics = _ => Capture("post-physics");
         _observer.Render = _ => Capture("post-draw");
-        _observer.Heartbeat = _ => { if (Stopwatch.GetElapsedTime(_started).TotalSeconds >= _seconds) Stop("duration-complete"); };
+        _observer.Heartbeat = _ =>
+        {
+            if (Stopwatch.GetElapsedTime(_started).TotalSeconds >= _seconds) Stop("duration-complete");
+        };
         try { parent.AddChild(_observer); }
-        catch { Stop("observation-start-failed"); throw; }
+        catch
+        {
+            Stop("observation-start-failed");
+            throw;
+        }
     }
 
     private void Capture(string phase)
@@ -183,8 +201,13 @@ internal sealed class RuntimeObjectPoseObservation
                 }).ToArray()
             }, Json);
             var size = System.Text.Encoding.UTF8.GetByteCount(sample.GetRawText());
-            if (_samples.Count >= 8192 || size > MaximumBytes - _bytes) { Stop("payload-bound"); return; }
-            _bytes += size; _samples.Add(sample);
+            if (_samples.Count >= 8192 || size > MaximumBytes - _bytes)
+            {
+                Stop("payload-bound");
+                return;
+            }
+            _bytes += size;
+            _samples.Add(sample);
         }
         catch (Exception exception) when (exception is InvalidOperationException or InvalidDataException or ArgumentException)
         { Stop("observation-failed", exception.Message); }
@@ -192,12 +215,19 @@ internal sealed class RuntimeObjectPoseObservation
     }
 
     private void RootExiting() => Stop("source-root-retired");
-    private void ObserverExiting() { _observerExiting = true; Stop("observer-retired"); }
+    private void ObserverExiting()
+    {
+        _observerExiting = true;
+        Stop("observer-retired");
+    }
 
     internal void Stop(string reason, string? error = null)
     {
         if (!Active) return;
-        Active = false; _observer.Physics = null; _observer.Render = null; _observer.Heartbeat = null;
+        Active = false;
+        _observer.Physics = null;
+        _observer.Render = null;
+        _observer.Heartbeat = null;
         if (GodotObject.IsInstanceValid(_root)) _root.TreeExiting -= RootExiting;
         _observer.TreeExiting -= ObserverExiting;
         try
@@ -233,7 +263,9 @@ internal sealed class RuntimeObjectPoseObservation
         {
             _samples.Clear();
             if (!_observerExiting && GodotObject.IsInstanceValid(_observer) && !_observer.IsQueuedForDeletion())
-            { if (_observer.IsInsideTree()) _observer.QueueFree(); else _observer.Free(); }
+            {
+                if (_observer.IsInsideTree()) _observer.QueueFree(); else _observer.Free();
+            }
         }
     }
 
@@ -247,6 +279,8 @@ internal sealed class RuntimeObjectPoseObservation
 
     private static float[] MatrixArray(Transform3D value)
     {
-        var result = new float[12]; Matrix(value, result); return result;
+        var result = new float[12];
+        Matrix(value, result);
+        return result;
     }
 }

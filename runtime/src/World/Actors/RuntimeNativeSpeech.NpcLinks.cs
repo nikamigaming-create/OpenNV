@@ -17,11 +17,41 @@ internal partial class RuntimeNativeSpeech
     internal bool IsDialogueBusy(FalloutFormKey actor) => IsTalking(actor) || IsNpcDialogueActive(actor) ||
         _playerDialogueSpeaker == actor || _deferredRequests.ContainsKey(actor);
 
-    internal void StartNpcConversation(FalloutFormKey speaker, FalloutFormKey target, FalloutFormKey? topic, Action completed)
+    internal void StartNpcConversation(FalloutFormKey speaker, FalloutFormKey target, FalloutFormKey? topic, Action? completed)
     {
         var opening = FalloutNpcDialogueLinks.OpeningTopic(_stack, topic);
         ExecuteCommand(new(speaker.ToString(), target.ToString(), opening.ToString()), speaker, opening, target, completed,
             npcConversation: true, defaultNpcOpening: topic is null);
+    }
+
+    private readonly List<(FalloutFormKey Speaker, FalloutFormKey Listener, FalloutFormKey? Topic, double Waits)> _toldToTalk = [];
+    /// <summary>A script tells two people to talk to each other, or one to hold a speech. They begin as soon as neither is busy.</summary>
+    internal void TellToTalk(FalloutFormKey speaker, FalloutFormKey listener, FalloutFormKey? topic)
+    {
+        if (!_toldToTalk.Any(row => row.Speaker == speaker && row.Listener == listener && row.Topic == topic)) _toldToTalk.Add((speaker, listener, topic, 60));
+        Godot.GD.Print($"OPENNV_TOLD_TO_TALK speaker={speaker} listener={listener} topic={topic}");
+    }
+
+    private void AdvanceToldToTalk(double delta)
+    {
+        for (var index = 0; index < _toldToTalk.Count; index++)
+        {
+            var (speaker, listener, topic, waits) = _toldToTalk[index];
+            var busy = IsDialogueBusy(speaker) || IsDialogueBusy(listener);
+            if (busy && waits > 0)
+            {
+                _toldToTalk[index] = (speaker, listener, topic, waits - delta);
+                continue;
+            }
+            _toldToTalk.RemoveAt(index--);
+            if (busy)
+            {
+                Godot.GD.PushWarning($"OPENNV_TOLD_TO_TALK_LATE speaker={speaker} talking={IsTalking(speaker)} listener={listener} talking={IsTalking(listener)} topic={topic}");
+                continue;
+            }
+            StartNpcConversation(speaker, listener, topic, null);
+            Godot.GD.Print($"OPENNV_TOLD_TO_TALK_BEGINS speaker={speaker} listener={listener} topic={topic} line={(_channels.TryGetValue(speaker, out var voice) ? voice.Info?.Record.FormKey : null)} waited={60 - waits:0.0}");
+        }
     }
 
     private (FalloutFormKey Topic, FalloutDialogueInfo Info)? SelectNpcConversationOpening(
@@ -62,8 +92,12 @@ internal partial class RuntimeNativeSpeech
             if (!FalloutDialogueSpeaker.HasConversationVoice(_stack, source.Base, source.Templates)) return false;
             var listener = references.Get(target);
             if (!FalloutDialogueSpeaker.HasConversationVoice(_stack, listener.Base, listener.Templates)) return false;
-            _ = ResidentSpeaker(_stack.GetEffective(speaker));
-            _ = ResidentSpeaker(_stack.GetEffective(target));
+            try
+            {
+                _ = ResidentSpeaker(_stack.GetEffective(speaker));
+                _ = ResidentSpeaker(_stack.GetEffective(target));
+            }
+            catch (SpeakerAwayException) { return false; }
         }
         (FalloutFormKey Topic, FalloutDialogueInfo Info)? opening;
         using (RuntimeFrameWork.Measure(RuntimeFrameWork.Owner.AmbientTopicSelection))
@@ -77,10 +111,13 @@ internal partial class RuntimeNativeSpeech
         }
         catch (Exception error)
         {
-            // StartCore reserves both actors before binding, results and playback.
-            // Keep the failed result prefix visible and stop the shared voices;
-            // an AI caller must not leave an apparently healthy partial exchange.
-            Fail(error); throw;
+            // StartCore reserves both actors before binding, results and playback, so both are let go again.
+            if (error is not (NotSupportedException or InvalidDataException or FileNotFoundException or InvalidOperationException or KeyNotFoundException)) throw;
+            Refuse(error);
+            if (_channels.TryGetValue(speaker, out var voice) && voice.Info is not null) Release(voice);
+            _npcDialogueParticipants.Remove(speaker);
+            _npcDialogueParticipants.Remove(target);
+            return false;
         }
         return true;
     }
@@ -132,18 +169,23 @@ internal partial class RuntimeNativeSpeech
             settled();
             return;
         }
-        if (turns.Count != 0)
-            throw new NotSupportedException($"NPC dialogue {completed.Record.FormKey} has no eligible linked continuation.");
+        // When nobody has an answer, that was the end of it.
         _npcDialogueParticipants.Remove(exchange.Speaker);
         _npcDialogueParticipants.Remove(exchange.Listener);
         if (exchange.Ambient) settled();
-        else if (exchange.Completed is { } completedPackage) { completedPackage(); ++_completedPackages; settled(); }
+        else if (exchange.Completed is { } completedPackage)
+        {
+            completedPackage();
+            ++_completedPackages;
+            settled();
+        }
         else
         {
             _emptyCompletions.Complete(exchange.Completion ??
                 throw new InvalidDataException("NPC dialogue lost its original source voice completion."), DispatchSourceCompletion, () =>
                 {
-                    ++Channel(exchange.Speaker).CompletedCommands; ++_completedCommands;
+                    ++Channel(exchange.Speaker).CompletedCommands;
+                    ++_completedCommands;
                     settled();
                 });
         }

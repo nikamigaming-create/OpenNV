@@ -1,0 +1,171 @@
+; The other hill, by the second. The driver kneels among the crosses with tied hands and the truck's own radio between them.
+; 0 black, and still on the road. 1.5 the crosses. 5 the key is lit. 7.2 a sleeve takes the parcel. 12 one shot. 12.9 from below. 17 nothing. 21 the doctor.
+; The long sound of it, number 8, began with the blow and carries the engine, the dog, the shot, the earth and the breath.
+float fTime
+int iPkg
+int iBlind
+int iWoman
+float fX
+float fY
+float fDrop
+ref rCall
+ref rSay
+ref rPin
+ref rBoy
+ref rLamp
+ref rWho
+ref rMotion
+ref rThing
+ref rNobody
+begin function {fTime}
+    let iPkg := GetModIndex "OpenNV.esp"
+    let rCall := CompileScript "FCVault/HillStand.txt"
+    let rSay := CompileScript "FCVault/HillSay.txt"
+    let rPin := CompileScript "FCVault/HillPin.txt"
+    let rLamp := CompileScript "FCVault/HillLamp.txt"
+    let rBoy := BuildRef iPkg 6320
+    let fX := 0
+    let fY := 0 - 24000
+    if fTime < 0.2
+        ; Everything of the road goes. The truck comes along, and idles behind.
+        let rThing := CompileScript "FCVault/Hazard.txt"
+        Call rThing 0 0 0 0
+        let rThing := CompileScript "FCVault/Ambush.txt"
+        Call rThing 0 0 0 0
+        let rThing := CompileScript "FCVault/HillCab.txt"
+        Call rThing 0
+        player.SetAngle Z 0
+        player.SetAngle X 14
+        if player.AuxVarGetFlt "_FCTripRadio" < 10
+            player.AuxVarSetFlt "_FCTripRadio" 10
+        endif
+    endif
+    if fTime < 12.2
+        let rThing := CompileScript "FCVault/HillTruck.txt"
+        Call rThing (fX + 70) (fY - 420) 0 350
+    endif
+    let iBlind := fTime < 1.5 || (fTime >= 12 && fTime < 12.9) || fTime >= 17
+    if fTime < 1.3
+        ; HillStand.txt has the reason.
+        Call rPin 0 0 161.4 1
+    elseif fTime < 12.4
+        Call rPin fX (fY + 5) 88 iBlind
+    else
+        ; On one's back at the bottom, looking up at the edge of it.
+        if fTime < 12.7
+            player.SetAngle X (0 - 62)
+            player.SetAngle Z 20
+        endif
+        Call rPin (fX + 5) (fY + 136) (0 - 34) iBlind
+    endif
+
+    ; The boy holds the lamp for them. It is not the wind that shakes it.
+    if fTime >= 8.5 && fTime < 11.6
+        let rMotion := BuildRef iPkg 7271
+    else
+        let rMotion := BuildRef iPkg 7270
+    endif
+    if fTime < 17
+        Call rCall rBoy rMotion (fX + 104) (fY + 112) 0 224
+        Call rLamp 1 (fX + 82) (fY + 109) (88 + 0.7 * (sin (2100 * fTime))) (4 * (sin (900 * fTime)))
+    else
+        Call rLamp 0 0 0 0 0
+    endif
+
+    ; The driver's own hands, on a body without a head that kneels where the driver kneels.
+    let iWoman := player.GetIsSex Female
+    let rWho := BuildRef iPkg (7184 + iWoman)
+    if fTime < 12.1
+        let rMotion := BuildRef iPkg (7264 + (fTime >= 5 && (player.AuxVarGetFlt "*FCHillPedal")))
+        if eval Call rCall rWho rMotion fX fY 0 0
+            rWho.SetNifBlockScale "Bip01 Head" 0.01 0
+        endif
+        let rThing := BuildRef iPkg 7233
+        rThing.SetPosEx fX (fY + 36) 80
+        let rThing := BuildRef iPkg 7235
+        rThing.SetPosEx fX (fY + 30) 74
+        ; The key is lit from the fifth second until a thumb is on it.
+        let rThing := BuildRef iPkg 7234
+        if fTime >= 5 && player.AuxVarGetFlt "*FCHillPedal" == 0 && fTime < 6.2
+            rThing.SetPosEx fX (fY + 36) 80
+            if IsControlPressed 4 || IsControlPressed 5
+                player.AuxVarSetFlt "*FCHillPedal" 1
+                player.AuxVarSetFlt "_FCTripRadio" 11
+            endif
+        else
+            rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+        endif
+        ; One hand and a checked sleeve over the shoulder, no face and no name.
+        let rThing := BuildRef iPkg 7236
+        if fTime < 8.3
+            rThing.SetPosEx fX (fY + 31) 64
+        else
+            let fDrop := (fTime - 8.3) * 60
+            rThing.SetPosEx (fX - fDrop) (fY + 31 - fDrop) (64 + fDrop * 0.4)
+            if fTime > 9.6
+                rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+            endif
+        endif
+        let rWho := BuildRef iPkg 7186
+        if fTime < 10.1
+            if fTime < 7.2
+                ; He waits right under his place, unseen.
+                let rMotion := BuildRef iPkg 7264
+                Call rCall rWho rMotion (fX - 22) (fY - 20) (0 - 300) 0
+            else
+                let rMotion := BuildRef iPkg 7266
+                Call rCall rWho rMotion (fX - 22) (fY - 20) 0 0
+            endif
+        elseif fTime >= 10.1
+            Call rCall rWho rNobody 0 0 0 0
+        endif
+    else
+        Call rCall rWho rNobody 0 0 0 0
+        if fTime < 12.4
+            let iWoman := 0
+            while iWoman < 4
+                let rThing := BuildRef iPkg (7233 + iWoman)
+                rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+                let iWoman += 1
+            loop
+        endif
+    endif
+
+    ; Each shovel falls out of the lamp's light and stays where it lands.
+    let iWoman := 0
+    while iWoman < 3
+        let rThing := BuildRef iPkg (7238 + iWoman)
+        let fDrop := fTime - 13.5 - 1.15 * iWoman
+        if fDrop > 0 && fTime < 17
+            let fDrop := 170 - 343 * fDrop * fDrop
+            if fDrop < (22 - 4 * iWoman)
+                let fDrop := 22 - 4 * iWoman
+            endif
+            rThing.SetPosEx (fX + 8 - 5 * iWoman) (fY + 148 - 3 * iWoman) (fDrop - 34)
+        elseif fTime >= 17 && fTime < 17.3
+            rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+        endif
+        let iWoman += 1
+    loop
+
+    ; What is said. Each line has its own second, and the shot does not wait for the last one.
+    if fTime >= 2 && fTime < 5
+        Call rSay 11 28
+    elseif fTime >= 6.2 && fTime < 8
+        if player.AuxVarGetFlt "*FCHillPedal"
+            Call rSay 12 29
+        else
+            Call rSay 12 30
+        endif
+    elseif fTime >= 8.6 && fTime < 10.1
+        Call rSay 13 31
+    elseif fTime >= 10.2 && fTime < 11.4
+        Call rSay 14 32
+    endif
+
+    if fTime >= 21
+        player.AuxVarSetFlt "_FCTripPhase" 7
+        player.AuxVarErase "*FCTripPage"
+        player.AuxVarErase "*FCHillPedal"
+    endif
+end

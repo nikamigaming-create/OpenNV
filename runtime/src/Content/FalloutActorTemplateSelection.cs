@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -29,8 +28,11 @@ internal sealed class FalloutActorTemplateSelection
         int? listLevel = null, bool? calculateAllLevels = null)
     {
         if (level is < 1 or > ushort.MaxValue || listLevel is < 1 or > ushort.MaxValue) throw new ArgumentOutOfRangeException(nameof(level));
-        Level = level; _random = new(seed); _global = global;
-        _listLevel = listLevel; _calculateAllLevels = calculateAllLevels;
+        Level = level;
+        _random = new(seed);
+        _global = global;
+        _listLevel = listLevel;
+        _calculateAllLevels = calculateAllLevels;
     }
 
     internal FalloutActorTemplateSelection(FalloutActorTemplateSnapshot snapshot)
@@ -56,7 +58,7 @@ internal sealed class FalloutActorTemplateSelection
     internal FalloutFormKey Choose(FalloutPluginRecord list)
     {
         if (list.Signature is not ("LVLN" or "LVLC")) throw new InvalidDataException("Actor selection owner is not a leveled actor list.");
-        var hash = Convert.ToHexString(SHA256.HashData(list.ReadData())).ToLowerInvariant();
+        var hash = list.ReadDataHash().ToLowerInvariant();
         if (_choices.TryGetValue(list.FormKey, out var retained))
         {
             if (retained.SourceSha256 != hash) throw new InvalidDataException($"Saved actor list {list.FormKey} differs from its winning source.");

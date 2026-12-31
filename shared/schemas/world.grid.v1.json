@@ -1,0 +1,85 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/world.grid/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/world.grid/v1.0"
+  },
+  "Width": {
+   "description": "Tiles are hexagons, a metre from side to side. column = tile % Width, row = tile / Width.",
+   "type": "integer"
+  },
+  "Height": {
+   "type": "integer"
+  },
+  "TileToMetres": {
+   "type": "string"
+  },
+  "SquareToMetres": {
+   "type": "string"
+  },
+  "Turn": {
+   "type": "string"
+  },
+  "Tiles": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Number": {
+      "type": "integer"
+     },
+     "At": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     }
+    },
+    "required": [
+     "Number",
+     "At"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Squares": {
+   "type": "array",
+   "items": {
+    "$ref": "#/properties/Tiles/items"
+   }
+  },
+  "Ways": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Rotation": {
+      "type": "integer"
+     },
+     "Tile": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "Rotation",
+     "Tile"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Width",
+  "Height",
+  "TileToMetres",
+  "SquareToMetres",
+  "Turn",
+  "Tiles",
+  "Squares",
+  "Ways"
+ ],
+ "additionalProperties": false
+}

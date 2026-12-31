@@ -20,30 +20,40 @@ internal static class IdleMarkerReservationContracts
                 Reference("REFR", 0x902, 0x710), Reference("REFR", 0x903, 0x710), Reference("REFR", 0x904, 0x711),
                 Record("REFR", 0x905, Field("NAME", [0, 1]), Field("DATA", new byte[24])),
                 Reference("REFR", 0x906, 0x700), Reference("ACHR", 0x907, 0x701), Reference("ACHR", 0x908, 0x700));
-            var group = new byte[24 + references.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+            var group = new byte[24 + references.Length];
+            Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800);
-            BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6); references.CopyTo(group, 24);
-            var packageData = new byte[12]; packageData[4] = 12;
-            var location = new byte[12]; location[0] = 3;
+            BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+            references.CopyTo(group, 24);
+            var packageData = new byte[12];
+            packageData[4] = 12;
+            var location = new byte[12];
+            location[0] = 3;
             File.WriteAllBytes(path, Join(Record("TES4", 0, Field("HEDR", new byte[12])),
                 Record("NPC_", 0x700), Record("CREA", 0x701), Record("STAT", 0x711),
                 Record("PACK", 0x720, Field("EDID", Encoding.ASCII.GetBytes("MarkerSandbox\0")),
                     Field("PKDT", packageData), Field("PLDT", location), Field("IDLC", [0]), Field("POBA", [])),
                 Record("IDLM", 0x710, Field("IDLF", [0]), Field("IDLC", [1]), Field("IDLA", U32(0x730)), Field("IDLT", BitConverter.GetBytes(0f))),
                 Record("IDLE", 0x730), Record("IDLE", 0x731),
-                Record("CELL", 0x800, Field("DATA", [1])), group));
+                Record("CELL", 0x801, Field("DATA", [1])), Record("CELL", 0x800, Field("DATA", [1])), group));
             using var records = FalloutPluginStack.Load(directory, ["Markers.esm"]);
             using var world = new FalloutReferenceWorld(records);
             FalloutFormKey Key(uint id) => new("Markers.esm", id);
-            var actor = Key(0x900); var other = Key(0x901); var first = Key(0x902); var second = Key(0x903);
+            var actor = Key(0x900);
+            var other = Key(0x901);
+            var first = Key(0x902);
+            var second = Key(0x903);
             var observations = new HashSet<(FalloutFormKey, int)>();
             bool Occupied(FalloutFormKey marker, int slot)
             {
                 Require(slot == 0, "Idle marker occupancy queried a fabricated slot.");
                 return observations.Contains((marker, slot));
             }
-            _ = world.Get(actor); _ = world.Get(other); _ = world.Get(first); _ = world.Get(second);
+            _ = world.Get(actor);
+            _ = world.Get(other);
+            _ = world.Get(first);
+            _ = world.Get(second);
             var instances = world.InstanceCount;
             Require(world.IdleMarkerAvailable(first, 0, actor, Occupied) &&
                 world.ReserveIdleMarker(first, 0, actor, Occupied) && world.OwnsIdleMarker(first, 0, actor),
@@ -72,13 +82,22 @@ internal static class IdleMarkerReservationContracts
                 "Cleared occupancy/reservation failed to admit the next actual actor or invented a proxy.");
             world.ReleaseIdleMarker(first, 0, actor);
             Require(world.OwnsIdleMarker(first, 0, other), "A stale wrong-actor release removed the replacement owner.");
-            world.ReleaseIdleMarker(first, 0, other); world.ReleaseIdleMarker(second, 0, other);
+            world.ReleaseIdleMarker(first, 0, other);
+            world.ReleaseIdleMarker(second, 0, other);
             foreach (var participant in new[] { world.Get(first), world.Get(actor) })
             {
-                participant.Enabled = false; Refused(); participant.Enabled = true;
-                participant.Deleted = true; Refused(); participant.Deleted = false;
-                participant.DeletePending = true; Refused(); participant.DeletePending = false;
-                participant.Taken = true; Refused(); participant.Taken = false;
+                participant.Enabled = false;
+                Refused();
+                participant.Enabled = true;
+                participant.Deleted = true;
+                Refused();
+                participant.Deleted = false;
+                participant.DeletePending = true;
+                Refused();
+                participant.DeletePending = false;
+                participant.Taken = true;
+                Refused();
+                participant.Taken = false;
             }
             void Refused() => Require(!world.IdleMarkerAvailable(first, 0, actor, Occupied) &&
                 !world.ReserveIdleMarker(first, 0, actor, Occupied) && !world.OwnsIdleMarker(first, 0, actor),
@@ -106,8 +125,10 @@ internal static class IdleMarkerReservationContracts
             using (var source = new FalloutReferenceWorld(records))
             {
                 string Hash(uint id) => FalloutActorFurnitureContinuation.RecordHash(records.GetEffective(Key(id)));
-                var participant = source.Get(actor); var competitor = Key(0x908);
-                _ = source.Get(competitor); _ = source.Get(first);
+                var participant = source.Get(actor);
+                var competitor = Key(0x908);
+                _ = source.Get(competitor);
+                _ = source.Get(first);
                 participant.Animation.Change("meshes/fixture/idle.kf", new string('a', 64));
                 participant.Animation.Advance(.5);
                 var assignment = new FalloutActorPackageAssignment(Key(0x720), Hash(0x720), false);
@@ -127,6 +148,38 @@ internal static class IdleMarkerReservationContracts
                     !cold.ReserveIdleMarker(first, 0, competitor, cold.IdleMarkerOccupied),
                     "Cold world lost its validated marker claim or admitted a competing owner after temporary-world disposal.");
                 var retained = snapshots.Single(value => value.Reference == actor);
+                var moved = new FalloutReferencePlacement(Key(0x801), [1, 2, 3], [0, 0, 0]);
+                Reject(() => cold.SetPlacement(actor, moved with { Cell = first }));
+                Require(cold.OwnsIdleMarker(first, 0, actor), "Invalid placement released a live marker.");
+                cold.SetPlacement(actor, moved);
+                var afterMove = cold.Capture();
+                using var movedCold = new FalloutReferenceWorld(records);
+                movedCold.Restore(afterMove);
+                Require(!cold.OwnsIdleMarker(first, 0, actor) && !movedCold.OwnsIdleMarker(first, 0, actor) &&
+                    movedCold.Get(actor).SandboxMarker is null && movedCold.Get(actor).PackageMotion is null &&
+                    movedCold.Get(actor).PackageAssignment == assignment && movedCold.Placement(actor).Cell == moved.Cell &&
+                    movedCold.ReserveIdleMarker(first, 0, competitor, movedCold.IdleMarkerOccupied),
+                    "Placement lost the assignment or retained the departed actor's reservation.");
+                var legacy = retained with { Enabled = false, Placement = moved, PackageMotion = null };
+                FalloutReferenceSnapshot[] Replace(FalloutReferenceSnapshot value) =>
+                    snapshots.Select(row => row.Reference == actor ? value : row).ToArray();
+                using var damaged = new FalloutReferenceWorld(records);
+                Reject(() => damaged.Restore(Replace(legacy with { Enabled = true })));
+                Reject(() => damaged.Restore(Replace(legacy with { Placement = null })));
+                Reject(() => damaged.Restore(Replace(legacy with { SandboxMarker = legacy.SandboxMarker! with { SourceSha256 = new string('0', 64) } })));
+                damaged.Restore(Replace(legacy));
+                Require(damaged.Get(actor).SandboxMarker is null && damaged.Get(actor).PackageAssignment == assignment &&
+                    !damaged.OwnsIdleMarker(first, 0, actor) && !damaged.IsEnabled(actor),
+                    "Legacy cross-cell departure resurrected a disabled marker claim.");
+                // Somebody switched off where they stood, or whose spot was, holds up nobody's save. They begin anew.
+                foreach (var gone in new[] { actor, first })
+                {
+                    using var off = new FalloutReferenceWorld(records);
+                    off.Restore(snapshots.Select(row => row.Reference == actor ? row with { Placement = new(row.Cell, [0, 0, 0], [0, 0, 0]) } : row)
+                        .Select(row => row.Reference == gone ? row with { Enabled = false } : row).ToArray());
+                    Require(off.Get(actor) is { SandboxMarker: null, PackageMotion: null, ProcedureCaptureBlocker: null } && off.Get(actor).PackageAssignment == assignment &&
+                        !off.OwnsIdleMarker(first, 0, actor) && off.IsEnabled(gone) == false, "A claim outlived the one who held it, or the spot it was on.");
+                }
                 using var conflict = new FalloutReferenceWorld(records);
                 Reject(() => conflict.Restore(snapshots.Select(value => value.Reference == competitor
                     ? retained with { Reference = competitor } : value).ToArray()));
@@ -177,24 +230,33 @@ internal static class IdleMarkerReservationContracts
                 Reject(() => RuntimeNativeNpc.SandboxMarkerProcedure(1));
             }
             Console.WriteLine("OPENNV_IDLE_MARKER_RESERVATION_CONTRACT_PASS placedSource=true capacityOne=true separatePlacements=true " +
-                "occupancyAndReservationIndependent=true ownerGuard=true disabledDeletedTakenRefused=true unknownOccupancyRefused=true coldContinuation=true atomicConflict=true firstDispatchProcedure0=true inheritedDispatchProcedure46=true coldNativePhase=true absentPhaseRemainsUnknownUntilObserved=true gameplay=unverified");
+                "occupancyAndReservationIndependent=true ownerGuard=true disabledDeletedTakenRefused=true unknownOccupancyRefused=true coldContinuation=true relocated=true detachedLegacy=true atomicConflict=true firstDispatchProcedure0=true inheritedDispatchProcedure46=true coldNativePhase=true absentPhaseRemainsUnknownUntilObserved=true gameplay=unverified");
         }
-        finally { File.Delete(path); Directory.Delete(directory, recursive: false); }
+        finally
+        {
+            File.Delete(path);
+            Directory.Delete(directory, recursive: false);
+        }
     }
 
     private static byte[] U32(uint value) => BitConverter.GetBytes(value);
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6);
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
         return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
         return bytes;
     }
     private static void Require(bool condition, string message)

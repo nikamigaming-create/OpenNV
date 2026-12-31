@@ -14,10 +14,25 @@ internal sealed class FalloutWeaponHandling(FalloutPlayerInventory inventory, bo
     // Actual rounds live on the stable item instance and travel with it.
     private readonly Dictionary<Guid, FalloutMagazineSnapshot> _virtualMagazines = [];
     private bool _restored;
+    internal float ShotCondition(FalloutFormKey weapon) =>
+        FalloutWeaponCondition.SelectedCondition(inventory.Item(weapon) ??
+            throw new InvalidOperationException("Firing weapon has no inventory instance."));
     private readonly FalloutSoundRandomState _shotRandom = new(BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(ulong))));
     private readonly FalloutSoundRandomState _attackRandom = new(BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(sizeof(ulong))));
     internal bool Drawn { get; private set; } = true;
     internal void SetDrawn(bool drawn) => Drawn = drawn;
+
+    // Combat processes can start ready. The player starts relaxed unless a
+    // saved state or a draw action puts the weapon (including fists) in hand.
+    internal static FalloutWeaponHandling CreatePlayer(FalloutPlayerInventory inventory)
+        => new(inventory) { Drawn = false };
+
+    internal bool LowerIfFightingDisabled(bool fighting)
+    {
+        if (fighting || !Drawn) return false;
+        Drawn = false;
+        return true;
+    }
 
     private FalloutMagazineSnapshot? Magazine(FalloutFormKey weapon)
     {
@@ -57,6 +72,25 @@ internal sealed class FalloutWeaponHandling(FalloutPlayerInventory inventory, bo
         if (weapon.AmmoRegenerationSeconds > 0 && weapon.Ammunition.Count != 0) return weapon.Ammunition[0];
         if (nativeNpc && !weapon.NpcsUseAmmo && weapon.Ammunition.Count != 0) return weapon.Ammunition[0];
         return null;
+    }
+
+    /// <summary>The kind of ammunition after the one in use, among those carried, or nothing when there is no other.</summary>
+    internal FalloutFormKey? NextAmmunition(FalloutWeaponPresentation weapon)
+    {
+        if (weapon.AmmoRegenerationSeconds > 0 || !weapon.HasAmmunitionSource || weapon.AmmoUse == 0 || !CanUse(weapon) || Ammunition(weapon) is not { } current) return null;
+        var kinds = weapon.Ammunition.Distinct().ToArray();
+        var at = Array.IndexOf(kinds, current);
+        for (var step = 1; step <= kinds.Length; step++)
+            if (kinds[(at + step + kinds.Length) % kinds.Length] is var kind && kind != current && inventory.Item(kind) is { Count: > 0 }) return kind;
+        return null;
+    }
+
+    /// <summary>Takes out what is loaded and gets the other kind ready. The weapon is empty until it is loaded again.</summary>
+    internal void SwapAmmunition(FalloutWeaponPresentation weapon, FalloutFormKey next)
+    {
+        if (!weapon.Ammunition.Contains(next) || inventory.Item(next) is not { Count: > 0 } || !CanUse(weapon))
+            throw new InvalidOperationException("The weapon in hand cannot take that ammunition.");
+        inventory.SetWeaponMagazine(weapon.Form, inventory.EnsureWeaponInstance(weapon.Form).Extra.Instance!.Value, new(next, 0));
     }
 
     internal void CompleteReload(FalloutWeaponPresentation weapon)
@@ -130,14 +164,14 @@ internal sealed class FalloutWeaponHandling(FalloutPlayerInventory inventory, bo
         FalloutWeaponRecharge.Advance(inventory, weapon, simulationSeconds);
     }
 
-    internal void ApplyMeleeConditionWear(FalloutWeaponPresentation weapon, FalloutPluginStack records)
+    internal void ApplyMeleeConditionWear(FalloutWeaponPresentation weapon, FalloutPluginStack records, float wear = 1)
     {
         if (IsUnarmedSelection(weapon)) return;
         var item = inventory.Item(weapon.Form) ?? throw new InvalidOperationException("Attacking weapon is absent.");
-        inventory.Publish([FalloutWeaponCondition.AfterMeleeStrike(records, weapon, item)]);
+        inventory.Publish([FalloutWeaponCondition.AfterMeleeStrike(records, weapon, item, wear)]);
     }
 
-    internal bool ConsumeShot(FalloutWeaponPresentation weapon, FalloutWeaponShot shot, FalloutPluginStack records)
+    internal bool ConsumeShot(FalloutWeaponPresentation weapon, FalloutWeaponShot shot, FalloutPluginStack records, float wear = 1, float returned = 1)
     {
         if (shot.Weapon != weapon.Form || shot.Ammunition is { } ammunition && !weapon.Ammunition.Contains(ammunition) ||
             shot.Ammunition is null && weapon.HasAmmunitionSource)
@@ -154,12 +188,23 @@ internal sealed class FalloutWeaponHandling(FalloutPlayerInventory inventory, bo
             if (weapon.HasAmmunitionSource && Ammunition(weapon) != shot.Ammunition)
                 throw new InvalidOperationException("Ammunition changed before its ammo-free shot event.");
             if (consumedWeapon) inventory.Remove(weapon.Form, 1, silent: true);
-            else inventory.Publish([FalloutWeaponCondition.AfterShot(records, weapon, shot, inventory.Item(weapon.Form)!)]);
+            else inventory.Publish([FalloutWeaponCondition.AfterShot(records, weapon, shot, inventory.Item(weapon.Form)!, wear)]);
             return true;
         }
         var previous = Magazine(weapon.Form) ?? throw new InvalidOperationException("Firing weapon has no instance magazine.");
         if (previous.Ammunition != shot.Ammunition) throw new InvalidOperationException("Ammunition changed before its shot event.");
         var loaded = Loaded(weapon.Form);
+        var paid = 0;
+        if (weapon.FreeShotEvery > 0 && inventory.SelectedWeapon(weapon.Form).Extra.Magazine is { } counted)
+        {
+            paid = counted.ShotsSinceFree + 1;
+            if (paid >= weapon.FreeShotEvery)
+            {
+                inventory.Publish([FalloutPlayerInventory.WithWeaponMagazine(FalloutWeaponCondition.AfterShot(records, weapon, shot, inventory.Item(weapon.Form)!, wear),
+                    previous.Instance, counted with { ShotsSinceFree = 0 })]);
+                return true;
+            }
+        }
         if (previous.Generated)
         {
             if (weapon.AmmoRegenerationSeconds <= 0) throw new InvalidDataException("Generated ammunition policy changed before firing.");
@@ -168,9 +213,9 @@ internal sealed class FalloutWeaponHandling(FalloutPlayerInventory inventory, bo
             var item = inventory.Item(weapon.Form)!;
             var magazine = inventory.SelectedWeapon(weapon.Form).Extra.Magazine!;
             FalloutWeaponRecharge.Validate(weapon, magazine);
-            var worn = FalloutWeaponCondition.AfterShot(records, weapon, shot, item);
+            var worn = FalloutWeaponCondition.AfterShot(records, weapon, shot, item, wear);
             inventory.Publish([FalloutPlayerInventory.WithWeaponMagazine(worn, previous.Instance,
-                magazine with { Loaded = loaded - weapon.AmmoUse })]);
+                magazine with { Loaded = loaded - weapon.AmmoUse, ShotsSinceFree = paid })]);
             return true;
         }
         if (!previous.UsesInventoryAmmo)
@@ -184,7 +229,7 @@ internal sealed class FalloutWeaponHandling(FalloutPlayerInventory inventory, bo
         var recovered = 0;
         if (shot.RecoveredItem is not null)
             for (var round = 0; round < weapon.AmmoUse; round++)
-                if (random.NextUnitFloat() * 100 < shot.RecoveryPercent) recovered++;
+                if (random.NextUnitFloat() * 100 < shot.RecoveryPercent * returned) recovered++;
         FalloutCampaignItem? addition = null;
         if (recovered > 0)
         {
@@ -193,9 +238,9 @@ internal sealed class FalloutWeaponHandling(FalloutPlayerInventory inventory, bo
             addition = FalloutCampaignInventoryResolver.Resolve(records,
                 [new(records.RuntimeFormId(key), FalloutDialogueTopic.Text(source.ReadSubrecords().Single(field => field.Signature == "EDID").Data.Span), source.Signature, recovered)], null).Items.Single();
         }
-        var wornWeapon = consumedWeapon ? inventory.Item(weapon.Form)! : FalloutWeaponCondition.AfterShot(records, weapon, shot, inventory.Item(weapon.Form)!);
+        var wornWeapon = consumedWeapon ? inventory.Item(weapon.Form)! : FalloutWeaponCondition.AfterShot(records, weapon, shot, inventory.Item(weapon.Form)!, wear);
         wornWeapon = FalloutPlayerInventory.WithWeaponMagazine(wornWeapon, previous.Instance,
-            new(previous.Ammunition, loaded - weapon.AmmoUse));
+            new(previous.Ammunition, loaded - weapon.AmmoUse, ShotsSinceFree: paid));
         inventory.ConsumeAmmunition(shot.Ammunition!.Value, weapon.AmmoUse, addition, wornWeapon);
         _shotRandom.Restore(random.State);
         if (consumedWeapon) inventory.Remove(weapon.Form, 1, silent: true);

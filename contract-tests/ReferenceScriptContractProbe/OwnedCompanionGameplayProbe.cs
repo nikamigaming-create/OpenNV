@@ -15,7 +15,8 @@ internal static class OwnedCompanionGameplayProbe
         var quests = new FalloutQuestState(records);
         var actor = records.RuntimeFormKey(0x1732d1);
         var broken = records.RuntimeFormKey(0x1572e6);
-        world.MoveTo(actor, broken); world.InitializeActorTemplates(actor, 1, globals);
+        world.MoveTo(actor, broken);
+        world.InitializeActorTemplates(actor, 1, globals);
         world.Get(actor).Enabled = true;
         world.Get(actor).TalkedToPlayer = true;
         world.LoadCell(world.ComposeResidency(FalloutCellSceneReader.Read(records, world.Placement(actor).Cell), .0142875f));
@@ -55,7 +56,8 @@ internal static class OwnedCompanionGameplayProbe
         var snapshots = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
         var overrides = JsonSerializer.Deserialize<FalloutActorOverrides[]>(JsonSerializer.Serialize(world.CaptureActorOverrides()))!;
         using var cold = new FalloutReferenceWorld(records);
-        cold.Restore(snapshots); cold.RestoreActorOverrides(overrides);
+        cold.Restore(snapshots);
+        cold.RestoreActorOverrides(overrides);
         if (!cold.Get(actor).PlayerTeammate || !cold.AcquiredPerks(actor).Contains(suite) || cold.ActorFactions(actor)[teammateFaction] != 1 ||
             cold.CombatStyle(actor)?.WeaponRestriction != 2 || !cold.IgnoresFriendlyHits(actor))
             throw new InvalidDataException("Cold restoration lost recruited actor state.");

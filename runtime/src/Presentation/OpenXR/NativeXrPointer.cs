@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.Presentation.OpenXR;
@@ -30,7 +31,8 @@ internal sealed partial class NativeXrPointer : Node3D
             Rotation = new(Mathf.Pi / 2, 0, 0),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
-        AddChild(_beam); Visible = false;
+        AddChild(_beam);
+        Visible = false;
     }
     internal void Publish(bool active, Transform3D aim, float distance, NativeXrTarget? target)
     {
@@ -38,14 +40,20 @@ internal sealed partial class NativeXrPointer : Node3D
         if (!active) target = null;
         if (_target != target?.Root)
         {
-            Clear(); _target = target?.Root;
+            Clear();
+            _target = target?.Root;
             if (_target is not null)
                 foreach (var mesh in _target.FindChildren("*", "", true, false).OfType<MeshInstance3D>())
-                { _previous.Add((mesh, mesh.MaterialOverlay)); mesh.MaterialOverlay = _highlight; }
+                {
+                    _previous.Add((mesh, mesh.MaterialOverlay));
+                    mesh.MaterialOverlay = _highlight;
+                }
         }
         TargetName = target?.Name;
         if (!active) return;
-        GlobalTransform = aim; _beam.Position = new(0, 0, -distance / 2); _beam.Scale = new(1, distance, 1);
+        GlobalTransform = aim;
+        _beam.Position = new(0, 0, -distance / 2);
+        _beam.Scale = new(1, distance, 1);
         _material.AlbedoColor = target is null ? Colors.White : new(1, .65f, .1f);
     }
 
@@ -71,7 +79,8 @@ internal sealed partial class NativeXrPointer : Node3D
     private void Clear()
     {
         foreach (var (mesh, overlay) in _previous) if (IsInstanceValid(mesh)) mesh.MaterialOverlay = overlay;
-        _previous.Clear(); _target = null;
+        _previous.Clear();
+        _target = null;
     }
 
     private static ArrayMesh CreateOpenBeamMesh()
@@ -99,12 +108,12 @@ internal sealed partial class NativeXrPointer : Node3D
             Add(normal, top1);
             Add(normal, bottom1);
         }
-        return mesh.Commit();
+        return NativeHold.Keep(mesh.Commit());
 
         void Add(Vector3 normal, Vector3 vertex)
         {
             mesh.SetNormal(normal);
-            mesh.AddVertex(vertex);
+            NativeHold.Keep(mesh).AddVertex(vertex);
         }
     }
 

@@ -4,7 +4,7 @@ namespace OpenNV.Runtime.World.Cells;
 
 internal sealed partial class CellNavigationGraph
 {
-    private (Vector3 Start, Vector3 End)[]? _openBoundaryEdges;
+    private ILookup<(int X, int Y), (Vector3 Start, Vector3 End)>? _openBoundaryEdges;
 
     // Source-space radius against open NAVM edges. An authored adjacency is
     // not a wall, including an external edge whose other mesh is not resident.
@@ -13,9 +13,8 @@ internal sealed partial class CellNavigationGraph
     {
         if (!point.IsFinite() || !float.IsFinite(radius) || radius < 0)
             throw new InvalidDataException("Wander clearance requires a finite point and nonnegative radius.");
-        var edges = _openBoundaryEdges ??= OpenBoundaryEdges().ToArray();
         var radiusSquared = (double)radius * radius;
-        foreach (var (start, end) in edges)
+        foreach (var (start, end) in NearbyEdges(point, radius))
         {
             // The source broad phase selects nearby triangles. Segment bounds
             // provide an equivalent rejection before the full 3D distance.
@@ -33,6 +32,26 @@ internal sealed partial class CellNavigationGraph
             if (point.DistanceSquaredTo(closest) < radiusSquared) return false;
         }
         return true;
+    }
+
+    // Outdoors one graph covers the whole country, so its open edges are kept by the squares of ground that they cross.
+    private const float EdgeSquare = 256;
+
+    private ILookup<(int X, int Y), (Vector3 Start, Vector3 End)> EdgesBySquare() =>
+        OpenBoundaryEdges().SelectMany(edge => Squares(edge.Start.Min(edge.End), edge.Start.Max(edge.End)), (edge, square) => (edge, square))
+            .ToLookup(row => row.square, row => row.edge);
+
+    private IEnumerable<(Vector3 Start, Vector3 End)> NearbyEdges(Vector3 point, float radius)
+    {
+        var edges = _openBoundaryEdges ??= EdgesBySquare();
+        var reach = new Vector3(radius, radius, 0);
+        return Squares(point - reach, point + reach).SelectMany(square => edges[square]);
+    }
+
+    private static IEnumerable<(int X, int Y)> Squares(Vector3 low, Vector3 high)
+    {
+        for (var x = Mathf.FloorToInt(low.X / EdgeSquare); x <= Mathf.FloorToInt(high.X / EdgeSquare); x++)
+            for (var y = Mathf.FloorToInt(low.Y / EdgeSquare); y <= Mathf.FloorToInt(high.Y / EdgeSquare); y++) yield return (x, y);
     }
 
     private IEnumerable<(Vector3 Start, Vector3 End)> OpenBoundaryEdges()

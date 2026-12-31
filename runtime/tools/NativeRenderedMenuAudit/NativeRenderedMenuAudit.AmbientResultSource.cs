@@ -79,17 +79,22 @@ public partial class NativeRenderedMenuAudit
 
         private static byte[] Build()
         {
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
             BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), 4);
             BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(8), 0x804);
-            var scriptHeader = new byte[20]; BinaryPrimitives.WriteUInt32LittleEndian(scriptHeader.AsSpan(12), 1);
-            var local = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(local, 1);
-            var response = new byte[24]; response[12] = 1;
+            var scriptHeader = new byte[20];
+            BinaryPrimitives.WriteUInt32LittleEndian(scriptHeader.AsSpan(12), 1);
+            var local = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(local, 1);
+            var response = new byte[24];
+            response[12] = 1;
             var info = Record("INFO", InfoId, Field("DATA", [1, 0, 0, 0]), Field("QSTI", U32(QuestId)),
                 Field("TRDT", response), Field("NAM1", Text("Original ambient result failure fixture.")),
                 Field("SCRO", U32(QuestId)),
                 Field("SCTX", Text($"set {QuestEditorId}.Counter to {QuestEditorId}.Counter + 1")));
-            var group = new byte[24 + info.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+            var group = new byte[24 + info.Length];
+            Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), TopicId);
             BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(12), 7);
@@ -106,15 +111,20 @@ public partial class NativeRenderedMenuAudit
         private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
         private static byte[] Field(string signature, byte[] data)
         {
-            var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6);
+            var bytes = new byte[6 + data.Length];
+            Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+            data.CopyTo(bytes, 6);
             return bytes;
         }
         private static byte[] Record(string signature, uint id, params byte[][] fields)
         {
-            var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+            var data = Join(fields);
+            var bytes = new byte[24 + data.Length];
+            Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
             BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+            data.CopyTo(bytes, 24);
             return bytes;
         }
     }

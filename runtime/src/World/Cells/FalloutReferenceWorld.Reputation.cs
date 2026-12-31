@@ -72,7 +72,8 @@ internal sealed partial class FalloutReferenceWorld
             throw new InvalidDataException("Reputation percentage has no finite source ratio.");
     }
 
-    private int ReputationTier(FalloutFormKey form, int axis)
+    /// <summary>How far fame (1) or infamy (0) has come with a people, from none to three.</summary>
+    internal int ReputationTier(FalloutFormKey form, int axis)
     {
         var ratio = ReputationRatio(form, Reputation(form, axis));
         float Read(string name) => FalloutGameSettingFloats.Read(records, name);
@@ -109,6 +110,8 @@ internal sealed partial class FalloutReferenceWorld
 
     internal void SetReputation(FalloutFormKey form, double axis, double amount)
     {
+        // Two scripts set a third side after the first; there is none, and nothing comes of it.
+        if (axis == 2) return;
         var positive = ReputationAxis(axis);
         if (!double.IsFinite(amount) || !float.IsFinite((float)amount))
             throw new InvalidDataException("Reputation value is not a finite source float.");

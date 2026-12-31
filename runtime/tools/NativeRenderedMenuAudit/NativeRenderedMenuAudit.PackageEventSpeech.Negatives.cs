@@ -12,31 +12,52 @@ public partial class NativeRenderedMenuAudit
         FalloutScriptValueStoreSnapshot values, FalloutFormKey[] initialSaid, FalloutCellScene cell, FalloutFormKey actor,
         FalloutFormKey package, string eventKind, FalloutFormKey topic, FalloutFormKey expectedInfo, bool reentrant)
     {
-        RuntimeNativeNpc? body = null; RuntimeNativeSpeech? speech = null;
+        RuntimeNativeNpc? body = null;
+        RuntimeNativeSpeech? speech = null;
         using var world = new FalloutReferenceWorld(records);
         try
         {
-            world.ScriptValues.Restore(FinishedSpeechCopy(values)); world.Restore(FinishedSpeechCopy(references)); world.LoadCell(cell);
-            var quests = new FalloutQuestState(records); quests.Restore(FinishedSpeechCopy(questState));
+            world.ScriptValues.Restore(FinishedSpeechCopy(values));
+            world.Restore(FinishedSpeechCopy(references));
+            world.LoadCell(cell);
+            var quests = new FalloutQuestState(records);
+            quests.Restore(FinishedSpeechCopy(questState));
             body = FinishedSpeechBody(records, content, world, cell, actor, configuration.World.GameUnitsToMeters);
-            AddChild(body); body.SetProcess(false); body.SetPhysicsProcess(false);
+            AddChild(body);
+            body.SetProcess(false);
+            body.SetPhysicsProcess(false);
             speech = PackageSpeechOwner(records, configuration, world, quests, initialSaid.ToHashSet());
-            var results = 0; var infos = 0; var sourceCompletions = 0; var callbackPrefix = 0; var nextEnded = 0;
-            speech.ExecuteResults = (_, _, _) => { ++results; throw new InvalidDataException("Original result-free INFO invented results."); };
-            speech.InfoCompleted += info => { RequireFinished(info == expectedInfo, "Callback fixture changed original INFO."); ++infos; };
+            var results = 0;
+            var infos = 0;
+            var sourceCompletions = 0;
+            var callbackPrefix = 0;
+            var nextEnded = 0;
+            speech.ExecuteResults = (_, _, _) =>
+            {
+                ++results;
+                throw new InvalidDataException("Original result-free INFO invented results.");
+            };
+            speech.InfoCompleted += info =>
+            {
+                RequireFinished(info == expectedInfo, "Callback fixture changed original INFO.");
+                ++infos;
+            };
             speech.SayToCompleted += _ => ++sourceCompletions;
-            AddChild(speech); speech.StartPackageEventTopic(actor, package, eventKind, topic);
+            AddChild(speech);
+            speech.StartPackageEventTopic(actor, package, eventKind, topic);
             var native = speech;
             var voice = FinishedSpeechVoice(native, actor);
             var original = FinishedSpeechField<FalloutDialogueInfo>(voice, "Info");
             RequireFinished(original.Record.FormKey == expectedInfo, "Callback fixture selected a different original package voice.");
             var player = FinishedSpeechField<AudioStreamPlayer>(voice, "Player");
-            var ends = 0; player.Finished += () => ++ends;
+            var ends = 0;
+            player.Finished += () => ++ends;
             var originalCallback = FinishedSpeechField<Action>(voice, "PackageCompleted");
             const string callbackError = "Isolated package callback failed after its committed prefix.";
             FinishedSpeechVoiceField(voice, "PackageCompleted").SetValue(voice, (Action)(() =>
             {
-                originalCallback(); ++callbackPrefix;
+                originalCallback();
+                ++callbackPrefix;
                 if (!reentrant) throw new NotSupportedException(callbackError);
                 // This is explicitly a component response, not another authored
                 // package selection or a bypass of INFO's consumed SayOnce bit.
@@ -80,7 +101,8 @@ public partial class NativeRenderedMenuAudit
                     "Failed package callback was erased or promoted into a fully owned stopped source receipt.");
                 RejectFinished(() => native.CaptureFinishedState(), "Incomplete package callback was saved without continuation state.");
                 RequireFinished(!native.CanCaptureFinishedState, "Ended but opaque package callback was admitted before save capture.");
-                native._Process(0); native._Process(0);
+                native._Process(0);
+                native._Process(0);
                 RequireFinished(callbackPrefix == 1 && native.Error == callbackError && results == 0 && sourceCompletions == 0 &&
                     random == JsonSerializer.Serialize(world.ScriptValues.Capture()),
                     "Failed native package callback replayed committed results/counters/RNG.");
@@ -89,6 +111,10 @@ public partial class NativeRenderedMenuAudit
                     "unfinishedCallbackCaptureRefused=true noReplay=true recording=false");
             }
         }
-        finally { speech?.Free(); body?.Free(); }
+        finally
+        {
+            speech?.Free();
+            body?.Free();
+        }
     }
 }

@@ -2,18 +2,35 @@ using System.Buffers.Binary;
 
 namespace OpenNV.Runtime.Content;
 
-// Independent source-derived fatigue formulas. Creatures have no derived base;
-// the authored NPC fatigue field participates only in the autocalculated path.
+// Standalone Fallout 3 stores the fatigue pool in the actor's ACBS. The
+// New Vegas derived settings belong to that engine, including a TTW stack.
 internal static class FalloutActorFatigueSource
 {
-    internal static float Player(FalloutPluginStack records, float endurance, int level) => Checked(
-        Setting(records, "fAVDFatigueBase") + endurance * (double)Setting(records, "fAVDFatigueEnduranceMult") +
-        Math.Max(0, level - 1) * (double)Setting(records, "fAVDFatigueLevelMult"));
+    private sealed record AuthoredPool(ushort Value);
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FalloutPluginRecord, AuthoredPool> Pools = new();
+
+    internal static float Player(FalloutPluginStack records, float endurance, int level)
+    {
+        if (records.IsStandaloneFallout3)
+            return Authored(records.GetEffective(records.RuntimeFormKey(7)));
+        return Checked(Setting(records, "fAVDFatigueBase") + endurance * (double)Setting(records, "fAVDFatigueEnduranceMult") +
+            Math.Max(0, level - 1) * (double)Setting(records, "fAVDFatigueLevelMult"));
+    }
+
+    private static ushort Authored(FalloutPluginRecord actor) => Pools.GetValue(actor, static source =>
+    {
+        if (source.Signature is not ("NPC_" or "CREA"))
+            throw new InvalidDataException("Fatigue source is not an actor.");
+        var acbs = source.ReadSubrecords().Single(field => field.Signature == "ACBS").Data.Span;
+        if (acbs.Length != 24) throw new InvalidDataException("Invalid Fallout 3 actor base stats.");
+        return new(BinaryPrimitives.ReadUInt16LittleEndian(acbs[4..]));
+    }).Value;
 
     internal static float Actor(FalloutPluginStack records, FalloutFormKey actor, FalloutActorTemplateSelection? selection,
-        float? permanentEndurance = null)
+        float? permanentEndurance = null, int? playerLevel = null)
     {
         var source = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(actor), 2, selection);
+        if (records.IsStandaloneFallout3) return Authored(source);
         if (source.Signature == "CREA") return 0;
         if (source.Signature != "NPC_") throw new InvalidDataException("Fatigue source is not an actor.");
         var fields = source.ReadSubrecords().ToArray();
@@ -26,7 +43,7 @@ internal static class FalloutActorFatigueSource
                 (double)Setting(records, "fAVDNPCFatigueEnduranceMult"));
         var authored = BinaryPrimitives.ReadUInt16LittleEndian(acbs[4..]);
         if (authored == 0) return 0;
-        var level = FalloutActorLevel.Resolve(acbs, selection?.Level);
+        var level = FalloutActorLevel.Resolve(acbs, playerLevel ?? selection?.Level);
         return Checked(Math.Max(0, Math.Truncate(authored + endurance * (double)Setting(records, "fAVDNPCFatigueEnduranceMult") +
             level * (double)Setting(records, "fAVDNPCFatigueLevelMult"))));
     }

@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -23,11 +24,13 @@ internal static partial class NativeOwnedNavigationAudit
             throw new ArgumentException("Owned navigation needs game/mod/root, source plugin/reference, from metres, then to metres or floor-ray reach, followed by dependency roots.");
         Vector3 Point(int index) => new(float.Parse(arguments[index], CultureInfo.InvariantCulture),
             float.Parse(arguments[index + 1], CultureInfo.InvariantCulture), float.Parse(arguments[index + 2], CultureInfo.InvariantCulture));
-        var start = Point(6); var target = floorOnly ? start : Point(9);
+        var start = Point(6);
+        var target = floorOnly ? start : Point(9);
         var reach = floorOnly ? float.Parse(arguments[9], CultureInfo.InvariantCulture) : 0;
         if (!start.IsFinite() || !target.IsFinite() || floorOnly && (!float.IsFinite(reach) || reach <= 0))
             throw new InvalidDataException("Owned navigation requires finite points and a positive finite floor-ray reach.");
-        Node3D? fixture = null; RuntimeNativeNifPrototype? prototype = null;
+        Node3D? fixture = null;
+        RuntimeNativeNifPrototype? prototype = null;
         try
         {
             var installation = new FalloutModStackSelection([new(arguments[2], arguments[3], arguments[offset..])]).Resolve(arguments[1]);
@@ -51,16 +54,20 @@ internal static partial class NativeOwnedNavigationAudit
             if (source.Signature != "STAT") throw new InvalidDataException("Owned navigation requires a source STAT collision model.");
             var path = cell.BaseObjects[reference.Base].ModelPath ?? throw new InvalidDataException("Source static has no model.");
             if (!content.TryRead(path, null, out var bytes, out var resource)) throw new FileNotFoundException(path);
-            var recordHash = SHA256.HashData(record.ReadData()); var baseHash = SHA256.HashData(source.ReadData());
+            var recordHash = SHA256.HashData(record.ReadData());
+            var baseHash = SHA256.HashData(source.ReadData());
             var modelHash = SHA256.HashData(bytes);
-            var configuration = RuntimeConfiguration.Load(); var units = configuration.World.GameUnitsToMeters;
+            var configuration = RuntimeConfiguration.Load();
+            var units = configuration.World.GameUnitsToMeters;
             prototype = new(bytes, units);
             if (prototype.Scene.CollisionShapes == 0) throw new InvalidDataException("Source model has no native collision shapes.");
             var placement = new Transform3D(GamebryoCoordinate.ConvertReferenceEuler(
                 new(reference.RotationRadians[0], reference.RotationRadians[1], reference.RotationRadians[2]), reference.Scale),
                 GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * units);
             var instance = prototype.InstantiatePlaced(placement);
-            fixture = new(); owner.AddChild(fixture); fixture.AddChild(instance);
+            fixture = new();
+            owner.AddChild(fixture);
+            fixture.AddChild(instance);
             OwnedActorRoute? actorOwner = null;
             CharacterBody3D body;
             if (actorRoute)
@@ -90,7 +97,7 @@ internal static partial class NativeOwnedNavigationAudit
             float[] Coordinates(Vector3 value) => [value.X, value.Y, value.Z];
             object? Floor(Vector3 point, float verticalReach)
             {
-                using var request = PhysicsRayQueryParameters3D.Create(point + Vector3.Up * verticalReach,
+                using var request = NativeRays.Between(point + Vector3.Up * verticalReach,
                     point - Vector3.Up * verticalReach, body.CollisionMask, [body.GetRid()]);
                 using var hit = body.GetWorld3D().DirectSpaceState.IntersectRay(request);
                 var collider = hit.Count == 0 ? 0 : checked((ulong)hit["collider_id"].AsInt64());
@@ -214,16 +221,27 @@ internal static partial class NativeOwnedNavigationAudit
                     }
                     var probe = new NativeNavigationProbe(NativeCapsuleNavigation.FirstCorridorContact(body, from,
                         intent?.ReferenceApproach == true ? [to] : corridor), Identity);
-                    IReadOnlyList<Vector3>? route = null; string? error = null;
-                    string? coarseError = null; var refinements = 0;
+                    IReadOnlyList<Vector3>? route = null;
+                    string? error = null;
+                    string? coarseError = null;
+                    var refinements = 0;
                     var spacing = actorOwner is null ? .32f : Math.Max(.3f, actorOwner.Radius * 2);
                     var destination = intent?.Target ?? to;
-                    try { route = NativeCapsuleNavigation.Find(body, from, destination, configuration.Player.StepHeightMeters, spacing, _ => true, maximumNodes, probe: probe, corridor: corridor); }
+                    try
+                    {
+                        route = NativeCapsuleNavigation.Find(body, from, destination, configuration.Player.StepHeightMeters, spacing, _ => true, maximumNodes, probe: probe, corridor: corridor);
+                    }
                     catch (InvalidOperationException failure) { error = failure.Message; }
                     if (route is null && actorOwner is not null && Math.Max(.15f, actorOwner.Radius) < spacing)
                     {
-                        coarseError = error; refinements = 1; spacing = Math.Max(.15f, actorOwner.Radius);
-                        try { route = NativeCapsuleNavigation.Find(body, from, destination, configuration.Player.StepHeightMeters, spacing, _ => true, maximumNodes, probe: probe, corridor: corridor); error = null; }
+                        coarseError = error;
+                        refinements = 1;
+                        spacing = Math.Max(.15f, actorOwner.Radius);
+                        try
+                        {
+                            route = NativeCapsuleNavigation.Find(body, from, destination, configuration.Player.StepHeightMeters, spacing, _ => true, maximumNodes, probe: probe, corridor: corridor);
+                            error = null;
+                        }
                         catch (InvalidOperationException failure) { error = failure.Message; }
                     }
                     if (body.GlobalTransform != pose) throw new InvalidDataException("Owned navigation query moved its controller.");
@@ -300,14 +318,16 @@ internal static partial class NativeOwnedNavigationAudit
                             for (var frame = 0; frame < 240; frame++)
                             {
                                 await owner.ToSignal(owner.GetTree(), SceneTree.SignalName.PhysicsFrame);
-                                var offsetToPoint = waypoint - body.GlobalPosition; offsetToPoint.Y = 0;
+                                var offsetToPoint = waypoint - body.GlobalPosition;
+                                offsetToPoint.Y = 0;
                                 if (offsetToPoint.Length() <= .03f) break;
                                 if (frame == 239) throw new InvalidDataException("Ordinary controller missed a source stair waypoint.");
                                 var delta = (float)owner.GetPhysicsProcessDeltaTime();
                                 var velocity = offsetToPoint.Normalized() * Math.Min(configuration.Player.MoveSpeedMetersPerSecond, offsetToPoint.Length() / delta);
                                 velocity.Y = body.IsOnFloor() ? Math.Min(body.Velocity.Y, 0) : body.Velocity.Y - configuration.Simulation.GravityMetersPerSecondSquared * delta;
                                 body.Velocity = velocity;
-                                var from = body.GlobalPosition; var motion = new Vector3(velocity.X, 0, velocity.Z) * delta;
+                                var from = body.GlobalPosition;
+                                var motion = new Vector3(velocity.X, 0, velocity.Z) * delta;
                                 var stepped = NativeCharacterStep.TryStep(body, motion, configuration.Player.StepHeightMeters, out var blocked);
                                 var afterStep = body.GlobalPosition;
                                 if (stepped) body.Velocity = Vector3.Down * .01f;
@@ -364,6 +384,11 @@ internal static partial class NativeOwnedNavigationAudit
             GD.Print("OPENNV_OWNED_NAVIGATION_SOURCE_UNCHANGED recording=false campaign=false parity=false");
             actorOwner?.RequireUnchanged();
         }
-        finally { fixture?.Free(); prototype?.Scene.Root.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            fixture?.Free();
+            prototype?.Scene.Root.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

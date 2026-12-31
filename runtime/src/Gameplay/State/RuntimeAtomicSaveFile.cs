@@ -17,6 +17,9 @@ internal static class RuntimeAtomicSaveFile
             }
             File.Move(temporary, path, overwrite);
         }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
     }
 }

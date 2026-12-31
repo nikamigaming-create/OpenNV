@@ -24,7 +24,8 @@ internal sealed partial class NativeOwnedActorPreview : Node
     internal NativeOwnedActorPreview(FalloutPluginStack records, FalloutNpcAppearance appearance,
         FalloutInstallationSettings settings, int pixels)
     {
-        Name = "OwnedActorPreview"; ProcessMode = ProcessModeEnum.Always;
+        Name = "OwnedActorPreview";
+        ProcessMode = ProcessModeEnum.Always;
         _content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned preview source is absent.");
         _settings = settings;
         _zoom = settings.Number("Interface", "fRSMStartingZoom");

@@ -30,7 +30,9 @@ internal sealed record FalloutActorPendingPackageSelection(FalloutFormKey Priori
                 !float.IsFinite(time.Hour) || time.Hour is < 0 or >= 24))
             throw new InvalidDataException("Saved pending package selection is invalid.");
         FalloutActorFurnitureContinuation.ValidatePose(Pose);
-        Activity.Validate(); Retirement.Validate(); Blink?.Validate();
+        Activity.Validate();
+        Retirement.Validate();
+        Blink?.Validate();
     }
 
     internal void Validate(FalloutPluginStack records, FalloutReferenceInstance actor)
@@ -46,8 +48,7 @@ internal sealed record FalloutActorPendingPackageSelection(FalloutFormKey Priori
         if (Package is { } package)
         {
             RequirePackage(records, package, PackageSha256!);
-            if (!owner.ReadSubrecords().Where(field => field.Signature == "PKID").Any(field =>
-                field.Data.Length == 4 && owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span)) == package))
+            if (!actor.HasPackage(owner, package))
                 throw new InvalidDataException("Pending selection is absent from the actor's source package list.");
             _ = FalloutScriptPackage.Read(records.GetEffective(package));
         }

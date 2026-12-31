@@ -17,7 +17,9 @@ public partial class NativePlayerPresentationAudit
         var closes = 0;
         var wheel = new NativeCombatWheel(records, inventory, false, false, form => inventory.Equip(records, form), () => closes++);
         AddChild(wheel);
-        wheel.SelectDirection(Vector2.Up); wheel.Finish(true); wheel.Finish(true);
+        wheel.SelectDirection(Vector2.Up);
+        wheel.Finish(true);
+        wheel.Finish(true);
         Require(closes == 1 && inventory.Equipped.Contains(records.RuntimeFormId(grenade)) && inventory.Item(grenade)!.Count == 3,
             "Weapon wheel did not select exactly once without consumption.");
         wheel.Free();
@@ -28,13 +30,29 @@ public partial class NativePlayerPresentationAudit
             saved.Vitals! with { HitPoints = 1, HitPointFraction = 0 });
         var body = FalloutBodyPartData.Read(records.GetEffective(records.RuntimeFormKey(0x1d)));
         var ingestibles = new FalloutPlayerIngestibles(records, inventory, vitals, body, _ => 50, _ => false, () => false);
-        wheel = new(records, inventory, true, false, form => { ingestibles.Prepare(form).Commit(); consumed++; }, () => closes++);
-        AddChild(wheel); wheel.SelectDirection(Vector2.Up); wheel.SelectDirection(Vector2.Zero); wheel.Finish(true);
-        Require(consumed == 0 && inventory.Item(stimpak)!.Count == 2, "Wheel center did not cancel."); wheel.Free();
-        wheel = new(records, inventory, true, true, form => { ingestibles.Prepare(form).Commit(); consumed++; }, () => closes++);
-        AddChild(wheel); wheel.SelectDirection(Vector2.Up); wheel.Finish(true); wheel.Finish(true);
+        wheel = new(records, inventory, true, false, form =>
+        {
+            ingestibles.Prepare(form).Commit();
+            consumed++;
+        }, () => closes++);
+        AddChild(wheel);
+        wheel.SelectDirection(Vector2.Up);
+        wheel.SelectDirection(Vector2.Zero);
+        wheel.Finish(true);
+        Require(consumed == 0 && inventory.Item(stimpak)!.Count == 2, "Wheel center did not cancel.");
+        wheel.Free();
+        wheel = new(records, inventory, true, true, form =>
+        {
+            ingestibles.Prepare(form).Commit();
+            consumed++;
+        }, () => closes++);
+        AddChild(wheel);
+        wheel.SelectDirection(Vector2.Up);
+        wheel.Finish(true);
+        wheel.Finish(true);
         Require(consumed == 1 && inventory.Item(stimpak)!.Count == 1 && vitals.State.HitPoints > 1,
-            "Consumable wheel did not apply the shared Aid transaction once."); wheel.Free();
+            "Consumable wheel did not apply the shared Aid transaction once.");
+        wheel.Free();
         GD.Print("OPENNV_COMBAT_WHEEL_PASS equip=true cancel=true consumeOnce=true sharedAid=true");
 
         var config = RuntimeConfiguration.Load();
@@ -42,8 +60,11 @@ public partial class NativePlayerPresentationAudit
         var floor = new StaticBody3D { CollisionLayer = config.Player.CollisionMask, CollisionMask = 0, Position = new(0, -.1f, 0) };
         var floorShape = new CollisionShape3D { Shape = new BoxShape3D { Size = new(200, .2f, 200) } };
         floorShape.SetMeta("opennv_havok_material", 0u); // Diagnostic stone floor, not a retail placement.
-        floor.AddChild(floorShape); AddChild(floor);
-        var player = new RuntimeNativePlayer(); player.Configure(config, Transform3D.Identity); AddChild(player);
+        floor.AddChild(floorShape);
+        AddChild(floor);
+        var player = new RuntimeNativePlayer();
+        player.Configure(config, Transform3D.Identity);
+        AddChild(player);
         try
         {
             using var audioWorld = new FalloutReferenceWorld(records);
@@ -107,8 +128,15 @@ public partial class NativePlayerPresentationAudit
             await AuditBeamAndDynamiteControls(records, player, inventory);
             GD.Print("OPENNV_GRENADE_CONTROL_PASS hold=true release=true flight=true fuse=true explosion=true consumption=true fixture=true");
         }
-        finally { player.Free(); floor.Free(); }
+        finally
+        {
+            player.Free();
+            floor.Free();
+        }
 
-        static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+        static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
     }
 }

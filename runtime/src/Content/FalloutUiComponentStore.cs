@@ -51,6 +51,7 @@ internal sealed partial class FalloutUiComponentStore
     private readonly Dictionary<string, string> _stringOverrides = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _detachedPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Tile> _tiles = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (Tile? Tile, string Key)> _ledTo = new(StringComparer.OrdinalIgnoreCase);
     internal long Revision { get; private set; }
 
     private FalloutUiComponentStore(FalloutPluginStack? records, IEnumerable<XElement> roots)
@@ -155,10 +156,11 @@ internal sealed partial class FalloutUiComponentStore
     internal bool TryFloatOverride(string path, out float value)
     {
         value = 0;
-        if (!TrySplitTrait(path, out var segments, out var trait)) return false;
-        var tile = ResolveTile(segments, alt: true);
-        if (tile is null) return false;
-        return IsDetached(tile) || _floatOverrides.TryGetValue(Key(tile, trait), out value);
+        if (_floatOverrides.Count == 0 && _detachedPaths.Count == 0) return false;
+        // Every number of every menu that is drawn asks. The tiles never change, so where a path leads is only looked for once.
+        if (!_ledTo.TryGetValue(path, out var led))
+            _ledTo[path] = led = TrySplitTrait(path, out var segments, out var trait) && ResolveTile(segments, alt: true) is { } found ? (found, Key(found, trait)) : default;
+        return led.Tile is { } tile && ((_detachedPaths.Count != 0 && IsDetached(tile)) || _floatOverrides.TryGetValue(led.Key, out value));
     }
 
     internal bool SetString(string path, string value, bool alt = false, string? formatting = null)
@@ -169,7 +171,10 @@ internal sealed partial class FalloutUiComponentStore
         var key = Key(tile, trait);
         var text = Format(value, formatting);
         if (!_stringOverrides.TryGetValue(key, out var previous) || text != previous)
-        { _stringOverrides[key] = text; ++Revision; }
+        {
+            _stringOverrides[key] = text;
+            ++Revision;
+        }
         return true;
     }
 
@@ -300,6 +305,12 @@ internal sealed partial class FalloutUiComponentStore
         if (token.Equals("screen()", StringComparison.OrdinalIgnoreCase) ||
             token.Equals("globals()", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException($"Owned UI source {token} needs a presentation trait owner.");
+        if (FalloutMenuXml.RelativeName(token, "parent") is { } above)
+        {
+            var over = tile.Parent;
+            while (over is not null && !over.Name.Equals(above, StringComparison.OrdinalIgnoreCase)) over = over.Parent;
+            return over;
+        }
         if (FalloutMenuXml.RelativeName(token, "sibling") is { } sibling)
             return tile.Parent?.Children.FirstOrDefault(child => child.Name.Equals(sibling, StringComparison.OrdinalIgnoreCase));
         if (FalloutMenuXml.RelativeName(token, "child") is { } childName)

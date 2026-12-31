@@ -23,8 +23,10 @@ public partial class NativeActorPerformanceAudit
             using var world = new FalloutReferenceWorld(records);
             var caller = FalloutDialogueTopic.Find(records, "ACHR", actorId).FormKey;
             var quest = FalloutDialogueTopic.Find(records, "QUST", questId).FormKey;
-            var quests = new FalloutQuestState(records); quests.EnterStage(quest, stage);
-            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell); world.LoadCell(cell);
+            var quests = new FalloutQuestState(records);
+            quests.EnterStage(quest, stage);
+            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell);
+            world.LoadCell(cell);
             var placed = cell.References.Single(value => value.FormKey == caller);
             var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
             var templates = world.InitializeActorTemplates(caller, 1);
@@ -33,18 +35,23 @@ public partial class NativeActorPerformanceAudit
             Transform3D Placement(FalloutPlacedReference reference) => new(GamebryoCoordinate.ConvertReferenceEuler(
                 new(reference.RotationRadians[0], reference.RotationRadians[1], reference.RotationRadians[2]), reference.Scale),
                 GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * units);
-            actor.Transform = Placement(placed); AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false);
+            actor.Transform = Placement(placed);
+            AddChild(actor);
+            actor.SetProcess(false);
+            actor.SetPhysicsProcess(false);
             var effects = new List<FalloutReferenceScriptEffect>();
             var scripts = new FalloutReferenceScripts(records, world, quests, new((_, _) => false, effect =>
             {
                 if (effect.Kind != FalloutReferenceEffectKind.SetStage || effect.Source != caller || effect.Target != quest)
                     throw new InvalidDataException("The isolated package fixture reached an unrelated effect.");
-                effects.Add(effect); quests.EnterStage(quest, effect.Stage);
+                effects.Add(effect);
+                quests.EnterStage(quest, effect.Stage);
             }));
             actor.ExecutePackageEvent = scripts.ExecutePackageEvent;
             actor.ConfigureAi(records, quests, cell, Placement, world: world);
             var package = actor.CurrentPackage ?? throw new InvalidDataException("The owned fixture selected no package.");
-            var source = records.GetEffective(package); var hash = SHA256.HashData(source.ReadData());
+            var source = records.GetEffective(package);
+            var hash = SHA256.HashData(source.ReadData());
             var declaration = FalloutScriptPackage.Read(source);
             if (interruptTravel)
             {
@@ -109,6 +116,10 @@ public partial class NativeActorPerformanceAudit
                 GD.Print("OPENNV_NATIVE_TRAVEL_INTERRUPTION_PASS sourcePhaseRetained=true repeatedLease=true rootStationary=true sourceTurnRate=true " +
                     "sourceNavm=true sourceKf=true resumedArrival=true sourceUnchanged=true fixture=isolated-owned-actor parity=unverified");
         }
-        finally { actor?.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            actor?.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

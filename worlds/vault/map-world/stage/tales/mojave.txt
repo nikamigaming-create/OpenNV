@@ -1,0 +1,61 @@
+# The story of the Mojave on the map. README.md says what the words mean.
+from FalloutNV.esm
+
+# A place: beat <name> <x> <y> <size> <facing>, when it was reached, when it was lost, and its models as the game itself puts them together.
+beat goodsprings -152 -52 .0065 200
+# Out of Doc Mitchell's door. Lost when the Powder Gangers got the town.
+when done 104C1C
+lost stage 15EC5B 100
+model architecture\goodsprings\nv_prospectorsaloon.nif -230 0 0
+model architecture\goodsprings\nv_prospectorsaloon-neon.nif -230 0 0
+
+beat primm -134 -50 .0016 90
+# They Went That-a-Way: sent on to Novac, sent on to Boulder City, over.
+when aim 0842DD 40 or aim 0842DD 50 or done 0842DD
+model architecture\primm\eldiablocoaster.nif -304 -2880 0
+model architecture\primm\eldiablocurvenorth.nif 1187 3726 0
+model architecture\primm\eldiablocurvesouth.nif 1230 -4916 0
+model architecture\primm\bisonstevehotel.nif 544 -2160 648
+model architecture\primm\bisonstevenorthwing.nif 544 -2160 648
+model architecture\primm\bisonsteveentrance.nif -1496 -3248 648
+
+beat novac -113 -54 .0095 200
+light .6
+when aim 0842DD 50 or done 0842DD
+model architecture\novac\novac_dino.nif 80 0 0
+
+beat strip -163 -28 .0036 0
+when done 0842DD
+model architecture\strip\lucky38_wl.nif 0 0 -738
+
+beat dam -142 -17 .0021 0
+when is VStoryEventHooverDamBattleStarted == 1
+model architecture\hooverdam\nv_hooverdam01a.nif -6654 -2522 2287
+model architecture\hooverdam\nv_hooverdam01b.nif -6210 -2736 0
+model architecture\hooverdam\nv_hooverdam02a.nif -2854 560 2287
+model architecture\hooverdam\nv_hooverdam02b.nif -2738 -189 2
+model architecture\hooverdam\nv_hooverdam03a.nif 2850 559 2287
+model architecture\hooverdam\nv_hooverdam03b.nif 2763 -189 -2
+model architecture\hooverdam\nv_hooverdam04a.nif 6653 -2565 2287
+model architecture\hooverdam\nv_hooverdam04b.nif 6204 -2790 -2
+# The canyon that holds it: without it one looks into the dam from both ends.
+model OpenNV\StageCanyon.nif 0 0 0
+
+# What stands over the dam in the end. By this number the game itself chooses its last film.
+ending ncr -142 -14 .058 0
+light .5
+when is VStoryState == 61
+model clutter\flags\nv_ncr_flag_static.nif -167 0 240
+
+ending legion -142 -14 .058 0
+light 1.2
+when is VStoryState == 62
+model furniture\nv_legionflagstatic.nif 0 0 130
+
+ending house -142 -14 .46 180 -90
+when is VStoryState == 63
+model creatures\nvsecuritron\nvsecuritronmrhousescreen01.nif 0 -32 0
+
+ending free -142 -14 .46 180 -90
+when is VStoryState >= 64
+model creatures\nvsecuritron\nvsecuritronyesmanscreen01.nif 0 -32 0

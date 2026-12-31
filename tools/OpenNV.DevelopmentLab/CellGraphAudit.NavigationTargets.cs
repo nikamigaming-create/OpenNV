@@ -38,9 +38,15 @@ internal static partial class CellGraphAudit
                     else error = $"External NAVM triangle {edge.Triangle} exceeds winning target {edge.Mesh}'s {count} triangles.";
                 }
                 if (bounds != "in-bounds")
-                    failures.Add(new { lane = target.Triangles is not null ? "navm-external-target-bounds" :
+                    failures.Add(new
+                    {
+                        lane = target.Triangles is not null ? "navm-external-target-bounds" :
                         target.Status == "target-layout-refused" ? "navm-external-target-layout" : "navm-external-owner",
-                        sourceEntry = index, target = edge.Mesh.ToString(), edge.Triangle, error });
+                        sourceEntry = index,
+                        target = edge.Mesh.ToString(),
+                        edge.Triangle,
+                        error
+                    });
                 return new Declaration(index, edge.Type, edge.Mesh.ToString(), edge.Triangle, target.Winner,
                     target.Signature, target.Sha256, target.Deleted, target.InitiallyDisabled, target.Triangles,
                     excluded, bounds, error);

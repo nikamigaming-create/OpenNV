@@ -21,9 +21,13 @@ internal sealed class FalloutHackingCandidates
     private FalloutHackingCandidates(List<FalloutHackingWord> words, FalloutHackingWord answer,
         uint attempts, int requested, string dictionaryHash, uint selectionAttempts, uint retryWindows)
     {
-        Words = Array.AsReadOnly(words.ToArray()); Answer = answer;
-        MaximumAttempts = attempts; RequestedCount = requested; DictionaryHash = dictionaryHash;
-        SelectionAttempts = selectionAttempts; RetryWindows = retryWindows;
+        Words = Array.AsReadOnly(words.ToArray());
+        Answer = answer;
+        MaximumAttempts = attempts;
+        RequestedCount = requested;
+        DictionaryHash = dictionaryHash;
+        SelectionAttempts = selectionAttempts;
+        RetryWindows = retryWindows;
     }
 
     internal static FalloutHackingCandidates GenerateFromProcess(FalloutHackingDictionary dictionary,
@@ -82,14 +86,24 @@ internal sealed class FalloutHackingCandidates
                     foreach (var previous in selected)
                     {
                         var likeness = FalloutHackingRules.Likeness(candidate.Bytes, previous.Bytes);
-                        if (likeness == length) { accepted = false; break; }
+                        if (likeness == length)
+                        {
+                            accepted = false;
+                            break;
+                        }
                         if (selected.Count < requested - 1)
                         {
                             if (likeness == 0 && FalloutHackingRules.Draw(owners.Random, 10) >= zeroAdmission)
-                            { accepted = false; break; }
+                            {
+                                accepted = false;
+                                break;
+                            }
                         }
                         else if (likeness < frequencies.Length && ++frequencies[likeness] > classLimit)
-                        { accepted = false; break; }
+                        {
+                            accepted = false;
+                            break;
+                        }
                     }
                     if (accepted) selected.Add(candidate);
                 }

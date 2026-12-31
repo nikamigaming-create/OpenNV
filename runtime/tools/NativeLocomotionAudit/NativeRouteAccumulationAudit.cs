@@ -5,11 +5,13 @@ public partial class NativeLocomotionAudit
 {
     private async Task CheckRouteAccumulation()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         void Box(Vector3 position, Vector3 size)
         {
             var box = new StaticBody3D { Position = position };
-            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } }); scene.AddChild(box);
+            box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+            scene.AddChild(box);
         }
         Box(new(0, -.1f, 0), new(12, .2f, 12));
         Box(new(0, 1.5f, 0), new(.6f, 3, 2));
@@ -21,7 +23,8 @@ public partial class NativeLocomotionAudit
             for (var frame = 0; frame < 12; frame++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                body.Velocity = Vector3.Down; body.MoveAndSlide();
+                body.Velocity = Vector3.Down;
+                body.MoveAndSlide();
             }
             var before = body.GlobalTransform;
             var target = new Vector3(2, body.GlobalPosition.Y, 0);
@@ -46,7 +49,8 @@ public partial class NativeLocomotionAudit
                 // This fixture exercises checked capsule execution, not the
                 // separate native turn policy. Face its actual checked guide;
                 // RouteMotion must preserve that signed authored direction.
-                var facing = path[cursor] - body.GlobalPosition; facing.Y = 0;
+                var facing = path[cursor] - body.GlobalPosition;
+                facing.Y = 0;
                 body.GlobalBasis = Basis.LookingAt(facing.Normalized(), Vector3.Up);
                 var accumulation = body.GlobalBasis * Vector3.Forward * (frame % 3 == 0 ? .5f : .1f);
                 var motion = NativeCapsuleNavigation.RouteMotion(body.GlobalPosition, accumulation, path[cursor]);
@@ -54,7 +58,8 @@ public partial class NativeLocomotionAudit
                 if (!edges.ValidateSegment(body.GlobalPosition, body.GlobalPosition + motion, FixtureFloor, out _, out var rejection))
                     throw new InvalidDataException("Checked accumulated segment rejected its fixture floor: " + rejection);
                 if (body.GlobalTransform != unchanged) throw new InvalidDataException("Segment query moved its actual body.");
-                body.Velocity = motion * 60 + Vector3.Down * .1f; body.MoveAndSlide();
+                body.Velocity = motion * 60 + Vector3.Down * .1f;
+                body.MoveAndSlide();
                 if (!body.IsOnFloor() || Math.Abs(body.GlobalPosition.Y - before.Origin.Y) > .01f)
                     throw new InvalidDataException("Routed root accumulation left its supported native floor.");
             }

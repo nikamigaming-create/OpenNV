@@ -11,8 +11,12 @@ U32(0, 3); U16(4, 12); U16(8, 2); U32(58, 58); U32(38, 29);
 I16(12, 7); I16(24, -8);
 void Frame(int at, ushort width, ushort height, short x, short y, byte[] pixels)
 {
-    U16(at, width); U16(at + 2, height); U32(at + 4, (uint)pixels.Length);
-    I16(at + 8, x); I16(at + 10, y); pixels.CopyTo(data, at + 12);
+    U16(at, width);
+    U16(at + 2, height);
+    U32(at + 4, (uint)pixels.Length);
+    I16(at + 8, x);
+    I16(at + 10, y);
+    pixels.CopyTo(data, at + 12);
 }
 Frame(62, 2, 1, 1, -2, [3, 5]);
 Frame(76, 1, 3, -4, 6, [8, 9, 10]);
@@ -37,7 +41,10 @@ var invalidLength = data.ToArray(); BinaryPrimitives.WriteUInt32BigEndian(invali
 Reject(() => Fallout1NativeFrmReader.ReadFrame(invalidLength, 1, 1));
 Console.WriteLine("OPENNV_CLASSIC_FRAME_CONTRACT_PASS storedFrame=true terminalFrame=true directionOffsets=true aliases=true truncatedAndInvalid=rejected");
 
-static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+static void Require(bool value, string message)
+{
+    if (!value) throw new InvalidOperationException(message);
+}
 static void Reject(Action read)
 {
     try { read(); }

@@ -109,8 +109,9 @@ internal static class FalloutExteriorClimate
         var selected = new List<(FalloutFormKey Form, byte Priority)>();
         for (var offset = 0; offset < list.Length; offset += 4)
         {
-            var region = records.GetEffective(source.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(list.Span[offset..])));
-            if (region.Signature != "REGN") throw new InvalidDataException("CELL region list contains another record type.");
+            // Shipped cells name regions that were taken out again. Such a link is no region, here as in the region membership.
+            if (source.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(list.Span[offset..])) is not { } named ||
+                !records.TryGetEffective(named, out var region) || region.Signature != "REGN" || region.IsDeleted) continue;
             var fields = region.ReadSubrecords().ToArray();
             var weather = fields.Where(field => field.Signature == "RDAT" && field.Data.Length == 8 &&
                 BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span) == 3).ToArray();

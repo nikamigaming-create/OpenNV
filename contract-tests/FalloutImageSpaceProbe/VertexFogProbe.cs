@@ -15,8 +15,12 @@ internal static class VertexFogProbe
             throw new InvalidDataException("Selected CELL has unsupported fog parameters.");
         Console.WriteLine("OPENNV_OWNED_CELL_FOG " + JsonSerializer.Serialize(new
         {
-            cell = scene.Cell.FormKey.ToString(), near = fog.FogNear, far = fog.FogFar, power = fog.FogPower,
-            parameterBits = values.Select(BitConverter.SingleToUInt32Bits).ToArray(), color = fog.FogRgb,
+            cell = scene.Cell.FormKey.ToString(),
+            near = fog.FogNear,
+            far = fog.FogFar,
+            power = fog.FogPower,
+            parameterBits = values.Select(BitConverter.SingleToUInt32Bits).ToArray(),
+            color = fog.FogRgb,
             observation = "source-record-inputs;native-shader-binding-and-pixels-require-independent-comparison",
         }));
     }

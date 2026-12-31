@@ -50,12 +50,17 @@ internal static class ScriptCapabilityMap
         {
             var scope = row.Scope[..row.Scope.LastIndexOf("/SCTX:", StringComparison.Ordinal)];
             var program = programs[scope];
-            return (object)new { sourceBody = row.Scope, programScope = scope, error = row.Error,
+            return (object)new
+            {
+                sourceBody = row.Scope,
+                programScope = scope,
+                error = row.Error,
                 compiledBytes = program.GetProperty("compiledBytes").GetInt64(),
                 compiledBodies = program.GetProperty("compiledBodies").GetInt32(),
                 references = program.GetProperty("references").GetInt32(),
                 extentDisposition = program.GetProperty("extentDisposition").GetString(),
-                compiledExecution = "unknown" };
+                compiledExecution = "unknown"
+            };
         }).ToArray();
     }
 
@@ -89,29 +94,45 @@ internal static class ScriptCapabilityMap
             if (!events.TryGetValue(eventName, out var eventGroup)) events.Add(eventName, eventGroup = new());
             if (!eventGroup.Operations.TryGetValue(operation, out var eventOperation))
                 eventGroup.Operations.Add(operation, eventOperation = new());
-            ++total; ++eventGroup.Statements; eventGroup.Owners.Add(source);
+            ++total;
+            ++eventGroup.Statements;
+            eventGroup.Owners.Add(source);
             void Add(Group destination)
             {
-                ++destination.Statements; destination.Owners.Add(source);
+                ++destination.Statements;
+                destination.Owners.Add(source);
                 destination.Examples.Add(source);
                 if (destination.Examples.Count > 3) destination.Examples.Remove(destination.Examples.Max!);
                 switch (ownership)
                 {
-                    case "statement-dispatch-not-inspected": ++destination.Uninspected; break;
-                    case "expression-declarations-and-signatures": ++destination.Declarations; break;
-                    case "control-flow": ++destination.ControlFlow; break;
+                    case "statement-dispatch-not-inspected":
+                        ++destination.Uninspected;
+                        break;
+                    case "expression-declarations-and-signatures":
+                        ++destination.Declarations;
+                        break;
+                    case "control-flow":
+                        ++destination.ControlFlow;
+                        break;
                     case "unbound":
                         var error = statement.GetProperty("Error").GetString();
                         if (string.IsNullOrWhiteSpace(error)) throw new InvalidDataException("Unbound statement has no observed reason.");
-                        ++destination.Errors; destination.Reasons.Add(error); break;
+                        ++destination.Errors;
+                        destination.Reasons.Add(error);
+                        break;
                     default: throw new InvalidDataException("Unknown statement inspection disposition: " + ownership);
                 }
             }
-            Add(group); Add(eventOperation);
+            Add(group);
+            Add(eventOperation);
             switch (ownership)
             {
-                case "statement-dispatch-not-inspected": ++unknown; break;
-                case "unbound": ++errors; break;
+                case "statement-dispatch-not-inspected":
+                    ++unknown;
+                    break;
+                case "unbound":
+                    ++errors;
+                    break;
             }
         }
         if (total != expected || errors != expectedErrors || unknown != expectedUnknown ||
@@ -130,32 +151,56 @@ internal static class ScriptCapabilityMap
             auditedRuntimeBuild = report.GetProperty("runtimeBuild").GetString(),
             currentRuntimeBuild = typeof(FalloutReferenceScripts).Module.ModuleVersionId,
             sameRuntimeBuild = report.GetProperty("runtimeBuild").GetGuid() == typeof(FalloutReferenceScripts).Module.ModuleVersionId,
-            total, errors, dispatchNotInspected = unknown,
+            total,
+            errors,
+            dispatchNotInspected = unknown,
             sourceBodies = report.GetProperty("sourceBodies").GetInt64(),
             sourceParseFailures = report.GetProperty("parsedSourceFailures").GetInt64(),
             inspectionFailureBodies = report.GetProperty("inspectionFailureBodies").GetInt64(),
             failedSourceBodies,
-            compiledExecution = "unknown", runtimeEffects = "unknown", retailParity = "unknown",
+            compiledExecution = "unknown",
+            runtimeEffects = "unknown",
+            retailParity = "unknown",
             boundary = "Literal dispatch declarations are source evidence only; guards, host ownership, execution and retail behavior remain unverified. Dynamic dispatch and expressions are not covered by this index.",
             dispatchSourceHashes = dispatch.Sources,
             nonliteralDispatchGuards = dispatch.DynamicGuards,
             events = events.OrderByDescending(pair => pair.Value.Statements).ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(pair => new { name = pair.Key, statements = pair.Value.Statements, sourceBodies = pair.Value.Owners.Count,
+                .Select(pair => new
+                {
+                    name = pair.Key,
+                    statements = pair.Value.Statements,
+                    sourceBodies = pair.Value.Owners.Count,
                     operations = pair.Value.Operations.OrderByDescending(operation => operation.Value.Uninspected + operation.Value.Errors)
                         .ThenBy(operation => operation.Key, StringComparer.OrdinalIgnoreCase)
-                        .Select(operation => new { operation = operation.Key, statements = operation.Value.Statements,
-                            sourceBodies = operation.Value.Owners.Count, dispatchNotInspected = operation.Value.Uninspected,
-                            declarationSignatures = operation.Value.Declarations, controlFlow = operation.Value.ControlFlow,
-                            inspectionErrors = operation.Value.Errors, reasons = operation.Value.Reasons,
+                        .Select(operation => new
+                        {
+                            operation = operation.Key,
+                            statements = operation.Value.Statements,
+                            sourceBodies = operation.Value.Owners.Count,
+                            dispatchNotInspected = operation.Value.Uninspected,
+                            declarationSignatures = operation.Value.Declarations,
+                            controlFlow = operation.Value.ControlFlow,
+                            inspectionErrors = operation.Value.Errors,
+                            reasons = operation.Value.Reasons,
                             exampleSources = operation.Value.Examples,
-                            literalDispatchSites = dispatch.Operations.TryGetValue(operation.Key, out var sites) ? sites : [] }) }),
+                            literalDispatchSites = dispatch.Operations.TryGetValue(operation.Key, out var sites) ? sites : []
+                        })
+                }),
             operations = groups.OrderByDescending(pair => pair.Value.Uninspected + pair.Value.Errors)
                 .ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(pair => new { operation = pair.Key, statements = pair.Value.Statements, sourceBodies = pair.Value.Owners.Count,
-                    dispatchNotInspected = pair.Value.Uninspected, declarationSignatures = pair.Value.Declarations,
-                    controlFlow = pair.Value.ControlFlow, inspectionErrors = pair.Value.Errors,
-                    exampleSources = pair.Value.Examples, reasons = pair.Value.Reasons,
-                    literalDispatchSites = dispatch.Operations.TryGetValue(pair.Key, out var sites) ? sites : [] })
+                .Select(pair => new
+                {
+                    operation = pair.Key,
+                    statements = pair.Value.Statements,
+                    sourceBodies = pair.Value.Owners.Count,
+                    dispatchNotInspected = pair.Value.Uninspected,
+                    declarationSignatures = pair.Value.Declarations,
+                    controlFlow = pair.Value.ControlFlow,
+                    inspectionErrors = pair.Value.Errors,
+                    exampleSources = pair.Value.Examples,
+                    reasons = pair.Value.Reasons,
+                    literalDispatchSites = dispatch.Operations.TryGetValue(pair.Key, out var sites) ? sites : []
+                })
         };
         Console.WriteLine(JsonSerializer.Serialize(output));
         return 0;

@@ -10,10 +10,17 @@ internal partial class RuntimeNativeNpc
     private FalloutWanderProgress? _sandboxWander;
     private (FalloutPluginRecord Package, bool Initializing)? _pendingCurrentLocationSandbox;
 
-    internal FalloutFollowPackage? FollowCombatSource => _followPackage;
+    internal bool FollowsPackageTarget => _followPackage is not null;
+
+    /// <summary>What this one is about just now.</summary>
+    internal FalloutScriptPackage? Routine => _packageEvents?.Active;
+
+    private bool StaysWhilePlayerIsNear => _aiPackage is not null && Routine?.ContinueIfPlayerNear == true && !_packageEvents!.Done &&
+        _nativeMarkerTravelProgress?.Complete != true && Combat!.PackagePlayerInSameCell();
 
     internal bool PackageAllowsUnprovokedCombat(FalloutFormKey? attackedTarget) =>
-        _sandboxPackage?.DefensiveCombat != true && _followPackage?.AllowsUnprovokedCombat(attackedTarget) != false;
+        _followPackage?.AllowsUnprovokedCombat(attackedTarget) ??
+        (Routine?.DefensiveCombat != true || attackedTarget is not null && attackedTarget == _escortPackage?.Target);
 
     private void BeginSandbox(FalloutPluginRecord package, bool initializing)
     {
@@ -42,8 +49,10 @@ internal partial class RuntimeNativeNpc
             }
         }
         if (retained is not null) _aiWorld!.ValidatePackageWander(Appearance.Reference!.Value, retained);
-        _sandboxPackage = source; _sandboxWander = retained;
-        _aiPackage = package; _packageIdles = null;
+        _sandboxPackage = source;
+        _sandboxWander = retained;
+        _aiPackage = package;
+        _packageIdles = null;
         _aiReferenceState!.ProcedureCaptureBlocker = !restoring
             ? FalloutActorPendingSandboxStart.CaptureBlocker : null;
         if (!restoring)
@@ -83,7 +92,9 @@ internal partial class RuntimeNativeNpc
             InterruptSandboxMarker();
             ClearPendingSandboxStart(clearBlocker: false);
             _sandboxAdmissionFailure = error as FalloutSandboxAdmissionException;
-            Combat.StopPackageMotion(); _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            Combat.StopPackageMotion();
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             _aiReferenceState!.ProcedureCaptureBlocker = FalloutSandboxPackage.CaptureBlockerPrefix + error.Message;
             Godot.GD.PushError($"OPENNV_NATIVE_SANDBOX_DIVERGENCE reference={Appearance.Reference}: {_aiError}");
         }

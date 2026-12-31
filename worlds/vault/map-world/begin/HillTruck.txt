@@ -1,0 +1,25 @@
+; Fleet 77 from outside, its nose to the north or turned by fYaw, at this place of the road's own cell. Call it on every frame.
+float fX
+float fY
+float fZ
+float fYaw
+int iPkg
+int iParts
+ref rFloor
+ref rBody
+begin function {fX, fY, fZ, fYaw}
+    let iPkg := GetModIndex "OpenNV.esp"
+    let rFloor := BuildRef iPkg 7245
+    if eval (player.AuxVarGetFlt "*FCHillTruck") == 0 || (abs ((rFloor.GetPos X) - fX)) > 1 || (abs ((rFloor.GetPos Y) - fY)) > 1
+        rFloor.SetPosEx fX fY fZ
+        player.AuxVarSetFlt "*FCHillTruck" 1
+        player.AuxVarErase "*FCTruckRetry"
+    endif
+    let rBody := CompileScript "FCVault/TruckBody.txt"
+    if player.AuxVarGetFlt "*FCHillTruck" == 1
+        let iParts := Call rBody rFloor 0 fYaw
+        if iParts > 0
+            player.AuxVarSetFlt "*FCHillTruck" 2
+        endif
+    endif
+end

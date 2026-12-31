@@ -6,7 +6,8 @@ internal sealed record FalloutTravelProgress(FalloutFormKey Cell, float[] Locati
     string? NavigationSha256 = null, float[]? RouteTarget = null, float[][]? RouteWaypoints = null,
     int RouteCursor = 0, FalloutTravelRouteFailure? RouteFailure = null,
     FalloutFormKey? RouteCell = null, FalloutFormKey? PortalDoor = null,
-    FalloutTravelPortalArrival? PortalArrival = null, bool RoutePending = false)
+    FalloutTravelPortalArrival? PortalArrival = null, bool RoutePending = false,
+    FalloutFormKey? ActorAnchor = null)
 {
     internal void Validate()
     {

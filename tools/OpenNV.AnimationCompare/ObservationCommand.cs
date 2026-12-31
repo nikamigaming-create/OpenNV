@@ -30,7 +30,11 @@ internal static class ObservationCommand
         if (File.Exists(output) || Directory.Exists(output)) throw new IOException("Use a fresh observation output path.");
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(seconds + 20));
-        ConsoleCancelEventHandler cancel = (_, args) => { args.Cancel = true; timeout.Cancel(); };
+        ConsoleCancelEventHandler cancel = (_, args) =>
+        {
+            args.Cancel = true;
+            timeout.Cancel();
+        };
         Console.CancelKeyPress += cancel;
         try
         {

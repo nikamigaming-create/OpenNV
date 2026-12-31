@@ -32,7 +32,9 @@ internal sealed partial class FalloutGameModeProgram
                         nvse = tokens.Length > 1 && tokens[1].Equals("eval", StringComparison.OrdinalIgnoreCase);
                         expression = tokens[(nvse ? 2 : 1)..];
                         break;
-                    case "while": expression = tokens[1..]; break;
+                    case "while":
+                        expression = tokens[1..];
+                        break;
                     case "set":
                         if (tokens.Length < 4 || !tokens[2].Equals("to", StringComparison.OrdinalIgnoreCase))
                             throw new NotSupportedException("Script assignment syntax is unbound.");
@@ -40,7 +42,9 @@ internal sealed partial class FalloutGameModeProgram
                         nvse = false;
                         expression = tokens[3..];
                         break;
-                    case "let" or "eval": expression = tokens[1..]; break;
+                    case "let" or "eval":
+                        expression = tokens[1..];
+                        break;
                     case "else" or "endif" or "loop" or "break" or "continue" or "return":
                         if (tokens.Length != 1) throw new NotSupportedException("Control statement arguments are unbound.");
                         break;
@@ -59,7 +63,10 @@ internal sealed partial class FalloutGameModeProgram
             }
             catch (Exception failure) when (failure is InvalidDataException or InvalidOperationException or
                 NotSupportedException or KeyNotFoundException or OverflowException)
-            { error = failure.Message; ownership = "unbound"; }
+            {
+                error = failure.Message;
+                ownership = "unbound";
+            }
             result.Add(new(index, kind, operation, kind is "if" or "elseif" or "while" ? 2 : 0, ownership, error));
         }
         return result;

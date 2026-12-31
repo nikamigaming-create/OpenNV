@@ -20,7 +20,8 @@ internal static class HeadTrackingProbe
         Persistence(state);
         state.SetTarget(0, second);
         var enabledEmpty = new FalloutHeadTrackingState(.3f);
-        enabledEmpty.SetTarget(0, first); enabledEmpty.StopLook();
+        enabledEmpty.SetTarget(0, first);
+        enabledEmpty.StopLook();
         Require(enabledEmpty.Slots.First().Enabled && enabledEmpty.Slots.First().Target is null && enabledEmpty.CachedTarget == first,
             "Empty script slot StopLook changed the independent default flag or stale cache.");
         Persistence(enabledEmpty);
@@ -48,14 +49,39 @@ internal static class HeadTrackingProbe
             "Speech retirement erased a later scripted Look or failed source default-target transfer.");
         Persistence(action);
         action.BeginActionLook(first);
-        action.StopActionLook(); action.StopActionLook();
+        action.StopActionLook();
+        action.StopActionLook();
         Require(action.Slots.First().Target is null && action.DefaultHoldSeconds == .3f,
             "Reciprocal self-speech retirement did not preserve the source's two action clears.");
+        var older = new object();
+        var newer = new object();
+        action.BeginSpeechLook(older, first);
+        action.BeginSpeechLook(newer, second);
+        action.EndSpeechLook(older, false);
+        Require(action.SelectedTarget == second, "An older listener callback retired the newer action.");
+        action.EndSpeechLook(newer, false);
+        action.BeginSpeechLook(older, first);
+        action.BeginSpeechLook(newer, second);
+        action.Look(second);
+        action.EndSpeechLook(newer, false);
+        Require(action.SelectedTarget == second && action.Slots.ElementAt(1).Target == first,
+            "Resuming a listener failed to restore its earlier action or erased a later Look.");
+        action.StopLook();
+        Require(action.SelectedTarget == first, "Earlier listener lost its remaining speech interval.");
+        action.EndSpeechLook(older, false);
+        action.EndSpeechLook(older, false);
+        Require(action.SelectedTarget is null && action.Slots.First().Target == first,
+            "A duplicate callback consumed the restored default.");
+        action.BeginSpeechLook(newer, second);
+        action.BeginSpeechLook(newer, second);
+        action.EndSpeechLook(newer, true);
+        Require(action.SelectedTarget is null && action.Slots.First().Target is null,
+            "Self-speech leaked its reciprocal listener slot.");
         var commands = FalloutLookCommands.Read("; ignored\nactor.Look target 0\nset counter to 1\nactor.StopLook player\nLook target\nStopLook");
         Require(commands.Count == 4 && commands[0] == new FalloutLookCommand(0, "actor", "target") &&
             commands[1] == new FalloutLookCommand(2, "actor", null) && commands[2].Actor is null && commands[3].Target is null,
             "Look source order, optional actor or zero-parameter StopLook changed.");
-        foreach (var invalid in new[] { "Look", "actor.Look target 1", "if enabled\nLook target\nendif", "StopLook target 1", "Look target invalid" })
+        foreach (var invalid in new[] { "Look", "actor.Look target 1.5", "if enabled\nLook target\nendif", "StopLook target 1", "Look target invalid" })
             Reject(() => FalloutLookCommands.Read(invalid));
         Console.WriteLine("Head target priority, exact cold cache/timer/revisions, atomic refusal and script command contracts passed.");
     }
@@ -65,7 +91,8 @@ internal static class HeadTrackingProbe
         static string Json(FalloutHeadTrackingTargets value) => JsonSerializer.Serialize(value);
         var saved = state.Capture();
         var restored = JsonSerializer.Deserialize<FalloutHeadTrackingTargets>(Json(saved))!;
-        var cold = new FalloutHeadTrackingState(saved.SourceHoldSeconds); cold.Restore(restored);
+        var cold = new FalloutHeadTrackingState(saved.SourceHoldSeconds);
+        cold.Restore(restored);
         Require(Json(cold.Capture()) == Json(saved), "Cold head targets lost stored/disabled refs, stale cache, negative hold or revisions.");
         Reject(() => cold.Restore(restored with { Slots = restored.Slots.Take(5).ToArray() }));
         Reject(() => cold.Restore(restored with { Slots = restored.Slots.Select((slot, index) => index == 0 ? null! : slot).ToArray() }));
@@ -73,7 +100,8 @@ internal static class HeadTrackingProbe
         Reject(() => cold.Restore(restored with { DefaultHoldSeconds = float.NaN }));
         Reject(() => cold.Restore(restored with { TargetRevision = restored.Revision + 1 }));
         Require(Json(cold.Capture()) == Json(saved), "Rejected head restoration mutated the live target owner.");
-        var copied = saved.Copy(); ((FalloutHeadTrackingSlot[])copied.Slots)[0] = new(null, false);
+        var copied = saved.Copy();
+        ((FalloutHeadTrackingSlot[])copied.Slots)[0] = new(null, false);
         Require(Json(cold.Capture()) == Json(saved), "Head snapshot retained caller-owned slot storage.");
         var pose = new FalloutHeadTrackingPose([0, .1f, 0, .9949874f], [0, 0, 0, 1], [0, .2f, 0, .9797959f],
             true, true, true, false, .07f, [2, 1, -2]);

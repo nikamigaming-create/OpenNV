@@ -7,14 +7,14 @@ internal sealed partial class RuntimeNativeActorCombat
     private NativeActorWeaponAttachment? _packageWeapon;
     private FalloutWeaponPresentation? _packageBipedWeapon;
     private NativeActorCombatAnimation? _packageAim, _packageGrip;
-    private bool _packageWeaponPrepared;
+    private bool _packageWeaponPrepared, _weaponChanged;
     private uint _packageWeaponType;
     private bool _packageAimSneaking;
     private FalloutPluginRecord? _packageWeaponPolicySource;
     private bool _packageWeaponsVisible = true;
     internal uint WeaponAnimationType => _enemyWeapon?.WeaponAnimationType ?? _packageWeaponType;
     internal uint ScriptWeaponAnimationType => _enemyWeapon is not null || _packageWeapon is not null || _packageBipedWeapon is not null
-        ? FalloutWeaponPresentation.ScriptAnimationType(WeaponAnimationType) : 0;
+        ? FalloutWeaponPresentation.ScriptAnimationType(WeaponAnimationType) : FalloutWeaponPresentation.BareHands;
     internal float ScriptArmorRating
     {
         get
@@ -31,11 +31,25 @@ internal sealed partial class RuntimeNativeActorCombat
         return _world.IsEquipped(_state.Reference, item, context.Level(), context.Globals);
     }
 
+    /// <summary>Whether what this one fights with, bare hands included, is on a list of weapons.</summary>
+    internal bool PackageWeaponInList(FalloutPluginStack records, FalloutFormKey list)
+    {
+        var context = _context ?? throw new NotSupportedException("Actor equipment query has no gameplay context.");
+        var weapon = _world.EquippedObject(_state.Reference, 5, context.Level(), context.Globals) ?? FalloutDefaultUnarmedWeapon.Require(records);
+        return FalloutFormList.Entries(records, list, _world.FormLists).Any(member => member == weapon);
+    }
+
     internal void PrepareInventoryChange()
     {
-        if (OwnsPose || _enemyWeapon is not null || _packageWeapon is not null || _packageBipedWeapon is not null)
-            throw new NotSupportedException("Changing a presented actor weapon requires its animation and attachment retirement owner.");
-        _packageWeaponPrepared = false;
+        // In a fight the hands change over at the next free moment, as when a
+        // weapon breaks. Out of one, what is held is put away and chosen anew.
+        if (_state.Engagement is not null && _engagementPrepared)
+        {
+            _weaponChanged = true;
+            return;
+        }
+        RetireCombatWeaponPresentation();
+        _engagementPrepared = false;
     }
 
     private void PreparePackageWeapon(FalloutPluginRecord package, bool drawn, bool sneaking)
@@ -70,11 +84,8 @@ internal sealed partial class RuntimeNativeActorCombat
                     _packageWeapon = new(weapon, _skeleton, _content);
                 else if (bipedModel || weapon.Model is not null) _packageBipedWeapon = weapon;
                 var directory = _skeletonPath[.._skeletonPath.LastIndexOf('/')];
-                if (weapon.Grip != 255)
-                {
-                    if (weapon.Grip is < 230 or > 235) throw new NotSupportedException("Patrol weapon grip is unbound.");
-                    _packageGrip = new(SelectPath(directory, weapon.AnimationGroup + "handgrip" + (weapon.Grip - 229)), _content, _skeleton, _packageWeapon, true);
-                }
+                if (weapon.HandGripGroup is { } grip && _content.ActorAnimations.Find(directory, grip) is not null)
+                    _packageGrip = new(SelectPath(directory, grip), _content, _skeleton, _packageWeapon, true);
             }
         }
         var selected = _packageWeapon?.Weapon ?? _packageBipedWeapon;
@@ -85,6 +96,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 _content, _skeleton, _packageWeapon, true);
             _packageAimSneaking = sneaking;
         }
-        _packageWeapon?.Root.Show(); Activity.SetWeaponDrawn(selected is not null);
+        _packageWeapon?.Root.Show();
+        Activity.SetWeaponDrawn(selected is not null);
     }
 }

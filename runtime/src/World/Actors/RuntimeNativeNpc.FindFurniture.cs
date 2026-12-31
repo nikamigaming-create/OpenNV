@@ -36,7 +36,8 @@ internal partial class RuntimeNativeNpc
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or IOException)
         {
-            _aiError = error.Message; _failedPackage = _aiPackage?.FormKey;
+            _aiError = error.Message;
+            _failedPackage = _aiPackage?.FormKey;
             BlockSelectionCapture($"Find Furniture continuation is unbound: {error.Message}");
             GD.PushError($"OPENNV_NATIVE_FIND_FURNITURE_DIVERGENCE reference={Appearance.Reference}: {error.Message}");
         }

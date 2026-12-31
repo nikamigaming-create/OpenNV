@@ -33,9 +33,12 @@ public partial class NativeRenderedMenuAudit
             var command = FalloutDialogueTopic.CodeLines(FalloutDialogueTopic.ScriptText(fields[sourceIndex].Data.Span)).First(IsPlaySound);
             var executor = new FalloutReferenceScripts(records, world, new FalloutQuestState(records),
                 new((_, _) => false, _ => throw new InvalidDataException("Sound fixture invented a presentation effect.")));
-            presenter = new(world.Sounds, RuntimeLiveContentSource.Current!, world.Menus); AddChild(presenter);
-            capture = new AudioEffectCapture { BufferLength = 2 }; AudioServer.AddBusEffect(0, capture);
-            long samples = 0; var peak = 0f;
+            presenter = new(world.Sounds, RuntimeLiveContentSource.Current!, world.Menus);
+            AddChild(presenter);
+            capture = new AudioEffectCapture { BufferLength = 2 };
+            AudioServer.AddBusEffect(0, capture);
+            long samples = 0;
+            var peak = 0f;
             void Drain()
             {
                 var count = capture.GetFramesAvailable();
@@ -51,28 +54,42 @@ public partial class NativeRenderedMenuAudit
             var deadline = Time.GetTicksMsec() + checked((ulong)((media.Duration / request.Selection.PitchScale + 3) * 1000));
             while (world.Sounds.ActiveVoices != 0 && Time.GetTicksMsec() < deadline)
             {
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); Drain();
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Drain();
                 if (world.Sounds.LastError is not null) throw new InvalidOperationException(world.Sounds.LastError);
             }
             Drain();
             if (world.Sounds.ActiveVoices != 0 || peak <= 0.000001f || capture.GetDiscardedFrames() != 0)
                 throw new InvalidOperationException("Owned sound did not complete with observed nonzero mixer samples and no sample loss.");
 
-            world.Menus.Publish(false, [1013]); GetTree().Paused = true;
-            executor.ExecuteStage(quest, entry, command); var queuedId = world.Sounds.LastRequest!.Id;
+            world.Menus.Publish(false, [1013]);
+            GetTree().Paused = true;
+            executor.ExecuteStage(quest, entry, command);
+            var queuedId = world.Sounds.LastRequest!.Id;
             var queued = presenter.GetChildren().OfType<AudioStreamPlayer>().Single(voice => voice.Name == $"ScriptSound_{queuedId}");
-            executor.ExecuteStage(quest, entry, command + " 1"); var systemId = world.Sounds.LastRequest!.Id;
+            executor.ExecuteStage(quest, entry, command + " 1");
+            var systemId = world.Sounds.LastRequest!.Id;
             var system = presenter.GetChildren().OfType<AudioStreamPlayer>().Single(voice => voice.Name == $"ScriptSound_{systemId}");
             var waitUntil = Time.GetTicksMsec() + 250;
-            while (Time.GetTicksMsec() < waitUntil) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); Drain(); }
+            while (Time.GetTicksMsec() < waitUntil)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Drain();
+            }
             if (queued.Playing || !system.Playing || system.GetPlaybackPosition() <= 0 || system.StreamPaused)
                 throw new InvalidOperationException("Owned native sound menu/system routing failed.");
-            GetTree().Paused = false; world.Menus.Publish(true);
+            GetTree().Paused = false;
+            world.Menus.Publish(true);
             waitUntil = Time.GetTicksMsec() + 250;
-            while (Time.GetTicksMsec() < waitUntil) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); Drain(); }
+            while (Time.GetTicksMsec() < waitUntil)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Drain();
+            }
             if (!queued.Playing || queued.GetPlaybackPosition() <= 0)
                 throw new InvalidOperationException("Queued owned sound did not start after returning to GameMode.");
-            presenter.Free(); presenter = null;
+            presenter.Free();
+            presenter = null;
             if (world.Sounds.ActiveVoices != 0 || !SHA256.HashData(quest.ReadData()).AsSpan().SequenceEqual(hash))
                 throw new InvalidDataException("Sound retirement leaked a voice or changed source bytes.");
             GD.Print("OPENNV_NATIVE_SCRIPT_SOUND_PASS " + JsonSerializer.Serialize(new
@@ -96,7 +113,8 @@ public partial class NativeRenderedMenuAudit
         }
         finally
         {
-            presenter?.Free(); GetTree().Paused = paused;
+            presenter?.Free();
+            GetTree().Paused = paused;
             if (capture is not null)
             {
                 for (var index = AudioServer.GetBusEffectCount(0) - 1; index >= 0; --index)

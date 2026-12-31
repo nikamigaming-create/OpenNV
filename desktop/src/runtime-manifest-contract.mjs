@@ -1,6 +1,10 @@
 export const RUNTIME_MANIFEST_SCHEMA = "opennv-runtime-manifest/v2";
 
-const PRESENTATIONS = new Set(["hex-tactical", "first-person", "openxr"]);
+const PRESENTATIONS = new Set(["hex-tactical", "first-person", "openxr", "openxr-hex"]);
+
+export function isXrPresentation(mode) {
+  return mode === "openxr" || mode === "openxr-hex";
+}
 
 export function validateRuntimeManifest(manifest) {
   if (manifest?.schema !== RUNTIME_MANIFEST_SCHEMA ||
@@ -42,8 +46,8 @@ export function resolveRuntimeCampaign(manifest, campaign) {
     const route = entry?.presentations[mode];
     return [mode, {
       launchable: manifest.runtime.canLaunch && entry?.launchable === true &&
-        route?.launchable === true && (mode !== "openxr" ||
-          (campaign.openXr && manifest.runtime.presentationModes?.openxr?.launchable === true)),
+        route?.launchable === true && (!isXrPresentation(mode) ||
+          (campaign.openXr && manifest.runtime.presentationModes?.[mode]?.launchable === true)),
       previewOnly: route?.previewOnly === true,
       status: route?.status || `${campaign.title} ${mode} is unavailable in this runtime.`
     }];

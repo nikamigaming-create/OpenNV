@@ -12,7 +12,8 @@ internal static class OwnedOpeningProgramProbe
         using var content = RuntimeLiveContentSource.Current!;
         using var records = FalloutPluginStack.Load(content.PluginSources);
         var cell = FalloutCellSceneReader.Read(records, FalloutDialogueTopic.Find(records, "CELL", "GSDocMitchellHouse").FormKey);
-        using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
+        using var world = new FalloutReferenceWorld(records);
+        world.LoadCell(cell);
         var quests = new FalloutQuestState(records);
         var globals = FalloutGlobalState.Read(records);
         var inventory = new FalloutPlayerInventory();
@@ -30,8 +31,13 @@ internal static class OwnedOpeningProgramProbe
         var spoken = new Queue<(FalloutDialogueInfo Info, FalloutFormKey Speaker)>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var messages = new List<string>();
-        var movies = 0; var namesEntered = 0; var raceMenus = 0; var idles = 0;
-        var moviePending = false; var racePending = false; var saveRequested = false;
+        var movies = 0;
+        var namesEntered = 0;
+        var raceMenus = 0;
+        var idles = 0;
+        var moviePending = false;
+        var racePending = false;
+        var saveRequested = false;
         FalloutQuestStages? stages = null;
         FalloutReferenceScripts? executor = null;
         FalloutQuestScriptHost? questHost = null;
@@ -46,12 +52,16 @@ internal static class OwnedOpeningProgramProbe
         {
             switch (effect.Kind)
             {
-                case FalloutReferenceEffectKind.SetStage: stages!.Enter(effect.Target!.Value, effect.Stage); break;
+                case FalloutReferenceEffectKind.SetStage:
+                    stages!.Enter(effect.Target!.Value, effect.Stage);
+                    break;
                 case FalloutReferenceEffectKind.PlayerControls:
-                    controls = new FalloutPlayerControlCommand(effect.Enable, effect.Controls!).Apply(controls); break;
+                    controls = new FalloutPlayerControlCommand(effect.Enable, effect.Controls!).Apply(controls);
+                    break;
                 case FalloutReferenceEffectKind.RemoveItem:
                     if (records.RuntimeFormId(effect.Target!.Value) != 0x14) throw new NotSupportedException("Opening fixture non-player removal.");
-                    inventory.Remove(effect.Argument!.Value, effect.Value, effect.Enable); break;
+                    inventory.Remove(effect.Argument!.Value, effect.Value, effect.Enable);
+                    break;
                 case FalloutReferenceEffectKind.ImageSpace:
                     if (effect.Enable) imageSpace.Apply(FalloutImageSpaceModifierReader.Read(records.GetEffective(effect.Target!.Value)));
                     else imageSpace.Remove(effect.Target!.Value);
@@ -63,7 +73,8 @@ internal static class OwnedOpeningProgramProbe
                     break;
                 case FalloutReferenceEffectKind.HeadTracking:
                     _ = FalloutHeadTrackingPrograms.RequiresProcess(records.GetEffective(effect.Target!.Value), cell.Cell.FormKey,
-                        cell.References.Any(reference => reference.FormKey == effect.Target)); break;
+                        cell.References.Any(reference => reference.FormKey == effect.Target));
+                    break;
                 case FalloutReferenceEffectKind.ScriptPackage:
                     if (effect.Argument is null) break;
                     var package = FalloutScriptPackage.Read(records.GetEffective(effect.Argument!.Value));
@@ -83,9 +94,14 @@ internal static class OwnedOpeningProgramProbe
                         .ReadSubrecords().Single(field => field.Signature == "EDID").Data.Span));
                     var owner = records.GetEffective(effect.Source);
                     scripts.ShowMessage(effect.Target!.Value, FalloutScriptLocals.AttachedScript(records, owner)?.FormKey,
-                        owner.Signature == "QUST" ? null : owner.FormKey); break;
-                case FalloutReferenceEffectKind.AutoDisplayObjectives: scripts.Session.AutoDisplayObjectives = effect.Enable; break;
-                case FalloutReferenceEffectKind.PlayerScale: scripts.Session.SetPlayerScale(effect.Scale); break;
+                        owner.Signature == "QUST" ? null : owner.FormKey);
+                    break;
+                case FalloutReferenceEffectKind.AutoDisplayObjectives:
+                    scripts.Session.AutoDisplayObjectives = effect.Enable;
+                    break;
+                case FalloutReferenceEffectKind.PlayerScale:
+                    scripts.Session.SetPlayerScale(effect.Scale);
+                    break;
                 default: throw new NotSupportedException($"Opening fixture effect {effect.Kind} is unbound.");
             }
         }
@@ -93,17 +109,23 @@ internal static class OwnedOpeningProgramProbe
         {
             var split = command.Split('.');
             var target = split.Length == 1 ? source : bindings.Reference(split[0]);
-            var operation = split[^1].ToLowerInvariant(); names.Add(operation);
+            var operation = split[^1].ToLowerInvariant();
+            names.Add(operation);
             switch (operation)
             {
                 case "playbink":
                     var movie = FalloutMovieCommand.FromScript(command + " " + string.Join(' ', arguments)).Single();
                     if (!content.TryResolve("video/" + movie.FileName, null, out _)) throw new FileNotFoundException("Opening movie.");
-                    movies++; moviePending = true; break;
+                    movies++;
+                    moviePending = true;
+                    break;
                 case "forceweather" or "fw":
                     var overrideWeather = FalloutSkyLightingState.ReadForceWeatherOverride(arguments);
-                    sky.ForceWeather(bindings.Form(arguments[0]).FormKey, overrideWeather); break;
-                case "releaseweatheroverride": sky.ReleaseWeatherOverride(); break;
+                    sky.ForceWeather(bindings.Form(arguments[0]).FormKey, overrideWeather);
+                    break;
+                case "releaseweatheroverride":
+                    sky.ReleaseWeatherOverride();
+                    break;
                 case "playmusic":
                     var music = FalloutMusicType.Read(bindings.Form(arguments.Single()));
                     if (music.Path is { } musicPath && !content.TryResolve(musicPath, null, out _))
@@ -113,28 +135,41 @@ internal static class OwnedOpeningProgramProbe
                     if (records.RuntimeFormId(target) != 0x14 || !cell.References.Any(reference => reference.FormKey == bindings.Reference(arguments.Single())))
                         throw new InvalidDataException("Opening MoveTo is not a resident player destination.");
                     break;
-                case "setscale": if (arguments.Single() != "1") throw new NotSupportedException("Opening fixture scale."); break;
+                case "setscale":
+                    if (arguments.Single() != "1") throw new NotSupportedException("Opening fixture scale.");
+                    break;
                 case "clearscreensplatter" or "removescriptpackage": break;
-                case "unequipitem": world.UnequipItem(target, bindings.Form(arguments.Single()).FormKey, 1, globals); break;
+                case "unequipitem":
+                    world.UnequipItem(target, bindings.Form(arguments.Single()).FormKey, 1, globals);
+                    break;
                 case "playidle":
                     // Names in this opcode are strings; they do not require SCRO.
                     var idle = FalloutActorIdleSource.Resolve(records, FalloutDialogueTopic.Find(records, "IDLE", arguments.Single().Trim('"')));
                     if (!content.TryRead(idle.AnimationPath, null, out _, out _)) throw new FileNotFoundException("Opening idle.");
-                    idles++; break;
+                    idles++;
+                    break;
                 case "resetai":
                     if (!cell.References.Any(reference => reference.FormKey == target)) throw new InvalidDataException("Opening ResetAI lost its actor.");
                     break;
-                case "getplayername": namesEntered++; break;
-                case "showracemenu": raceMenus++; racePending = true; break;
+                case "getplayername":
+                    namesEntered++;
+                    break;
+                case "showracemenu":
+                    raceMenus++;
+                    racePending = true;
+                    break;
                 case "sexchange":
                     var female = arguments[0].Equals("female", StringComparison.OrdinalIgnoreCase);
                     if (female != character.Female)
                     {
                         var creation = new FalloutNativeCharacterCreation(records, race, character, settings);
-                        creation.ChangeIdentity(character.RaceRuntimeFormId, female); character = creation.Selection;
+                        creation.ChangeIdentity(character.RaceRuntimeFormId, female);
+                        character = creation.Selection;
                     }
                     break;
-                case "autosave": saveRequested = true; break;
+                case "autosave":
+                    saveRequested = true;
+                    break;
                 default: throw new NotSupportedException($"Opening native command {command} has no preflight binding.");
             }
         }
@@ -148,12 +183,17 @@ internal static class OwnedOpeningProgramProbe
         if (!moviePending || quests.Stage(intro) != 0 || quests.StageDone(opening, 0))
             throw new InvalidDataException($"Opening source passed its pending movie: pending={moviePending} intro={quests.Stage(intro)} openingEntered={quests.StageDone(opening, 0)}.");
         // Explicit lab playback completion, never used by the native product.
-        moviePending = false; stages.Continue();
+        moviePending = false;
+        stages.Continue();
         for (var frame = 0; frame < 6000 && quests.Stage(opening) < 55; frame++)
         {
             while (spoken.TryDequeue(out var voice)) executor.ExecuteResult(voice.Info, voice.Speaker, false);
             while (scripts.TryTakeMessage(out var message)) scripts.SelectMessage(message!.Request!, 0);
-            if (racePending) { racePending = false; scripts.ExecuteClaimedMenu(opening, 1036, questHost); }
+            if (racePending)
+            {
+                racePending = false;
+                scripts.ExecuteClaimedMenu(opening, 1036, questHost);
+            }
             scripts.AdvanceClaimed(quests.StageDone(opening, 0) ? opening : intro, 1d / 60, questHost);
             world.AdvanceEnableChanges(1d / 60, FalloutReferenceFadeSettings.Read(settings), _ => false);
         }

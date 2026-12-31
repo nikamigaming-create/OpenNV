@@ -15,17 +15,21 @@ internal sealed record FalloutFindFoodPackage(FalloutFindPackage Declaration)
     internal bool QuotaSatisfied(FalloutPlayerInventory inventory, Func<FalloutFormKey, bool> isFood) =>
         inventory.Items.Where(item => item.Count > 0 && isFood(item.FormKey)).Sum(item => (long)item.Count) >= Count;
 
+    /// <summary>The meal hunt that is owned here: so many meals, once a day, from around where the creature is.</summary>
+    internal static bool Qualifies(FalloutPluginRecord record)
+    {
+        var data = FalloutPackageData.Read(record);
+        return FalloutPackageLocation.Read(record) is { Type: 2, Radius: > 0 } && record.ReadSubrecords().Any(field => field.Signature == "PTDT") &&
+            FalloutPackageTarget.Read(record) is { Type: 2, RawTarget: 18, CountOrDistance: > 0 } && (data.Flags & 0x400) != 0;
+    }
+
     internal static FalloutFindFoodPackage Read(FalloutPluginRecord record)
     {
         var declaration = FalloutFindPackage.Read(record);
-        const uint supported = 0x400 | 0x1000 | 0x2000 | 0x800000 | FalloutScriptPackage.AllowFallsFlag |
-            FalloutScriptPackage.HeadTrackingOffFlag | FalloutScriptPackage.WeaponsUnequippedFlag;
-        if (declaration.Source.LocationDeclaration is not { Type: 2, Radius: > 0 } ||
-            declaration.Target is not { Type: 2, RawTarget: 18, CountOrDistance: > 0, AuxiliaryBits: 0 } ||
-            (declaration.Data.Flags & ~supported) != 0 || (declaration.Data.Flags & 0x400) == 0 ||
-            declaration.Data.BehaviorFlags != 0 || declaration.Data.SpecificFlags is not (null or 0 or 0x200) ||
-            declaration.Source.Idles.Count != 0 || record.ReadSubrecords().Any(field => field.Signature is "PLD2" or "PTD2"))
-            throw new NotSupportedException("Find Food requires its current-location once-per-day quota/empty-search owner.");
+        const uint owned = 0x400 | 0x1000 | 0x2000 | 0x800000;
+        if (!Qualifies(record)) throw new NotSupportedException("Find Food requires its current-location once-per-day quota/empty-search owner.");
+        FalloutPackageParts.Manners(record, declaration.Data, owned, 0x200, "PLD2", "PTD2");
+        if (declaration.Source.Idles.Count != 0) FalloutPackageParts.Report(record.FormKey, "idles while looking for food");
         return new(declaration);
     }
 

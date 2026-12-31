@@ -1,0 +1,100 @@
+; Confirm an edit only against the same body with the same number of points.
+int iIndex
+float fBefore
+float fAfter
+float fTotal
+int iChanged
+int iWhole
+float fOriginal
+ref rRead
+ref rCard
+string_var sDriver
+string_var sCheck
+begin function {}
+    SetFunctionValue 0
+    if player.AuxVarGetFlt "*FCLMode" != 1 && player.AuxVarGetFlt "*FCLMode" != 3
+        return
+    endif
+    let rRead := CompileScript "FCVault/LicenseStats.txt"
+    if eval !(Call rRead 0)
+        return
+    endif
+    let iIndex := 0
+    while iIndex < 7
+        let fBefore := player.AuxVarGetFlt "*FCLBefore" iIndex
+        let fAfter := player.AuxVarGetFlt "*FCLDraft" iIndex
+        let iWhole := fAfter
+        if fAfter < 1 || fAfter > 10 || fAfter != iWhole
+            return
+        endif
+        if fBefore != player.AuxVarGetFlt "*FCLLive" iIndex
+            return
+        endif
+        if fBefore != fAfter
+            let iChanged := 1
+        endif
+        let fTotal += fBefore - fAfter
+        let fOriginal += fBefore
+        let iIndex += 1
+    loop
+    if player.AuxVarGetFlt "*FCLMode" == 1 && fOriginal == 35 && player.AuxVarGetFlt "_FCLApplication" && player.AuxVarGetFlt "_FCLIssued" == 0
+        let fTotal += 5
+    endif
+    if fTotal != 0 || player.AuxVarGetFlt "*FCLPoints"
+        return
+    endif
+    let sDriver := player.GetName
+    if player.AuxVarGetFlt "*FCLMode" == 1
+        let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+        if IsFormValid rCard == 0 || player.AuxVarGetFlt "*FCLTested" == 0 || player.AuxVarSize "*FCLApplicant" == 0
+            return
+        endif
+        if player.AuxVarGetFlt "*FCLNoCamera" == 0 && (player.AuxVarGetFlt "*FCLPhotoState" != 2 || player.AuxVarSize "_FCLPhotoData" == 0)
+            return
+        endif
+        if player.AuxVarSize "*FCLApplicant" > 0
+            let sDriver := player.AuxVarGetStr "*FCLApplicant"
+        endif
+        if eval sDriver == "<no name>" || (sv_Length sDriver) == 0 || (sv_Find "|" sDriver) >= 0
+            SetFunctionValue 4
+            return
+        endif
+    endif
+    if iChanged
+        if eval !(Call rRead 1)
+            if eval !(Call rRead 2)
+                MessageEx "The license could not restore your scores. Check your record."
+            endif
+            return
+        endif
+    endif
+    if player.AuxVarGetFlt "*FCLMode" == 1
+        if player.AuxVarSize "*FCLApplicant" > 0
+            player.SetNameEx "%z" sDriver
+            let sCheck := player.GetName
+            if eval sCheck != sDriver
+                Call rRead 2
+                return
+            endif
+        endif
+        player.AuxVarSetStr "_FCLName" (sDriver)
+        player.AuxVarSetRef "_FCLRace" (player.GetRace)
+        ; Only the separate card reference can put the license in the driver's hand.
+        player.AuxVarSetFlt "_FCLTray" 1
+        player.AuxVarSetFlt "*FCLFeed" 0
+        player.AuxVarErase "_FCLApplication"
+    endif
+    let iIndex := 0
+    while iIndex < 7
+        let fAfter := player.AuxVarGetFlt "*FCLLive" iIndex
+        player.AuxVarSetFlt "_FCLScores" fAfter iIndex
+        let iIndex += 1
+    loop
+    sv_Destruct sDriver
+    player.AuxVarSetFlt "_FCLIssued" 1
+    if iChanged
+        SetFunctionValue 3
+    else
+        SetFunctionValue 1
+    endif
+end

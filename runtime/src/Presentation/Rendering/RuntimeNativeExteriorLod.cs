@@ -1,437 +1,421 @@
-using System.Diagnostics;
 using System.Threading.Channels;
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.Presentation.Rendering.RayTracing;
 
 namespace OpenNV.Runtime.Presentation.Rendering;
 
-internal partial class RuntimeNativeExteriorLod : Node3D
+/// <summary>
+/// The land beyond the full world. The ground is there once and for all. Of what was shipped to stand on it whoever arrives sees all at once,
+/// coarse towards the horizon; the finest tiles of the whole world then follow, nearest first, and stay.
+/// </summary>
+internal sealed partial class RuntimeNativeExteriorLod : Node3D
 {
-    private sealed record Tile(string? Path, FalloutNifFile? Source, long Bytes, Exception? Error);
-    private sealed record Payload(FalloutLodBlock Block, Tile Terrain, Tile Objects);
-    private sealed record Resident(Node3D Root, Node3D? Terrain, Node3D? Objects, ShaderMaterial[] Materials,
-        long Bytes, bool TerrainComplete, bool ObjectsComplete, bool OrdinaryWaterComplete, bool ReflectiveWaterComplete,
-        int MissingOrdinaryWaterGeometries, int MissingReflectiveWaterGeometries)
-    {
-        internal ulong LastUse;
-    }
-    private FalloutExteriorLod _catalog = null!;
+    private sealed record Built(FalloutLodBlock Block, NativeLodTile Tile, IReadOnlyList<(string Path, Exception Error)> Faults);
+
+    private FalloutPluginStack _records = null!;
     private RuntimeLiveContentSource _source = null!;
+    private FalloutExteriorLod _catalog = null!;
+    private (string World, IReadOnlyList<string> Files) _shipped;
+    private Func<bool> _inRuins = null!;
+    private RuntimeNativeExteriorStandIns _standIns = null!;
+    private NativeGround _ground = null!;
+    /// <summary>What grows on the land.</summary>
+    internal RuntimeNativeGrassOwner Grass { get; } = new();
+    private FalloutFormKey _world;
     private float _units;
-    private readonly Dictionary<FalloutLodBlock, Resident> _cache = [];
+    private bool _loading;
+
+    private readonly Dictionary<FalloutLodBlock, NativeLodTile> _tiles = [];
     private readonly HashSet<FalloutLodBlock> _failed = [];
     private readonly Dictionary<string, string> _errors = [];
-    private IReadOnlyList<FalloutLodBlock> _selected = [];
+    private readonly List<NativeLodTile.Part> _fading = [];
+    private IReadOnlyList<FalloutLodBlock>? _wanted;
+    private bool _landWhole, _thingsWhole;
+
     private Task? _read;
-    private CancellationTokenSource? _batchCancellation;
-    private bool _selectionDirty;
-    private Vector2 _forward;
-    private ChannelReader<Payload>? _uploads;
-    private IEnumerator<bool>? _upload;
-    private string? _uploadSource;
-    private readonly CancellationTokenSource _readCancellation = new();
-    private ImageTexture _mask = null!;
-    private Vector4 _detailBounds;
-    private Vector3 _lastSelection = new(float.PositiveInfinity, 0, 0);
-    private float _updateTime;
-    private ulong _generation;
-    private long _residentBytes;
-    private int _detailRadius;
-    private bool _completeTerrainCover, _completeObjectCover;
-    private bool _completeOrdinaryWaterCover, _completeReflectiveWaterCover;
-    private double _detailImageMilliseconds, _detailTextureMilliseconds, _detailBindingMilliseconds;
-    private int _detailBoundMaterials;
-    private bool _detailTextureReused;
-    internal const long CacheBudgetBytes = 512L * 1024 * 1024;
-    internal float ViewDistanceMeters => _catalog.LoadDistance * _units;
-    internal object State => new
-    {
-        sourceBlocks = _catalog.Blocks.Count,
-        residentBlocks = _cache.Count,
-        selectedBlocks = _selected.Count,
-        failedBlocks = _failed.Count,
-        completeTerrainCover = _completeTerrainCover,
-        completeObjectCover = _completeObjectCover,
-        completeOrdinaryWaterSourceCover = _completeOrdinaryWaterCover,
-        completeReflectiveWaterSourceCover = _completeReflectiveWaterCover,
-        completeSourceDrawCover = _completeTerrainCover && _completeObjectCover &&
-            _completeOrdinaryWaterCover && _completeReflectiveWaterCover,
-        water = new
-        {
-            materialOwner = "unbound",
-            admission = "unqualified",
-            residentMissingOrdinaryGeometries = _cache.Values.Sum(value => value.MissingOrdinaryWaterGeometries),
-            residentMissingReflectiveGeometries = _cache.Values.Sum(value => value.MissingReflectiveWaterGeometries)
-        },
-        detailGrid = new
-        {
-            imageMilliseconds = _detailImageMilliseconds,
-            textureMilliseconds = _detailTextureMilliseconds,
-            bindingMilliseconds = _detailBindingMilliseconds,
-            boundMaterials = _detailBoundMaterials,
-            textureReused = _detailTextureReused
-        },
-        residentBytes = _residentBytes,
-        cacheBudgetBytes = CacheBudgetBytes,
-        loading = _read is not null || _uploads is not null,
-        pendingUploads = _uploads?.Count ?? 0,
-        preparationWorkers = FalloutContentWorkers.Concurrency,
-        preparedQueueLimit = FalloutContentWorkers.Concurrency * 2,
-        errors = _errors.ToArray(),
-        lastUploadMilliseconds = _uploadTiming.LastBatchMilliseconds,
-        maximumUploadMilliseconds = _uploadTiming.MaximumBatchMilliseconds,
-        maximumUploadSource = _uploadTiming.MaximumStepSource,
-        lastUploadBatchMilliseconds = _uploadTiming.LastBatchMilliseconds,
-        maximumUploadBatchMilliseconds = _uploadTiming.MaximumBatchMilliseconds,
-        lastUploadStepMilliseconds = _uploadTiming.LastStepMilliseconds,
-        lastUploadStepSource = _uploadTiming.LastStepSource,
-        maximumUploadStepMilliseconds = _uploadTiming.MaximumStepMilliseconds,
-        maximumUploadStepSource = _uploadTiming.MaximumStepSource,
-        uploadSteps = _uploadTiming.Steps,
-        faultedUploadSteps = _uploadTiming.FaultedSteps,
-        uploadBatches = _uploadTiming.Batches
-    };
+    private ChannelReader<Built>? _arrived;
+    private readonly CancellationTokenSource _cancellation = new();
     private readonly NativePublicationTiming _uploadTiming = new();
 
-    internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutExteriorGridScene grid, float units)
+    private readonly NativeExteriorDetailBlend.Reach _reach = new();
+    private ImageTexture? _cells;
+    private (int X, int Y)[] _loadedCells = [];
+    private Vector4 _loadedBounds;
+    // The land goes along from place to place, and rays meet the same land everywhere.
+    private readonly NativeRayWorld _rays = new();
+    private int _cellRadius;
+
+    private bool Reading => _read is not null || _arrived is not null;
+    /// <summary>Whether everything stands, out to the horizon.</summary>
+    internal RuntimeNativeExteriorStandIns StandIns => _standIns;
+    internal bool Whole => _ground.Whole && !_standIns.Busy && !Grass.Busy;
+    internal object State => new
     {
-        _source = source; _units = units;
-        var worldName = FalloutExteriorLod.WorldName(records, grid.Scene.Cell.Worldspace ??
-            throw new InvalidDataException("Exterior LOD has no worldspace."));
-        var settings = FalloutInstallationSettings.Read(source);
-        _catalog = new(worldName, source.ResourcePathsUnder($"meshes/landscape/lod/{worldName}"),
-            settings.Number("TerrainManager", "fBlockLoadDistance"), settings.Number("TerrainManager", "fSplitDistanceMult"),
-            settings.Number("TerrainManager", "fBlockMorphDistanceMult"));
+        sourceTiles = _catalog.Blocks.Count,
+        loadedTiles = _tiles.Count,
+        wantedTiles = _wanted?.Count ?? 0,
+        failedTiles = _failed.Count,
+        finest = ReferenceEquals(_wanted, _catalog.Finest) && !Reading,
+        landWhole = _landWhole,
+        thingsWhole = _thingsWhole,
+        reading = Reading,
+        ground = _ground.State,
+        standIns = _standIns.State,
+        errors = _errors.ToArray(),
+        maximumUploadMilliseconds = _uploadTiming.MaximumStepMilliseconds,
+        maximumUploadSource = _uploadTiming.MaximumStepSource
+    };
+
+    internal void Configure(FalloutPluginStack records, RuntimeLiveContentSource source, FalloutExteriorGridScene grid, float units,
+        Func<FalloutFormKey, bool, bool> stands, Func<FalloutFormKey, Func<float[]>> emittance,
+        Func<FalloutPlacedReference, FalloutBaseObjectDefinition, Transform3D, RuntimeNativePlacedLight> light, Func<bool> inRuins)
+    {
+        _source = source;
+        _units = units;
+        _records = records;
+        _world = grid.Scene.Cell.Worldspace ?? throw new InvalidDataException("Exterior LOD has no worldspace.");
+        var (shown, worldName) = FalloutExteriorLod.Shown(records, _world);
+        _ground = new();
+        _ground.Configure(records, source, _world, shown, units, _rays);
+        _shipped = (worldName, source.ResourcePathsUnder($"meshes/landscape/lod/{worldName}"));
+        _inRuins = inRuins;
+        _catalog = new(_shipped.World, _shipped.Files, _inRuins());
         Name = "OwnedExteriorLod";
-        SetMeta("opennv_source_lod_world", worldName);
-        SetMeta("opennv_lod_parity", "unverified-ordinary-transitions-texture-blends-and-pixels");
-        SetDetailGrid(grid);
+        _standIns = new();
+        _standIns.Configure(records, source, _world, ownHorizon: shown == _world, grid.PersistentCell, units, stands, emittance, light, _rays);
+        Grass.Configure(source, records, _world, grid.PersistentCell, units);
+        AddChild(_standIns);
+        AddChild(_ground);
+        AddChild(Grass);
     }
 
+    /// <summary>Tells the distant land where the full world stands, so that it gives way there and nowhere else.</summary>
     internal void SetDetailGrid(FalloutExteriorGridScene grid)
     {
-        var started = Stopwatch.GetTimestamp();
-        _detailRadius = grid.Radius;
-        var cells = grid.Cells.Select(cell => cell.Coordinates ?? throw new InvalidDataException("LOD near grid is not spatial.")).ToArray();
-        var minX = cells.Min(cell => cell.X); var maxX = cells.Max(cell => cell.X);
-        var minY = cells.Min(cell => cell.Y); var maxY = cells.Max(cell => cell.Y);
-        using var image = Image.CreateEmpty(maxX - minX + 1, maxY - minY + 1, false, Image.Format.R8);
-        image.Fill(Colors.Black);
-        foreach (var cell in cells) image.SetPixel(cell.X - minX, maxY - cell.Y, Colors.White);
-        var imageFinished = Stopwatch.GetTimestamp();
-        var reuse = _mask is not null && GodotObject.IsInstanceValid(_mask) &&
-            _mask.GetWidth() == image.GetWidth() && _mask.GetHeight() == image.GetHeight();
-        if (reuse) _mask!.Update(image);
-        else _mask = ImageTexture.CreateFromImage(image);
-        var textureFinished = Stopwatch.GetTimestamp();
-        _detailBounds = new(minX * 4096 * _units, -(maxY + 1) * 4096 * _units,
-            (maxX + 1) * 4096 * _units, -minY * 4096 * _units);
-        foreach (var resident in _cache.Values) BindDetail(resident.Materials, bindTexture: !reuse);
-        _detailImageMilliseconds = Stopwatch.GetElapsedTime(started, imageFinished).TotalMilliseconds;
-        _detailTextureMilliseconds = Stopwatch.GetElapsedTime(imageFinished, textureFinished).TotalMilliseconds;
-        _detailBindingMilliseconds = Stopwatch.GetElapsedTime(textureFinished).TotalMilliseconds;
-        _detailBoundMaterials = _cache.Values.Sum(resident => resident.Materials.Length);
-        _detailTextureReused = reuse;
+        _cellRadius = grid.Radius;
+        _loadedCells = [.. grid.Cells.Select(cell => cell.Coordinates ?? throw new InvalidDataException("LOD near grid is not spatial."))];
+        _loadedBounds = Bounds(_loadedCells).Place;
+        MarkCells();
     }
 
+    /// <summary>
+    /// The full world is about to move on. What it leaves is cleared at once, so the distant view has to stand there in the same picture; what
+    /// it comes to counts only once its scenery is up, which <see cref="SetDetailGrid"/> says.
+    /// </summary>
+    internal void LeaveDetailGrid(FalloutExteriorGridScene next)
+    {
+        var staying = next.Cells.Select(cell => cell.Coordinates).ToHashSet();
+        _loadedCells = [.. _loadedCells.Where(cell => staying.Contains(cell))];
+        _loadedBounds = _loadedCells.Length == 0 ? Vector4.Zero : Bounds(_loadedCells).Place;
+        MarkCells();
+    }
+
+    // Tells the shipped distant land where the world has ground of its own, and where it merely has a cell loaded.
+    private void MarkCells()
+    {
+        var (west, north, size, place) = Bounds([.. _ground.Extent, .. _loadedCells]);
+        using var image = Image.CreateEmpty(size.X, size.Y, false, Image.Format.R8);
+        foreach (var (x, y) in _loadedCells) image.SetPixel(x - west, north - y, Colors.Gray);
+        foreach (var (x, y) in _ground.Known) image.SetPixel(x - west, north - y, Colors.White);
+        if (_cells is { } standing && standing.GetSize() == image.GetSize()) standing.Update(image);
+        else _cells = ImageTexture.CreateFromImage(image);
+        RenderingServer.GlobalShaderParameterSet("opennv_detail_cells", _cells);
+        RenderingServer.GlobalShaderParameterSet("opennv_detail_bounds", place);
+    }
+
+    private (int West, int North, Vector2I Size, Vector4 Place) Bounds(IReadOnlyCollection<(int X, int Y)> cells)
+    {
+        int west = cells.Min(cell => cell.X), east = cells.Max(cell => cell.X), south = cells.Min(cell => cell.Y), north = cells.Max(cell => cell.Y);
+        return (west, north, new(east - west + 1, north - south + 1), new Vector4(west, -(north + 1), east + 1, -south) * 4096 * _units);
+    }
+
+    /// <summary>Loads the first view of the whole world behind the loading screen, where a frame may take as long as it likes.</summary>
     internal async Task PrepareInitialSelection(Vector3 viewPosition)
     {
         if (!GetTree().Paused || CanProcess() || !viewPosition.IsFinite())
             throw new InvalidOperationException("Initial distant-world preparation requires the loading pause and finite destination view.");
-        // The ordinary process owner is paused with gameplay. Pump that same
-        // bounded queue between loading frames before releasing player input.
-        _updateTime = .05f;
-        ProcessAt(viewPosition, 0);
-        while (_read is not null || _uploads is not null)
+        _loading = NativePublicationBudget.Loading = true;
+        // The loading screen covers the world on a flat screen, so there is no use in drawing it before it is whole. A headset shows both.
+        var view = GetViewport();
+        var drawn = !view.Disable3D;
+        view.Disable3D |= !view.UseXR;
+        try
         {
-            _readCancellation.Token.ThrowIfCancellationRequested();
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            ProcessAt(viewPosition, 0);
+            Advance(viewPosition, 0);
+            while (!_ground.Whole || Reading && !(_landWhole && _thingsWhole) || _standIns.Busy || Grass.Busy)
+            {
+                _cancellation.Token.ThrowIfCancellationRequested();
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Advance(viewPosition, 0);
+            }
         }
-        ProcessAt(viewPosition, 0);
-        if (_selected.Count != 0 && _cache.Count == 0)
+        finally
+        {
+            _loading = NativePublicationBudget.Loading = false;
+            view.Disable3D = !drawn;
+        }
+        // The first pictures of a new world take the longest. They too belong behind the loading screen.
+        for (var picture = 0; picture < 2; picture++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (_wanted is { Count: not 0 } && _tiles.Count == 0)
             throw new InvalidDataException("The selected distant world has no admitted geometry; see its source failures.");
-        GD.Print($"OPENNV_NATIVE_LOD_PREPARED selected={_selected.Count} resident={_cache.Count} " +
-            $"failed={_failed.Count} terrainCover={_completeTerrainCover} objectCover={_completeObjectCover} " +
-            $"sourceFailures={_errors.Count} parity=unverified");
+        GD.Print($"OPENNV_NATIVE_LOD_PREPARED tiles={_tiles.Count} failed={_failed.Count} landWhole={_landWhole} thingsWhole={_thingsWhole} " +
+            $"sourceFailures={_errors.Count} ground={System.Text.Json.JsonSerializer.Serialize(_ground.State)} parity=unverified standIns={System.Text.Json.JsonSerializer.Serialize(_standIns.State)}");
+    }
+
+    // The land is kept while the player is indoors, and comes back into another scene.
+    public override void _EnterTree()
+    {
+        if (NativeRayScene.PlaceOf(this) is { } place) place.Land = _rays;
     }
 
     public override void _Process(double delta)
     {
-        var camera = GetViewport().GetCamera3D();
-        if (camera is null) return;
-        camera.Far = Math.Max(camera.Far, ViewDistanceMeters);
-        var direction = -camera.GlobalBasis.Z;
-        _forward = new Vector2(direction.X, -direction.Z);
-        ProcessAt(camera.GlobalPosition, delta);
+        if (GetViewport().GetCamera3D() is not { } camera) return;
+        camera.Far = Math.Max(camera.Far, Math.Max(_catalog.Span * _units, _ground.Span));
+        Advance(camera.GlobalPosition, (float)delta);
     }
 
-    private void ProcessAt(Vector3 position, double delta)
+    private void Advance(Vector3 eye, float delta)
     {
-        NativeExteriorDetailBlend.SetRegion(position, 4096 * _units, _detailRadius, _completeTerrainCover, _completeObjectCover);
-        RenderingServer.GlobalShaderParameterSet("opennv_lod_camera_xz", new Vector2(position.X, position.Z));
-        _updateTime += (float)delta;
-        if (_updateTime >= .05f)
-        {
-            _updateTime = 0;
-            if (position.DistanceSquaredTo(_lastSelection) >= 64)
-            {
-                _lastSelection = position;
-                var selected = _catalog.Select(position.X / _units, -position.Z / _units);
-                if (!_selected.SequenceEqual(selected))
-                {
-                    _selected = selected;
-                    _selectionDirty = true;
-                    // Stop obsolete preparation without waiting for it on the
-                    // frame owner. Already admitted coverage remains usable.
-                    _batchCancellation?.Cancel();
-                    Commit();
-                }
-            }
-        }
+        _reach.Publish(eye, 4096 * _units, _cellRadius, _loadedBounds, _landWhole, _standIns.Reach, delta, _loading || FreeFlight.Settling);
+        if (_ground.Advance(eye)) MarkCells();
+        // One change of tiles comes to its end before the next begins. What is shown stays whole all the while.
+        if (_fading.Count != 0 && _fading.RemoveAll(part => part.Advance(delta)) != 0 && _fading.Count == 0) ShowBest();
         if (_read is { IsCompleted: true } read)
         {
             _read = null;
-            _batchCancellation?.Dispose(); _batchCancellation = null;
-            try { read.GetAwaiter().GetResult(); }
-            catch (Exception error) { Report("source-read", error); }
+            if (read.Exception is { } failure) Report("source-read", failure.GetBaseException());
         }
-        NativePublicationBudget.SetPending(true, _upload is not null || (_uploads?.Count ?? 0) != 0);
-        if (_uploads is { } uploads)
+        var waiting = _arrived is { Count: not 0 };
+        NativePublicationBudget.SetPending(true, waiting);
+        using (Diagnostics.RuntimeFrameWork.Measure(Diagnostics.RuntimeFrameWork.Owner.FarThings))
         {
-            var started = Stopwatch.GetTimestamp();
-            var changed = false;
-            try
-            {
-                while ((_upload is not null || uploads.Count != 0) && NativePublicationBudget.TryBegin(true, out var operationStarted))
-                {
-                    if (_upload is null && uploads.TryRead(out var result) &&
-                        _selected.Any(block => result.Block.Contains(block) || block.Contains(result.Block)))
-                    {
-                        _uploadSource = UploadSource(result);
-                        _upload = Upload(result).GetEnumerator();
-                    }
-                    var faulted = true;
-                    var advanced = false;
-                    try
-                    {
-                        if (_upload is not null)
-                        {
-                            advanced = true;
-                            if (!_upload.MoveNext()) { _upload.Dispose(); _upload = null; changed = true; }
-                        }
-                        faulted = false;
-                    }
-                    catch (Exception error)
-                    { _upload?.Dispose(); _upload = null; Report("tile-publication", error); changed = true; }
-                    finally
-                    {
-                        var elapsed = NativePublicationBudget.Complete(operationStarted);
-                        if (advanced) _uploadTiming.RecordStep(_uploadSource!, elapsed, faulted);
-                    }
-                }
-            }
-            finally { _uploadTiming.RecordBatch(Stopwatch.GetElapsedTime(started).TotalMilliseconds); }
-            if (changed) Commit();
-            if (uploads.Count == 0 && _upload is null && _read is null) _uploads = null;
+            _standIns.Load();
+            _standIns.Follow();
         }
-        if (_read is not null || _uploads is not null || !_selectionDirty) return;
-        _selectionDirty = false;
-        var missing = _catalog.PreparationOrder(_selected, _cache.Keys.Concat(_failed).ToHashSet(), position.X / _units, -position.Z / _units, _forward.X, _forward.Y);
-        if (missing.Count == 0) { Commit(); return; }
-        // CPU reads/decompression stay off the render thread. Uploads retain
-        // the preceding complete cover until the new selection is constructed.
-        var output = Channel.CreateBounded<Payload>(new BoundedChannelOptions(FalloutContentWorkers.Concurrency * 2)
-        { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
-        _uploads = output.Reader;
-        _batchCancellation = CancellationTokenSource.CreateLinkedTokenSource(_readCancellation.Token);
-        var cancellation = _batchCancellation.Token;
+        Grass.Advance(eye, delta, _loading || FreeFlight.Settling);
+        if (_standIns.WholeHorizon) foreach (var tile in _tiles.Values) tile.Things.Want(false, atOnce: true);
+        if (_arrived is { } arrived) Publish(arrived);
+        if (Reading || !_ground.Whole) return;
+        if (_catalog.InRuins != _inRuins())
+        {
+            _catalog = new(_shipped.World, _shipped.Files, !_catalog.InRuins);
+            Want(_catalog.Finest, eye);
+        }
+        else if (_wanted is null) Want(_catalog.FirstView(eye.X / _units, -eye.Z / _units), eye);
+        else if (!_loading && !ReferenceEquals(_wanted, _catalog.Finest)) Want(_catalog.Finest, eye);
+    }
+
+    private void Want(IReadOnlyList<FalloutLodBlock> wanted, Vector3 eye)
+    {
+        _wanted = wanted;
+        FalloutLodBlock[] missing = [.. wanted.Where(block => !_tiles.ContainsKey(block) && !_failed.Contains(block))
+            .OrderBy(block => block.Distance(eye.X / _units, -eye.Z / _units))];
+        // What stands now stays until something better has come.
+        if (missing.Length == 0) ShowBest(); else Read(missing);
+    }
+
+    // Tiles are read and built on the workers; the game itself only hangs up what is finished. Only so many wait in line,
+    // so that a fast disk does not fill the memory with tiles that nobody has had time to take.
+    private void Read(FalloutLodBlock[] blocks)
+    {
+        var line = Channel.CreateBounded<Built>(FalloutContentWorkers.Concurrency * 2);
+        var cancellation = _cancellation.Token;
+        _arrived = line.Reader;
         _read = Task.Run(async () =>
         {
-            Tile Read(string? path)
-            {
-                if (path is null) return new(null, null, 0, null);
-                byte[]? bytes = null;
-                try
-                {
-                    if (!_source.TryRead(path, null, out bytes, out _)) throw new FileNotFoundException(path);
-                    var nif = FalloutNifFile.Read(bytes);
-                    RuntimeNativeNifMeshBuilder.PrepareStaticGeometry(nif, _units, cancellation);
-                    foreach (var block in nif.Blocks)
-                    {
-                        cancellation.ThrowIfCancellationRequested();
-                        if (block.TypeName is "NiTriShape" or "NiTriStrips" or "BSSegmentedTriShape")
-                        {
-                            var geometry = nif.ReadGeometry(block.Index);
-                            _ = nif.ReadMeshData(geometry.Data);
-                        }
-                        else if (block.TypeName == "BSShaderTextureSet")
-                            foreach (var texture in ((FalloutNifShaderTextureSet)nif.ReadObject(block.Index)).Textures.Where(value => value.Length != 0))
-                                _ = _source.TryRead(FalloutNifSurfaceInputs.TexturePath(texture), null, out _, out _);
-                    }
-                    return new(path, nif, bytes.Length, null);
-                }
-                catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { throw; }
-                catch (Exception error) { return new(path, null, bytes?.Length ?? 0, error); }
-            }
             try
             {
-                await Parallel.ForEachAsync(missing, new ParallelOptions
+                await Parallel.ForEachAsync(blocks, new ParallelOptions
                 { MaxDegreeOfParallelism = FalloutContentWorkers.Concurrency, CancellationToken = cancellation }, async (block, token) =>
                 {
-                    var result = await FalloutContentWorkers.Run(() => new Payload(block, Read(block.Terrain), Read(block.Objects)), token);
-                    await output.Writer.WriteAsync(result, token);
+                    var built = await FalloutContentWorkers.Run(() => Build(block), token);
+                    try { await line.Writer.WriteAsync(built, token); }
+                    catch (OperationCanceledException)
+                    {
+                        built.Tile.Root.Free();
+                        throw;
+                    }
                 });
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-            finally { output.Writer.TryComplete(); }
-        });
+            finally { line.Writer.TryComplete(); }
+        }, CancellationToken.None);
+    }
+
+    private Built Build(FalloutLodBlock block)
+    {
+        var root = new Node3D { Name = $"LOD_{block.Level}_{block.X}_{block.Y}" };
+        var faults = new List<(string, Exception)>();
+        try
+        {
+            return new(block, new(root, Part(block.Terrain, land: true), !Cells(block).Any(_ground.Knows), Part(block.Objects, land: false)), faults);
+        }
+        catch
+        {
+            root.Free();
+            throw;
+        }
+
+        Node3D? Part(string? path, bool land)
+        {
+            if (path is null) return null;
+            try
+            {
+                var built = land && Cells(block).All(_ground.Knows) ? FarWaters(path) : BuildPart(path, land, faults);
+                foreach (var mesh in built.GetChildren().OfType<MeshInstance3D>()) mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                built.Visible = false;
+                root.AddChild(built);
+                return built;
+            }
+            catch (Exception error) when (error is not System.OperationCanceledException)
+            {
+                faults.Add((path, error));
+                return null;
+            }
+        }
+    }
+
+    private static IEnumerable<(int X, int Y)> Cells(FalloutLodBlock block) =>
+        Enumerable.Range(0, block.Level * block.Level).Select(at => (block.X + at % block.Level, block.Y + at / block.Level));
+
+    private FalloutNifFile Shape(string path) =>
+        FalloutNifFile.Read(_source.TryRead(path, null, out var bytes, out _) ? bytes : throw new FileNotFoundException(path));
+
+    // Where the world has ground of its own, only its waters are left to take from the shipped land.
+    private Node3D FarWaters(string path)
+    {
+        var source = Shape(path);
+        var waters = new Node3D();
+        foreach (var index in RuntimeNativeNifMeshBuilder.TerrainStreamRoles(source).Keys)
+            if (source.ReadObject(index) is FalloutNifGeometry geometry && FarWater(source, geometry) is { } sheet) waters.AddChild(sheet);
+        return waters;
+    }
+
+    private Node3D BuildPart(string path, bool land, List<(string, Exception)> faults)
+    {
+        var source = Shape(path);
+        var waters = new List<MeshInstance3D>();
+        var built = RuntimeNativeNifMeshBuilder.Build(source, _units, contentSource: _source, unboundPropertyFreeLod: !land ? null : geometry =>
+        {
+            if (FarWater(source, geometry) is { } sheet) waters.Add(sheet);
+            else faults.Add(($"{path}#geometry{geometry.Block.Index}", new NotSupportedException("Distant geometry without a look of its own is neither land nor water; it is not drawn.")));
+        }).Root;
+        foreach (var sheet in waters) built.AddChild(sheet);
+        foreach (var mesh in built.FindChildren("*", "", true, false).OfType<MeshInstance3D>()) mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        return built;
+    }
+
+    private void Publish(ChannelReader<Built> arrived)
+    {
+        var published = false;
+        while (arrived.Count != 0 && NativePublicationBudget.TryBegin(true, out var started))
+        {
+            if (!arrived.TryRead(out var built))
+            {
+                NativePublicationBudget.Complete(started);
+                break;
+            }
+            var (block, tile, faults) = built;
+            foreach (var (path, error) in faults) Report(path, error);
+            if (tile.Land.Loaded || tile.Things.Loaded)
+            {
+                AddChild(tile.Root);
+                tile.MeetRays();
+                _tiles.Add(block, tile);
+            }
+            else
+            {
+                _failed.Add(block);
+                tile.Root.Free();
+            }
+            published = true;
+            _uploadTiming.RecordStep(block.Terrain, NativePublicationBudget.Complete(started), faulted: false);
+        }
+        if (arrived.Count == 0 && _read is null) _arrived = null;
+        if (published) ShowBest();
+    }
+
+    // The second and third shapes of a far tile carry no look of their own: they are the land's far water.
+    private MeshInstance3D? FarWater(FalloutNifFile source, FalloutNifGeometry geometry)
+    {
+        if (RuntimeNativeNifMeshBuilder.TerrainStreamRoles(source).GetValueOrDefault(geometry.Block.Index) is not
+            (RuntimeNativeNifMeshBuilder.TerrainStreamRole.OrdinaryWater or RuntimeNativeNifMeshBuilder.TerrainStreamRole.ReflectiveWater) ||
+            RuntimeNativeWater.Shape(source, geometry, _units) is not { } shape) return null;
+        // A reflecting river was already lifted out of its tile when it was written, so it carries the tile's place itself.
+        var root = source.ReadNode(source.Roots[0]);
+        var place = RuntimeNativeWater.Local(geometry.Transform, _units);
+        if (geometry.Transform.Translation != root.Transform.Translation) place = RuntimeNativeWater.Local(root.Transform, _units) * place;
+        return new MeshInstance3D
+        {
+            Name = $"Water_{geometry.Block.Index}",
+            Mesh = shape,
+            Transform = place,
+            MaterialOverride = NativeWaterMaterial.For(_records, _source, FalloutWaterLook.FarAway(_records, _world), _units, true)
+        };
+    }
+
+    /// <summary>Shows the best tiles there are of what is wanted, and lets go of those that finer ones have replaced.</summary>
+    private void ShowBest()
+    {
+        if (_fading.Count != 0 || _wanted is not { } wanted) return;
+        var land = _catalog.Cover(wanted, block => _tiles.TryGetValue(block, out var tile) && tile.Land.Loaded);
+        var things = _catalog.Cover(wanted, block => _tiles.TryGetValue(block, out var tile) && (tile.Things.Loaded || block.Objects is null));
+        (_landWhole, _thingsWhole) = (land.Whole, things.Whole);
+        var shownLand = land.Tiles.ToHashSet();
+        var shownThings = things.Tiles.ToHashSet();
+        foreach (var (block, tile) in _tiles)
+        {
+            if (tile.Land.Want(shownLand.Contains(block), _loading)) _fading.Add(tile.Land);
+            if (tile.Things.Want(!_standIns.WholeHorizon && shownThings.Contains(block), _loading)) _fading.Add(tile.Things);
+        }
+        var needed = wanted.ToHashSet();
+        foreach (var block in _tiles.Where(pair => !pair.Value.Shown && !needed.Contains(pair.Key)).Select(pair => pair.Key).ToArray())
+        {
+            _tiles.Remove(block, out var replaced);
+            replaced!.Free();
+        }
     }
 
     public override void _ExitTree()
     {
         NativePublicationBudget.SetPending(true, false);
-        _readCancellation.Cancel();
-        _upload?.Dispose(); _upload = null;
+        _reach.Leave();
+    }
+
+    // Out of the tree this only waits to be wanted again; it ends when it is freed.
+    public override void _Notification(int what)
+    {
+        if (what != NotificationPredelete) return;
+        foreach (var tile in _tiles.Values)
+        {
+            tile.Land.LeaveRays();
+            tile.Things.LeaveRays();
+        }
+        _rays.Retire();
+        _ = StopReading();
     }
 
     internal Task StopSourceReads()
     {
-        NativePublicationBudget.SetPending(true, false);
         SetProcess(false);
-        _readCancellation.Cancel();
-        _upload?.Dispose(); _upload = null;
-        return _read ?? Task.CompletedTask;
+        return StopReading();
     }
 
-    private IEnumerable<bool> Upload(Payload payload)
+    private Task StopReading()
     {
-        var root = new Node3D { Name = $"LOD_{payload.Block.Level}_{payload.Block.X}_{payload.Block.Y}", Visible = false };
-        var bytes = payload.Terrain.Bytes + payload.Objects.Bytes;
-        var published = false;
-        (Node3D? Root, bool Complete) terrain = (null, false), objects = (null, false);
-        RuntimeNativeNifMeshBuilder.TerrainStreamCoverage? terrainCoverage = null;
-        try
-        {
-            foreach (var (tile, isTerrain) in new[] { (payload.Terrain, true), (payload.Objects, false) })
-            {
-                if (tile.Error is { } failure) { Report(tile.Path!, failure); continue; }
-                if (tile.Source is null) continue;
-                var complete = true;
-                RuntimeNativeNifMeshBuilder.LodAssembly? assembly = null;
-                try
-                {
-                    if (isTerrain) terrainCoverage = new(tile.Source);
-                    Action<FalloutNifGeometry>? omitted = isTerrain ? geometry =>
-                    {
-                        var coverage = terrainCoverage ?? throw new InvalidOperationException("Terrain source coverage is absent.");
-                        var role = coverage.Omit(geometry.Block.Index);
-                        complete = coverage.TerrainComplete;
-                        Report($"{tile.Path}#geometry{geometry.Block.Index}",
-                            new NotSupportedException($"Property-free LOD geometry role={role} requires its world material owner; this draw remains missing."));
-                    }
-                    : null;
-                    assembly = new(tile.Source, _units, _source, omitted);
-                }
-                catch (Exception error) { Report(tile.Path!, error); }
-                if (assembly is null) continue;
-                using (assembly)
-                {
-                    var done = false;
-                    var failed = false;
-                    while (!done)
-                    {
-                        try { done = assembly.Advance(); }
-                        catch (Exception error) { Report(tile.Path!, error); failed = true; break; }
-                        yield return false;
-                    }
-                    if (failed) continue;
-                    var model = assembly.Take();
-                    if (model.Surfaces == 0) { model.Root.Free(); continue; }
-                    root.AddChild(model.Root); bytes += model.Vertices * 80L;
-                    if (isTerrain) terrain = (model.Root, complete); else objects = (model.Root, complete);
-                }
-            }
-            if (terrain.Root is null && objects.Root is null) { _failed.Add(payload.Block); yield break; }
-            var meshes = root.FindChildren("*", "", true, false).OfType<MeshInstance3D>().ToArray();
-            var materials = meshes.SelectMany(mesh => Enumerable.Range(0, mesh.Mesh.GetSurfaceCount()).Select(mesh.GetActiveMaterial))
-                .OfType<ShaderMaterial>().Where(material => material.ResourceName == NativeNifLodMaterial.ResourceIdentity).Distinct().ToArray();
-            foreach (var mesh in meshes) mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            var morphEnd = payload.Block.Level * 2 * 4096 * _catalog.SplitMultiplier * _units;
-            foreach (var material in materials)
-            {
-                material.SetShaderParameter("morph_range", new Vector2(morphEnd * _catalog.MorphMultiplier, morphEnd));
-                bytes += material.GetMeta("opennv_lod_texture_bytes", 0L).AsInt64();
-            }
-            BindDetail(materials);
-            AddChild(root);
-            GetParent().GetChildren().OfType<RuntimeNativeExteriorEnvironment>().SingleOrDefault()?.Register(root);
-            _cache.Add(payload.Block, new(root, terrain.Root, objects.Root, materials, bytes, terrain.Complete, objects.Complete,
-                terrain.Root is not null && terrainCoverage is { OrdinaryWaterComplete: true },
-                terrain.Root is not null && terrainCoverage is { ReflectiveWaterComplete: true },
-                terrainCoverage?.MissingOrdinaryWaterGeometries ?? 0, terrainCoverage?.MissingReflectiveWaterGeometries ?? 0));
-            _residentBytes += bytes;
-            published = true;
-        }
-        finally { if (!published) root.Free(); }
-    }
+        _cancellation.Cancel();
+        _standIns?.Stop();
+        return Task.WhenAll(_ground?.Stop() ?? Task.CompletedTask, Retire(_read ?? Task.CompletedTask, _arrived));
 
-    private static string UploadSource(Payload payload) =>
-        $"LOD:{payload.Block.Level}:{payload.Block.X}:{payload.Block.Y}:{payload.Terrain.Path}|{payload.Objects.Path}";
-
-    private void BindDetail(IEnumerable<ShaderMaterial> materials, bool bindTexture = true)
-    {
-        foreach (var material in materials)
+        // Finished tiles that were still waiting in line belong to nobody else.
+        static async Task Retire(Task read, ChannelReader<Built>? line)
         {
-            if (bindTexture) material.SetShaderParameter("detail_mask", _mask);
-            material.SetShaderParameter("detail_bounds", _detailBounds);
-            if (bindTexture) material.SetShaderParameter("detail_mask_enabled", true);
+            await read.ConfigureAwait(false);
+            while (line?.TryRead(out var left) == true) left.Tile.Root.Free();
         }
-    }
-
-    private void Commit()
-    {
-        ++_generation;
-        var completeTerrain = _cache.Where(pair => pair.Value.TerrainComplete).Select(pair => pair.Key).ToHashSet();
-        var completeObjects = _cache.Where(pair => pair.Value.ObjectsComplete).Select(pair => pair.Key).ToHashSet();
-        // A decoded root can still be missing source draws. Such a child must
-        // not retire a complete ancestor. Retain partial source geometry where
-        // no complete ancestor exists, with its original divergence still visible.
-        var terrainCover = _catalog.ResidentCover(_selected, _cache.Where(pair => pair.Value.Terrain is not null &&
-            (pair.Value.TerrainComplete || !completeTerrain.Any(parent => parent.Contains(pair.Key))))
-            .Select(pair => pair.Key).ToHashSet()).ToHashSet();
-        var objectCover = _catalog.ResidentCover(_selected, _cache.Where(pair => pair.Value.Objects is not null &&
-            (pair.Value.ObjectsComplete || !completeObjects.Any(parent => parent.Contains(pair.Key))))
-            .Select(pair => pair.Key).ToHashSet()).ToHashSet();
-        _completeTerrainCover = _catalog.HasCompleteCover(_selected, completeTerrain);
-        _completeObjectCover = _catalog.HasCompleteCover(_selected, completeObjects);
-        // Water belongs to the source streams actually selected for terrain.
-        // A cached coarse tile without water cannot certify a displayed finer
-        // stream whose own water draw is still unbound.
-        _completeOrdinaryWaterCover = _catalog.HasCompleteCover(_selected,
-            terrainCover.Where(block => _cache[block].OrdinaryWaterComplete).ToHashSet());
-        _completeReflectiveWaterCover = _catalog.HasCompleteCover(_selected,
-            terrainCover.Where(block => _cache[block].ReflectiveWaterComplete).ToHashSet());
-        foreach (var (block, resident) in _cache)
-        {
-            if (resident.Terrain is { } terrain) terrain.Visible = terrainCover.Contains(block);
-            if (resident.Objects is { } objects) objects.Visible = objectCover.Contains(block);
-            resident.Root.Visible = terrainCover.Contains(block) || objectCover.Contains(block);
-            if (resident.Root.Visible) resident.LastUse = _generation;
-        }
-        // A selected child is staged behind its coarse parent until every
-        // sibling is available. Evicting that invisible child during the
-        // upload batch starves refinement and can strand the coarse cover.
-        var demanded = _selected.ToHashSet();
-        foreach (var (block, resident) in _cache.Where(pair => !pair.Value.Root.Visible && !demanded.Contains(pair.Key))
-            .OrderBy(pair => pair.Value.LastUse).ToArray())
-        {
-            if (_residentBytes <= CacheBudgetBytes) break;
-            _cache.Remove(block); _residentBytes -= resident.Bytes; resident.Root.Free();
-        }
-        SetMeta("opennv_lod_resident_blocks", _cache.Count);
-        SetMeta("opennv_lod_missing_blocks", _selected.Count(block => !_cache.ContainsKey(block)));
     }
 
     private void Report(string path, Exception error)

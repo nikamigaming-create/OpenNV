@@ -22,6 +22,19 @@ internal static class PlayerHeadVisibilityContracts
         foreach (var bit in new[] { 2, 3, 4, 6 })
             Throws(() => FalloutNpcAppearanceSelfView.RequireWholePartHead(unrelated with { BipedSlots = 1u | (1u << bit) }),
                 "A mixed head/body or device part hid its unrelated source geometry.");
+        var face = unrelated with { Role = "head", BipedSlots = 1 };
+        var hair = unrelated with { Role = "hair", BipedSlots = 2 };
+        foreach (uint occupied in new uint[] { 0x4e01, 0x4e03, 0x602, 0x4e00 })
+        {
+            bool Removed(FalloutNpcAppearancePart part) =>
+                FalloutNpcAppearanceResolver.ReplacesHeadPart(part, occupied);
+            Require(Removed(face) == ((occupied & 1) != 0) && Removed(hair) == ((occupied & 3) != 0) &&
+                extras.All(extra => Removed(extra) == Removed(face)) &&
+                !Removed(unrelated with { BipedSlots = occupied }) &&
+                !Removed(unrelated with { Role = "armor-addon", BipedSlots = occupied }) &&
+                !Removed(unrelated with { Role = "hand-left", BipedSlots = 8 }),
+                $"Equipment replaced the wrong parts for BMDT 0x{occupied:x}.");
+        }
         var mask = 0x001fffffu;
         Require(FalloutNpcAppearanceSelfView.CameraMask(mask, true) == 0x0017ffffu &&
             FalloutNpcAppearanceSelfView.CameraMask(mask, false) == mask &&

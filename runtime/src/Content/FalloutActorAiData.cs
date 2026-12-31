@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content.Definitions;
 
 namespace OpenNV.Runtime.Content;
@@ -32,7 +31,7 @@ internal sealed record FalloutActorAiData(FalloutFormKey Owner, byte Aggression,
         return Decode(source.FormKey, fields[0].Data.Span) with
         {
             Winner = source.Plugin.Name,
-            Sha256 = Convert.ToHexString(SHA256.HashData(source.ReadData())).ToLowerInvariant(),
+            Sha256 = source.ReadDataHash().ToLowerInvariant(),
         };
     }
 

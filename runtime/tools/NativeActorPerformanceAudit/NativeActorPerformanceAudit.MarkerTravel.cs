@@ -15,7 +15,8 @@ public partial class NativeActorPerformanceAudit
     {
         if (!failedRoute && DisplayServer.GetName() == "headless")
             throw new NotSupportedException("Marker gait/arrival audit requires a display-backed process; headless runtime intentionally skips physics pose publication.");
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         FalloutReferenceWorld? world = null;
         RuntimeNativeNpc? actor = null;
         var roomPrototypes = new Dictionary<string, RuntimeNativeNifPrototype>(StringComparer.OrdinalIgnoreCase);
@@ -36,7 +37,8 @@ public partial class NativeActorPerformanceAudit
             world = new(records);
             var caller = FalloutDialogueTopic.Find(records, "ACHR", actorId).FormKey;
             var quest = FalloutDialogueTopic.Find(records, "QUST", questId).FormKey;
-            var quests = new FalloutQuestState(records); quests.EnterStage(quest, stage);
+            var quests = new FalloutQuestState(records);
+            quests.EnterStage(quest, stage);
             var globals = FalloutGlobalState.Read(records);
             var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records),
                 FalloutCalendar.Read(Path.Combine(game, "FalloutNV.exe")));
@@ -45,7 +47,8 @@ public partial class NativeActorPerformanceAudit
             // Source actors can inherit their enable state. Select the root
             // of that authored chain for this isolated diagnostic fixture;
             // Enable on the child itself correctly leaves the chain unchanged.
-            var enableRoot = caller; var rootEnabled = true;
+            var enableRoot = caller;
+            var rootEnabled = true;
             var enableParents = new HashSet<FalloutFormKey>();
             while (world.Get(enableRoot).EnableParent is { } parent)
             {
@@ -55,7 +58,8 @@ public partial class NativeActorPerformanceAudit
                 if (records.RuntimeFormId(enableRoot) == 0x14)
                     throw new NotSupportedException("Marker Travel fixture cannot change the engine player enable root.");
             }
-            world.SetEnabled(enableRoot, rootEnabled); world.AdvanceEnableChanges(0, new(1, 1), _ => false);
+            world.SetEnabled(enableRoot, rootEnabled);
+            world.AdvanceEnableChanges(0, new(1, 1), _ => false);
             if (!world.IsEnabled(caller)) throw new InvalidDataException("Fixture actor did not inherit its enabled source chain.");
             var placed = cell.References.Single(value => value.FormKey == caller);
             var configuration = RuntimeConfiguration.Load();
@@ -132,10 +136,12 @@ public partial class NativeActorPerformanceAudit
                             continue;
                         }
                         GD.Print($"OPENNV_MARKER_ROOM_SOURCE reference={reference.FormKey} model={source.ModelPath}");
-                        prototype = new(nif, units); roomPrototypes.Add(source.ModelPath, prototype);
+                        prototype = new(nif, units);
+                        roomPrototypes.Add(source.ModelPath, prototype);
                     }
                     var instance = prototype.InstantiatePlaced(Placement(world, reference));
-                    instance.Name = $"Reference_{reference.FormKey}"; fixture.AddChild(instance);
+                    instance.Name = $"Reference_{reference.FormKey}";
+                    fixture.AddChild(instance);
                 }
             }
 
@@ -163,7 +169,9 @@ public partial class NativeActorPerformanceAudit
                 GamebryoReferenceEnableRuntime.Apply(created, true);
                 if (created.CollisionMask != movementMask)
                     throw new InvalidDataException("Reference re-enable lost the late movement envelope's intended collision mask.");
-                created.SetProcess(false); created.SetPhysicsProcess(false); created.Combat.SetPhysicsProcess(false);
+                created.SetProcess(false);
+                created.SetPhysicsProcess(false);
+                created.Combat.SetPhysicsProcess(false);
                 created.ExecutePackageEvent = (program, reference) =>
                 {
                     if (program.Kind == "POEA")
@@ -323,8 +331,12 @@ public partial class NativeActorPerformanceAudit
             var startMarks = packageEvents.Count(value => value.Event == "OnPackageStart" && value.Package == packageKey);
             if (startMarks != 1) throw new InvalidDataException("Marker Travel start event was not consumed exactly once before the cold save.");
 
-            actor.Free(); actor = null;
-            world.Dispose(); world = new(records); world.Restore(snapshots); world.LoadCell(cell);
+            actor.Free();
+            actor = null;
+            world.Dispose();
+            world = new(records);
+            world.Restore(snapshots);
+            world.LoadCell(cell);
             scripts = Scripts(world);
             var effectsBeforeCold = effects.Count;
             actor = CreateActor(world);
@@ -406,9 +418,14 @@ public partial class NativeActorPerformanceAudit
                     var pendingSave = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
                     if (pendingSave.Single(value => value.Reference == caller).PackageMotion?.ArrivalTurn != pendingHeading)
                         throw new InvalidDataException("Cold capture lost the actual arrival heading/minimum turn phase.");
-                    actor.Free(); actor = null;
-                    world.Dispose(); world = new(records); world.Restore(pendingSave); world.LoadCell(cell);
-                    scripts = Scripts(world); actor = CreateActor(world);
+                    actor.Free();
+                    actor = null;
+                    world.Dispose();
+                    world = new(records);
+                    world.Restore(pendingSave);
+                    world.LoadCell(cell);
+                    scripts = Scripts(world);
+                    actor = CreateActor(world);
                     if (world.Get(caller).PackageMotion?.ArrivalTurn != pendingHeading)
                         throw new InvalidDataException("Cold actor binding replaced the accepted arrival goal.");
                     for (var frame = 0; frame < 600 && world.Get(caller).PackageMotion?.ArrivalTurn is not null; frame++) await Frame();
@@ -436,7 +453,10 @@ public partial class NativeActorPerformanceAudit
         }
         finally
         {
-            actor?.Free(); world?.Dispose(); RuntimeLiveContentSource.Clear(); fixture.Free();
+            actor?.Free();
+            world?.Dispose();
+            RuntimeLiveContentSource.Clear();
+            fixture.Free();
             foreach (var prototype in roomPrototypes.Values) prototype.Scene.Root.Free();
         }
     }
@@ -467,7 +487,9 @@ public partial class NativeActorPerformanceAudit
             var requested = routeType.GetField("Requested", flags)!;
             var error = routeType.GetField("Error", flags)!;
             Vector3[] approach = [position, position + Vector3.Forward];
-            routeField.SetValue(combat, route); pathField.SetValue(combat, approach); cursorField.SetValue(combat, 1);
+            routeField.SetValue(combat, route);
+            pathField.SetValue(combat, approach);
+            cursorField.SetValue(combat, 1);
             state.PackageMotion = original with { Travel = progress with { PortalDoor = door } };
             var contextField = type.GetField("_context", flags)!;
             var context = (NativeActorCombatContext)contextField.GetValue(combat)!;

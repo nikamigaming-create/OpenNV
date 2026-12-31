@@ -72,7 +72,10 @@ internal sealed class ExternalRigEngineControl : IParityRigEngineControl, IDispo
             };
             foreach (var argument in _configuration.Arguments) start.ArgumentList.Add(argument);
             using var process = new Process { StartInfo = start };
-            try { if (!process.Start()) throw new IOException("Explicit external rig helper did not start."); }
+            try
+            {
+                if (!process.Start()) throw new IOException("Explicit external rig helper did not start.");
+            }
             catch (System.ComponentModel.Win32Exception error) { throw new IOException("Explicit external rig helper could not start.", error); }
             // Kill only this helper. The separately running game is never a
             // child-tree cleanup target. Quiesce must settle its entered work.
@@ -121,8 +124,11 @@ internal sealed class ExternalRigEngineControl : IParityRigEngineControl, IDispo
             }
             catch (Exception original)
             {
-                lifetime.Cancel(); StopHelper(process);
-                process.StandardInput.Dispose(); process.StandardOutput.Dispose(); process.StandardError.Dispose();
+                lifetime.Cancel();
+                StopHelper(process);
+                process.StandardInput.Dispose();
+                process.StandardOutput.Dispose();
+                process.StandardError.Dispose();
                 try { await Task.WhenAll(output, diagnostics, exchange).WaitAsync(TimeSpan.FromSeconds(2)); }
                 catch (Exception error) when (error is IOException or OperationCanceledException or TimeoutException or InvalidOperationException) { }
                 try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)); }
@@ -159,12 +165,19 @@ internal sealed class ExternalRigEngineControl : IParityRigEngineControl, IDispo
                 bytes.Write(buffer, 0, read);
             }
         }
-        catch { lifetime.Cancel(); throw; }
+        catch
+        {
+            lifetime.Cancel();
+            throw;
+        }
     }
 
     private static void StopHelper(Process process)
     {
-        try { if (!process.HasExited) process.Kill(entireProcessTree: false); }
+        try
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: false);
+        }
         catch (InvalidOperationException) { }
         catch (System.ComponentModel.Win32Exception) { }
     }

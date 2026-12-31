@@ -10,7 +10,8 @@ internal static class OwnedLinkedDoorLockProbe
         RuntimeLiveContentSource.Configure(dataRoot, RuntimeLiveContentSource.FalloutNewVegasGame);
         using var content = RuntimeLiveContentSource.Current!;
         using var records = FalloutPluginStack.Load(content.PluginSources);
-        var first = records.RuntimeFormKey(firstId); var second = records.RuntimeFormKey(secondId);
+        var first = records.RuntimeFormKey(firstId);
+        var second = records.RuntimeFormKey(secondId);
         var sources = new[] { records.GetEffective(first), records.GetEffective(second) };
         var hashes = sources.Select(Hash).ToArray();
         if (sources[0].ReadSubrecords().Any(field => field.Signature == "XLOC"))
@@ -36,7 +37,8 @@ internal static class OwnedLinkedDoorLockProbe
         var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
         foreach (var snapshots in new[] { saved, saved.Reverse().ToArray() })
         {
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(snapshots);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(snapshots);
             if (cold.GetLocked(first) != 0 || cold.GetLocked(second) != 0 || cold.GetLockLevel(first) != level ||
                 cold.InstanceCount != 2 || cold.ResidentCellCount != 0)
                 throw new InvalidDataException("Cold inherited source access differs or depends on restore order.");
@@ -46,9 +48,20 @@ internal static class OwnedLinkedDoorLockProbe
                 throw new InvalidDataException("Cold inherited Lock created a competing local owner.");
         }
         if (!sources.Select(Hash).SequenceEqual(hashes)) throw new InvalidDataException("Owned source records changed.");
-        Console.WriteLine(JsonSerializer.Serialize(new { first, second, level, hashes, sourceUnchanged = true,
-            noDestinationInstanceOnQuery = true, inheritedMutation = true, coldBothOrders = true,
-            ordinaryTraversal = false, parity = false, recording = false }));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            first,
+            second,
+            level,
+            hashes,
+            sourceUnchanged = true,
+            noDestinationInstanceOnQuery = true,
+            inheritedMutation = true,
+            coldBothOrders = true,
+            ordinaryTraversal = false,
+            parity = false,
+            recording = false
+        }));
         Console.WriteLine("OPENNV_OWNED_LINKED_SOURCE_LOCK_PASS inherited=true sourceOwnerOnly=true queryReadOnly=true coldBothOrders=true recording=false");
     }
 

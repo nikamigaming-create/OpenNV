@@ -24,7 +24,8 @@ internal sealed record FalloutRegionImposters(FalloutFormKey Region, byte Flags,
                 if (group == 8)
                 {
                     if (++declarations != 1) throw new InvalidDataException("REGN repeats imposter data.");
-                    flags = field.Data.Span[4]; priority = field.Data.Span[5];
+                    flags = field.Data.Span[4];
+                    priority = field.Data.Span[5];
                 }
             }
             else if (field.Signature == "RDID")

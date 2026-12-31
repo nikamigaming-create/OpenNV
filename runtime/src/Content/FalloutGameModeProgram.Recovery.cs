@@ -29,7 +29,10 @@ internal sealed partial class FalloutGameModeProgram
                 continue;
             }
             if (tokens[0].ToLowerInvariant() is not ("if" or "elseif" or "else" or "endif"))
-            { priorMutation = true; continue; }
+            {
+                priorMutation = true;
+                continue;
+            }
             foreach (var token in tokens.Skip(1))
                 if (token.Equals("eval", StringComparison.OrdinalIgnoreCase) || token.Equals("call", StringComparison.OrdinalIgnoreCase) ||
                     FalloutNvseNumericExpression.IsAssignment(token) || token is "++" or "--" or "." || functions(token) is { ReadOnly: false })
@@ -46,7 +49,10 @@ internal sealed partial class FalloutGameModeProgram
         var firstMutation = _lines.Count;
         for (var index = 0; index < _lines.Count; ++index)
             if (_lines[index][0].ToLowerInvariant() is not ("if" or "elseif" or "else" or "endif"))
-            { firstMutation = index; break; }
+            {
+                firstMutation = index;
+                break;
+            }
         var occurrences = Enumerable.Range(0, _lines.Count).Where(index =>
             _lines[index].Contains(operand, StringComparer.OrdinalIgnoreCase)).ToArray();
         if (occurrences.Length == 0 || occurrences[0] > firstMutation) return false;

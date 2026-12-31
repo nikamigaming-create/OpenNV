@@ -24,12 +24,25 @@ internal static class ActorPackageGraph
                     var source = records.GetEffective(key);
                     if (source.Signature != "PACK") throw new InvalidDataException($"Package {key} does not resolve to PACK.");
                     var data = FalloutPackageData.Read(source);
-                    return new { priority = index, source = key.ToString(), source.IsDeleted, data.Procedure,
-                        sha256 = Convert.ToHexString(SHA256.HashData(source.ReadData())) };
+                    return new
+                    {
+                        priority = index,
+                        source = key.ToString(),
+                        source.IsDeleted,
+                        data.Procedure,
+                        sha256 = Convert.ToHexString(SHA256.HashData(source.ReadData()))
+                    };
                 }).ToArray();
-                actorRows.Add(new { source = actor.FormKey.ToString(), actor.Signature, deleted = actor.IsDeleted,
+                actorRows.Add(new
+                {
+                    source = actor.FormKey.ToString(),
+                    actor.Signature,
+                    deleted = actor.IsDeleted,
                     sourceSha256 = Convert.ToHexString(SHA256.HashData(actor.ReadData())),
-                    owner = owner.FormKey.ToString(), ownerSha256 = Convert.ToHexString(SHA256.HashData(owner.ReadData())), packages });
+                    owner = owner.FormKey.ToString(),
+                    ownerSha256 = Convert.ToHexString(SHA256.HashData(owner.ReadData())),
+                    packages
+                });
             }
             catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or KeyNotFoundException)
             { actorFailures.Add(new { source = actor.FormKey.ToString(), actor.Signature, error = error.Message }); }
@@ -42,18 +55,31 @@ internal static class ActorPackageGraph
             {
                 var baseKey = FalloutDialogueTopic.RequiredForm(reference, "NAME");
                 var baseRecord = records.GetEffective(baseKey);
-                referenceRows.Add(new { source = reference.FormKey.ToString(), reference.Signature, deleted = reference.IsDeleted,
-                    baseForm = baseKey.ToString(), baseSignature = baseRecord.Signature,
+                referenceRows.Add(new
+                {
+                    source = reference.FormKey.ToString(),
+                    reference.Signature,
+                    deleted = reference.IsDeleted,
+                    baseForm = baseKey.ToString(),
+                    baseSignature = baseRecord.Signature,
                     cell = FalloutCellSceneReader.ParentCell(reference)?.ToString(),
-                    sha256 = Convert.ToHexString(SHA256.HashData(reference.ReadData())) });
+                    sha256 = Convert.ToHexString(SHA256.HashData(reference.ReadData()))
+                });
             }
             catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or KeyNotFoundException or InvalidOperationException)
             { referenceFailures.Add(new { source = reference.FormKey.ToString(), reference.Signature, error = error.Message }); }
         }
-        Console.WriteLine(JsonSerializer.Serialize(new { schema = "opennv-actor-package-graph/v1",
-            actorDenominator = actors.Length, actorRows, actorFailures, referenceDenominator = references.Length,
-            referenceRows, referenceFailures,
-            boundary = "Authored winning links and invariant template owners only; unresolved leveled selections, eligibility, runtime execution and retail behavior are not inferred." }));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            schema = "opennv-actor-package-graph/v1",
+            actorDenominator = actors.Length,
+            actorRows,
+            actorFailures,
+            referenceDenominator = references.Length,
+            referenceRows,
+            referenceFailures,
+            boundary = "Authored winning links and invariant template owners only; unresolved leveled selections, eligibility, runtime execution and retail behavior are not inferred."
+        }));
         return actorFailures.Count == 0 && referenceFailures.Count == 0 ? 0 : 1;
     }
 }

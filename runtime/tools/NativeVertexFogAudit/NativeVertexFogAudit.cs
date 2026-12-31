@@ -28,7 +28,11 @@ public partial class NativeVertexFogAudit : Node
             GD.Print("OPENNV_VERTEX_FOG_GPU_PASS radialPerspective=true orthographic=true units=true rotationInvariant=true boundaries=true smoothFalloff=true pixels=unverified");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 
     private void ExerciseInstanceInventory()
@@ -62,7 +66,8 @@ public partial class NativeVertexFogAudit : Node
     private static void Exercise(RenderingDevice device, float clipFar)
     {
         const int outputValues = 14;
-        var input = new List<float>(); var expected = new List<float>();
+        var input = new List<float>();
+        var expected = new List<float>();
         foreach (var perspective in new[] { true, false })
             foreach (var units in new[] { 1f, 64f })
                 foreach (var fov in new[] { MathF.PI / 3, MathF.PI / 2 })
@@ -79,10 +84,15 @@ public partial class NativeVertexFogAudit : Node
                         var forward = Vec4.Transform(position, source);
                         var distance = perspective ? new Vec3(position.X, position.Y, position.Z).Length()
                             : new Vec3(forward.X, forward.Y, forward.Z).Length();
-                        var near = perspective ? 10f : 0.01f; var far = perspective ? 500f : 1.5f;
+                        var near = perspective ? 10f : 0.01f;
+                        var far = perspective ? 500f : 1.5f;
                         expected.Add(MathF.Pow(Math.Clamp((distance - near) / (far - near), 0, 1), 0.6f));
                         var projection = Projection(perspective, fov, units);
-                        if (perspective) { projection.M31 = .23f; projection.M32 = -.17f; }
+                        if (perspective)
+                        {
+                            projection.M31 = .23f;
+                            projection.M32 = -.17f;
+                        }
                         var scale = 1 - clipFar;
                         projection.M13 = projection.M14 - scale * projection.M13;
                         projection.M23 = projection.M24 - scale * projection.M23;
@@ -136,20 +146,29 @@ public partial class NativeVertexFogAudit : Node
             };
             using var spirV = device.ShaderCompileSpirVFromSource(source);
             if (!string.IsNullOrEmpty(spirV.CompileErrorCompute)) throw new InvalidOperationException(spirV.CompileErrorCompute);
-            var shader = device.ShaderCreateFromSpirV(spirV); rids.Add(shader);
-            var pipeline = device.ComputePipelineCreate(shader); rids.Add(pipeline);
-            var bytes = new byte[input.Count * sizeof(float)]; Buffer.BlockCopy(input.ToArray(), 0, bytes, 0, bytes.Length);
-            var values = device.StorageBufferCreate((uint)bytes.Length, bytes); rids.Add(values);
-            var output = device.StorageBufferCreate((uint)(expected.Count * outputValues * sizeof(float))); rids.Add(output);
+            var shader = device.ShaderCreateFromSpirV(spirV);
+            rids.Add(shader);
+            var pipeline = device.ComputePipelineCreate(shader);
+            rids.Add(pipeline);
+            var bytes = new byte[input.Count * sizeof(float)];
+            Buffer.BlockCopy(input.ToArray(), 0, bytes, 0, bytes.Length);
+            var values = device.StorageBufferCreate((uint)bytes.Length, bytes);
+            rids.Add(values);
+            var output = device.StorageBufferCreate((uint)(expected.Count * outputValues * sizeof(float)));
+            rids.Add(output);
             using var inputUniform = new RDUniform { UniformType = RenderingDevice.UniformType.StorageBuffer, Binding = 0 };
             using var outputUniform = new RDUniform { UniformType = RenderingDevice.UniformType.StorageBuffer, Binding = 1 };
-            inputUniform.AddId(values); outputUniform.AddId(output);
-            var uniforms = device.UniformSetCreate([inputUniform, outputUniform], shader, 0); rids.Add(uniforms);
+            inputUniform.AddId(values);
+            outputUniform.AddId(output);
+            var uniforms = device.UniformSetCreate([inputUniform, outputUniform], shader, 0);
+            rids.Add(uniforms);
             var list = device.ComputeListBegin();
             device.ComputeListBindComputePipeline(list, pipeline);
             device.ComputeListBindUniformSet(list, uniforms, 0);
             device.ComputeListDispatch(list, (uint)expected.Count, 1, 1);
-            device.ComputeListEnd(); device.Submit(); device.Sync();
+            device.ComputeListEnd();
+            device.Submit();
+            device.Sync();
             var result = device.BufferGetData(output);
             if (result.Length != expected.Count * outputValues * sizeof(float)) throw new InvalidOperationException("Fog GPU output extent differs.");
             float[] opacity = [0, 0.04296875f, 0.15625f, 0.31640625f, 0.5f, 0.68359375f, 0.84375f, 0.95703125f, 1];
@@ -183,7 +202,10 @@ public partial class NativeVertexFogAudit : Node
             }
             GD.Print($"OPENNV_VERTEX_FOG_GPU_SAMPLES clipFar={clipFar} compared={expected.Count}");
         }
-        finally { for (var i = rids.Count - 1; i >= 0; i--) if (rids[i].IsValid) device.FreeRid(rids[i]); }
+        finally
+        {
+            for (var i = rids.Count - 1; i >= 0; i--) if (rids[i].IsValid) device.FreeRid(rids[i]);
+        }
     }
 
     private static Matrix Projection(bool perspective, float fov, float units) => perspective

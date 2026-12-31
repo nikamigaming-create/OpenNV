@@ -65,7 +65,8 @@ internal sealed record FalloutNativeRaceSexContract(
     internal FalloutNativeRaceSexSelection Select(uint raceId, bool female, FalloutNativeRaceSexSelection current)
     {
         var race = Races.Single(race => race.RuntimeFormId == raceId);
-        var hairs = race.HairFor(female); var eyes = race.EyesFor(female);
+        var hairs = race.HairFor(female);
+        var eyes = race.EyesFor(female);
         var hair = hairs.SingleOrDefault(part => part.RuntimeFormId == current.HairRuntimeFormId) ??
             hairs.SingleOrDefault(part => part.RuntimeFormId == (female ? race.FemaleDefaultHair : race.MaleDefaultHair)) ??
             hairs.FirstOrDefault() ?? throw new NotSupportedException("Playable race has no eligible hair.");

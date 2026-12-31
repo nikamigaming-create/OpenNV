@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -15,7 +14,7 @@ internal sealed record FalloutEncounterZone(FalloutFormKey Form, string SourceSh
         var data = fields[0].Data.Span;
         if (data[5] > sbyte.MaxValue || (data[6] & ~3) != 0)
             throw new NotSupportedException($"Encounter zone {record.FormKey} has unbound level/flags.");
-        return new(record.FormKey, Convert.ToHexString(SHA256.HashData(record.ReadData())).ToLowerInvariant(),
+        return new(record.FormKey, record.ReadDataHash().ToLowerInvariant(),
             record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data)),
             unchecked((sbyte)data[4]), data[5], data[6]);
     }

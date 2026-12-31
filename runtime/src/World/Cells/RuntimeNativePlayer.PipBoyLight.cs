@@ -42,8 +42,7 @@ internal partial class RuntimeNativePlayer
             Name = "SourcePipBoyWorldLight",
             Visible = false,
             TopLevel = true,
-            OmniAttenuation = RetailLighting.GodotOmniDecayForRetailRemap,
-            ShadowEnabled = _configuration.Renderer.AuthoredPointLightShadows
+            OmniAttenuation = RetailLighting.GodotOmniDecayForRetailRemap
         };
         var rgb = FalloutPlacedLightResolver.NormalizeLightColor(_pipBoyLightSource.Definition.ColorRgb);
         _pipBoyWorldLight.LightColor = RetailLighting.GodotLightColor(new(rgb[0], rgb[1], rgb[2]));
@@ -58,7 +57,8 @@ internal partial class RuntimeNativePlayer
         if (input.IsActionPressed(action, allowEcho: false))
         {
             if (!CanUsePipBoyButton) return false;
-            _pipBoyLight.Press(); return true;
+            _pipBoyLight.Press();
+            return true;
         }
         if (input.IsActionReleased(action) && _pipBoyLight.Pressed)
         {
@@ -72,7 +72,11 @@ internal partial class RuntimeNativePlayer
     private void AdvancePipBoyButton(double delta)
     {
         if (_pipBoyLightSource is null) return;
-        if (!CanUsePipBoyButton || GetTree().Paused) { _pipBoyLight.Cancel(); return; }
+        if (!CanUsePipBoyButton || GetTree().Paused)
+        {
+            _pipBoyLight.Cancel();
+            return;
+        }
         _pipBoyLight.Advance(delta, _presentationRecords!.NumericSettings.Float("fPlayerPipBoyLightTimer"));
     }
 

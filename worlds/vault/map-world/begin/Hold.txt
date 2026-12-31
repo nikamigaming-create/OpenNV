@@ -1,0 +1,25 @@
+; The add-ons open their first messages as soon as the player is anywhere but in the doctor's house. In the vault they wait.
+; They keep their own rule after it: out of the doctor's door, five seconds later.
+ref rQuest
+begin function {}
+	let rQuest := GetFormFromMod "HonestHearts.esm" "008891"
+	if IsFormValid rQuest
+		SetVariable "fStartTimer" 5 rQuest
+		SetVariable "nEnableDLC" 0 rQuest
+	endif
+	let rQuest := GetFormFromMod "OldWorldBlues.esm" "002FCA"
+	if IsFormValid rQuest
+		SetVariable "fStartTimer" 5 rQuest
+		SetVariable "nEnableDLC" 0 rQuest
+	endif
+	let rQuest := GetFormFromMod "LonesomeRoad.esm" "003603"
+	if IsFormValid rQuest
+		SetVariable "fStartTimer" 5 rQuest
+		SetVariable "nEnableDLC" 0 rQuest
+	endif
+	let rQuest := GetFormFromMod "GunRunnersArsenal.esm" "00093C"
+	if IsFormValid rQuest
+		SetVariable "fStartTimer" 5 rQuest
+		SetVariable "nEnableDLC" 0 rQuest
+	endif
+end

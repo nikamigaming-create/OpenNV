@@ -1,0 +1,22 @@
+; Verify the actual base model while the ground streams in. A cold model
+; can otherwise enter Havok before the provider has a complete wheel rig.
+ref rBase
+begin function {rBase}
+    SetFunctionValue 0
+    if eval !(IsFormValid rBase)
+        return
+    endif
+    if eval !(ModelHasBlock rBase "Body") || !(ModelHasBlock rBase "RotControl")
+        return
+    endif
+    if eval !(ModelHasBlock rBase "WheelFL") || !(ModelHasBlock rBase "WheelFR")
+        return
+    endif
+    if eval !(ModelHasBlock rBase "WheelRL") || !(ModelHasBlock rBase "WheelRR")
+        return
+    endif
+    if eval !(ModelHasBlock rBase "SteerFL") || !(ModelHasBlock rBase "SteerFR")
+        return
+    endif
+    SetFunctionValue 1
+end

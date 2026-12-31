@@ -33,13 +33,18 @@ internal static partial class RuntimeKnowledgeGraph
         }
 
         internal string Name(string name) => Node("name:" + name.ToLowerInvariant(), "name", name.ToLowerInvariant());
-        public void Dispose() { _nodes.Dispose(); _edges.Dispose(); }
+        public void Dispose()
+        {
+            _nodes.Dispose();
+            _edges.Dispose();
+        }
     }
 
     internal static int Run(string reference, string output, string[] audits)
     {
         var repository = Directory.GetCurrentDirectory();
-        reference = Path.GetFullPath(reference); output = Path.GetFullPath(output);
+        reference = Path.GetFullPath(reference);
+        output = Path.GetFullPath(output);
         var local = Path.GetFullPath(Path.Combine(repository, "local")) + Path.DirectorySeparatorChar;
         if (!output.StartsWith(local, StringComparison.OrdinalIgnoreCase) ||
             output.StartsWith(reference + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
@@ -49,7 +54,7 @@ internal static partial class RuntimeKnowledgeGraph
         var revision = Git(repository, "rev-parse", "HEAD").Trim();
         var referenceFiles = Git(reference, "ls-files", "-z").Split('\0', StringSplitOptions.RemoveEmptyEntries);
         var files = Git(repository, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
-            "runtime", "tools", "contract-tests", "docs/implementation-plan.md")
+            "runtime", "tools", "contract-tests", "docs/plan.md")
             .Split('\0', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToArray();
         Build(reference, repository, output, audits, referenceFiles, files, referenceRevision, revision);
         Console.WriteLine(File.ReadAllText(Path.Combine(output, "summary.json")));
@@ -124,7 +129,8 @@ internal static partial class RuntimeKnowledgeGraph
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new IOException("Could not start Git inventory.");
         var errors = process.StandardError.ReadToEndAsync();
-        var result = process.StandardOutput.ReadToEnd(); process.WaitForExit();
+        var result = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
         if (process.ExitCode != 0) throw new IOException("Git inventory failed: " + errors.GetAwaiter().GetResult());
         return result;
     }
@@ -157,7 +163,8 @@ internal static partial class RuntimeKnowledgeGraph
             var row = document.RootElement;
             if (!(row.GetProperty("id").GetString()!.Contains(term, StringComparison.OrdinalIgnoreCase) ||
                   row.GetProperty("label").GetString()!.Contains(term, StringComparison.OrdinalIgnoreCase))) continue;
-            selected.Add(row.GetProperty("id").GetString()!); Console.WriteLine(line);
+            selected.Add(row.GetProperty("id").GetString()!);
+            Console.WriteLine(line);
         }
         foreach (var line in File.ReadLines(Path.Combine(directory, "edges.jsonl")))
         {

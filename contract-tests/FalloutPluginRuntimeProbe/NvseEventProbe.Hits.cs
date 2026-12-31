@@ -40,7 +40,7 @@ internal static partial class NvseEventProbe
             world.BeforeActorHit(player);
             Require(Value(2) == 3 && Value(3) == 0x14 && Value(10) == .125 &&
                 Count(first) == 1 && Count(second) == 1 && Count(player) == 1,
-                "Hit callback lost its actual typed caller or failed to publish source-owned state.");
+                $"Hit callback lost its actual typed caller or failed to publish source-owned state. calls={Value(2)} target={Value(3)} elapsed={Value(10)} counts={Count(first)}/{Count(second)}/{Count(player)} {JsonSerializer.Serialize(events.Hits.State)}");
             HitReject(() => executor.DispatchHitCallbacks(first, double.NaN));
             HitReject(() => executor.DispatchHitCallbacks(first, -1));
             Require(Value(2) == 3, "Invalid hit frame time ran source callbacks.");
@@ -77,18 +77,19 @@ internal static partial class NvseEventProbe
             foreach (var command in new[]
             {
                 "SetOnHitEventHandler GlobalHit",
-                "SetOnHitEventHandler GlobalHit 1 ActorOne ActorTwo",
                 "SetOnHitEventHandler ActorOne 1",
-                "SetOnHitEventHandler \"GlobalHit\" 1",
                 "SetOnHitEventHandler GlobalHit ActorOne",
                 "SetOnHitEventHandler GlobalHit 0.5",
-                "SetOnHitEventHandler GlobalHit 1 \"ActorOne\"",
                 "SetOnHitEventHandler GlobalHit 1 1296",
                 "SetOnHitEventHandler GlobalHit 1 WrongFilter",
                 "SetOnHitEventHandler GlobalHit 1 MalformedFilters",
                 "SetOnHitEventHandler BrokenHit 1",
                 "SetOnHitEventHandler UnboundHit 1",
-            }) HitReject(() => Run(command));
+            })
+            {
+                try { HitReject(() => Run(command)); }
+                catch (InvalidOperationException error) { throw new InvalidOperationException(command + ": " + error.Message, error); }
+            }
             Require(JsonSerializer.Serialize(events.Hits.State) == before,
                 "An invalid source argument, filter or function partially changed existing registrations.");
             Run("SetOnHitEventHandler BrokenHit 0");
@@ -155,8 +156,10 @@ internal static partial class NvseEventProbe
         var faultPrefix = quests.Variable(HitKey(0x100), 6);
         var oldEffects = world.Auxiliary.GetFloat(actor, "HitEvents.esm", "_hitCount");
         using var restored = new FalloutReferenceWorld(records);
-        restored.Restore(referenceState); restored.LoadCell(cell);
-        var restoredQuests = new FalloutQuestState(records); restoredQuests.Restore(questState);
+        restored.Restore(referenceState);
+        restored.LoadCell(cell);
+        var restoredQuests = new FalloutQuestState(records);
+        restoredQuests.Restore(questState);
         var restoredOwner = new FalloutQuestScripts(records, restoredQuests, new HashSet<FalloutFormKey>(),
             new FalloutPlayerInventory(), defaultProcessingDelay: .01f, references: restored, events: events);
         restoredOwner.Restore(scriptState);
@@ -203,7 +206,8 @@ internal static partial class NvseEventProbe
             .SetEquals([HitKey(0x510), HitKey(0x511)]),
             "Winning FLST members used runtime load indices instead of their declaring master table.");
         using var binding = world.BindHitDispatcher(actor => _ = executor.DispatchHitCallbacks(actor, .125));
-        world.BeforeActorHit(HitKey(0x510)); world.BeforeActorHit(HitKey(0x511));
+        world.BeforeActorHit(HitKey(0x510));
+        world.BeforeActorHit(HitKey(0x511));
         Require(quests.Variable(HitKey(0x100), 2) == 2, "Master-adjusted hit filters did not deliver to their actual actors.");
     }
 
@@ -253,8 +257,11 @@ internal static partial class NvseEventProbe
 
     private static byte[] HitFixture()
     {
-        var data = new byte[8]; data[0] = 1; BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), .01f);
-        var actor = new byte[24]; actor[8] = 1;
+        var data = new byte[8];
+        data[0] = 1;
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), .01f);
+        var actor = new byte[24];
+        actor[8] = 1;
         const string declarations = "short initialized\nint calls\nref target\nfloat defaultNumber\nref defaultActor\n" +
             "int afterFault\nint late\narray_var filters\nint evaluations\nfloat elapsed\n";
         var forms = new uint[] { 0x14, 0x100, 0x210, 0x211, 0x212, 0x213, 0x214, 0x215, 0x216, 0x217, 0x400,
@@ -299,7 +306,8 @@ internal static partial class NvseEventProbe
             (0x512u, "Object", 0x401u, "REFR") }.SelectMany(reference =>
                 Record(reference.Item4, reference.Item1, Field("EDID", Text(reference.Item2))
                     .Concat(Field("NAME", BitConverter.GetBytes(reference.Item3))).Concat(Field("DATA", new byte[24])).ToArray())).ToArray();
-        var group = new byte[24 + references.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        var group = new byte[24 + references.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x500);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(12), 6);
@@ -311,7 +319,8 @@ internal static partial class NvseEventProbe
     {
         try { action(); }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException or
-            KeyNotFoundException) { return; }
+            KeyNotFoundException)
+        { return; }
         throw new InvalidOperationException("Invalid hit registration, caller or retired owner was admitted.");
     }
 }

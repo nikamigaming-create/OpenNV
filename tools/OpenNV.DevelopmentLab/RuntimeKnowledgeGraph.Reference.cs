@@ -11,7 +11,8 @@ internal static partial class RuntimeKnowledgeGraph
             var path = InputPath(root, relative);
             var file = graph.Node("reference-file:" + relative, "reference-file", relative,
                 new { path = relative, sha256 = Hash(path), bytes = new FileInfo(path).Length });
-            graph.Edge(revision, "contains", file, "git-file-inventory"); Classify(graph, file, relative);
+            graph.Edge(revision, "contains", file, "git-file-inventory");
+            Classify(graph, file, relative);
         }
         var manifestPath = InputPath(root, "build/units.json");
         using var manifest = JsonDocument.Parse(File.ReadAllBytes(manifestPath));
@@ -39,7 +40,8 @@ internal static partial class RuntimeKnowledgeGraph
                 ContractReference(graph, id, symbol);
                 var name = SymbolName(symbol);
                 if (name is not null) graph.Edge(id, "declared-name", graph.Name(name), "symbol-spelling-not-semantics");
-                ++functions; bytes += size;
+                ++functions;
+                bytes += size;
                 if (uniqueAddresses.TryGetValue(address, out var priorSize) && priorSize != size)
                     throw new InvalidDataException("Reference function address has conflicting extents.");
                 uniqueAddresses[address] = size;

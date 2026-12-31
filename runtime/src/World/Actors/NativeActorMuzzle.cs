@@ -37,10 +37,15 @@ internal sealed class NativeActorMuzzle(FalloutPluginStack records, RuntimeLiveC
     {
         var path = (projectile.Flags & 8) == 0 ? null : projectile.MuzzleFlash;
         if (_path == path && _lightForm == projectile.MuzzleLight && _audioOwner == sounds) return;
-        _light?.Free(); _light = null; _lightForm = null;
+        _light?.Free();
+        _light = null;
+        _lightForm = null;
         LightError = null;
         RetireSounds();
-        _root?.Free(); _root = null; _playback = null; _path = null;
+        _root?.Free();
+        _root = null;
+        _playback = null;
+        _path = null;
         if (path is null) return;
         if (!content.TryRead(path, null, out var bytes, out _)) throw new FileNotFoundException(path);
         var scene = RuntimeNativeNifMeshBuilder.Build(FalloutNifFile.Read(bytes), units, contentSource: content);
@@ -66,17 +71,26 @@ internal sealed class NativeActorMuzzle(FalloutPluginStack records, RuntimeLiveC
                         OmniRange = source.RadiusGameUnits * units,
                         OmniAttenuation = RetailLighting.GodotOmniDecayForRetailRemap,
                     };
-                    socket.AddChild(_light); _lightForm = form;
+                    socket.AddChild(_light);
+                    _lightForm = form;
                 }
                 catch (NotSupportedException error)
                 {
-                    _lightForm = form; LightError = error.Message;
+                    _lightForm = form;
+                    LightError = error.Message;
                     GD.PushWarning($"OPENNV_MUZZLE_LIGHT_UNBOUND source={form} {error.Message}");
                 }
             }
-            _root = scene.Root; _path = path; _audioOwner = sounds;
+            _root = scene.Root;
+            _path = path;
+            _audioOwner = sounds;
         }
-        catch { scene.Root.Free(); _playback = null; throw; }
+        catch
+        {
+            scene.Root.Free();
+            _playback = null;
+            throw;
+        }
     }
 
     internal void Flash()
@@ -94,9 +108,14 @@ internal sealed class NativeActorMuzzle(FalloutPluginStack records, RuntimeLiveC
     internal void Retire()
     {
         RetireSounds();
-        _light?.Free(); _light = null;
-        _root?.Free(); _root = null;
-        _playback = null; _path = null; _lightForm = null; _audioOwner = null;
+        _light?.Free();
+        _light = null;
+        _root?.Free();
+        _root = null;
+        _playback = null;
+        _path = null;
+        _lightForm = null;
+        _audioOwner = null;
     }
 
     internal void Advance(double delta)

@@ -9,7 +9,8 @@ internal static partial class QuestGraphAuditContracts
     {
         InspectionCallBoundary();
         var game = Path.Combine(directory, "source-call-inputs");
-        var data = Path.Combine(game, "Data"); Directory.CreateDirectory(data);
+        var data = Path.Combine(game, "Data");
+        Directory.CreateDirectory(data);
         var script = "scn AuthoredCallDenominator\nfloat counter\nbegin GameMode\n" +
             "if 0 && GetSecondsPassed > 0\nset counter to ((GetSecondsPassed + GetSecondsPassed))\n" +
             "elseif GetSecondsPassed > 0\nlet counter := GetSecondsPassed + (GetSecondsPassed)\n" +
@@ -17,13 +18,15 @@ internal static partial class QuestGraphAuditContracts
             "while GetSecondsPassed\neval (GetSecondsPassed + GetSecondsPassed)\nbreak\nloop\n" +
             "set counter to ( GetSecondsPassed + )\nif UnboundSourceName > 0\neval GetSecondsPassed\nendif\n" +
             "OpaqueStatement (GetSecondsPassed)\nend";
-        var local = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(local, 1);
+        var local = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(local, 1);
         var original = Path.Combine(data, "FalloutNV.esm");
         File.WriteAllBytes(original, Join(Header(), Record("SCPT", 0x900, 0,
             Field("EDID", Text("AuthoredCallDenominator")), Field("SCHR", ScriptHeader()),
             Field("SLSD", local), Field("SCVR", Text("counter")), Field("SCTX", Text(script)))));
         ModContentContracts.WriteArchive(Path.Combine(data, "FalloutNV.bsa"), "authored resource sibling");
-        var ini = Path.Combine(game, "archives.ini"); File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
+        var ini = Path.Combine(game, "archives.ini");
+        File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
         var before = SHA256.HashData(File.ReadAllBytes(original));
         using (var source = RuntimeLiveContentSource.Open(game, RuntimeLiveContentSource.FalloutNewVegasGame,
             activePlugins: ["FalloutNV.esm"], archiveIniPath: ini))
@@ -76,13 +79,15 @@ internal static partial class QuestGraphAuditContracts
     private static void SourceCallAbsence(string directory, bool unread)
     {
         var game = Path.Combine(directory, unread ? "unread-call-inputs" : "absent-call-inputs");
-        var data = Path.Combine(game, "Data"); Directory.CreateDirectory(data);
+        var data = Path.Combine(game, "Data");
+        Directory.CreateDirectory(data);
         var original = Path.Combine(data, "FalloutNV.esm");
         var record = unread ? Record("FUTR", 0x910, FalloutPluginRecord.CompressedFlag, new byte[4]) :
             Record("INFO", 0x910, 0, Field("SCHR", ScriptHeader(2)), Field("SCDA", [0xee, 0xff]));
         File.WriteAllBytes(original, Join(Header(), record));
         ModContentContracts.WriteArchive(Path.Combine(data, "FalloutNV.bsa"), "authored source sibling");
-        var ini = Path.Combine(game, "archives.ini"); File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
+        var ini = Path.Combine(game, "archives.ini");
+        File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
         var before = SHA256.HashData(File.ReadAllBytes(original));
         using (var source = RuntimeLiveContentSource.Open(game, RuntimeLiveContentSource.FalloutNewVegasGame,
             activePlugins: ["FalloutNV.esm"], archiveIniPath: ini))
@@ -130,7 +135,9 @@ internal static partial class QuestGraphAuditContracts
 
     private static void InspectionCallBoundary()
     {
-        var calls = 0; var reads = 0; var writes = 0;
+        var calls = 0;
+        var reads = 0;
+        var writes = 0;
         var resolutions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         FalloutScriptFunction? Function(string name)
         {
@@ -138,10 +145,22 @@ internal static partial class QuestGraphAuditContracts
                 Array.Empty<FalloutScriptArgumentKind>() : name == "Nested" ? [FalloutScriptArgumentKind.Number] : null;
             if (signature is null) return null;
             resolutions.Add(name);
-            return new(signature, _ => { ++calls; throw new InvalidOperationException("Inspection invoked an expression function."); });
+            return new(signature, _ =>
+            {
+                ++calls;
+                throw new InvalidOperationException("Inspection invoked an expression function.");
+            });
         }
-        var values = new FalloutScriptValueContext(_ => { ++reads; throw new InvalidOperationException("Inspection read source state."); },
-            (_, _) => { ++writes; throw new InvalidOperationException("Inspection wrote source state."); });
+        var values = new FalloutScriptValueContext(_ =>
+        {
+            ++reads;
+            throw new InvalidOperationException("Inspection read source state.");
+        },
+            (_, _) =>
+            {
+                ++writes;
+                throw new InvalidOperationException("Inspection wrote source state.");
+            });
         var context = new FalloutScriptInspectionContext(values, Function,
             (_, _) => throw new NotSupportedException("An unknown user function has no fixture signature."));
         var program = FalloutGameModeProgram.Read("begin GameMode\n" +

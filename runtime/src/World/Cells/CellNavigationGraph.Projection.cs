@@ -83,7 +83,8 @@ internal sealed partial class CellNavigationGraph
             int Build(int start, int count)
             {
                 var first = meshes[indices[start]].ProjectionBounds;
-                var minimum = first.Minimum; var maximum = first.Maximum;
+                var minimum = first.Minimum;
+                var maximum = first.Maximum;
                 var firstMesh = indices[start];
                 for (var index = start + 1; index < start + count; index++)
                 {
@@ -92,7 +93,8 @@ internal sealed partial class CellNavigationGraph
                     maximum = new(Math.Max(maximum.X, bounds.Maximum.X), Math.Max(maximum.Y, bounds.Maximum.Y), Math.Max(maximum.Z, bounds.Maximum.Z));
                     firstMesh = Math.Min(firstMesh, indices[index]);
                 }
-                var slot = nodes.Count; nodes.Add(default);
+                var slot = nodes.Count;
+                nodes.Add(default);
                 if (count == 1)
                     nodes[slot] = new(minimum, maximum, indices[start], -1, -1, firstMesh);
                 else
@@ -102,12 +104,14 @@ internal sealed partial class CellNavigationGraph
                     if ((double)maximum.Z - minimum.Z > (double)maximum[axis] - minimum[axis]) axis = 2;
                     Array.Sort(indices, start, count, Comparer<int>.Create((left, right) =>
                     {
-                        var a = meshes[left].ProjectionBounds; var b = meshes[right].ProjectionBounds;
+                        var a = meshes[left].ProjectionBounds;
+                        var b = meshes[right].ProjectionBounds;
                         var order = ((double)a.Minimum[axis] + a.Maximum[axis]).CompareTo((double)b.Minimum[axis] + b.Maximum[axis]);
                         return order != 0 ? order : left.CompareTo(right);
                     }));
                     var half = count / 2;
-                    var left = Build(start, half); var right = Build(start + half, count - half);
+                    var left = Build(start, half);
+                    var right = Build(start + half, count - half);
                     nodes[slot] = new(minimum, maximum, -1, left, right, firstMesh);
                 }
                 return slot;
@@ -147,7 +151,12 @@ internal sealed partial class CellNavigationGraph
                 {
                     if (best is { } retained && priority.Distance > retained.DistanceSquared) break;
                     var node = _nodes[index];
-                    if (node.Mesh < 0) { Enqueue(node.Left); Enqueue(node.Right); continue; }
+                    if (node.Mesh < 0)
+                    {
+                        Enqueue(node.Left);
+                        Enqueue(node.Right);
+                        continue;
+                    }
                     var mesh = _meshes[node.Mesh];
                     if (mesh.NearestVerticalTriangle(point) is not { } nearest) continue;
                     if (best is null || nearest.DistanceSquared < best.Value.DistanceSquared ||
@@ -188,7 +197,12 @@ internal sealed partial class CellNavigationGraph
                     // leaf-box distances. Equality must remain visitable.
                     if (hasBest && priority.Distance > best.DistanceSquared) break;
                     var node = _nodes[index];
-                    if (node.Mesh < 0) { Enqueue(node.Left); Enqueue(node.Right); continue; }
+                    if (node.Mesh < 0)
+                    {
+                        Enqueue(node.Left);
+                        Enqueue(node.Right);
+                        continue;
+                    }
                     var mesh = _meshes[node.Mesh];
                     var nearest = mesh.NearestTriangle(point);
                     if (!hasBest || nearest.DistanceSquared < best.DistanceSquared ||

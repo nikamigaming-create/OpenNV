@@ -25,7 +25,8 @@ internal sealed record FalloutSandboxDailyWindow(int Slot, uint Day, float Start
 
     internal bool Contains(uint day, float hour)
     {
-        Validate(); ValidateHour(hour);
+        Validate();
+        ValidateHour(hour);
         var end = End();
         return day >= Day && day <= end.Day && (day != Day || hour >= StartHour) &&
             (day != end.Day || hour < end.Hour);

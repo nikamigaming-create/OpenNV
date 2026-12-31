@@ -14,7 +14,8 @@ internal static class PerkParameterContracts
         {
             var basePath = Path.Combine(directory, "Perks.esm");
             var patchPath = Path.Combine(directory, "Patch.esp");
-            var scriptHeader = new byte[20]; scriptHeader[16] = 1;
+            var scriptHeader = new byte[20];
+            scriptHeader[16] = 1;
             BinaryPrimitives.WriteUInt32LittleEndian(scriptHeader.AsSpan(12), 3);
             var baseBytes = Join(Header(), MixedPerk(2, 1),
                 Record("NPC_", 7), Record("RACE", 8), Record("SPEL", 40),
@@ -33,7 +34,8 @@ internal static class PerkParameterContracts
                 Weapon(), Setting(0x30, "fDamageWeaponMult", 1), Setting(0x31, "fDamageSkillBase", 1),
                 Setting(0x32, "fDamageSkillMult", 0));
             var patchBytes = Join(Header("Perks.esm"), MixedPerk(3, 2));
-            File.WriteAllBytes(basePath, baseBytes); File.WriteAllBytes(patchPath, patchBytes);
+            File.WriteAllBytes(basePath, baseBytes);
+            File.WriteAllBytes(patchPath, patchBytes);
             using var records = FalloutPluginStack.Load(directory, ["Perks.esm", "Patch.esp"]);
             FalloutFormKey Key(uint id) => new("Perks.esm", id);
             var owner = records.PerkParameters;
@@ -59,7 +61,8 @@ internal static class PerkParameterContracts
             var quests = new FalloutQuestState(records);
             var executor = new FalloutReferenceScripts(records, world, quests, new((_, _) => false,
                 _ => throw new InvalidOperationException("Perk commands invented a presentation effect.")));
-            var quest = records.GetEffective(Key(0x10)); var definition = records.GetEffective(Key(0x11));
+            var quest = records.GetEffective(Key(0x10));
+            var definition = records.GetEffective(Key(0x11));
             void Run(string body) => executor.ExecuteProgram(quest, definition,
                 FalloutGameModeProgram.Read("begin GameMode\n" + body + "\nend"), 0);
             Run("set currentPerk to TestPerk\nSetNthPerkEntryValue1 (currentPerk) 1 4\n" +
@@ -99,13 +102,15 @@ internal static class PerkParameterContracts
         }
         finally
         {
-            File.Delete(Path.Combine(directory, "Perks.esm")); File.Delete(Path.Combine(directory, "Patch.esp"));
+            File.Delete(Path.Combine(directory, "Perks.esm"));
+            File.Delete(Path.Combine(directory, "Patch.esp"));
             Directory.Delete(directory);
         }
     }
 
     private static byte[] MixedPerk(float damage, float spread) => Record("PERK", 1, Field("EDID", Text("TestPerk")),
         Field("FULL", Text("Display name differs from the compiled identity")),
+        Field("DATA", [0, 0, 1, 1, 0]),
         Field("PRKE", [1, 0, 0]), Field("DATA", BitConverter.GetBytes(40u)), Field("PRKF", []),
         Numeric(0, 3, 1, damage), Numeric(34, 3, 1, spread));
     private static byte[] Numeric(byte entry, byte function, byte type, params float[] values) => Join(
@@ -113,7 +118,9 @@ internal static class PerkParameterContracts
         Field("EPFD", values.SelectMany(BitConverter.GetBytes).ToArray()), Field("PRKF", []));
     private static byte[] Weapon()
     {
-        var data = new byte[120]; BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(104), 41);
+        var data = new byte[120];
+        data[0] = 3;
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(104), 41);
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(116), 1);
         return Record("WEAP", 0x20, Field("DNAM", data));
     }
@@ -122,23 +129,34 @@ internal static class PerkParameterContracts
     private static byte[] Setting(uint id, string name, float value) => Record("GMST", id, Field("EDID", Text(name)), Field("DATA", BitConverter.GetBytes(value)));
     private static byte[] Local(uint index, string name)
     {
-        var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, index);
+        var data = new byte[24];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, index);
         return Join(Field("SLSD", data), Field("SCVR", Text(name)));
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] fields) => fields.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException or ArgumentException) { return; }

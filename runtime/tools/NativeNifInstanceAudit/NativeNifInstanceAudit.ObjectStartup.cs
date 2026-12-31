@@ -11,10 +11,15 @@ public partial class NativeNifInstanceAudit
             var sample = -1f;
             var starts = 0;
             var player = Player();
-            var owner = new Node3D(); owner.AddChild(player);
+            var owner = new Node3D();
+            owner.AddChild(player);
             try
             {
-                player.TextKeyHandler = key => { if (key.SourceSeconds == 0) starts++; return "handled"; };
+                player.TextKeyHandler = key =>
+                {
+                    if (key.SourceSeconds == 0) starts++;
+                    return "handled";
+                };
                 player.Configure([new(name, 0, 1, 0, 3, [new(time => sample = time)])
                 { TextKeys = [new(0, "start"), new(3, "end")] }], autoStartManagedLoops: false);
                 player.ConfigureObjectDefaultStartup();
@@ -29,7 +34,10 @@ public partial class NativeNifInstanceAudit
             }
             finally { owner.Free(); }
         }
-        var lowercase = Player(); var ambiguous = Player(); var requested = Player(); var caller = Player();
+        var lowercase = Player();
+        var ambiguous = Player();
+        var requested = Player();
+        var caller = Player();
         var direct = new RuntimeNifControllerPlayer();
         try
         {
@@ -73,6 +81,13 @@ public partial class NativeNifInstanceAudit
                 "Object defaults restarted, looped or stole an independent clamped APP_TIME morph.");
             GD.Print("OPENNV_OBJECT_DEFAULT_STARTUP_PASS canonicalCase=true liveChannels=true savedPhase=true consumedStartKeys=true explicitFirst=true callerOwnerRetained=true ambiguousUnbound=true directMorphClamp=true pixels=unverified");
         }
-        finally { lowercase.Free(); ambiguous.Free(); requested.Free(); caller.Free(); direct.Free(); }
+        finally
+        {
+            lowercase.Free();
+            ambiguous.Free();
+            requested.Free();
+            caller.Free();
+            direct.Free();
+        }
     }
 }

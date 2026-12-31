@@ -1,0 +1,21 @@
+; Somebody of the game's own on the road, in one of the places from 0 on, which are filled in order. Makes them if nobody is there yet.
+; iBase is the number in FalloutNV.esm.
+int iSlot
+int iBase
+ref rWho
+ref rBase
+ref rStand
+begin function {iSlot, iBase}
+    if iSlot < player.AuxVarSize "_FCLiveWho"
+        let rWho := player.AuxVarGetRef "_FCLiveWho" iSlot
+        if eval IsReference rWho
+            SetFunctionValue rWho
+            return
+        endif
+    endif
+    let rBase := BuildRef 0 iBase
+    let rStand := GetFormFromMod "OpenNV.esp" "000A01"
+    let rWho := rStand.PlaceAtMe rBase 1 0 0
+    player.AuxVarSetRef "_FCLiveWho" rWho iSlot
+    SetFunctionValue rWho
+end

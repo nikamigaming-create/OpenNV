@@ -1,0 +1,30 @@
+; Puts everything of the other lands' roads away, and the last hill's things with it, which they borrow. Harmless at any time.
+int iPart
+ref rThing
+ref rCall
+begin function {}
+    let rCall := CompileScript "FCVault/HillClear.txt"
+    Call rCall
+    let rCall := CompileScript "FCVault/LandLight.txt"
+    Call rCall (0 - 1)
+    let iPart := 0
+    while iPart < 4
+        let rThing := BuildRef (GetModIndex "OpenNV.esp") (7714 + iPart)
+        if iPart < 2
+            rThing.SetPosEx 0 0 (0 - 900)
+        elseif rThing.GetDisabled == 0
+            rThing.Disable 0
+        endif
+        let iPart += 1
+    loop
+    let iPart := 0
+    while iPart < 3
+        let rThing := BuildRef (GetModIndex "OpenNV.esp") (7736 + iPart)
+        rThing.SetPosEx 0 (0 - 27000) (0 - 9000)
+        let iPart += 1
+    loop
+    player.AuxVarErase "*FCLandUse"
+    player.AuxVarErase "*FCLandKnock"
+    player.AuxVarErase "_FCLandStep"
+    player.AuxVarErase "_FCLandBeat"
+end

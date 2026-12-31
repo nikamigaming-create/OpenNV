@@ -111,7 +111,11 @@ internal sealed class LiveGameView : Panel
         if (_thumbnail == 0)
         {
             var result = DwmRegisterThumbnail(form.Handle, _sourceWindow, out _thumbnail);
-            if (result != 0) { _compositorError = $"DWM registration 0x{result:X8}"; return; }
+            if (result != 0)
+            {
+                _compositorError = $"DWM registration 0x{result:X8}";
+                return;
+            }
             _thumbnailSource = _sourceWindow;
             _thumbnailDestination = destination;
         }
@@ -122,7 +126,9 @@ internal sealed class LiveGameView : Panel
         {
             Flags = 1 | 4 | 8 | 16,
             Destination = new() { Left = origin.X, Top = origin.Y, Right = origin.X + fitted.Width, Bottom = origin.Y + fitted.Height },
-            Opacity = 255, Visible = Visible && form.Visible, ClientOnly = true,
+            Opacity = 255,
+            Visible = Visible && form.Visible,
+            ClientOnly = true,
         };
         var updated = DwmUpdateThumbnailProperties(_thumbnail, ref properties);
         _compositorError = updated == 0 ? null : $"DWM update 0x{updated:X8}";
@@ -132,7 +138,9 @@ internal sealed class LiveGameView : Panel
     private void ReleaseThumbnail()
     {
         if (_thumbnail != 0) _ = DwmUnregisterThumbnail(_thumbnail);
-        _thumbnail = 0; _thumbnailSource = 0; _thumbnailDestination = 0;
+        _thumbnail = 0;
+        _thumbnailSource = 0;
+        _thumbnailDestination = 0;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -149,7 +157,7 @@ internal sealed class LiveGameView : Panel
     [DllImport("dwmapi.dll")] private static extern int DwmRegisterThumbnail(nint destination, nint source, out nint thumbnail);
     [DllImport("dwmapi.dll")] private static extern int DwmUpdateThumbnailProperties(nint thumbnail, ref ThumbnailProperties properties);
     [DllImport("dwmapi.dll")] private static extern int DwmUnregisterThumbnail(nint thumbnail);
-    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetClientRect(nint window, out NativeRect rectangle);
+    [DllImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetClientRect(nint window, out NativeRect rectangle);
 
     internal Rectangle DisplayBounds(int width, int height)
     {
@@ -160,7 +168,12 @@ internal sealed class LiveGameView : Panel
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { ReleaseThumbnail(); _nativePreview?.Dispose(); _nativePreview = null; }
+        if (disposing)
+        {
+            ReleaseThumbnail();
+            _nativePreview?.Dispose();
+            _nativePreview = null;
+        }
         base.Dispose(disposing);
     }
 }

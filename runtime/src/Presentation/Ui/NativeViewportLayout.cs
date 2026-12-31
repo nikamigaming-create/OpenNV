@@ -10,13 +10,18 @@ internal sealed class NativeViewportLayout : IDisposable
     private bool _disposed;
     internal NativeViewportLayout(Control owner, Action layout)
     {
-        _viewport = owner.GetViewport(); _layout = layout;
+        _viewport = owner.GetViewport();
+        _layout = layout;
         _viewport.SizeChanged += _layout;
-        Callable.From(() => { if (!_disposed && owner.IsInsideTree()) _layout(); }).CallDeferred();
+        Callable.From(() =>
+        {
+            if (!_disposed && owner.IsInsideTree()) _layout();
+        }).CallDeferred();
     }
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true; _viewport.SizeChanged -= _layout;
+        _disposed = true;
+        _viewport.SizeChanged -= _layout;
     }
 }

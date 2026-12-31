@@ -20,10 +20,9 @@ internal partial class RuntimeNativePlayer
 
     private float PlayerReloadSpeed()
     {
-        var settings = (_presentationRecords ?? throw new InvalidOperationException("Reload has no owned settings.")).NumericSettings;
-        return FalloutWeaponReloadSpeed.Calculate(
-            (_combatActorValue ?? throw new NotSupportedException("Reload has no current player actor-value owner."))(10),
-            settings.Float("fAgilityReloadBase"), settings.Float("fAgilityReloadModifier"),
+        return FalloutWeaponReloadSpeed.FromSource(
+            _presentationRecords ?? throw new InvalidOperationException("Reload has no owned settings."),
+            _combatActorValue ?? throw new NotSupportedException("Reload has no current player actor-value owner."),
             (_combatPerks ?? throw new NotSupportedException("Reload has no current player perk owner."))(),
             _combatCondition ?? throw new NotSupportedException("Reload has no player perk-condition owner."));
     }
@@ -65,11 +64,18 @@ internal partial class RuntimeNativePlayer
         var first = _firstPerson!.PrepareAction(group);
         _thirdPerson!.PrepareAction(group);
         _weaponActionKeys = ActionTimeline(first, weapon, attack: false);
-        _weaponAction = group; _weaponActionClip = first; _weaponActionSeconds = 0; _weaponActionHitCount = 0;
-        _weaponActionVariant = null; _weaponActionStartPending = true; _weaponActionLooping = false;
+        _weaponAction = group;
+        _weaponActionClip = first;
+        _weaponActionSeconds = 0;
+        _weaponActionHitCount = 0;
+        _weaponActionVariant = null;
+        _weaponActionStartPending = true;
+        _weaponActionLooping = false;
         owner.Phase = opening ? IncrementalReloadPhase.Opening : IncrementalReloadPhase.Inserting;
-        owner.Inserted = false; owner.RepeatPending = false;
-        _firstPerson.SetAction(group, 0); _thirdPerson.SetAction(group, 0);
+        owner.Inserted = false;
+        owner.RepeatPending = false;
+        _firstPerson.SetAction(group, 0);
+        _thirdPerson.SetAction(group, 0);
         _aiming = false;
     }
 

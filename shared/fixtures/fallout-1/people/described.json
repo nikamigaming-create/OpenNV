@@ -1,0 +1,77 @@
+{
+ "Schema": "opennv-shared/people.described/v1.0",
+ "People": [
+  {
+   "Id": "fallout-1/person/ian",
+   "Script": "ian",
+   "Who": "Ian, a caravan guard between jobs, dark hair and a leather jacket",
+   "Female": false,
+   "Age": "adult",
+   "Height": 1,
+   "Shoulders": 1,
+   "Waist": 1,
+   "Features": {
+    "Stubble": 5,
+    "JawWide": 2
+   },
+   "Wears": [
+    "OutfitKings"
+   ],
+   "Voice": {
+    "Like": "silt",
+    "Depth": "middling",
+    "Age": "grown",
+    "Pace": "even",
+    "Accent": "Western American",
+    "Manner": "dry, dependable"
+   }
+  },
+  {
+   "Id": "fallout-1/person/gizmo",
+   "Script": "gizmo",
+   "Who": "Gizmo, who owns the casino and hardly leaves his chair",
+   "Female": false,
+   "Age": "adult",
+   "Height": 1,
+   "Shoulders": 1,
+   "Waist": 1,
+   "Wears": [
+    "OutfitPrewarCasualwear"
+   ],
+   "Stance": "hands_on_desk",
+   "Sculpted": "models/creatures/gizmo.glb",
+   "Voice": {
+    "Like": "ash",
+    "Depth": "low",
+    "Age": "grown",
+    "Pace": "slow",
+    "Accent": "Western American",
+    "Manner": "wheezing, greedy, contemptuous"
+   }
+  },
+  {
+   "Id": "fallout-1/person/katja",
+   "Script": "katja",
+   "Who": "Katja, who grew up on the street and picks locks",
+   "Female": true,
+   "Age": "young",
+   "Height": 1,
+   "Shoulders": 1,
+   "Waist": 1,
+   "Features": {
+    "EyesLarge": 2
+   },
+   "Wears": [
+    "OutfitMerc05"
+   ],
+   "Voice": {
+    "Like": "bramble",
+    "Depth": "middling",
+    "Age": "young",
+    "Pace": "brisk",
+    "Accent": "Western American",
+    "Manner": "street-quick, flirting"
+   }
+  }
+ ]
+}

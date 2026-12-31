@@ -12,7 +12,8 @@ internal static partial class CellGraphAuditContracts
         var game = Path.Combine(directory, "Game");
         var data = Path.Combine(game, "Data");
         var patch = Path.Combine(directory, "SelectedLayer");
-        Directory.CreateDirectory(Path.Combine(data, "meshes")); Directory.CreateDirectory(patch);
+        Directory.CreateDirectory(Path.Combine(data, "meshes"));
+        Directory.CreateDirectory(patch);
         try
         {
             File.WriteAllBytes(Path.Combine(data, Plugin), PluginFixture());
@@ -163,13 +164,16 @@ internal static partial class CellGraphAuditContracts
 
     private static byte[] TextureIdentityDds(byte tag)
     {
-        var bytes = DdsFixture(); bytes[128] = tag; return bytes;
+        var bytes = DdsFixture();
+        bytes[128] = tag;
+        return bytes;
     }
 
     private static void WriteTextureIdentityInput(string root, string relative, byte[] bytes)
     {
         var path = Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.WriteAllBytes(path, bytes);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, bytes);
     }
 
     private static byte[] TextureIdentityNif(string[] textures, string type = "BSShaderTextureSet", bool unknownBlock = false)
@@ -180,46 +184,104 @@ internal static partial class CellGraphAuditContracts
             (Type: "NiNode", Payload: Node([0, 0, 0], 1, -1, [])),
             (Type: type, Payload: Bytes(writer =>
             {
-                void Sized(string value) { var encoded = Encoding.UTF8.GetBytes(value); writer.Write(encoded.Length); writer.Write(encoded); }
+                void Sized(string value)
+                {
+                    var encoded = Encoding.UTF8.GetBytes(value);
+                    writer.Write(encoded.Length);
+                    writer.Write(encoded);
+                }
                 if (type == "BSShaderTextureSet")
-                { writer.Write(textures.Length); foreach (var path in textures) Sized(path); return; }
-                writer.Write(0); writer.Write(0u); writer.Write(-1); // ObjectNET.
+                {
+                    writer.Write(textures.Length);
+                    foreach (var path in textures) Sized(path);
+                    return;
+                }
+                writer.Write(0);
+                writer.Write(0u);
+                writer.Write(-1); // ObjectNET.
                 if (type == "NiSourceTexture")
                 {
-                    writer.Write((byte)1); writer.Write(1); writer.Write(-1);
-                    writer.Write(0u); writer.Write(0u); writer.Write(0u); writer.Write((byte)1); writer.Write(true); writer.Write(false); return;
+                    writer.Write((byte)1);
+                    writer.Write(1);
+                    writer.Write(-1);
+                    writer.Write(0u);
+                    writer.Write(0u);
+                    writer.Write(0u);
+                    writer.Write((byte)1);
+                    writer.Write(true);
+                    writer.Write(false);
+                    return;
                 }
-                writer.Write((ushort)0); writer.Write(0u); writer.Write(0u); writer.Write(0u); writer.Write(0f); writer.Write(0u); Sized(textures.Single());
-                if (type == "BSShaderNoLightingProperty") { writer.Write(1f); writer.Write(0f); writer.Write(1f); writer.Write(0f); }
+                writer.Write((ushort)0);
+                writer.Write(0u);
+                writer.Write(0u);
+                writer.Write(0u);
+                writer.Write(0f);
+                writer.Write(0u);
+                Sized(textures.Single());
+                if (type == "BSShaderNoLightingProperty")
+                {
+                    writer.Write(1f);
+                    writer.Write(0f);
+                    writer.Write(1f);
+                    writer.Write(0f);
+                }
                 if (type == "SkyShaderProperty") writer.Write(5u);
             }))
         }.ToList();
         if (unknownBlock) blocks.Insert(1, ("AuthoredUnknownTextureOwner", new byte[] { 1, 2, 3 }));
         return Bytes(writer =>
         {
-            void Sized(string value) { var encoded = Encoding.UTF8.GetBytes(value); writer.Write(encoded.Length); writer.Write(encoded); }
+            void Sized(string value)
+            {
+                var encoded = Encoding.UTF8.GetBytes(value);
+                writer.Write(encoded.Length);
+                writer.Write(encoded);
+            }
             writer.Write(Encoding.ASCII.GetBytes("Gamebryo File Format, Version 20.2.0.7\n"));
-            writer.Write(FalloutNifFile.Version); writer.Write((byte)1); writer.Write(FalloutNifFile.UserVersion);
-            writer.Write(blocks.Count); writer.Write(34u); writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
-            writer.Write((ushort)blocks.Count); foreach (var block in blocks) Sized(block.Type);
+            writer.Write(FalloutNifFile.Version);
+            writer.Write((byte)1);
+            writer.Write(FalloutNifFile.UserVersion);
+            writer.Write(blocks.Count);
+            writer.Write(34u);
+            writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+            writer.Write((ushort)blocks.Count);
+            foreach (var block in blocks) Sized(block.Type);
             for (var index = 0; index < blocks.Count; index++) writer.Write((ushort)index);
             foreach (var block in blocks) writer.Write(block.Payload.Length);
-            writer.Write((uint)strings.Length); writer.Write((uint)strings.Max(value => Encoding.UTF8.GetByteCount(value)));
-            foreach (var value in strings) Sized(value); writer.Write(0u);
+            writer.Write((uint)strings.Length);
+            writer.Write((uint)strings.Max(value => Encoding.UTF8.GetByteCount(value)));
+            foreach (var value in strings) Sized(value);
+            writer.Write(0u);
             foreach (var block in blocks) writer.Write(block.Payload);
-            writer.Write(1u); writer.Write(0);
+            writer.Write(1u);
+            writer.Write(0);
         });
     }
 
     private static void WriteTextureIdentityArchive(string path, byte[] payload)
     {
-        var folder = Encoding.ASCII.GetBytes("textures\0"); var name = Encoding.ASCII.GetBytes("archive-only.dds\0");
+        var folder = Encoding.ASCII.GetBytes("textures\0");
+        var name = Encoding.ASCII.GetBytes("archive-only.dds\0");
         using var writer = new BinaryWriter(File.Create(path));
-        writer.Write(0x00415342u); writer.Write(104u); writer.Write(36u); writer.Write(3u);
-        writer.Write(1u); writer.Write(1u); writer.Write((uint)folder.Length); writer.Write((uint)name.Length); writer.Write(2u);
-        writer.Write(0ul); writer.Write(1u); writer.Write((uint)(52 + name.Length));
-        writer.Write((byte)folder.Length); writer.Write(folder);
-        writer.Write(0ul); writer.Write((uint)payload.Length); writer.Write((uint)(52 + 1 + folder.Length + 16 + name.Length));
-        writer.Write(name); writer.Write(payload);
+        writer.Write(0x00415342u);
+        writer.Write(104u);
+        writer.Write(36u);
+        writer.Write(3u);
+        writer.Write(1u);
+        writer.Write(1u);
+        writer.Write((uint)folder.Length);
+        writer.Write((uint)name.Length);
+        writer.Write(2u);
+        writer.Write(0ul);
+        writer.Write(1u);
+        writer.Write((uint)(52 + name.Length));
+        writer.Write((byte)folder.Length);
+        writer.Write(folder);
+        writer.Write(0ul);
+        writer.Write((uint)payload.Length);
+        writer.Write((uint)(52 + 1 + folder.Length + 16 + name.Length));
+        writer.Write(name);
+        writer.Write(payload);
     }
 }

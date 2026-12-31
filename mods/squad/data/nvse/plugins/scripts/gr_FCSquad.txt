@@ -1,0 +1,6 @@
+; The squad of Florida and of Tactics. It does nothing until a land calls FCSquad/Join.txt.
+ref rCall
+let rCall := CompileScript "FCSquad/Tick.txt"
+SetGameMainLoopCallback rCall 1 1 3
+let rCall := CompileScript "FCSquad/Used.txt"
+SetEventHandler "OnActivate" rCall "second"::PlayerRef

@@ -13,7 +13,8 @@ internal static partial class NativeCharacterStep
         PhysicsTestMotionParameters3D parameters, PhysicsTestMotionResult3D result,
         out Vector3 destination, out string? blocked, out NativeNavigationContact? contact)
     {
-        destination = default; contact = null;
+        destination = default;
+        contact = null;
         blocked = "walkable-contact-without-forward-tangent";
         var floorCosine = MathF.Cos(body.FloorMaxAngle);
         var bestDot = 0f;
@@ -29,14 +30,19 @@ internal static partial class NativeCharacterStep
                 return false;
             }
             var dot = normal.Dot(motion);
-            if (dot < bestDot) { bestDot = dot; bestNormal = normal; }
+            if (dot < bestDot)
+            {
+                bestDot = dot;
+                bestNormal = normal;
+            }
         }
         if (!(bestDot < -.000001f)) return false;
         var rise = -bestDot / bestNormal.Y + body.SafeMargin * 4;
         blocked = "slope-height";
         if (rise > maximumRise + body.SafeMargin * 8) return false;
         var tangent = motion + Vector3.Up * rise;
-        parameters.From = from; parameters.Motion = tangent;
+        parameters.From = from;
+        parameters.Motion = tangent;
         blocked = "slope-clearance";
         if (TestMotion(body.GetRid(), parameters, result))
         {

@@ -14,11 +14,15 @@ public partial class NativeRenderedMenuAudit
         RuntimeNativePlayer? player = null, coldPlayer = null;
         try
         {
-            player = create(); coldPlayer = create();
-            var session = new FalloutScriptSession(); var cold = new FalloutScriptSession();
+            player = create();
+            coldPlayer = create();
+            var session = new FalloutScriptSession();
+            var cold = new FalloutScriptSession();
             var owner = new RuntimeNativePlayerPackage(records, player, session, world, () => cell);
-            owner.Apply(initial.Form); owner.Advance(.375);
-            owner.Apply(initial.Form); owner.Advance(.375);
+            owner.Apply(initial.Form);
+            owner.Advance(.375);
+            owner.Apply(initial.Form);
+            owner.Advance(.375);
             var same = session.Capture();
             var change = initial.Events.GetValueOrDefault("POCA");
             if (same.PlayerPackage is not
@@ -31,7 +35,8 @@ public partial class NativeRenderedMenuAudit
             var legacyPlayer = create();
             try
             {
-                var legacy = new FalloutScriptSession(); legacy.Restore(same with
+                var legacy = new FalloutScriptSession();
+                legacy.Restore(same with
                 {
                     PlayerPackage = same.PlayerPackage with
                     {
@@ -53,7 +58,8 @@ public partial class NativeRenderedMenuAudit
             var restored = new RuntimeNativePlayerPackage(records, coldPlayer, cold, world, () => cell);
             if (session.PlayerPackage != cold.PlayerPackage || camera(player) != camera(coldPlayer))
                 throw new InvalidDataException("Cold infinite change restarted its source camera phase.");
-            owner.Advance(75.125); restored.Advance(75.125);
+            owner.Advance(75.125);
+            restored.Advance(75.125);
             var held = session.PlayerPackage!;
             if (held.Playback is not { CompletedRepeats: > 0, RemainingAdditionalLoops: byte.MaxValue } ||
                 session.PlayerPackage != cold.PlayerPackage || camera(player) != camera(coldPlayer))
@@ -71,10 +77,13 @@ public partial class NativeRenderedMenuAudit
                 handed.PlayerPackage.Playback != held.Playback || handed.PlayerPackage.Elapsed != held.Elapsed || camera(player) != before)
                 throw new InvalidDataException("Incoming assignment restarted its identical outgoing camera travel.");
             checkRemoval(handed);
-            coldPlayer.Free(); coldPlayer = create(); cold = new();
+            coldPlayer.Free();
+            coldPlayer = create();
+            cold = new();
             cold.Restore(JsonSerializer.Deserialize<FalloutScriptSessionSnapshot>(JsonSerializer.Serialize(handed))!);
             restored = new(records, coldPlayer, cold, world, () => cell);
-            owner.Advance(.625); restored.Advance(.625);
+            owner.Advance(.625);
+            restored.Advance(.625);
             if (session.PlayerPackage != cold.PlayerPackage || camera(player) != camera(coldPlayer))
                 throw new InvalidDataException("Cold handoff lost the next repeat interval.");
 
@@ -83,11 +92,15 @@ public partial class NativeRenderedMenuAudit
             if (newest.PlayerPackage?.Package != replacement.Form || newest.PlayerPackage.PendingPackage is not null ||
                 newest.PlayerPackage.Idle != replacement.Events.GetValueOrDefault("POBA"))
                 throw new InvalidDataException("A later assignment did not select its winning begin pose.");
-            coldPlayer.Free(); coldPlayer = create(); cold = new();
+            coldPlayer.Free();
+            coldPlayer = create();
+            cold = new();
             cold.Restore(JsonSerializer.Deserialize<FalloutScriptSessionSnapshot>(JsonSerializer.Serialize(newest))!);
             restored = new(records, coldPlayer, cold, world, () => cell);
             world.QueuePlayerMoveTo(initial.Form, initial.LocationReference!.Value, 0, 0, 0);
-            owner.Advance(3); restored.Advance(3); world.PlayerMoves.Clear();
+            owner.Advance(3);
+            restored.Advance(3);
+            world.PlayerMoves.Clear();
             if (session.PlayerPackage != newest.PlayerPackage || cold.PlayerPackage != newest.PlayerPackage)
                 throw new InvalidDataException("Pending player movement advanced the infinite camera.");
             var rejected = false;
@@ -103,7 +116,8 @@ public partial class NativeRenderedMenuAudit
                 newest.PlayerPackage! with { Playback = newest.PlayerPackage!.Playback! with { SelectedAdditionalLoops = 0, RemainingAdditionalLoops = 0 } }
             })
             {
-                var forged = new FalloutScriptSession(); forged.Restore(newest with { PlayerPackage = bad });
+                var forged = new FalloutScriptSession();
+                forged.Restore(newest with { PlayerPackage = bad });
                 rejected = false;
                 try { _ = new RuntimeNativePlayerPackage(records, coldPlayer, forged, world, () => cell); }
                 catch (InvalidDataException) { rejected = true; }
@@ -129,7 +143,8 @@ public partial class NativeRenderedMenuAudit
                     !player.GetChildren().OfType<NativeOwnedAnimationSoundPlayer>().SequenceEqual(soundChildren))
                     throw new InvalidDataException("Rejected live camera restore changed its assignment, clock, camera or sound owner.");
             }
-            owner.Advance(35); restored.Advance(35);
+            owner.Advance(35);
+            restored.Advance(35);
             if (session.PlayerPackage != cold.PlayerPackage || camera(player) != camera(coldPlayer))
                 throw new InvalidDataException("Replacement did not retain its cold infinite camera.");
             GD.Print($"OPENNV_NATIVE_PLAYER_PACKAGE_CHANGE_PASS source={initial.Form} next={next.Form} newest={replacement.Form} " +
@@ -137,6 +152,10 @@ public partial class NativeRenderedMenuAudit
                 "legacyPendingSettled=true pendingMovePaused=true invalidAtomic=true liveRestoreAtomic=true sourceDriftRejected=true cancellation=true noLateReinstall=true " +
                 "recording=false boundary=isolated-owned-package-fixture finiteEventTiming=unverified nonCameraTargets=unbound parity=unverified");
         }
-        finally { player?.Free(); coldPlayer?.Free(); }
+        finally
+        {
+            player?.Free();
+            coldPlayer?.Free();
+        }
     }
 }

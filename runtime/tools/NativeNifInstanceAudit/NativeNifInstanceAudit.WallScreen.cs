@@ -13,7 +13,9 @@ public partial class NativeNifInstanceAudit
         var setup = new FalloutModStackSelection([new(mod, root, dependencies)]).Resolve(game);
         RuntimeLiveContentSource.Configure(setup.BaseInstallation.InstallRoot, RuntimeLiveContentSource.FalloutNewVegasGame,
             setup.ContentRoots.Skip(1).ToArray(), setup.ActivePlugins, setup.Settings);
-        RuntimeNativeNifPrototype? prototype = null; Node3D? first = null; Node3D? second = null;
+        RuntimeNativeNifPrototype? prototype = null;
+        Node3D? first = null;
+        Node3D? second = null;
         try
         {
             var content = RuntimeLiveContentSource.Current!;
@@ -42,16 +44,19 @@ public partial class NativeNifInstanceAudit
             var placement = new Transform3D(GamebryoCoordinate.ConvertReferenceEuler(
                 new(reference.RotationRadians[0], reference.RotationRadians[1], reference.RotationRadians[2]), reference.Scale),
                 GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * units);
-            first = prototype.InstantiatePlaced(placement); second = prototype.InstantiatePlaced(placement);
+            first = prototype.InstantiatePlaced(placement);
+            second = prototype.InstantiatePlaced(placement);
             first.ProcessMode = second.ProcessMode = ProcessModeEnum.Disabled;
             first.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
             second.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
-            AddChild(first); AddChild(second);
+            AddChild(first);
+            AddChild(second);
             RequireEmptySequence(first.GetChild<Node3D>(0).Transform == Transform3D.Identity && first.Transform == placement,
                 "Owned wall screen composed its exported root over the authored reference.");
             var shapes = FalloutNifGeometryOrder.Read(nif);
             var meshes = first.FindChildren("*", "", true, false).OfType<MeshInstance3D>().ToArray();
-            var sourceVertices = 0; var emittedTriangles = 0;
+            var sourceVertices = 0;
+            var emittedTriangles = 0;
             foreach (var shape in shapes)
             {
                 var data = nif.ReadMeshData(shape.Data);
@@ -100,8 +105,10 @@ public partial class NativeNifInstanceAudit
             var original = prototype.Scene.Root.FindChildren("*", "", true, false).OfType<RuntimeNifControllerPlayer>()
                 .Single(value => value.SourceController == sequence.Manager);
             var sounds = new NativeOwnedAnimationSoundPlayer(records, content, first, units, world.Get(reference.FormKey).SoundRandom);
-            first.AddChild(sounds); player.TextKeyHandler = sounds.Dispatch;
-            var pose = Transforms(first); var otherPose = Transforms(second);
+            first.AddChild(sounds);
+            player.TextKeyHandler = sounds.Dispatch;
+            var pose = Transforms(first);
+            var otherPose = Transforms(second);
             var duration = ((double)sequence.StopTime - sequence.StartTime) / sequence.Frequency;
             RequireEmptySequence(player.ActiveSequence == sequence.Name && player.SourceTimeSeconds == sequence.StartTime,
                 "Owned empty sequence did not enter its authored loop.");
@@ -149,7 +156,13 @@ public partial class NativeNifInstanceAudit
             }));
             GD.Print("OPENNV_OWNED_WALL_SCREEN_PASS emptySequence=true actualSurfaces=true sourceTexture=true sourceEmissive=true sourcePlacement=true sourceCollision=true structuralKeys=true instanceIsolation=true pixels=unverified");
         }
-        finally { first?.Free(); second?.Free(); prototype?.Scene.Root.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            first?.Free();
+            second?.Free();
+            prototype?.Scene.Root.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 
     private static FalloutFormKey ScreenFormKey(string token)

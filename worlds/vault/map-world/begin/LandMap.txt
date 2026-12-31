@@ -1,0 +1,63 @@
+; The lands of other games on the map. TripMap hands the plate on. Each land is a plugin of its own, and none of them is a master of ours.
+; 3 Vault 13, 4 Arroyo, 5 the Midwest, 7 Florida: the number of the plate, as with 1 and 2. Gives 1 if the plate is one of these.
+; A land one has not seen begins with its own way of going down. A land one knows is a road, and its arrival is the marker beside it.
+ref rBase
+ref rTruck
+int iPlace
+int iIndex
+begin function {rBase}
+    SetFunctionValue 0
+    let iPlace := 3
+    while iPlace < 8
+        if eval rBase == (BuildRef (GetModIndex "OpenNV.esp") (2463 + iPlace))
+            break
+        endif
+        let iPlace += 1
+    loop
+    if iPlace == 6 || iPlace == 8
+        return
+    endif
+    SetFunctionValue 1
+    let iIndex := 255
+    if iPlace == 3
+        let iIndex := GetModIndex "FCFallout1.esp"
+    elseif iPlace == 4
+        let iIndex := GetModIndex "FCFallout2.esp"
+    elseif iPlace == 5
+        let iIndex := GetModIndex "FCTactics.esp"
+    elseif iPlace == 7
+        let iIndex := GetModIndex "HighWater.esp"
+    endif
+    if iIndex == 255
+        if iPlace == 3
+            MessageBoxEx "%n%r%rThis road needs Southern California, the file FCFallout1.esp. It is not switched on.|Back to the map" rBase
+        elseif iPlace == 4
+            MessageBoxEx "%n%r%rThis road needs New California, the file FCFallout2.esp. It is not switched on.|Back to the map" rBase
+        elseif iPlace == 5
+            MessageBoxEx "%n%r%rThis road needs the Midwest, the file FCTactics.esp. It is not switched on.|Back to the map" rBase
+        else
+            MessageBoxEx "%n%r%rThis road needs High Water, the file HighWater.esp. It is not switched on.|Back to the map" rBase
+        endif
+        return
+    endif
+    if player.AuxVarGetFlt "_FCTripPhase" || player.AuxVarGetFlt "*FCRide"
+        return
+    endif
+    ; There is one 77. Whoever left her somewhere fetches her first.
+    let rTruck := GetFormFromMod "OpenNV.esp" "001901"
+    if player.AuxVarGetFlt "_FCLandTruck" || (player.AuxVarGetFlt "_FCTripOrigin" && GetQuestCompleted rTruck == 0)
+        MessageBoxEx "77 is still out there. No truck, no load.|Back to the map"
+        return
+    endif
+    let iIndex := player.AuxVarGetFlt "_FCLandSeen"
+    if eval iIndex & (1 << iPlace)
+        ; One knows the place. It is a road now, and the road has its own mind.
+        player.AuxVarSetFlt "*FCRide" (10 + iPlace)
+        return
+    endif
+    player.AuxVarSetFlt "_FCTripTo" iPlace
+    player.AuxVarSetFlt "_FCTripDraw" 1
+    player.AuxVarErase "*FCTripPage"
+    player.AuxVarErase "*FCTripMoving"
+    player.AuxVarSetFlt "_FCTripPhase" 2
+end

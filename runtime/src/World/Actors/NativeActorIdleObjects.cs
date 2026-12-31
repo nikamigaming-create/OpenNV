@@ -49,7 +49,11 @@ internal sealed class NativeActorIdleObjects : IDisposable
             Targets = _nodes.Select(node => node.Name.ToString()).ToHashSet(StringComparer.Ordinal);
             Bindings = bindings.ToArray();
         }
-        catch { Dispose(); throw; }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     internal Action<float>? Bind(FalloutNifControllerLink link)
@@ -74,6 +78,13 @@ internal sealed class NativeActorIdleObjects : IDisposable
         };
     }
 
-    internal void SetVisible(bool visible) { foreach (var root in _roots) root.Visible = visible; }
-    public void Dispose() { foreach (var root in _roots) if (GodotObject.IsInstanceValid(root)) root.Free(); _roots.Clear(); }
+    internal void SetVisible(bool visible)
+    {
+        foreach (var root in _roots) root.Visible = visible;
+    }
+    public void Dispose()
+    {
+        foreach (var root in _roots) if (GodotObject.IsInstanceValid(root)) root.Free();
+        _roots.Clear();
+    }
 }

@@ -30,22 +30,30 @@ internal sealed partial class RuntimeLiveHarness
             ProcessPriority = head ? int.MinValue : int.MaxValue,
             ProcessPhysicsPriority = head ? int.MinValue : int.MaxValue
         };
-        _pipelineHead = Marker(true); _pipelineTail = Marker(false);
-        var root = GetTree().Root; root.AddChild(_pipelineHead); root.AddChild(_pipelineTail);
-        RestorePipelineOrdering(); GetTree().NodeAdded += PipelineNodeAdded;
+        _pipelineHead = Marker(true);
+        _pipelineTail = Marker(false);
+        var root = GetTree().Root;
+        root.AddChild(_pipelineHead);
+        root.AddChild(_pipelineTail);
+        RestorePipelineOrdering();
+        GetTree().NodeAdded += PipelineNodeAdded;
     }
     private void PipelineNodeAdded(Node node)
     {
         if (node.GetParent() != GetTree().Root || _pipelineHead is null || _pipelineTail is null || _pipelineOrderingPending) return;
         _pipelineHead.CoverageValid = _pipelineTail.CoverageValid = false;
-        _pipelineOrderingPending = true; _pipelineOrderingInvalidations++;
+        _pipelineOrderingPending = true;
+        _pipelineOrderingInvalidations++;
         Callable.From(RestorePipelineOrdering).CallDeferred();
     }
     private void RestorePipelineOrdering()
     {
         if (!IsInsideTree() || _pipelineHead is null || _pipelineTail is null) return;
-        var root = GetTree().Root; root.MoveChild(_pipelineHead, 0); root.MoveChild(_pipelineTail, root.GetChildCount() - 1);
-        _pipelineOrderingPending = false; _pipelineHead.CoverageValid = _pipelineTail.CoverageValid = true;
+        var root = GetTree().Root;
+        root.MoveChild(_pipelineHead, 0);
+        root.MoveChild(_pipelineTail, root.GetChildCount() - 1);
+        _pipelineOrderingPending = false;
+        _pipelineHead.CoverageValid = _pipelineTail.CoverageValid = true;
     }
     private object? CapturePipelinePhases() => _pipeline is null ? null : new
     {
@@ -60,8 +68,15 @@ internal sealed partial class RuntimeLiveHarness
     {
         GetTree().NodeAdded -= PipelineNodeAdded;
         foreach (var marker in new[] { _pipelineHead, _pipelineTail })
-            if (marker is not null) { marker.SetProcess(false); marker.SetPhysicsProcess(false); marker.QueueFree(); }
-        _pipeline?.Process.Close(); _pipeline?.Physics.Close(); _pipeline?.Draw.Close();
+            if (marker is not null)
+            {
+                marker.SetProcess(false);
+                marker.SetPhysicsProcess(false);
+                marker.QueueFree();
+            }
+        _pipeline?.Process.Close();
+        _pipeline?.Physics.Close();
+        _pipeline?.Draw.Close();
     }
 
     private bool DispatchProcessOwners(JsonElement command, ulong request)

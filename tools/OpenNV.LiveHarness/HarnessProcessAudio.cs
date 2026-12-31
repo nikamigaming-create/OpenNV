@@ -29,7 +29,8 @@ public static partial class HarnessProcessAudio
         Activation? activation = null;
         try
         {
-            Check(CoInitializeEx(IntPtr.Zero, 0)); initializedCom = true;
+            Check(CoInitializeEx(IntPtr.Zero, 0));
+            initializedCom = true;
             Marshal.WriteInt32(activationBytes, 0, 1); // Process loopback activation.
             Marshal.WriteInt32(activationBytes, 4, processId);
             Marshal.WriteInt32(activationBytes, 8, 0); // Include only this process tree.
@@ -52,7 +53,9 @@ public static partial class HarnessProcessAudio
                     pendingActivation.Dispose();
                     Marshal.FreeCoTaskMem(pendingBytes);
                 }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
-                activation = null; operation = null; activationBytes = IntPtr.Zero;
+                activation = null;
+                operation = null;
+                activationBytes = IntPtr.Zero;
                 throw;
             }
             var mixResult = client.GetMixFormat(out formatPointer);
@@ -77,7 +80,8 @@ public static partial class HarnessProcessAudio
             }
             else Check(mixResult);
             var extra = (ushort)Marshal.ReadInt16(formatPointer, 16);
-            var format = new byte[18 + extra]; Marshal.Copy(formatPointer, format, 0, format.Length);
+            var format = new byte[18 + extra];
+            Marshal.Copy(formatPointer, format, 0, format.Length);
             var channels = BinaryPrimitives.ReadUInt16LittleEndian(format.AsSpan(2));
             var rate = BinaryPrimitives.ReadUInt32LittleEndian(format.AsSpan(4));
             var blockAlign = BinaryPrimitives.ReadUInt16LittleEndian(format.AsSpan(12));
@@ -94,13 +98,15 @@ public static partial class HarnessProcessAudio
             var begin = Stopwatch.GetTimestamp();
             using (var raw = new FileStream(rawPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
             {
-                Check(client.Start()); started = true;
+                Check(client.Start());
+                started = true;
                 while (!cancellationToken.IsCancellationRequested && Stopwatch.GetElapsedTime(begin).TotalMilliseconds < milliseconds)
                 {
                     ready.WaitOne(25);
                     Drain();
                 }
-                Check(client.Stop()); started = false;
+                Check(client.Stop());
+                started = false;
                 Drain();
 
                 void Drain()
@@ -182,7 +188,11 @@ public static partial class HarnessProcessAudio
                 parity = "unverified"
             };
         }
-        catch { owner.Dispose(); throw; }
+        catch
+        {
+            owner.Dispose();
+            throw;
+        }
         finally
         {
             if (started) client?.Stop();
@@ -203,8 +213,13 @@ public static partial class HarnessProcessAudio
     {
         using var input = File.OpenRead(raw);
         using var output = new BinaryWriter(new FileStream(destination, FileMode.CreateNew, FileAccess.Write));
-        output.Write(Encoding.ASCII.GetBytes("RIFF")); output.Write(checked((uint)(input.Length + 20 + format.Length)));
-        output.Write(Encoding.ASCII.GetBytes("WAVEfmt ")); output.Write(format.Length); output.Write(format);
-        output.Write(Encoding.ASCII.GetBytes("data")); output.Write(checked((uint)input.Length)); input.CopyTo(output.BaseStream);
+        output.Write(Encoding.ASCII.GetBytes("RIFF"));
+        output.Write(checked((uint)(input.Length + 20 + format.Length)));
+        output.Write(Encoding.ASCII.GetBytes("WAVEfmt "));
+        output.Write(format.Length);
+        output.Write(format);
+        output.Write(Encoding.ASCII.GetBytes("data"));
+        output.Write(checked((uint)input.Length));
+        input.CopyTo(output.BaseStream);
     }
 }

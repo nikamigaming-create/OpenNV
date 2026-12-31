@@ -1,0 +1,25 @@
+; Release the outgoing collision and mesh set together, in the same frame.
+int iBayId
+int iPkg
+int iPart
+int iCount
+ref rPart
+float fY
+begin function {}
+    let iBayId := player.AuxVarGetFlt "_FCHighwayKit"
+    if iBayId < @BASE@
+        return
+    endif
+    let fY := @ORIGIN@ - 2048 - (Floor ((iBayId - @BASE@) / @STRIDE@)) * @BAY@
+    let iCount := 2 + ((player.AuxVarGetFlt "_FCHighwayRoute") == 1)
+    let iPkg := GetModIndex "FCHighway.esp"
+    let iPart := 0
+    while iPart < iCount
+        let rPart := BuildRef iPkg (iBayId + iPart)
+        if eval IsReference rPart
+            rPart.SetPosEx -150 fY @STOW@
+        endif
+        let iPart += 1
+    loop
+    player.AuxVarErase "_FCHighwayKit"
+end

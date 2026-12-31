@@ -34,12 +34,14 @@ public partial class NativeRenderedMenuAudit
             world.LoadCell(cell);
             // Enable the root of the actor's actual inherited source chain
             // for this isolated response/body fixture.
-            var enableRoot = actor.FormKey; var rootEnabled = true;
+            var enableRoot = actor.FormKey;
+            var rootEnabled = true;
             var enableParents = new HashSet<FalloutFormKey>();
             while (world.Get(enableRoot).EnableParent is { } parent)
             {
                 if (!enableParents.Add(enableRoot)) throw new InvalidDataException("Speech fixture enable-parent cycle.");
-                rootEnabled ^= parent.Opposite; enableRoot = parent.Reference;
+                rootEnabled ^= parent.Opposite;
+                enableRoot = parent.Reference;
                 if (records.RuntimeFormId(enableRoot) == 0x14) throw new NotSupportedException("Speech fixture cannot enable the player.");
             }
             world.SetEnabled(enableRoot, rootEnabled);
@@ -54,7 +56,9 @@ public partial class NativeRenderedMenuAudit
                 world.EquippedArmor(actor.FormKey, 1), templates);
             body.Transform = new(GamebryoCoordinate.ConvertReferenceEuler(new(placed.RotationRadians[0], placed.RotationRadians[1], placed.RotationRadians[2]), placed.Scale),
                 GamebryoCoordinate.ConvertVector(new(placed.Position[0], placed.Position[1], placed.Position[2])) * units);
-            AddChild(body); body.SetProcess(false); body.SetPhysicsProcess(false);
+            AddChild(body);
+            body.SetProcess(false);
+            body.SetPhysicsProcess(false);
             if (body.AnimationError is not null || body.AppearanceError is not null)
                 throw new InvalidDataException(body.AnimationError ?? body.AppearanceError);
             // This isolated fixture selects the authored user-value responses;
@@ -128,6 +132,11 @@ public partial class NativeRenderedMenuAudit
             GD.Print((queued ? "OPENNV_NATIVE_QUEUED_SPEECH_PASS actor=" : "OPENNV_NATIVE_SPEECH_ACTOR_VALUES_PASS actor=") + actor.FormKey +
                 " responses=2 sourceResults=true numericSlot=true nativeAudio=true coldActorValue=true sourceReadonly=true recording=false campaign=unverified");
         }
-        finally { speech?.Free(); body?.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            speech?.Free();
+            body?.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

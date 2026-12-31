@@ -1,0 +1,26 @@
+; Lightning, by the clock of the road: two strokes close together every seven seconds, and the thunder of each a second and a half late.
+float fTime
+float fBeat
+int iLit
+ref rCall
+ref rSound
+begin function {fTime}
+    let fBeat := fTime - 7 * (Floor (fTime / 7))
+    let iLit := (fBeat > 2 && fBeat < 2.1) || (fBeat > 2.22 && fBeat < 2.4)
+    if iLit != player.AuxVarGetFlt "*FCLandLit"
+        player.AuxVarSetFlt "*FCLandLit" iLit
+        let rCall := CompileScript "FCVault/LandLight.txt"
+        if iLit
+            Call rCall 5
+        else
+            Call rCall (0 - 1)
+        endif
+    endif
+    if fBeat < 2
+        player.AuxVarErase "*FCLandKnock"
+    elseif fBeat > 3.5 && player.AuxVarGetFlt "*FCLandKnock" == 0
+        player.AuxVarSetFlt "*FCLandKnock" 1
+        let rSound := GetFormFromMod "FalloutNV.esm" "16AEDD"
+        player.PlaySound3D rSound
+    endif
+end

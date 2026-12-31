@@ -19,7 +19,8 @@ public partial class NativeNifInstanceAudit
             {
                 first = RuntimeNativeNifMeshBuilder.Build(source, 1);
                 second = RuntimeNativeNifMeshBuilder.Build(source, 1);
-                AddChild(first.Root); AddChild(second.Root);
+                AddChild(first.Root);
+                AddChild(second.Root);
                 var node = first.Root.GetChild<Node3D>(0);
                 var sibling = second.Root.GetChild<Node3D>(0);
                 var expected = mode == "blend-middle" ? new[] { 1, 2, 3 } : new[] { 1, 2 };
@@ -57,11 +58,16 @@ public partial class NativeNifInstanceAudit
                         !SHA256.HashData(negative).SequenceEqual(negativeHash))
                         throw new InvalidDataException("Refused source chain changed its independent live sibling or source bytes.");
                 }
-                first.Root.Free(); first = null;
+                first.Root.Free();
+                first = null;
                 if (!GodotObject.IsInstanceValid(sibling) || sibling.Position != new Vector3(2, 4, -3))
                     throw new InvalidDataException("Releasing one source controller scene retired its independent sibling.");
             }
-            finally { first?.Root.Free(); second?.Root.Free(); }
+            finally
+            {
+                first?.Root.Free();
+                second?.Root.Free();
+            }
             if (!SHA256.HashData(bytes).SequenceEqual(hash))
                 throw new InvalidDataException("Native controller construction changed its authored source bytes.");
         }

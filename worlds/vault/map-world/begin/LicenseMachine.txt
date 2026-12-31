@@ -1,0 +1,164 @@
+; Physical controls are deliberately separate from the inventory reader.
+ref rMachine
+ref rWho
+ref rBase
+ref rOpen
+ref rCard
+ref rBag
+int iHeld
+int iStored
+int iPage
+int iEdit
+int iKey
+begin function {rMachine, rWho}
+    let iEdit := player.AuxVarGetFlt "*FCLMode" == 3 && player.AuxVarGetFlt "*FCLReassign" == 1 && player.AuxVarGetFlt "_FCLIssued"
+    if rWho != player || (player.AuxVarGetFlt "_FCTripPhase" && iEdit == 0)
+        return
+    endif
+    let rBase := rMachine.GetBaseForm
+    let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+    if iEdit
+        ; A signed correction has no name plate, camera, tray or reprint path.
+        if player.AuxVarGetFlt "*FCLConfirm" || player.AuxVarGetFlt "*FCLInspect"
+            return
+        endif
+        if player.AuxVarGetFlt "_FCRevision" > 2 || player.AuxVarGetFlt "*FCLBusy" || player.AuxVarGetFlt "*FCLNative" || player.AuxVarGetFlt "*FCLSigning" || player.AuxVarGetFlt "_FCLTray"
+            return
+        endif
+        if rMachine == (GetFormFromMod "OpenNV.esp" "000A61") && player.AuxVarGetFlt "_FCRevision" == 2
+            if player.AuxVarGetFlt "*FCLHeld"
+                return
+            endif
+            player.AuxVarSetFlt "*FCLConfirm" 2
+            return
+        endif
+        if rBase != (GetFormFromMod "OpenNV.esp" "000A63") && rBase != (GetFormFromMod "OpenNV.esp" "000A76") && rBase != (GetFormFromMod "OpenNV.esp" "000A6B")
+            return
+        endif
+    elseif player.AuxVarGetFlt "_FCLIssued"
+        ; A card being read can be missing from inventory until Enter runs.
+        ; Check again at the tray in case the original turned up mid-print.
+        if player.AuxVarGetFlt "*FCLInspect" || player.AuxVarGetFlt "*FCLMode"
+            return
+        endif
+        let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+        if eval !(IsReference rBag) || !(IsFormValid rCard)
+            return
+        endif
+        let iHeld := player.GetItemCount rCard
+        let iStored := rBag.GetItemCount rCard
+        if iHeld + iStored > 1
+            MessageEx "Duplicate licenses on file. Printer locked."
+            return
+        elseif iStored || player.AuxVarGetFlt "_FCLRecall"
+            ; After the first trip Recover can put a lost card in the distant
+            ; duffel. Reserve it there until the driver actually takes the tray.
+            if eval !(player.AuxVarGetFlt "_FCTripOrigin") || !(player.AuxVarGetFlt "_FCDPacked") || (player.GetParentCell) != (GetFormFromMod "OpenNV.esp" "000800")
+                MessageEx "Your signed license is in the duffel."
+                return
+            endif
+            if rMachine == (GetFormFromMod "OpenNV.esp" "000A6C") && iStored
+                if player.AuxVarGetFlt "*FCLNative" || player.AuxVarGetFlt "*FCLBusy" || player.AuxVarGetFlt "*FCLSigning"
+                    return
+                endif
+                player.AuxVarSetFlt "_FCLRecall" 1
+            elseif rMachine != (GetFormFromMod "OpenNV.esp" "000A52") || player.AuxVarGetFlt "_FCLRecall" == 0
+                MessageEx "Your signed license is in the duffel. Pull the red lever to retrieve it."
+                return
+            endif
+        endif
+    endif
+    if rBase == (GetFormFromMod "OpenNV.esp" "000A51")
+        if player.AuxVarGetFlt "_FCLIssued" && player.AuxVarGetFlt "_FCLTray" == 2
+            if player.AuxVarGetFlt "_FCLRecall"
+                if iStored
+                    rBag.RemoveItemTarget rCard player 1 1
+                endif
+                player.AuxVarErase "_FCLRecall"
+                if player.GetItemCount rCard != 1 || rBag.GetItemCount rCard
+                    ; A refused move leaves the original in the bag. Cancel the
+                    ; request without replacing the item or accepting pickup.
+                    rMachine.Disable
+                    player.AuxVarSetFlt "_FCLTray" 0
+                    player.AuxVarSetFlt "*FCLRedraw" 1
+                    MessageEx "Transfer failed. Pull the red lever to retry."
+                    return
+                endif
+            elseif iHeld == 0
+                player.AddItem rCard 1 1
+            endif
+            if player.GetItemCount rCard == 1
+                rMachine.Disable
+                player.AuxVarSetFlt "*FCDeskFX" 4
+                player.AuxVarSetFlt "_FCLTray" 0
+                player.AuxVarSetFlt "*FCLInspect" 1
+                player.AuxVarSetFlt "*FCLRedraw" 1
+            endif
+        endif
+        return
+    endif
+    if player.AuxVarGetFlt "_FCLTray" || player.AuxVarGetFlt "*FCLNative" || player.AuxVarGetFlt "*FCLBusy" || player.AuxVarGetFlt "*FCLSigning"
+        return
+    endif
+    if player.AuxVarGetFlt "_FCLIssued" && iEdit == 0
+        if iHeld == 0
+            ; Issue the same signed print. Keep the gate shut until pickup.
+            player.AuxVarSetFlt "*FCLRedraw" 1
+            player.AuxVarSetFlt "_FCLTray" 1
+            player.AuxVarSetFlt "*FCLFeed" 0
+        else
+            player.AuxVarSetFlt "*FCLInspect" 1
+        endif
+        return
+    endif
+    if player.AuxVarGetFlt "*FCLMode" == 0
+        let rOpen := CompileScript "FCVault/License.txt"
+        if eval !(Call rOpen 1)
+            return
+        endif
+    endif
+    if player.AuxVarGetFlt "*FCLMode" != 1 && iEdit == 0
+        return
+    endif
+    if rBase == (GetFormFromMod "OpenNV.esp" "000A74")
+        let iPage := 1
+    elseif rBase == (GetFormFromMod "OpenNV.esp" "000A72")
+        let iPage := 2
+    elseif rBase == (GetFormFromMod "OpenNV.esp" "000A63")
+        let iPage := 3
+        let iKey := 0
+        while iKey < 7
+            if rMachine == (BuildRef (GetModIndex "OpenNV.esp") (2660 + iKey))
+                player.AuxVarSetFlt "*FCLKey" iKey
+                break
+            endif
+            let iKey += 1
+        loop
+        if iKey == 7
+            return
+        endif
+    elseif rMachine == (GetFormFromMod "OpenNV.esp" "000A77")
+        let iPage := 3
+        player.AuxVarSetFlt "*FCLKey" 7
+    elseif rBase == (GetFormFromMod "OpenNV.esp" "000A6B")
+        let iPage := 4
+    elseif rBase == (GetFormFromMod "OpenNV.esp" "000A60")
+        if player.AuxVarSize "*FCLApplicant" == 0
+            let iPage := 1
+        elseif player.AuxVarGetFlt "*FCLNoCamera" == 0 && player.AuxVarGetFlt "*FCLPhotoState" != 1 && player.AuxVarGetFlt "*FCLPhotoState" != 5
+            let iPage := 2
+        elseif player.AuxVarGetFlt "*FCLPoints" || player.AuxVarGetFlt "*FCLTested" == 0
+            ; Touching the cabinet gives directions. Do not repeat the last key.
+            player.AuxVarSetFlt "*FCLRedraw" 1
+            return
+        else
+            let iPage := 4
+        endif
+    endif
+    if iPage > 0
+        player.AuxVarSetFlt "*FCDeskFX" 1
+        player.AuxVarSetFlt "*FCLError" 0
+        player.AuxVarSetFlt "*FCLBusy" iPage
+        player.AuxVarSetFlt "*FCLRedraw" 1
+    endif
+end

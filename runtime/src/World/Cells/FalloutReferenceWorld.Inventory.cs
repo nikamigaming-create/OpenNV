@@ -36,8 +36,12 @@ internal sealed class FalloutReferenceInventory
         var current = Contents.EquippedObject(records, 5);
         if (current != selected)
         {
+            // What a script fixed in somebody's hand is their first choice as long as it is any use. Out of rounds it is let go.
             if (current is { } previous && Contents.Item(previous)!.UnequipLocked)
-                throw new NotSupportedException("Actor weapon selection conflicts with an explicit equipment lock.");
+            {
+                _ = Contents.Unequip(records, previous, force: true);
+                current = null;
+            }
             if (selected is { } chosen) Contents.Equip(records, chosen);
             else if (current is { } old) _ = Contents.Unequip(records, old);
         }
@@ -178,7 +182,13 @@ internal sealed partial class FalloutReferenceWorld
             if (bytes.Length != 8) throw new InvalidDataException("Actor inventory entry extent is invalid.");
             var item = owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(bytes));
             var count = BinaryPrimitives.ReadInt32LittleEndian(bytes[4..]);
-            if (count <= 0) throw new NotSupportedException("Actor inventory count needs its leveled-count owner.");
+            // A merchant's stock is written below nothing where it is filled up again; the number is how many.
+            count = Math.Abs(count);
+            if (count == 0)
+            {
+                if (index + 1 < fields.Length && fields[index + 1].Signature == "COED") ++index;
+                continue;
+            }
             FalloutItemVariant? extra = null;
             if (index + 1 < fields.Length && fields[index + 1].Signature == "COED")
             {
@@ -193,6 +203,12 @@ internal sealed partial class FalloutReferenceWorld
                     throw new NotSupportedException("Initial container order has an unrepresented ownerless COED argument.");
                 extra = new(count, condition, itemOwner, type == "NPC_" ? owner.Plugin.AdjustOptionalFormId(argument) : null,
                     type == "FACT" ? unchecked((int)argument) : null);
+            }
+            // One box was given a piece of scenery to hold. It cannot be carried, so it is not in there.
+            if (records.GetEffective(item).Signature is var kind && kind != "LVLI" && !IsInventoryItem(kind))
+            {
+                Console.WriteLine($"OPENNV_INVENTORY_SKIPPED owner={owner.FormKey} item={item} kind={kind}");
+                continue;
             }
             declarations.Add((item, count, extra));
         }
@@ -256,6 +272,11 @@ internal sealed partial class FalloutReferenceWorld
         inventory.Contents.Equip(records, item, noUnequip);
         if (inventory.Contents.Revision == revision) return;
         inventory.Unequipped.Remove(item);
+        if (reference != records.RuntimeFormKey(0x14))
+        {
+            Get(reference).Happen("OnActorEquip", item: item);
+            Worn(reference, item);
+        }
         if (records.GetEffective(InventoryBase(reference)).Signature == "NPC_") InvalidateActorAppearance(reference);
     }
 
@@ -284,7 +305,8 @@ internal sealed partial class FalloutReferenceWorld
         if (records.GetEffective(item).Signature is not ("ARMO" or "WEAP")) throw new InvalidDataException("UnequipItem needs armor or a weapon.");
         var inventory = Inventory(reference, level, globals);
         if (inventory.Contents.Item(item) is null) return;
-        inventory.Contents.Unequip(records, item, force: true);
+        var taken = inventory.Contents.Unequip(records, item, force: true);
+        if (taken && reference != records.RuntimeFormKey(0x14)) Get(reference).Happen("OnActorUnequip", item: item);
         inventory.Unequipped.Add(item);
         if (records.GetEffective(InventoryBase(reference)).Signature == "NPC_") InvalidateActorAppearance(reference);
     }
@@ -303,8 +325,6 @@ internal sealed partial class FalloutReferenceWorld
             var armor = inventory.Contents.Items.Where(item => item.RecordType == "ARMO" &&
                 !inventory.Unequipped.Contains(item.FormKey)).ToArray();
             var candidates = new List<FalloutArmorCandidate>();
-            var ratingBase = armor.Length == 0 ? 0 : FalloutGameSettingFloats.Read(records, "fArmorRatingBase");
-            var ratingMax = armor.Length == 0 ? 0 : FalloutGameSettingFloats.Read(records, "fArmorRatingMax");
             foreach (var item in armor)
             {
                 var record = records.GetEffective(item.FormKey);
@@ -314,11 +334,19 @@ internal sealed partial class FalloutReferenceWorld
                 var condition = FalloutWeaponCondition.SelectedCondition(item);
                 if (condition <= 0) continue;
                 var defense = FalloutArmorDefense.Read(record);
-                var factor = ratingBase + condition * (ratingMax - ratingBase);
+                var factor = FalloutArmorDefense.ConditionShare(records, condition);
                 candidates.Add(new(item.FormKey, slots, defense.Threshold * factor, defense.Resistance * factor));
             }
             // Keep all competing items for loot; only the worn slot set changes.
-            foreach (var item in FalloutActorArmorSelection.Select(candidates)) inventory.Contents.Equip(records, item);
+            foreach (var item in FalloutActorArmorSelection.Select(candidates))
+            {
+                inventory.Contents.Equip(records, item);
+                if (reference != records.RuntimeFormKey(0x14))
+                {
+                    Get(reference).Happen("OnActorEquip", item: item);
+                    Worn(reference, item);
+                }
+            }
             inventory.InitialArmorResolved = true;
         }
         return inventory.Contents.Equipped.Select(records.RuntimeFormKey)

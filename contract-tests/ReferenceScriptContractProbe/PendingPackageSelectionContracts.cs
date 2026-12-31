@@ -10,7 +10,8 @@ internal static class PendingPackageSelectionContracts
         string Hash(uint id) => FalloutActorFurnitureContinuation.RecordHash(records.GetEffective(Key(id)));
         using var world = new FalloutReferenceWorld(records);
         var actor = world.Get(Key(0x900));
-        actor.Animation.Change("meshes/fixture/mtidle.kf", new('a', 64)); actor.Animation.Advance(6.25);
+        actor.Animation.Change("meshes/fixture/mtidle.kf", new('a', 64));
+        actor.Animation.Advance(6.25);
         var receipt = new FalloutActorPendingPackageSelection(Key(0x10), Hash(0x10), Key(0x25), Hash(0x25),
             [1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 4, 5], 0x123456789abcdef0, 0, new(1, 10, 3, 9), -1, 7,
             new(false, true, false, false, false, false, 11), new(2, "POCA", Key(0x20), Hash(0x20)), null,
@@ -22,7 +23,8 @@ internal static class PendingPackageSelectionContracts
         var captured = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
         Require(world.PendingProcedureCaptureCount == 0 && captured.Single().PendingPackageSelection is not null,
             "Queued selection did not retain its explicit save owner.");
-        using var cold = new FalloutReferenceWorld(records); cold.Restore(captured);
+        using var cold = new FalloutReferenceWorld(records);
+        cold.Restore(captured);
         var resumed = cold.Get(actor.Reference);
         Require(JsonSerializer.Serialize(cold.Capture()) == JsonSerializer.Serialize(captured) &&
             resumed.PendingPackageSelection!.RandomState == receipt.RandomState && resumed.Animation.ElapsedSeconds == 6.25 &&
@@ -39,7 +41,8 @@ internal static class PendingPackageSelectionContracts
         var nullReceipt = receipt with { Package = null, PackageSha256 = null };
         (receipt with { Error = null }).Validate(records, actor);
         var nullSelection = captured.Select(value => value with { PendingPackageSelection = nullReceipt }).ToArray();
-        using var nullCold = new FalloutReferenceWorld(records); nullCold.Restore(nullSelection);
+        using var nullCold = new FalloutReferenceWorld(records);
+        nullCold.Restore(nullSelection);
         nullCold.UnloadedPackages = new(records, nullCold, new(records), null, null,
             (_, _) => throw new InvalidDataException("Explicit null selection began source results."), () => 1);
         Require(nullCold.CurrentPackage(actor.Reference) is null && nullCold.PendingProcedureCaptureCount == 0 &&
@@ -56,8 +59,14 @@ internal static class PendingPackageSelectionContracts
         }) AtomicReject(records, captured.Select(value => value with { PendingPackageSelection = invalid }).ToArray());
         AtomicReject(records, captured.Select(value => value with
         { Engagement = new(Key(0x902), "pursue", Position: [3, 4, 5], Rotation: [0, 0, 0, 1]) }).ToArray());
-        var activity = new FalloutActorActivityState(); var alerted = true; long alertRevision = 13;
-        activity.BindAlerted(() => alerted, value => { alerted = value; alertRevision++; }, () => alertRevision);
+        var activity = new FalloutActorActivityState();
+        var alerted = true;
+        long alertRevision = 13;
+        activity.BindAlerted(() => alerted, value =>
+        {
+            alerted = value;
+            alertRevision++;
+        }, () => alertRevision);
         var flags = receipt.Activity with { Alerted = true, WeaponDrawn = true, Running = true, InCombat = true, Revision = 21 };
         activity.Restore(flags);
         Require(activity.Capture() == flags && alertRevision == 13, "Activity restore replayed its shared alert transition.");
@@ -76,7 +85,10 @@ internal static class PendingPackageSelectionContracts
         Reject(() => rejected.Restore(states));
         Require(rejected.InstanceCount == 0, "Rejected pending selection mutated the shared world.");
     }
-    private static void Require(bool value, string error) { if (!value) throw new InvalidDataException(error); }
+    private static void Require(bool value, string error)
+    {
+        if (!value) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

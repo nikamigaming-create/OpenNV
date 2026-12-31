@@ -22,7 +22,11 @@ public partial class NativeSpecialBookMenuAudit : Control
             }
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 
     private async Task Verify(string baseRoot, string? mod, string? modRoot, string diagnostic, string[] dependencies)
@@ -50,18 +54,25 @@ public partial class NativeSpecialBookMenuAudit : Control
             RuntimeLiveContentSource.Configure(baseRoot, RuntimeLiveContentSource.FalloutNewVegasGame,
                 installation.ContentRoots.Skip(1).ToArray(), installation.ActivePlugins, installation.Settings);
         }
-        RuntimeNativeSpecialAllocationEntry? entry = null; Godot.Timer? clock = null;
-        var priorPause = GetTree().Paused; var priorMouse = Input.MouseMode; var success = false; var diagnosticCreated = false;
+        RuntimeNativeSpecialAllocationEntry? entry = null;
+        Godot.Timer? clock = null;
+        var priorPause = GetTree().Paused;
+        var priorMouse = Input.MouseMode;
+        var success = false;
+        var diagnosticCreated = false;
         try
         {
-            var source = RuntimeLiveContentSource.Current!; using var records = FalloutPluginStack.Load(source.PluginSources);
+            var source = RuntimeLiveContentSource.Current!;
+            using var records = FalloutPluginStack.Load(source.PluginSources);
             diagnostic = DiagnosticPath(diagnostic, protectedRoots.Concat(source.ContentRoots));
             var sourcePaths = new[] { NativeOwnedSpecialBookMenu.MenuPath, "meshes/terminals/babybook02.nif" };
-            var identities = new List<string>(); var hashes = new List<byte[]>();
+            var identities = new List<string>();
+            var hashes = new List<byte[]>();
             foreach (var path in sourcePaths)
             {
                 if (!source.TryRead(path, null, out var bytes, out var identity)) throw new FileNotFoundException(path);
-                identities.Add(identity); hashes.Add(SHA256.HashData(bytes));
+                identities.Add(identity);
+                hashes.Add(SHA256.HashData(bytes));
             }
             VerifyFailedSurface(source);
             var player = records.GetEffective(records.RuntimeFormKey(7));
@@ -69,20 +80,36 @@ public partial class NativeSpecialBookMenuAudit : Control
             if (playerData.Length != 11) throw new NotSupportedException("Owned player SPECIAL layout is unbound.");
             var values = playerData.Span.Slice(4, 7).ToArray().Select(value => (int)value).ToArray();
             var baseWrites = new List<(int Slot, int Value)>();
-            var rejectRead = false; var rejectWrite = false;
+            var rejectRead = false;
+            var rejectWrite = false;
             var binding = new FalloutSpecialAllocationBinding("owned-fixture-player-base-with-explicit-permanent-pool-zero",
                 slot => rejectRead ? throw new NotSupportedException("unbound-permanent-SPECIAL-read") : values[slot - 5],
-                (slot, value) => { if (rejectWrite) throw new NotSupportedException("unbound-SPECIAL-base-write"); baseWrites.Add((slot, value)); values[slot - 5] = value; });
-            var ticks = 0; var modal = false; var accepted = 0; var released = 0; Exception? failed = null;
-            clock = new() { WaitTime = .01, Autostart = true }; clock.Timeout += () => ticks++; AddChild(clock);
+                (slot, value) =>
+                {
+                    if (rejectWrite) throw new NotSupportedException("unbound-SPECIAL-base-write");
+                    baseWrites.Add((slot, value));
+                    values[slot - 5] = value;
+                });
+            var ticks = 0;
+            var modal = false;
+            var accepted = 0;
+            var released = 0;
+            Exception? failed = null;
+            clock = new() { WaitTime = .01, Autostart = true };
+            clock.Timeout += () => ticks++;
+            AddChild(clock);
             for (var frame = 0; frame < 6; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Check(ticks > 0, "Owned fixture gameplay clock did not advance.");
 
             NativeOwnedSpecialBookMenu Open(int? budget)
             {
-                var active = new RuntimeNativeSpecialAllocationEntry(); entry = active; AddChild(active);
+                var active = new RuntimeNativeSpecialAllocationEntry();
+                entry = active;
+                AddChild(active);
                 NativeOwnedSpecialBookMenu? result = null;
-                active.Accepted += () => accepted++; active.Released += () => released++; active.Failed += error => failed = error;
+                active.Accepted += () => accepted++;
+                active.Released += () => released++;
+                active.Failed += error => failed = error;
                 active.Configure((accept, fail) =>
                 {
                     result = new(records, binding, budget, accept, fail);
@@ -93,7 +120,8 @@ public partial class NativeSpecialBookMenuAudit : Control
             }
             void Retire()
             {
-                entry?.Free(); entry = null;
+                entry?.Free();
+                entry = null;
             }
             var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
             JsonElement State(NativeOwnedSpecialBookMenu menu) => JsonSerializer.SerializeToElement(menu.State, options);
@@ -115,7 +143,9 @@ public partial class NativeSpecialBookMenuAudit : Control
                 Check(menu.IsVisibleInTree() == visible, "Owned SPECIAL book visibility disagrees with its modal lifecycle.");
                 using var image = GetViewport().GetTexture().GetImage();
                 Check(!image.IsEmpty(), "Owned SPECIAL book has no native pixels.");
-                var pixels = image.GetData(); Check(!visible || pixels.Distinct().Count() > 8, "Owned SPECIAL book pixels are blank."); return pixels;
+                var pixels = image.GetData();
+                Check(!visible || pixels.Distinct().Count() > 8, "Owned SPECIAL book pixels are blank.");
+                return pixels;
             }
             void Click(NativeOwnedSpecialBookMenu menu, string geometry)
             {
@@ -142,13 +172,16 @@ public partial class NativeSpecialBookMenuAudit : Control
             }
 
             Input.MouseMode = Input.MouseModeEnum.Captured;
-            var book = Open(null); var cover = await Pixels(book); var pausedTicks = ticks;
+            var book = Open(null);
+            var cover = await Pixels(book);
+            var pausedTicks = ticks;
             var defaultBudget = book.Declaration.DefaultBudget;
             Check(State(book).GetProperty("budget").GetInt32() == defaultBudget, "Book default budget did not follow its owned executable.");
             Check(Page(book) == 0 && book.Animation.SourceTimeSeconds == book.Animation.SequenceRange(book.Animation.ActiveSequence!).StartTime &&
                 !book.Animation.IsProcessing(), "Owned book skipped its source cover page.");
             Check(GetTree().Paused && modal && ticks == pausedTicks && cover.Any(value => value != 0), "Book cover did not pause gameplay or render pixels.");
-            Retire(); Check(!GetTree().Paused && !modal && Input.MouseMode == Input.MouseModeEnum.Captured && released == 1, "Cover cancellation did not restore prior input.");
+            Retire();
+            Check(!GetTree().Paused && !modal && Input.MouseMode == Input.MouseModeEnum.Captured && released == 1, "Cover cancellation did not restore prior input.");
 
             // Actual source activation prefix, in an isolated script host. This
             // is not ordinary traversal or a production command/save binding.
@@ -157,24 +190,32 @@ public partial class NativeSpecialBookMenuAudit : Control
             var cell = FalloutCellSceneReader.ParentCell(records.GetEffective(reference)) ?? throw new InvalidDataException("Owned book has no source cell.");
             world.LoadCell(FalloutCellSceneReader.Read(records, cell));
             var quest = FalloutDialogueTopic.Find(records, "QUST", "CG01").FormKey;
-            var quests = new FalloutQuestState(records); quests.EnterStage(quest, 30);
-            var declaredOrder = new List<string>(); short? declaredStage = null; int? declaredBudget = null;
-            string? declaredCommand = null; string[]? declaredArguments = null;
+            var quests = new FalloutQuestState(records);
+            quests.EnterStage(quest, 30);
+            var declaredOrder = new List<string>();
+            short? declaredStage = null;
+            int? declaredBudget = null;
+            string? declaredCommand = null;
+            string[]? declaredArguments = null;
             using (var rejectedWorld = new FalloutReferenceWorld(records))
             {
                 rejectedWorld.LoadCell(FalloutCellSceneReader.Read(records, cell));
-                var rejectedQuests = new FalloutQuestState(records); rejectedQuests.EnterStage(quest, 30); var attempts = 0;
+                var rejectedQuests = new FalloutQuestState(records);
+                rejectedQuests.EnterStage(quest, 30);
+                var attempts = 0;
                 var rejectedScripts = new FalloutReferenceScripts(records, rejectedWorld, rejectedQuests, new((_, _) => false,
                     effect =>
                     {
                         Check(effect.Kind == FalloutReferenceEffectKind.SetStage && effect.Target == quest && declaredStage is null,
                             "Source book has an unbound activation-prefix effect.");
-                        declaredStage = AdmittedQuestStage(effect.Stage); declaredOrder.Add("SetStage" + effect.Stage);
+                        declaredStage = AdmittedQuestStage(effect.Stage);
+                        declaredOrder.Add("SetStage" + effect.Stage);
                         rejectedQuests.EnterStage(effect.Target!.Value, effect.Stage);
                     }, Command: (_, _, command, arguments) =>
                     {
                         Check(declaredCommand is null, "Source book dispatched overlapping menu commands.");
-                        declaredCommand = command; declaredArguments = arguments.ToArray();
+                        declaredCommand = command;
+                        declaredArguments = arguments.ToArray();
                         declaredBudget = command.ToLowerInvariant() switch
                         {
                             "ssbmp" or "showspecialbookmenuparams" when arguments.Count == 1 =>
@@ -182,7 +223,8 @@ public partial class NativeSpecialBookMenuAudit : Control
                             "ssbm" or "showspecialbookmenu" when arguments.Count == 0 => null,
                             _ => throw new NotSupportedException("Source book allocation command is unbound."),
                         };
-                        declaredOrder.Add(command + string.Join(",", arguments)); attempts++;
+                        declaredOrder.Add(command + string.Join(",", arguments));
+                        attempts++;
                         throw new NotSupportedException("unbound-source-book-menu-owner");
                     }));
                 var rejection = rejectedScripts.Activate(reference, records.RuntimeFormKey(0x14));
@@ -198,7 +240,8 @@ public partial class NativeSpecialBookMenuAudit : Control
                 // separately without clearing that fault or changing quest state.
                 using var guardedWorld = new FalloutReferenceWorld(records);
                 guardedWorld.LoadCell(FalloutCellSceneReader.Read(records, cell));
-                var guardedEffects = 0; var guardedCommands = 0;
+                var guardedEffects = 0;
+                var guardedCommands = 0;
                 var guardedScripts = new FalloutReferenceScripts(records, guardedWorld, rejectedQuests,
                     new((_, _) => false, _ => guardedEffects++, Command: (_, _, _, _) => guardedCommands++));
                 var guarded = guardedScripts.Activate(reference, records.RuntimeFormKey(0x14));
@@ -210,64 +253,103 @@ public partial class NativeSpecialBookMenuAudit : Control
             var sourceBudget = declaredBudget ?? defaultBudget;
             Check(declaredCommand is not null && declaredArguments is not null && declaredOrder.Count == 2,
                 "Source book did not declare one stage and one menu request.");
-            var order = new List<string>(); NativeOwnedSpecialBookMenu? activated = null;
+            var order = new List<string>();
+            NativeOwnedSpecialBookMenu? activated = null;
             var scripts = new FalloutReferenceScripts(records, world, quests, new((_, _) => false,
                 effect =>
                 {
                     Check(effect.Kind == FalloutReferenceEffectKind.SetStage && effect.Target == quest && effect.Stage == sourceStage, "Book activation guessed another source effect.");
-                    order.Add("SetStage" + effect.Stage); quests.EnterStage(quest, effect.Stage);
+                    order.Add("SetStage" + effect.Stage);
+                    quests.EnterStage(quest, effect.Stage);
                 }, Command: (_, _, command, arguments) =>
                 {
                     Check(command.Equals(declaredCommand, StringComparison.OrdinalIgnoreCase) && arguments.SequenceEqual(declaredArguments!), "Winning book command/parameter changed.");
-                    order.Add(command + string.Join(",", arguments)); activated = Open(declaredBudget);
+                    order.Add(command + string.Join(",", arguments));
+                    activated = Open(declaredBudget);
                 }));
             var result = scripts.Activate(reference, records.RuntimeFormKey(0x14));
             Check(result.Error is null && order.SequenceEqual(declaredOrder) && quests.StageDone(quest, sourceStage),
                 "Actual winning book source did not preserve its stage-before-menu prefix: " + result.Error);
             book = activated ?? throw new InvalidDataException("Winning book activation did not reach its isolated menu callback.");
-            var reopenedCover = await Pixels(book); pausedTicks = ticks;
+            var reopenedCover = await Pixels(book);
+            pausedTicks = ticks;
             Check(book.FindChildren("*", "", true, false).Single(node => node.HasMeta("opennv_menu_authored_light_count"))
                 .GetMeta("opennv_menu_authored_light_count").AsInt32() == 1, "Winning BabyBook02 light was replaced by a synthetic fallback.");
             Check(Page(book) == 0 && cover.AsSpan().SequenceEqual(reopenedCover), "Reopening did not restore the source cover pose/pixels.");
             var transitions = new List<string>();
-            Click(book, "LookInside_Btn:0"); transitions.Add(book.Animation.ActiveSequence!);
-            Pad(JoyButton.RightShoulder); Check(Page(book) == 1, "Next-page input bypassed the source animation lock.");
+            Click(book, "LookInside_Btn:0");
+            transitions.Add(book.Animation.ActiveSequence!);
+            Pad(JoyButton.RightShoulder);
+            Check(Page(book) == 1, "Next-page input bypassed the source animation lock.");
             await FinishTurn(book);
             Check(Page(book) == 1, "Look Inside did not open the first authored attribute.");
-            if (values.Sum() >= sourceBudget) { Key(Godot.Key.Left); await Pixels(book); }
+            if (values.Sum() >= sourceBudget)
+            {
+                Key(Godot.Key.Left);
+                await Pixels(book);
+            }
             Check(values.Sum() < sourceBudget, "Source book could not retain an ordinary decrease before the increase fixture.");
-            var first = await Pixels(book); var before = values[0]; var initialWrites = baseWrites.Count;
-            Key(Godot.Key.Right); var changed = await Pixels(book);
+            var first = await Pixels(book);
+            var before = values[0];
+            var initialWrites = baseWrites.Count;
+            Key(Godot.Key.Right);
+            var changed = await Pixels(book);
             Check(values[0] == before + 1 && baseWrites.Count == initialWrites + 1 && !first.AsSpan().SequenceEqual(changed), "Native key input did not change the source digit and immediate base owner.");
-            Key(Godot.Key.Left); var restoredPixels = await Pixels(book);
+            Key(Godot.Key.Left);
+            var restoredPixels = await Pixels(book);
             Check(values[0] == before && first.AsSpan().SequenceEqual(restoredPixels), "Native reverse input did not restore the owned digit pixels.");
-            Click(book, "P1_Increase_Btn:0"); await Pixels(book); Check(values[0] == before + 1, "Source pointer increase did not mutate the base owner.");
-            Retire(); Check(values[0] == before + 1 && !GetTree().Paused && !modal, "Cancelling rolled back an already-written SPECIAL value.");
-            book = Open(sourceBudget); await Pixels(book); pausedTicks = ticks;
+            Click(book, "P1_Increase_Btn:0");
+            await Pixels(book);
+            Check(values[0] == before + 1, "Source pointer increase did not mutate the base owner.");
+            Retire();
+            Check(values[0] == before + 1 && !GetTree().Paused && !modal, "Cancelling rolled back an already-written SPECIAL value.");
+            book = Open(sourceBudget);
+            await Pixels(book);
+            pausedTicks = ticks;
             Check(Page(book) == 0 && State(book).GetProperty("values")[0].GetInt32() == before + 1, "New book session lost the live owner or cover semantics.");
-            Click(book, "LookInside_Btn:0"); await FinishTurn(book);
-            if (values.Sum() >= sourceBudget) { Key(Godot.Key.Left); await Pixels(book); }
+            Click(book, "LookInside_Btn:0");
+            await FinishTurn(book);
+            if (values.Sum() >= sourceBudget)
+            {
+                Key(Godot.Key.Left);
+                await Pixels(book);
+            }
             for (var page = 2; page <= 9; page++)
             {
-                Pad(JoyButton.RightShoulder); transitions.Add(book.Animation.ActiveSequence!); await FinishTurn(book);
+                Pad(JoyButton.RightShoulder);
+                transitions.Add(book.Animation.ActiveSequence!);
+                await FinishTurn(book);
                 Check(Page(book) == page, "Source forward book transition was replaced or stopped at review.");
             }
             Check(book.Targets.Count == 0, "The source back cover acquired an invented pointer target.");
-            Pad(JoyButton.RightShoulder); Check(Page(book) == 9 && accepted == 0, "The book exceeded its last page or submitted from next-page input.");
+            Pad(JoyButton.RightShoulder);
+            Check(Page(book) == 9 && accepted == 0, "The book exceeded its last page or submitted from next-page input.");
             for (var page = 8; page >= 0; page--)
             {
-                Pad(JoyButton.LeftShoulder); transitions.Add(book.Animation.ActiveSequence!); await FinishTurn(book);
+                Pad(JoyButton.LeftShoulder);
+                transitions.Add(book.Animation.ActiveSequence!);
+                await FinishTurn(book);
                 Check(Page(book) == page, "Source backward book transition was replaced or skipped the cover.");
             }
             Check(transitions.Distinct(StringComparer.Ordinal).Count() == 18 && transitions.Contains(book.Declaration.ForwardSequences[^1]) &&
                 transitions.Contains(book.Declaration.BackwardSequences[0]), "The owned fixture did not execute all eighteen source transitions.");
-            Pad(JoyButton.LeftShoulder); Check(Page(book) == 0, "The book turned before its cover.");
-            for (var page = 1; page <= 8; page++) { Pad(JoyButton.RightShoulder); await FinishTurn(book); }
-            Click(book, "AllDone_Btn:0"); await Pixels(book); Check(accepted == 0 && GetTree().Paused, "Incomplete SPECIAL points were accepted.");
-            Key(Godot.Key.Down); await Pixels(book);
+            Pad(JoyButton.LeftShoulder);
+            Check(Page(book) == 0, "The book turned before its cover.");
+            for (var page = 1; page <= 8; page++)
+            {
+                Pad(JoyButton.RightShoulder);
+                await FinishTurn(book);
+            }
+            Click(book, "AllDone_Btn:0");
+            await Pixels(book);
+            Check(accepted == 0 && GetTree().Paused, "Incomplete SPECIAL points were accepted.");
+            Key(Godot.Key.Down);
+            await Pixels(book);
             Check(State(book).GetProperty("index").GetInt32() == 2, "Source index navigation did not select Perception.");
-            Click(book, "Index_PerceptionIncrease_Btn:0"); await Pixels(book);
-            Key(Godot.Key.Up); await Pixels(book);
+            Click(book, "Index_PerceptionIncrease_Btn:0");
+            await Pixels(book);
+            Key(Godot.Key.Up);
+            await Pixels(book);
             var session = new FalloutSpecialAllocationSession(sourceBudget, binding);
             var allocationInputs = 0;
             while (session.Remaining > 0)
@@ -276,17 +358,23 @@ public partial class NativeSpecialBookMenuAudit : Control
                     "Source book allocation did not consume its bounded ordinary inputs.");
                 var available = Enumerable.Range(0, values.Length).FirstOrDefault(index => values[index] < FalloutSpecialAllocationSession.Maximum, -1);
                 Check(available >= 0, "Source book has remaining points without an admissible attribute.");
-                Click(book, "Index_" + FalloutNativeVigorResolver.AttributeNames[available] + "Increase_Btn:0"); await Pixels(book);
+                Click(book, "Index_" + FalloutNativeVigorResolver.AttributeNames[available] + "Increase_Btn:0");
+                await Pixels(book);
             }
             Check(ticks == pausedTicks && order.Count == 2 && quests.Stage(quest) == sourceStage, "Menu input advanced paused gameplay or guessed source stage completion.");
             using (var image = GetViewport().GetTexture().GetImage())
             {
-                var png = image.SavePngToBuffer(); Check(png.Length > 0, "SPECIAL diagnostic encoding failed.");
+                var png = image.SavePngToBuffer();
+                Check(png.Length > 0, "SPECIAL diagnostic encoding failed.");
                 using var output = CreateDiagnostic(diagnostic);
-                diagnosticCreated = true; output.Write(png);
+                diagnosticCreated = true;
+                output.Write(png);
             }
-            var beforeDoneWrites = baseWrites.Count; Click(book, "AllDone_Btn:0"); await Pixels(book, false);
-            Pad(JoyButton.X); await Pixels(book, false);
+            var beforeDoneWrites = baseWrites.Count;
+            Click(book, "AllDone_Btn:0");
+            await Pixels(book, false);
+            Pad(JoyButton.X);
+            await Pixels(book, false);
             Check(accepted == 1 && baseWrites.Count == beforeDoneWrites && !GetTree().Paused && !modal && Input.MouseMode == Input.MouseModeEnum.Captured &&
                 order.Count == 2 && quests.Stage(quest) == sourceStage, "Done committed a draft, repeated acceptance, changed a quest, or leaked input.");
             Retire();
@@ -296,24 +384,40 @@ public partial class NativeSpecialBookMenuAudit : Control
             foreach (var pause in new[] { false, true })
                 foreach (var priorModal in new[] { false, true })
                 {
-                    GetTree().Paused = pause; modal = priorModal; var initialMouse = priorModal ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
-                    Input.MouseMode = initialMouse; var initialReleases = released;
-                    book = Open(sourceBudget); await Pixels(book); Retire();
+                    GetTree().Paused = pause;
+                    modal = priorModal;
+                    var initialMouse = priorModal ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+                    Input.MouseMode = initialMouse;
+                    var initialReleases = released;
+                    book = Open(sourceBudget);
+                    await Pixels(book);
+                    Retire();
                     Check(GetTree().Paused == pause && modal == priorModal && Input.MouseMode == initialMouse && released == initialReleases + 1,
                         "Tree retirement lost a prior pause, modal or mouse state.");
-                    var active = new RuntimeNativeSpecialAllocationEntry(); entry = active; AddChild(active);
-                    Exception? rejection = null; active.Failed += error => rejection = error; active.Released += () => released++;
+                    var active = new RuntimeNativeSpecialAllocationEntry();
+                    entry = active;
+                    AddChild(active);
+                    Exception? rejection = null;
+                    active.Failed += error => rejection = error;
+                    active.Released += () => released++;
                     active.Configure((_, _) => throw new NotSupportedException("unbound-permanent-SPECIAL-owner"), () => modal, value => modal = value);
                     Check(rejection is not null && active.Error == rejection.Message && GetTree().Paused && modal, "Unbound SPECIAL owner was hidden or silently resumed gameplay.");
-                    active.ReleasePause(); active.ReleasePause(); Retire();
+                    active.ReleasePause();
+                    active.ReleasePause();
+                    Retire();
                     Check(GetTree().Paused == pause && modal == priorModal && Input.MouseMode == initialMouse && released == initialReleases + 2,
                         "Failed owner release did not restore prior state exactly once.");
                     foreach (var failureKind in new[] { "constructor-read", "live-read", "base-write", "accept-callback" })
                     {
-                        var failureReleases = released; var failureWrites = baseWrites.Count;
-                        rejectRead = failureKind == "constructor-read"; failed = null;
-                        active = new(); entry = active; AddChild(active);
-                        active.Released += () => released++; active.Failed += error => failed = error;
+                        var failureReleases = released;
+                        var failureWrites = baseWrites.Count;
+                        rejectRead = failureKind == "constructor-read";
+                        failed = null;
+                        active = new();
+                        entry = active;
+                        AddChild(active);
+                        active.Released += () => released++;
+                        active.Failed += error => failed = error;
                         NativeOwnedSpecialBookMenu? failedBook = null;
                         active.Configure((accept, fail) =>
                         {
@@ -327,11 +431,15 @@ public partial class NativeSpecialBookMenuAudit : Control
                             if (failureKind == "live-read") rejectRead = true;
                             if (failureKind == "base-write")
                             {
-                                rejectWrite = true; Pad(JoyButton.RightShoulder); await FinishTurn(current); Key(Godot.Key.Left);
+                                rejectWrite = true;
+                                Pad(JoyButton.RightShoulder);
+                                await FinishTurn(current);
+                                Key(Godot.Key.Left);
                             }
                             if (failureKind == "accept-callback")
                             {
-                                active.Accepted += () => throw new NotSupportedException("unbound-allocation-accept-owner"); Pad(JoyButton.X);
+                                active.Accepted += () => throw new NotSupportedException("unbound-allocation-accept-owner");
+                                Pad(JoyButton.X);
                             }
                             for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                         }
@@ -339,7 +447,12 @@ public partial class NativeSpecialBookMenuAudit : Control
                             "Source SPECIAL owner failure was hidden, mutated a draft or released gameplay: " + failureKind);
                         Check(JsonSerializer.SerializeToElement(active.State, options).GetProperty("error").GetString() == failed!.Message,
                             "SPECIAL failure telemetry repeated its failed permanent query.");
-                        active.ReleasePause(); active.ReleasePause(); Retire(); rejectRead = false; rejectWrite = false; failed = null;
+                        active.ReleasePause();
+                        active.ReleasePause();
+                        Retire();
+                        rejectRead = false;
+                        rejectWrite = false;
+                        failed = null;
                         Check(GetTree().Paused == pause && modal == priorModal && Input.MouseMode == initialMouse && released == failureReleases + 1,
                             "Source SPECIAL failure retirement lost prior input state: " + failureKind);
                     }
@@ -389,7 +502,11 @@ public partial class NativeSpecialBookMenuAudit : Control
         }
         finally
         {
-            entry?.Free(); clock?.Free(); GetTree().Paused = priorPause; Input.MouseMode = priorMouse; RuntimeLiveContentSource.Clear();
+            entry?.Free();
+            clock?.Free();
+            GetTree().Paused = priorPause;
+            Input.MouseMode = priorMouse;
+            RuntimeLiveContentSource.Clear();
             if (!success && diagnosticCreated) File.Delete(diagnostic);
         }
     }
@@ -421,5 +538,8 @@ public partial class NativeSpecialBookMenuAudit : Control
     }
     private static short AdmittedQuestStage(int stage) => stage is >= short.MinValue and <= short.MaxValue
         ? checked((short)stage) : throw new InvalidDataException("Source book stage exceeds the admitted quest-stage extent.");
-    private static void Check(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
 }

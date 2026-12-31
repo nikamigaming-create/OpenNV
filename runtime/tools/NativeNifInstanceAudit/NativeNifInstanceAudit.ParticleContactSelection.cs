@@ -37,28 +37,41 @@ public partial class NativeNifInstanceAudit
 
         void Check(float firstHeight, float secondHeight, string label, int expectedOwner = 16, float expectedVelocity = .5f, bool frameEnd = false)
         {
-            var fixture = new Node3D(); AddChild(fixture);
+            var fixture = new Node3D();
+            AddChild(fixture);
             try
             {
                 var runtime = new RuntimeNifParticleSystem();
-                var emitter = new Node3D { Position = new(0, .02f, 0) }; fixture.AddChild(emitter);
-                var first = new Node3D { Position = new(0, firstHeight, 0) }; fixture.AddChild(first);
-                var second = new Node3D { Position = new(0, secondHeight, 0) }; fixture.AddChild(second);
+                var emitter = new Node3D { Position = new(0, .02f, 0) };
+                fixture.AddChild(emitter);
+                var first = new Node3D { Position = new(0, firstHeight, 0) };
+                fixture.AddChild(first);
+                var second = new Node3D { Position = new(0, secondHeight, 0) };
+                fixture.AddChild(second);
                 try
                 {
                     runtime.Configure(file, (FalloutNifParticleSystem)file.ReadObject(0), new Dictionary<int, Node3D>
                     { [0] = runtime, [10] = emitter, [13] = first, [17] = second }, new ShaderMaterial
                     { ResourceName = NativeNifEffectMaterial.ResourceIdentity, Shader = new Shader { Code = "shader_type spatial; uniform bool source_particle_atlas;" } }, 1);
                 }
-                catch { runtime.Free(); throw; }
+                catch
+                {
+                    runtime.Free();
+                    throw;
+                }
                 fixture.AddChild(runtime);
                 runtime.SetProcess(false);
                 var contacts = new List<FalloutNifParticleLifecycleEvent>();
-                runtime.LifecycleEvent += value => { if (value.Kind == "collision") contacts.Add(value); };
+                runtime.LifecycleEvent += value =>
+                {
+                    if (value.Kind == "collision") contacts.Add(value);
+                };
                 var link = new FalloutNifControllerLink("Particles", "", "NiPSysEmitterCtlr", "Emitter", "BirthRate", 7, 9, 0);
                 runtime.Bind(file, link).Apply(0);
                 runtime.Bind(file, link with { ControllerType = "NiPSysEmitterLifeSpanCtlr", Variable2 = "", Interpolator = 6 }).Apply(0);
-                runtime.BeginParentMotion(1f / 60); runtime.Advance(1f / 60); runtime.EndParentMotion();
+                runtime.BeginParentMotion(1f / 60);
+                runtime.Advance(1f / 60);
+                runtime.EndParentMotion();
                 if (runtime.BirthCount != 1 || contacts.Count != 1 || contacts[0].DeclaringOwner != expectedOwner ||
                     MathF.Abs(contacts[0].Velocity.Y - expectedVelocity) > .00001f ||
                     (frameEnd ? MathF.Abs(runtime.Positions.Single().Y - secondHeight) > .00001f : runtime.Positions.Single().Y <= secondHeight))

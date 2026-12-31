@@ -42,8 +42,23 @@ public partial class RuntimeCoordinator
             if (origin is RuntimeManualSaveOrigin.PlayerInput or RuntimeManualSaveOrigin.DiagnosticCheckpoint && (_nativePlayer.ModalInput || GetTree().Paused) ||
                 origin == RuntimeManualSaveOrigin.SessionMenu && _nativeSessionMenu is null)
                 throw new InvalidOperationException("Manual save input has no matching player or session-menu owner.");
-            var player = _nativePlayer; var driver = _nativeOpeningStageDriver; var records = _nativePluginStack;
-            var world = _nativeReferences; var root = _nativeCurrentCellRoot; var cell = _nativeActiveCell.Cell.FormKey;
+            var player = _nativePlayer;
+            var driver = _nativeOpeningStageDriver;
+            var records = _nativePluginStack;
+            var world = _nativeReferences;
+            var root = _nativeCurrentCellRoot;
+            var cell = _nativeActiveCell.Cell;
+            // A streamed boundary keeps the same world, session and root. Only
+            // follow it before acquiring the paused snapshot, never across a door.
+            bool SameSaveLocation()
+            {
+                if (_nativeActiveCell?.Cell is not { } active) return false;
+                if (active.FormKey == cell.FormKey) return true;
+                if (cell.Worldspace is not { } exterior || active.Worldspace != exterior ||
+                    _nativeManualSavePreparation?.AwaitingAdmission != true) return false;
+                cell = active;
+                return true;
+            }
             var scripts = _nativeQuestScripts;
             var menu = _nativeSessionMenu;
             string? Invalidation() =>
@@ -53,7 +68,7 @@ public partial class RuntimeCoordinator
                 !ReferenceEquals(_nativeOpeningStageDriver, driver) || !ReferenceEquals(_nativePluginStack, records) ||
                 !ReferenceEquals(_nativeQuestScripts, scripts) || !GodotObject.IsInstanceValid(scripts) || !scripts.IsInsideTree() ||
                 !ReferenceEquals(_nativeReferences, world) || !ReferenceEquals(_nativeCurrentCellRoot, root) ||
-                _nativeActiveCell?.Cell.FormKey != cell || !ReferenceEquals(_nativeSessionMenu, menu)
+                !SameSaveLocation() || !ReferenceEquals(_nativeSessionMenu, menu)
                     ? "Manual save source, native session, cell or menu generation changed." :
                 driver.Vitals.HitPoints <= 0 ? "Player defeated before manual save committed." : null;
             RuntimeManualSaveAdmission Admission()
@@ -71,7 +86,7 @@ public partial class RuntimeCoordinator
                 player, records.SoundVoices, Invalidation, Admission, CreateNativeCheckpoint,
                 PublishNativeManualSave, () => _nativeManualSavePreparation = null, sourceProducers: [scripts],
                 sourceRequests: driver.ManualSourceSaveRequests, originalSourceBlocker: driver.ObserveOriginalSourceManualSaveBlocker,
-                backgroundWriter: CreateNativeCheckpointBackground);
+                backgroundWriter: CreateNativeCheckpointBackground, exteriorProgress: () => _nativeGridProgressMilliseconds);
             _nativeManualSavePreparation = preparation;
             AddChild(preparation);
             preparation.Begin();
@@ -95,6 +110,10 @@ public partial class RuntimeCoordinator
             _nativeOpeningStageDriver!.AcknowledgeCheckpoint(_nativeActiveCell!.Cell.FormKey);
         var prior = _publishedNativeManualSave;
         _publishedNativeManualSave = receipt;
+        if ((receipt.WaitingFor ?? receipt.Error) == "actor-corpse-continuation" &&
+            (prior?.WaitingFor != receipt.WaitingFor || prior?.Disposition != receipt.Disposition) &&
+            _nativeReferences is { } world)
+            GD.Print($"OPENNV_NATIVE_SAVE_EQUIPMENT_BLOCKERS {System.Text.Json.JsonSerializer.Serialize(world.PendingCorpseEquipmentCaptures)}");
         if (receipt.Origin == RuntimeManualSaveOrigin.PlayerInput && receipt.Disposition == "pending" &&
             _announcedNativeQuickSave != (receipt.Session, receipt.Generation))
         {
@@ -104,24 +123,30 @@ public partial class RuntimeCoordinator
             _nativeInventory.Notifications.Publish([new(FalloutHudEventKind.ExecutableNotice, player, 0, Text: declaration.Setting)]);
             _announcedNativeQuickSave = (receipt.Session, receipt.Generation);
         }
-        var completedPlayerInput = receipt.Origin == RuntimeManualSaveOrigin.PlayerInput && receipt.Disposition == "completed";
-        if (completedPlayerInput) CloseNativeManualSaveStatus();
-        if (_nativeSessionMenu is null && !completedPlayerInput)
+        if (_nativeSessionMenu is null && receipt.Origin == RuntimeManualSaveOrigin.PlayerInput)
         {
             if (_nativeManualSaveStatus is null)
             {
                 _nativeManualSaveStatusLayer = new CanvasLayer { Name = "ManualSaveStatusLayer", Layer = 151, ProcessMode = ProcessModeEnum.Always };
                 _nativeManualSaveStatus = new(CancelNativeManualSaveFromInput, CloseNativeManualSaveStatus);
-                AddChild(_nativeManualSaveStatusLayer); _nativeManualSaveStatusLayer.AddChild(_nativeManualSaveStatus);
+                AddChild(_nativeManualSaveStatusLayer);
+                _nativeManualSaveStatusLayer.AddChild(_nativeManualSaveStatus);
             }
             _nativeManualSaveStatus.ShowReceipt(receipt);
         }
         _nativeSessionMenu?.ShowManualSaveReceipt(receipt);
+        if (receipt.CleanupError is { } cleanup)
+            GD.PushError($"OPENNV_NATIVE_MANUAL_SAVE_CLEANUP generation={receipt.Generation} error={cleanup}");
         if (receipt.Disposition != "pending" && (prior is null || prior.Generation != receipt.Generation || prior.Disposition != receipt.Disposition))
         {
             if (receipt.Disposition == "completed")
                 GD.Print($"OPENNV_NATIVE_SAVE_SLOT_CREATED id={receipt.CommittedSlot!.Id} save={receipt.CommittedSlot.Path} request={receipt.Generation}");
-            else GD.PushError($"OPENNV_NATIVE_MANUAL_SAVE_FAILURE generation={receipt.Generation} disposition={receipt.Disposition} error={receipt.Error}");
+            else
+            {
+                if (_nativeReferences is { HasPendingProcedureCapture: true } references)
+                    GD.Print($"OPENNV_NATIVE_SAVE_PROCEDURE_BLOCKERS {System.Text.Json.JsonSerializer.Serialize(references.PendingProcedureCaptures)}");
+                GD.PushError($"OPENNV_NATIVE_MANUAL_SAVE_FAILURE generation={receipt.Generation} disposition={receipt.Disposition} error={receipt.Error}");
+            }
         }
     }
 
@@ -135,14 +160,24 @@ public partial class RuntimeCoordinator
     {
         if (!_nativeManualSaves.Pending) return;
         if (_nativeManualSavePreparation is { } preparation) preparation.Cancel(reason);
-        else { _nativeManualSaves.Cancel(reason); PublishNativeManualSave(_nativeManualSaves.Receipt!); }
+        else
+        {
+            _nativeManualSaves.Cancel(reason);
+            PublishNativeManualSave(_nativeManualSaves.Receipt!);
+        }
         GD.Print($"OPENNV_NATIVE_MANUAL_SAVE_CANCELLED generation={_nativeManualSaves.Receipt!.Generation} reason={reason}");
     }
 
     private void CloseNativeManualSaveStatus()
     {
-        if (_nativeManualSaves.Pending) { CancelNativeManualSaveFromInput(); return; }
-        _nativeManualSaveStatusLayer?.QueueFree(); _nativeManualSaveStatusLayer = null; _nativeManualSaveStatus = null;
+        if (_nativeManualSaves.Pending)
+        {
+            CancelNativeManualSaveFromInput();
+            return;
+        }
+        _nativeManualSaveStatusLayer?.QueueFree();
+        _nativeManualSaveStatusLayer = null;
+        _nativeManualSaveStatus = null;
     }
 
     private string? NativeSourceManualSaveBlocker()

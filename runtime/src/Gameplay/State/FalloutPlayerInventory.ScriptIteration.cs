@@ -30,7 +30,8 @@ internal sealed partial class FalloutPlayerInventory
     }
     internal ScriptInvocationScope EnterScriptInvocation(Guid identity)
     {
-        var previous = _runningInventoryScript; _runningInventoryScript = identity;
+        var previous = _runningInventoryScript;
+        _runningInventoryScript = identity;
         return new(this, previous);
     }
 

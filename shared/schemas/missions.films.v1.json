@@ -1,0 +1,48 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/missions.films/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/missions.films/v1.0"
+  },
+  "Films": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Id": {
+      "type": "string"
+     },
+     "File": {
+      "type": "string"
+     },
+     "Shown": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Title": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "Id",
+     "File",
+     "Shown"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "required": [
+  "Schema",
+  "Films"
+ ],
+ "additionalProperties": false
+}

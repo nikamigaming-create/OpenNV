@@ -11,7 +11,8 @@ internal static class OwnedLinkedDoorAccessProbe
     {
         using var content = new FalloutModStackSelection([new(mod, root, dependencies)]).Resolve(game).OpenSource();
         using var records = FalloutPluginStack.Load(content.PluginSources);
-        var first = new FalloutFormKey(firstPlugin, firstId); var second = new FalloutFormKey(secondPlugin, secondId);
+        var first = new FalloutFormKey(firstPlugin, firstId);
+        var second = new FalloutFormKey(secondPlugin, secondId);
         var source = new[] { records.GetEffective(first), records.GetEffective(second) };
         var hashes = source.ToDictionary(record => record.FormKey, Hash);
         foreach (var (record, index) in source.Select((record, index) => (record, index)))
@@ -47,7 +48,8 @@ internal static class OwnedLinkedDoorAccessProbe
         var locked = RoundTrip(world.Capture());
         foreach (var snapshots in new[] { locked, locked.Reverse().ToArray() })
         {
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(snapshots);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(snapshots);
             if (cold.GetLocked(first) != 1 || cold.GetLockLevel(first) != 75 || cold.InstanceCount != 2)
                 throw new InvalidDataException("Cold selected fixture lock changed or depended on snapshot order.");
             RequireInheritance(cold, second, 1, 75);

@@ -10,7 +10,8 @@ internal static class FalloutCaravanCardAdapter
     internal static IReadOnlyList<FalloutCaravanMatch.Card> InterpretDeck(FalloutPluginStack records,
         FalloutCaravanDeck deck, Func<FalloutFormKey, long> allocateInstance)
     {
-        ArgumentNullException.ThrowIfNull(records); ArgumentNullException.ThrowIfNull(deck);
+        ArgumentNullException.ThrowIfNull(records);
+        ArgumentNullException.ThrowIfNull(deck);
         ArgumentNullException.ThrowIfNull(allocateInstance);
         var cards = deck.Cards.Select(key => Interpret(FalloutCaravanCard.Read(records, records.GetEffective(key)),
             allocateInstance(key))).ToArray();

@@ -31,7 +31,8 @@ internal sealed partial class RuntimeNifParticleSystem
                     break;
                 default: throw new NotSupportedException("Particle collider shape has no trajectory owner.");
             }
-            colliders.Add(collider); index = collider.Next;
+            colliders.Add(collider);
+            index = collider.Next;
         }
         if (colliders.Count == 0) throw new InvalidDataException("Particle collider manager has no source collider.");
         _colliders.Add(manager.Block.Index, colliders.ToArray());
@@ -78,7 +79,8 @@ internal sealed partial class RuntimeNifParticleSystem
                 FalloutNifParticleCollisionHit? hit;
                 if (candidateCollider is FalloutNifParticlePlanarCollider plane)
                 {
-                    var x = Convert(plane.XAxis); var y = Convert(plane.YAxis);
+                    var x = Convert(plane.XAxis);
+                    var y = Convert(plane.YAxis);
                     hit = FalloutNifParticlePlane.Sweep(new(position.X, position.Y, position.Z), new(velocity.X, velocity.Y, velocity.Z),
                         querySeconds, plane.Width * _units, plane.Height * _units, new(x.X, x.Y, x.Z), new(y.X, y.Y, y.Z),
                         .001f * _units * (pose.Normal * x.Cross(y).Normalized()).Length());
@@ -100,7 +102,10 @@ internal sealed partial class RuntimeNifParticleSystem
                         new(point.X, point.Y, point.Z), new(candidateNormal.X, candidateNormal.Y, candidateNormal.Z), new(origin.X, origin.Y, origin.Z));
                     point = candidate.Fraction == 0 ? before : new(corrected.X, corrected.Y, corrected.Z);
                 }
-                selected = candidateCollider; closest = candidate; selectedPose = pose; selectedPoint = point;
+                selected = candidateCollider;
+                closest = candidate;
+                selectedPose = pose;
+                selectedPoint = point;
                 // An immediate planar contact returns before traversing the rest of the chain.
                 if (candidateCollider is FalloutNifParticlePlanarCollider && candidate.Fraction == 0) break;
             }

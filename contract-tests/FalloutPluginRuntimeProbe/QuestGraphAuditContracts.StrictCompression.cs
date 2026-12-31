@@ -55,7 +55,8 @@ internal static partial class QuestGraphAuditContracts
         foreach (var level in Enum.GetValues<CompressionLevel>())
             for (var kind = 0; kind < 3; ++kind)
             {
-                var data = new byte[4096]; random.NextBytes(data);
+                var data = new byte[4096];
+                random.NextBytes(data);
                 if (kind == 1) for (var index = 0; index < data.Length; ++index) data[index] &= 3;
                 if (kind == 2) for (var index = 113; index < data.Length; ++index) data[index] = data[index % 113];
                 using var encoded = new MemoryStream();
@@ -74,7 +75,8 @@ internal static partial class QuestGraphAuditContracts
         RejectStrictBody(HistoryFrame(), 6, window: 2);
         RejectStrictBody(maximumFrame, (uint)maximumExpected.Length, window: 32767);
         RejectStrictBody(fixedEmpty, 1);
-        var nonFinalEmpty = fixedEmpty.ToArray(); nonFinalEmpty[0] &= 0xfe;
+        var nonFinalEmpty = fixedEmpty.ToArray();
+        nonFinalEmpty[0] &= 0xfe;
         var negatives = new List<CompressionFrameCase>
         {
             new("nonfinal-empty", nonFinalEmpty, [], 0),
@@ -99,7 +101,8 @@ internal static partial class QuestGraphAuditContracts
         {
             if ((test.Body[0] & 1) != 0)
             {
-                var unfinished = test.Body.ToArray(); unfinished[0] &= 0xfe;
+                var unfinished = test.Body.ToArray();
+                unfinished[0] &= 0xfe;
                 negatives.Add(test with { Name = test.Name + "-nonfinal", Body = unfinished, Blocks = 0 });
             }
             foreach (var trailing in new byte[] { 0, 0x7f, 0xff })
@@ -109,13 +112,15 @@ internal static partial class QuestGraphAuditContracts
         }
         foreach (var test in negatives) RejectStrictBody(test.Body, (uint)test.Expected.Length);
 
-        var inputs = Path.Combine(directory, "strict-compressed-inputs"); Directory.CreateDirectory(inputs);
+        var inputs = Path.Combine(directory, "strict-compressed-inputs");
+        Directory.CreateDirectory(inputs);
         var path = Path.Combine(inputs, "Strict.esm");
         var originalRecords = new List<byte[]> { Header() };
         uint id = 0x600;
         foreach (var test in positives)
             originalRecords.Add(Record("FUTR", id++, FalloutPluginRecord.CompressedFlag, PrefixFrame(test.Expected.Length, WrapFrame(test.Body, test.Expected))));
-        var checksumFrame = WrapFrame(fixedEmpty, []); checksumFrame[^1] ^= 1;
+        var checksumFrame = WrapFrame(fixedEmpty, []);
+        checksumFrame[^1] ^= 1;
         var checksumId = id++;
         originalRecords.Add(Record("FUTR", checksumId, FalloutPluginRecord.CompressedFlag, PrefixFrame(0, checksumFrame)));
         var afterChecksumId = id++;
@@ -127,7 +132,8 @@ internal static partial class QuestGraphAuditContracts
             originalRecords.Add(Record("FUTR", id++, FalloutPluginRecord.CompressedFlag, PrefixFrame(test.Expected.Length, WrapFrame(test.Body, test.Expected))));
         }
         // The checksum fallback must not erase a structural trailing refusal.
-        var badBoth = WrapFrame(Join(fixedEmpty, [0]), []); badBoth[^1] ^= 1;
+        var badBoth = WrapFrame(Join(fixedEmpty, [0]), []);
+        badBoth[^1] ^= 1;
         malformedIds.Add(id);
         originalRecords.Add(Record("FUTR", id++, FalloutPluginRecord.CompressedFlag, PrefixFrame(0, badBoth)));
         // Original record framing cannot concatenate an additional zlib member.
@@ -155,15 +161,22 @@ internal static partial class QuestGraphAuditContracts
 
     private static byte[] PrefixFrame(int size, byte[] framed)
     {
-        var result = new byte[sizeof(uint) + framed.Length]; BinaryPrimitives.WriteUInt32LittleEndian(result, (uint)size);
-        framed.CopyTo(result, sizeof(uint)); return result;
+        var result = new byte[sizeof(uint) + framed.Length];
+        BinaryPrimitives.WriteUInt32LittleEndian(result, (uint)size);
+        framed.CopyTo(result, sizeof(uint));
+        return result;
     }
 
     private static byte[] WrapFrame(byte[] body, byte[] expected)
     {
         uint first = 1, second = 0;
-        foreach (var value in expected) { first = (first + value) % 65521; second = (second + first) % 65521; }
-        var adler = new byte[4]; BinaryPrimitives.WriteUInt32BigEndian(adler, (second << 16) | first);
+        foreach (var value in expected)
+        {
+            first = (first + value) % 65521;
+            second = (second + first) % 65521;
+        }
+        var adler = new byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(adler, (second << 16) | first);
         return Join([0x78, 0x9c], body, adler);
     }
 
@@ -176,12 +189,15 @@ internal static partial class QuestGraphAuditContracts
 
     private static byte[] FixedFrame(byte[] values)
     {
-        var writer = new CompressionBits(); FixedBlock(writer, true, values); return writer.ToArray();
+        var writer = new CompressionBits();
+        FixedBlock(writer, true, values);
+        return writer.ToArray();
     }
 
     private static void FixedBlock(CompressionBits writer, bool final, byte[] values)
     {
-        writer.Bits(final ? 1 : 0, 1); writer.Bits(1, 2);
+        writer.Bits(final ? 1 : 0, 1);
+        writer.Bits(1, 2);
         foreach (var value in values) FixedSymbol(writer, value);
         FixedSymbol(writer, 256);
     }
@@ -196,71 +212,120 @@ internal static partial class QuestGraphAuditContracts
 
     private static void StoredBlock(CompressionBits writer, bool final, byte[] values)
     {
-        writer.Bits(final ? 1 : 0, 1); writer.Bits(0, 2); writer.Align();
-        writer.Bits(values.Length, 16); writer.Bits(values.Length ^ 0xffff, 16);
+        writer.Bits(final ? 1 : 0, 1);
+        writer.Bits(0, 2);
+        writer.Align();
+        writer.Bits(values.Length, 16);
+        writer.Bits(values.Length ^ 0xffff, 16);
         foreach (var value in values) writer.Bits(value, 8);
     }
 
     private static byte[] MultipleFrame()
     {
-        var writer = new CompressionBits(); StoredBlock(writer, false, [65]); FixedBlock(writer, false, [66]);
-        DynamicLiterals(writer, true); return writer.ToArray();
+        var writer = new CompressionBits();
+        StoredBlock(writer, false, [65]);
+        FixedBlock(writer, false, [66]);
+        DynamicLiterals(writer, true);
+        return writer.ToArray();
     }
 
     private static byte[] HistoryFrame()
     {
-        var writer = new CompressionBits(); StoredBlock(writer, false, "abc"u8.ToArray());
-        writer.Bits(1, 1); writer.Bits(1, 2); FixedSymbol(writer, 257); writer.Code(2, 5); FixedSymbol(writer, 256);
+        var writer = new CompressionBits();
+        StoredBlock(writer, false, "abc"u8.ToArray());
+        writer.Bits(1, 1);
+        writer.Bits(1, 2);
+        FixedSymbol(writer, 257);
+        writer.Code(2, 5);
+        FixedSymbol(writer, 256);
         return writer.ToArray();
     }
 
     private static byte[] OverlapFrame()
     {
-        var writer = new CompressionBits(); writer.Bits(1, 1); writer.Bits(1, 2); FixedSymbol(writer, 65);
-        FixedSymbol(writer, 257); writer.Code(0, 5); FixedSymbol(writer, 256); return writer.ToArray();
+        var writer = new CompressionBits();
+        writer.Bits(1, 1);
+        writer.Bits(1, 2);
+        FixedSymbol(writer, 65);
+        FixedSymbol(writer, 257);
+        writer.Code(0, 5);
+        FixedSymbol(writer, 256);
+        return writer.ToArray();
     }
 
     private static byte[] HistoryOverlapFrame()
     {
-        var writer = new CompressionBits(); StoredBlock(writer, false, [65]);
-        writer.Bits(1, 1); writer.Bits(1, 2); FixedSymbol(writer, 285); writer.Code(0, 5);
-        FixedSymbol(writer, 256); return writer.ToArray();
+        var writer = new CompressionBits();
+        StoredBlock(writer, false, [65]);
+        writer.Bits(1, 1);
+        writer.Bits(1, 2);
+        FixedSymbol(writer, 285);
+        writer.Code(0, 5);
+        FixedSymbol(writer, 256);
+        return writer.ToArray();
     }
 
     private static byte[] MaximumDistanceFrame(byte[] history)
     {
-        var writer = new CompressionBits(); StoredBlock(writer, false, history);
-        writer.Bits(1, 1); writer.Bits(1, 2); FixedSymbol(writer, 285); writer.Code(29, 5); writer.Bits(8191, 13);
-        FixedSymbol(writer, 256); return writer.ToArray();
+        var writer = new CompressionBits();
+        StoredBlock(writer, false, history);
+        writer.Bits(1, 1);
+        writer.Bits(1, 2);
+        FixedSymbol(writer, 285);
+        writer.Code(29, 5);
+        writer.Bits(8191, 13);
+        FixedSymbol(writer, 256);
+        return writer.ToArray();
     }
 
     private static byte[] ReservedLiteralFrame()
     {
-        var writer = new CompressionBits(); writer.Bits(1, 1); writer.Bits(1, 2); FixedSymbol(writer, 286);
-        FixedSymbol(writer, 256); return writer.ToArray();
+        var writer = new CompressionBits();
+        writer.Bits(1, 1);
+        writer.Bits(1, 2);
+        FixedSymbol(writer, 286);
+        FixedSymbol(writer, 256);
+        return writer.ToArray();
     }
 
     private static byte[] ReservedDistanceFrame()
     {
-        var writer = new CompressionBits(); writer.Bits(1, 1); writer.Bits(1, 2); FixedSymbol(writer, 65);
-        FixedSymbol(writer, 257); writer.Code(30, 5); FixedSymbol(writer, 256); return writer.ToArray();
+        var writer = new CompressionBits();
+        writer.Bits(1, 1);
+        writer.Bits(1, 2);
+        FixedSymbol(writer, 65);
+        FixedSymbol(writer, 257);
+        writer.Code(30, 5);
+        FixedSymbol(writer, 256);
+        return writer.ToArray();
     }
 
     private static byte[] MatchBeforeOutputFrame()
     {
-        var writer = new CompressionBits(); writer.Bits(1, 1); writer.Bits(1, 2); FixedSymbol(writer, 257);
-        writer.Code(0, 5); FixedSymbol(writer, 256); return writer.ToArray();
+        var writer = new CompressionBits();
+        writer.Bits(1, 1);
+        writer.Bits(1, 2);
+        FixedSymbol(writer, 257);
+        writer.Code(0, 5);
+        FixedSymbol(writer, 256);
+        return writer.ToArray();
     }
 
     private static byte[] DynamicLiteralFrame()
     {
-        var writer = new CompressionBits(); DynamicLiterals(writer, true); return writer.ToArray();
+        var writer = new CompressionBits();
+        DynamicLiterals(writer, true);
+        return writer.ToArray();
     }
 
     private static byte[] DynamicLongCodesFrame(int padding)
     {
-        var writer = new CompressionBits(); writer.Bits(1, 1); writer.Bits(2, 2);
-        writer.Bits(0, 5); writer.Bits(0, 5); writer.Bits(15, 4);
+        var writer = new CompressionBits();
+        writer.Bits(1, 1);
+        writer.Bits(2, 2);
+        writer.Bits(0, 5);
+        writer.Bits(0, 5);
+        writer.Bits(15, 4);
         // The code-length alphabet has sixteen four-bit symbols, 0..15.
         foreach (var symbol in new[] { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 })
             writer.Bits(symbol < 16 ? 4 : 0, 3);
@@ -276,8 +341,12 @@ internal static partial class QuestGraphAuditContracts
 
     private static byte[] DynamicLongDistanceFrame(int padding)
     {
-        var writer = new CompressionBits(); writer.Bits(1, 1); writer.Bits(2, 2);
-        writer.Bits(29, 5); writer.Bits(15, 5); writer.Bits(15, 4);
+        var writer = new CompressionBits();
+        writer.Bits(1, 1);
+        writer.Bits(2, 2);
+        writer.Bits(29, 5);
+        writer.Bits(15, 5);
+        writer.Bits(15, 4);
         foreach (var symbol in new[] { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 })
             writer.Bits(symbol < 16 ? 4 : 0, 3);
         // Literal A=0, EOB=10, length-three=110, length-258=111.
@@ -285,61 +354,103 @@ internal static partial class QuestGraphAuditContracts
             writer.Code(symbol == 65 ? 1 : symbol == 256 ? 2 : symbol is 257 or 285 ? 3 : 0, 4);
         for (var symbol = 0; symbol < 16; ++symbol) writer.Code(Math.Min(symbol + 1, 15), 4);
         for (var index = 0; index < 512 + padding; ++index) writer.Code(0, 1);
-        writer.Code(6, 3); writer.Code(32767, 15); writer.Bits(63, 6); // Three bytes, distance 256.
+        writer.Code(6, 3);
+        writer.Code(32767, 15);
+        writer.Bits(63, 6); // Three bytes, distance 256.
         writer.Code(2, 2);
         return writer.ToArray();
     }
 
     private static void DynamicLiterals(CompressionBits writer, bool final)
     {
-        writer.Bits(final ? 1 : 0, 1); writer.Bits(2, 2); writer.Bits(0, 5); writer.Bits(0, 5); writer.Bits(14, 4);
+        writer.Bits(final ? 1 : 0, 1);
+        writer.Bits(2, 2);
+        writer.Bits(0, 5);
+        writer.Bits(0, 5);
+        writer.Bits(14, 4);
         // Code-length alphabet: 0=00, 1=01, 2=10, 17=110, 18=111.
         foreach (var length in new[] { 0, 3, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2 }) writer.Bits(length, 3);
-        writer.Code(7, 3); writer.Bits(50, 7); // 61 zero lengths.
-        writer.Code(6, 3); writer.Bits(1, 3); // Four zero lengths.
-        writer.Code(2, 2); writer.Code(2, 2); // A and B have length two.
-        writer.Code(7, 3); writer.Bits(127, 7); writer.Code(7, 3); writer.Bits(40, 7); // 189 zeros.
-        writer.Code(1, 2); writer.Code(0, 2); // EOB length one; distance absent.
-        writer.Code(2, 2); writer.Code(3, 2); writer.Code(3, 2); writer.Code(2, 2); writer.Code(0, 1);
+        writer.Code(7, 3);
+        writer.Bits(50, 7); // 61 zero lengths.
+        writer.Code(6, 3);
+        writer.Bits(1, 3); // Four zero lengths.
+        writer.Code(2, 2);
+        writer.Code(2, 2); // A and B have length two.
+        writer.Code(7, 3);
+        writer.Bits(127, 7);
+        writer.Code(7, 3);
+        writer.Bits(40, 7); // 189 zeros.
+        writer.Code(1, 2);
+        writer.Code(0, 2); // EOB length one; distance absent.
+        writer.Code(2, 2);
+        writer.Code(3, 2);
+        writer.Code(3, 2);
+        writer.Code(2, 2);
+        writer.Code(0, 1);
     }
 
     private static byte[] DynamicEmptyFrame(bool missingEnd = false, bool unusedPrefix = false)
     {
-        var writer = new CompressionBits(); writer.Bits(1, 1); writer.Bits(2, 2);
-        writer.Bits(0, 5); writer.Bits(0, 5); writer.Bits(14, 4);
+        var writer = new CompressionBits();
+        writer.Bits(1, 1);
+        writer.Bits(2, 2);
+        writer.Bits(0, 5);
+        writer.Bits(0, 5);
+        writer.Bits(14, 4);
         foreach (var length in new[] { 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 }) writer.Bits(length, 3);
         for (var symbol = 0; symbol < 256; ++symbol) writer.Code(0, 1);
-        writer.Code(missingEnd ? 0 : 1, 1); writer.Code(0, 1);
-        writer.Code(unusedPrefix ? 1 : 0, 1); return writer.ToArray();
+        writer.Code(missingEnd ? 0 : 1, 1);
+        writer.Code(0, 1);
+        writer.Code(unusedPrefix ? 1 : 0, 1);
+        return writer.ToArray();
     }
 
     private static byte[] DynamicAlphabetFrame()
     {
-        var writer = new CompressionBits(); writer.Bits(1, 1); writer.Bits(2, 2);
-        writer.Bits(0, 5); writer.Bits(0, 5); writer.Bits(14, 4);
+        var writer = new CompressionBits();
+        writer.Bits(1, 1);
+        writer.Bits(2, 2);
+        writer.Bits(0, 5);
+        writer.Bits(0, 5);
+        writer.Bits(14, 4);
         // Eight length-three codes for symbols 0,1,2,3,9,16,17,18.
         foreach (var length in new[] { 3, 3, 3, 3, 0, 0, 3, 0, 0, 0, 0, 0, 0, 3, 0, 3, 0, 3 }) writer.Bits(length, 3);
         writer.Code(4, 3); // Literal zero starts 256 length-nine symbols.
-        for (var repeat = 0; repeat < 42; ++repeat) { writer.Code(5, 3); writer.Bits(3, 2); }
-        writer.Code(5, 3); writer.Bits(0, 2); // Remaining three symbols.
-        writer.Code(1, 3); writer.Code(1, 3); // EOB and a one-bit distance.
+        for (var repeat = 0; repeat < 42; ++repeat)
+        {
+            writer.Code(5, 3);
+            writer.Bits(3, 2);
+        }
+        writer.Code(5, 3);
+        writer.Bits(0, 2); // Remaining three symbols.
+        writer.Code(1, 3);
+        writer.Code(1, 3); // EOB and a one-bit distance.
         for (var literal = 0; literal < 256; ++literal) writer.Code(256 + literal, 9);
-        writer.Code(0, 1); return writer.ToArray();
+        writer.Code(0, 1);
+        return writer.ToArray();
     }
 
     private static byte[] InvalidCodeLengthsFrame(int kind)
     {
-        var writer = new CompressionBits(); writer.Bits(1, 1); writer.Bits(2, 2);
-        writer.Bits(kind == 3 ? 31 : 0, 5); writer.Bits(0, 5); writer.Bits(0, 4);
+        var writer = new CompressionBits();
+        writer.Bits(1, 1);
+        writer.Bits(2, 2);
+        writer.Bits(kind == 3 ? 31 : 0, 5);
+        writer.Bits(0, 5);
+        writer.Bits(0, 4);
         if (kind == 0)
         {
             foreach (var length in new[] { 1, 0, 0, 1 }) writer.Bits(length, 3);
-            writer.Code(1, 1); writer.Bits(0, 2);
+            writer.Code(1, 1);
+            writer.Bits(0, 2);
         }
         else if (kind == 1)
         {
             foreach (var length in new[] { 0, 0, 1, 1 }) writer.Bits(length, 3);
-            writer.Code(1, 1); writer.Bits(127, 7); writer.Code(1, 1); writer.Bits(127, 7);
+            writer.Code(1, 1);
+            writer.Bits(127, 7);
+            writer.Code(1, 1);
+            writer.Bits(127, 7);
         }
         else foreach (var length in kind == 4 ? new[] { 0, 0, 0, 0 } : new[] { 1, 1, 1, 0 }) writer.Bits(length, 3);
         return writer.ToArray();
@@ -347,27 +458,43 @@ internal static partial class QuestGraphAuditContracts
 
     private static byte[] CrossAlphabetRepeatFrame()
     {
-        var writer = new CompressionBits(); writer.Bits(1, 1); writer.Bits(2, 2);
-        writer.Bits(0, 5); writer.Bits(1, 5); writer.Bits(14, 4);
+        var writer = new CompressionBits();
+        writer.Bits(1, 1);
+        writer.Bits(2, 2);
+        writer.Bits(0, 5);
+        writer.Bits(1, 5);
+        writer.Bits(14, 4);
         // 0=0, 1=10, 16=11. Literal 255 and EOB each have a one-bit
         // code; both distances also have one-bit codes. The repeat starts
         // before EOB and legitimately crosses into the distance alphabet.
         foreach (var length in new[] { 2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2 }) writer.Bits(length, 3);
         for (var symbol = 0; symbol < 255; ++symbol) writer.Code(0, 1);
-        writer.Code(2, 2); writer.Code(3, 2); writer.Bits(0, 2);
-        writer.Code(0, 1); writer.Code(1, 1); return writer.ToArray();
+        writer.Code(2, 2);
+        writer.Code(3, 2);
+        writer.Bits(0, 2);
+        writer.Code(0, 1);
+        writer.Code(1, 1);
+        return writer.ToArray();
     }
 
     private static byte[] MissingDistanceFrame()
     {
-        var writer = new CompressionBits(); writer.Bits(1, 1); writer.Bits(2, 2);
-        writer.Bits(1, 5); writer.Bits(0, 5); writer.Bits(14, 4);
+        var writer = new CompressionBits();
+        writer.Bits(1, 1);
+        writer.Bits(2, 2);
+        writer.Bits(1, 5);
+        writer.Bits(0, 5);
+        writer.Bits(14, 4);
         foreach (var length in new[] { 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2 }) writer.Bits(length, 3);
         for (var symbol = 0; symbol < 65; ++symbol) writer.Code(0, 1);
         writer.Code(2, 2);
         for (var symbol = 66; symbol < 256; ++symbol) writer.Code(0, 1);
-        writer.Code(3, 2); writer.Code(3, 2); writer.Code(0, 1);
-        writer.Code(0, 1); writer.Code(3, 2); return writer.ToArray();
+        writer.Code(3, 2);
+        writer.Code(3, 2);
+        writer.Code(0, 1);
+        writer.Code(0, 1);
+        writer.Code(3, 2);
+        return writer.ToArray();
     }
 
     private sealed class CompressionBits
@@ -387,7 +514,10 @@ internal static partial class QuestGraphAuditContracts
         {
             for (var bit = width - 1; bit >= 0; --bit) Bits((value >> bit) & 1, 1);
         }
-        internal void Align() { while ((_bits & 7) != 0) Bits(0, 1); }
+        internal void Align()
+        {
+            while ((_bits & 7) != 0) Bits(0, 1);
+        }
         internal byte[] ToArray() => _bytes.ToArray();
     }
 }

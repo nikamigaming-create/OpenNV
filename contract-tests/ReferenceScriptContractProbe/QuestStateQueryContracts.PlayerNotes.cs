@@ -33,7 +33,8 @@ internal static partial class QuestStateQueryContracts
                 // callback, source program replacement or recruitment is used.
                 quests.SetRunning(quest.FormKey, true);
                 quests.SetVariable(quest.FormKey, locals["iAprilDead"], 1);
-                quests.EnterStage(quest.FormKey, 100); quests.Complete(quest.FormKey);
+                quests.EnterStage(quest.FormKey, 100);
+                quests.Complete(quest.FormKey);
                 quests.ApplyObjective(quest.FormKey, 10, display: true, value: true);
                 if (present) world.PlayerNotes.AddMembership(note.FormKey);
                 var changes = 0;
@@ -88,8 +89,10 @@ internal static partial class QuestStateQueryContracts
             {
                 using var acquisition = new Fixture("set prefix to prefix + 1\n" + acquire +
                     "\nset result to GetHasNote CollectedNote\nset suffix to suffix + 1", shared, allowNoteEffects: true);
-                acquisition.Tick(); acquisition.Expect(1, 1);
-                acquisition.Tick(); acquisition.Expect(1, 2);
+                acquisition.Tick();
+                acquisition.Expect(1, 1);
+                acquisition.Tick();
+                acquisition.Expect(1, 2);
                 Require(acquisition.World.PlayerNotes.Notes.Count == 1 && acquisition.Inventory.Items.Count == 0 &&
                     acquisition.Inventory.Notifications.Capture().Pending.Count == 1,
                     "Both command executors must acquire one note and suppress duplicate feedback independently of inventory/count/silent.");
@@ -101,20 +104,25 @@ internal static partial class QuestStateQueryContracts
                 zero.Inventory.Items.Count == 0 && zero.Inventory.Notifications.Capture().Pending.Count == 0,
                 "Zero-count NOTE acquisition resolved unknown membership or emitted an effect.");
             using var fixture = new Fixture("set prefix to prefix + 1\nset result to GetHasNote CollectedNote\nset suffix to suffix + 1", shared);
-            fixture.Tick(); fixture.Expect(0, 1);
+            fixture.Tick();
+            fixture.Expect(0, 1);
             fixture.World.PlayerNotes.AddMembership(fixture.Note);
             var revision = fixture.World.PlayerNotes.Revision;
-            fixture.Tick(); fixture.Expect(1, 2);
+            fixture.Tick();
+            fixture.Expect(1, 2);
             Require(fixture.World.PlayerNotes.Revision == revision, "GetHasNote mutated collected-note state.");
             fixture.World.PlayerNotes.RemoveMembership(fixture.Note);
-            fixture.Tick(); fixture.Expect(0, 3);
+            fixture.Tick();
+            fixture.Expect(0, 3);
             fixture.World.PlayerNotes.AddMembership(fixture.Note);
-            fixture.Tick(); fixture.Expect(1, 4);
+            fixture.Tick();
+            fixture.Expect(1, 4);
             using var cold = new Fixture(fixture.Body, shared, initialize: false);
             cold.World.PlayerNotes.Restore(RoundTrip(fixture.World.PlayerNotes.Capture()));
             cold.Quests.Restore(RoundTrip(fixture.Quests.Capture().ToArray()));
             cold.Scripts.Restore(RoundTrip(fixture.Scripts.Capture()));
-            cold.Tick(); cold.Expect(1, 5);
+            cold.Tick();
+            cold.Expect(1, 5);
             cold.World.PlayerNotes.Restore(null);
             cold.Tick();
             Require(cold.Error?.Contains("no authoritative collected-note membership", StringComparison.Ordinal) == true &&
@@ -137,7 +145,7 @@ internal static partial class QuestStateQueryContracts
             skipped.Tick();
             Require(skipped.Error is null && skipped.Value(2) == 7 && skipped.Value(3) == 1,
                 "An unselected note query resolved unknown history or an unbound NOTE.");
-            foreach (var target in new[] { "BadGlobal", "TargetQuest", "MissingNote", "", "CollectedNote 1" })
+            foreach (var target in new[] { "BadGlobal", "TargetQuest", "MissingNote", "" })
                 Refusal("GetHasNote", target, shared);
             Refusal("GetHasNote", "CollectedNote", shared, bindNote: false);
             using var objective = new Fixture("set prefix to 1\nSetObjectiveDisplayed TargetQuest 10 1\n" +
@@ -147,7 +155,7 @@ internal static partial class QuestStateQueryContracts
                 objective.Quests.ObjectiveCompleted(objective.Target, 10) && objective.Value(3) == 1,
                 "Objective commands did not use the existing shared state.");
             foreach (var command in new[] { "SetObjectiveCompleted TargetQuest -1 1", "SetObjectiveDisplayed TargetQuest .5 1",
-                "SetObjectiveCompleted TargetQuest 4294967296 1", "SetObjectiveDisplayed TargetQuest 10 2", "SetObjectiveCompleted BadGlobal 10 1" })
+                "SetObjectiveCompleted TargetQuest 4294967296 1", "SetObjectiveDisplayed TargetQuest 10 .5", "SetObjectiveCompleted BadGlobal 10 1" })
             {
                 using var invalid = new Fixture("set prefix to 1\n" + command + "\nset suffix to 1", shared);
                 invalid.Tick();

@@ -40,7 +40,11 @@ internal static partial class FalloutExecutableStringTable
                 if (previous != declaration)
                     throw new NotSupportedException("Owned hard system-color name has ambiguous registrations.");
             }
-            else { declarations.Add(name, declaration); result.Add(name, packed); }
+            else
+            {
+                declarations.Add(name, declaration);
+                result.Add(name, packed);
+            }
         }
         if (result.Count == 0) throw new NotSupportedException("Owned executable has no admitted hard system-color registrations.");
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, uint>(result);
@@ -49,17 +53,32 @@ internal static partial class FalloutExecutableStringTable
         {
             value = 0;
             if (at <= code.Length - 2 && code[at] == 0x6a)
-            { value = unchecked((uint)(sbyte)code[at + 1]); at += 2; return true; }
+            {
+                value = unchecked((uint)(sbyte)code[at + 1]);
+                at += 2;
+                return true;
+            }
             if (at <= code.Length - 5 && code[at] == 0x68)
-            { value = BinaryPrimitives.ReadUInt32LittleEndian(code.AsSpan(at + 1)); at += 5; return true; }
+            {
+                value = BinaryPrimitives.ReadUInt32LittleEndian(code.AsSpan(at + 1));
+                at += 5;
+                return true;
+            }
             return false;
         }
         bool Receiver(ref int at)
         {
             if (at > code.Length - 2 || code[at] != 0x8b) return false;
-            if ((code[at + 1] & 0xf8) == 0xc8) { at += 2; return true; }
+            if ((code[at + 1] & 0xf8) == 0xc8)
+            {
+                at += 2;
+                return true;
+            }
             if (at <= code.Length - 3 && code[at + 1] == 0x4d && code[at + 2] == 0xf0)
-            { at += 3; return true; }
+            {
+                at += 3;
+                return true;
+            }
             return false;
         }
         int Target(int call)
@@ -120,7 +139,8 @@ internal static partial class FalloutExecutableStringTable
                 // Its matching body cannot supply this call's missing owner.
                 if (code[at + 3] == 0xc3 || at > limit - 6 || code[at + 4] != 20 || code[at + 5] != 0)
                     return false;
-                end = at; break;
+                end = at;
+                break;
             }
             if (end < 0) return false;
             for (var start = factory; start < end; ++start)
@@ -153,7 +173,8 @@ internal static partial class FalloutExecutableStringTable
                 // admitted sequence preserves the saved packed argument.
                 if (!Memory(ref at, 0x8b, red, owner, 4) || !StackCleanup(ref at, 12) ||
                     !Binary(ref at, 0x85, red, red) || at > code.Length - 2 || code[at++] != 0x74) continue;
-                var skip = code[at++]; var skipTarget = at + skip;
+                var skip = code[at++];
+                var skipTarget = at + skip;
                 if (!Memory(ref at, 0xb7, blue, owner, 8, extended: true) ||
                     at > code.Length - 3 || code[at++] != 0x40 + blue || code[at++] != 0x50 + blue ||
                     code[at++] != 0x50 + red || at > code.Length - 5 || code[at] != 0xe8 || Target(at) < 0) continue;
@@ -179,7 +200,9 @@ internal static partial class FalloutExecutableStringTable
                 !byteValue && code[at] != 0x8b) return false;
             var operand = code[at + length - 2];
             if ((operand & 0xc7) != 0x45 || code[at + length - 1] != offset) return false;
-            register = (operand >> 3) & 7; at += length; return true;
+            register = (operand >> 3) & 7;
+            at += length;
+            return true;
         }
         bool Memory(ref int at, byte opcode, int register, int owner, byte offset, bool extended = false)
         {
@@ -187,38 +210,46 @@ internal static partial class FalloutExecutableStringTable
             if (at > code.Length - length || extended && code[at] != 0x0f ||
                 code[at + (extended ? 1 : 0)] != opcode || code[at + length - 2] != (0x40 | register << 3 | owner) ||
                 owner == 4 || code[at + length - 1] != offset) return false;
-            at += length; return true;
+            at += length;
+            return true;
         }
         bool ObjectConstant(ref int at, byte offset, out int owner, out uint value)
         {
-            owner = -1; value = 0;
+            owner = -1;
+            value = 0;
             var length = offset == 0 ? 6 : 7;
             if (at > code.Length - length || code[at] != 0xc7 ||
                 (code[at + 1] & 0xf8) != (offset == 0 ? 0 : 0x40)) return false;
             owner = code[at + 1] & 7;
             if (owner is 4 or 5 || offset != 0 && code[at + 2] != offset) return false;
-            value = BinaryPrimitives.ReadUInt32LittleEndian(code.AsSpan(at + length - 4)); at += length; return true;
+            value = BinaryPrimitives.ReadUInt32LittleEndian(code.AsSpan(at + length - 4));
+            at += length;
+            return true;
         }
         bool Shift(ref int at, int register)
         {
             if (at > code.Length - 3 || code[at] != 0xc1 || code[at + 1] != 0xe0 + register || code[at + 2] != 8) return false;
-            at += 3; return true;
+            at += 3;
+            return true;
         }
         bool Binary(ref int at, byte opcode, int destination, int source)
         {
             if (at > code.Length - 2 || code[at] != opcode || code[at + 1] != (0xc0 | destination << 3 | source)) return false;
-            at += 2; return true;
+            at += 2;
+            return true;
         }
         bool ImmediateOr(ref int at, int register, uint value)
         {
             if (at > code.Length - 6 || code[at] != 0x81 || code[at + 1] != 0xc8 + register ||
                 BinaryPrimitives.ReadUInt32LittleEndian(code.AsSpan(at + 2)) != value) return false;
-            at += 6; return true;
+            at += 6;
+            return true;
         }
         bool StackCleanup(ref int at, byte bytes)
         {
             if (at > code.Length - 3 || code[at] != 0x83 || code[at + 1] != 0xc4 || code[at + 2] != bytes) return false;
-            at += 3; return true;
+            at += 3;
+            return true;
         }
     }
 

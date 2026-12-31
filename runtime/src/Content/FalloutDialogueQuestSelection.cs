@@ -14,14 +14,15 @@ internal sealed class FalloutDialogueQuestSelection(FalloutPluginStack records, 
 
     internal FalloutDialogueInfo? Select(FalloutDialogueTopic topic, FalloutFormKey speakerBase,
         IReadOnlySet<FalloutFormKey> said, Func<FalloutFormKey, float> stage, Func<FalloutCondition, float> evaluate,
-        Func<uint, uint>? random = null, bool npcConversation = false, bool immediateResults = false, bool radio = false)
+        Func<uint, uint>? random = null, bool npcConversation = false, bool immediateResults = false, bool radio = false,
+        Func<FalloutDialogueInfo, bool>? admits = null)
     {
         // Validate the parent source header and channel independently. Its
         // category need not equal every child INFO's character category.
         if (!FalloutDialogueTopic.SupportsCategory(FalloutDialogueTopic.Type(records, topic.Topic.FormKey), radio))
             throw new NotSupportedException($"DIAL {topic.Topic.FormKey} has no owner for this dialogue channel.");
         return topic.Select(speakerBase, said, stage, evaluate, quest => Eligible(quest, evaluate), Priority,
-            random: random, npcConversation: npcConversation, immediateResults: immediateResults, radio: radio);
+            random: random, npcConversation: npcConversation, immediateResults: immediateResults, radio: radio, admits: admits);
     }
 
     private (int Priority, IReadOnlyList<FalloutCondition> Conditions) Header(FalloutFormKey quest)

@@ -10,7 +10,8 @@ internal static partial class NativeCapsuleNavigation
 
     internal static Basis PlanningBasis(Basis original, Vector3 from, Vector3 desired)
     {
-        var direction = desired - from; direction.Y = 0;
+        var direction = desired - from;
+        direction.Y = 0;
         if (direction.LengthSquared() <= .000000000001f) return original;
         return new Basis(Vector3.Up, MathF.Atan2(-direction.X, -direction.Z)).Scaled(original.Scale);
     }

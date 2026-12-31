@@ -14,7 +14,8 @@ internal static class ManualSavePreparationContracts
         Directory.CreateDirectory(directory);
         try
         {
-            var session = Guid.NewGuid(); const string source = "synthetic-source-stack";
+            var session = Guid.NewGuid();
+            const string source = "synthetic-source-stack";
             var reference = new FalloutFormKey("Pose.esm", 0x901);
             var sound = new FalloutFormKey("Pose.esm", 0x68);
             using var world = new FalloutReferenceWorld(records);
@@ -47,14 +48,14 @@ internal static class ManualSavePreparationContracts
                 "Save preparation wrote within its input phase.");
             Require(!queue.DrainPrepared(session, source, 11, 1010, () => [voice], () => Finite(voice), Write) &&
                 queue.Pending && writes == 0 && File.ReadAllBytes(canonical).SequenceEqual(previous) &&
-                !RuntimeManualSaveFeedback.Describe(queue.Receipt!).Contains("committed.", StringComparison.Ordinal),
+                !RuntimeManualSaveFeedback.Describe(queue.Receipt!).Contains("Game saved.", StringComparison.Ordinal),
                 "Finite save preparation reported creation, changed Continue or wrote active audio.");
             Reject(() => world.Capture());
             state.AnimationSoundEvents.Complete(generation, FalloutAnimationSoundEnd.NativeFinished);
             Require(queue.DrainPrepared(session, source, 12, 1020, () => [], () => new(RuntimeManualSaveAdmissionKind.Ready), Write) &&
                 writes == 1 && queue.Receipt!.Preparation?.Phase == RuntimeManualSavePreparationPhase.Completed &&
                 queue.Receipt.AwaitedVoices?.Single() == voice && catalog.ReadSlots().Single().Id == request.Slot.ToString("N") &&
-                RuntimeManualSaveFeedback.Describe(queue.Receipt).StartsWith("New save committed.", StringComparison.Ordinal),
+                RuntimeManualSaveFeedback.Describe(queue.Receipt).StartsWith("Game saved.", StringComparison.Ordinal),
                 "Genuine completion did not commit exactly one shared complete slot and receipt.");
             Require(!queue.DrainPrepared(session, source, 13, 1030, () => throw new InvalidDataException("Native lease replayed."),
                 () => throw new InvalidDataException("Admission replayed."), Write) && writes == 1,
@@ -90,20 +91,60 @@ internal static class ManualSavePreparationContracts
     {
         var initializing = new RuntimeManualSaveAdmission(RuntimeManualSaveAdmissionKind.Refused, "actor-procedure-initialization");
         Require(RuntimeManualSaveAdmissionWait.ShouldWait(initializing, false, 100, 101) &&
-            !RuntimeManualSaveAdmissionWait.ShouldWait(initializing, false, 100, 2100) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(initializing, false, 100, 15100) &&
             !RuntimeManualSaveAdmissionWait.ShouldWait(initializing, true, 100, 101) &&
             !RuntimeManualSaveAdmissionWait.ShouldWait(new(RuntimeManualSaveAdmissionKind.Refused, "unknown-audio"), false, 100, 101),
-            "Manual save waited on a paused, expired, or unsupported admission rather than only running actor initialization.");
+            "Manual save waited on a paused, expired, or unsupported actor initialization.");
+        var script = new RuntimeManualSaveAdmission(RuntimeManualSaveAdmissionKind.Refused, "script-in-progress");
+        Require(RuntimeManualSaveAdmissionWait.ShouldWait(script, false, 0, 5000) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(script, true, 0, 5000) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(script, false, 0, 15000),
+            "A yielding quest needs a bounded wait in a running session before an ordered save.");
+        foreach (var reason in new[] { "exterior-cell-entry", "regional-reference-gameplay-binding", "actor-corpse-continuation" })
+        {
+            var crossing = new RuntimeManualSaveAdmission(RuntimeManualSaveAdmissionKind.Refused, reason);
+            Require(RuntimeManualSaveAdmissionWait.ShouldWait(crossing, false, 0, 59999) &&
+                !RuntimeManualSaveAdmissionWait.ShouldWait(crossing, false, 0, 60000) &&
+                !RuntimeManualSaveAdmissionWait.ShouldWait(crossing, true, 0, 1),
+                "Streamed cells and actor equipment must settle in the running world before the save can pause it.");
+        }
+        var entering = new RuntimeManualSaveAdmission(RuntimeManualSaveAdmissionKind.Refused, "exterior-cell-entry");
+        Require(RuntimeManualSaveAdmissionWait.ShouldWait(entering, false, 0, 78000, 64000) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(entering, false, 0, 124000, 64000) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(entering, true, 0, 78000, 64000) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(script, false, 0, 78000, 64000),
+            "Only a running exterior transition may renew its stall window on completed streaming work.");
+        var speaking = new RuntimeManualSaveAdmission(RuntimeManualSaveAdmissionKind.Refused, "spoken-line-playing");
+        Require(RuntimeManualSaveAdmissionWait.ShouldWait(speaking, false, 10, 90009) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(speaking, false, 10, 90010) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(speaking, true, 10, 11) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(new(RuntimeManualSaveAdmissionKind.Refused, "speech"), false, 10, 11),
+            "Only an active finite line may wait for speech completion in the running session.");
+        var conversation = new RuntimeManualSaveAdmission(RuntimeManualSaveAdmissionKind.Refused, "dialogue-in-progress");
+        Require(RuntimeManualSaveAdmissionWait.ShouldWait(conversation, false, 10, 11010) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(conversation, false, 10, 180010) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(conversation, true, 10, 11) &&
+            !RuntimeManualSaveAdmissionWait.ShouldWait(new(RuntimeManualSaveAdmissionKind.Refused, "conversation"), false, 10, 11),
+            "An interactive dialogue and a failed conversation need different save admission.");
+        var sample = queue.History.First() with { CommittedSlot = null, Preparation = null };
+        Require(RuntimeManualSaveAdmissionWait.ShouldWait(initializing, false, 100, 8100) &&
+            RuntimeManualSaveFeedback.Describe(sample with { Disposition = "pending", WaitingFor = "spoken-line-playing" }) == "Saving after dialogue..." &&
+            RuntimeManualSaveFeedback.Describe(sample with { Disposition = "failed", Error = "speech" }) == "Game not saved. Try again after dialogue." &&
+            RuntimeManualSaveFeedback.Describe(sample with { Disposition = "failed", Error = "unknown-diagnostic", CleanupError = "private-data" }) == "Could not save the game." &&
+            RuntimeManualSaveFeedback.Describe(sample with { Disposition = "cancelled", Error = "internal" }) == "Save cancelled.",
+            "Player feedback leaked diagnostics or lost the failed save.");
         var written = writes;
         RuntimeSaveSlotMetadata NoWrite(Guid id) => throw new InvalidDataException("Refused prepared state reached its writer.");
-        queue.Request(session, source, 20); queue.Prepare(20, 2000, Finite(voice), [voice], 20);
+        queue.Request(session, source, 20);
+        queue.Prepare(20, 2000, Finite(voice), [voice], 20);
         Require(!queue.DrainPrepared(session, source, 21, 2021, () => [voice], () => Finite(voice), NoWrite) &&
             queue.Receipt!.Disposition == "failed" && queue.Receipt.Error!.Contains("bounded", StringComparison.Ordinal),
             "A finite voice waited forever or elapsed time supplied Finished.");
         foreach (var blocker in new[] { "unknown-audio", "looping-audio", "cancelled-audio", "opaque-audio",
             "actor-procedure", "movement", "conversation", "source-continuation", "missing-native-Finished" })
         {
-            queue.Request(session, source, 30); queue.Prepare(30, 3000, Finite(voice), [voice]);
+            queue.Request(session, source, 30);
+            queue.Prepare(30, 3000, Finite(voice), [voice]);
             Require(!queue.DrainPrepared(session, source, 31, 3010, () => [voice],
                 () => new(RuntimeManualSaveAdmissionKind.Refused, blocker), NoWrite) &&
                 queue.Receipt!.Disposition == "failed" && queue.Receipt.Error == blocker &&
@@ -113,19 +154,23 @@ internal static class ManualSavePreparationContracts
             voice with { NativeOwner = voice.NativeOwner + 1 }, voice with { MediaSha256 = new string('b', 64) },
             voice with { SoundSha256 = new string('c', 64) } })
         {
-            queue.Request(session, source, 40); queue.Prepare(40, 4000, Finite(voice), [voice]);
+            queue.Request(session, source, 40);
+            queue.Prepare(40, 4000, Finite(voice), [voice]);
             Require(!queue.DrainPrepared(session, source, 41, 4010, () => [changed], () => Finite(changed), NoWrite) &&
                 queue.Receipt!.Disposition == "cancelled", "Save preparation migrated to changed source/native/media/generation.");
         }
-        queue.Request(session, source, 50); queue.Prepare(50, 5000, Finite(voice), [voice]);
+        queue.Request(session, source, 50);
+        queue.Prepare(50, 5000, Finite(voice), [voice]);
         Require(!queue.DrainPrepared(Guid.NewGuid(), source, 51, 5010,
             () => throw new InvalidDataException("Retired native lease queried."), () => Finite(voice), NoWrite) &&
             queue.Receipt!.Disposition == "cancelled", "Save preparation migrated across reload/session generation.");
-        queue.Request(session, source, 60); queue.Prepare(60, 6000, Finite(voice), [voice]);
+        queue.Request(session, source, 60);
+        queue.Prepare(60, 6000, Finite(voice), [voice]);
         queue.Cancel("Actual user cancellation.");
         Require(queue.Receipt!.Disposition == "cancelled" && queue.Receipt.Preparation?.Phase == RuntimeManualSavePreparationPhase.Cancelled,
             "Cancellation lost the actual prepared request.");
-        queue.Request(session, source, 70); queue.Prepare(70, 7000, Finite(voice), [voice]);
+        queue.Request(session, source, 70);
+        queue.Prepare(70, 7000, Finite(voice), [voice]);
         Require(!queue.DrainPrepared(session, source, 71, 7010, () => [], () => Finite(voice), NoWrite) &&
             queue.Receipt!.Disposition == "failed", "A missing native generation was assumed finished from admission alone.");
         Reject(() => new RuntimeManualSavePreparation(1, 1, Finite(voice), [voice, voice]));
@@ -136,19 +181,23 @@ internal static class ManualSavePreparationContracts
     private static void RegistryLeases(FalloutPluginStack records, FalloutFiniteSoundVoice voice)
     {
         var registry = new FalloutSoundVoices(records);
-        var active = true; var leases = new List<Lease>();
+        var active = true;
+        var leases = new List<Lease>();
         using var registration = registry.Register(voice.Sound, voice.Reference, "contract-finite", () => active,
             () => throw new InvalidDataException("Save preparation supplied source Stop."),
             sourceReference: voice.Reference, finiteWait: () => active ? voice : null, prepareSaveDrain: () =>
             {
-                var lease = new Lease(voice, () => !active); leases.Add(lease); return lease;
+                var lease = new Lease(voice, () => !active);
+                leases.Add(lease);
+                return lease;
             });
         using (var drain = registry.PrepareFiniteSaveDrain())
         {
             Reject(() => registry.PrepareFiniteSaveDrain());
             drain.Activate();
             Require(drain.ObservePending().Single() == voice && leases.Single().Active, "Save preparation failed its original finite registry binding.");
-            active = false; registration.Dispose();
+            active = false;
+            registration.Dispose();
             Require(drain.ObservePending().Count == 0, "Genuine completion retained a live registry lease.");
         }
         Require(leases.Single().Disposed && !leases.Single().Active, "Completed drain failed exact lease cleanup.");
@@ -171,7 +220,8 @@ internal static class ManualSavePreparationContracts
         var loop = new FalloutFormKey("Pose.esm", 0x6a);
         var loopProof = voice with
         {
-            Sound = loop, SoundSha256 = Convert.ToHexString(SHA256.HashData(records.GetEffective(loop).ReadData())),
+            Sound = loop,
+            SoundSha256 = Convert.ToHexString(SHA256.HashData(records.GetEffective(loop).ReadData())),
             Path = "sound\\fixture\\loop.wav"
         };
         var looping = new FalloutSoundVoices(records);
@@ -196,7 +246,8 @@ internal static class ManualSavePreparationContracts
         }
         using (var drain = scoped.PrepareFiniteSourceDrain(new HashSet<FalloutFormKey> { voice.Reference.RequireSource() }))
         {
-            scopedActive = false; selected.Dispose();
+            scopedActive = false;
+            selected.Dispose();
             Require(drain.ObservePending().Count == 0, "Source handoff did not retain its genuine completion.");
         }
     }
@@ -216,9 +267,14 @@ internal static class ManualSavePreparationContracts
 
     private static void CatalogRollback(string directory, string canonical, RuntimeSaveSlotCatalog catalog, string source)
     {
-        var before = File.ReadAllBytes(canonical); var slots = catalog.ReadSlots().Count;
+        var before = File.ReadAllBytes(canonical);
+        var slots = catalog.ReadSlots().Count;
         var writtenUtc = File.GetLastWriteTimeUtc(canonical);
-        Reject(() => catalog.Create(Guid.NewGuid(), () => { File.WriteAllText(canonical, "invalid"); throw new IOException("Actual writer failure."); }));
+        Reject(() => catalog.Create(Guid.NewGuid(), () =>
+        {
+            File.WriteAllText(canonical, "invalid");
+            throw new IOException("Actual writer failure.");
+        }));
         Require(File.ReadAllBytes(canonical).SequenceEqual(before) && catalog.ReadSlots().Count == slots,
             "Writer failure replaced the prior complete Continue save or published a slot.");
         var invalidCandidateFailure = Reject(() => catalog.Create(Guid.NewGuid(), () => File.WriteAllText(canonical, "{}")));
@@ -239,10 +295,16 @@ internal static class ManualSavePreparationContracts
     private static void PausedSourceInput()
     {
         var events = new FalloutScriptEvents();
-        var script = new FalloutFormKey("Synthetic.esm", 0x500); var player = new FalloutFormKey("Synthetic.esm", 0x14);
+        var script = new FalloutFormKey("Synthetic.esm", 0x500);
+        var player = new FalloutFormKey("Synthetic.esm", 0x14);
         var calls = 0;
-        double Invoke(FalloutFormKey source, FalloutFormKey? caller, IReadOnlyList<double> arguments, double seconds) { calls++; return 0; }
-        events.SetKey(script, player, true, true, 63); events.SetKey(script, player, true, false, 63);
+        double Invoke(FalloutFormKey source, FalloutFormKey? caller, IReadOnlyList<double> arguments, double seconds)
+        {
+            calls++;
+            return 0;
+        }
+        events.SetKey(script, player, true, true, 63);
+        events.SetKey(script, player, true, false, 63);
         events.Key(63, true, Invoke);
         var before = JsonSerializer.Serialize(events.State);
         events.ObserveSavePausedKey(63, false);
@@ -260,7 +322,11 @@ internal static class ManualSavePreparationContracts
         internal bool Active, Disposed;
         public bool ObserveFinished() => finished();
         public void Activate() => Active = true;
-        public void Dispose() { Active = false; Disposed = true; }
+        public void Dispose()
+        {
+            Active = false;
+            Disposed = true;
+        }
     }
 
     private static RuntimeManualSaveAdmission Finite(FalloutFiniteSoundVoice voice) => new(RuntimeManualSaveAdmissionKind.FiniteSourceAudio, Voices: [voice]);
@@ -274,8 +340,14 @@ internal static class ManualSavePreparationContracts
     private static Exception Reject(Action action)
     {
         try { action(); }
-        catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or NotSupportedException or JsonException or KeyNotFoundException) { return error; }
+        catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or NotSupportedException or JsonException or KeyNotFoundException)
+        {
+            return error;
+        }
         throw new InvalidDataException("Invalid save preparation/capture was admitted.");
     }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

@@ -42,7 +42,8 @@ internal sealed partial class FalloutPlayerInventory
         IReadOnlyList<FalloutInventoryTransfer> transfers, FalloutInventoryChangeLease effects,
         Action<FalloutPlayerInventory, FalloutPlayerInventory> stage)
     {
-        ArgumentNullException.ThrowIfNull(transfers); ArgumentNullException.ThrowIfNull(stage);
+        ArgumentNullException.ThrowIfNull(transfers);
+        ArgumentNullException.ThrowIfNull(stage);
         ArgumentNullException.ThrowIfNull(effects);
         if (transfers.Any(transfer => transfer is null)) throw new InvalidDataException("Inventory event transfer is absent.");
         ApplyRemovalTransaction(target, (source, destination) =>
@@ -93,14 +94,14 @@ internal sealed partial class FalloutPlayerInventory
     internal void AddWithPreparedOwner(FalloutPluginStack records, FalloutFormKey form, int count, int level,
         bool silent, FalloutInventoryChangeLease effects, FalloutGlobalState? globals = null,
         FalloutItemVariant? extra = null, Action<FalloutFormKey>? validateAddition = null,
-        Action<FalloutPlayerInventory>? stageAddition = null)
+        Action<FalloutPlayerInventory>? stageAddition = null, FalloutFormKey? told = null)
     {
         ArgumentNullException.ThrowIfNull(effects);
         IReadOnlyList<FalloutHudEvent> notices = [];
         ApplyRemovalTransaction(null, (staged, _) =>
         {
             var previous = staged.Items.ToDictionary(item => item.FormKey, item => item.Count);
-            staged.Add(records, form, count, level, true, globals, extra, validateAddition);
+            staged.Add(records, form, count, level, true, globals, extra, validateAddition, told: told);
             notices = silent ? [] : staged.Items.Select(item => new
             { item.FormKey, Count = item.Count - previous.GetValueOrDefault(item.FormKey) })
                 .Where(item => item.Count > 0).Select(item => new FalloutHudEvent(FalloutHudEventKind.ItemAdded,
@@ -137,13 +138,17 @@ internal sealed partial class FalloutPlayerInventory
         }
         try
         {
-            var before = Copy(); var beforeOther = other?.Copy();
-            var staged = Copy(); var stagedOther = other?.Copy();
+            var before = Copy();
+            var beforeOther = other?.Copy();
+            var staged = Copy();
+            var stagedOther = other?.Copy();
             plan(staged, stagedOther);
-            staged.NormalizeMagazineAmmunition(); stagedOther?.NormalizeMagazineAmmunition();
+            staged.NormalizeMagazineAmmunition();
+            stagedOther?.NormalizeMagazineAmmunition();
             ValidateWeaponInstances(staged.Items);
             if (stagedOther is not null) ValidateWeaponInstances(stagedOther.Items);
-            var after = staged.Capture(); var afterOther = stagedOther?.Capture();
+            var after = staged.Capture();
+            var afterOther = stagedOther?.Capture();
             var changed = !SameSnapshot(before.Capture(), after) || !ReferenceEquals(before._traversal, staged._traversal);
             var otherChanged = other is not null && (!SameSnapshot(beforeOther!.Capture(), afterOther!) ||
                 !ReferenceEquals(beforeOther!._traversal, stagedOther!._traversal));
@@ -153,7 +158,8 @@ internal sealed partial class FalloutPlayerInventory
                 if (other is not null) other._scriptMutationRevision = stagedOther!._scriptMutationRevision;
                 return;
             }
-            var revision = Revision; var otherRevision = other?.Revision ?? 0;
+            var revision = Revision;
+            var otherRevision = other?.Revision ?? 0;
             if (changed) _ = checked(revision + 1);
             if (otherChanged) _ = checked(otherRevision + 1);
             first = changed ? PrepareChange?.Invoke(before.Capture(), after) : null;
@@ -164,7 +170,9 @@ internal sealed partial class FalloutPlayerInventory
                 if (otherChanged) other!.PublishPrepared(stagedOther!, otherRevision + 1);
                 _scriptMutationRevision = staged._scriptMutationRevision;
                 if (other is not null) other._scriptMutationRevision = stagedOther!._scriptMutationRevision;
-                first?.Commit(); second?.Commit(); effects?.Commit();
+                first?.Commit();
+                second?.Commit();
+                effects?.Commit();
             }
             catch
             {
@@ -205,12 +213,15 @@ internal sealed partial class FalloutPlayerInventory
 
     private void PublishPrepared(FalloutPlayerInventory prepared, long revision)
     {
-        _items.Clear(); foreach (var item in prepared._items) _items.Add(item.Key, item.Value);
-        _equipped.Clear(); _equipped.UnionWith(prepared._equipped);
+        _items.Clear();
+        foreach (var item in prepared._items) _items.Add(item.Key, item.Value);
+        _equipped.Clear();
+        _equipped.UnionWith(prepared._equipped);
         _random = prepared._random;
         _traversal = prepared._traversal;
         _scriptOrder = CopyScriptOrder(prepared._scriptOrder);
         _scriptInitializations = prepared._scriptInitializations.ToArray();
+        _partedScripts = prepared._partedScripts;
         _scriptMutationRevision = prepared._scriptMutationRevision;
         Revision = revision;
     }

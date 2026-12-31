@@ -10,6 +10,9 @@ internal sealed class FalloutTriggerContacts
     private readonly List<FalloutFormKey> _admitted = [];
     private readonly HashSet<FalloutFormKey> _members = [];
 
+    /// <summary>Nobody is known to be inside, so nobody can leave.</summary>
+    internal bool Empty => _admitted.Count == 0;
+
     internal IReadOnlyList<FalloutReferenceScriptEvent> Advance(IReadOnlyList<FalloutFormKey> overlapping)
     {
         var physical = overlapping.ToHashSet();

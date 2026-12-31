@@ -1,0 +1,24 @@
+; The board assigns a job only to a signed driver carrying the single print.
+ref rName
+ref rWho
+ref rBase
+ref rBoth
+ref rKit
+begin function {rName, rWho}
+	if rWho != player
+		return
+	endif
+	if player.AuxVarGetFlt "*FCLNew" || player.AuxVarGetFlt "*FCLMode"
+		return
+	endif
+	let rKit := GetFormFromMod "OpenNV.esp" "000A50"
+	if player.AuxVarGetFlt "_FCLIssued" == 0 || player.GetItemCount rKit != 1 || player.AuxVarGetFlt "_FCLTray"
+		MessageBoxEx "No license, no load. Use the RobCo machine to sign or reprint yours.|Back"
+		return
+	endif
+	let rBase := rName.GetBaseForm
+	let rBoth := CompileScript "FCVault/TripMap.txt"
+	if eval !(Call rBoth rBase)
+		MessageBoxEx "%n%r%rThe road there is not open yet.|Back to the map" rBase
+	endif
+end

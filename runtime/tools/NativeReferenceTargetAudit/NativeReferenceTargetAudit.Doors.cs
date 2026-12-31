@@ -44,8 +44,11 @@ public partial class NativeReferenceTargetAudit
             .OfType<MeshInstance3D>().Select(mesh => mesh.GlobalTransform).ToArray();
         foreach (var open in new[] { true, false })
         {
-            motion.SetOpen(open); controller.SetProcess(false);
-            controller._Process(controller.FiniteEffectDuration); motion.Synchronize(); await Sync();
+            motion.SetOpen(open);
+            controller.SetProcess(false);
+            controller._Process(controller.FiniteEffectDuration);
+            motion.Synchronize();
+            await Sync();
             Require(!controller.Playing && motion.OpenState() == (open ? 1 : 3) && target.GlobalTransform == placement,
                 "Source door clock did not settle without changing the reference placement.");
             var geometry = Observe(target, player);

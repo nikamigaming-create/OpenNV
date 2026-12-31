@@ -30,7 +30,8 @@ public partial class NativeReferenceEventsAudit
         using var content = RuntimeLiveContentSource.Current!;
         using var records = FalloutPluginStack.Load(content.PluginSources);
         FalloutFormKey Form(uint id) => new("FalloutNV.esm", id);
-        var animated = Form(0x13ba74); var alwaysOn = Form(0x171b33);
+        var animated = Form(0x13ba74);
+        var alwaysOn = Form(0x171b33);
         var selected = new[] { animated, alwaysOn };
         var sourceCells = selected.Select(key => FalloutCellSceneReader.ParentCell(records.GetEffective(key)) ??
             throw new InvalidDataException($"Clock/light reference {key} has no authored parent CELL."))
@@ -121,14 +122,18 @@ public partial class NativeReferenceEventsAudit
                 var globals = FalloutGlobalState.Read(records);
                 var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records),
                     FalloutCalendar.Read(Path.Combine(Path.GetDirectoryName(content.ContentRoot)!, "FalloutNV.exe")));
-                clock.InitializeNewGame(); clock.SetHour(hour); clock.AdvanceSimulation(0);
-                var root = new Node3D(); AddChild(root);
+                clock.InitializeNewGame();
+                clock.SetHour(hour);
+                clock.AdvanceSimulation(0);
+                var root = new Node3D();
+                AddChild(root);
                 try
                 {
                     var presentation = new RuntimeNativeReferencePresentation(world, references, reference =>
                     {
                         var node = prototypes[reference.FormKey].InstantiatePlaced(Pose(reference));
-                        node.SetMeta("opennv_reference_form_key", reference.FormKey.ToString()); root.AddChild(node);
+                        node.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
+                        root.AddChild(node);
                         return node;
                     });
                     root.AddChild(presentation);
@@ -155,7 +160,9 @@ public partial class NativeReferenceEventsAudit
                     events.Configure(records, world, new(records), sourceCells[0] with { References = references, BaseObjects = bases },
                         root, host, Pose, units, 1);
                     root.AddChild(events);
-                    events.SetProcess(true); events._Process(0); events.SetProcess(false);
+                    events.SetProcess(true);
+                    events._Process(0);
+                    events.SetProcess(false);
                     var after = controllers.Select(controller => controller.CaptureObjectState()).ToArray();
                     var selectedState = after.Where(state => state?.ScriptSelected == true).ToArray();
                     var expected = hour == 12 ? "Right" : hour == 22 ? "Left" : null;
@@ -194,7 +201,9 @@ public partial class NativeReferenceEventsAudit
                             selectedState[0]!.PendingSequence?.Equals(expected, StringComparison.OrdinalIgnoreCase) == true),
                             "Actual source dispatch did not select its expected owned animation group.");
                     var stable = JsonSerializer.Serialize(after);
-                    events.SetProcess(true); events._Process(0); events.SetProcess(false);
+                    events.SetProcess(true);
+                    events._Process(0);
+                    events.SetProcess(false);
                     Require(stable == JsonSerializer.Serialize(controllers.Select(controller => controller.CaptureObjectState()).ToArray()),
                         "An unchanged source clock frame replayed its animation selection.");
                 }
@@ -211,7 +220,11 @@ public partial class NativeReferenceEventsAudit
                 "realManagedController=true scriptlessAlwaysOnUnchanged=true repeatedFrameStable=true sourceUnchanged=true " +
                 "playerAbsent=true nativePixels=unverified retailParity=unverified");
         }
-        catch (Exception error) { failure = error.Message; throw; }
+        catch (Exception error)
+        {
+            failure = error.Message;
+            throw;
+        }
         finally
         {
             foreach (var prototype in prototypes.Values) prototype.Scene.Root.Free();

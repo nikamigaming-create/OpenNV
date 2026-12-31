@@ -41,11 +41,12 @@ internal static class CombatSkillContracts
         SelectionAndPose();
         AttributedImmediateAndDelayedDeaths();
         ReloadAndMissRecovery();
+        WeaponReloadsItselfAfterItsLastRound();
         CancellationAndObservationLoss();
         ReceiptNegatives();
         RetainedVerifiedLibrary();
         NativeObservationShape();
-        Console.WriteLine("Combat skill: resident source threats/BPNT, ordinary look/fire/reload, raw health/death attribution, obstruction, bounded recovery, cancellation/stale observations, negative receipts and scoped persisted feedback PASS.");
+        Console.WriteLine("Combat skill: resident source threats/BPNT, ordinary look/fire/reload, a weapon reloading itself after its last round, raw health/death attribution, obstruction, bounded recovery, cancellation/stale observations, negative receipts and scoped persisted feedback PASS.");
     }
 
     private static ReactiveCombatSkill Start(BotCombatObservation observation, VerifiedBotSkillLibrary? library = null)
@@ -76,10 +77,17 @@ internal static class CombatSkillContracts
                 requireClearSight: true)?.Reference == Target &&
             ReactiveCombatSkill.SelectThreat(original with { Targets = [blockedNear] }, requireClearSight: true) is null,
             "Takeover preferred an obstructed target or treated an obstructed ray as clear.");
-        var assisting = Start(original with { Targets = [original.Targets[0] with
-            { TargetsPlayer = false, ProtectedTarget = "protected-actor" }] });
-        var assistStep = assisting.Tick(original with { Sample = 2, Targets = [original.Targets[0] with
-            { TargetsPlayer = false, ProtectedTarget = "protected-actor" }] }, .016f);
+        var assisting = Start(original with
+        {
+            Targets = [original.Targets[0] with
+            { TargetsPlayer = false, ProtectedTarget = "protected-actor" }]
+        });
+        var assistStep = assisting.Tick(original with
+        {
+            Sample = 2,
+            Targets = [original.Targets[0] with
+            { TargetsPlayer = false, ProtectedTarget = "protected-actor" }]
+        }, .016f);
         Require(assisting.Active && (assistStep.Input.AimAt is not null || assistStep.Input.Combat?.Fire == true),
             "The skill stopped before engaging an actor attacking a protected target.");
         var far = original.Targets[0] with { Position = new(0, 0, 25), BodyPoint = new(0, 1, 25) };
@@ -93,6 +101,22 @@ internal static class CombatSkillContracts
         var step = skill.Tick(state, .016f);
         Require(!step.Input.Forward && step.Input.Combat?.Fire != true && step.Input.Combat?.Aim == true &&
             step.Input.AimAt == original.Targets[0].BodyPoint, "Ordinary aim did not use the actual posed body or fired before the exact ray.");
+        var letGo = false;
+        for (var frame = 0; frame < 8; frame++)
+        {
+            state = state with { Sample = state.Sample + 1, Forward = Vector3.UnitZ, AimedReference = Target };
+            letGo |= skill.Tick(state, .25f).Input.Combat?.Aim != true;
+        }
+        Require(letGo && skill.Active, "The aim button stayed held although the gun never came up.");
+        var close = original.Targets[0] with { Position = new(0, 0, 1.5f), BodyPoint = new(.06f, 1, 1.5f) };
+        var closeUp = original with { Targets = [close] };
+        var closeFight = Start(closeUp);
+        closeUp = closeUp with { Sample = 2 };
+        Require(closeFight.Tick(closeUp, .016f).Input.Combat?.Fire == true,
+            "An animal at the player's feet was not shot because its very middle was missed by a few centimetres.");
+        Require(closeFight.Tick(Discharge(closeUp), .016f).Finished && closeFight.Feedback is { Success: true },
+            "A kill at the player's feet was not accepted as one.");
+        new VerifiedBotSkillLibrary().Record(closeFight.Feedback!);
         Refusal(original with { Targets = [original.Targets[0] with { BodyPoint = null }] }, "engine-owner");
         Refusal(original with { Targets = [original.Targets[0] with { BodyOwner = "guessed-height" }] }, "engine-owner");
         Refusal(original with { Targets = [original.Targets[0], original.Targets[0]] }, "observation-loss");
@@ -102,7 +126,8 @@ internal static class CombatSkillContracts
             original.Targets[0] with { MuzzleRayReference = "bystander", Obstruction = "bystander-collider" }
         })
         {
-            state = original with { Targets = [blocked] }; skill = Start(state);
+            state = original with { Targets = [blocked] };
+            skill = Start(state);
             for (var frame = 0; frame < 4 && skill.Active; frame++)
             {
                 state = state with { Sample = state.Sample + 1 };
@@ -115,7 +140,8 @@ internal static class CombatSkillContracts
 
     private static void AttributedImmediateAndDelayedDeaths()
     {
-        var state = Observation(); var skill = Start(state);
+        var state = Observation();
+        var skill = Start(state);
         var fire = skill.Tick(state, .016f);
         Require(fire.Input.Combat?.Fire == true && !fire.Input.Forward && fire.Input.YawRadians == 0 &&
             fire.Input.PitchRadians == 0 && fire.Input.AimAt is null, "Fire changed the accepted actual ray.");
@@ -126,40 +152,57 @@ internal static class CombatSkillContracts
             skill.Feedback.Receipts.Single().VerifiedDeath && skill.Feedback.Receipts[0].HealthAfter == -5,
             "The actual raw negative actor health/death receipt was lost.");
 
-        state = Observation() with { Firing = new(0, 0, null, new(Target, Weapon, Projectile, 35, true, true,
-            HealthBefore: 30, HealthAfter: -5), "identical-old-impact") };
-        skill = Start(state); skill.Tick(state, .016f);
+        state = Observation() with
+        {
+            Firing = new(0, 0, null, new(Target, Weapon, Projectile, 35, true, true,
+            HealthBefore: 30, HealthAfter: -5), "identical-old-impact")
+        };
+        skill = Start(state);
+        skill.Tick(state, .016f);
         var pending = Discharge(state, delayed: true);
         step = skill.Tick(pending, .016f);
         Require(skill.Active && skill.Feedback is null && step.Input.Combat?.Aim == true &&
             step.Input.Combat?.Fire != true, "Pending impact was treated as death or repeated fire.");
         var completed = pending with
         {
-            Sample = pending.Sample + 1, Weapon = pending.Weapon! with { Action = null },
+            Sample = pending.Sample + 1,
+            Weapon = pending.Weapon! with { Action = null },
             Firing = pending.Firing with { PendingImpacts = 0 },
             Targets = [pending.Targets[0] with { Dead = true, TargetsPlayer = false, Health = -5 }]
         };
         skill.Tick(completed, .016f);
         Require(skill.Feedback?.Success == true, "An isolated observed pending -> settled transition lost its actual identical impact receipt.");
 
-        state = Observation(); skill = Start(state); skill.Tick(state, .016f);
+        state = Observation();
+        skill = Start(state);
+        skill.Tick(state, .016f);
         pending = Discharge(state, delayed: true);
         completed = pending with
         {
             Weapon = pending.Weapon! with { Action = null },
-            Firing = pending.Firing with { PendingImpacts = 0, LastImpact = new(Target, Weapon, Projectile, 35, true, true,
-                HealthBefore: 30, HealthAfter: -5), ImpactToken = "fresh-impact" },
+            Firing = pending.Firing with
+            {
+                PendingImpacts = 0,
+                LastImpact = new(Target, Weapon, Projectile, 35, true, true,
+                HealthBefore: 30, HealthAfter: -5),
+                ImpactToken = "fresh-impact"
+            },
             Targets = [pending.Targets[0] with { Dead = true, TargetsPlayer = false, Health = -5 }]
         };
         skill.Tick(completed, .016f);
         Require(skill.Feedback?.Success == true, "A fresh isolated delayed impact between observations was rejected.");
 
-        state = Observation(); skill = Start(state); skill.Tick(state, .016f);
+        state = Observation();
+        skill = Start(state);
+        skill.Tick(state, .016f);
         var concurrent = Discharge(state, damage: 10);
         concurrent = concurrent with
         {
-            Firing = concurrent.Firing with { Last = concurrent.Firing.Last! with
-                { ImmediateImpact = concurrent.Firing.Last!.ImmediateImpact! with { HealthBefore = 27, HealthAfter = 17 } } },
+            Firing = concurrent.Firing with
+            {
+                Last = concurrent.Firing.Last! with
+                { ImmediateImpact = concurrent.Firing.Last!.ImmediateImpact! with { HealthBefore = 27, HealthAfter = 17 } }
+            },
             Targets = [concurrent.Targets[0] with { Health = 17 }]
         };
         skill.Tick(concurrent, .016f);
@@ -170,20 +213,35 @@ internal static class CombatSkillContracts
             receipt.ObservedHealthBefore == 30 && receipt.ObservedHealthAfter == 17,
             "Impact-local health and the wider concurrent observation were conflated.");
 
-        state = Observation(); skill = Start(state); skill.Tick(state, .016f);
+        state = Observation();
+        skill = Start(state);
+        skill.Tick(state, .016f);
         var teammateKill = Discharge(state);
-        teammateKill = teammateKill with { Firing = teammateKill.Firing with
-            { Last = teammateKill.Firing.Last! with { Reference = "rock", ImmediateImpact = null } } };
+        teammateKill = teammateKill with
+        {
+            Firing = teammateKill.Firing with
+            { Last = teammateKill.Firing.Last! with { Reference = "rock", ImmediateImpact = null } }
+        };
         skill.Tick(teammateKill, .016f);
         Require(skill.Feedback is { Success: false, FailureKind: "safety-stop" } &&
             !skill.Feedback.Receipts.Single().VerifiedDeath,
             "A teammate's kill after an obstructed player shot was credited to the player or halted recovery as a corrupt receipt.");
 
-        state = Observation(); skill = Start(state); skill.Tick(state, .016f);
+        state = Observation();
+        skill = Start(state);
+        skill.Tick(state, .016f);
         var corpseContact = Discharge(state);
-        corpseContact = corpseContact with { Firing = corpseContact.Firing with
-            { Last = corpseContact.Firing.Last! with { ImmediateImpact = corpseContact.Firing.Last!.ImmediateImpact! with
-                { HealthBefore = -5, HealthAfter = -5, HealthDamage = 0, Died = false } } } };
+        corpseContact = corpseContact with
+        {
+            Firing = corpseContact.Firing with
+            {
+                Last = corpseContact.Firing.Last! with
+                {
+                    ImmediateImpact = corpseContact.Firing.Last!.ImmediateImpact! with
+                    { HealthBefore = -5, HealthAfter = -5, HealthDamage = 0, Died = false }
+                }
+            }
+        };
         skill.Tick(corpseContact, .016f);
         Require(skill.Feedback is { Success: false, FailureKind: "safety-stop" } &&
             !skill.Feedback.Receipts.Single().VerifiedDeath,
@@ -202,7 +260,8 @@ internal static class CombatSkillContracts
         Require(skill.Feedback is { Success: true, Reloads: 1 }, "Reload plus actual shot/death did not retain source feedback.");
 
         state = Observation() with { Weapon = Observation().Weapon! with { Loaded = 0, Reserve = 4 } };
-        skill = Start(state); skill.Tick(state, .016f);
+        skill = Start(state);
+        skill.Tick(state, .016f);
         for (var frame = 0; frame < 8 && skill.Active; frame++)
         {
             state = state with { Sample = state.Sample + 1, Weapon = state.Weapon! with { Loaded = 4, Reserve = 4 } };
@@ -210,7 +269,8 @@ internal static class CombatSkillContracts
         }
         Require(skill.Feedback is { Success: false, FailureKind: "receipt-refusal" }, "Unconserved reload was not bounded.");
 
-        state = Observation(); skill = Start(state);
+        state = Observation();
+        skill = Start(state);
         for (var miss = 0; miss <= ReactiveCombatSkill.MaximumMisses; miss++)
         {
             Require(skill.Tick(state, .016f).Input.Combat?.Fire == true, "A bounded re-aim did not issue one fire edge.");
@@ -225,6 +285,55 @@ internal static class CombatSkillContracts
         }
         Require(skill.Feedback is { Success: false, FailureKind: "bot-policy", AimRecoveries: 3 },
             "Repeated actual misses received unbounded input or victory.");
+
+        // The shot goes wide and kills another of the pack. The one aimed at is still to be fought.
+        state = Observation();
+        skill = Start(state);
+        skill.Tick(state, .016f);
+        var strayed = Discharge(state) with { Targets = state.Targets };
+        var shot = strayed.Firing.Last!;
+        strayed = strayed with
+        {
+            Firing = strayed.Firing with
+            { Last = shot with { Reference = "another", ImmediateImpact = shot.ImmediateImpact! with { Reference = "another", HealthBefore = 2, HealthAfter = -33 } } }
+        };
+        skill.Tick(strayed, .016f);
+        Require(skill.Active && skill.Feedback is null, "The death of another ended the fight with the one aimed at.");
+        strayed = strayed with { Sample = strayed.Sample + 1 };
+        Require(skill.Tick(strayed, .016f).Input.Combat?.Fire == true, "Nobody aimed again after a shot that killed another.");
+        skill.Tick(Discharge(strayed), .016f);
+        Require(skill.Feedback is { Success: true } done && done.Receipts[0] is { HealthBefore: 30, HealthAfter: 30, Contact: false },
+            "The proof of a shot gone wide tells the health of whom it hit instead.");
+    }
+
+    private static void WeaponReloadsItselfAfterItsLastRound()
+    {
+        BotCombatObservation LastRound(int loaded) =>
+            Observation() with { Weapon = Observation().Weapon! with { Loaded = loaded } };
+        BotCombatObservation Refilled(BotCombatObservation before, int reserve, string? action, long sample)
+        {
+            var fired = Discharge(before, damage: 10);
+            return fired with { Sample = sample, Weapon = fired.Weapon! with { Loaded = 4, Reserve = reserve, Action = action } };
+        }
+        var state = LastRound(1);
+        var skill = Start(state);
+        skill.Tick(state, .016f);
+        Require(!skill.Tick(Refilled(state, 4, "reload", 2), .016f).Finished && skill.Active,
+            "A weapon that reloaded itself after its last round was taken for a mismatched shot.");
+        var settled = Refilled(state, 4, null, 3);
+        skill.Tick(settled, .016f);
+        Require(skill.Tick(settled with { Sample = 4 }, .016f).Input.Combat?.Fire == true,
+            "The fight did not go on after the weapon had reloaded itself.");
+
+        foreach (var (loaded, reserve) in new[] { (1, 8), (1, 3), (2, 5) })
+        {
+            state = LastRound(loaded);
+            skill = Start(state);
+            skill.Tick(state, .016f);
+            skill.Tick(Refilled(state, reserve, null, 2), .016f);
+            Require(skill.Feedback is { Success: false, FailureKind: "receipt-refusal" },
+                "Rounds gained, lost or reloaded before the magazine was empty passed for one shot.");
+        }
     }
 
     private static void CancellationAndObservationLoss()
@@ -234,12 +343,16 @@ internal static class CombatSkillContracts
             value => value with { Paused = true }, value => value with { Loading = true }, value => value with { ModalInput = true }
         })
         {
-            var state = Observation(); var skill = Start(state); skill.Tick(state, .016f);
+            var state = Observation();
+            var skill = Start(state);
+            skill.Tick(state, .016f);
             var step = skill.Tick(change(state) with { Sample = 2 }, .016f);
             Require(step.Finished && step.Input == default && skill.Feedback is { Success: false, FailureKind: "cancelled" },
                 "Pause/loading/modal cancellation retained combat input or accepted an outcome.");
         }
-        var original = Observation(); var stale = Start(original); stale.Tick(original, .016f);
+        var original = Observation();
+        var stale = Start(original);
+        stale.Tick(original, .016f);
         var forged = Discharge(original) with { Sample = original.Sample };
         for (var frame = 0; frame < 6; frame++)
             Require(stale.Tick(forged, .2f).Input == default, "Stale observation held or injected combat input.");
@@ -251,6 +364,8 @@ internal static class CombatSkillContracts
         Refusal(original with { Targets = [] }, "observation-loss", original);
         Refusal(original with { Defeated = true }, "safety-stop");
         Refusal(original with { HitPoints = 10 }, "safety-stop");
+        Require(!Start(original).Tick(original with { Sample = original.Sample + 1, HitPoints = 10, OutOfMedicine = true }, .1f).Finished,
+            "A badly hurt player with no medicine left turned their back on the shooting.");
         Refusal(original with { FightingEnabled = false }, "engine-owner");
         Refusal(original with { Binding = original.Binding with { InputMode = "physical-xr" } }, "input-adapter");
         Refusal(original with { ExecutionFault = "source combat continuation is unowned" }, "engine-owner");
@@ -274,26 +389,33 @@ internal static class CombatSkillContracts
             value => value with { Firing = value.Firing with { Error = "actual Hit continuation fault" } }
         })
         {
-            var skill = Start(initial); skill.Tick(initial, .016f);
+            var skill = Start(initial);
+            skill.Tick(initial, .016f);
             var rejected = change(Discharge(initial));
             var step = skill.Tick(rejected, .016f);
             Require(step.Finished && skill.Feedback?.Success == false && step.Input == default,
                 "Counter/ammo/wrong-source/stale contact/unattributed death/source fault became successful combat.");
         }
-        var waiting = Start(initial); waiting.Tick(initial, .016f);
+        var waiting = Start(initial);
+        waiting.Tick(initial, .016f);
         var unchanged = initial;
         for (var frame = 0; frame < 6 && waiting.Active; frame++)
-        { unchanged = unchanged with { Sample = unchanged.Sample + 1 }; waiting.Tick(unchanged, 1); }
+        {
+            unchanged = unchanged with { Sample = unchanged.Sample + 1 };
+            waiting.Tick(unchanged, 1);
+        }
         Require(waiting.Feedback is { Success: false, FailureKind: "receipt-refusal" }, "Delivered fire with no actual shot was unbounded.");
 
         var oldImpact = new BotCombatImpact(Target, Weapon, Projectile, 35, true, true,
             HealthBefore: 30, HealthAfter: -5);
         initial = initial with { Firing = initial.Firing with { LastImpact = oldImpact, ImpactToken = "old" } };
-        waiting = Start(initial); waiting.Tick(initial, .016f);
+        waiting = Start(initial);
+        waiting.Tick(initial, .016f);
         var hiddenPending = Discharge(initial, delayed: true);
         hiddenPending = hiddenPending with
         {
-            Weapon = hiddenPending.Weapon! with { Action = null }, Firing = hiddenPending.Firing with { PendingImpacts = 0 },
+            Weapon = hiddenPending.Weapon! with { Action = null },
+            Firing = hiddenPending.Firing with { PendingImpacts = 0 },
             Targets = [hiddenPending.Targets[0] with { Health = -5, Dead = true, TargetsPlayer = false }]
         };
         waiting.Tick(hiddenPending, .016f);
@@ -302,17 +424,23 @@ internal static class CombatSkillContracts
 
     private static void RetainedVerifiedLibrary()
     {
-        var state = Observation(); var library = new VerifiedBotSkillLibrary(); var skill = Start(state, library);
-        skill.Tick(state, .016f); skill.Tick(Discharge(state), .016f);
+        var state = Observation();
+        var library = new VerifiedBotSkillLibrary();
+        var skill = Start(state, library);
+        skill.Tick(state, .016f);
+        skill.Tick(Discharge(state), .016f);
         library.Record(skill.Feedback!);
-        var restored = new VerifiedBotSkillLibrary(); restored.Restore(library.Serialize());
+        var restored = new VerifiedBotSkillLibrary();
+        restored.Restore(library.Serialize());
         Require(restored.IsVerified(state.Binding with { Generation = "new-process/same-owners" }, Weapon, Ammo),
             "Persistent verified policy could not be retrieved in another native generation.");
         Require(!restored.IsVerified(state.Binding with { Build = "new-build" }, Weapon, Ammo) &&
             !restored.IsVerified(state.Binding with { Source = "new-stack" }, Weapon, Ammo) &&
             !restored.IsVerified(state.Binding with { InputMode = "simulator" }, Weapon, Ammo),
             "Old proof was promoted across build/source/input boundaries.");
-        skill = Start(state, restored); skill.Tick(state, .016f); skill.Cancel("ordinary takeover cancelled");
+        skill = Start(state, restored);
+        skill.Tick(state, .016f);
+        skill.Cancel("ordinary takeover cancelled");
         Require(skill.Feedback is { Success: false, ReusedVerification: true },
             "A reusable policy bypassed live evidence or lost cancellation feedback.");
         var valid = library.Feedback[0];
@@ -323,7 +451,11 @@ internal static class CombatSkillContracts
         }
         catch (InvalidDataException) { }
         var count = restored.Feedback.Count;
-        try { restored.Restore("{\"schema\":\"unknown\",\"feedback\":[]}"); throw new Exception("Unknown library schema was admitted."); }
+        try
+        {
+            restored.Restore("{\"schema\":\"unknown\",\"feedback\":[]}");
+            throw new Exception("Unknown library schema was admitted.");
+        }
         catch (InvalidDataException) { }
         Require(restored.Feedback.Count == count, "Rejected library data destroyed the previous valid evidence.");
         for (var entry = 0; entry <= VerifiedBotSkillLibrary.MaximumFeedback; entry++)
@@ -362,7 +494,7 @@ internal static class CombatSkillContracts
               "healthBefore":27,"healthAfter":17,"healthDamage":10,"died":false,"hitEventMarked":true}}}
             """);
         Require(BotCombatTelemetry.ReadFiring(resolved.RootElement).LastImpact is
-            { HealthBefore: 27, HealthAfter: 17, HealthDamage: 10 },
+        { HealthBefore: 27, HealthAfter: 17, HealthDamage: 10 },
             "Delayed impact lost its own actor health transaction.");
         using var melee = JsonDocument.Parse("""
             {"firing":{"shots":8,"meleeAttacks":3,"pendingHitscanImpacts":0,
@@ -371,18 +503,24 @@ internal static class CombatSkillContracts
               "impactError":null},"lastHitscanImpact":null}}
             """);
         Require(BotCombatTelemetry.ReadFiring(melee.RootElement) is
-            { Shots: 8, MeleeAttacks: 3, Last: null, Error: null,
-                LastMelee: { Ordinal: 3, Hit: true, HealthDamage: 12, HealthBefore: 30, HealthAfter: 18 } },
+        {
+            Shots: 8, MeleeAttacks: 3, Last: null, Error: null,
+            LastMelee: { Ordinal: 3, Hit: true, HealthDamage: 12, HealthBefore: 30, HealthAfter: 18 }
+        },
             "Source melee event was read as a projectile discharge or lost its own health transaction.");
     }
 
     private static void Refusal(BotCombatObservation rejected, string kind, BotCombatObservation? initial = null)
     {
-        var before = initial ?? Observation(); var skill = Start(before);
+        var before = initial ?? Observation();
+        var skill = Start(before);
         var step = skill.Tick(rejected with { Sample = before.Sample + 1 }, .016f);
         Require(step.Finished && step.Input == default && skill.Feedback is { Success: false } &&
             skill.Feedback.FailureKind == kind, "Combat refusal/cancellation did not release input with its exact owner classification: " + kind);
     }
 
-    internal static void Require(bool condition, string error) { if (!condition) throw new Exception(error); }
+    internal static void Require(bool condition, string error)
+    {
+        if (!condition) throw new Exception(error);
+    }
 }

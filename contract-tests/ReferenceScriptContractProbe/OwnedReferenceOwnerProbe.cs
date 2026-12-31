@@ -15,7 +15,8 @@ internal static class OwnedReferenceOwnerProbe
             activePlugins: RuntimeLiveContentSource.ResolveVanillaPlugins(game), includeImplicitPlugins: false);
         using var content = RuntimeLiveContentSource.Current!;
         using var records = FalloutPluginStack.Load(content.PluginSources);
-        var cases = 0; var inherited = 0;
+        var cases = 0;
+        var inherited = 0;
         foreach (var snapshot in saved.References ?? throw new InvalidDataException("Campaign references absent."))
         {
             if (records.GetEffective(snapshot.Base).Signature != "TERM") continue;
@@ -32,7 +33,8 @@ internal static class OwnedReferenceOwnerProbe
             var watched = new List<FalloutPluginRecord> { reference, cell, records.GetEffective(snapshot.Base) };
             if (zone is { } assigned && records.RuntimeFormId(assigned) != 0x1e)
             {
-                var zoneRecord = records.GetEffective(assigned); watched.Add(zoneRecord);
+                var zoneRecord = records.GetEffective(assigned);
+                watched.Add(zoneRecord);
                 var data = zoneRecord.ReadSubrecords().Single(field => field.Signature == "DATA").Data.Span;
                 if (data.Length != 8) throw new InvalidDataException("Owned zone DATA extent invalid.");
                 zoneOwner = zoneRecord.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data));
@@ -40,7 +42,8 @@ internal static class OwnedReferenceOwnerProbe
             var expected = local ?? zoneOwner ?? Form(cell, "XOWN");
             if (expected is null && cellZone is { } fallback && fallback != zone && records.RuntimeFormId(fallback) != 0x1e)
             {
-                var zoneRecord = records.GetEffective(fallback); watched.Add(zoneRecord);
+                var zoneRecord = records.GetEffective(fallback);
+                watched.Add(zoneRecord);
                 var data = zoneRecord.ReadSubrecords().Single(field => field.Signature == "DATA").Data.Span;
                 if (data.Length != 8) throw new InvalidDataException("Owned cell-zone DATA extent invalid.");
                 expected = zoneRecord.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(data));

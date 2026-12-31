@@ -21,7 +21,8 @@ internal sealed class FalloutMenuViewportTransform
             !float.IsFinite(_toPixels.M21) || !float.IsFinite(_toPixels.M22) ||
             !float.IsFinite(_toPixels.M31) || !float.IsFinite(_toPixels.M32))
             throw new InvalidDataException("Menu viewport inverse transform overflowed.");
-        Pixels = pixels; _toOwner = toOwner;
+        Pixels = pixels;
+        _toOwner = toOwner;
     }
 
     internal Vector2 ToOwner(Vector2 pixels)

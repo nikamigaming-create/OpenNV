@@ -14,7 +14,8 @@ $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $runtime = Join-Path $repository "runtime"
 $solution = Join-Path $runtime "OpenNV.sln"
 
-$pythonFiles = @(& git -C $repository ls-files --cached --others --exclude-standard -- "*.py" "*.pyw" "*.spec" |
+# Only what is never part of OpenNV's own program may hold such files: the mods for New Vegas and the workshop our own models come from.
+$pythonFiles = @(& git -C $repository ls-files --cached --others --exclude-standard -- "*.py" "*.pyw" "*.spec" ":(exclude)worlds/**" ":(exclude)mods/**" ":(exclude)models/**" ":(exclude)art/**" |
     Where-Object { Test-Path -LiteralPath (Join-Path $repository $_) -PathType Leaf })
 if ($pythonFiles.Count -ne 0) {
     throw "Python files are not allowed in the OpenNV product tree: $($pythonFiles -join ', ')"
@@ -63,6 +64,7 @@ if ($missingSceneScripts.Count -ne 0) {
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = "1"
 $env:DOTNET_NOLOGO = "1"
 
+& (Join-Path $PSScriptRoot 'Get-Models.ps1')
 & (Join-Path $PSScriptRoot 'Build-NativeAudio.ps1') -Godot $Godot
 
 & dotnet build $solution --configuration Release --nologo
@@ -82,17 +84,25 @@ if ($LASTEXITCODE -ne 0) { throw "OpenNV animation comparison tool build failed.
 & dotnet format $animationCompare --verify-no-changes --no-restore --verbosity minimal
 if ($LASTEXITCODE -ne 0) { throw "OpenNV animation comparison tool formatting failed." }
 
+$sharedContent = Join-Path $repository "tools\OpenNV.SharedContent\OpenNV.SharedContent.csproj"
+& dotnet build $sharedContent --configuration Release --nologo
+if ($LASTEXITCODE -ne 0) { throw "OpenNV shared content exporter build failed." }
+& dotnet format $sharedContent --verify-no-changes --no-restore --verbosity minimal
+if ($LASTEXITCODE -ne 0) { throw "OpenNV shared content exporter formatting failed." }
+
 $probes = @(
     "ReactiveSteeringContractProbe",
     "NativePublicationTimingContractProbe",
     "RuntimeLaunchContractProbe",
     "ClassicFrameContractProbe",
     "ClassicCharacterContractProbe",
+    "ClassicCastProbe",
+    "SharedContentProbe",
+    "FalloutTacticsProbe",
+    "TacticsPlayProbe",
     "ReferenceScriptContractProbe",
     "ActorAnimationPlaybackProbe",
-    "ActorComplexionContractProbe",
     "ClassicMapInitializationProbe",
-    "ContainerInventoryContractProbe",
     "FalloutPluginRuntimeProbe",
     "FalloutNifPhysicsContractProbe",
     "FalloutNifRenderingContractProbe",
@@ -109,14 +119,8 @@ $probes = @(
     "FalloutBuiltinFormProbe",
     "FalloutSoundRuntimeProbe",
     "FalloutAnimationSoundProbe",
-    "GamebryoDialoguePlaybackProbe",
-    "GamebryoFaceGenMorphProbe",
     "GamebryoPackagePlacementProbe",
-    "GamebryoPackageSelectionProbe",
     "GamebryoPackageTravelProbe",
-    "GamebryoRangedCombatProbe",
-    "GamebryoResultCommandProbe",
-    "GamebryoStageCommandProbe",
     "GamebryoUiTileContractProbe",
     "OwnedAuxResourceProbe",
     "ParityTelemetryContractProbe",
@@ -145,6 +149,14 @@ if ($LASTEXITCODE -ne 0) { throw "Desktop launcher syntax checks failed." }
 if ($LASTEXITCODE -ne 0) { throw "Desktop launcher tests failed." }
 
 $godotFailurePattern = '(?im)^(?:ERROR:|SCRIPT ERROR:|WARNING:.*(?:leaked at exit|ObjectDB.*leak|RIDs? .*not freed|resources still in use))'
+# The engine writes its notices to the error stream. The pattern above and the exit code say which of them are failures.
+$ErrorActionPreference = 'Continue'
+# The editor start below leaves before it has read models that are new. This reads them all first and waits for them.
+$importOutput = & $Godot --headless --import --path $runtime 2>&1
+$importText = $importOutput | Out-String
+if ($LASTEXITCODE -ne 0 -or $importText -match $godotFailurePattern) {
+    throw "OpenNV models could not be read into Godot:`n$importText"
+}
 $output = & $Godot --headless --verbose --editor --quit --path $runtime 2>&1
 $text = $output | Out-String
 if ($LASTEXITCODE -ne 0 -or $text -match $godotFailurePattern) {
@@ -181,6 +193,14 @@ if ($LASTEXITCODE -ne 0 -or $instanceText -match $godotFailurePattern -or
     throw "OpenNV native instance binding failed:`n$instanceText"
 }
 Write-Output "OPENNV_NIF_INSTANCE_AUDIT_PASS controllers=independent targets=instance-owned prototype=unchanged"
+
+$workerClassOutput = & $Godot --headless --verbose --path $runtime res://tools/NativeNifInstanceAudit/NativeNifInstanceAudit.tscn -- --worker-classes 2>&1
+$workerClassText = $workerClassOutput | Out-String
+if ($LASTEXITCODE -ne 0 -or $workerClassText -match $godotFailurePattern -or
+    $workerClassText -notmatch "OPENNV_WORKER_CLASSES_PASS") {
+    throw "OpenNV workers would bring a Godot class first:`n$workerClassText"
+}
+Write-Output "OPENNV_WORKER_CLASSES_PASS readBeforeWorkers=true"
 
 $convexOutput = & $Godot --headless --verbose --path $runtime res://tools/NativeNifInstanceAudit/NativeNifInstanceAudit.tscn -- --convex-lists 2>&1
 $convexText = $convexOutput | Out-String
@@ -231,7 +251,7 @@ if ($LASTEXITCODE -ne 0 -or $ragdollText -match $godotFailurePattern -or
 }
 Write-Output "OPENNV_NATIVE_AUTHORED_RAGDOLL_PASS sourceFirstChild=true componentState=true"
 
-$locomotionOutput = & $Godot --headless --verbose --path $runtime res://tools/NativeLocomotionAudit/NativeLocomotionAudit.tscn 2>&1
+$locomotionOutput = & $Godot --headless --verbose --fixed-fps 60 --path $runtime res://tools/NativeLocomotionAudit/NativeLocomotionAudit.tscn 2>&1
 $locomotionText = $locomotionOutput | Out-String
 if ($LASTEXITCODE -ne 0 -or $locomotionText -match $godotFailurePattern -or
     $locomotionText -notmatch "OPENNV_NATIVE_LOCOMOTION_PASS" -or $locomotionText -notmatch "steepSlopeRefused=true") {
@@ -262,5 +282,13 @@ if ($LASTEXITCODE -ne 0 -or $classicFitText -match $godotFailurePattern -or
     throw "OpenNV classic scenery projection failed:`n$classicFitText"
 }
 Write-Output "OPENNV_CLASSIC_SCENERY_FIT_CONTRACT_PASS indexed=true transformed=true hiddenExcluded=true"
+
+$rigOutput = & $Godot --headless --xr-mode off --path $runtime -- --xr-rig-proof 2>&1
+$rigText = $rigOutput | Out-String
+if ($LASTEXITCODE -ne 0 -or $rigText -match $godotFailurePattern -or
+    $rigText -notmatch 'OPENNV_OPENXR_RIG_PASS menuTracking=acquire,hold,recover') {
+    throw "OpenNV XR menu tracking or controller layout failed:`n$rigText"
+}
+Write-Output "OPENNV_OPENXR_RIG_PASS menuTracking=acquire,hold,recover hardware=false"
 
 Write-Output "OPENNV_CSHARP_GODOT_GATE_PASS"

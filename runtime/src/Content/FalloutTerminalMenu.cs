@@ -76,7 +76,7 @@ internal sealed partial class FalloutTerminalMenu
             {
                 if (!Eligible(entry)) continue;
                 entry.RequireSelectionEffects();
-                if (entry.Note is { } note) _ = FalloutNote.Read(_records, note).RequireText();
+                if (entry.Note is { } note) _ = FalloutNote.Read(_records, note).RequireContent();
                 visible.Add(new(entry, true, null));
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or

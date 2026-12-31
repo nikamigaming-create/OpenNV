@@ -93,7 +93,8 @@ internal static partial class NativeNavigationContracts
         try
         {
             actor = new CharacterBody3D();
-            actor.Position = new(1, 2, 3); actor.Velocity = new(4, 5, 6);
+            actor.Position = new(1, 2, 3);
+            actor.Velocity = new(4, 5, 6);
             var state = (FalloutReferenceInstance)RuntimeHelpers.GetUninitializedObject(typeof(FalloutReferenceInstance));
             state.PackageMotion = motion;
             var disposed = false;
@@ -102,15 +103,21 @@ internal static partial class NativeNavigationContracts
                 try { yield return null; }
                 finally { disposed = true; }
             }
-            using var search = Search().GetEnumerator(); search.MoveNext();
+            using var search = Search().GetEnumerator();
+            search.MoveNext();
             void Set(string name, object? value) => typeof(RuntimeNativeActorCombat)
                 .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(owner, value);
             object? Read(string name) => typeof(RuntimeNativeActorCombat)
                 .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner);
-            Set("_state", state); Set("_actor", actor); Set("_routePackage", motion.Package);
-            Set("_routeSearch", search); Set("_pursuitPath", receipt.Path);
-            Set("_packageRouteRequest", request); Set("_packageRouteReceipt", receipt);
-            var pose = actor.Transform; var velocity = actor.Velocity;
+            Set("_state", state);
+            Set("_actor", actor);
+            Set("_routePackage", motion.Package);
+            Set("_routeSearch", search);
+            Set("_pursuitPath", receipt.Path);
+            Set("_packageRouteRequest", request);
+            Set("_packageRouteReceipt", receipt);
+            var pose = actor.Transform;
+            var velocity = actor.Velocity;
             owner.RetirePackageMotionNavigation(new("fixture.esm", 999));
             state.KnockedDown = true;
             owner.RetirePackageMotionNavigation(motion.Package);

@@ -4,7 +4,10 @@ internal static partial class NumericIniSettingProbe
 {
     internal static void Run()
     {
-        Layers(); Decoder(); TypedReads(); UiSystemColorContracts.Run();
+        Layers();
+        Decoder();
+        TypedReads();
+        UiSystemColorContracts.Run();
         Console.WriteLine("OPENNV_NUMERIC_INI_PASS typed=true sourceLayers=true nonnumericShadow=true rendererSeparate=true relocatedAssociations=true malformedRefused=true parity=unverified");
     }
 
@@ -74,7 +77,10 @@ internal static partial class NumericIniSettingProbe
             [new("invalid", null, [new("General", "uUnsigned", "-1")])], "fixture"));
     }
 
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

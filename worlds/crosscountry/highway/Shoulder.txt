@@ -1,0 +1,100 @@
+; The truck stays parked and the trip clock runs while the driver is on foot.
+int iPressed
+int iAction
+int iPkg
+int iArea
+int iTrail
+int iNear
+int iCount
+ref rCab
+ref rPile
+ref rItem
+ref rCall
+float fX
+float fY
+float fZ
+begin function {iPressed}
+    let iArea := player.AuxVarGetFlt "_FCHighwayRegion"
+    let rCall := CompileScript "FCHighway/Timer.txt"
+    Call rCall 0 iArea 0
+    let iAction := player.AuxVarGetFlt "*FCHighwayRepair"
+    if iAction
+        player.AuxVarErase "*FCHighwayRepair"
+    endif
+    let iPkg := GetModIndex "FCHighway.esp"
+    let rCab := BuildRef iPkg (player.AuxVarGetFlt "_FCHighwayKit")
+    let rPile := BuildRef iPkg (@TIRES@ + iArea)
+    let iTrail := player.AuxVarGetFlt "_FCHighwayTrail"
+    if eval !(IsReference rCab) || !(IsReference rPile)
+        return
+    endif
+    if rCab.HasLoaded3D
+        if eval (rCab.GetNifBlockFlag "FrontL:0" 0) != iTrail || (rCab.GetNifBlockFlag "RearR:3" 0) != (1 - iTrail)
+            let rCall := CompileScript "FCHighway/Wheels.txt"
+            Call rCall rCab iTrail
+        endif
+        if player.GetDistance rCab <= 242
+            let iNear := 1
+        endif
+    endif
+    if eval !(rPile.GetDisabled) && (rPile.HasLoaded3D) && (player.GetDistance rPile) <= 150
+        let iNear := 2
+    endif
+    if iNear != player.AuxVarGetFlt "*FCHighwayNear"
+        player.AuxVarSetFlt "*FCHighwayNear" iNear
+        if iNear == 1 && (player.AuxVarGetFlt "*FCHighwayUse") == 0
+            MessageEx "Jackrabbit   /   Use to change the wheels or drive."
+        elseif iNear == 2 && player.AuxVarGetFlt "_FCRoadJob" != 5
+            MessageEx "Tire stack   /   Use to pull a set of trail wheels."
+        endif
+    endif
+    if player.IsInCombat
+        return
+    endif
+    if iNear == 2 && iPressed && iAction == 0
+        let rItem := BuildRef iPkg @TRAILSET@
+        if eval !(IsFormValid rItem)
+            return
+        endif
+        let iCount := player.GetItemCount rItem
+        rPile.Disable 0
+        if rPile.GetDisabled
+            player.AddItem rItem 1 1
+            if player.GetItemCount rItem != (iCount + 1)
+                rPile.Enable 0
+                MessageEx "Could not take the wheels."
+            else
+                MessageEx "Trail wheels salvaged. Use beside the pickup to fit them."
+            endif
+        endif
+    elseif iNear == 1
+        if iAction == 1
+            let rCall := CompileScript "FCHighway/Change.txt"
+            Call rCall rCab
+        elseif iAction == 2
+            let fX := rCab.GetPos X
+            let fY := rCab.GetPos Y
+            let fZ := rCab.GetPos Z
+            player.ResetFallTime
+            DisablePlayerControls 1 0 0 1 0 0 1
+            ToggleFirstPerson 1
+            player.SetPosEx fX fY (fZ + @SEAT@)
+            player.SetAngle Z (player.AuxVarGetFlt "_FCHighwayHeading")
+            player.SetAngle X 5
+            player.AuxVarSetFlt "*FCHighwayUse" 1
+            player.AuxVarSetFlt "_FCHighway" 2
+        elseif iAction == 3
+            let rCall := CompileScript "FCHighway/Leave.txt"
+            Call rCall 1
+        elseif iPressed
+            let rCall := CompileScript "FCHighway/BenchPick.txt"
+            if iTrail
+                MessageBoxExAlt rCall "JACKRABBIT   /   TRAIL WHEELS%rRoad wheels turn faster but need more room to stop.|Fit road wheels|Drive on|Return to the stop|Keep looking"
+            else
+                MessageBoxExAlt rCall "JACKRABBIT   /   ROAD WHEELS%rTrail wheels stop sooner but turn more slowly.|Fit trail wheels|Drive on|Return to the stop|Keep looking"
+            endif
+        endif
+    elseif iPressed
+        MessageEx "Walk up to the tires or back to the cab."
+    endif
+end

@@ -44,7 +44,12 @@ internal sealed partial class RuntimeNativeCreature
             combat is not { Dead: false, OwnsPose: false } ||
             owner != "ambient" && (combat.PackageMoving || combat.AnimationWeapon is not null) ||
             state.Unconscious || state.Restrained || state.KnockedDown || !_aiWorld!.IsEnabled(state.Reference))
-            throw new NotSupportedException("Creature script idle cannot compose its current pose or failed source owner.");
+            throw new NotSupportedException($"Creature {state.Reference} {owner} idle cannot compose its current pose " +
+                $"moving={combat.PackageMoving} weapon={combat.AnimationWeapon is not null} combatPose={combat.OwnsPose} " +
+                $"event={_eventIdleClock is not null} dialogue={_conversationTarget is not null} " +
+                $"cancelled={_scriptIdleSourceCancelled} dead={combat.Dead} disabled={!_aiWorld!.IsEnabled(state.Reference)} " +
+                $"unconscious={state.Unconscious} restrained={state.Restrained} knockedDown={state.KnockedDown} " +
+                $"animation={Error} script={state.ScriptError}");
     }
 
     private void ProcessQueuedCreatureIdle()
@@ -66,7 +71,8 @@ internal sealed partial class RuntimeNativeCreature
 
     private void RetainOutgoingCreatureIdle(RuntimeNativeNifAnimation incoming, FalloutFurnitureClipSnapshot other)
     {
-        _scriptIdleEaseIn = null; _scriptIdleEaseFrom = null;
+        _scriptIdleEaseIn = null;
+        _scriptIdleEaseFrom = null;
         if (!ScriptIdleSequenceActive) return;
         var saved = _aiState!.CreatureScriptIdle ?? throw new InvalidDataException("Outgoing creature idle lost its source.");
         var fade = new FalloutIdleDeactivation(GroupKeys(_scriptIdleAnimation!).Blend, ScriptIdleTransitionSettings(), GroupKeys(incoming).Blend);
@@ -84,14 +90,19 @@ internal sealed partial class RuntimeNativeCreature
         _scriptIdleEaseIn?.Advance(delta);
         if (_scriptIdleEaseIn?.Complete == true)
         {
-            _scriptIdleEaseIn = null; _scriptIdleEaseFrom = null;
+            _scriptIdleEaseIn = null;
+            _scriptIdleEaseFrom = null;
             if (_scriptIdleSequenceState == 2) _scriptIdleSequenceState = 1;
         }
         for (var index = 0; index < _outgoingScriptIdles.Count;)
         {
             var outgoing = _outgoingScriptIdles[index];
             outgoing.Fade.Advance(delta);
-            if (outgoing.Fade.Complete) { _outgoingScriptIdles.RemoveAt(index); continue; }
+            if (outgoing.Fade.Complete)
+            {
+                _outgoingScriptIdles.RemoveAt(index);
+                continue;
+            }
             outgoing.Clock.Advance(delta, interval => DispatchIdleInterval(outgoing.Animation, interval,
                 outgoing.Source.Idle), processGroup: false);
             ++index;
@@ -143,7 +154,8 @@ internal sealed partial class RuntimeNativeCreature
             var previous = ReadIdle(FalloutActorIdleSource.Resolve(_aiRecords!, _aiRecords!.GetEffective(from.Idle)));
             ValidateCreatureIdleClip(from, previous.Hash);
             _scriptIdleEaseIn = new(GroupKeys(previous.Animation).Blend, ScriptIdleTransitionSettings(), GroupKeys(_scriptIdleAnimation!).Blend);
-            _scriptIdleEaseIn.Restore(retained); _scriptIdleEaseFrom = from;
+            _scriptIdleEaseIn.Restore(retained);
+            _scriptIdleEaseFrom = from;
         }
     }
 
@@ -159,6 +171,9 @@ internal sealed partial class RuntimeNativeCreature
 
     private void ClearCreatureIdleRequests()
     {
-        _queuedScriptIdle = null; _outgoingScriptIdles.Clear(); _scriptIdleEaseIn = null; _scriptIdleEaseFrom = null;
+        _queuedScriptIdle = null;
+        _outgoingScriptIdles.Clear();
+        _scriptIdleEaseIn = null;
+        _scriptIdleEaseFrom = null;
     }
 }

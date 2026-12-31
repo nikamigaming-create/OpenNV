@@ -17,7 +17,8 @@ internal static class OwnedSleepProbe
         var package = records.GetEffective(new("FalloutNV.esm", 0x176ad3));
         var source = FalloutSleepPackage.Read(package);
         var scope = source.Scope(world, actor);
-        var cell = FalloutCellSceneReader.Read(records, scope.Cell); world.LoadCell(cell);
+        var cell = FalloutCellSceneReader.Read(records, scope.Cell);
+        world.LoadCell(cell);
         var bed = source.Candidates(records, world, actor).Single();
         var progress = new FalloutActorSleepProgress(scope.Cell, bed.FormKey, false);
         source.Validate(records, world, actor, progress);

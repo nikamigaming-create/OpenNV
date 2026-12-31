@@ -39,13 +39,16 @@ public partial class NativeActorPerformanceAudit
         for (var ordinal = 0; ordinal < 2; ordinal++) sounds.DispatchSound(sound, completed: () => ++completions);
         var pending = events.Events.Where(entry => entry.End == FalloutAnimationSoundEnd.Active).ToArray();
         var audioNodes = sounds.ActiveNativeVoices.ToArray();
-        var random = state.SoundRandom.State; var hitHistory = JsonSerializer.Serialize(state.HitReactionFaults.Capture());
+        var random = state.SoundRandom.State;
+        var hitHistory = JsonSerializer.Serialize(state.HitReactionFaults.Capture());
         var animation = JsonSerializer.Serialize(state.Animation.Capture());
         var diagnostic = actor.Combat.StoppedAiPoseCaptureDiagnostic;
         if (pending.Length != 2 || audioNodes.Length != 2 || state.SelectionFailureCaptureReady ||
             diagnostic.Ready || diagnostic.Blockers.Count != 1 || diagnostic.Blockers[0].Predicate != "enemy-sounds")
             throw new InvalidDataException("Actual native finite voices were not the sole stopped-pose refusal.");
-        actor.GetParent().RemoveChild(actor); actor.Free(); world.UnloadCell(cell.Cell.FormKey);
+        actor.GetParent().RemoveChild(actor);
+        actor.Free();
+        world.UnloadCell(cell.Cell.FormKey);
         if (state.StoppedRetirement is not { } candidate || candidate.NativeOwner != nativeOwner ||
             state.SelectionFailureCaptureReady || world.PendingProcedureFiniteVoiceWait() is not { Count: 2 } voices ||
             voices.Any(voice => voice.NativeOwner != nativeOwner) || audioNodes.Any(node => !GodotObject.IsInstanceValid(node) || !node.IsInsideTree()) ||
@@ -61,12 +64,15 @@ public partial class NativeActorPerformanceAudit
             completions != 2 || !state.SelectionFailureCaptureReady || state.SoundRandom.State != random ||
             JsonSerializer.Serialize(state.HitReactionFaults.Capture()) != hitHistory || JsonSerializer.Serialize(state.Animation.Capture()) != animation)
             throw new InvalidDataException("Actual native Finished lost generation, source fault, clock or RNG during model retirement.");
-        var captured = world.Capture(); var saved = JsonSerializer.Serialize(captured);
+        var captured = world.Capture();
+        var saved = JsonSerializer.Serialize(captured);
         if (state.SelectionFailure is null || state.SelectionFailure.RandomState != captured.Single(value => value.Reference == reference).SelectionFailure!.RandomState)
             throw new InvalidDataException("Settled capture lost its stopped source selection.");
         using var cold = new FalloutReferenceWorld(records);
-        cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(saved)!); cold.LoadCell(cell);
-        var resumed = assemble(cold); using var resumedLifetime = new PackageFixtureLifetime(resumed);
+        cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(saved)!);
+        cold.LoadCell(cell);
+        var resumed = assemble(cold);
+        using var resumedLifetime = new PackageFixtureLifetime(resumed);
         if (cold.Get(reference).StoppedRetirement is not null || records.SoundVoices.ActiveVoices != 0 ||
             resumed.Skeleton.Node.GetBoneCount() != bones.Length || JsonSerializer.Serialize(cold.Capture()) != saved)
             throw new InvalidDataException("Cold actor replayed audio or a source prefix, persisted the native lease or changed reached state.");

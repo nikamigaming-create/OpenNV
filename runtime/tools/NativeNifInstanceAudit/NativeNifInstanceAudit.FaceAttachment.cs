@@ -64,41 +64,93 @@ public partial class NativeNifInstanceAudit
     {
         void Object(BinaryWriter writer, int name, bool root)
         {
-            writer.Write(name); writer.Write(root && parent is not null ? 1 : 0);
+            writer.Write(name);
+            writer.Write(root && parent is not null ? 1 : 0);
             if (root && parent is not null) writer.Write(3);
-            writer.Write(-1); writer.Write(14U);
+            writer.Write(-1);
+            writer.Write(14U);
             foreach (var value in root ? new float[] { 19, 23, 29, 0, -1, 0, 1, 0, 0, 0, 0, 1, 3 }
                 : [2, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, .99999976f]) writer.Write(value);
-            writer.Write(0); writer.Write(-1);
+            writer.Write(0);
+            writer.Write(-1);
         }
         var blocks = new List<(string Type, byte[] Bytes)>
         {
-            ("NiNode", Bytes(writer => { Object(writer, 0, true); writer.Write(1); writer.Write(1); writer.Write(0); })),
-            ("NiTriShape", Bytes(writer => { Object(writer, 1, false); writer.Write(2); writer.Write(-1); writer.Write(0); writer.Write(-1); writer.Write((byte)0); })),
+            ("NiNode", Bytes(writer =>
+            {
+                Object(writer, 0, true);
+                writer.Write(1);
+                writer.Write(1);
+                writer.Write(0);
+            })),
+            ("NiTriShape", Bytes(writer =>
+            {
+                Object(writer, 1, false);
+                writer.Write(2);
+                writer.Write(-1);
+                writer.Write(0);
+                writer.Write(-1);
+                writer.Write((byte)0);
+            })),
             ("NiTriShapeData", Bytes(writer =>
             {
-                writer.Write(0); writer.Write((ushort)3); writer.Write((ushort)0); writer.Write((byte)1);
+                writer.Write(0);
+                writer.Write((ushort)3);
+                writer.Write((ushort)0);
+                writer.Write((byte)1);
                 foreach (var value in new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }) writer.Write(value);
-                writer.Write((ushort)0); writer.Write((byte)0);
-                writer.Write(0f); writer.Write(0f); writer.Write(0f); writer.Write(2f); writer.Write((byte)0);
-                writer.Write((ushort)0); writer.Write(-1); writer.Write((ushort)1); writer.Write(3U); writer.Write((byte)1);
-                writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)2); writer.Write((ushort)0);
+                writer.Write((ushort)0);
+                writer.Write((byte)0);
+                writer.Write(0f);
+                writer.Write(0f);
+                writer.Write(0f);
+                writer.Write(2f);
+                writer.Write((byte)0);
+                writer.Write((ushort)0);
+                writer.Write(-1);
+                writer.Write((ushort)1);
+                writer.Write(3U);
+                writer.Write((byte)1);
+                writer.Write((ushort)0);
+                writer.Write((ushort)1);
+                writer.Write((ushort)2);
+                writer.Write((ushort)0);
             })),
         };
-        if (parent is not null) blocks.Add(("NiStringExtraData", Bytes(writer => { writer.Write(2); writer.Write(3); })));
+        if (parent is not null) blocks.Add(("NiStringExtraData", Bytes(writer =>
+        {
+            writer.Write(2);
+            writer.Write(3);
+        })));
         string[] names = ["FaceExport", "FaceGeometry", "Prn", parent ?? "unused"];
         return Bytes(writer =>
         {
-            writer.Write("Gamebryo File Format, Version 20.2.0.7\n"u8); writer.Write(FalloutNifFile.Version);
-            writer.Write((byte)1); writer.Write(FalloutNifFile.UserVersion); writer.Write(blocks.Count); writer.Write(34U);
-            writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 }); writer.Write((ushort)blocks.Count);
-            foreach (var block in blocks) { writer.Write(block.Type.Length); writer.Write(Encoding.ASCII.GetBytes(block.Type)); }
+            writer.Write("Gamebryo File Format, Version 20.2.0.7\n"u8);
+            writer.Write(FalloutNifFile.Version);
+            writer.Write((byte)1);
+            writer.Write(FalloutNifFile.UserVersion);
+            writer.Write(blocks.Count);
+            writer.Write(34U);
+            writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+            writer.Write((ushort)blocks.Count);
+            foreach (var block in blocks)
+            {
+                writer.Write(block.Type.Length);
+                writer.Write(Encoding.ASCII.GetBytes(block.Type));
+            }
             for (var index = 0; index < blocks.Count; index++) writer.Write((ushort)index);
             foreach (var block in blocks) writer.Write(block.Bytes.Length);
-            writer.Write(names.Length); writer.Write(names.Max(name => name.Length));
-            foreach (var name in names) { writer.Write(name.Length); writer.Write(Encoding.ASCII.GetBytes(name)); }
-            writer.Write(0U); foreach (var block in blocks) writer.Write(block.Bytes);
-            writer.Write(1U); writer.Write(0);
+            writer.Write(names.Length);
+            writer.Write(names.Max(name => name.Length));
+            foreach (var name in names)
+            {
+                writer.Write(name.Length);
+                writer.Write(Encoding.ASCII.GetBytes(name));
+            }
+            writer.Write(0U);
+            foreach (var block in blocks) writer.Write(block.Bytes);
+            writer.Write(1U);
+            writer.Write(0);
         });
     }
 }

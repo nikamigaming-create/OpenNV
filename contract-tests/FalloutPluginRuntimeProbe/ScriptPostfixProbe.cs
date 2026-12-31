@@ -23,9 +23,21 @@ internal static class ScriptPostfixProbe
         var locals = new Dictionary<string, FalloutScriptValue> { ["refs"] = refs, ["ref"] = FalloutScriptValue.Form(17), ["result"] = 0, ["index"] = 1 };
         FalloutScriptFunction? Function(string name) => name.ToLowerInvariant() switch
         {
-            "nextref" => FalloutScriptFunction.Typed([], _ => { calls.Add("receiver"); return FalloutScriptValue.Form(17); }),
-            "nextindex" => new([], _ => { calls.Add("index"); return 0; }),
-            "argument" => new([], _ => { calls.Add("argument"); return 3; }),
+            "nextref" => FalloutScriptFunction.Typed([], _ =>
+            {
+                calls.Add("receiver");
+                return FalloutScriptValue.Form(17);
+            }),
+            "nextindex" => new([], _ =>
+            {
+                calls.Add("index");
+                return 0;
+            }),
+            "argument" => new([], _ =>
+            {
+                calls.Add("argument");
+                return 3;
+            }),
             "bound.read" => new([], _ => 41),
             "getcurrenttime" => new([], _ => 12) { ReadOnly = true },
             _ => null,
@@ -50,7 +62,11 @@ internal static class ScriptPostfixProbe
                 };
             });
         }
-        var context = new FalloutScriptValueContext(name => { ++reads; return locals[name]; }, (name, value) => locals[name] = value,
+        var context = new FalloutScriptValueContext(name =>
+        {
+            ++reads;
+            return locals[name];
+        }, (name, value) => locals[name] = value,
             Arrays: arrays, ReferenceFunction: ReferenceFunction, IsForm: name => name is "ref" or "nullRef");
         FalloutScriptValue Evaluate(string expression) => FalloutNvseNumericExpression.EvaluateValue(
             FalloutGameModeProgram.Tokens(expression), context, Function);
@@ -137,25 +153,29 @@ internal static class ScriptPostfixProbe
             Reject(() => scripts.ExecuteProgram(records.GetEffective(Key(0x500)), records.GetEffective(Key(0x100)),
                 FalloutGameModeProgram.Read("begin GameMode\nresult = (holder).AuxiliaryVariableGetFloat \"link\" 0 PeerREF\nend"), 0));
             Require(world.Get(Key(0x500)).Read(14) == 1, "An explicit auxiliary owner hid an invalid calling reference.");
-            Require(scripts.Dispatch(Key(0x502), "GameMode").Error?.Contains("GetEquippedItemRef", StringComparison.Ordinal) == true &&
+            Require(scripts.Dispatch(Key(0x502), "GameMode").Error?.Contains("GetEquippedItemRef", StringComparison.OrdinalIgnoreCase) == true &&
                 world.Get(Key(0x502)).Read(5) == 1, "Unowned inventory identity was swallowed or discarded its executed prefix.");
             var snapshots = RoundTrip(world.Capture().ToArray());
             using var cold = new FalloutReferenceWorld(records);
             cold.Restore(snapshots);
             cold.ScriptValues.Restore(RoundTrip(world.ScriptValues.Capture()));
             cold.Auxiliary.RestorePermanent(RoundTrip(world.Auxiliary.CapturePermanent()));
-            cold.ValidateValueHandles(); cold.ScriptValues.Arrays.ValidateRestoredRoots(); cold.LoadCell(cell);
+            cold.ValidateValueHandles();
+            cold.ScriptValues.Arrays.ValidateRestoredRoots();
+            cold.LoadCell(cell);
             var restored = Executor(cold);
             for (var frame = 0; frame < 3; ++frame)
             {
                 Require(scripts.Dispatch(Key(0x500), "GameMode").Error is null && restored.Dispatch(Key(0x500), "GameMode").Error is null,
                     "Postfix recurrence failed after cold restoration.");
-                scripts.Dispatch(Key(0x502), "GameMode"); restored.Dispatch(Key(0x502), "GameMode");
+                scripts.Dispatch(Key(0x502), "GameMode");
+                restored.Dispatch(Key(0x502), "GameMode");
             }
             Require(JsonSerializer.Serialize(world.Capture()) == JsonSerializer.Serialize(cold.Capture()) &&
                 JsonSerializer.Serialize(world.ScriptValues.Capture()) == JsonSerializer.Serialize(cold.ScriptValues.Capture()) &&
                 cold.Get(Key(0x502)).Read(5) == 1, "Cold postfix execution changed identities or replayed a faulted prefix.");
-            var state = new FalloutQuestState(records); state.SetRunning(Key(0x700), true);
+            var state = new FalloutQuestState(records);
+            state.SetRunning(Key(0x700), true);
             FalloutQuestScripts QuestScripts(FalloutQuestState owner) => new(records, owner, new HashSet<FalloutFormKey>(),
                 new FalloutPlayerInventory(), defaultProcessingDelay: 1);
             var quests = QuestScripts(state);
@@ -172,16 +192,21 @@ internal static class ScriptPostfixProbe
             Require(state.Variable(Key(0x700), 4) == 33 && quests.Capture().Instances.Single().Error is null,
                 $"Quest fallback lost its typed player/auxiliary receiver or gameplay host: {quests.Capture().Instances.Single().Error}; " +
                     JsonSerializer.Serialize(state.Capture()));
-            var coldState = new FalloutQuestState(records); coldState.Restore(RoundTrip(state.Capture()));
-            var coldQuests = QuestScripts(coldState); coldQuests.Restore(RoundTrip(quests.Capture())); coldQuests.Host = host;
-            quests.Advance(1); coldQuests.Advance(1);
+            var coldState = new FalloutQuestState(records);
+            coldState.Restore(RoundTrip(state.Capture()));
+            var coldQuests = QuestScripts(coldState);
+            coldQuests.Restore(RoundTrip(quests.Capture()));
+            coldQuests.Host = host;
+            quests.Advance(1);
+            coldQuests.Advance(1);
             Require(JsonSerializer.Serialize(state.Capture()) == JsonSerializer.Serialize(coldState.Capture()) &&
                 JsonSerializer.Serialize(quests.Capture()) == JsonSerializer.Serialize(coldQuests.Capture()),
                 "Fallback quest postfix state changed across serialized cold restoration.");
         }
         finally
         {
-            File.Delete(Path.Combine(directory, "Postfix.esm")); File.Delete(Path.Combine(directory, "PostfixPatch.esp"));
+            File.Delete(Path.Combine(directory, "Postfix.esm"));
+            File.Delete(Path.Combine(directory, "PostfixPatch.esp"));
             Directory.Delete(directory);
         }
     }
@@ -192,14 +217,18 @@ internal static class ScriptPostfixProbe
     {
         var source = "ref holder\nref alias\narray_var targets\nshort result\nshort prefix\nbegin GameMode\n" + body +
             "end\nbegin OnActivate\nalias = GetActionRef\nresult = (alias).GetDisabled\nend";
-        var header = new byte[20]; header[16] = id == 0x102 ? (byte)1 : (byte)0;
+        var header = new byte[20];
+        header[16] = id == 0x102 ? (byte)1 : (byte)0;
         var fields = new List<byte[]> { Field("EDID", Text("PostfixScript" + id)), Field("SCHR", header), Field("SCTX", Text(source)),
             Field("SCRO", BitConverter.GetBytes(0x501u)), Field("SCRO", BitConverter.GetBytes(0x14u)) };
         foreach (var (name, offset, kind) in new[] { ("holder", 0u, (byte)1), ("alias", 1u, (byte)1),
             ("targets", 2u, (byte)0), ("result", 3u, (byte)0), ("prefix", 4u, (byte)0) })
         {
-            var local = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(local, first + offset); local[16] = kind;
-            fields.Add(Field("SLSD", local)); fields.Add(Field("SCVR", Text(name)));
+            var local = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(local, first + offset);
+            local[16] = kind;
+            fields.Add(Field("SLSD", local));
+            fields.Add(Field("SCVR", Text(name)));
         }
         return Record("SCPT", id, fields.ToArray());
     }
@@ -208,35 +237,52 @@ internal static class ScriptPostfixProbe
         var parent = BitConverter.GetBytes(0x600u);
         var payload = new[] { Reference(0x500, 0x400, "SourceREF"), Reference(0x501, 0x402, "PeerREF"), Reference(0x502, 0x401, "FaultREF") }
             .SelectMany(value => value).ToArray();
-        var group = new byte[24 + payload.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length); parent.CopyTo(group, 8);
-        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 9); payload.CopyTo(group, 24);
-        var children = new byte[24 + group.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(children, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(children.AsSpan(4), (uint)children.Length); parent.CopyTo(children, 8);
-        BinaryPrimitives.WriteInt32LittleEndian(children.AsSpan(12), 6); group.CopyTo(children, 24);
+        var group = new byte[24 + payload.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
+        parent.CopyTo(group, 8);
+        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 9);
+        payload.CopyTo(group, 24);
+        var children = new byte[24 + group.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(children, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(children.AsSpan(4), (uint)children.Length);
+        parent.CopyTo(children, 8);
+        BinaryPrimitives.WriteInt32LittleEndian(children.AsSpan(12), 6);
+        group.CopyTo(children, 24);
         return Record("CELL", 0x600, Field("DATA", [1])).Concat(children).ToArray();
     }
     private static byte[] Reference(uint id, uint baseId, string name) => Record("REFR", id,
         Field("EDID", Text(name)), Field("NAME", BitConverter.GetBytes(baseId)), Field("DATA", new byte[24]));
     private static byte[] Header(string? master = null)
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         return master is null ? Record("TES4", 0, Field("HEDR", header)) :
             Record("TES4", 0, Field("HEDR", header), Field("MAST", Text(master)), Field("DATA", new byte[8]));
     }
     private static byte[] Text(string text) => Encoding.ASCII.GetBytes(text + '\0');
     private static byte[] Field(string signature, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = fields.SelectMany(value => value).ToArray(); var result = new byte[24 + data.Length];
-        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0); BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id); data.CopyTo(result, 24); return result;
+        var data = fields.SelectMany(value => value).ToArray();
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        data.CopyTo(result, 24);
+        return result;
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

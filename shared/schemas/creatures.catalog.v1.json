@@ -1,0 +1,322 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "opennv-shared/creatures.catalog/v1.0",
+ "type": "object",
+ "properties": {
+  "Schema": {
+   "const": "opennv-shared/creatures.catalog/v1.0"
+  },
+  "Creatures": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "Id": {
+      "type": "string"
+     },
+     "Art": {
+      "type": "string"
+     },
+     "Model": {
+      "description": "A model of the owned New Vegas, or one of ours.",
+      "type": "string"
+     },
+     "Clips": {
+      "description": "What the model is shown with: its clips, by the original\u0027s animation numbers. Where a number is not named, 41 to 47 are 16, and all others are standing about.",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "Name": {
+         "description": "A clip of the model where there is no file.",
+         "type": "string"
+        },
+        "Animations": {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         }
+        },
+        "Seconds": {
+         "type": "number"
+        },
+        "File": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "default": null
+        }
+       },
+       "required": [
+        "Name",
+        "Animations",
+        "Seconds"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "Size": {
+      "type": "object",
+      "properties": {
+       "Scale": {
+        "description": "Set where the scale does not come from the picture.",
+        "type": [
+         "number",
+         "null"
+        ],
+        "default": null
+       },
+       "Width": {
+        "description": "Pixels of the picture without its shadow.",
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Height": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "default": null
+       },
+       "Across": {
+        "description": "How many pixels a metre x, y and z to the right in the original\u0027s view.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       },
+       "Down": {
+        "description": "How many pixels a metre x, y and z down in it.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "number"
+        },
+        "default": null
+       }
+      },
+      "additionalProperties": false
+     },
+     "Skeleton": {
+      "description": "The owned skeleton the clips move. Without it the model has bones of its own.",
+      "type": [
+       "string",
+       "null"
+      ],
+      "default": null
+     },
+     "Parts": {
+      "description": "Further owned models on the same skeleton.",
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "default": null
+     },
+     "Armed": {
+      "description": "How the body stands and strikes with something in its hands, by the original\u0027s hold.",
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "object",
+       "properties": {
+        "Hold": {
+         "type": "integer"
+        },
+        "Stand": {
+         "type": "string"
+        },
+        "Strike": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "Hold",
+        "Stand",
+        "Strike"
+       ],
+       "additionalProperties": false
+      },
+      "default": null
+     },
+     "WeaponScale": {
+      "description": "Share of its own size at which it shows a weapon.",
+      "type": [
+       "number",
+       "null"
+      ],
+      "default": null
+     },
+     "Mouth": {
+      "description": "What it can speak with.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Heads": {
+        "description": "Bones that turn towards whom it speaks with.",
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "Rooted": {
+        "description": "It cannot turn its body round.",
+        "type": "boolean"
+       },
+       "Jaws": {
+        "description": "Without a jaw the head nods.",
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "object",
+         "properties": {
+          "Bone": {
+           "type": "string"
+          },
+          "Axis": {
+           "type": "array",
+           "items": {
+            "type": "number"
+           }
+          },
+          "Angle": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "Bone",
+          "Axis",
+          "Angle"
+         ],
+         "additionalProperties": false
+        },
+        "default": null
+       }
+      },
+      "required": [
+       "Heads",
+       "Rooted"
+      ],
+      "additionalProperties": false,
+      "default": null
+     },
+     "Habits": {
+      "description": "How it lives where nobody has put it.",
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "Walk": {
+        "description": "Metres a second.",
+        "type": "number"
+       },
+       "Run": {
+        "type": "number"
+       },
+       "Girth": {
+        "description": "Metres it needs around it.",
+        "type": "number"
+       },
+       "Timid": {
+        "description": "Keeps away from people and hunters.",
+        "type": "boolean"
+       },
+       "Hunts": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "string"
+        },
+        "default": null
+       }
+      },
+      "required": [
+       "Walk",
+       "Run",
+       "Girth",
+       "Timid"
+      ],
+      "additionalProperties": false,
+      "default": null
+     }
+    },
+    "required": [
+     "Id",
+     "Art",
+     "Model",
+     "Clips",
+     "Size"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "Packs": {
+   "description": "Which packs live in the open country of the first game. The second keeps its own in talk/encounters.",
+   "type": [
+    "array",
+    "null"
+   ],
+   "items": {
+    "type": "object",
+    "properties": {
+     "Zones": {
+      "description": "Zones of the world map.",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Critter": {
+      "type": "string"
+     },
+     "Least": {
+      "type": "integer"
+     },
+     "Most": {
+      "type": "integer"
+     },
+     "Chance": {
+      "description": "Weight among the packs of a zone.",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "Zones",
+     "Critter",
+     "Least",
+     "Most",
+     "Chance"
+    ],
+    "additionalProperties": false
+   },
+   "default": null
+  }
+ },
+ "required": [
+  "Schema",
+  "Creatures"
+ ],
+ "additionalProperties": false
+}

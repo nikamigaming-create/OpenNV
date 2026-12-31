@@ -72,7 +72,7 @@ internal partial class RuntimeNativeNpc
         state.CreatureScriptIdle is null && _aiError is null && _failedPackage is null &&
         _sourceSelectionKnown && _aiPackage is { } package && _selectedSourcePackage == package.FormKey &&
         _sandboxPackage?.Form == package.FormKey && _sandboxWander is null &&
-        _packageIdleSource is { Procedure: 12, Idles.Count: 0 } idleSource && idleSource.Form == package.FormKey &&
+        _packageIdleSource is { Sandboxes: true } idleSource && idleSource.Form == package.FormKey &&
         _packageIdles is null && _packageIdleError is null &&
         _packageEvents is { Active: { } active, Done: false, Error: null, LastEvent: "POBA" } events &&
         active.Form == package.FormKey && events.LastPackage == package.FormKey && events.Revision is > 0 and < long.MaxValue &&
@@ -124,13 +124,18 @@ internal partial class RuntimeNativeNpc
         else if (_blink is not null) throw new InvalidDataException("Pending Sandbox is missing its source blink history.");
         _aiPackage = _aiStack!.GetEffective(saved.Package);
         _packageIdleSource = _packageEvents!.Active;
-        _packageIdles = null; _packageIdleError = null;
+        _packageIdles = null;
+        _packageIdleError = null;
         _sandboxPackage = FalloutSandboxPackage.Read(_aiPackage);
         _sandboxWander = null;
-        _selectedSourcePackage = saved.Package; _sourceSelectionKnown = true;
-        _aiError = null; _failedPackage = null;
-        _aiPollRemaining = saved.PollRemaining; _aiScheduleTime = saved.ScheduleTime;
-        _aiQuestRevision = saved.QuestRevision; _aiActivityRevision = saved.ActivityRevision;
+        _selectedSourcePackage = saved.Package;
+        _sourceSelectionKnown = true;
+        _aiError = null;
+        _failedPackage = null;
+        _aiPollRemaining = saved.PollRemaining;
+        _aiScheduleTime = saved.ScheduleTime;
+        _aiQuestRevision = saved.QuestRevision;
+        _aiActivityRevision = saved.ActivityRevision;
         _pendingSandboxAwaitingFirstMotion = true;
         _aiReferenceState!.ProcedureCaptureBlocker = FalloutActorPendingSandboxStart.CaptureBlocker;
         Transform = ReadFurniturePose(saved.Pose);

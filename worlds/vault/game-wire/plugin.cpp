@@ -1,0 +1,307 @@
+// The wire: a line into a running New Vegas for our tests. It says what the game is doing, and does what it is told.
+//
+// The test names a folder in OPENNV_WIRE. Without it the plugin does nothing at all.
+//   state.txt      written anew four times a second: process number, menus, place, frame times
+//   in/<n>.txt     an order. The first line is its kind, the rest its text:
+//                    console   lines for the game's console
+//                    picture   the path of a .bmp for what the graphics card has drawn
+//                    script    the body of a function; what it gives to SetFunctionValue is the answer
+//   out/<n>.txt    the answer
+//   faults.txt     where the game broke, if it did
+//   stuck.txt      where the game stands when it no longer comes round
+#include "flat_script.hpp"
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <d3d9.h>
+#define DIRECTINPUT_VERSION 0x0800
+#include <dinput.h>
+#include <mmsystem.h>
+#include <dsound.h>
+#include <sstream>
+#include <vector>
+#ifdef OPENNV_PRIVATE_KEYS
+#include "frame_sink.hpp"
+#include "key_probe.hpp"
+#endif
+namespace fs = std::filesystem;
+
+namespace {
+fs::path wire;
+Console* console = nullptr;
+bool ready = false;
+
+struct Field { const char* name; const char* text; Script* script; };
+Field fields[] = {
+    {"main_menu", "MenuMode 1013", nullptr}, {"loading", "MenuMode 1007", nullptr}, {"message", "MenuMode 1001", nullptr},
+    {"any_menu", "MenuMode", nullptr}, {"race_menu", "MenuMode 1036", nullptr}, {"cell", "player.GetParentCell", nullptr},
+    {"world", "player.GetParentWorldspace", nullptr}, {"x", "player.GetPos X", nullptr}, {"y", "player.GetPos Y", nullptr},
+    {"z", "player.GetPos Z", nullptr}, {"facing", "player.GetAngle Z", nullptr}, {"things", "GetNumRefs 32 0", nullptr},
+};
+
+std::string shown(Element& e) {
+    char text[64] = "nothing";
+    if (e.type == 1) snprintf(text, sizeof text, "%.4g", e.value.number);
+    else if (e.type == 2) e.value.form ? snprintf(text, sizeof text, "form %08X kind %u", e.value.form->id, e.value.form->type) : snprintf(text, sizeof text, "no form");
+    else if (e.type == 3 && e.value.string) { std::string said = e.value.string; flat::release(e); return said; }
+    flat::release(e);
+    return text;
+}
+
+// A file appears whole or not at all, so that a reader never sees half of one.
+void put(const fs::path& path, const std::string& text) {
+    const fs::path fresh = path.string() + ".new";
+    { std::ofstream file(fresh, std::ios::binary); file << text; }
+    MoveFileExW(fresh.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+
+// The window may hide behind others or show nothing to them. This is what the game itself has drawn.
+struct Surface { IDirect3DSurface9* it = nullptr; ~Surface() { if (it) it->Release(); } };
+std::string picture(const std::string& path) {
+    char* renderer = *reinterpret_cast<char**>(0x11C73B4);
+    auto device = renderer ? *reinterpret_cast<IDirect3DDevice9**>(renderer + 0x288) : nullptr;
+    if (!device) return "no graphics device";
+    Surface drawn, plain, read;
+    D3DSURFACE_DESC size;
+    if (FAILED(device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &drawn.it)) || FAILED(drawn.it->GetDesc(&size))) {
+        std::ostringstream why; why << "no picture to read, the graphics say " << std::hex << device->TestCooperativeLevel(); return why.str();
+    }
+    if (FAILED(device->CreateRenderTarget(size.Width, size.Height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE, &plain.it, nullptr)) ||
+        FAILED(device->CreateOffscreenPlainSurface(size.Width, size.Height, D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &read.it, nullptr)) ||
+        FAILED(device->StretchRect(drawn.it, nullptr, plain.it, nullptr, D3DTEXF_NONE)) || FAILED(device->GetRenderTargetData(plain.it, read.it))) return "the picture could not be copied";
+    D3DLOCKED_RECT rows;
+    if (FAILED(read.it->LockRect(&rows, nullptr, D3DLOCK_READONLY))) return "the picture could not be read";
+    BITMAPFILEHEADER file = {0x4D42, DWORD(sizeof file + sizeof(BITMAPINFOHEADER) + size.Width * size.Height * 4), 0, 0, sizeof file + sizeof(BITMAPINFOHEADER)};
+    BITMAPINFOHEADER head = {sizeof head, LONG(size.Width), -LONG(size.Height), 1, 32, BI_RGB};
+    std::string whole(reinterpret_cast<char*>(&file), sizeof file);
+    whole.append(reinterpret_cast<char*>(&head), sizeof head);
+    for (unsigned y = 0; y < size.Height; ++y) whole.append(static_cast<char*>(rows.pBits) + y * rows.Pitch, size.Width * 4);
+    read.it->UnlockRect();
+    put(path, whole);
+    return "taken";
+}
+
+double seconds();
+#include "film.hpp"
+#ifdef OPENNV_PRIVATE_KEYS
+#include "private_keys.hpp"
+#endif
+
+// Bounded main-loop timing. No pictures, GPU readbacks or file I/O per tick.
+// Keep the time spent in the ordinary quarter-second status update in the measurement.
+struct Intervals {
+    // Enough for a 14 minute crossing at 144 Hz. Allocate only in timing sessions.
+    std::vector<double> values;
+    size_t count = 0;
+    double last = 0;
+    bool collecting = false;
+    void tick(double now) {
+        if (!collecting) return;
+        if (count < values.size()) values[count] = (now - last) * 1000;
+        ++count;
+        last = now;
+    }
+    std::string start() {
+        if (collecting) return "timing already active";
+        values.resize(128 * 1024);
+        count = 0;
+        collecting = true;
+        last = seconds();
+        return "timing";
+    }
+    std::string finish() {
+        if (!collecting) return "timing was not active";
+        collecting = false;
+        if (count > values.size()) return "timing overflow";
+        std::ostringstream report;
+        report << "intervals " << count;
+        for (size_t i = 0; i < count; ++i) report << ' ' << values[i];
+        return report.str();
+    }
+} intervals;
+
+std::string obey(const std::string& order) {
+    std::istringstream lines(order);
+    std::string kind, line, said;
+    std::getline(lines, kind);
+    if (kind == "console") {
+        while (std::getline(lines, line)) if (!line.empty()) said += (console->run(line.c_str(), nullptr) ? "done: " : "refused: ") + line + "\n";
+        return said;
+    }
+    if (kind == "picture") { std::getline(lines, line); return picture(line); }
+    if (kind == "film") { std::getline(lines, line); return film.start(line); }
+    if (kind == "end film") { film.stop(); return "ended"; }
+#ifdef OPENNV_PRIVATE_KEYS
+    if (kind == "keys") return privateKeys::order(lines);
+    if (kind == "key-state") return privateKeys::report();
+#else
+    if (kind == "keys") {                                // the keys that are down from now on, by their numbers
+        std::memset(keysDown, 0, sizeof keysDown), keyboard = true;
+        int key;
+        while (lines >> key) if (key > 0 && key < 256) keysDown[key] = 0x80;
+        return joined;
+    }
+#endif
+    if (kind != "script" && kind != "start timing" && kind != "end timing") return "unknown kind: " + kind;
+    std::string body((std::istreambuf_iterator<char>(lines)), {});
+    Script* script = flat::compile("order", body.c_str());
+    if (!script) return "does not compile";
+    Element answer;
+    if (!flat::call(script, answer)) return "did not run";
+    const auto result = shown(answer);
+    if (result == "1" && kind == "start timing") return intervals.start();
+    if (result == "1" && kind == "end timing") return intervals.finish();
+    return result;
+}
+
+void orders() {
+    std::vector<fs::path> waiting;
+    std::error_code wrong;
+    for (auto& entry : fs::directory_iterator(wire / "in", wrong)) if (entry.path().extension() == ".txt") waiting.push_back(entry.path());
+    std::sort(waiting.begin(), waiting.end());
+    for (auto& path : waiting) {
+        std::string order;
+        {
+            // A sharing violation may briefly prevent opening a published
+            // file. Leave it queued for the next frame in that case.
+            std::ifstream file(path, std::ios::binary);
+            if (!file) continue;
+            order.assign(std::istreambuf_iterator<char>(file), {});
+            if (file.bad()) continue;
+        }
+        // Take ownership before executing even if another reader has the
+        // file locked. An action must never be applied twice.
+        if (!fs::remove(path, wrong)) continue;
+        put(wire / "out" / path.filename(), obey(order));
+    }
+}
+
+double seconds() {
+    static const LARGE_INTEGER every = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f; }();
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    return double(now.QuadPart) / double(every.QuadPart);
+}
+
+void frame() {
+    static double before = seconds(), told = 0, slowest = 0;
+    static unsigned frames = 0, since = 0;
+    const double now = seconds();
+    intervals.tick(now);
+    slowest = std::max(slowest, now - before);
+    film.frame();
+    before = now;
+    ++frames, ++since;
+    if (!ready || now - told < .25) return;
+    std::ostringstream text;
+    text << "process " << GetCurrentProcessId() << "\nframe " << frames << "\nfps " << (told ? since / (now - told) : 0) << "\nslowest_ms " << slowest * 1000 << "\n";
+    for (auto& field : fields) {
+        Element value;
+        text << field.name << " " << (field.script && flat::call(field.script, value) ? shown(value) : "unknown") << "\n";
+    }
+#ifdef OPENNV_PRIVATE_KEYS
+    text << "keyboard " << privateKeys::report() << "\n";
+#endif
+    put(wire / "state.txt", text.str());
+    told = now, slowest = 0, since = 0;
+    orders();
+    before = seconds();
+}
+
+// The game catches some faults itself. All are written down, the first eight of them, with the place in the program.
+LONG CALLBACK fault(EXCEPTION_POINTERS* what) {
+    static LONG count = 0;
+    const auto& e = *what->ExceptionRecord;
+    if (e.ExceptionCode != EXCEPTION_ACCESS_VIOLATION && e.ExceptionCode != EXCEPTION_STACK_OVERFLOW && e.ExceptionCode != 0xE06D7363) return EXCEPTION_CONTINUE_SEARCH;
+    if (InterlockedIncrement(&count) > 8) return EXCEPTION_CONTINUE_SEARCH;
+    HMODULE module = nullptr;
+    char name[MAX_PATH] = "?", text[600];
+    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<char*>(e.ExceptionAddress), &module);
+    if (module) GetModuleFileNameA(module, name, MAX_PATH);
+    const int size = snprintf(text, sizeof text, "%08lX at %p, %s + %X, touching %08lX, eax %08lX ecx %08lX edx %08lX esi %08lX edi %08lX\r\n", e.ExceptionCode, e.ExceptionAddress, name,
+        unsigned(static_cast<char*>(e.ExceptionAddress) - reinterpret_cast<char*>(module)), e.NumberParameters > 1 ? static_cast<unsigned long>(e.ExceptionInformation[1]) : 0ul,
+        what->ContextRecord->Eax, what->ContextRecord->Ecx, what->ContextRecord->Edx, what->ContextRecord->Esi, what->ContextRecord->Edi);
+    HANDLE file = CreateFileW((wire / "faults.txt").c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
+    DWORD written;
+    if (file != INVALID_HANDLE_VALUE) WriteFile(file, text, DWORD(std::min(size, int(sizeof text) - 1)), &written, nullptr), CloseHandle(file);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+// When the game has not come round for three seconds, this says where its own thread stands: the place, then the callers found on its stack.
+std::atomic<ULONGLONG> came = 0;
+HANDLE game = nullptr;
+
+std::string place(DWORD address) {
+    MEMORY_BASIC_INFORMATION about;
+    if (!VirtualQuery(reinterpret_cast<void*>(address), &about, sizeof about) || about.State != MEM_COMMIT || !(about.Protect & 0xF0)) return "";
+    char name[MAX_PATH] = "", text[MAX_PATH + 40];
+    if (about.Type == MEM_IMAGE) GetModuleFileNameA(static_cast<HMODULE>(about.AllocationBase), name, MAX_PATH);
+    const char* last = strrchr(name, '\\');
+    snprintf(text, sizeof text, "%s+%lX", last ? last + 1 : "?", address - (about.Type == MEM_IMAGE ? reinterpret_cast<DWORD>(about.AllocationBase) : 0));
+    return text;
+}
+
+DWORD WINAPI watch(void*) {
+    for (int told = 0; told < 12;) {
+        Sleep(3000);
+        if (GetTickCount64() - came < 3000) continue;
+        static DWORD stack[3000];
+        CONTEXT at = {}; at.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+        SIZE_T size = 0;
+        if (SuspendThread(game) == DWORD(-1)) return 0;
+        GetThreadContext(game, &at);
+        for (SIZE_T want = sizeof stack; want >= 1024 && !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(at.Esp), stack, want, &size); want /= 2) size = 0;
+        ResumeThread(game);                              // nothing above may ask for memory: the stopped thread may hold its lock
+        std::ostringstream text;
+        text << "quiet for " << (GetTickCount64() - came) / 1000 << " s at " << place(at.Eip);
+        int callers = 0;
+        for (SIZE_T k = 0; k < size / 4 && callers < 45; ++k) {
+            BYTE before[6]; SIZE_T got;
+            const std::string where = stack[k] > 0x10000 ? place(stack[k]) : "";
+            if (where.empty() || !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(stack[k] - 6), before, 6, &got)) continue;
+            if (before[1] == 0xE8 || before[4] == 0xFF || before[3] == 0xFF || before[0] == 0xFF) text << " < " << where, ++callers;
+        }
+        std::ofstream(wire / "stuck.txt", std::ios::app) << text.str() << "\n";
+        ++told;
+    }
+    return 0;
+}
+
+void __cdecl heard(Message* message) {
+    came = GetTickCount64();
+    if (!game && message->type == MainLoop && DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &game, 0, FALSE, DUPLICATE_SAME_ACCESS)) CloseHandle(CreateThread(nullptr, 0, watch, nullptr, 0, nullptr));
+    if (message->type == DeferredInit) {
+#ifdef OPENNV_PRIVATE_KEYS
+        privateKeys::start();
+#endif
+        for (auto& field : fields) field.script = flat::compile(field.name, (std::string("begin function {}\nSetFunctionValue (") + field.text + ")\nend\n").c_str());
+        ready = true;
+    }
+#ifdef OPENNV_PRIVATE_KEYS
+    if (message->type == PreLoadGame || message->type == ExitMenu ||
+        message->type == ExitGame || message->type == ExitGameConsole) privateKeys::release();
+#endif
+    if (message->type == MainLoop) frame();
+}
+}
+
+extern "C" bool __cdecl NVSEPlugin_Query(const NVSE* nvse, PluginInfo* info) {
+    info->infoVersion = 1, info->name = "OpenNV Wire", info->version = 1;
+    return flat::knownRuntime(nvse);
+}
+
+extern "C" bool __cdecl NVSEPlugin_Load(const NVSE* nvse) {
+    wchar_t folder[MAX_PATH] = {};
+    if (!GetEnvironmentVariableW(L"OPENNV_WIRE", folder, MAX_PATH)) return true;
+    wire = folder;
+#ifdef OPENNV_PRIVATE_KEYS
+    if (!privateKeys::worker()) return true;
+#endif
+    console = static_cast<Console*>(nvse->queryInterface(1));
+    AddVectoredExceptionHandler(1, fault);
+    CloseHandle(CreateThread(nullptr, 0, [](void*) -> DWORD { joined = joinDevices(); return 0; }, nullptr, 0, nullptr));      // waits by itself until the plugins are loaded
+    return console && flat::start(nvse, "OpenNVWire", heard);
+}

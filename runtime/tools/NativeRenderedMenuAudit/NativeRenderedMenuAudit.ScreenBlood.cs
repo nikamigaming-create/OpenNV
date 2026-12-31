@@ -21,7 +21,8 @@ public partial class NativeRenderedMenuAudit
             using var world = new FalloutReferenceWorld(records);
             var quest = FalloutDialogueTopic.Find(records, "QUST", questId);
             var script = FalloutScriptLocals.AttachedScript(records, quest) ?? throw new InvalidDataException("Owned blood fixture requires a quest script.");
-            var questHash = SHA256.HashData(quest.ReadData()); var scriptHash = SHA256.HashData(script.ReadData());
+            var questHash = SHA256.HashData(quest.ReadData());
+            var scriptHash = SHA256.HashData(script.ReadData());
             var commands = new[] { quest, script }.SelectMany(record => record.ReadSubrecords().Where(field => field.Signature == "SCTX"))
                 .SelectMany(field => FalloutDialogueTopic.CodeLines(FalloutDialogueTopic.ScriptText(field.Data.Span))).Where(IsBlood).ToArray();
             if (commands.Length == 0) throw new InvalidDataException("Owned blood fixture has no source TriggerScreenBlood command.");
@@ -31,8 +32,10 @@ public partial class NativeRenderedMenuAudit
             view = new() { Size = new(320, 180), Disable3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
             AddChild(view);
             view.AddChild(new ColorRect { Size = view.Size, Color = new(.6f, .6f, .6f, 1) });
-            var presenter = new NativeOwnedScreenBlood(world.ScreenBlood, source, world.Menus); view.AddChild(presenter);
-            GetTree().Paused = true; world.Menus.Publish(false, [1013]);
+            var presenter = new NativeOwnedScreenBlood(world.ScreenBlood, source, world.Menus);
+            view.AddChild(presenter);
+            GetTree().Paused = true;
+            world.Menus.Publish(false, [1013]);
             async Task<byte[]> Pixels()
             {
                 for (var frame = 0; frame < 3; ++frame) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -51,7 +54,8 @@ public partial class NativeRenderedMenuAudit
             // neither advance this quest nor stand in for ordinary gameplay.
             while (world.ScreenBlood.ActiveDrops < maximum)
             {
-                var prior = world.ScreenBlood.ActiveDrops; executor.ExecuteProgram(quest, script, program, 0);
+                var prior = world.ScreenBlood.ActiveDrops;
+                executor.ExecuteProgram(quest, script, program, 0);
                 if (world.ScreenBlood.ActiveDrops == prior) throw new InvalidOperationException("Owned blood command stopped before its source cap.");
             }
             var active = await Pixels();
@@ -69,7 +73,8 @@ public partial class NativeRenderedMenuAudit
             if (world.ScreenBlood.ActiveDrops != 0 || presenter.ActiveGroups != 0 || !before.AsSpan().SequenceEqual(expired))
                 throw new InvalidOperationException("Blood expiration retained geometry or failed to restore the underlying canvas.");
             executor.ExecuteProgram(quest, script, program, 0);
-            var media = world.ScreenBlood.LastMedia; var unbound = world.ScreenBlood.Unbound;
+            var media = world.ScreenBlood.LastMedia;
+            var unbound = world.ScreenBlood.Unbound;
             presenter.Free();
             if (world.ScreenBlood.ActiveDrops != 0 || !SHA256.HashData(quest.ReadData()).AsSpan().SequenceEqual(questHash) ||
                 !SHA256.HashData(script.ReadData()).AsSpan().SequenceEqual(scriptHash))
@@ -98,7 +103,12 @@ public partial class NativeRenderedMenuAudit
                 boundary = "isolated-owned-command-and-native-pixels;lighting-xr-and-campaign-parity-unverified"
             }));
         }
-        finally { view?.Free(); GetTree().Paused = paused; RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            view?.Free();
+            GetTree().Paused = paused;
+            RuntimeLiveContentSource.Clear();
+        }
         static bool IsBlood(string command) => command.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[0].ToLowerInvariant() is "triggerscreenblood" or "tsb";
     }
 }

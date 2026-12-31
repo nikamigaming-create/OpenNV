@@ -1,0 +1,138 @@
+; One manifest for both kinds of travel. 1 runs the gate, 2 buys
+; passage, 3 and 4 are the two escape checks, 5 can deliver.
+; A return value of 1 consumes the Use that handed over the shipment.
+int iOn
+int iJob
+int iResult
+int iLost
+int iPkg
+int iCount
+int iUse
+int iPress
+float fRoad
+float fSide
+ref rMoney
+ref rCall
+ref rStack
+ref rCar
+begin function {iOn, iJob}
+    SetFunctionValue 0
+    if iOn == 1 || iOn == 5 || iJob < 1 || iJob > 5 || player.GetDead
+        return
+    endif
+    let fRoad := @WEST@ - (player.AuxVarGetFlt "_FCHighwayY")
+    if player.AuxVarGetFlt "_FCRoadLoaded" == 0
+        if (iOn != 2 && iOn != 7) || fRoad < 850 || player.AuxVarGetFlt "_FCHighwayStarted" == 0
+            return
+        endif
+        let rCall := CompileScript "FCHighway/Consignment.txt"
+        let iResult := Call rCall 1
+        if iResult != 1
+            return
+        endif
+    endif
+    if iJob == 2
+        if fRoad < 4950
+            return
+        endif
+        let rMoney := GetFormFromMod "FalloutNV.esm" "00000F"
+        let iCount := player.GetItemCount rMoney
+        if iCount >= 40
+            player.RemoveItem rMoney 40 1
+            if player.GetItemCount rMoney == (iCount - 40)
+                player.AuxVarSetFlt "_FCRoadJob" 5
+                MessageEx "40 caps to the Vipers. The gate is clear."
+                return
+            endif
+        endif
+        player.AuxVarSetFlt "_FCRoadJob" 1
+        MessageEx "No money for the pass. Run!"
+        return
+    endif
+    if iJob == 5
+        let iPkg := GetModIndex "FCHighway.esp"
+        let rStack := BuildRef iPkg (@TIRES@ + 1)
+        if eval !(IsReference rStack) || !(rStack.HasLoaded3D) || rStack.GetDisabled
+            return
+        endif
+        if player.GetDistance rStack < 7300 && player.AuxVarGetFlt "*FCMedicineStop" == 0
+            player.AuxVarSetFlt "*FCMedicineStop" 1
+            MessageEx "Medicine drop on the right. Pull over and use the tire stack on foot."
+        endif
+        let iUse := IsControlPressed 5
+        let iPress := iUse && (player.AuxVarGetFlt "*FCMedicineUse") == 0
+        player.AuxVarSetFlt "*FCMedicineUse" iUse
+        if (iOn != 4 && iOn != 6) || player.GetDistance rStack > 150
+            return
+        endif
+        if player.AuxVarGetFlt "*FCMedicineHere" == 0
+            player.AuxVarSetFlt "*FCMedicineHere" 1
+            MessageEx "Use to leave the antivenom and take your fee."
+        endif
+        if iPress == 0
+            return
+        endif
+        player.AuxVarSetFlt "*FCHighwayUse" 1
+        SetFunctionValue 1
+        if player.IsInCombat
+            return
+        endif
+        if iOn == 6
+            let rCar := player.AuxVarGetRef "_FCRoadPickup"
+        else
+            let rCar := BuildRef iPkg (player.AuxVarGetFlt "_FCHighwayKit")
+        endif
+        if eval !(IsReference rCar) || !(rCar.HasLoaded3D) || (rCar.GetDistance rStack) > 1400
+            MessageEx "Bring the pickup closer to the tire stop."
+            return
+        endif
+        let rCall := CompileScript "FCHighway/Consignment.txt"
+        Call rCall 2
+        return
+    endif
+    if iOn == 6 || iOn == 7
+        ; Only the optional add-on knows the NPC driving commands.
+        let rCall := CompileScript "FCRoadCars/Pursue.txt"
+        if eval IsFormValid rCall
+            let iResult := Call rCall fRoad iOn
+            if iResult == 1
+                player.AuxVarSetFlt "_FCRoadJob" 3
+            elseif iResult == 2
+                player.AuxVarSetFlt "_FCRoadJob" 5
+                MessageEx "The Vipers broke off. Get the medicine to the tire stop."
+            elseif iResult < 0
+                let rCall := CompileScript "FCHighway/Consignment.txt"
+                Call rCall 0
+            endif
+        endif
+        return
+    endif
+    ; Guided travel handles a boarding attempt with the existing steering
+    ; control. No second vehicle controller or simulated NPC positions.
+    if iOn != 2
+        return
+    endif
+    let fSide := player.AuxVarGetFlt "_FCHighwaySide"
+    if iJob == 1 && fRoad >= 3600
+        MessageEx "Vipers coming up on the left! Hold right to keep them off."
+        player.AuxVarSetFlt "_FCRoadJob" 3
+    elseif iJob == 3 && fRoad >= 10300
+        if fSide > 95
+            MessageEx "They fell back. Second car on the right! Swing left."
+            player.AuxVarSetFlt "_FCRoadJob" 4
+        else
+            let iLost := 1
+        endif
+    elseif iJob == 4 && fRoad >= 18500
+        if fSide < (0 - 95)
+            MessageEx "Clear of the Vipers. Get the medicine to the tire stop."
+            player.AuxVarSetFlt "_FCRoadJob" 5
+        else
+            let iLost := 1
+        endif
+    endif
+    if iLost
+        let rCall := CompileScript "FCHighway/Consignment.txt"
+        Call rCall 0
+    endif
+end

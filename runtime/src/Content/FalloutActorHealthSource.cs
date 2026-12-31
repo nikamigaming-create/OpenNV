@@ -21,7 +21,7 @@ internal sealed record FalloutActorHealthSource(FalloutFormKey Actor, FalloutFor
         };
     }
 
-    internal static FalloutActorHealthSource Read(FalloutPluginStack records, FalloutFormKey actor, FalloutActorTemplateSelection? selection = null)
+    internal static FalloutActorHealthSource Read(FalloutPluginStack records, FalloutFormKey actor, FalloutActorTemplateSelection? selection = null, int? playerLevel = null)
     {
         var source = records.GetEffective(actor);
         if (source.Signature is not ("NPC_" or "CREA")) throw new InvalidDataException("Health source is not an actor.");
@@ -29,9 +29,30 @@ internal sealed record FalloutActorHealthSource(FalloutFormKey Actor, FalloutFor
         var baseData = FalloutActorTemplateOwner.Resolve(records, source, (ushort)FalloutActorTemplateGroup.BaseData, selection);
         var inventory = FalloutActorTemplateOwner.Resolve(records, source, 256, selection);
         var model = FalloutActorTemplateOwner.Resolve(records, source, 64, selection);
-        var acbs = Field(stats, "ACBS", 24);
         var flags = BinaryPrimitives.ReadUInt32LittleEndian(Field(baseData, "ACBS", 24).Span);
-        var level = FalloutActorLevel.Resolve(acbs.Span, selection?.Level);
+        float health = BaseHealth(records, source, stats, selection, playerLevel);
+        var body = source.Signature == "NPC_" ? records.RuntimeFormKey(0x1d) : FalloutDialogueTopic.RequiredForm(model, "PNAM");
+        var death = inventory.ReadSubrecords().SingleOrDefault(field => field.Signature == "INAM").Data;
+        if (!death.IsEmpty && death.Length != 4) throw new InvalidDataException("Actor death item has an invalid extent.");
+        return new(actor, stats.FormKey, health, flags, body,
+            death.IsEmpty ? null : inventory.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(death.Span)),
+            BinaryPrimitives.ReadUInt32LittleEndian(Field(model, "NAM4", 4).Span));
+    }
+
+    // An idle package may test the actor's health when selecting food. That read does
+    // not consume the body's impact material or the inventory's death item.
+    internal static float ReadBaseHealth(FalloutPluginStack records, FalloutFormKey actor, FalloutActorTemplateSelection? selection = null, int? playerLevel = null)
+    {
+        var source = records.GetEffective(actor);
+        if (source.Signature is not ("NPC_" or "CREA")) throw new InvalidDataException("Health source is not an actor.");
+        return BaseHealth(records, source, FalloutActorTemplateOwner.Resolve(records, source, 2, selection), selection, playerLevel);
+    }
+
+    private static float BaseHealth(FalloutPluginStack records, FalloutPluginRecord source, FalloutPluginRecord stats,
+        FalloutActorTemplateSelection? selection, int? playerLevel)
+    {
+        var acbs = Field(stats, "ACBS", 24);
+        var level = FalloutActorLevel.Resolve(acbs.Span, playerLevel ?? selection?.Level);
         float health;
         if (source.Signature == "CREA")
         {
@@ -65,12 +86,7 @@ internal sealed record FalloutActorHealthSource(FalloutFormKey Actor, FalloutFor
             }
         }
         if (!float.IsFinite(health) || health < 0) throw new InvalidDataException("Actor base health is invalid.");
-        var body = source.Signature == "NPC_" ? records.RuntimeFormKey(0x1d) : FalloutDialogueTopic.RequiredForm(model, "PNAM");
-        var death = inventory.ReadSubrecords().SingleOrDefault(field => field.Signature == "INAM").Data;
-        if (!death.IsEmpty && death.Length != 4) throw new InvalidDataException("Actor death item has an invalid extent.");
-        return new(actor, stats.FormKey, health, flags, body,
-            death.IsEmpty ? null : inventory.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(death.Span)),
-            BinaryPrimitives.ReadUInt32LittleEndian(Field(model, "NAM4", 4).Span));
+        return health;
     }
 
     private static ReadOnlyMemory<byte> Field(FalloutPluginRecord record, string signature, int size)

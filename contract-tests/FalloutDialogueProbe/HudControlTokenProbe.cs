@@ -6,7 +6,11 @@ internal static class HudControlTokenProbe
     internal static void Run()
     {
         var controls = new FalloutInputControls(_ => null, defaults: _ => new(255, 255));
-        controls.Set(0, 17); controls.Set(1, 31); controls.Set(2, 30); controls.Set(3, 32); controls.Set(27, 44);
+        controls.Set(0, 17);
+        controls.Set(1, 31);
+        controls.Set(2, 30);
+        controls.Set(3, 32);
+        controls.Set(27, 44);
         string Label(uint control)
         {
             var code = controls.Get(control);
@@ -19,7 +23,8 @@ internal static class HudControlTokenProbe
         controls.Set(0, 18);
         Require(controls.Revision > revision && FalloutMessageControlTokens.Resolve(source, Label).StartsWith("Move [key=18]", StringComparison.Ordinal) &&
             source.Contains("&-sUActnForward;", StringComparison.Ordinal), "Rebinding retained a default or changed the source message.");
-        controls.Set(27, 255); controls.Set(27, 258, 1);
+        controls.Set(27, 255);
+        controls.Set(27, 258, 1);
         Require(FalloutMessageControlTokens.Resolve("&sUActnGrab;", Label) == "[mouse=258]", "Mouse-only control did not retain its mapped lane.");
         Require(FalloutMessageControlTokens.Resolve("literal & punctuation", _ => throw new Exception("Literal asked for a binding.")) == "literal & punctuation",
             "Unrelated source text was changed.");
@@ -35,8 +40,13 @@ internal static class HudControlTokenProbe
         using var records = FalloutPluginStack.Load(source.PluginSources);
         var settings = FalloutInstallationSettings.Read(source);
         var controls = new FalloutInputControls(name => settings.Contains("Controls", name) ? settings.Require("Controls", name) : null,
-            defaults: name => { var value = settings.ControlDefault(name); return new(value.Keyboard, value.Mouse); });
-        var checkedMessages = 0; var checkedBindings = 0;
+            defaults: name =>
+            {
+                var value = settings.ControlDefault(name);
+                return new(value.Keyboard, value.Mouse);
+            });
+        var checkedMessages = 0;
+        var checkedBindings = 0;
         var touchedControls = new HashSet<uint>();
         foreach (var record in records.EffectiveRecords("MESG"))
         {
@@ -50,7 +60,8 @@ internal static class HudControlTokenProbe
             var hash = Convert.ToHexString(SHA256.HashData(record.ReadData()));
             var rendered = FalloutMessageControlTokens.Resolve(text, control =>
             {
-                touchedControls.Add(control); checkedBindings++;
+                touchedControls.Add(control);
+                checkedBindings++;
                 var code = controls.Get(control);
                 if (code == -1) code = controls.Get(control, 1);
                 if (code == -1) throw new NotSupportedException($"Owned tutorial {record.FormKey} control {control} is unbound.");
@@ -71,5 +82,8 @@ internal static class HudControlTokenProbe
         catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
         throw new InvalidDataException("Unsupported HUD control token was admitted.");
     }
-    private static void Require(bool condition, string error) { if (!condition) throw new InvalidDataException(error); }
+    private static void Require(bool condition, string error)
+    {
+        if (!condition) throw new InvalidDataException(error);
+    }
 }

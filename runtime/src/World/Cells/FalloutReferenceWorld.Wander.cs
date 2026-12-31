@@ -41,9 +41,7 @@ internal sealed partial class FalloutReferenceWorld
         return graph.FindPackageWanderDestination(position, center, radius, settings,
             instance.SoundRandom.NextUnitFloat, instance.SoundRandom.NextBounded, triangle =>
             {
-                var doors = graph.DoorAssociations.Where(association =>
-                    association.Mesh.ToString().Equals(triangle.Mesh, StringComparison.OrdinalIgnoreCase) &&
-                    association.Source.Triangle == triangle.Triangle).ToArray();
+                var doors = graph.DoorsOn(triangle).ToArray();
                 if (doors.Length == 0) return 0;
                 if (doors.Length != 1)
                     throw new NotSupportedException("Wander triangle has multiple door associations without a selection owner.");

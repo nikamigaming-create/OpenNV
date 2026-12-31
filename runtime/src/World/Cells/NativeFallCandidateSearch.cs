@@ -24,8 +24,13 @@ internal sealed class NativeFallCandidateSearch : IDisposable
         if (!float.IsFinite(gravity) || gravity <= 0 || maximumAirFrames <= 0 ||
             !float.IsFinite(supportHeight) || supportHeight <= 0)
             throw new InvalidDataException("Fall candidate requires positive gravity, support and frame bounds.");
-        _body = body; _horizontal = horizontal; _gravity = gravity; _delta = delta;
-        _maximumAirFrames = maximumAirFrames; _supportHeight = supportHeight; _resident = resident;
+        _body = body;
+        _horizontal = horizontal;
+        _gravity = gravity;
+        _delta = delta;
+        _maximumAirFrames = maximumAirFrames;
+        _supportHeight = supportHeight;
+        _resident = resident;
         _ground = NativeCapsuleNavigation.GroundDeparture(body, horizontal, delta, maximumGroundFrames, resident).GetEnumerator();
     }
 
@@ -39,7 +44,8 @@ internal sealed class NativeFallCandidateSearch : IDisposable
             {
                 if (!NativeCapsuleNavigation.AdvanceDeparture(ground, out var departure)) return false;
                 _departure = departure ?? throw new InvalidOperationException("Ground departure returned no result.");
-                ground.Dispose(); _ground = null;
+                ground.Dispose();
+                _ground = null;
                 _air = NativeCapsuleNavigation.AirborneContact(_body, _departure.Position, _horizontal, _departure.Velocity.Y,
                     _gravity, _delta, _maximumAirFrames, _supportHeight, _resident).GetEnumerator();
             }
@@ -48,7 +54,11 @@ internal sealed class NativeFallCandidateSearch : IDisposable
             Dispose();
             return true;
         }
-        catch { Dispose(); throw; }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     public void Dispose()
@@ -56,6 +66,11 @@ internal sealed class NativeFallCandidateSearch : IDisposable
         if (_disposed) return;
         _disposed = true;
         try { _ground?.Dispose(); }
-        finally { _air?.Dispose(); _ground = null; _air = null; }
+        finally
+        {
+            _air?.Dispose();
+            _ground = null;
+            _air = null;
+        }
     }
 }

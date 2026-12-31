@@ -51,7 +51,8 @@ public partial class NativeReferenceEventsAudit
             var driver = new RuntimeNativeOpeningStageDriver();
             try
             {
-                AddChild(native); native.SetProcess(false);
+                AddChild(native);
+                native.SetProcess(false);
                 Bind(driver, native.Scripts, quests, inventory);
                 var executor = Executor(world, quests, native, driver);
                 var beforeProgress = native.Scripts.Challenges.State(challenge).Progress;
@@ -67,15 +68,18 @@ public partial class NativeReferenceEventsAudit
                     Require(executor.Activate(reference.FormKey, player).Error == result.Error &&
                         JsonSerializer.Serialize(world.Capture()) == stopped, "Warm unknown-history failure was cleared/replayed.");
                     using var failedCold = new FalloutReferenceWorld(records);
-                    failedCold.Restore(RoundTrip(world.Capture())); failedCold.PlayerNotes.Restore(RoundTrip(world.PlayerNotes.Capture()));
+                    failedCold.Restore(RoundTrip(world.Capture()));
+                    failedCold.PlayerNotes.Restore(RoundTrip(world.PlayerNotes.Capture()));
                     failedCold.LoadCell(cell);
-                    var failedQuests = new FalloutQuestState(records); failedQuests.Restore(RoundTrip(quests.Capture()));
+                    var failedQuests = new FalloutQuestState(records);
+                    failedQuests.Restore(RoundTrip(quests.Capture()));
                     var failedInventory = new FalloutPlayerInventory();
                     var failedNative = new RuntimeNativeQuestScripts(records, failedQuests, new HashSet<FalloutFormKey>(), failedInventory, references: failedCold);
                     var failedDriver = new RuntimeNativeOpeningStageDriver();
                     try
                     {
-                        AddChild(failedNative); failedNative.SetProcess(false);
+                        AddChild(failedNative);
+                        failedNative.SetProcess(false);
                         failedNative.Scripts.Restore(RoundTrip(native.Capture()));
                         Bind(failedDriver, failedNative.Scripts, failedQuests, failedInventory);
                         Require(Executor(failedCold, failedQuests, failedNative, failedDriver).Activate(reference.FormKey, player).Error == result.Error &&
@@ -83,7 +87,11 @@ public partial class NativeReferenceEventsAudit
                             failedNative.Capture().Messages.Count == 0 && failedInventory.Notifications.Capture().LastOrdinal == 0,
                             "Cold unknown-history fault was cleared/replayed through native host.");
                     }
-                    finally { failedNative.Free(); failedDriver.Free(); }
+                    finally
+                    {
+                        failedNative.Free();
+                        failedDriver.Free();
+                    }
                     GD.Print("OPENNV_NATIVE_JUKEBOX_FAILURE_PASS unknownHistory=true refusedBeforeEffects=true warmColdRetained=true");
                     continue;
                 }
@@ -113,14 +121,18 @@ public partial class NativeReferenceEventsAudit
                     "Accepted modal source button was not consumed exactly once.");
 
                 using var cold = new FalloutReferenceWorld(records);
-                cold.Restore(worldState); cold.PlayerNotes.Restore(noteState); cold.LoadCell(cell);
-                var coldQuests = new FalloutQuestState(records); coldQuests.Restore(questState);
+                cold.Restore(worldState);
+                cold.PlayerNotes.Restore(noteState);
+                cold.LoadCell(cell);
+                var coldQuests = new FalloutQuestState(records);
+                coldQuests.Restore(questState);
                 var coldInventory = new FalloutPlayerInventory();
                 var coldNative = new RuntimeNativeQuestScripts(records, coldQuests, new HashSet<FalloutFormKey>(), coldInventory, references: cold);
                 var coldDriver = new RuntimeNativeOpeningStageDriver();
                 try
                 {
-                    AddChild(coldNative); coldNative.SetProcess(false);
+                    AddChild(coldNative);
+                    coldNative.SetProcess(false);
                     coldNative.Scripts.Restore(scriptState);
                     Bind(coldDriver, coldNative.Scripts, coldQuests, coldInventory);
                     var coldBefore = JsonSerializer.Serialize(cold.Capture());
@@ -134,12 +146,22 @@ public partial class NativeReferenceEventsAudit
                     Require(coldAfter.Messages.Count == 0 && (!message.Modal || coldAfter.MessageResults!.Caller is null),
                         "Cold accepted message was republished or left consumable.");
                 }
-                finally { coldNative.Free(); coldDriver.Free(); GetTree().Paused = false; }
+                finally
+                {
+                    coldNative.Free();
+                    coldDriver.Free();
+                    GetTree().Paused = false;
+                }
                 GD.Print($"OPENNV_NATIVE_JUKEBOX_COMPOSITION_CASE count={count} originalOnActivate=true completeInvocation=true " +
                     $"noteRemaining={world.PlayerNotes.Notes.Count} questAndDestroyed={removed} challengeAndEnable={removed} " +
                     $"sourceModal={message.Modal} realModalMenuOrTimedHud=true coldMessageNoEffectReplay=true pairedPresentation=nonresident");
             }
-            finally { native.Free(); driver.Free(); GetTree().Paused = false; }
+            finally
+            {
+                native.Free();
+                driver.Free();
+                GetTree().Paused = false;
+            }
         }
         Require(Hash(script.ReadData()) == "B4AAF962DCA7516D4FEBBA2517255C645C67AA960A8FBE2F8C138FB7A1A35932", "Owned script changed.");
         GD.Print("OPENNV_NATIVE_JUKEBOX_COMPOSITION_PASS controlledPrerequisites=true realProductionMessageHost=true " +

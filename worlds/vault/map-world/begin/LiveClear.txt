@@ -1,0 +1,24 @@
+; Clears the road of everything an encounter brought. Harmless at any time.
+int iPart
+ref rCall
+begin function {}
+    let rCall := CompileScript "FCVault/LiveHide.txt"
+    while iPart < 12
+        Call rCall iPart
+        let iPart += 1
+    loop
+    let rCall := CompileScript "FCVault/LiveGone.txt"
+    let iPart := 0
+    while iPart < player.AuxVarSize "_FCLiveWho"
+        Call rCall iPart
+        let iPart += 1
+    loop
+    player.AuxVarErase "_FCLiveWho"
+    player.AuxVarErase "_FCLiveCar"
+    player.AuxVarErase "_FCLiveGrip"
+    player.AuxVarErase "_FCLiveMad"
+    player.AuxVarErase "*FCLiveHold"
+    player.AuxVarErase "*FCLiveJolt"
+    player.AuxVarErase "*FCLiveTouch"
+    player.AuxVarErase "*FCLivePaid"
+end

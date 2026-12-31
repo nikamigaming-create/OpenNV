@@ -12,7 +12,9 @@ internal sealed class FalloutPipBoyLightState
     internal void Press()
     {
         if (Pressed) return;
-        Pressed = true; _handled = false; _heldSeconds = 0;
+        Pressed = true;
+        _handled = false;
+        _heldSeconds = 0;
     }
     internal void Advance(double seconds, float threshold)
     {
@@ -21,18 +23,26 @@ internal sealed class FalloutPipBoyLightState
         if (!Pressed || _handled) return;
         _heldSeconds += seconds;
         if (_heldSeconds < threshold) return;
-        Enabled = !Enabled; _handled = true;
+        Enabled = !Enabled;
+        _handled = true;
     }
     internal bool Release()
     {
         var tap = Pressed && !_handled;
-        Cancel(); return tap;
+        Cancel();
+        return tap;
     }
-    internal void Cancel() { Pressed = false; _handled = false; _heldSeconds = 0; }
+    internal void Cancel()
+    {
+        Pressed = false;
+        _handled = false;
+        _heldSeconds = 0;
+    }
     internal FalloutPipBoyLightSnapshot Capture(string hash) => new(Enabled, hash);
     internal void Restore(FalloutPipBoyLightSnapshot state, string hash)
     {
         if (state.SourceHash != hash) throw new InvalidDataException("Saved Pip-Boy light source changed.");
-        Enabled = state.Enabled; Cancel();
+        Enabled = state.Enabled;
+        Cancel();
     }
 }

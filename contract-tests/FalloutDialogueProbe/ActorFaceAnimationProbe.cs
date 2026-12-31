@@ -6,7 +6,11 @@ internal static class ActorFaceAnimationProbe
     internal static void Run()
     {
         var samples = 0;
-        var blink = new FalloutFaceBlink(new(0.2f, 0.4f, 1, 3, 0.25f), () => { samples++; return 0.5f; });
+        var blink = new FalloutFaceBlink(new(0.2f, 0.4f, 1, 3, 0.25f), () =>
+        {
+            samples++;
+            return 0.5f;
+        });
         blink.Advance(2, 0);
         Require(blink.DelaySeconds == 2 && blink.Weight == 0 && blink.PendingTargets == 2, "Blink did not respect its randomized source delay.");
         blink.Advance(0.1, 0);
@@ -19,7 +23,8 @@ internal static class ActorFaceAnimationProbe
         Require(JsonSerializer.Serialize(restored.Capture()) == JsonSerializer.Serialize(saved), "Cold blink lost its partial close queue.");
         foreach (var step in new[] { 0.0, 0.03, 0.02 })
         {
-            blink.Advance(step, 0); restored.Advance(step, 0);
+            blink.Advance(step, 0);
+            restored.Advance(step, 0);
             Require(JsonSerializer.Serialize(restored.Capture()) == JsonSerializer.Serialize(blink.Capture()),
                 "Cold blink changed incremental blending or consumed new randomness.");
         }
@@ -48,7 +53,9 @@ internal static class ActorFaceAnimationProbe
         Require(rejected, "An invalid random sample silently changed blink timing.");
         var activity = new FalloutActorActivityState();
         Require(!activity.Alerted && !activity.Attacked && !activity.WeaponDrawn, "Fresh actor activity is not clear.");
-        activity.SetAlerted(true); activity.RecordAttack(); activity.SetWeaponDrawn(true);
+        activity.SetAlerted(true);
+        activity.RecordAttack();
+        activity.SetWeaponDrawn(true);
         Require(activity.Alerted && activity.Attacked && activity.WeaponDrawn && activity.Revision == 3, "Mutable actor activity did not publish changes.");
     }
 

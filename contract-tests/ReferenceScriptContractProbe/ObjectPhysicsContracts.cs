@@ -37,7 +37,10 @@ internal static class ObjectPhysicsContracts
         Console.WriteLine("Object physics contracts: transform/velocity JSON, independent copies, malformed state, duplicates, v54 admission and future-owner refusal PASS.");
     }
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (InvalidDataException) { return; }

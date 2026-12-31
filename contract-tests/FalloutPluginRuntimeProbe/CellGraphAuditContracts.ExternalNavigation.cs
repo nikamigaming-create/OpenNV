@@ -8,12 +8,15 @@ internal static partial class CellGraphAuditContracts
     {
         const string overrides = "TargetOverride.esp", links = "NavmLinks.esp";
         var directory = Path.Combine(Path.GetTempPath(), "opennv-source-navm-targets-" + Guid.NewGuid().ToString("N"));
-        var game = Path.Combine(directory, "Game"); var data = Path.Combine(game, "Data");
+        var game = Path.Combine(directory, "Game");
+        var data = Path.Combine(game, "Data");
         Directory.CreateDirectory(data);
         try
         {
-            var archive = Path.Combine(data, "FalloutNV.bsa"); ModContentContracts.WriteArchive(archive, "unused authored fixture member");
-            var ini = Path.Combine(directory, "archives.ini"); File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
+            var archive = Path.Combine(data, "FalloutNV.bsa");
+            ModContentContracts.WriteArchive(archive, "unused authored fixture member");
+            var ini = Path.Combine(directory, "archives.ini");
+            File.WriteAllText(ini, "[Archive]\nsArchiveList=FalloutNV.bsa\n");
             var configuration = Path.Combine(directory, "runtime.json");
             File.WriteAllText(configuration, "{\"schema\":\"opennv-runtime-configuration/v1\",\"world\":{\"gameUnitsToMeters\":0.1}}");
             foreach (var mode in new[] { "valid-winning-disabled", "valid-target-flag8", "out-of-bounds", "unused-out-of-bounds",
@@ -40,8 +43,10 @@ internal static partial class CellGraphAuditContracts
                 var identities = new[] { Key(0x810), Key(0x812), new FalloutFormKey(links, 0x810) };
                 foreach (var identity in identities)
                 {
-                    var record = records.GetEffective(identity); var mesh = FalloutNavigationMesh.Read(record);
-                    var failures = new List<object>(); var rows = cache.Inspect(record, mesh, failures);
+                    var record = records.GetEffective(identity);
+                    var mesh = FalloutNavigationMesh.Read(record);
+                    var failures = new List<object>();
+                    var rows = cache.Inspect(record, mesh, failures);
                     var target = records.TryGetWinner(Key(0x900), out var winning) ? winning : null;
                     Require(rows.Length == 2 && rows.Select(row => row.SourceEntry).SequenceEqual([0, 1]) &&
                         rows.Select(row => row.Type).SequenceEqual([0x12345678U, 0x87654321U]) &&
@@ -66,19 +71,22 @@ internal static partial class CellGraphAuditContracts
                     "Repeated valid/refused targets reparsed the same winning mesh or selected a foreign decoy.");
                 using (var other = FalloutPluginStack.Load(source.PluginSources))
                 {
-                    var retainedRecord = other.GetEffective(Key(0x810)); var retainedMesh = FalloutNavigationMesh.Read(retainedRecord);
+                    var retainedRecord = other.GetEffective(Key(0x810));
+                    var retainedMesh = FalloutNavigationMesh.Read(retainedRecord);
                     Require(ReferenceEquals(retainedRecord, records.GetEffective(Key(0x810))),
                         "An unchanged source selection discarded its immutable retained record index.");
                     _ = cache.Inspect(retainedRecord, retainedMesh, []);
                 }
                 using (var other = FalloutPluginStack.Load(data, [Plugin]))
                 {
-                    var foreignRecord = other.GetEffective(Key(0x810)); var foreignMesh = FalloutNavigationMesh.Read(foreignRecord);
+                    var foreignRecord = other.GetEffective(Key(0x810));
+                    var foreignMesh = FalloutNavigationMesh.Read(foreignRecord);
                     Reject(() => cache.Inspect(foreignRecord, foreignMesh, []), "another source-stack record owner");
                     Require(cache.TargetQueries == 1 && cache.TargetEntries == 1,
                         "A foreign stack record changed source-target reuse before owner admission.");
                 }
-                var output = Path.Combine(directory, mode); Directory.CreateDirectory(output);
+                var output = Path.Combine(directory, mode);
+                Directory.CreateDirectory(output);
                 var options = CellGraphAudit.ParseOptions([game, output, "--runtime-config", configuration]);
                 Require(!CellGraphAudit.RunComponent(source, records, options, .1f, before[configuration]),
                     "Source target bounds fabricated current-state/native navigation readiness.");
@@ -114,27 +122,33 @@ internal static partial class CellGraphAuditContracts
     {
         byte[] Header(bool master)
         {
-            var value = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(value, 1.34f);
+            var value = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(value, 1.34f);
             return master ? Record("TES4", 0, 0, Field("HEDR", value), Field("MAST", Text(Plugin)), Field("DATA", new byte[8])) :
                 Record("TES4", 0, 0, Field("HEDR", value));
         }
         byte[] Mesh(uint form, int count, bool external = false, ushort flags = 0, uint version = 11, bool malformed = false, uint sourceFlags = 0x800)
         {
-            var data = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(data, 0x800);
-            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 3); BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), (uint)count);
+            var data = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(data, 0x800);
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 3);
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), (uint)count);
             if (external) BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), 2);
-            float[] points = [0, 0, 0, 10, 0, 0, 0, 10, 0]; var vertices = new byte[36];
+            float[] points = [0, 0, 0, 10, 0, 0, 0, 10, 0];
+            var vertices = new byte[36];
             for (var index = 0; index < points.Length; index++) BinaryPrimitives.WriteSingleLittleEndian(vertices.AsSpan(index * 4), points[index]);
             var triangles = new byte[(malformed ? 1 : count) * 16];
             for (var index = 0; index < triangles.Length / 16; index++)
             {
-                var row = triangles.AsSpan(index * 16, 16); BinaryPrimitives.WriteUInt16LittleEndian(row[2..], 1);
+                var row = triangles.AsSpan(index * 16, 16);
+                BinaryPrimitives.WriteUInt16LittleEndian(row[2..], 1);
                 BinaryPrimitives.WriteUInt16LittleEndian(row[4..], 2);
                 for (var offset = 6; offset <= 10; offset += 2) BinaryPrimitives.WriteInt16LittleEndian(row[offset..], -1);
                 BinaryPrimitives.WriteUInt16LittleEndian(row[12..], flags);
                 if (external && mode != "unused-out-of-bounds")
                 {
-                    BinaryPrimitives.WriteInt16LittleEndian(row[6..], 0); BinaryPrimitives.WriteInt16LittleEndian(row[8..], 1);
+                    BinaryPrimitives.WriteInt16LittleEndian(row[6..], 0);
+                    BinaryPrimitives.WriteInt16LittleEndian(row[8..], 1);
                     BinaryPrimitives.WriteUInt16LittleEndian(row[12..], (ushort)(flags | 3));
                 }
             }
@@ -146,7 +160,8 @@ internal static partial class CellGraphAuditContracts
                 {
                     var row = edges.AsSpan(index * 10, 10);
                     BinaryPrimitives.WriteUInt32LittleEndian(row, index == 0 ? 0x12345678U : 0x87654321U);
-                    BinaryPrimitives.WriteUInt32LittleEndian(row[4..], 0x900); BinaryPrimitives.WriteUInt16LittleEndian(row[8..], 1);
+                    BinaryPrimitives.WriteUInt32LittleEndian(row[4..], 0x900);
+                    BinaryPrimitives.WriteUInt16LittleEndian(row[8..], 1);
                 }
                 fields.Add(Field("NVEX", edges));
             }

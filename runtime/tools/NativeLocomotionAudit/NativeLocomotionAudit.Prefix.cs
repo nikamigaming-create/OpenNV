@@ -6,12 +6,14 @@ public partial class NativeLocomotionAudit
 {
     private async Task CheckNativePrefixArrivalRegion()
     {
-        var scene = new Node3D(); AddChild(scene);
+        var scene = new Node3D();
+        AddChild(scene);
         StaticBody3D Box(Vector3 position, Vector3 size)
         {
             var box = new StaticBody3D { Position = position };
             box.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
-            scene.AddChild(box); return box;
+            scene.AddChild(box);
+            return box;
         }
         Box(new(0, -.5f, 0), new(16, 1, 16));
         var obstacle = Box(new(0, 1, 0), new(1.5f, 2, 1.5f));
@@ -55,7 +57,8 @@ public partial class NativeLocomotionAudit
             var retreat = NativeCapsuleNavigation.FindRefined(body, body.GlobalPosition, new(-2, 0, 2), .4f, .66f, .165f,
                 _ => true, 512);
             await WalkTerminalArrivalRoute(body, retreat.Path);
-            var wall = Box(new(0, 1, 0), new(30, 2, .25f)); wall.Rotation = new(0, -Mathf.Pi / 4, 0);
+            var wall = Box(new(0, 1, 0), new(30, 2, .25f));
+            wall.Rotation = new(0, -Mathf.Pi / 4, 0);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             var stopped = body.GlobalTransform;
             var blockedPoints = graph.FindPath(Source(stopped.Origin), new(2, 2, 0), out var blockedFactory);

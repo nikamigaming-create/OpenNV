@@ -1,0 +1,65 @@
+; Exchange one real set for the removed set. No inventory writes until
+; all sixteen blocks have been set and read back on the parked truck.
+ref rCab
+ref rTake
+ref rReturn
+ref rCall
+int iTrail
+int iNew
+int iPkg
+int iCount
+int iSpare
+begin function {rCab}
+    if player.AuxVarGetFlt "_FCHighway" != 4 || player.AuxVarGetFlt "_FCHighwayRoute" != @PICKUP@
+        return
+    endif
+    if eval player.IsInCombat || !(IsReference rCab) || !(rCab.HasLoaded3D) || (player.GetDistance rCab) > 242
+        return
+    endif
+    let iPkg := GetModIndex "FCHighway.esp"
+    let iTrail := player.AuxVarGetFlt "_FCHighwayTrail"
+    let iNew := 1 - iTrail
+    if iTrail == 0
+        let rTake := BuildRef iPkg @TRAILSET@
+        let rReturn := BuildRef iPkg @ROADSET@
+    elseif iTrail == 1
+        let rTake := BuildRef iPkg @ROADSET@
+        let rReturn := BuildRef iPkg @TRAILSET@
+    else
+        return
+    endif
+    let rCall := CompileScript "FCHighway/Wheels.txt"
+    if eval !(IsFormValid rTake) || !(IsFormValid rReturn) || !(IsFormValid rCall)
+        return
+    endif
+    let iCount := player.GetItemCount rTake
+    let iSpare := player.GetItemCount rReturn
+    if iCount < 1
+        MessageEx "No matching set in your pack. Check the stack by the sign."
+        return
+    endif
+    if eval !(Call rCall rCab iNew)
+        Call rCall rCab iTrail
+        MessageEx "The new wheels did not fit."
+        return
+    endif
+    player.RemoveItem rTake 1 1
+    if player.GetItemCount rTake != (iCount - 1)
+        Call rCall rCab iTrail
+        MessageEx "Lost track of the incoming wheels."
+        return
+    endif
+    player.AddItem rReturn 1 1
+    if player.GetItemCount rReturn != (iSpare + 1)
+        player.AddItem rTake 1 1
+        Call rCall rCab iTrail
+        MessageEx "Could not stow the old wheels."
+        return
+    endif
+    player.AuxVarSetFlt "_FCHighwayTrail" iNew
+    if iNew
+        MessageEx "Trail wheels fitted. Shorter stops, slower turns. Road wheels in your pack."
+    else
+        MessageEx "Road wheels fitted. Quicker turns, longer stops. Trail wheels in your pack."
+    endif
+end

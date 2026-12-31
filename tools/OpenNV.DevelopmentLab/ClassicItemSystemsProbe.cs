@@ -7,7 +7,10 @@ using OpenNV.Runtime.Content;
 
 internal static class ClassicItemSystemsProbe
 {
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action, string message)
     {
         try { action(); }
@@ -21,7 +24,13 @@ internal static class ClassicItemSystemsProbe
         {
             var bytes = new byte[lengths[subtype]];
             void Word(int at, int value) => BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(at), value);
-            Word(0, 1); Word(4, 100); Word(28, -1); Word(32, subtype); Word(40, 2); Word(44, 3); Word(52, -1);
+            Word(0, 1);
+            Word(4, 100);
+            Word(28, -1);
+            Word(32, subtype);
+            Word(40, 2);
+            Word(44, 3);
+            Word(52, -1);
             for (var offset = 57; offset + 4 <= bytes.Length; offset += 4) Word(offset, offset);
             var item = ClassicItemDefinitions.Decode(bytes, 1, new Dictionary<int, string> { [100] = "Synthetic item", [101] = "Description" }, []);
             Require(item.Subtype == subtype && item.Weight == 3 && item.Size == 2 && item.Name == "Synthetic item", "Typed PRO common header drifted.");
@@ -30,7 +39,8 @@ internal static class ClassicItemSystemsProbe
             if (item.Ammo is { } ammo) Require(ammo.PackSize == 61 && ammo.Divisor == 77, "Ammunition field order drifted.");
             if (item.Drug is { } drug) Require(drug.Stats[2] == 65 && drug.FirstDelay == 81 && drug.AddictionDelay == 121, "Drug field order drifted.");
             Reject(() => ClassicItemDefinitions.Decode(bytes[..^1], 1, new Dictionary<int, string>(), []), "Truncated PRO accepted.");
-            Word(0, 2); Reject(() => ClassicItemDefinitions.Decode(bytes, 1, new Dictionary<int, string>(), []), "Wrong prototype identity accepted.");
+            Word(0, 2);
+            Reject(() => ClassicItemDefinitions.Decode(bytes, 1, new Dictionary<int, string>(), []), "Wrong prototype identity accepted.");
         }
         Console.WriteLine("PASS synthetic: seven typed item layouts, truncated payloads and source identity rejection.");
     }
@@ -45,7 +55,8 @@ internal static class ClassicItemSystemsProbe
         var kinds = new Dictionary<int, int>();
         for (var pid = 1; pid <= names.Count; pid++)
         {
-            var definition = definitions.Read(pid); kinds[definition.Subtype] = kinds.GetValueOrDefault(definition.Subtype) + 1;
+            var definition = definitions.Read(pid);
+            kinds[definition.Subtype] = kinds.GetValueOrDefault(definition.Subtype) + 1;
             if (pid is 1 or 4 or 7 or 8 or 29 or 30 or 41) Console.WriteLine(JsonSerializer.Serialize(new
             {
                 campaign,
@@ -99,7 +110,8 @@ internal static class ClassicItemSystemsProbe
         try
         {
             var before = JsonSerializer.Serialize(player.Inventory.State);
-            player.Save(path); var restored = ClassicPlayerSession.Restore(source, path);
+            player.Save(path);
+            var restored = ClassicPlayerSession.Restore(source, path);
             Require(JsonSerializer.Serialize(restored.Inventory.State) == before, "Cold restore changed quantities, locations, magazines or equipment.");
             return restored;
         }
@@ -143,7 +155,8 @@ internal static class ClassicItemSystemsProbe
         var unloaded = inventory.Unload(gunEntry.Id);
         Require(unloaded == gunEntry.Object.InstanceValues[0], "Unloading lost original magazine rounds.");
         Reject(() => inventory.Reload(gunEntry.Id, wrongEntry.Id), "Wrong caliber loaded.");
-        inventory.Equip(gunEntry.Id, "right"); inventory.Equip(armorEntry.Id, "armor");
+        inventory.Equip(gunEntry.Id, "right");
+        inventory.Equip(armorEntry.Id, "armor");
         Require(player.ArmorClass == player.Stats.ArmorClass + armor.Definition.Armor!.ArmorClass, "Equipped armor did not affect AC.");
         var before = ammoEntry.Amount;
         inventory.Drop(ammoEntry.Id, before - 1);
@@ -155,11 +168,16 @@ internal static class ClassicItemSystemsProbe
         Require(loaded == Math.Min(before, weapon.Definition.Weapon!.Capacity), "Magazine loaded the wrong round count.");
         Require(inventory.Carried.Where(row => row.Origin == ammo.Origin).Sum(row => row.Amount) + inventory.Held!.Object.InstanceValues[0] == before,
             "Reload created or destroyed rounds.");
-        inventory.SwitchHand(); Require(inventory.Held is null, "Hand switching retained the wrong item.");
-        inventory.SwitchHand(); Require(inventory.Held?.Id == gunEntry.Id, "Hand switching lost equipment.");
-        player = ColdRestore(source, player); inventory = player.Inventory;
-        inventory.Drop(gunEntry.Id); Require(inventory.Held is null, "Dropping equipped weapon left a ghost hand item.");
-        player = ColdRestore(source, player); inventory = player.Inventory;
+        inventory.SwitchHand();
+        Require(inventory.Held is null, "Hand switching retained the wrong item.");
+        inventory.SwitchHand();
+        Require(inventory.Held?.Id == gunEntry.Id, "Hand switching lost equipment.");
+        player = ColdRestore(source, player);
+        inventory = player.Inventory;
+        inventory.Drop(gunEntry.Id);
+        Require(inventory.Held is null, "Dropping equipped weapon left a ghost hand item.");
+        player = ColdRestore(source, player);
+        inventory = player.Inventory;
         inventory.TakeGround(gunEntry.Id);
         Require(inventory.Carried.Single(row => row.Id == gunEntry.Id).Object.InstanceValues[0] == loaded, "Dropping a gun discarded its magazine.");
         var good = inventory.State;
@@ -188,7 +206,8 @@ internal static class ClassicItemSystemsProbe
         var bags = rows.Where(row => row.Definition.Subtype == 1 && (row.Definition.ContainerFlags & 1) == 0 && row.Object.Inventory.Count == 0 && row.Object.Quantity == 1 && row.Object.InstanceFlags == 0)
             .OrderBy(row => row.Definition.Weight).Take(2).ToArray();
         Require(bags.Length == 2, "Source corpus has no pair of empty portable containers for the nested inventory fixture.");
-        player = new ClassicPlayerSession(catalog, catalog.StartingMap, choice); inventory = player.Inventory;
+        player = new ClassicPlayerSession(catalog, catalog.StartingMap, choice);
+        inventory = player.Inventory;
         inventory.Restore([bags[0].Origin, bags[1].Origin, ammo.Origin]);
         var outer = inventory.Carried.Single(row => row.Origin == bags[0].Origin);
         var inner = inventory.Carried.Single(row => row.Origin == bags[1].Origin);
@@ -200,7 +219,9 @@ internal static class ClassicItemSystemsProbe
         Reject(() => inventory.DepositIntoContainer(inner.Id, outer.Id, 1), "Container ownership cycle accepted.");
         Require(JsonSerializer.Serialize(inventory.State) == nestedState, "Failed nested transfer was not rolled back.");
         var nestedRound = inventory.ContainerContents(inner.Id).Single();
-        inventory.Drop(outer.Id); player = ColdRestore(source, player); inventory = player.Inventory;
+        inventory.Drop(outer.Id);
+        player = ColdRestore(source, player);
+        inventory = player.Inventory;
         inventory.TakeFromContainer(inner.Id, nestedRound.Id, 1);
         inventory.TakeGround(outer.Id);
         Require(inventory.Carried.Where(row => row.Origin == ammo.Origin).Sum(row => row.Amount) == rounds.Amount, "Nested extraction lost ammunition.");
@@ -208,7 +229,8 @@ internal static class ClassicItemSystemsProbe
         var bulk = rows.First(row => row.Definition.Size > 0 && row.Object.Inventory.Count == 0 && row.Definition.Ammo is null && row.Definition.Weapon is null &&
             (long)row.Definition.Size * row.Object.Quantity > bags[0].Definition.ContainerSize &&
             (long)row.Definition.Weight * row.Object.Quantity + bags[0].Definition.Weight <= inventory.Capacity);
-        player = new ClassicPlayerSession(catalog, catalog.StartingMap, choice); inventory = player.Inventory;
+        player = new ClassicPlayerSession(catalog, catalog.StartingMap, choice);
+        inventory = player.Inventory;
         inventory.Restore([bags[0].Origin, bulk.Origin]);
         outer = inventory.Carried.Single(row => row.Origin == bags[0].Origin);
         var oversize = inventory.Carried.Single(row => row.Origin == bulk.Origin);

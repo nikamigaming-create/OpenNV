@@ -21,7 +21,8 @@ public partial class NativeReferenceEventsAudit
         using var world = new FalloutReferenceWorld(records);
         var controlRecord = FalloutDialogueTopic.Find(records, "REFR", controlSelector);
         var targetRecord = FalloutDialogueTopic.Find(records, "REFR", targetSelector);
-        var control = controlRecord.FormKey; var target = targetRecord.FormKey;
+        var control = controlRecord.FormKey;
+        var target = targetRecord.FormKey;
         Require(world.GetLinkedRef(control) == target, "Selected control has a different source XLKR target.");
         Require(world.Get(control).Cell == world.Get(target).Cell, "Selected source control and ACTI belong to different cells.");
         var sourceCell = FalloutCellSceneReader.Read(records, world.Get(control).Cell);
@@ -39,7 +40,8 @@ public partial class NativeReferenceEventsAudit
             .DistinctBy(record => record.FormKey).ToArray();
         var hashes = sources.Select(record => Convert.ToHexString(SHA256.HashData(record.ReadData()))).ToArray();
         var prototypes = new Dictionary<FalloutFormKey, RuntimeNativeNifPrototype>();
-        var resources = new List<object>(); var roots = new List<Node3D>();
+        var resources = new List<object>();
+        var roots = new List<Node3D>();
         var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
         var changes = 0;
         Transform3D Placement(FalloutPlacedReference reference) => new(
@@ -48,14 +50,17 @@ public partial class NativeReferenceEventsAudit
         (RuntimeNativeReferencePresentation Presentation, RuntimeNativeReferenceEvents Events)
             Bind(FalloutReferenceWorld owner)
         {
-            var root = new Node3D(); AddChild(root); roots.Add(root);
+            var root = new Node3D();
+            AddChild(root);
+            roots.Add(root);
             var presentation = new RuntimeNativeReferencePresentation(owner, references, reference =>
             {
                 if (!prototypes.TryGetValue(reference.Base, out var prototype))
                 {
                     var model = sourceCell.BaseObjects[reference.Base].ModelPath ?? throw new InvalidDataException("Selected ACTI has no source model.");
                     Require(content.TryRead(model, null, out var bytes, out var identity), "Selected ACTI model is absent.");
-                    prototype = new RuntimeNativeNifPrototype(bytes, units); prototypes.Add(reference.Base, prototype);
+                    prototype = new RuntimeNativeNifPrototype(bytes, units);
+                    prototypes.Add(reference.Base, prototype);
                     resources.Add(new
                     {
                         reference = reference.FormKey.ToString(),
@@ -66,7 +71,8 @@ public partial class NativeReferenceEventsAudit
                     });
                 }
                 var node = prototype.InstantiatePlaced(Placement(reference));
-                node.SetMeta("opennv_reference_form_key", reference.FormKey.ToString()); root.AddChild(node);
+                node.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
+                root.AddChild(node);
                 var controllers = NodeTraversal.SelfAndDescendants<RuntimeNifControllerPlayer>(node).ToArray();
                 if (reference.FormKey == target)
                     RuntimeNativeDoorMotion.Attach(node, owner.Get(target), controllers, () => changes++);
@@ -75,7 +81,10 @@ public partial class NativeReferenceEventsAudit
             root.AddChild(presentation);
             foreach (var reference in references) _ = presentation.Resolve(reference.FormKey);
             foreach (var node in NodeTraversal.SelfAndDescendants<Node>(root))
-            { node.SetProcess(false); node.SetPhysicsProcess(false); }
+            {
+                node.SetProcess(false);
+                node.SetPhysicsProcess(false);
+            }
             var events = new RuntimeNativeReferenceEvents { ReportDivergence = error => throw new InvalidDataException(error) };
             events.SetProcess(false);
             events.Configure(records, owner, new(records), cell, root, new((_, _) => false,
@@ -95,26 +104,35 @@ public partial class NativeReferenceEventsAudit
             var controller = NodeTraversal.SelfAndDescendants<RuntimeNifControllerPlayer>(targetNode)
                 .Single(value => value.HasSequence("Open") && value.HasSequence("Close"));
             Require(NodeTraversal.SelfAndDescendants<CollisionShape3D>(targetNode).Any(), "Selected actual ACTI has no source collision.");
-            var closedCollision = CollisionPose(targetNode); var closedPose = Pose(targetNode);
+            var closedCollision = CollisionPose(targetNode);
+            var closedPose = Pose(targetNode);
             var effects = new List<FalloutReferenceScriptEffect>();
-            var stagesObserved = 0; var messagesObserved = 0; var defaults = 0;
+            var stagesObserved = 0;
+            var messagesObserved = 0;
+            var defaults = 0;
             var scripts = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false, effect =>
             {
                 effects.Add(effect);
                 switch (effect.Kind)
                 {
                     case FalloutReferenceEffectKind.Message:
-                        messagesObserved++; break;
+                        messagesObserved++;
+                        break;
                     case FalloutReferenceEffectKind.SetStage:
                         Require(effect.Source == control && effect.Target is { } quest && records.GetEffective(quest).Signature == "QUST",
                             "Selected control emitted an invalid stage request.");
-                        stagesObserved++; break; // Stage effects are observed, not executed by this component fixture.
+                        stagesObserved++;
+                        break; // Stage effects are observed, not executed by this component fixture.
                     case FalloutReferenceEffectKind.ScriptActivate:
                         Require(effect.Source == control && effect.Target == target && effect.Argument == target && !effect.Enable,
                             "Selected authored control changed its linked target, action identity or OnActivate suppression.");
-                        live.Events.ScriptActivate(target, target, false); defaults++; break;
+                        live.Events.ScriptActivate(target, target, false);
+                        defaults++;
+                        break;
                     case FalloutReferenceEffectKind.DefaultActivate:
-                        live.Events.DefaultActivate(effect.Target ?? effect.Source, effect.Argument); defaults++; break;
+                        live.Events.DefaultActivate(effect.Target ?? effect.Source, effect.Argument);
+                        defaults++;
+                        break;
                     default: throw new NotSupportedException($"Selected owned ACTI reaches an unowned component effect {effect.Kind}.");
                 }
             }, PlayGroup: live.Presentation.PlayGroup, IsAnimPlaying: live.Presentation.IsAnimPlaying));
@@ -167,24 +185,31 @@ public partial class NativeReferenceEventsAudit
             var completed = scripts.Dispatch(control, "GameMode");
             Require(completed.Error is null && defaults == 1 && world.Get(target).DoorMotion?.OpenState == 2,
                 $"Linked ACTI self default did not enter its real opening clock: {completed.Error}");
-            var effectCount = effects.Count; var controlState = JsonSerializer.Serialize(world.Get(control).Capture());
+            var effectCount = effects.Count;
+            var controlState = JsonSerializer.Serialize(world.Get(control).Capture());
             Require(scripts.Dispatch(control, "GameMode").Error is null && effects.Count == effectCount &&
                 controlState == JsonSerializer.Serialize(world.Get(control).Capture()), "Consumed control result repeated its linked activation.");
-            controller._Process(controller.FiniteEffectDuration / 2); motion.Synchronize();
+            controller._Process(controller.FiniteEffectDuration / 2);
+            motion.Synchronize();
             Require(interaction.Observe(control.ToString(), ObserveControl()) == 1,
                 "Later source animation clocks or linked-door progression published duplicate activation evidence.");
-            var midpoint = Pose(targetNode); var midpointClock = JsonSerializer.Serialize(controller.CaptureScriptState());
+            var midpoint = Pose(targetNode);
+            var midpointClock = JsonSerializer.Serialize(controller.CaptureScriptState());
             live.Events.ScriptActivate(target, target, false);
             Require(midpointClock == JsonSerializer.Serialize(controller.CaptureScriptState()), "Repeated self default restarted an active owned ACTI clock.");
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(saved); cold.LoadCell(cell);
-            var restored = Bind(cold); var restoredNode = restored.Presentation.Nodes[target];
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(saved);
+            cold.LoadCell(cell);
+            var restored = Bind(cold);
+            var restoredNode = restored.Presentation.Nodes[target];
             var restoredController = NodeTraversal.SelfAndDescendants<RuntimeNifControllerPlayer>(restoredNode)
                 .Single(value => value.HasSequence("Open") && value.HasSequence("Close"));
             var restoredMotion = restoredNode.GetChildren().OfType<RuntimeNativeDoorMotion>().Single();
             Require(cold.Get(target).DoorMotion?.OpenState == 2 && Pose(restoredNode) == midpoint &&
                 midpointClock == JsonSerializer.Serialize(restoredController.CaptureScriptState()), "Cold source ACTI pose, state or clock changed.");
-            restoredController._Process(restoredController.FiniteEffectDuration); restoredMotion.Synchronize();
+            restoredController._Process(restoredController.FiniteEffectDuration);
+            restoredMotion.Synchronize();
             Require(cold.Get(target).DoorMotion?.OpenState == 1 && CollisionPose(restoredNode) != closedCollision,
                 "Actual ACTI opening did not settle or move its source collision.");
             var coldScripts = new FalloutReferenceScripts(records, cold, new(records), new((_, _) => false,

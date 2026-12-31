@@ -11,14 +11,18 @@ internal static class ScriptContinuationContracts
             "elseif GetRandomPercent\nset wrong to 1\nelse\nset wrong to 2\nendif\n" +
             "else\nset wrong to 3\nendif\nset done to 1\nend");
         var values = new Dictionary<string, double> { ["prefix"] = 0, ["suffix"] = 0, ["gate"] = 1, ["wrong"] = 0, ["done"] = 0 };
-        var lifecycleReads = 0; var sounds = 0;
+        var lifecycleReads = 0;
+        var sounds = 0;
         FalloutScriptFunction? Functions(string name) => name.ToLowerInvariant() switch
         {
             "getgameloaded" => new([], _ => ++lifecycleReads == 1 ? 1 : throw new InvalidDataException("Consumed lifecycle guard repeated.")),
             "getrandompercent" => new([], _ => throw new InvalidDataException("Unselected random guard ran.")),
             _ => null,
         };
-        try { source.Execute(name => values[name], (name, value) => values[name] = value, (_, _) => throw new NotSupportedException(error), Functions); }
+        try
+        {
+            source.Execute(name => values[name], (name, value) => values[name] = value, (_, _) => throw new NotSupportedException(error), Functions);
+        }
         catch (NotSupportedException failure) when (failure.Message == error) { }
         Require(values["prefix"] == 1 && values["suffix"] == 0 && lifecycleReads == 1, "Missing command did not retain its actual prefix.");
         values["gate"] = 0;
@@ -50,20 +54,29 @@ internal static class ScriptContinuationContracts
         Require(values["suffix"] == 2 && values["wrong"] == 0 && sounds == 2,
             "Else/elseif nesting lost the entered branch or repeated its guard.");
         var light = new FalloutPipBoyLightState();
-        light.Press(); light.Advance(.79f, .8f);
+        light.Press();
+        light.Advance(.79f, .8f);
         Require(light.Release() && !light.Enabled, "A short Pip-Boy press toggled the world light or lost its menu tap.");
-        light.Press(); light.Advance(.8f, .8f); light.Advance(1, .8f);
+        light.Press();
+        light.Advance(.8f, .8f);
+        light.Advance(1, .8f);
         Require(light.Enabled && !light.Release(), "A held Pip-Boy press toggled repeatedly or also opened the menu.");
         var savedLight = light.Capture("source");
-        var coldLight = new FalloutPipBoyLightState(); coldLight.Restore(savedLight, "source");
+        var coldLight = new FalloutPipBoyLightState();
+        coldLight.Restore(savedLight, "source");
         Require(coldLight.Enabled && !coldLight.Pressed, "Cold light restore lost on-state or replayed held input.");
-        coldLight.Press(); coldLight.Advance(.8f, .8f); coldLight.Release();
+        coldLight.Press();
+        coldLight.Advance(.8f, .8f);
+        coldLight.Release();
         Require(!coldLight.Enabled, "A restored active light could not be turned off.");
-        coldLight.Press(); coldLight.Cancel();
+        coldLight.Press();
+        coldLight.Cancel();
         Require(!coldLight.Release(), "Cancelled input became a Pip-Boy menu tap.");
         Console.WriteLine("OPENNV_SCRIPT_CONTINUATION_CONTRACT_PASS consumedPrefix=true consumedGuards=true selectedBranches=true fixedOperands=true capturedCursor=true ambiguousLegacyAndLoopsRejected=true");
     }
 
     private static void Require(bool condition, string message)
-    { if (!condition) throw new InvalidDataException(message); }
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
 }

@@ -16,12 +16,9 @@ internal readonly record struct FalloutNifVertexColorState(uint SourceFlags2, ui
 
     internal static FalloutNifColor Project(FalloutNifColor source, bool usesAlpha)
     {
-        // Some owned exports retain uninitialized alpha bytes even though the
-        // shader never reads vertex alpha. Keep those bytes in the decoded NIF;
-        // only the consumed channels participate in renderer validation.
-        if (!float.IsFinite(source.R) || !float.IsFinite(source.G) || !float.IsFinite(source.B) ||
-            usesAlpha && !float.IsFinite(source.A))
-            throw new InvalidDataException("NIF shader consumes a non-finite vertex color channel.");
-        return usesAlpha ? source : source with { A = 1 };
+        // Some shipped files (the Primm highway sign is one) hold bytes in this place that are no numbers. They stay as they are in the
+        // decoded file; to the eye such a corner is simply unpainted.
+        static float Paint(float value) => float.IsFinite(value) ? value : 1;
+        return new(Paint(source.R), Paint(source.G), Paint(source.B), usesAlpha ? Paint(source.A) : 1);
     }
 }

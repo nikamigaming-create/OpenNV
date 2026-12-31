@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -54,7 +55,7 @@ public partial class RuntimeCoordinator
                     ["equippedWeaponPresentation"] = "unbound",
                 };
                 rows.Add(row);
-                Node3D? root = null;
+                SceneGraph.NativeCellRoot? root = null;
                 try
                 {
                     var record = _nativePluginStack!.GetEffective(requested[index]);
@@ -65,7 +66,7 @@ public partial class RuntimeCoordinator
                     row["base"] = npc.FormKey.ToString();
                     row["baseSignature"] = npc.Signature;
                     if (npc.Signature == "NPC_") row["npc"] = npc.FormKey.ToString();
-                    row["referenceSha256"] = Convert.ToHexString(SHA256.HashData(record.ReadData()));
+                    row["referenceSha256"] = record.ReadDataHash();
                     var cellKey = FalloutCellSceneReader.ParentCell(record) ?? throw new InvalidDataException("Actor has no source CELL.");
                     row["cell"] = cellKey.ToString();
                     var cell = FalloutCellSceneReader.Read(_nativePluginStack, cellKey);
@@ -163,11 +164,13 @@ public partial class RuntimeCoordinator
                         var blocked = 0;
                         foreach (var aim in new[] { target, target + Vector3.Up * radius * 0.6f, target - Vector3.Up * radius * 0.6f })
                         {
-                            var query = PhysicsRayQueryParameters3D.Create(aim, candidate);
-                            if (root.GetWorld3D().DirectSpaceState.IntersectRay(query).Count != 0) blocked++;
+                            var query = NativeRays.Between(aim, candidate);
+                            if (root.GetWorld3D().DirectSpaceState.IntersectRay(NativeHold.Keep(query)).Count != 0) blocked++;
                         }
                         if (blocked >= bestBlocked) continue;
-                        bestBlocked = blocked; bestPosition = candidate; selectedAngle = degrees;
+                        bestBlocked = blocked;
+                        bestPosition = candidate;
+                        selectedAngle = degrees;
                         if (blocked == 0) break;
                     }
                     camera.GlobalPosition = bestPosition;
@@ -209,11 +212,13 @@ public partial class RuntimeCoordinator
                     var retirementError = DiscardNativeStagedSubtree(root);
                     if (retirementError is not null)
                     {
-                        row["status"] = "blocked"; row["retirementError"] = retirementError.Message;
+                        row["status"] = "blocked";
+                        row["retirementError"] = retirementError.Message;
                         GD.PushWarning($"OPENNV_NATIVE_GALLERY_RETIRE_BLOCKED error={retirementError.Message}");
                     }
                     if (_nativeActiveCell is { } active) _nativeReferences?.UnloadCell(active.Cell.FormKey);
-                    _nativeCurrentCellRoot = null; _nativeActiveCell = null;
+                    _nativeCurrentCellRoot = null;
+                    _nativeActiveCell = null;
                     foreach (var prototype in _nativeNifPrototypes.Values) prototype.Scene.Root.Free();
                     _nativeNifPrototypes.Clear();
                 }
@@ -274,8 +279,8 @@ public partial class RuntimeCoordinator
                 var position = target + initialOffset.Rotated(Vector3.Up, angle);
                 if (position.DistanceSquaredTo(camera.GlobalPosition) > 0.000001f)
                 {
-                    var motion = PhysicsRayQueryParameters3D.Create(camera.GlobalPosition, position);
-                    if (camera.GetWorld3D().DirectSpaceState.IntersectRay(motion).Count == 0)
+                    var motion = NativeRays.Between(camera.GlobalPosition, position);
+                    if (camera.GetWorld3D().DirectSpaceState.IntersectRay(NativeHold.Keep(motion)).Count == 0)
                         camera.GlobalPosition = position;
                 }
                 camera.LookAt(target, Vector3.Up);

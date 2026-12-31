@@ -47,7 +47,8 @@ internal sealed partial class FalloutQuestStages(FalloutPluginStack records, Fal
         var begin = Array.FindIndex(fields, field => field.Signature == "INDX" &&
             field.Data.Length == 2 && BinaryPrimitives.ReadInt16LittleEndian(field.Data.Span) == stage);
         if (begin < 0) throw new NotSupportedException($"Quest {key} has no authored stage {stage}.");
-        quests.SetRunning(key, true);
+        // A quest that is over takes the stage but is not started again by it.
+        if (!quests.IsCompleted(key)) quests.SetRunning(key, true);
         quests.EnterStage(key, stage);
         _progress[(key, stage)] = (0, false);
         Resume((key, stage, EntrySteps().GetEnumerator()));
@@ -68,10 +69,15 @@ internal sealed partial class FalloutQuestStages(FalloutPluginStack records, Fal
                 if (FalloutCondition.AllPass(conditions, evaluate, evaluateRunOn))
                 {
                     // Entry flags precede the result program. Completion wins
-                    // when both flags are authored; failure retains Running.
+                    // when both flags are authored. Either also stops the quest,
+                    // which the commands CompleteQuest and FailQuest do not.
                     if ((flags.Span[0] & 1) != 0) quests.Complete(key);
                     if ((flags.Span[0] & 2) != 0) quests.Fail(key);
-                    if ((flags.Span[0] & 3) != 0) quests.ClearActive(key);
+                    if ((flags.Span[0] & 3) != 0)
+                    {
+                        quests.SetRunning(key, false);
+                        quests.ClearActive(key);
+                    }
                     var sources = entry.Where(field => field.Signature == "SCTX").ToArray();
                     if (sources.Length > 1) throw new InvalidDataException("Quest stage entry has ambiguous source.");
                     if (sources.Length == 1)
@@ -92,7 +98,8 @@ internal sealed partial class FalloutQuestStages(FalloutPluginStack records, Fal
 
     internal void Continue()
     {
-        var pending = _pending.ToArray(); _pending.Clear();
+        var pending = _pending.ToArray();
+        _pending.Clear();
         for (var index = 0; index < pending.Length; ++index)
             try { Resume(pending[index]); }
             catch
@@ -106,7 +113,11 @@ internal sealed partial class FalloutQuestStages(FalloutPluginStack records, Fal
 
     private void Resume((FalloutFormKey Quest, short Stage, IEnumerator<bool> Steps) execution)
     {
-        if (++_depth > 64) { --_depth; throw new InvalidDataException("Recursive quest stage limit exceeded."); }
+        if (++_depth > 64)
+        {
+            --_depth;
+            throw new InvalidDataException("Recursive quest stage limit exceeded.");
+        }
         try
         {
             while (canContinue?.Invoke() ?? true)

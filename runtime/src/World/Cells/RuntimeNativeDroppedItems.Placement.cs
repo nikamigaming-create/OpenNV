@@ -40,11 +40,11 @@ internal partial class RuntimeNativeDroppedItems
         var floorCenter = origin.Floor + Vector3.Up * Math.Max(origin.CenterHeight, half.Y + clearance);
         var forward = new Vector3(origin.Forward.X, 0, origin.Forward.Z).Normalized();
         var space = GetWorld3D().DirectSpaceState;
-        var exclude = new Godot.Collections.Array<Rid> { origin.Player };
+        var exclude = NativeHold.Keep(new Godot.Collections.Array<Rid> { origin.Player });
         foreach (var turn in new[] { 0, 1, -1, 2, -2, 3, -3, 4 })
         {
             var target = floorCenter + forward.Rotated(Vector3.Up, turn * MathF.PI / 4) * distance;
-            using var ray = PhysicsRayQueryParameters3D.Create(floorCenter, target, shapes.Aggregate(0u, (mask, shape) => mask | shape.Mask), exclude);
+            using var ray = NativeRays.Between(floorCenter, target, shapes.Aggregate(0u, (mask, shape) => mask | shape.Mask), exclude);
             if (space.IntersectRay(ray).Count != 0) continue;
             var pose = new Transform3D(root.Basis, target - center);
             var blocked = false;
@@ -61,7 +61,8 @@ internal partial class RuntimeNativeDroppedItems
                     Margin = clearance
                 };
                 if (space.IntersectShape(query, 1).Count == 0) continue;
-                blocked = true; break;
+                blocked = true;
+                break;
             }
             if (blocked) continue;
             root.Transform = pose;

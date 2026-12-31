@@ -17,7 +17,8 @@ public partial class NativeCharacterCreationAudit : Node
             RuntimeLiveContentSource.Configure(args[0], RuntimeLiveContentSource.FalloutNewVegasGame);
             using var records = FalloutPluginStack.Load(RuntimeLiveContentSource.Current!.PluginSources);
             var contract = FalloutNativeRaceSexResolver.Resolve(records);
-            var entry = new RuntimeNativeRaceSexEntry(); AddChild(entry);
+            var entry = new RuntimeNativeRaceSexEntry();
+            AddChild(entry);
             entry.Configure(contract, contract.Initial, records);
             var warmup = Time.GetTicksMsec();
             while (Time.GetTicksMsec() - warmup < 600)
@@ -42,10 +43,12 @@ public partial class NativeCharacterCreationAudit : Node
             var before = entry.Creation.Selection.Face!.SymmetricGeometry.ToArray();
             Key(Godot.Key.Left);
             if (before.SequenceEqual(entry.Creation.Selection.Face!.SymmetricGeometry)) throw new InvalidOperationException("The original shape slider did not edit player coefficients through input.");
-            entry.SelectPage(6); Key(Godot.Key.Right);
+            entry.SelectPage(6);
+            Key(Godot.Key.Right);
             if (entry.Creation.HairPresetIndex != 1) throw new InvalidOperationException("Original palette input did not select the source setting.");
             Key(Godot.Key.Down);
-            var red = entry.Creation.Selection.Face!.HairColor[0]; Key(red == 255 ? Godot.Key.Left : Godot.Key.Right);
+            var red = entry.Creation.Selection.Face!.HairColor[0];
+            Key(red == 255 ? Godot.Key.Left : Godot.Key.Right);
             if (entry.Creation.Selection.Face!.HairColor[0] == red) throw new InvalidOperationException("Original RGB input did not change player colour.");
             var saved = System.Text.Json.JsonSerializer.Serialize(entry.Creation.Selection);
             var restored = System.Text.Json.JsonSerializer.Deserialize<FalloutNativeRaceSexSelection>(saved)!;
@@ -61,7 +64,8 @@ public partial class NativeCharacterCreationAudit : Node
             entry.SelectPage(3);
             var done = entry.FindChild("RSM_next_button", true, false) as BaseButton
                 ?? throw new InvalidOperationException("Original creation Done control is absent.");
-            done.GrabFocus(); Key(Godot.Key.Enter);
+            done.GrabFocus();
+            Key(Godot.Key.Enter);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             if (entry.Error is not null) throw new InvalidOperationException(entry.Error);
@@ -77,8 +81,13 @@ public partial class NativeCharacterCreationAudit : Node
             if (!accepted) throw new InvalidOperationException("Original confirmation input did not accept the source character.");
             GD.Print("OPENNV_CREATION_CONFIRMATION_PASS originalDialog=true twoChoices=true keyboardAcceptance=true parity=unverified");
             GD.Print("OPENNV_CREATION_PAGE_AUDIT_PASS acceptedGameplay=false parity=unverified");
-            entry.ReleasePause(); GetTree().Quit();
+            entry.ReleasePause();
+            GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError($"OPENNV_CREATION_PAGE_AUDIT_FAIL {error}"); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError($"OPENNV_CREATION_PAGE_AUDIT_FAIL {error}");
+            GetTree().Quit(1);
+        }
     }
 }

@@ -84,13 +84,15 @@ internal static class FalloutNpcFaceMaterial
                     (BinaryPrimitives.ReadUInt32LittleEndian(acbs.Span) & 0x00400000) != 0,
                     appearance.Female, appearance.Race);
                 var bytes = readResource(path);
-                if (bytes is null) blockers.Add($"facegen-base-mod-resource-absent:{path}");
+                // A face the files hold no tint for keeps the plain one.
+                if (bytes is null) Console.WriteLine($"OPENNV_FACE_TINT_DIVERGENCE npc={appearance.Npc} missing={path}");
                 else baseMod = OwnedDds(path, bytes);
             }
         }
         RequireResource(baseTexturePath, readResource, blockers);
         RequireResource(normalTexturePath, readResource, blockers);
-        if (scatteringTexturePath is { } scattering) RequireResource(scattering, readResource, blockers);
+        // Skin without a map of how light passes through it is plain skin.
+        if (scatteringTexturePath is { } scattering && readResource(scattering) is not { Length: > 0 }) scatteringTexturePath = null;
         return new FalloutNpcFaceMaterialInputs(baseTexturePath, normalTexturePath, scatteringTexturePath,
             baseMod, detailMod, settings, blockers);
     }
@@ -100,6 +102,21 @@ internal static class FalloutNpcFaceMaterial
 
     internal static FalloutFaceGenTextureInput DefaultDetailMod() =>
         Uniform("DefaultDetailModFaceGenTexture", 62, 65, 62, 64);
+
+    // Called only for a skin shader. The armor's skin shares the RACE
+    // texture of the covered biped slot, even when its mesh replaces the
+    // corresponding unclothed model. Keep explicit shape overrides and
+    // avoid choosing between different body surfaces by file name.
+    internal static FalloutNpcAppearancePart ExposedSkin(FalloutNpcAppearancePart part,
+        IReadOnlyList<FalloutNpcAppearancePart> raceParts)
+    {
+        if (part.Role is not ("armor" or "armor-addon") || part.TexturePath != null) return part;
+        var surfaces = raceParts.Where(candidate => candidate.Role is "body" or "hand-left" or "hand-right" &&
+            (candidate.BipedSlots & part.BipedSlots) != 0 && candidate.TexturePath != null).ToArray();
+        if (surfaces.Select(candidate => candidate.TexturePath).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)
+            return part;
+        return part with { TexturePath = surfaces[0].TexturePath, TextureSource = surfaces[0].Source };
+    }
 
     internal static bool UsesRecordTexture(FalloutNpcAppearancePart part, uint shaderType)
         => part.TexturePath is not null &&
@@ -113,7 +130,8 @@ internal static class FalloutNpcFaceMaterial
         baseTexturePath = replacement;
         // RACE facial textures replace their normal companions. EYES and HAIR supply
         // a diffuse override only, retaining the source NIF's normal/highlight maps.
-        if (part.Role is "head" or "ears" or "mouth" or "teeth-lower" or "teeth-upper" or "tongue")
+        if (part.Role is "head" or "ears" or "mouth" or "teeth-lower" or "teeth-upper" or "tongue" or
+            "body" or "hand-left" or "hand-right" or "armor" or "armor-addon")
         {
             var companion = Companion(replacement, "_n");
             // The record names its diffuse override. An optional inferred
@@ -121,7 +139,13 @@ internal static class FalloutNpcFaceMaterial
             // the NIF (for example the raider mouth shares the human normal).
             if (available is null || available(companion)) normalTexturePath = companion;
         }
-        if (part.Role == "head") scatteringTexturePath = Companion(replacement, "_sk");
+        if (part.Role is "head" or "body" or "hand-left" or "hand-right" or "armor" or "armor-addon")
+        {
+            // A race may provide only the diffuse map. Keep an explicit NIF
+            // scattering input when there is no matching race companion.
+            var scattering = Companion(replacement, "_sk");
+            if (available is null || available(scattering)) scatteringTexturePath = scattering;
+        }
         return new(baseTexturePath, normalTexturePath, scatteringTexturePath);
     }
 
@@ -144,7 +168,11 @@ internal static class FalloutNpcFaceMaterial
         foreach (var raw in lines)
         {
             var line = raw.Split(';', '#')[0].Trim();
-            if (line.StartsWith('[') && line.EndsWith(']')) { section = line[1..^1].Trim(); continue; }
+            if (line.StartsWith('[') && line.EndsWith(']'))
+            {
+                section = line[1..^1].Trim();
+                continue;
+            }
             if (!section.Equals("General", StringComparison.OrdinalIgnoreCase)) continue;
             var separator = line.IndexOf('=');
             if (separator <= 0) continue;
@@ -165,12 +193,17 @@ internal static class FalloutNpcFaceMaterial
 
     private static FalloutNpcFaceGenSettings ReadSettings(RuntimeLiveContentSource source)
     {
-        var profile = source.Game == RuntimeLiveContentSource.Fallout3Game ? "Fallout3" : "FalloutNV";
-        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        var configured = Path.Combine(documents, "My Games", profile, "Fallout.ini");
-        var defaults = Path.Combine(Directory.GetParent(source.ContentRoot)?.FullName ?? source.ContentRoot, "Fallout_default.ini");
-        var selected = File.Exists(configured) ? configured : defaults;
-        return ParseSettings(File.Exists(selected) ? File.ReadLines(selected) : [], selected);
+        return ReadSettings(FalloutInstallationSettings.Read(source), source.LocalIniDirectory ?? source.ContentRoot);
+    }
+
+    internal static FalloutNpcFaceGenSettings ReadSettings(FalloutInstallationSettings settings, string sourcePath)
+    {
+        // Use the same layered General values as the rest of the runtime, including an active
+        // launch profile. An extra read of the user's Fallout.ini would bypass local settings.
+        var lines = new List<string> { "[General]" };
+        foreach (var key in new[] { "bFaceGenTexturing", "bLoadFaceGenHeadEGTFiles" })
+            if (settings.Contains("General", key)) lines.Add($"{key}={settings.Require("General", key)}");
+        return ParseSettings(lines, sourcePath);
     }
 
     private static string? LastMasterContaining(FalloutPluginStack stack, FalloutFormKey key)
@@ -204,8 +237,10 @@ internal static class FalloutNpcFaceMaterial
         var pixels = new byte[32 * 32 * 4];
         for (var offset = 0; offset < pixels.Length; offset += 4)
         {
-            pixels[offset] = red; pixels[offset + 1] = green;
-            pixels[offset + 2] = blue; pixels[offset + 3] = alpha;
+            pixels[offset] = red;
+            pixels[offset + 1] = green;
+            pixels[offset + 2] = blue;
+            pixels[offset + 3] = alpha;
         }
         return new FalloutFaceGenTextureInput(name, null, 32, 32, pixels);
     }

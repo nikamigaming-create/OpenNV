@@ -22,24 +22,33 @@ internal static class ClassicFo1StartProbe
                 if (initial.Arrival is not { } arrival || player.Tile != arrival.TileY * 200 + arrival.TileX ||
                     player.Rotation != arrival.Rotation || player.Inventory.Carried.Count == 0 || initial.ExternalOwners.Count != 6)
                     throw new InvalidOperationException("FO1 source start omitted arrival, items or export ownership.");
-                var before = Inventory(player); signatures.Add(before);
+                var before = Inventory(player);
+                signatures.Add(before);
                 player.Save(temporary);
                 var restored = ClassicPlayerSession.Restore(catalog, temporary);
                 if (Inventory(restored) != before || restored.Initialization?.Identity != initial.Identity)
                     throw new InvalidOperationException("FO1 starting items changed during restore.");
                 var held = restored.Inventory.Carried.First(row => row.Definition.Weapon is not null);
-                restored.Inventory.Equip(held.Id, "right"); restored.Inventory.Drop(held.Id); restored.Save(temporary);
+                restored.Inventory.Equip(held.Id, "right");
+                restored.Inventory.Drop(held.Id);
+                restored.Save(temporary);
                 var dropped = ClassicPlayerSession.Restore(catalog, temporary);
                 var ground = dropped.Inventory.GroundItems.Single(row => row.Origin == held.Origin);
                 if (dropped.Inventory.Carried.Any(row => row.Origin == held.Origin))
                     throw new InvalidOperationException("Restore re-granted an item dropped from starting inventory.");
-                dropped.Inventory.TakeGround(ground.Id); dropped.Inventory.Equip(ground.Id, "right"); dropped.Save(temporary);
+                dropped.Inventory.TakeGround(ground.Id);
+                dropped.Inventory.Equip(ground.Id, "right");
+                dropped.Save(temporary);
                 var equipped = ClassicPlayerSession.Restore(catalog, temporary);
                 if (equipped.Inventory.Held?.Origin != held.Origin || Inventory(equipped) != before)
                     throw new InvalidOperationException("Source grant pickup/equipment failed restoration.");
                 var saved = JsonSerializer.Deserialize<ClassicPlayerSave>(File.ReadAllBytes(temporary))!;
                 File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(saved with { InitializationHash = new string('0', 64) }));
-                try { _ = ClassicPlayerSession.Restore(catalog, temporary); throw new Exception("Changed initialization identity was accepted."); }
+                try
+                {
+                    _ = ClassicPlayerSession.Restore(catalog, temporary);
+                    throw new Exception("Changed initialization identity was accepted.");
+                }
                 catch (InvalidDataException) { }
 
                 var path = initial.Program!;
@@ -60,7 +69,10 @@ internal static class ClassicFo1StartProbe
             if (signatures.Count != 3) throw new InvalidOperationException("Source-dependent premade inventories were collapsed.");
             return 0;
         }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
     }
 
     private static string Inventory(ClassicPlayerSession player) => JsonSerializer.Serialize(player.Inventory.Carried
@@ -72,7 +84,11 @@ internal static class ClassicFo1StartProbe
         public string ProfileId => source.ProfileId;
         public byte[] Read(string logical, out int index)
         {
-            if (ClassicMapCatalog.Canonical(logical) == path) { index = -1; return bytes; }
+            if (ClassicMapCatalog.Canonical(logical) == path)
+            {
+                index = -1;
+                return bytes;
+            }
             return source.Read(logical, out index);
         }
         public IReadOnlyList<string> EffectiveLogicalPaths(string prefix, string extension) => source.EffectiveLogicalPaths(prefix, extension);

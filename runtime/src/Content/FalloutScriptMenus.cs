@@ -6,6 +6,8 @@ internal sealed class FalloutScriptMenus
 {
     private bool _gameMode = true;
     private HashSet<uint>? _codes;
+    /// <summary>The menus that are open now, by their numbers; none in play or where nobody has said.</summary>
+    internal IReadOnlyCollection<uint> Open => _codes ?? [];
     internal object State => new { gameMode = _gameMode, codes = _codes?.Order().ToArray() };
 
     internal void Publish(bool gameMode, IEnumerable<uint>? codes = null)
@@ -29,15 +31,25 @@ internal sealed class FalloutScriptMenus
 
     internal IDisposable Enter(uint menu)
     {
-        var previousMode = _gameMode; var previousCodes = _codes;
+        var previousMode = _gameMode;
+        var previousCodes = _codes;
         Publish(false, [menu, Category(menu)]);
-        return new Scope(() => { _gameMode = previousMode; _codes = previousCodes; });
+        return new Scope(() =>
+        {
+            _gameMode = previousMode;
+            _codes = previousCodes;
+        });
     }
 
     internal static uint Category(uint menu) => FalloutScriptEventProgram.MenuCategory(menu);
     private sealed class Scope(Action restore) : IDisposable
     {
         private Action? _restore = restore;
-        public void Dispose() { var restore = _restore; _restore = null; restore?.Invoke(); }
+        public void Dispose()
+        {
+            var restore = _restore;
+            _restore = null;
+            restore?.Invoke();
+        }
     }
 }

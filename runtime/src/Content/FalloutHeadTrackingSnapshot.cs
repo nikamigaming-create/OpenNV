@@ -33,7 +33,8 @@ internal sealed record FalloutHeadTrackingBinding(FalloutFormKey Actor, string A
 {
     internal void Validate()
     {
-        ValidateKey(Actor); ValidateKey(BodyPartSource);
+        ValidateKey(Actor);
+        ValidateKey(BodyPartSource);
         foreach (var hash in new[] { ActorSha256, BodyPartSha256, SkeletonSha256 })
             if (hash is not { Length: 64 } || !hash.All(Uri.IsHexDigit))
                 throw new InvalidDataException("Saved head source hash is invalid.");

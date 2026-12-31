@@ -68,7 +68,11 @@ public partial class NativeHudMessageAudit : Node
             _hud = new NativeOwnedHudMessages(_records, _queue, () => _shown, quests, noteSounds: _sounds);
             AddChild(_hud);
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
     public override void _Process(double delta)
     {
@@ -79,9 +83,12 @@ public partial class NativeHudMessageAudit : Node
             if (_queue.Current is not null || _queue.Capture().Pending.Count != _pendingWhileHidden)
             {
                 GD.PushError("OPENNV_HUD_AUDIT_FAIL Hidden gameplay consumed unseen notifications.");
-                GetTree().Quit(1); return;
+                GetTree().Quit(1);
+                return;
             }
-            _shown = true; _frames = 0; return;
+            _shown = true;
+            _frames = 0;
+            return;
         }
         if (_hud.Error is not null || _queue.Current is null)
         {
@@ -93,7 +100,8 @@ public partial class NativeHudMessageAudit : Node
         if (_noteMode && !_queue.Current.Presented)
         {
             GD.PushError("OPENNV_HUD_AUDIT_FAIL Note audio/presentation handoff was not committed.");
-            GetTree().Quit(1); return;
+            GetTree().Quit(1);
+            return;
         }
         if (_noteMode)
         {
@@ -101,7 +109,9 @@ public partial class NativeHudMessageAudit : Node
                 !media.Path.StartsWith(request.Source.LogicalPath + "\\", StringComparison.OrdinalIgnoreCase) ||
                 !double.IsFinite(media.Duration) || media.Duration <= 0 || media.Sha256.Length != 64)
             {
-                GD.PushError("OPENNV_HUD_AUDIT_FAIL No single source-selected folder sound receipt."); GetTree().Quit(1); return;
+                GD.PushError("OPENNV_HUD_AUDIT_FAIL No single source-selected folder sound receipt.");
+                GetTree().Quit(1);
+                return;
             }
             if (!_noteRestored)
             {
@@ -109,18 +119,25 @@ public partial class NativeHudMessageAudit : Node
                 if (_sounds.ActiveVoices != 0) return;
                 if (!_registeredNoteVoice || _records.SoundVoices.ActiveVoices != 0 || _sounds.LastDisposition != "source-sound-completed")
                 {
-                    GD.PushError("OPENNV_HUD_AUDIT_FAIL Note voice was not registered and completed exactly once."); GetTree().Quit(1); return;
+                    GD.PushError("OPENNV_HUD_AUDIT_FAIL Note voice was not registered and completed exactly once.");
+                    GetTree().Quit(1);
+                    return;
                 }
                 var cold = new FalloutHudNotifications();
                 cold.Restore(JsonSerializer.Deserialize<FalloutHudNotificationsSnapshot>(JsonSerializer.Serialize(_queue.Capture()))!);
                 _hud.QueueFree();
                 _queue = cold;
                 _hud = new NativeOwnedHudMessages(_records, cold, () => _shown, noteSounds: _sounds);
-                AddChild(_hud); _noteRestored = true; _frames = 0; return;
+                AddChild(_hud);
+                _noteRestored = true;
+                _frames = 0;
+                return;
             }
             if (_sounds.ActiveVoices != 0 || _records.SoundVoices.ActiveVoices != 0)
             {
-                GD.PushError("OPENNV_HUD_AUDIT_FAIL Cold presentation replayed the note sound."); GetTree().Quit(1); return;
+                GD.PushError("OPENNV_HUD_AUDIT_FAIL Cold presentation replayed the note sound.");
+                GetTree().Quit(1);
+                return;
             }
             GD.Print("OPENNV_NOTE_HUD_SOUND_PASS actualFolderVariant=true finiteRegisteredVoice=true completed=true coldPresentedNoReplay=true audioParity=unverified");
         }

@@ -12,13 +12,13 @@ internal sealed record FalloutPackageTarget(int Type, uint RawTarget, FalloutFor
     {
         if (signature is not ("PTDT" or "PTD2")) throw new ArgumentException("Invalid package target signature.", nameof(signature));
         var targets = record.ReadSubrecords().Where(field => field.Signature == signature).ToArray();
-        if (targets.Length != 1 || targets[0].Data.Length != 16)
+        if (targets.Length != 1 || targets[0].Data.Length is not (12 or 16))
             throw new InvalidDataException($"Package requires one complete {signature} target declaration.");
         var data = targets[0].Data.Span;
         var type = BinaryPrimitives.ReadInt32LittleEndian(data);
         var target = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
         var form = type is 0 or 1 ? record.Plugin.AdjustOptionalFormId(target) : null;
         return new(type, target, form, BinaryPrimitives.ReadInt32LittleEndian(data[8..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(data[12..]));
+            data.Length == 16 ? BinaryPrimitives.ReadUInt32LittleEndian(data[12..]) : 0); // the older form ends after the distance
     }
 }

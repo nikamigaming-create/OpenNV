@@ -1,0 +1,15 @@
+; The seat of the boat lets the player go. The story knows by *HWSeated whether they sit in it.
+ref rBoat
+begin function {}
+    let rBoat := player.AuxVarGetRef "*HWBoat"
+    if eval IsReference rBoat
+        player.SyncPos rBoat 0 0 "Null"
+        player.ResetFallTime
+    endif
+    player.AuxVarErase "*HWBoat"
+    player.AuxVarErase "*HWSeated"
+    player.AuxVarErase "*HWBegun"
+    player.AuxVarErase "*HWStruck"
+    player.AuxVarErase "*HWGlory"
+    player.AuxVarErase "*HWClock"
+end

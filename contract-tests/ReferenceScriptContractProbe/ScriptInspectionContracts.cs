@@ -9,9 +9,21 @@ internal static class ScriptInspectionContracts
         var writes = 0;
         var symbols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         FalloutScriptFunction? Function(string name) => name.Equals("ConsumeState", StringComparison.OrdinalIgnoreCase)
-            ? new([], _ => { ++calls; throw new InvalidOperationException("Inspection invoked a function."); }) : null;
-        var values = new FalloutScriptValueContext(_ => { ++reads; throw new InvalidOperationException("Inspection read state."); },
-            (_, _) => { ++writes; throw new InvalidOperationException("Inspection wrote state."); });
+            ? new([], _ =>
+            {
+                ++calls;
+                throw new InvalidOperationException("Inspection invoked a function.");
+            }) : null;
+        var values = new FalloutScriptValueContext(_ =>
+        {
+            ++reads;
+            throw new InvalidOperationException("Inspection read state.");
+        },
+            (_, _) =>
+            {
+                ++writes;
+                throw new InvalidOperationException("Inspection wrote state.");
+            });
         var context = new FalloutScriptInspectionContext(values, Function,
             (_, _) => throw new NotSupportedException("No user function in this fixture."));
         var program = FalloutGameModeProgram.Read("begin GameMode\n" +

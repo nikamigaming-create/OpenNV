@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 
 namespace OpenNV.Runtime.Content;
 
@@ -69,14 +68,16 @@ internal sealed partial class FalloutQuestStages
     internal OpenNV.Runtime.Gameplay.State.FalloutInventoryChangeLease PrepareInventoryReplacement(
         FalloutQuestStages staged, IReadOnlyList<FalloutQuestStageResultSnapshot> expected)
     {
-        var before = CaptureResults(); var after = staged.CaptureResults();
+        var before = CaptureResults();
+        var after = staged.CaptureResults();
         var started = false;
         string Identity(IReadOnlyList<FalloutQuestStageResultSnapshot> values) => System.Text.Json.JsonSerializer.Serialize(values);
         if (Identity(before) != Identity(expected))
             throw new InvalidOperationException("Stage-result owner changed during inventory-event preparation.");
         void Publish(IReadOnlyList<FalloutQuestStageResultSnapshot> values)
         {
-            _progress.Clear(); _errors.Clear();
+            _progress.Clear();
+            _errors.Clear();
             foreach (var item in values)
             {
                 _progress.Add((item.Quest, item.Stage), (item.Steps, item.Completed));
@@ -87,8 +88,13 @@ internal sealed partial class FalloutQuestStages
         {
             if (Identity(CaptureResults()) != Identity(expected))
                 throw new InvalidOperationException("Stage-result owner changed at inventory publication.");
-            ValidateResults(after); started = true; Publish(after);
-        }, () => { if (started) Publish(before); });
+            ValidateResults(after);
+            started = true;
+            Publish(after);
+        }, () =>
+        {
+            if (started) Publish(before);
+        });
     }
 
     private void ValidateResults(IReadOnlyList<FalloutQuestStageResultSnapshot> saved)
@@ -123,5 +129,5 @@ internal sealed partial class FalloutQuestStages
                 throw new InvalidDataException("Saved quest-stage result is not a unique closed execution receipt.");
     }
 
-    private static string QuestResultHash(FalloutPluginRecord record) => Convert.ToHexString(SHA256.HashData(record.ReadData()));
+    private static string QuestResultHash(FalloutPluginRecord record) => record.ReadDataHash();
 }

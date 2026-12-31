@@ -15,7 +15,8 @@ public partial class NativeNifInstanceAudit
             };
             var skeleton = NativeNifMeshBuilder.BuildActorSkeleton(ActorSkinFixture("ActorRoot", false, joint), 1);
             using var material = new StandardMaterial3D();
-            actor.AddChild(skeleton.Node); AddChild(actor);
+            actor.AddChild(skeleton.Node);
+            AddChild(actor);
             try
             {
                 skeleton.Node.Scale = Vector3.One * 1.3f;
@@ -23,11 +24,13 @@ public partial class NativeNifInstanceAudit
                 var part = NativeNifMeshBuilder.AddActorPart(source, skeleton, materialOverride: (_, _) => material);
                 part.Root.SetMeta("opennv_source_model", "synthetic/equipment.nif");
                 skeleton.BindSoundSource(actor);
-                var rootBone = skeleton.BoneIndex("ActorRoot"); var bone = skeleton.BoneIndex(joint);
+                var rootBone = skeleton.BoneIndex("ActorRoot");
+                var bone = skeleton.BoneIndex(joint);
                 skeleton.Node.SetBonePosePosition(rootBone, new(2, 1, -4));
                 skeleton.Node.SetBonePosePosition(bone, new(1, 3, 2));
                 skeleton.Node.SetBonePoseRotation(bone, new(Vector3.Up, .3f));
-                var before = Poses(); var placement = actor.Transform;
+                var before = Poses();
+                var placement = actor.Transform;
                 var cache = new Dictionary<string, Node3D>(StringComparer.Ordinal);
                 var named = RuntimeNativeNifSoundEmitters.Resolve(actor, joint, false, cache);
                 var expected = skeleton.Node.GlobalTransform * skeleton.Node.GetBoneGlobalPose(bone);
@@ -58,14 +61,18 @@ public partial class NativeNifInstanceAudit
                 part.Root.RemoveMeta("opennv_nif_fixed_strings");
                 try { Refuse("SourceAbsent"); }
                 finally { part.Root.SetMeta("opennv_nif_fixed_strings", domain); }
-                var rootDomain = actor.GetMeta("opennv_nif_fixed_strings"); actor.RemoveMeta("opennv_nif_fixed_strings");
+                var rootDomain = actor.GetMeta("opennv_nif_fixed_strings");
+                actor.RemoveMeta("opennv_nif_fixed_strings");
                 try { Refuse("SourceAbsent"); }
                 finally { actor.SetMeta("opennv_nif_fixed_strings", rootDomain); }
-                var duplicate = new Node3D(); duplicate.SetMeta("opennv_nif_source_name", joint); actor.AddChild(duplicate);
+                var duplicate = new Node3D();
+                duplicate.SetMeta("opennv_nif_source_name", joint);
+                actor.AddChild(duplicate);
                 try { Refuse(joint); }
                 finally { duplicate.Free(); }
                 var equipped = NativeNifMeshBuilder.Build(ActorSkinFixture("EquippedRoot", false, "NamedAux"), 1);
-                equipped.Root.SetMeta("opennv_source_model", "synthetic/auxiliary.nif"); actor.AddChild(equipped.Root);
+                equipped.Root.SetMeta("opennv_source_model", "synthetic/auxiliary.nif");
+                actor.AddChild(equipped.Root);
                 var auxiliary = RuntimeNativeNifSoundEmitters.Resolve(actor, "NamedAux", false, cache);
                 Require(auxiliary.FollowEmitter, "Current equipped source name was absent from the actual scene.");
                 equipped.Root.Free();

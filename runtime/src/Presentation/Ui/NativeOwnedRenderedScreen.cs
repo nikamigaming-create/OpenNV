@@ -1,6 +1,7 @@
 using Godot;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
@@ -54,7 +55,7 @@ internal sealed partial class NativeOwnedRenderedScreen : Node
         Menu.PageChanged += page => device.SelectSection(page < 4 ? page : page is 5 or 6 or 7 ? 3 : 2);
         Menu.SetCanvas(new(1280, 960));
         ContentView.AddChild(Menu);
-        var shader = new Shader { Code = """
+        var shader = NativeHold.Keep(new Shader { Code = """
             shader_type spatial;
             render_mode unshaded, cull_back, depth_draw_opaque;
             """ + program.GodotSource + """
@@ -63,7 +64,7 @@ internal sealed partial class NativeOwnedRenderedScreen : Node
                 ALBEDO = mix(encoded / 12.92, pow((max(encoded, vec3(0.0)) + 0.055) / 1.055,
                     vec3(2.4)), step(vec3(0.04045), encoded));
             }
-            """ };
+            """ });
         var material = _material = new ShaderMaterial { Shader = shader, ResourceName = "Owned rendered-menu program" };
         material.SetShaderParameter("s0", ContentView.GetTexture());
         material.SetShaderParameter("s1", NativeOwnedMediaLoader.LoadTexture("textures/pipboy3000/PipboyDistortEffectMap.dds"));
@@ -125,7 +126,9 @@ internal sealed partial class NativeOwnedRenderedScreen : Node
         else if (externalFocus) return;
         if (input is InputEventKey or InputEventJoypadButton or InputEventJoypadMotion)
         {
-            ContentView.PushInput(input, true); GetViewport().SetInputAsHandled(); return;
+            ContentView.PushInput(input, true);
+            GetViewport().SetInputAsHandled();
+            return;
         }
         if (input is not InputEventMouse mouse) return;
         var point = SourcePoint(mouse.Position - _device.GlobalPosition);
@@ -134,14 +137,17 @@ internal sealed partial class NativeOwnedRenderedScreen : Node
         copy.Position = copy.GlobalPosition = position;
         if (copy is InputEventMouseMotion motion) motion.Relative = _lastPointer is { } previous ? position - previous : Vector2.Zero;
         _lastPointer = position;
-        ContentView.PushInput(copy, true); GetViewport().SetInputAsHandled();
+        ContentView.PushInput(copy, true);
+        GetViewport().SetInputAsHandled();
     }
 
     private System.Numerics.Vector4 SampleEffect(int sampler, System.Numerics.Vector2 coordinate)
     {
         var image = _effectImages[sampler];
-        var x = coordinate.X * image.GetWidth() - 0.5f; var y = coordinate.Y * image.GetHeight() - 0.5f;
-        var left = (int)MathF.Floor(x); var top = (int)MathF.Floor(y);
+        var x = coordinate.X * image.GetWidth() - 0.5f;
+        var y = coordinate.Y * image.GetHeight() - 0.5f;
+        var left = (int)MathF.Floor(x);
+        var top = (int)MathF.Floor(y);
         Color Pixel(int px, int py) => image.GetPixel((px % image.GetWidth() + image.GetWidth()) % image.GetWidth(),
             (py % image.GetHeight() + image.GetHeight()) % image.GetHeight());
         var value = Pixel(left, top).Lerp(Pixel(left + 1, top), x - left)
@@ -151,7 +157,11 @@ internal sealed partial class NativeOwnedRenderedScreen : Node
 
     internal void SetPortrait(NativeOwnedActorPreview portrait)
     {
-        if (_portrait is not null) { _portrait.QueueFree(); _portrait = null; }
+        if (_portrait is not null)
+        {
+            _portrait.QueueFree();
+            _portrait = null;
+        }
         _portrait = new TextureRect
         {
             // Ignore the texture minimum before setting Size; reversing this
@@ -163,7 +173,8 @@ internal sealed partial class NativeOwnedRenderedScreen : Node
             MouseFilter = Control.MouseFilterEnum.Ignore,
             Material = CharacterCreation.ClassicPortraitProjection.Create(_portraitMode),
         };
-        ContentView.AddChild(_portrait); ContentView.MoveChild(_portrait, 0);
+        ContentView.AddChild(_portrait);
+        ContentView.MoveChild(_portrait, 0);
         if (_portrait.Size != new Vector2(1280, 960)) throw new InvalidOperationException("Portrait canvas extent changed.");
     }
 

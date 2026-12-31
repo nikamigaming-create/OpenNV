@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Numerics;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
@@ -50,14 +51,19 @@ internal sealed record FalloutImageSpaceKernels(Vector4[][] Blur, Vector4[] Pref
                     var value = row[tap] = new(F(data, start), F(data, start + 4), F(data, start + 8), F(data, start + 12));
                     var offset = tap - radiusCount;
                     if (value.X != offset || value.Y != offset || value.W != 0 || !float.IsFinite(value.Z) ||
-                        value.Z < 0 || (Math.Abs(offset) > radius && value.Z != 0)) { valid = false; break; }
+                        value.Z < 0 || (Math.Abs(offset) > radius && value.Z != 0))
+                    {
+                        valid = false;
+                        break;
+                    }
                     sum += value.Z;
                 }
                 if (MathF.Abs(sum - 1) > 0.00001f) valid = false;
             }
             if (!valid) continue;
             if (result is not null) throw new InvalidDataException("Multiple owned blur-kernel declarations match.");
-            result = kernels; position = at;
+            result = kernels;
+            position = at;
         }
         if (result is null) return null;
         // The four-tap prefilter is a separate declaration. Its center ordering
@@ -69,18 +75,25 @@ internal sealed record FalloutImageSpaceKernels(Vector4[][] Blur, Vector4[] Pref
         for (var at = 0; at <= data.Length - 64; at += 4)
         {
             if (F(data, at) != -1 || F(data, at + 4) != -1) continue;
-            var row = new Vector4[4]; var sum = 0f; var valid = true;
+            var row = new Vector4[4];
+            var sum = 0f;
+            var valid = true;
             for (var tap = 0; tap < row.Length; tap++)
             {
                 var start = at + tap * stride;
                 var value = row[tap] = new(F(data, start), F(data, start + 4), F(data, start + 8), F(data, start + 12));
                 if (value.X != coordinates[tap].X || value.Y != coordinates[tap].Y || value.W != 0 ||
-                    !float.IsFinite(value.Z) || value.Z <= 0) { valid = false; break; }
+                    !float.IsFinite(value.Z) || value.Z <= 0)
+                {
+                    valid = false;
+                    break;
+                }
                 sum += value.Z;
             }
             if (!valid || MathF.Abs(sum - 1) > 0.00001f) continue;
             if (prefilter is not null) throw new InvalidDataException("Multiple owned prefilter declarations match.");
-            prefilter = row; prefilterPosition = at;
+            prefilter = row;
+            prefilterPosition = at;
         }
         if (prefilter is null) throw new NotSupportedException("Owned image-space prefilter declaration is absent.");
         return (result, prefilter, data.Slice(position, extent).ToArray().Concat(data.Slice(prefilterPosition, 64).ToArray()).ToArray());
@@ -96,6 +109,33 @@ internal sealed record FalloutImageSpaceKernels(Vector4[][] Blur, Vector4[] Pref
         if (fraction == 0) fraction = 1;
         return Blur[upper - 1].Select((value, index) => new Vector4(value.X, value.Y,
             Blur[lower - 1][index].Z + (value.Z - Blur[lower - 1][index].Z) * fraction, value.W)).ToArray();
+    }
+
+    /// <summary>The table as a shader reads it, and the weight of one sample of a blur of any width between two of its rows.</summary>
+    internal string ComputeFunctions()
+    {
+        var taps = Blur[0].Length;
+        return $$"""
+            const int owned_blur_taps = {{taps}};
+            const vec4 owned_blur_kernels[{{Blur.Length * taps}}] = vec4[](
+            {{string.Join(",\n", Blur.SelectMany(row => row).Select(ShaderVector))}});
+            float owned_blur_weight(float radius, int tap) {
+                int upper = clamp(int(ceil(radius)), 1, {{Blur.Length}});
+                float above = owned_blur_kernels[(upper - 1) * owned_blur_taps + tap].z;
+                float below = owned_blur_kernels[(max(upper - 1, 1) - 1) * owned_blur_taps + tap].z;
+                float share = radius - float(upper - 1);
+                return share <= 0.0 ? above : mix(below, above, min(share, 1.0));
+            }
+            """;
+    }
+
+    internal static string ShaderVector(Vector4 value) =>
+        $"vec4({ShaderNumber(value.X)}, {ShaderNumber(value.Y)}, {ShaderNumber(value.Z)}, {ShaderNumber(value.W)})";
+
+    private static string ShaderNumber(float value)
+    {
+        var text = value.ToString("R", CultureInfo.InvariantCulture);
+        return text.Contains('.') || text.Contains('E') ? text : text + ".0";
     }
 
     private static float F(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadSingleLittleEndian(data[offset..]);

@@ -1,0 +1,41 @@
+; Puts everything of the last hill away, and the cab back round the driver. Harmless at any time.
+int iPkg
+int iPart
+ref rThing
+ref rNobody
+ref rCall
+begin function {}
+    let iPkg := GetModIndex "OpenNV.esp"
+    let rCall := CompileScript "FCVault/HillStand.txt"
+    let iPart := 0
+    while iPart < 3
+        let rThing := BuildRef iPkg (7184 + iPart)
+        Call rCall rThing rNobody 0 0 0 0
+        let iPart += 1
+    loop
+    let rThing := BuildRef iPkg 6320
+    Call rCall rThing rNobody 0 0 0 0
+    ; The blind, the hands' things, the parcel, the glass, the earth, the handle, the lamp's name and the floor.
+    let iPart := 0
+    while iPart < 12
+        let rThing := BuildRef iPkg (7232 + iPart)
+        if eval IsReference rThing
+            if (rThing.GetPos Z) > (0 - 890)
+                rThing.SetPosEx 0 (0 - 27000) (0 - 900)
+            endif
+        endif
+        let iPart += 1
+    loop
+    let rCall := CompileScript "FCVault/HillCab.txt"
+    Call rCall 1
+    if player.AuxVarGetFlt "*FCHillTruck"
+        let rCall := CompileScript "FCVault/TruckBody.txt"
+        Call rCall rNobody (0 - 1) 0
+        player.AuxVarErase "*FCHillTruck"
+    endif
+    player.AuxVarErase "_FCHillStep"
+    player.AuxVarErase "*FCHillHint"
+    player.AuxVarErase "*FCHillUsed"
+    player.AuxVarErase "*FCHillHush"
+    player.AuxVarErase "*FCHillPedal"
+end

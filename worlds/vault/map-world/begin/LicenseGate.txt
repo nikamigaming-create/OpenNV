@@ -1,0 +1,33 @@
+; The launch quest identifies a new driver even when a save is loaded mid-application.
+; Legacy saves that have never used the kiosk are left alone.
+ref rCard
+ref rDoor
+ref rHold
+ref rBegin
+int iLock
+begin function {}
+    SetFunctionValue 0
+    let rBegin := GetFormFromMod "OpenNV.esp" "000B00"
+    if GetQuestRunning rBegin == 0 && player.AuxVarGetFlt "_FCLIssued" == 0 && player.AuxVarGetFlt "_FCLApplication" == 0 && player.AuxVarGetFlt "*FCLMode" != 1
+        return
+    endif
+    let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+    if player.AuxVarGetFlt "_FCLIssued" == 0 || player.GetItemCount rCard != 1 || player.AuxVarGetFlt "_FCLTray"
+        let iLock := 1
+    elseif player.AuxVarGetFlt "_FCRevision" == 2 || player.AuxVarGetFlt "_FCRevision" == 3
+        ; The signed driver can still reach doors while fixed at the stand.
+        let iLock := 1
+    endif
+    let rHold := CompileScript "FCVault/LicenseHold.txt"
+    let rDoor := GetFormFromMod "OpenNV.esp" "001001"
+    Call rHold rDoor iLock
+    let rDoor := GetFormFromMod "OpenNV.esp" "001404"
+    Call rHold rDoor iLock
+    let rDoor := GetFormFromMod "OpenNV.esp" "000D03"
+    Call rHold rDoor iLock
+    if GetModIndex "FCVaultRing.esp" < 255
+        let rDoor := GetFormFromMod "FCVaultRing.esp" "000800"
+        Call rHold rDoor iLock
+    endif
+    SetFunctionValue iLock
+end

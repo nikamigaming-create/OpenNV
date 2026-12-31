@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Actors;
 
@@ -16,7 +15,7 @@ internal sealed record FalloutKarmaSource(FalloutFormKey Owner, string Winner, s
         var rows = source.ReadSubrecords().Where(field => field.Signature == "ACBS").ToArray();
         if (rows.Length != 1 || rows[0].Data.Length != 24) throw new InvalidDataException("Karma source has invalid ACBS extent.");
         var initial = FalloutActorValueCommands.Integer(BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(rows[0].Data.Span[16..])));
-        return new(source.FormKey, source.Plugin.Name, Convert.ToHexString(SHA256.HashData(source.ReadData())).ToLowerInvariant(), initial);
+        return new(source.FormKey, source.Plugin.Name, source.ReadDataHash().ToLowerInvariant(), initial);
     }
 }
 

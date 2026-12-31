@@ -9,9 +9,12 @@ internal partial class RuntimeNativeReferenceEvents
     private long _inventoryScriptBlocks;
     private Func<bool>? _continueInventoryGameMode, _continueInventoryMenuEvents;
 
-    private void AdvancePlayerInventoryScripts(double seconds, bool gameMode)
+    internal void AdvancePlayerInventoryScripts(double seconds, bool gameMode)
     {
-        if (Player is not null) AdvanceInventoryScripts(_records.RuntimeFormKey(0x14), seconds, gameMode);
+        if (Player is null) return;
+        AdvanceInventoryScripts(_records.RuntimeFormKey(0x14), seconds, gameMode);
+        foreach (var result in _scripts.AdvanceDropped(seconds, gameMode))
+            if (result.Error is { } error) ReportInventoryScriptError(result.Item, error);
     }
 
     private void AdvanceInventoryScripts(FalloutFormKey container, double seconds, bool gameMode)
@@ -20,13 +23,23 @@ internal partial class RuntimeNativeReferenceEvents
         {
             var results = _scripts.AdvanceInventory(container, seconds, gameMode,
                 gameMode ? _continueInventoryGameMode : _continueInventoryMenuEvents);
+            if (results.Count == 0)
+            {
+                if (_inventoryScriptErrors.Count != 0) _inventoryScriptErrors.Remove(container);
+                return;
+            }
+            _scriptRan = true;
             _inventoryScriptBlocks += results.Sum(value => value.Blocks);
             var failures = results.Where(value => value.Error is not null)
                 .Select(value => $"{value.Item}/{value.Identity}: {value.Error}").ToArray();
             if (failures.Length != 0) ReportInventoryScriptError(container, string.Join("; ", failures));
             else _inventoryScriptErrors.Remove(container);
         }
-        catch (Exception error) { ReportInventoryScriptError(container, error.Message); }
+        catch (Exception error)
+        {
+            _scriptRan = true;
+            ReportInventoryScriptError(container, error.Message);
+        }
     }
 
     private void ReportInventoryScriptError(FalloutFormKey container, string error)
@@ -44,7 +57,9 @@ internal partial class RuntimeNativeReferenceEvents
         private readonly RuntimeNativeReferenceEvents _owner;
         internal RuntimeNativeInventoryEventDriver(RuntimeNativeReferenceEvents owner)
         {
-            _owner = owner; Name = "InventoryEquipmentEvents"; ProcessMode = ProcessModeEnum.Always;
+            _owner = owner;
+            Name = "InventoryEquipmentEvents";
+            ProcessMode = ProcessModeEnum.Always;
         }
         public override void _Process(double delta)
         {
@@ -55,7 +70,7 @@ internal partial class RuntimeNativeReferenceEvents
             foreach (var binding in _owner._bindings.Values)
             {
                 if (!_owner.IsProcessing()) return;
-                if (binding.Instance.Inventory is not null && _owner._world.IsEnabled(binding.Reference.FormKey))
+                if (binding.Instance.Inventory is { } carried && !_owner._scripts.CarriesNoScripts(binding.Reference.FormKey, carried.Contents) && _owner._world.IsEnabled(binding.Reference.FormKey))
                     _owner.AdvanceInventoryScripts(binding.Reference.FormKey, 0, false);
             }
         }

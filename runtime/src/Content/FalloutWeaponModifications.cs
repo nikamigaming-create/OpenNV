@@ -34,7 +34,7 @@ internal static class FalloutWeaponModifications
 
     internal static void RequireRuntimeEffect(FalloutWeaponModification modification)
     {
-        if (modification.Effect is 5 or 6 or 7 or 13 or 15)
+        if (modification.Effect is 6 or 7 or 13 or 15)
             throw new NotSupportedException($"Weapon modification effect {modification.Effect} requires its ammo regeneration, equip timing or VATS owner.");
     }
 
@@ -151,6 +151,8 @@ internal static class FalloutWeaponModifications
         foreach (var mod in mods)
             weapon = mod.Effect switch
             {
+                // "Replenishes ammunition (1/4 shots)", as each of them describes itself.
+                5 => weapon with { FreeShotEvery = 4 },
                 8 => weapon with { AttackMultiplier = weapon.AttackMultiplier * (1 + mod.Value) },
                 10 => weapon with { ConditionHealth = checked(weapon.ConditionHealth + (int)mod.Value) },
                 14 => weapon with { SightFieldOfViewDegrees = Math.Clamp(weapon.SightFieldOfViewDegrees - mod.Value, 1, 179) },

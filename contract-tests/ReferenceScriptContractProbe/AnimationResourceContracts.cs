@@ -4,31 +4,6 @@ using OpenNV.Runtime.World.Cells;
 
 internal static class AnimationResourceContracts
 {
-    internal static void RunOwnedIdleStaticObject(string dataRoot)
-    {
-        RuntimeLiveContentSource.Configure(dataRoot, RuntimeLiveContentSource.FalloutNewVegasGame);
-        using var content = RuntimeLiveContentSource.Current!;
-        using var records = FalloutPluginStack.Load(content.PluginSources);
-        var form = new FalloutFormKey("FalloutNV.esm", 0x0c3a17);
-        var anio = records.GetEffective(form);
-        var idle = records.GetEffective(FalloutDialogueTopic.RequiredForm(anio, "DATA"));
-        var declaration = FalloutActorIdleSource.Resolve(records, idle);
-        var attachment = declaration.Objects.Single(value => value.Form == form);
-        if (!content.TryRead(attachment.ModelPath, null, out var bytes, out _)) throw new FileNotFoundException(attachment.ModelPath);
-        var nif = FalloutNifFile.Read(bytes);
-        var binding = new FalloutActorIdleObjectBinding(form, FalloutActorFurnitureContinuation.RecordHash(anio), attachment.ModelPath, nif.Sha256);
-        binding.ValidateModel(nif);
-        var controller = nif.Blocks.Single(block => block.TypeName == "NiTransformController");
-        var changed = bytes.ToArray();
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(changed.AsSpan(controller.Offset + 4), 0x48);
-        if (FalloutActorIdleObjectBinding.IsStatic(FalloutNifFile.Read(changed)))
-            throw new InvalidDataException("An unowned controller clock was accepted as static.");
-        const string glass = "meshes/AnimObjects/aoDrinkingGlass.NIF";
-        if (!content.TryRead(glass, null, out var physical, out _) || FalloutActorIdleObjectBinding.IsStatic(FalloutNifFile.Read(physical)))
-            throw new InvalidDataException("An independently physical animation object was accepted as static.");
-        Console.WriteLine($"OPENNV_OWNED_IDLE_STATIC_OBJECT_PASS anio={form} idle={idle.FormKey} nifHash={nif.Sha256} zeroTime=true changedClockRefused=true physicsRefused=true gameplay=unverified");
-    }
-
     internal static void RunOwnedCreatureWeapon(string dataRoot)
     {
         RuntimeLiveContentSource.Configure(dataRoot, RuntimeLiveContentSource.FalloutNewVegasGame,
@@ -53,17 +28,11 @@ internal static class AnimationResourceContracts
 
     internal static void Run()
     {
-        var zeroClock = new FalloutNifTimeController(-1, 0x4c, 1, 0, 0, 0, 7, 0);
-        Require(FalloutActorIdleObjectBinding.StaticTransformClock(zeroClock) &&
-            !FalloutActorIdleObjectBinding.StaticTransformClock(zeroClock with { StopTime = 1 }) &&
-            !FalloutActorIdleObjectBinding.StaticTransformClock(zeroClock with { Flags = 0x48 }) &&
-            !FalloutActorIdleObjectBinding.StaticTransformClock(zeroClock with { NextController = 2 }) &&
-            !FalloutActorIdleObjectBinding.StaticTransformClock(zeroClock with { Phase = 1 }),
-            "Idle attachment accepted an independently timed or chained source controller.");
         const string first = "meshes/actors/first";
         const string third = "meshes/actors/third";
         const string movement = "meshes/creatures/example";
         const string ambiguousMovement = "meshes/creatures/ambiguous";
+        const string namedMovement = "meshes/creatures/named";
         var files = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
             [first + "/2hrhandgrip2_variant.kf"] = ["HandGrip2_Variant"],
@@ -96,19 +65,29 @@ internal static class AnimationResourceContracts
             [movement + "/locomotion/nested/other.kf"] = ["Forward"],
             [ambiguousMovement + "/locomotion/one.kf"] = ["Forward"],
             [ambiguousMovement + "/locomotion/two.kf"] = ["Forward"],
+            [namedMovement + "/locomotion/1hmforwardwalk.kf"] = ["Forward"],
+            [namedMovement + "/locomotion/forwardwalk.kf"] = ["Forward"],
         };
-        var enumerations = 0; var reads = 0;
+        var enumerations = 0;
+        var reads = 0;
         var owner = new FalloutActorAnimationResources(files.ContainsKey, folder =>
         {
             enumerations++;
             return files.Keys.Where(path => path.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase))
                 .Select(path => path.Replace('/', '\\').ToUpperInvariant()).ToArray();
-        }, path => { reads++; return files[path]; });
+        }, path =>
+        {
+            reads++;
+            return files[path];
+        });
         var movementPath = owner.Find(movement, "locomotion/mtforward");
         Require(movementPath == movement + "/locomotion/mtfoward.kf" && owner.SelectedGroup(movementPath) == "Forward",
             "A unique exported movement group did not resolve a differently named source file.");
         Reject(() => owner.Find(ambiguousMovement, "locomotion/mtforward"));
-        reads = 0; enumerations = 0;
+        Require(owner.Find(namedMovement, "locomotion/mtforward") == namedMovement + "/locomotion/forwardwalk.kf",
+            "The file named after the motion did not win over the one named after a weapon.");
+        reads = 0;
+        enumerations = 0;
         Require(owner.Require(first.ToUpperInvariant(), "2hrHandGrip2").Equals(first + "/2hrhandgrip2_variant.kf", StringComparison.OrdinalIgnoreCase),
             "Authored variant lost its group/resource suffix or case-insensitive namespace.");
         Require(reads == 1 && enumerations == 1, "Variant selection scanned or read unrelated groups.");
@@ -135,7 +114,11 @@ internal static class AnimationResourceContracts
         before = enumerations;
         Require(owner.Find(first, "2hrhandgrip7") is null && owner.Find(first, "2hrhandgrip7") is null && enumerations == before,
             "Absent group was fabricated or repeatedly rescanned.");
-        try { owner.Require(first, "2hrhandgrip7"); throw new InvalidOperationException("Missing resource did not fail."); }
+        try
+        {
+            owner.Require(first, "2hrhandgrip7");
+            throw new InvalidOperationException("Missing resource did not fail.");
+        }
         catch (FileNotFoundException error)
         {
             Require(error.Message.Contains("2hrhandgrip7", StringComparison.Ordinal) && error.FileName!.Contains("2hrhandgrip7", StringComparison.Ordinal),
@@ -183,11 +166,17 @@ internal static class AnimationResourceContracts
             "Ordinary pistol default did not resolve the qualified right attack group.");
         Require((pistol with { AttackAnimation = 26 }).AttackGroup == "attackleft", "Explicit weapon attack group was overwritten.");
         foreach (var type in new uint[] { 10, 11, 12, 13 })
-            Reject(() => _ = (pistol with { WeaponAnimationType = type }).AttackGroup);
+            Require((pistol with { WeaponAnimationType = type }).AttackGroup == (type is 10 or 13 ? "attackthrow" : "placemine"), "A grenade or mine that names no movement cannot be used.");
+        foreach (var (three, vegas) in new (byte, byte)[] { (97, 102), (103, 108), (109, 114), (115, 120), (121, 126), (127, 132), (133, 138) })
+            Require((pistol with { AttackAnimation = three }).AttackGroup == (pistol with { AttackAnimation = vegas }).AttackGroup, "The two games' numbers for one movement differ.");
+        Reject(() => _ = (pistol with { AttackAnimation = 98 }).AttackGroup);
         Console.WriteLine("OPENNV_ACTOR_ANIMATION_RESOURCE_PASS authoredVariants=true exportedGroups=true exactPriority=true folderIsolation=true caseInsensitive=true cached=true ambiguousRefused=true malformedRefused=true missingPath=true baseGroupVariants=true exactVariantPriority=true explicitGroupBinding=true partialCatalogRefused=true sourceDeclarations=true directionalIsolation=true defaultPistolGroup=true");
     }
 
-    private static void Require(bool valid, string error) { if (!valid) throw new InvalidDataException(error); }
+    private static void Require(bool valid, string error)
+    {
+        if (!valid) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

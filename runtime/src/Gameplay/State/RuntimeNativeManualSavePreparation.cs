@@ -15,6 +15,7 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
     private readonly Func<RuntimeManualSaveAdmission> _admission;
     private readonly Func<Guid, RuntimeSaveSlotMetadata> _writer;
     private readonly Func<Guid, RuntimeManualSaveWork>? _backgroundWriter;
+    private readonly Func<ulong>? _exteriorProgress;
     private readonly Action<RuntimeManualSaveReceipt> _publish;
     private readonly Action _settled;
     private readonly ulong _maximumWaitMilliseconds;
@@ -28,7 +29,9 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
     private SceneTree? _tree;
     private Action? _releaseInput;
     private bool _priorPaused, _begun, _finished, _waitingAdmission, _pauseAcquired;
-    private ulong _admissionStarted;
+    private ulong _admissionStarted, _phaseStarted;
+    private string? _waitingFor;
+    internal bool AwaitingAdmission => _waitingAdmission && !_pauseAcquired;
     private Input.MouseModeEnum _priorMouse;
 
     internal RuntimeNativeManualSavePreparation(RuntimeManualSaveRequests requests, Guid session, string source,
@@ -38,16 +41,27 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
         ulong maximumWaitMilliseconds = RuntimeManualSavePreparation.MaximumWaitMilliseconds,
         IReadOnlyList<Node>? sourceProducers = null, Action<Exception>? reportFailure = null,
         FalloutScriptManualSaveRequests? sourceRequests = null, Func<string?>? originalSourceBlocker = null,
-        Func<Guid, RuntimeManualSaveWork>? backgroundWriter = null)
+        Func<Guid, RuntimeManualSaveWork>? backgroundWriter = null, Func<ulong>? exteriorProgress = null)
     {
-        _requests = requests; _session = session; _source = source; _player = player; _sounds = sounds;
-        _invalidation = invalidation; _admission = admission; _writer = writer; _publish = publish; _settled = settled;
+        _requests = requests;
+        _session = session;
+        _source = source;
+        _player = player;
+        _sounds = sounds;
+        _invalidation = invalidation;
+        _admission = admission;
+        _writer = writer;
+        _publish = publish;
+        _settled = settled;
         _maximumWaitMilliseconds = maximumWaitMilliseconds;
         _sourceProducers = sourceProducers ?? [];
         _reportFailure = reportFailure ?? (error => GD.PushError($"OPENNV_NATIVE_MANUAL_SAVE_PREPARATION_FAILURE {error}"));
-        _sourceRequests = sourceRequests; _originalSourceBlocker = originalSourceBlocker;
+        _sourceRequests = sourceRequests;
+        _originalSourceBlocker = originalSourceBlocker;
         _backgroundWriter = backgroundWriter;
-        Name = "ManualSavePreparation"; ProcessMode = ProcessModeEnum.Always;
+        _exteriorProgress = exteriorProgress;
+        Name = "ManualSavePreparation";
+        ProcessMode = ProcessModeEnum.Always;
     }
 
     internal void Begin()
@@ -55,7 +69,8 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
         if (_begun || !IsInsideTree() || !_requests.Pending)
             throw new InvalidOperationException("Native save preparation has no unique pending scene request.");
         _begun = true;
-        _tree = GetTree(); _admissionStarted = Time.GetTicksMsec();
+        _tree = GetTree();
+        _admissionStarted = Time.GetTicksMsec();
         try
         {
             if (_invalidation() is { } reason) throw new InvalidOperationException(reason);
@@ -76,9 +91,21 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
         try
         {
             if (!_requests.Pending) return;
-            if (_requests.Writing) { _requests.CompletePendingWrite(); return; }
-            if (_invalidation() is { } reason) { _requests.Cancel(reason); return; }
-            if (_waitingAdmission) { AcquireOrWait(); return; }
+            if (_requests.Writing)
+            {
+                _requests.CompletePendingWrite();
+                return;
+            }
+            if (_invalidation() is { } reason)
+            {
+                _requests.Cancel(reason);
+                return;
+            }
+            if (_waitingAdmission)
+            {
+                AcquireOrWait();
+                return;
+            }
             if (_tree?.Paused != true || !_player.ModalInput || Input.MouseMode != Input.MouseModeEnum.Visible)
                 throw new FalloutFiniteSoundSaveDrainInvalidatedException("Manual save lost its gameplay/input pause lease.");
             _sourcePause!.Validate();
@@ -93,36 +120,62 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
             _requests.Fail(error.Message);
             _reportFailure(error);
         }
-        finally { if (!_requests.Pending) Finish(); }
+        finally
+        {
+            if (!_requests.Pending) Finish();
+        }
     }
 
     private void AcquireOrWait()
     {
-        if (_sourceRequests is not null)
+        RuntimeManualSaveAdmission admission;
+        if (_sourceRequests is { EnteredInvocations: > 0, WritingRequestedSlot: false })
         {
+            // Stage scripts may yield across a fade, age or control change.
+            // Do not construct an ordered writer inside a live invocation.
+            // Re-evaluate the original request when the script owner retires.
+            _sourceRequests.RequireNoFailure();
+            admission = new(RuntimeManualSaveAdmissionKind.Refused, "script-in-progress");
+        }
+        else admission = ObserveBoundary();
+        RuntimeManualSaveAdmission ObserveBoundary()
+        {
+            if (_sourceRequests is null) return _admission();
             _requests.ObserveOrderedSourceSave(_sourceRequests.Receipt);
             SourceOrder = new(_sourceRequests, _requests.Receipt!, Engine.GetProcessFrames());
             _requests.ObserveOrderedSourceSave(SourceOrder.Receipt);
+            return _admission();
         }
-        var admission = _admission();
         admission.Validate();
         if (admission.Kind == RuntimeManualSaveAdmissionKind.Refused)
         {
-            SourceOrder?.Dispose(); SourceOrder = null;
-            if (RuntimeManualSaveAdmissionWait.ShouldWait(admission, _tree!.Paused,
-                    _admissionStarted, Time.GetTicksMsec()))
+            SourceOrder?.Dispose();
+            SourceOrder = null;
+            var now = Time.GetTicksMsec();
+            if (_waitingFor != admission.Blocker)
+            {
+                _waitingFor = admission.Blocker;
+                _phaseStarted = now;
+                GD.Print($"OPENNV_NATIVE_MANUAL_SAVE_WAIT generation={_requests.Receipt!.Generation} reason={_waitingFor}");
+            }
+            // A long voice line must not spend the subsequent actor's entire
+            // initialization budget. Alternating blockers still have a limit.
+            if (now - _admissionStarted < 180000 &&
+                RuntimeManualSaveAdmissionWait.ShouldWait(admission, _tree!.Paused, _phaseStarted, now, _exteriorProgress?.Invoke() ?? 0))
             {
                 _waitingAdmission = true;
-                _publish(_requests.Receipt!);
+                _publish(_requests.Receipt! with { WaitingFor = admission.Blocker });
                 return;
             }
             _requests.Fail(admission.Blocker!);
             return;
         }
         _waitingAdmission = false;
-        _priorPaused = _tree!.Paused; _priorMouse = Input.MouseMode;
+        _priorPaused = _tree!.Paused;
+        _priorMouse = Input.MouseMode;
         _audio = _sounds.PrepareFiniteSaveDrain();
-        _tree.Paused = true; _pauseAcquired = true;
+        _tree.Paused = true;
+        _pauseAcquired = true;
         _sourcePause = new(_sourceProducers);
         _releaseInput = _player.AcquirePausedSaveInput();
         Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -180,7 +233,10 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
         {
             // Restore the tree while audio still has Always mode, then restore
             // each original playback flag after Godot's pause notifications.
-            try { if (_pauseAcquired && _tree is not null && GodotObject.IsInstanceValid(_tree)) _tree.Paused = _priorPaused; }
+            try
+            {
+                if (_pauseAcquired && _tree is not null && GodotObject.IsInstanceValid(_tree)) _tree.Paused = _priorPaused;
+            }
             catch (Exception error) { errors.Add(error); }
         }
         finally
@@ -205,7 +261,10 @@ internal sealed partial class RuntimeNativeManualSavePreparation : Node
                         finally
                         {
                             _releaseInput = null;
-                            try { if (_pauseAcquired) Input.MouseMode = _priorMouse; }
+                            try
+                            {
+                                if (_pauseAcquired) Input.MouseMode = _priorMouse;
+                            }
                             catch (Exception error) { errors.Add(error); }
                         }
                     }

@@ -1,0 +1,31 @@
+{
+ "Schema": "opennv-shared/export/v1.0",
+ "Game": "fallout-tactics",
+ "Exporter": 1,
+ "SourceRevision": "fixture",
+ "Modules": [
+  {
+   "Name": "missions",
+   "Version": 1,
+   "Parts": [
+    {
+     "Name": "steps",
+     "Files": [
+      {
+       "Path": "missions/steps.json",
+       "Bytes": 982,
+       "Sha256": "54de06e39661ffdd589fa1232c17b0ca068772bc8ad984f43947e78ac72ac2a3",
+       "Origin": "authored",
+       "Schema": "opennv-shared/missions.steps/v1.0"
+      }
+     ],
+     "Models": [],
+     "MadeFrom": [],
+     "Unsupported": 0
+    }
+   ],
+   "Missing": []
+  }
+ ],
+ "Models": []
+}

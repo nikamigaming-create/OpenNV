@@ -19,14 +19,26 @@ internal sealed class NativeXrWeaponSupport(Transform3D primaryFromSupport)
     internal Basis Advance(double delta, Transform3D primary, Transform3D support, bool allowed)
     {
         var seconds = (float)Math.Clamp(delta, 0, .05);
-        if (!allowed) { Release(); return primary.Basis; }
+        if (!allowed)
+        {
+            Release();
+            return primary.Basis;
+        }
         var socket = primary * primaryFromSupport;
         var offset = support.Origin - primary.Origin;
         var length = primaryFromSupport.Origin.Length();
-        if (length < .05f || offset.Length() < .05f) { Release(); return primary.Basis; }
+        if (length < .05f || offset.Length() < .05f)
+        {
+            Release();
+            return primary.Basis;
+        }
         if (Engaged)
         {
-            if (MathF.Abs(offset.Length() - length) > .2f) { Engaged = false; _dwell = 0; }
+            if (MathF.Abs(offset.Length() - length) > .2f)
+            {
+                Engaged = false;
+                _dwell = 0;
+            }
         }
         else
         {
@@ -44,5 +56,10 @@ internal sealed class NativeXrWeaponSupport(Transform3D primaryFromSupport)
         => trackedSupport.InterpolateWith(resolvedPrimary * primaryFromSupport, Blend);
     internal Transform3D SocketPose(Transform3D primary) => primary * primaryFromSupport;
 
-    internal void Release() { Engaged = false; _dwell = 0; Blend = 0; }
+    internal void Release()
+    {
+        Engaged = false;
+        _dwell = 0;
+        Blend = 0;
+    }
 }

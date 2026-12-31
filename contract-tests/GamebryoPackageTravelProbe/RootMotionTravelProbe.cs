@@ -55,7 +55,11 @@ internal static class RootMotionTravelProbe
 
     private static bool Rejects(Action action)
     {
-        try { action(); return false; }
+        try
+        {
+            action();
+            return false;
+        }
         catch (InvalidDataException) { return true; }
     }
 }

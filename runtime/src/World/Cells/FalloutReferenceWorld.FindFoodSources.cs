@@ -77,7 +77,11 @@ internal sealed partial class FalloutReferenceWorld
             }
             // Looking must not create an inventory or draw a leveled-list roll.
             // Its absence is not evidence that the holder carries nothing.
-            if (state.Inventory is not { } inventory) { uninitialized.Add(state.Reference); continue; }
+            if (state.Inventory is not { } inventory)
+            {
+                uninitialized.Add(state.Reference);
+                continue;
+            }
             foreach (var item in inventory.Contents.Items)
                 if (item.Count > 0 && IsActorFood(item.FormKey))
                     found.Add(new(state.Reference, item.FormKey, item.Count, true, inventory.Contents.Revision));

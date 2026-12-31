@@ -35,7 +35,10 @@ internal static partial class CorpusInventory
             try
             {
                 var payload = record.ReadData();
-                payloadBytes = payload.Length; payloadSha256 = Hash(payload); byteOutcome = "read"; ++payloads;
+                payloadBytes = payload.Length;
+                payloadSha256 = Hash(payload);
+                byteOutcome = "read";
+                ++payloads;
                 try
                 {
                     var fields = record.ReadSubrecords().ToArray();
@@ -45,17 +48,26 @@ internal static partial class CorpusInventory
                         if (!layouts.TryGetValue(fieldKey, out var layout)) layouts.Add(fieldKey, layout = new());
                         layout.Add(field.Data.Length);
                     }
-                    layoutOutcome = "read"; ++layoutReads;
+                    layoutOutcome = "read";
+                    ++layoutReads;
                     if (record.Signature == "SCPT")
                     {
                         ++scripts;
-                        try { _ = FalloutScriptLocals.Read(record); localOutcome = "read"; }
+                        try
+                        {
+                            _ = FalloutScriptLocals.Read(record);
+                            localOutcome = "read";
+                        }
                         catch (Exception error) when (SourceFailure(error))
-                        { localOutcome = "failed"; failures.Add("script-locals", record.Plugin.Path, error, owner); }
+                        {
+                            localOutcome = "failed";
+                            failures.Add("script-locals", record.Plugin.Path, error, owner);
+                        }
                     }
                     foreach (var body in fields.Where(field => field.Signature == "SCTX"))
                     {
-                        ++bodies; ++sourceBodyCount;
+                        ++bodies;
+                        ++sourceBodyCount;
                         try
                         {
                             var source = FalloutDialogueTopic.ScriptText(body.Data.Span);
@@ -71,23 +83,39 @@ internal static partial class CorpusInventory
                                     callers.Add(record.FormKey);
                                 }
                             }
-                            ++parsedBodies; ++parsedSourceBodies;
+                            ++parsedBodies;
+                            ++parsedSourceBodies;
                         }
                         catch (Exception error) when (SourceFailure(error))
                         { failures.Add("script-parser", record.Plugin.Path, error, new { owner, bodyIndex = sourceBodyCount - 1 }); }
                     }
                 }
                 catch (Exception error) when (SourceFailure(error))
-                { layoutOutcome = "failed"; failures.Add("record-layout", record.Plugin.Path, error, owner); }
+                {
+                    layoutOutcome = "failed";
+                    failures.Add("record-layout", record.Plugin.Path, error, owner);
+                }
             }
             catch (Exception error) when (SourceFailure(error))
             { failures.Add("record-payload-bytes", record.Plugin.Path, error, owner); }
             WriteRow(rows, new
             {
-                owner, runtimeFormId = records.RuntimeFormId(key), record.RawFormId, record.Flags, record.FormVersion,
+                owner,
+                runtimeFormId = records.RuntimeFormId(key),
+                record.RawFormId,
+                record.Flags,
+                record.FormVersion,
                 storedExtent = new { record.HeaderOffset, record.DataOffset, record.StoredSize, record.IsCompressed },
-                byteOutcome, payloadBytes, payloadSha256, layoutOutcome, localOutcome, sourceBodyCount, parsedSourceBodies,
-                semanticAcceptance = "uninspected", compiledExecution = "uninspected", runtimeAcceptance = "uninspected"
+                byteOutcome,
+                payloadBytes,
+                payloadSha256,
+                layoutOutcome,
+                localOutcome,
+                sourceBodyCount,
+                parsedSourceBodies,
+                semanticAcceptance = "uninspected",
+                compiledExecution = "uninspected",
+                runtimeAcceptance = "uninspected"
             });
             if (++visited % 100000 == 0) Console.Error.WriteLine($"CORPUS records={visited}/{keys.Length} seconds={watch.Elapsed.TotalSeconds:F1}");
         }
@@ -97,7 +125,10 @@ internal static partial class CorpusInventory
             .Select(pair => new { record = pair.Key.Record, field = pair.Key.Field, layout = pair.Value.Report() }).ToArray());
         return new(visited, effective, deleted, payloads, layoutReads, new
         {
-            recordTypes = counts, scripts, sourceBodies = bodies, parsedBodies,
+            recordTypes = counts,
+            scripts,
+            sourceBodies = bodies,
+            parsedBodies,
             scriptEvents = events.OrderByDescending(pair => pair.Value.Count).Select(pair => new { name = pair.Key, owners = pair.Value.Count }).ToArray(),
             scriptCommands = commands.OrderByDescending(pair => pair.Value.Count).Select(pair => new { name = pair.Key, owners = pair.Value.Count }).ToArray(),
             commandNameCoverage = layoutReads == visited && parsedBodies == bodies ? "all-parsed-direct-statement-command-names" : "unknown-in-unread-layout-or-parser-failed-bodies",
@@ -112,7 +143,9 @@ internal static partial class CorpusInventory
                 boundary = "CommandNames inventories direct statement names only. Expression functions and legacy command argument calls are not inventoried or executed; parser/layout completion does not admit them."
             },
             denominator = "All registered non-TES4 identities, resolved through TryGetWinner including deletion; plugin headers remain container bytes.",
-            subrecordSemantics = "uninspected", compiledAuthority = "uninspected", branchExecution = "uninspected"
+            subrecordSemantics = "uninspected",
+            compiledAuthority = "uninspected",
+            branchExecution = "uninspected"
         });
     }
 }

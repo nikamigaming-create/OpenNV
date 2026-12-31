@@ -13,13 +13,15 @@ internal partial class RuntimeNativePlayer
             !GetMeta("opennv_source_pipboy_enabled", false).AsBool()) return false;
         for (byte slot = 1; slot <= 8; slot++)
         {
-            // NV reserves the second binding for ammunition swap.
-            if (slot == 2 && _inputControls?.Get(18) is not null) continue;
             var pressed = _inputControls is not null
                 ? input.IsActionPressed(RuntimeNativeInputControls.Action(16 + slot), allowEcho: false)
                 : input is InputEventKey { Pressed: true, Echo: false } key && key.PhysicalKeycode == Key.Key1 + slot - 1;
             if (!pressed) continue;
-            try { UseInventoryHotkey?.Invoke(slot); }
+            // The newer game keeps the second key for the kind of ammunition.
+            try
+            {
+                if (slot == 2 && _presentationRecords is { IsStandaloneFallout3: false }) SwapAmmunition(); else UseInventoryHotkey?.Invoke(slot);
+            }
             catch (Exception error) { GD.PushError($"OPENNV_INVENTORY_HOTKEY_FAILED slot={slot}: {error.Message}"); }
             return true;
         }

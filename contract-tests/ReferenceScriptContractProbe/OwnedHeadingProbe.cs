@@ -56,7 +56,8 @@ internal static class OwnedHeadingProbe
                 dad && jonas && MathF.Abs((float)world.Get(trigger.FormKey).Read(angle.Index) + degrees) > .001f)
                 throw new InvalidDataException("Original photo trigger changed readiness or relative heading.");
             var savedWorld = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(savedWorld);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(savedWorld);
             if (Math.Abs(cold.Get(trigger.FormKey).Read(angle.Index) - world.Get(trigger.FormKey).Read(angle.Index)) > .0001)
                 throw new InvalidDataException("Photo trigger lost its source local on cold reference restoration.");
             result = scripts.DispatchFrame(trigger.FormKey, [new("OnTriggerLeave", player)], .1).Single();

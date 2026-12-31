@@ -24,10 +24,10 @@ internal static class FalloutReferenceIdentity
 
     internal static bool Matches(FalloutPluginStack records, FalloutFormKey reference, FalloutFormKey requested)
     {
-        foreach (var key in new[] { reference, requested })
-            if (!FalloutEngineIdentity.IsPlayerReference(records, key) &&
-                (!records.TryGetEffective(key, out var placed) || placed.Signature is not ("REFR" or "ACHR" or "ACRE")))
-                throw new InvalidDataException("Reference comparison has no winning placed source.");
+        if (!FalloutEngineIdentity.IsPlayerReference(records, reference) &&
+            (!records.TryGetEffective(reference, out var placed) || placed.Signature is not ("REFR" or "ACHR" or "ACRE")))
+            throw new InvalidDataException("Reference comparison has no winning placed source.");
+        // Compared with a kind of thing, or with nothing at all, nobody is the one.
         return reference == requested;
     }
 

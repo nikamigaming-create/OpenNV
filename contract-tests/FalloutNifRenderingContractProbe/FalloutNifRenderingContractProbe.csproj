@@ -7,15 +7,24 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutDistantCells.cs" Link="FalloutDistantCells.cs" />
+    <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutMultiReferenceLod.cs" Link="FalloutMultiReferenceLod.cs" />
+    <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutPackedTriangles.cs" Link="FalloutPackedTriangles.cs" />
+    <Compile Include="../../runtime/src/Formats/Gamebryo/Fallout4Material.cs" Link="Fallout4Material.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.ConvexLists.cs" Link="FalloutNifFile.ConvexLists.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.Particles.cs" Link="FalloutNifFile.Particles.cs" />
+    <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.Extras.cs" Link="FalloutNifFile.Extras.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.ParticleShapesColors.cs" Link="FalloutNifFile.ParticleShapesColors.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifSurfaceInputs.cs" Link="FalloutNifSurfaceInputs.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutBc1Alpha.cs" Link="FalloutBc1Alpha.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutLeafPicture.cs" Link="FalloutLeafPicture.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifVertexColors.cs" Link="FalloutNifVertexColors.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifHairShading.cs" Link="FalloutNifHairShading.cs" />
     <Compile Include="..\..\runtime\src\Formats\Gamebryo\FalloutNifFile.cs" Link="FalloutNifFile.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifFile.Physics.cs" Link="FalloutNifFile.Physics.cs" />
+    <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifAnimationSampler.cs" Link="FalloutNifAnimationSampler.cs" />
+    <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifQuaternionCurve.cs" Link="FalloutNifQuaternionCurve.cs" />
+    <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifHardwareSkin.cs" Link="FalloutNifHardwareSkin.cs" />
     <Compile Include="../../runtime/src/Formats/Gamebryo/FalloutNifMorphAnimation.cs" Link="FalloutNifMorphAnimation.cs" />
     <Compile Include="..\..\runtime\src\Formats\Gamebryo\FalloutNifSkinContract.cs" Link="FalloutNifSkinContract.cs" />
     <Compile Include="..\..\runtime\src\Formats\Gamebryo\FalloutNifTriangleWinding.cs" Link="FalloutNifTriangleWinding.cs" />
@@ -23,5 +32,6 @@
     <Compile Include="..\..\runtime\src\Formats\Gamebryo\FalloutNifAlpha.cs" Link="FalloutNifAlpha.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutBsaArchive.cs" Link="FalloutBsaArchive.cs" />
     <Compile Include="../../runtime/src/Content/FalloutDeflateExtent.cs" Link="FalloutDeflateExtent.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutZlibFrame.cs" Link="FalloutZlibFrame.cs" />
   </ItemGroup>
 </Project>

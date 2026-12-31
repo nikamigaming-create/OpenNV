@@ -26,8 +26,14 @@ internal static class PendingPublicationProbe
     private static void TimelyCompletionObservedLate()
     {
         var fixture = new Fixture();
-        var pending = fixture.Start(() => { fixture.Now = 249; return Success(); });
-        fixture.Now = 10; fixture.Run(); fixture.Now = 400;
+        var pending = fixture.Start(() =>
+        {
+            fixture.Now = 249;
+            return Success();
+        });
+        fixture.Now = 10;
+        fixture.Run();
+        fixture.Now = 400;
         var result = pending.Observe();
         Require(result.Completed && !result.NewLoss && !result.Lost && result.Timing.TotalMilliseconds == 249 &&
             pending.CanClearFailureMarker(0), "Late owner observation rejected an on-time immutable completion.");
@@ -39,8 +45,14 @@ internal static class PendingPublicationProbe
         foreach (var completed in new double[] { 250, 251 })
         {
             var fixture = new Fixture();
-            var pending = fixture.Start(() => { fixture.Now = completed; return Success(); });
-            fixture.Now = 1; fixture.Run(); fixture.Now = 500;
+            var pending = fixture.Start(() =>
+            {
+                fixture.Now = completed;
+                return Success();
+            });
+            fixture.Now = 1;
+            fixture.Run();
+            fixture.Now = 500;
             var result = pending.Observe();
             Require(result.Completed && result.NewLoss && result.Lost && result.Timing.TotalMilliseconds == completed &&
                 !pending.CanClearFailureMarker(0) && !pending.Observe().NewLoss,
@@ -65,14 +77,16 @@ internal static class PendingPublicationProbe
                 "Repeated pending requests multiplied a writer or its loss.");
         }
         Require(fixture.CommandTicks == 16 && fixture.Writes == 0, "A pending writer blocked owner command progress.");
-        fixture.Now = 300; fixture.Run();
+        fixture.Now = 300;
+        fixture.Run();
         var result = pending.Observe();
         Require(result is { Completed: true, NewLoss: false, Lost: true } &&
             ReferenceEquals(result.Failure?.InnerException, sourceFailure) && !pending.CanClearFailureMarker(0),
             "Terminal failure lost its original source, cleared the marker or counted an existing timeout twice.");
         var direct = new Fixture();
         var fault = direct.Start(() => throw sourceFailure);
-        direct.Now = 1; direct.Run();
+        direct.Now = 1;
+        direct.Run();
         Require(fault.Observe() is { NewLoss: true, Receipt.Error: IOException } && !fault.Observe().NewLoss,
             "An on-time write fault was accepted or counted repeatedly.");
     }
@@ -80,14 +94,24 @@ internal static class PendingPublicationProbe
     private static void QueueAndWorkerTiming()
     {
         var queued = new Fixture();
-        var queueLate = queued.Start(() => { queued.Now = 261; return Success(); });
-        queued.Now = 260; queued.Run();
+        var queueLate = queued.Start(() =>
+        {
+            queued.Now = 261;
+            return Success();
+        });
+        queued.Now = 260;
+        queued.Run();
         var queue = queueLate.Observe();
         Require(queue.NewLoss && queue.Timing.QueueMilliseconds == 260 && queue.Timing.WorkerMilliseconds == 1,
             "Queue delay escaped the deadline or became worker time.");
         var working = new Fixture();
-        var workerLate = working.Start(() => { working.Now = 260; return Success(); });
-        working.Now = 1; working.Run();
+        var workerLate = working.Start(() =>
+        {
+            working.Now = 260;
+            return Success();
+        });
+        working.Now = 1;
+        working.Run();
         var worker = workerLate.Observe();
         Require(worker.NewLoss && worker.Timing.QueueMilliseconds == 1 && worker.Timing.WorkerMilliseconds == 259,
             "Writer delay escaped the deadline or became queue time.");
@@ -120,7 +144,8 @@ internal static class PendingPublicationProbe
             try
             {
                 Require(!pending.Observe().Lost, "Pending writer failed before its interval.");
-                Volatile.Write(ref now, 250); ++commands;
+                Volatile.Write(ref now, 250);
+                ++commands;
                 Require(pending.Observe() is { NewLoss: true, Completed: false },
                     "Stalled write did not expose its owner deadline.");
             }
@@ -141,7 +166,8 @@ internal static class PendingPublicationProbe
         {
             Require(entered.Wait(limit), "Controlled writer did not enter its held I/O callback.");
             Volatile.Write(ref now, 249);
-            owner.Start(); ownerStarted = true;
+            owner.Start();
+            ownerStarted = true;
             Require(observed.Wait(limit), "A held writer prevented the independent owner from observing its deadline.");
             if (ownerFailure is not null) throw new InvalidDataException("Independent publication owner failed.", ownerFailure);
         }
@@ -164,11 +190,14 @@ internal static class PendingPublicationProbe
         long cumulativeLoss = 1;
         var stale = new Fixture();
         var priorGeneration = stale.Start(() => Success(), generation: 0);
-        stale.Now = 1; stale.Run(); _ = priorGeneration.Observe();
+        stale.Now = 1;
+        stale.Run();
+        _ = priorGeneration.Observe();
         Require(!priorGeneration.CanClearFailureMarker(cumulativeLoss), "Old snapshot erased a newer owner failure marker.");
         var fresh = new Fixture();
         var currentGeneration = fresh.Start(() => Success(), generation: cumulativeLoss);
-        fresh.Now = 1; fresh.Run();
+        fresh.Now = 1;
+        fresh.Run();
         Require(!currentGeneration.Observe().Lost && currentGeneration.CanClearFailureMarker(cumulativeLoss) &&
             currentGeneration.Timing.SnapshotFailureGeneration == 1 && cumulativeLoss == 1,
             "Fresh snapshot could not clear its marker or reset the cumulative loss counter.");
@@ -182,7 +211,11 @@ internal static class PendingPublicationProbe
         try
         {
             _ = LiveHarnessPendingPublication.Start(1, 0, () => 0,
-                () => { wrote = true; return Success(); }, _ => throw original);
+                () =>
+                {
+                    wrote = true;
+                    return Success();
+                }, _ => throw original);
             throw new InvalidDataException("Scheduler failure was accepted.");
         }
         catch (InvalidOperationException error) when (ReferenceEquals(error, original)) { }
@@ -190,7 +223,11 @@ internal static class PendingPublicationProbe
         var fixture = new Fixture { Now = 10 };
         var pending = fixture.Start(Success);
         fixture.Now = 9;
-        try { _ = pending.Observe(); throw new InvalidOperationException("Regressed owner clock was accepted."); }
+        try
+        {
+            _ = pending.Observe();
+            throw new InvalidOperationException("Regressed owner clock was accepted.");
+        }
         catch (InvalidDataException) { }
         fixture.Run(); // The worker also sees the invalid clock and must settle as an explicit fault.
         fixture.Now = 10;
@@ -199,8 +236,14 @@ internal static class PendingPublicationProbe
             fixture.Writes == 0 && !pending.CanClearFailureMarker(0), "Worker clock failure hung, ran I/O or cleared the marker.");
         var dual = new Fixture { Now = 10 };
         var sourceFailure = new IOException("Injected I/O failure before a regressed completion clock.");
-        var both = dual.Start(() => { dual.Now = 9; throw sourceFailure; });
-        dual.Run(); dual.Now = 10; both.Wait();
+        var both = dual.Start(() =>
+        {
+            dual.Now = 9;
+            throw sourceFailure;
+        });
+        dual.Run();
+        dual.Now = 10;
+        both.Wait();
         var dualResult = both.Observe();
         Require(dualResult is { NewLoss: true, Receipt.Error: AggregateException } &&
             ((AggregateException)dualResult.Receipt!.Error!).InnerExceptions.Any(error => ReferenceEquals(error, sourceFailure)) &&
@@ -274,14 +317,24 @@ internal static class PendingPublicationProbe
             LiveHarnessPendingPublication? pending = null;
             pending = fixture.Start(phase =>
             {
-                fixture.Now = 2; phase(LiveHarnessFilePhase.TextWriteStarted); Hold(LiveHarnessFilePhase.TextWriteStarted);
-                ++fixture.Now; phase(LiveHarnessFilePhase.TextWriteCompleted);
-                ++fixture.Now; phase(LiveHarnessFilePhase.CommitStarted); Hold(LiveHarnessFilePhase.CommitStarted);
-                ++fixture.Now; phase(LiveHarnessFilePhase.CommitCompleted); Hold(LiveHarnessFilePhase.CommitCompleted);
-                ++fixture.Now; return Success();
+                fixture.Now = 2;
+                phase(LiveHarnessFilePhase.TextWriteStarted);
+                Hold(LiveHarnessFilePhase.TextWriteStarted);
+                ++fixture.Now;
+                phase(LiveHarnessFilePhase.TextWriteCompleted);
+                ++fixture.Now;
+                phase(LiveHarnessFilePhase.CommitStarted);
+                Hold(LiveHarnessFilePhase.CommitStarted);
+                ++fixture.Now;
+                phase(LiveHarnessFilePhase.CommitCompleted);
+                Hold(LiveHarnessFilePhase.CommitCompleted);
+                ++fixture.Now;
+                return Success();
             }, publication: 155);
-            fixture.Now = 1; fixture.Run();
-            var completed = pending.Observe(); history.Observe(completed);
+            fixture.Now = 1;
+            fixture.Run();
+            var completed = pending.Observe();
+            history.Observe(completed);
             Require(completed is { Completed: true, Lost: true, NewLoss: false, Receipt.Error: null } &&
                 !pending.CanClearFailureMarker(0) && losses == 1 && history.LastFailed is { Completed: true, Write: not null, WriterError: null } &&
                 history.LastFailed.Timing == completed.Timing && history.LastFailed.Failure is not null,
@@ -300,14 +353,21 @@ internal static class PendingPublicationProbe
             var healthy = new Fixture { Now = 300 };
             var successor = healthy.Start(phase =>
             {
-                healthy.Now = 302; phase(LiveHarnessFilePhase.TextWriteStarted);
-                healthy.Now = 303; phase(LiveHarnessFilePhase.TextWriteCompleted);
-                healthy.Now = 304; phase(LiveHarnessFilePhase.CommitStarted);
-                healthy.Now = 305; phase(LiveHarnessFilePhase.CommitCompleted);
-                healthy.Now = 306; return Success();
+                healthy.Now = 302;
+                phase(LiveHarnessFilePhase.TextWriteStarted);
+                healthy.Now = 303;
+                phase(LiveHarnessFilePhase.TextWriteCompleted);
+                healthy.Now = 304;
+                phase(LiveHarnessFilePhase.CommitStarted);
+                healthy.Now = 305;
+                phase(LiveHarnessFilePhase.CommitCompleted);
+                healthy.Now = 306;
+                return Success();
             }, generation: losses, publication: 156);
-            healthy.Now = 301; healthy.Run();
-            var next = successor.Observe(); history.Observe(next);
+            healthy.Now = 301;
+            healthy.Run();
+            var next = successor.Observe();
+            history.Observe(next);
             Require(!next.Lost && !next.NewLoss && successor.CanClearFailureMarker(losses) && losses == 1 &&
                 ReferenceEquals(history.LastFailed, retained) && history.LatestTiming?.Publication == 156,
                 "Healthy publication erased completed failure history or changed its failure generation.");
@@ -320,10 +380,12 @@ internal static class PendingPublicationProbe
             {
                 if (phase != heldPhase) return;
                 fixture.Now = 249;
-                var onTime = pending!.Observe(); history.Observe(onTime);
+                var onTime = pending!.Observe();
+                history.Observe(onTime);
                 Require(!onTime.Lost && history.LastFailed is null, "File phase failed before the exact publication deadline.");
                 fixture.Now = 250;
-                var late = pending.Observe(); history.Observe(late);
+                var late = pending.Observe();
+                history.Observe(late);
                 if (late.NewLoss) ++losses;
                 Require(late is { Completed: false, Lost: true, NewLoss: true } && late.Timing.FilePhase == phase &&
                     late.Timing.CompletedMilliseconds is null && history.LastFailed is { Completed: false },
@@ -343,17 +405,22 @@ internal static class PendingPublicationProbe
             var sourceError = new IOException(new string('x', 2200));
             var pending = fixture.Start(phase =>
             {
-                fixture.Now = 2; phase(LiveHarnessFilePhase.TextWriteStarted);
+                fixture.Now = 2;
+                phase(LiveHarnessFilePhase.TextWriteStarted);
                 if (failedPhase == LiveHarnessFilePhase.CommitStarted)
                 {
-                    fixture.Now = 3; phase(LiveHarnessFilePhase.TextWriteCompleted);
-                    fixture.Now = 4; phase(LiveHarnessFilePhase.CommitStarted);
+                    fixture.Now = 3;
+                    phase(LiveHarnessFilePhase.TextWriteCompleted);
+                    fixture.Now = 4;
+                    phase(LiveHarnessFilePhase.CommitStarted);
                 }
                 throw sourceError;
             });
-            fixture.Now = 1; fixture.Run();
+            fixture.Now = 1;
+            fixture.Run();
             var result = pending.Observe();
-            var history = new LiveHarnessPublicationHistory(); history.Observe(result);
+            var history = new LiveHarnessPublicationHistory();
+            history.Observe(result);
             Require(result.NewLoss && result.Completed && !pending.Observe().NewLoss && ReferenceEquals(result.Receipt?.Error, sourceError) &&
                 result.Timing.FilePhase == failedPhase && result.Timing.CommitCompletedMilliseconds is null &&
                 history.LastFailed?.WriterError is { Type: "System.IO.IOException", MessageTruncated: true, Message.Length: 2048 } error &&
@@ -364,18 +431,26 @@ internal static class PendingPublicationProbe
                 Require(result.Timing.TextWriteCompletedMilliseconds is null, "Failed text write acquired a completion timestamp.");
         }
         var invalid = new Fixture();
-        var outOfOrder = invalid.Start(phase => { phase(LiveHarnessFilePhase.CommitStarted); return Success(); });
-        invalid.Now = 1; invalid.Run();
+        var outOfOrder = invalid.Start(phase =>
+        {
+            phase(LiveHarnessFilePhase.CommitStarted);
+            return Success();
+        });
+        invalid.Now = 1;
+        invalid.Run();
         Require(outOfOrder.Observe() is { NewLoss: true, Receipt.Error: InvalidDataException, Timing.FilePhase: null },
             "Out-of-order phase marker was silently accepted.");
         var regressed = new Fixture { Now = 10 };
         var clockFault = regressed.Start(phase =>
         {
             phase(LiveHarnessFilePhase.TextWriteStarted);
-            regressed.Now = 10; phase(LiveHarnessFilePhase.TextWriteCompleted);
+            regressed.Now = 10;
+            phase(LiveHarnessFilePhase.TextWriteCompleted);
             return Success();
         });
-        regressed.Now = 11; regressed.Run(); regressed.Now = 11;
+        regressed.Now = 11;
+        regressed.Run();
+        regressed.Now = 11;
         Require(clockFault.Observe() is
         {
             NewLoss: true, Receipt.Error: not null,
@@ -400,7 +475,8 @@ internal static class PendingPublicationProbe
             phase(LiveHarnessFilePhase.CommitCompleted);
             throw sourceError;
         }, publication: 539);
-        fixture.Now = 1; fixture.Run();
+        fixture.Now = 1;
+        fixture.Run();
         LiveHarnessPublicationObservation? observation = null;
         LiveHarnessPublicationTiming? terminalTiming = null;
         Exception? observerFailure = null, accessorFailure = null;
@@ -428,7 +504,8 @@ internal static class PendingPublicationProbe
         try
         {
             Require(formatting.Wait(limit), "The controlled exception formatter was not entered.");
-            accessor.Start(); accessorStarted = true;
+            accessor.Start();
+            accessorStarted = true;
             Require(accessed.Wait(limit), "Virtual diagnostic formatting held the worker phase/completion gate.");
         }
         finally
@@ -446,14 +523,17 @@ internal static class PendingPublicationProbe
             ReferenceEquals(observation.Receipt?.Error, sourceError) && ReferenceEquals(observation.Failure?.InnerException, sourceError) &&
             ReferenceEquals(observation.Timing, terminalTiming) && !pending.Observe().NewLoss,
             "Diagnostic formatting changed its immutable receipt, original error identity or exactly-once loss admission.");
-        var history = new LiveHarnessPublicationHistory(); history.Observe(observation!);
+        var history = new LiveHarnessPublicationHistory();
+        history.Observe(observation!);
         var retained = history.LastFailed;
         Require(retained is { Completed: true, WriterError: not null } &&
             retained.WriterError.Type == sourceError.GetType().FullName && retained.WriterError.HResult == sourceError.HResult &&
             retained.WriterError.Message == "Controlled writer error.", "Formatting lost the actual terminal writer error from retained history.");
         var healthy = new Fixture { Now = 10 };
         var successor = healthy.Start(Success, generation: 1);
-        healthy.Now = 11; healthy.Run(); history.Observe(successor.Observe());
+        healthy.Now = 11;
+        healthy.Run();
+        history.Observe(successor.Observe());
         Require(ReferenceEquals(history.LastFailed, retained) && successor.CanClearFailureMarker(1) && !pending.CanClearFailureMarker(1),
             "A healthy successor erased diagnostic failure history or cleared the failed publication's marker capability.");
         _ = JsonSerializer.Serialize(history.LastFailed);
@@ -474,7 +554,10 @@ internal static class PendingPublicationProbe
     }
 
     private static LiveHarnessFileWrite Success() => new(1, 1, null, null);
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private sealed class Fixture
     {
         internal double Now;
@@ -482,10 +565,18 @@ internal static class PendingPublicationProbe
         internal int CommandTicks;
         internal List<Action> Scheduled { get; } = [];
         internal LiveHarnessPendingPublication Start(Func<LiveHarnessFileWrite> write, long generation = 0) =>
-            LiveHarnessPendingPublication.Start(1, generation, () => Now, () => { ++Writes; return write(); }, Scheduled.Add);
+            LiveHarnessPendingPublication.Start(1, generation, () => Now, () =>
+            {
+                ++Writes;
+                return write();
+            }, Scheduled.Add);
         internal LiveHarnessPendingPublication Start(Func<Action<LiveHarnessFilePhase>, LiveHarnessFileWrite> write,
             long generation = 0, long publication = 1) =>
-            LiveHarnessPendingPublication.Start(publication, generation, () => Now, phase => { ++Writes; return write(phase); }, Scheduled.Add);
+            LiveHarnessPendingPublication.Start(publication, generation, () => Now, phase =>
+            {
+                ++Writes;
+                return write(phase);
+            }, Scheduled.Add);
         internal void Run() => Scheduled.Single()();
     }
 }

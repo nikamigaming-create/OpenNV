@@ -1,0 +1,43 @@
+{
+  "Schema": "opennv-classic-manners/v1",
+  "Folder": "meshes/characters/_male/idleanims/",
+  "FemaleForms": {
+    "dialogbodyshiftrighttalka": "dialogbodyshiftrightfemaletalka",
+    "dialogbodyshiftrighttalkb": "dialogbodyshiftrightfemaletalkb",
+    "dialogbodyshiftrighttalkc": "dialogbodyshiftrightfemaletalkc",
+    "dialogbodyshiftrighttalkd": "dialogbodyshiftrightfemaletalkd",
+    "dialogbodyshiftrighttalke": "dialogbodyshiftrightfemaletalke",
+    "dialogbodyshiftrightlistena": "dialogbodyshiftrightfemalelistena",
+    "sitchairtalka": "chairfemaletalka",
+    "sitchairtalkb": "chairfemaletalkb",
+    "sitchairlistena": "chairfemalelistena"
+  },
+  "Standing": {
+    "Good": {
+      "Talking": ["talk_rhopenfrwd060", "talk_rhopenfrwd070", "talk_rhopenup070", "talk_rhopenup071", "talk_rhopenright060", "talk_rhopenleft085", "talk_rhopendown065", "talk_rhopendown080", "talk_rhopendown085", "talk_lhopenfrwd090", "talk_lhopenfrwd095", "talk_lhopenfrwd125", "talk_lhopenself105", "talk_lhopenup060", "talk_lhopenup070", "talk_lhopenup085", "talk_lhopenup100", "talk_lhopenleft050", "talk_lhopenleft110", "handsonheart", "dialogbodyshiftrighttalka", "dialogbodyshiftrighttalkb", "dialogbodyshiftrighttalkc", "dialogpanobodyshifttalkd"],
+      "Listening": ["dialogbodyshiftrightlistena", "dialogpanobodyshiftlistena", "dialognobodyshiftlistena", "talk_bhidlefolded250"]
+    },
+    "Neutral": {
+      "Talking": ["dialognobodyshifttalka", "dialognobodyshifttalkb", "dialognobodyshifttalkc", "dialognobodyshifttalkd", "dialognobodyshifttalke", "dialogbodyshiftrighttalka", "dialogbodyshiftrighttalkb", "dialogbodyshiftrighttalkc", "dialogbodyshiftrighttalkd", "dialogbodyshiftrighttalke", "dialogpanobodyshifttalka", "dialogpanobodyshifttalkb", "dialogpanobodyshifttalkc", "dialogpanobodyshifttalkd", "dialogpanobodyshifttalke", "talk_rhcasuala124", "talk_rhcasualb100", "talk_rhcasualc110", "talk_rhcasuald110", "talk_rhcasuale100", "talk_rhcasualf090", "talk_rhcasualg090", "talk_rhcasualh060", "talk_rhcasuali100", "talk_lhcasuala124", "talk_lhcasualb100", "talk_lhcasualc110", "talk_lhcasuald110", "talk_lhcasuale100", "talk_lhcasualf090", "talk_lhcasualg090", "talk_lhcasualh060", "talk_lhcasuali100", "talk_rhgesturea124", "talk_rhgestureb100", "talk_rhgesturec110", "talk_rhgestured110"],
+      "Listening": ["dialognobodyshiftlistena", "dialogbodyshiftrightlistena", "dialogpanobodyshiftlistena", "talk_musinga", "talk_bhidlefolded330", "talk_bhidlefolded340"]
+    },
+    "Bad": {
+      "Talking": ["dialogarmscrossedtalka", "dialogarmscrossedtalkb", "dialogarmscrossedtalkc", "dialogarmscrossedtalkd", "dialogarmscrossedtalke", "talk_bhdefensivea150", "talk_bhdefensiveb090", "talk_bhdefensivec100", "talk_bhdefensived070", "talk_bhdefensivee120", "talk_bhdefensivef110", "talk_bhdefensiveg070", "talk_rhpointfrwd060", "talk_rhpointfrwd070", "talk_rhpointdown065", "talk_rhpointdown080", "talk_rhpointdown085", "talk_rhpointup070", "talk_rhpointup071", "talk_lhpointfrwd090", "talk_lhpointfrwd095", "talk_lhpointfrwd125"],
+      "Listening": ["dialogarmscrossedlistena", "handsonhip"]
+    }
+  },
+  "Seated": {
+    "Good": {
+      "Talking": ["sitchairtalka", "sitchairtalkb", "sitchairtalkc", "sitchairtalktoplayera", "sitchairtalktoplayerb"],
+      "Listening": ["sitchairlistena", "sitchairlistenb", "sitchairlistentoplayera"]
+    },
+    "Neutral": {
+      "Talking": ["sitchairtalka", "sitchairtalkb", "sitchairtalkc", "sitchairtalkd", "sitchairtalktoplayera", "sitchairtalktoplayerb"],
+      "Listening": ["sitchairlistena", "sitchairlistenb", "sitchairlistenc", "sitchairlistentoplayera"]
+    },
+    "Bad": {
+      "Talking": ["sitchairtalkd", "sitchairtalktoplayerc", "sitchairtalktoplayerd"],
+      "Listening": ["sitchairlistenc", "sitchairlistentoplayerb", "sitchairlistentoplayerc"]
+    }
+  }
+}

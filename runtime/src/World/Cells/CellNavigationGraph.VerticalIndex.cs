@@ -47,20 +47,23 @@ internal sealed partial class CellNavigationGraph
                         minimum = new(Math.Min(minimum.X, next.Minimum.X), Math.Min(minimum.Y, next.Minimum.Y));
                         maximum = new(Math.Max(maximum.X, next.Maximum.X), Math.Max(maximum.Y, next.Maximum.Y));
                     }
-                    var slot = nodes.Count; nodes.Add(default);
+                    var slot = nodes.Count;
+                    nodes.Add(default);
                     if (count <= 8) nodes[slot] = new(minimum, maximum, start, count, -1, -1);
                     else
                     {
                         var axis = (double)maximum.Y - minimum.Y > (double)maximum.X - minimum.X ? 1 : 0;
                         Array.Sort(_triangles, start, count, Comparer<int>.Create((left, right) =>
                         {
-                            var a = bounds[left]; var b = bounds[right];
+                            var a = bounds[left];
+                            var b = bounds[right];
                             var order = ((double)a.Minimum[axis] + a.Maximum[axis]).CompareTo(
                                 (double)b.Minimum[axis] + b.Maximum[axis]);
                             return order != 0 ? order : left.CompareTo(right);
                         }));
                         var half = count / 2;
-                        var left = Build(start, half); var right = Build(start + half, count - half);
+                        var left = Build(start, half);
+                        var right = Build(start + half, count - half);
                         nodes[slot] = new(minimum, maximum, 0, 0, left, right);
                     }
                     return slot;
@@ -83,7 +86,8 @@ internal sealed partial class CellNavigationGraph
                     point.X > node.Maximum.X || point.Y > node.Maximum.Y) return;
                 if (node.Count == 0)
                 {
-                    Visit(node.Left, point, ref best); Visit(node.Right, point, ref best);
+                    Visit(node.Left, point, ref best);
+                    Visit(node.Right, point, ref best);
                     return;
                 }
                 for (var offset = node.Start; offset < node.Start + node.Count; offset++)

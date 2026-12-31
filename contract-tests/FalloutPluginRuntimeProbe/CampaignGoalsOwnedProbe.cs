@@ -44,38 +44,57 @@ internal static class CampaignGoalsOwnedProbe
             schema = "opennv-owned-campaign-goals/v1",
             quest = new
             {
-                form = quest.FormKey.ToString(), winner = quest.Plugin.Name, masters = quest.Plugin.Masters,
+                form = quest.FormKey.ToString(),
+                winner = quest.Plugin.Name,
+                masters = quest.Plugin.Masters,
                 sourceSha256 = hashes[quest.FormKey]
             },
             targets = targets.Select(target => new
             {
-                target.Objective, target.Ordinal, reference = target.Reference.ToString(), target.Flags,
+                target.Objective,
+                target.Ordinal,
+                reference = target.Reference.ToString(),
+                target.Flags,
                 referenceWinner = records.GetEffective(target.Reference).Plugin.Name,
                 conditions = target.Conditions.Select(condition => new
                 {
                     condition.Flags,
                     comparison = float.IsFinite(condition.Comparison) ? (float?)condition.Comparison : null,
                     comparisonBits = BitConverter.SingleToUInt32Bits(condition.Comparison),
-                    condition.Function, condition.Argument1, condition.Argument2, condition.RunOn, condition.Reference,
+                    condition.Function,
+                    condition.Argument1,
+                    condition.Argument2,
+                    condition.RunOn,
+                    condition.Reference,
                     winner = condition.Owner.Plugin.Name
                 })
             }),
             portal = new
             {
-                source = source.FormKey.ToString(), sourceWinner = source.Plugin.Name,
-                sourceSha256 = hashes[source.FormKey], sourceFlags = source.Flags,
+                source = source.FormKey.ToString(),
+                sourceWinner = source.Plugin.Name,
+                sourceSha256 = hashes[source.FormKey],
+                sourceFlags = source.Flags,
                 sourceHasEnableParent = source.ReadSubrecords().Any(field => field.Signature == "XESP"),
                 sourceHasLock = source.ReadSubrecords().Any(field => field.Signature == "XLOC"),
-                destination = destination.FormKey.ToString(), destinationWinner = destination.Plugin.Name,
+                destination = destination.FormKey.ToString(),
+                destinationWinner = destination.Plugin.Name,
                 destinationSha256 = hashes[destination.FormKey],
-                fromCell = fromCell.ToString(), targetCell = targetCell.ToString(), teleport.Flags,
+                fromCell = fromCell.ToString(),
+                targetCell = targetCell.ToString(),
+                teleport.Flags,
                 orderedSourceDoors = route.Select(door => door.ToString()).ToArray()
             },
             portalGraphIssueCount = graph.Issues.Count,
             portalGraphIssues = graph.Issues.Select(issue => new
             {
-                reference = issue.Reference.ToString(), cell = issue.Cell?.ToString(),
-                destination = issue.Destination?.ToString(), issue.Winner, issue.HeaderOffset, issue.ErrorType, issue.Error
+                reference = issue.Reference.ToString(),
+                cell = issue.Cell?.ToString(),
+                destination = issue.Destination?.ToString(),
+                issue.Winner,
+                issue.HeaderOffset,
+                issue.ErrorType,
+                issue.Error
             }),
             wholePortalGraphAdmitted = graph.Issues.Count == 0,
             sourceUnchanged = true,

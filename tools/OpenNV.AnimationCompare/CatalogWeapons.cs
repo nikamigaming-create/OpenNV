@@ -40,7 +40,11 @@ internal static partial class Catalog
                             {
                                 string admission = "existing runtime effect owner";
                                 try { FalloutWeaponModifications.RequireRuntimeEffect(modification); }
-                                catch (NotSupportedException error) { admission = "unbound"; executionBlockers.Add(error.Message); }
+                                catch (NotSupportedException error)
+                                {
+                                    admission = "unbound";
+                                    executionBlockers.Add(error.Message);
+                                }
                                 modifications.Add(new(modification.Slot, modification.Item.ToString(), modification.Effect,
                                     modification.Value, modification.Secondary, admission));
                             }
@@ -56,10 +60,14 @@ internal static partial class Catalog
                             };
                             try { actions.Add(("reload", presentation.AnimationGroup + presentation.ReloadGroup)); }
                             catch (Exception error) when (SourceError(error))
-                            { Emit(rows, "weapon", weapon, null, model, null, "reload", perspective, $"mods:{mask}", [error.Message], References(weapon.FormKey.ToString()), mask, model); }
+                            {
+                                Emit(rows, "weapon", weapon, null, model, null, "reload", perspective, $"mods:{mask}", [error.Message], References(weapon.FormKey.ToString()), mask, model);
+                            }
                             try { actions.Add(("attack", presentation.AnimationGroup + presentation.AttackGroup)); }
                             catch (Exception error) when (SourceError(error))
-                            { Emit(rows, "weapon", weapon, null, model, null, "attack", perspective, $"mods:{mask}", [error.Message], References(weapon.FormKey.ToString()), mask, model); }
+                            {
+                                Emit(rows, "weapon", weapon, null, model, null, "attack", perspective, $"mods:{mask}", [error.Message], References(weapon.FormKey.ToString()), mask, model);
+                            }
                             if (rigs.Length == 0)
                                 Emit(rows, "weapon", weapon, null, model, null, "all-actions", perspective, $"mods:{mask}", ["No source humanoid presentation rig is resolved."], [], mask, model);
                             foreach (var (role, group) in actions)
@@ -93,12 +101,24 @@ internal static partial class Catalog
             var incomplete = new List<string>();
             foreach (var rig in rigs)
             {
-                if (rig.Failures.Count != 0) { incomplete.Add(rig.Id); continue; }
+                if (rig.Failures.Count != 0)
+                {
+                    incomplete.Add(rig.Id);
+                    continue;
+                }
                 var skeleton = ReadResource(rig.SkeletonPath);
-                if (!skeleton.Nodes.Any(node => node.Name == "Weapon")) { rejected.Add(rig.Id); continue; }
+                if (!skeleton.Nodes.Any(node => node.Name == "Weapon"))
+                {
+                    rejected.Add(rig.Id);
+                    continue;
+                }
                 var paths = rig.AnimationDirectories.SelectMany(directoryPath => content.ActorAnimations.Variants(directoryPath, group))
                     .Select(Canonical).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-                if (paths.Length == 0) { missing.Add(rig.Id); continue; }
+                if (paths.Length == 0)
+                {
+                    missing.Add(rig.Id);
+                    continue;
+                }
                 foreach (var path in paths)
                 {
                     var clip = ReadResource(path);

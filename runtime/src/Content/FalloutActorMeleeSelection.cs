@@ -20,7 +20,8 @@ internal static class FalloutActorMeleeSelection
 
     internal static float Distance(FalloutMeleeActorGeometry attacker, FalloutMeleeActorGeometry target)
     {
-        Require(attacker); Require(target);
+        Require(attacker);
+        Require(target);
         var offset = target.Position - attacker.Position;
         var attackerMinimum = attacker.Position.Y + attacker.MinimumHeight;
         var attackerMaximum = attacker.Position.Y + attacker.MaximumHeight;

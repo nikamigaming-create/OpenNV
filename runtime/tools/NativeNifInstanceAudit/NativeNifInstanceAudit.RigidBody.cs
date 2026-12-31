@@ -14,7 +14,8 @@ public partial class NativeNifInstanceAudit
         var second = prototype.InstantiatePlaced(new Transform3D(Basis.Identity, new Vector3(-8, 4, 2)));
         try
         {
-            AddChild(first); AddChild(second);
+            AddChild(first);
+            AddChild(second);
             var body = first.FindChildren("*", "", true, false).OfType<RuntimeNifRigidBody>().Single();
             var other = second.FindChildren("*", "", true, false).OfType<RuntimeNifRigidBody>().Single();
             var visual = body.GetParent<Node3D>();
@@ -32,6 +33,11 @@ public partial class NativeNifInstanceAudit
                 throw new InvalidDataException("Dynamic collision detached from its visual target or moved a sibling/prototype.");
             GD.Print($"OPENNV_NIF_RIGID_BODY_PASS model={model} fallingVisual=true collisionJoined=true clonedOwners=true sourcePrototype=unchanged ordinaryPickup=unverified");
         }
-        finally { first.Free(); second.Free(); prototype.Scene.Root.Free(); }
+        finally
+        {
+            first.Free();
+            second.Free();
+            prototype.Scene.Root.Free();
+        }
     }
 }

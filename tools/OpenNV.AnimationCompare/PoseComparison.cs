@@ -148,7 +148,8 @@ internal static class PoseComparison
         }
         return retail.Concat(candidate).SelectMany(Identities).Distinct(StringComparer.Ordinal).Select(resource =>
             {
-                var native = Observe(retail, resource); var ours = Observe(candidate, resource);
+                var native = Observe(retail, resource);
+                var ours = Observe(candidate, resource);
                 return new AnimationResourceComparison(resource, resource.Length == 0 ? "resource-identity-unobserved" :
                     ours.Samples == 0 ? "unobserved-in-candidate-take" : native.Samples == 0 ? "unobserved-in-reference-take" :
                     "observed-in-both; contribution-and-phase-unjoined", native, ours);
@@ -176,16 +177,27 @@ internal static class PoseComparison
                 var original = other.Layers.Single(value => value.Slot == layer.Slot && value.Resource == layer.Resource);
                 if (original.Begin is not { } begin || original.End is not { } end || end <= begin ||
                     original.Frequency <= 0 || Math.Abs(layer.Weight - original.Weight) > 1e-6)
-                { error = double.PositiveInfinity; break; }
+                {
+                    error = double.PositiveInfinity;
+                    break;
+                }
                 // Legacy elapsed clocks lack the source cycle mode. Only join
                 // their first interval; wrapping could mistake a clamped clip
                 // for a looping one. New observations expose source time.
                 var seconds = layer.Elapsed ? begin + layer.Seconds * original.Frequency : layer.Seconds;
-                if (seconds < begin || seconds > end) { error = double.PositiveInfinity; break; }
+                if (seconds < begin || seconds > end)
+                {
+                    error = double.PositiveInfinity;
+                    break;
+                }
                 var gap = Math.Abs(seconds - original.Seconds);
                 error = Math.Max(error, gap / original.Frequency);
             }
-            if (error < bestError) { best = index; bestError = error; }
+            if (error < bestError)
+            {
+                best = index;
+                bestError = error;
+            }
         }
         return best >= 0 && bestError <= options.PhaseToleranceSeconds ? new(best, "source-phase-joined") :
             new(-1, signatureSeen ? "matching-phase-not-recorded" : "active-layer-set-differs");
@@ -195,14 +207,16 @@ internal static class PoseComparison
     {
         var speed = new List<double>();
         double travel = 0, angleTravel = 0, maxAngle = 0, maxTransition = 0, maxWithin = 0;
-        var changes = 0; var intervals = 0;
+        var changes = 0;
+        var intervals = 0;
         var bases = samples.Select(sample => sample.RateTimeBasis).Distinct(StringComparer.Ordinal).ToArray();
         var timeBasis = bases.Length == 1 ? bases[0] : bases.Length == 0 ? "unobserved" : "mixed-unqualified";
         var simulationQualified = samples.Count > 1 && samples.All(sample => sample.SimulationRateQualified);
         MotionPeak? peak = null;
         for (var index = 1; index < samples.Count; index++)
         {
-            var previous = samples[index - 1]; var current = samples[index];
+            var previous = samples[index - 1];
+            var current = samples[index];
             var before = world ? previous.WorldBones : previous.Bones;
             var after = world ? current.WorldBones : current.Bones;
             if (before is null || after is null || !before.TryGetValue(key, out var a) || !after.TryGetValue(key, out var b)) continue;
@@ -219,9 +233,15 @@ internal static class PoseComparison
             var changed = Signature(previous) != Signature(current);
             var rate = delta is { } duration ? angle / duration : (double?)null;
             if (rate is { } value) speed.Add(value);
-            ++intervals; travel += distance; angleTravel += angle;
+            ++intervals;
+            travel += distance;
+            angleTravel += angle;
             maxAngle = Math.Max(maxAngle, angle);
-            if (changed) { ++changes; maxTransition = Math.Max(maxTransition, angle); }
+            if (changed)
+            {
+                ++changes;
+                maxTransition = Math.Max(maxTransition, angle);
+            }
             else maxWithin = Math.Max(maxWithin, angle);
             // Select the largest actual pose step independently of clock basis.
             if (peak is null || angle > peak.RotationDegrees)
@@ -237,18 +257,23 @@ internal static class PoseComparison
 
     private static TravelSummary Travel(IReadOnlyList<ObservedPose> samples, PoseComparisonOptions options)
     {
-        var moving = 0; var backwards = 0; double distance = 0; double? minimum = null;
+        var moving = 0;
+        var backwards = 0;
+        double distance = 0;
+        double? minimum = null;
         for (var index = 1; index < samples.Count; index++)
         {
             var displacement = samples[index].Body.Position - samples[index - 1].Body.Position;
             displacement.Y = 0;
-            var length = displacement.Length(); distance += length;
+            var length = displacement.Length();
+            distance += length;
             if (length <= options.MotionMeters) continue;
             var forward = Vector3.Transform(-Vector3.UnitZ, samples[index].Body.Rotation);
             forward.Y = 0;
             if (forward.LengthSquared() <= 0) throw new InvalidDataException("Actor facing has no horizontal direction.");
             var dot = Vector3.Dot(displacement / length, Vector3.Normalize(forward));
-            ++moving; if (dot < 0) ++backwards;
+            ++moving;
+            if (dot < 0) ++backwards;
             minimum = Math.Min(minimum ?? 1, dot);
         }
         return new(moving, backwards, distance, minimum);

@@ -17,14 +17,16 @@ internal static class OwnedInventoryCommandProbe
         var fields = quest.ReadSubrecords().ToArray();
         var begin = Array.FindIndex(fields, field => field.Signature == "INDX" && BinaryPrimitives.ReadInt16LittleEndian(field.Data.Span) == stage);
         if (begin < 0) throw new InvalidDataException("Selected stage is absent.");
-        var end = begin + 1; while (end < fields.Length && fields[end].Signature is not ("INDX" or "QOBJ")) end++;
+        var end = begin + 1;
+        while (end < fields.Length && fields[end].Signature is not ("INDX" or "QOBJ")) end++;
         bool InventoryCommand(string line) =>
             line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[0].Split('.')[^1].ToLowerInvariant() is
                 "removeallitems" or "additem" or "removeitem" or "equipitem" or "equipobject" or "unequipitem" or "resetinventory";
         var candidates = new List<FalloutPluginSubrecord[]>();
         for (var index = begin + 1; index < end;)
         {
-            var next = index + 1; while (next < end && fields[next].Signature != "QSDT") next++;
+            var next = index + 1;
+            while (next < end && fields[next].Signature != "QSDT") next++;
             var candidate = fields[index..next];
             if (candidate.Where(field => field.Signature == "SCTX").Any(field =>
                 FalloutDialogueTopic.CodeLines(FalloutDialogueTopic.ScriptText(field.Data.Span)).Any(InventoryCommand))) candidates.Add(candidate);
@@ -80,7 +82,8 @@ internal static class OwnedInventoryCommandProbe
             using var coldWorld = new FalloutReferenceWorld(records);
             coldWorld.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!);
             var snapshot = JsonSerializer.Deserialize<FalloutOpeningInventoryGrant>(JsonSerializer.Serialize(player.Capture()))!;
-            var coldPlayer = new FalloutPlayerInventory(); coldPlayer.Restore(snapshot.Inventory, snapshot.EquippedRuntimeFormIds.ToArray(), snapshot.InventoryRandomState);
+            var coldPlayer = new FalloutPlayerInventory();
+            coldPlayer.Restore(snapshot.Inventory, snapshot.EquippedRuntimeFormIds.ToArray(), snapshot.InventoryRandomState);
             void Execute(FalloutReferenceWorld references, FalloutPlayerInventory inventory)
             {
                 references.BindPlayerInventory(inventory);
@@ -106,7 +109,8 @@ internal static class OwnedInventoryCommandProbe
                         throw new InvalidDataException("Selected source removal lost its retained count or equipment identity.");
                 }
             }
-            Execute(world, player); Execute(coldWorld, coldPlayer);
+            Execute(world, player);
+            Execute(coldWorld, coldPlayer);
             if (JsonSerializer.Serialize(player.Capture()) != JsonSerializer.Serialize(coldPlayer.Capture()) ||
                 JsonSerializer.Serialize(world.Capture()) != JsonSerializer.Serialize(coldWorld.Capture()) ||
                 !SHA256.HashData(quest.ReadData()).AsSpan().SequenceEqual(hash))

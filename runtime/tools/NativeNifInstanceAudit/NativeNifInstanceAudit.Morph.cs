@@ -94,7 +94,8 @@ public partial class NativeNifInstanceAudit
                 Color? baseline = null;
                 foreach (var weights in MorphWeights)
                 {
-                    mesh.SetBlendShapeValue(0, weights[0]); mesh.SetBlendShapeValue(1, weights[1]);
+                    mesh.SetBlendShapeValue(0, weights[0]);
+                    mesh.SetBlendShapeValue(1, weights[1]);
                     for (var frame = 0; frame < 3; frame++)
                         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     using var pixels = view.GetTexture().GetImage();
@@ -115,31 +116,65 @@ public partial class NativeNifInstanceAudit
         Vector3[] vertices = [Vector3.Zero, new(2, 0, 0), new(0, 0, 2)];
         var normal = new Vector3(0.4f, 0.3f, MathF.Sqrt(0.75f));
         var tangent = new Vector3(0.6f, -0.8f, 0);
-        static void Vector(BinaryWriter writer, Vector3 value) { writer.Write(value.X); writer.Write(value.Y); writer.Write(value.Z); }
+        static void Vector(BinaryWriter writer, Vector3 value)
+        {
+            writer.Write(value.X);
+            writer.Write(value.Y);
+            writer.Write(value.Z);
+        }
         static void Object(BinaryWriter writer, int name, int controller)
         {
-            writer.Write(name); writer.Write(0); writer.Write(controller); writer.Write(14U);
+            writer.Write(name);
+            writer.Write(0);
+            writer.Write(controller);
+            writer.Write(14U);
             foreach (var value in new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1 }) writer.Write(value);
-            writer.Write(name == 1 ? 1 : 0); if (name == 1) writer.Write(5); writer.Write(-1);
+            writer.Write(name == 1 ? 1 : 0);
+            if (name == 1) writer.Write(5);
+            writer.Write(-1);
         }
         var blocks = new (string Type, byte[] Bytes)[]
         {
-            ("NiNode", Bytes(writer => { Object(writer, 0, managed ? 6 : -1); writer.Write(1); writer.Write(1); writer.Write(0); })),
+            ("NiNode", Bytes(writer =>
+            {
+                Object(writer, 0, managed ? 6 : -1);
+                writer.Write(1);
+                writer.Write(1);
+                writer.Write(0);
+            })),
             ("NiTriShape", Bytes(writer =>
             {
-                Object(writer, 1, 2); writer.Write(4); writer.Write(-1);
-                writer.Write(0); writer.Write(-1); writer.Write((byte)0);
+                Object(writer, 1, 2);
+                writer.Write(4);
+                writer.Write(-1);
+                writer.Write(0);
+                writer.Write(-1);
+                writer.Write((byte)0);
             })),
             ("NiGeomMorpherController", Bytes(writer =>
             {
-                writer.Write(-1); writer.Write((ushort)(managed ? 108 : 76)); writer.Write(1f); writer.Write(0f);
-                writer.Write(0f); writer.Write(1f); writer.Write(1); writer.Write((ushort)0); writer.Write(3); writer.Write((byte)0);
+                writer.Write(-1);
+                writer.Write((ushort)(managed ? 108 : 76));
+                writer.Write(1f);
+                writer.Write(0f);
+                writer.Write(0f);
+                writer.Write(1f);
+                writer.Write(1);
+                writer.Write((ushort)0);
                 writer.Write(3);
-                for (var index = 0; index < 3; index++) { writer.Write(managed ? 9 + index : -1); writer.Write(0f); }
+                writer.Write((byte)0);
+                writer.Write(3);
+                for (var index = 0; index < 3; index++)
+                {
+                    writer.Write(managed ? 9 + index : -1);
+                    writer.Write(0f);
+                }
             })),
             ("NiMorphData", Bytes(writer =>
             {
-                writer.Write(3); writer.Write(3); writer.Write((byte)1);
+                writer.Write(3);
+                writer.Write(3);
+                writer.Write((byte)1);
                 for (var morph = 0; morph < 3; morph++)
                 {
                     writer.Write(morph + 2);
@@ -148,80 +183,170 @@ public partial class NativeNifInstanceAudit
             })),
             ("NiTriShapeData", Bytes(writer =>
             {
-                writer.Write(0); writer.Write((ushort)3); writer.Write((ushort)0); writer.Write((byte)1);
+                writer.Write(0);
+                writer.Write((ushort)3);
+                writer.Write((ushort)0);
+                writer.Write((byte)1);
                 foreach (var vertex in vertices) Vector(writer, managed ? vertex + new Vector3(100, 0, 0) : vertex);
-                writer.Write((byte)0); writer.Write((byte)0x10); writer.Write((byte)1);
+                writer.Write((byte)0);
+                writer.Write((byte)0x10);
+                writer.Write((byte)1);
                 foreach (var direction in new[] { normal, tangent, normal.Cross(tangent) })
                     foreach (var vertex in vertices) Vector(writer, direction);
-                Vector(writer, Vector3.Zero); writer.Write(3f);
+                Vector(writer, Vector3.Zero);
+                writer.Write(3f);
                 writer.Write((byte)1);
                 for (var component = 0; component < 12; component++) writer.Write(1f);
-                writer.Write((ushort)0); writer.Write(-1);
-                writer.Write((ushort)1); writer.Write(3U); writer.Write((byte)1);
-                writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)2); writer.Write((ushort)0);
+                writer.Write((ushort)0);
+                writer.Write(-1);
+                writer.Write((ushort)1);
+                writer.Write(3U);
+                writer.Write((byte)1);
+                writer.Write((ushort)0);
+                writer.Write((ushort)1);
+                writer.Write((ushort)2);
+                writer.Write((ushort)0);
             })),
             ("NiMaterialProperty", Bytes(writer =>
             {
-                writer.Write(-1); writer.Write(0); writer.Write(-1);
+                writer.Write(-1);
+                writer.Write(0);
+                writer.Write(-1);
                 for (var component = 0; component < 7; component++) writer.Write(0f);
-                writer.Write(1f); writer.Write(1f);
+                writer.Write(1f);
+                writer.Write(1f);
             })),
         };
         if (managed)
         {
             static void Time(BinaryWriter writer, int next, ushort flags, float start, float stop)
             {
-                writer.Write(next); writer.Write(flags); writer.Write(1f); writer.Write(0f);
-                writer.Write(start); writer.Write(stop); writer.Write(0);
+                writer.Write(next);
+                writer.Write(flags);
+                writer.Write(1f);
+                writer.Write(0f);
+                writer.Write(start);
+                writer.Write(stop);
+                writer.Write(0);
             }
             blocks = [.. blocks,
                 ("NiControllerManager", Bytes(writer =>
                 {
                     Time(writer, 7, 76, float.MaxValue, float.MinValue);
-                    writer.Write(false); writer.Write(1); writer.Write(16); writer.Write(8);
+                    writer.Write(false);
+                    writer.Write(1);
+                    writer.Write(16);
+                    writer.Write(8);
                 })),
                 ("NiMultiTargetTransformController", Bytes(writer =>
-                { Time(writer, -1, 108, float.MaxValue, float.MinValue); writer.Write((ushort)0); })),
+                {
+                    Time(writer, -1, 108, float.MaxValue, float.MinValue);
+                    writer.Write((ushort)0);
+                })),
                 ("NiDefaultAVObjectPalette", Bytes(writer =>
                 {
-                    writer.Write(0); writer.Write(1); writer.Write(13); writer.Write(Encoding.ASCII.GetBytes("SyntheticFace")); writer.Write(1);
+                    writer.Write(0);
+                    writer.Write(1);
+                    writer.Write(13);
+                    writer.Write(Encoding.ASCII.GetBytes("SyntheticFace"));
+                    writer.Write(1);
                 })),
                 .. Enumerable.Range(0, 3).Select(_ => ("NiBlendFloatInterpolator", Bytes(writer =>
-                { writer.Write((byte)1); writer.Write((byte)2); writer.Write(0f); writer.Write(float.MinValue); }))),
-                ("NiFloatInterpolator", Bytes(writer => { writer.Write(.2f); writer.Write(-1); })),
-                ("NiFloatInterpolator", Bytes(writer => { writer.Write(float.MinValue); writer.Write(17); })),
-                ("NiFloatInterpolator", Bytes(writer => { writer.Write(float.MinValue); writer.Write(18); })),
+                {
+                    writer.Write((byte)1);
+                    writer.Write((byte)2);
+                    writer.Write(0f);
+                    writer.Write(float.MinValue);
+                }))),
+                ("NiFloatInterpolator", Bytes(writer =>
+                {
+                    writer.Write(.2f);
+                    writer.Write(-1);
+                })),
+                ("NiFloatInterpolator", Bytes(writer =>
+                {
+                    writer.Write(float.MinValue);
+                    writer.Write(17);
+                })),
+                ("NiFloatInterpolator", Bytes(writer =>
+                {
+                    writer.Write(float.MinValue);
+                    writer.Write(18);
+                })),
                 ("NiTextKeyExtraData", Bytes(writer =>
-                { writer.Write(-1); writer.Write(2); writer.Write(0f); writer.Write(8); writer.Write(1f); writer.Write(9); })),
+                {
+                    writer.Write(-1);
+                    writer.Write(2);
+                    writer.Write(0f);
+                    writer.Write(8);
+                    writer.Write(1f);
+                    writer.Write(9);
+                })),
                 ("NiControllerSequence", Bytes(writer =>
                 {
-                    writer.Write(5); writer.Write(3); writer.Write(0);
+                    writer.Write(5);
+                    writer.Write(3);
+                    writer.Write(0);
                     for (var index = 0; index < 3; index++)
                     {
-                        writer.Write(12 + index); writer.Write(wrongController ? 6 : 2); writer.Write((byte)0);
-                        writer.Write(1); writer.Write(-1); writer.Write(6); writer.Write(-1); writer.Write(missingTarget ? 7 : 2 + index);
+                        writer.Write(12 + index);
+                        writer.Write(wrongController ? 6 : 2);
+                        writer.Write((byte)0);
+                        writer.Write(1);
+                        writer.Write(-1);
+                        writer.Write(6);
+                        writer.Write(-1);
+                        writer.Write(missingTarget ? 7 : 2 + index);
                     }
-                    writer.Write(1f); writer.Write(15); writer.Write(2); writer.Write(1f); writer.Write(0f); writer.Write(1f);
-                    writer.Write(6); writer.Write(-1); writer.Write((ushort)0);
+                    writer.Write(1f);
+                    writer.Write(15);
+                    writer.Write(2);
+                    writer.Write(1f);
+                    writer.Write(0f);
+                    writer.Write(1f);
+                    writer.Write(6);
+                    writer.Write(-1);
+                    writer.Write((ushort)0);
                 })),
                 .. new[] { (0f, .75f), (.2f, 1.2f) }.Select(range => ("NiFloatData", Bytes(writer =>
-                { writer.Write(2); writer.Write(1); writer.Write(0f); writer.Write(range.Item1); writer.Write(1f); writer.Write(range.Item2); })))];
+                {
+                    writer.Write(2);
+                    writer.Write(1);
+                    writer.Write(0f);
+                    writer.Write(range.Item1);
+                    writer.Write(1f);
+                    writer.Write(range.Item2);
+                })))];
         }
         string[] names = ["SyntheticRoot", "SyntheticFace", "Base", "ExpressionA", "ExpressionB", "Forward", "NiGeomMorpherController", "Absent", "start", "end"];
         return Bytes(writer =>
         {
             writer.Write("Gamebryo File Format, Version 20.2.0.7\n"u8);
-            writer.Write(FalloutNifFile.Version); writer.Write((byte)1); writer.Write(FalloutNifFile.UserVersion);
-            writer.Write(blocks.Length); writer.Write(34U); writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+            writer.Write(FalloutNifFile.Version);
+            writer.Write((byte)1);
+            writer.Write(FalloutNifFile.UserVersion);
+            writer.Write(blocks.Length);
+            writer.Write(34U);
+            writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
             writer.Write((ushort)blocks.Length);
-            foreach (var block in blocks) { writer.Write(block.Type.Length); writer.Write(Encoding.ASCII.GetBytes(block.Type)); }
+            foreach (var block in blocks)
+            {
+                writer.Write(block.Type.Length);
+                writer.Write(Encoding.ASCII.GetBytes(block.Type));
+            }
             for (var index = 0; index < blocks.Length; index++) writer.Write((ushort)index);
             foreach (var block in blocks) writer.Write(block.Bytes.Length);
-            writer.Write(names.Length); writer.Write(names.Max(name => name.Length));
-            foreach (var name in names) { writer.Write(name.Length); writer.Write(Encoding.ASCII.GetBytes(name)); }
+            writer.Write(names.Length);
+            writer.Write(names.Max(name => name.Length));
+            foreach (var name in names)
+            {
+                writer.Write(name.Length);
+                writer.Write(Encoding.ASCII.GetBytes(name));
+            }
             writer.Write(0U);
             foreach (var block in blocks) writer.Write(block.Bytes);
-            writer.Write(1U); writer.Write(0);
+            writer.Write(1U);
+            writer.Write(0);
         });
     }
 }

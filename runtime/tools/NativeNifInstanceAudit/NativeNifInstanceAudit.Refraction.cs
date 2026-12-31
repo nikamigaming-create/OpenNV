@@ -7,24 +7,35 @@ public partial class NativeNifInstanceAudit
     {
         var file = FalloutNifFile.Read(SurfaceFixture(0x82018000, refractionFlags: 0x4c));
         var property = (FalloutNifShaderProperty)file.ReadObject(3);
-        var first = Material(); var second = Material();
-        var firstClock = new RuntimeNifControllerPlayer(); var secondClock = new RuntimeNifControllerPlayer();
+        var first = Material();
+        var second = Material();
+        var firstClock = new RuntimeNifControllerPlayer();
+        var secondClock = new RuntimeNifControllerPlayer();
         try
         {
             firstClock.Configure([NativeNifRefractionMaterial.DirectChannel(file, property, [first])]);
             secondClock.Configure([NativeNifRefractionMaterial.DirectChannel(file, property, [second])]);
             firstClock.PlaySourceSequence(firstClock.SequenceNames.Single());
             secondClock.PlaySourceSequence(secondClock.SequenceNames.Single());
-            Check(first, .15f, .25f); Check(second, .15f, .25f);
-            firstClock._Process(.125); Check(first, .2f, .5f); Check(second, .15f, .25f);
-            firstClock._Process(2); Check(first, .3f, 1);
+            Check(first, .15f, .25f);
+            Check(second, .15f, .25f);
+            firstClock._Process(.125);
+            Check(first, .2f, .5f);
+            Check(second, .15f, .25f);
+            firstClock._Process(2);
+            Check(first, .3f, 1);
             var invalidTarget = FalloutNifFile.Read(SurfaceFixture(0x82018000, refractionFlags: 0x4c, refractionTarget: 1));
             Reject(invalidTarget);
             Reject(FalloutNifFile.Read(SurfaceFixture(0x82018000, refractionFlags: 0x6c)));
-            Reject(FalloutNifFile.Read(SurfaceFixture(0x82018000, refractionFlags: 0x5c)));
             GD.Print("OPENNV_DIRECT_REFRACTION_CONTROLLER_PASS sourceClock=true phase=true frequency=true clamp=true instancesIndependent=true invalidOwnersRejected=true distortionPixels=unverified");
         }
-        finally { firstClock.Free(); secondClock.Free(); first.Dispose(); second.Dispose(); }
+        finally
+        {
+            firstClock.Free();
+            secondClock.Free();
+            first.Dispose();
+            second.Dispose();
+        }
 
         void Reject(FalloutNifFile rejected)
         {

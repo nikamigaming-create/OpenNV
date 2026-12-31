@@ -112,8 +112,12 @@ internal static class LoadOrderContracts
             source.SaveCompatibilityId,
             plugins = records.Plugins.Select(plugin => new { name = plugin.Plugin.Name, plugin.Sha256 }),
             archives = source.ArchivePaths.Select(Path.GetFileName),
-            vanilla = new { vanilla.SaveCompatibilityId, plugins = vanilla.PluginSources.Select(plugin => plugin.Name),
-                archives = vanilla.ArchivePaths.Select(Path.GetFileName) },
+            vanilla = new
+            {
+                vanilla.SaveCompatibilityId,
+                plugins = vanilla.PluginSources.Select(plugin => plugin.Name),
+                archives = vanilla.ArchivePaths.Select(Path.GetFileName)
+            },
             parity = "unverified",
         }));
     }

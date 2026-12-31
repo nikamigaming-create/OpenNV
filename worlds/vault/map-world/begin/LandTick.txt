@@ -1,0 +1,59 @@
+; The trip to another land, on the ticks of the license: into the cab, and out at the other end. LandDrive.txt has what lies between.
+int iPhase
+int iDest
+ref rHere
+ref rRoad
+ref rCard
+ref rDesk
+ref rCall
+begin function {}
+    if MenuMode
+        return
+    endif
+    let iPhase := player.AuxVarGetFlt "_FCTripPhase"
+    let iDest := player.AuxVarGetFlt "_FCTripTo"
+    let rHere := player.GetParentCell
+    let rRoad := GetFormFromMod "OpenNV.esp" "000A00"
+    if iPhase == 8
+        let rCall := CompileScript "FCVault/LandArrive.txt"
+        Call rCall
+        return
+    elseif iPhase != 2
+        return
+    endif
+    if rHere != rRoad
+        if player.AuxVarGetFlt "*FCTripMoving"
+            return
+        endif
+        let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+        let rDesk := GetFormFromMod "OpenNV.esp" "000A01"
+        if eval (player.GetItemCount rCard) != 1 || !(IsReference rDesk)
+            player.AuxVarSetFlt "_FCTripPhase" 0
+            return
+        endif
+        player.AuxVarSetFlt "_FCTripScene" 0
+        player.AuxVarSetFlt "_FCTripTime" (0 - 3.2)
+        player.AuxVarSetFlt "_FCTripLeft" 11000
+        player.AuxVarSetFlt "_FCLandStep" 0
+        player.AuxVarSetFlt "_FCLandBeat" 0
+        player.AuxVarSetFlt "*FCTripMoving" 1
+        player.AuxVarSetFlt "_FCTripHour" GameHour
+        set GameHour to 20.5
+        ToggleFirstPerson 1
+        DisablePlayerControls 1 1 1 0 0 1 1
+        player.MoveTo rDesk
+        return
+    endif
+    player.AuxVarErase "*FCTripMoving"
+    player.AuxVarSetFlt "*FCScoreCue" 3
+    player.AuxVarSetFlt "*FCRoadSpeed" 0
+    player.AuxVarSetFlt "*FCRoadPitch" 0.84
+    player.AuxVarSetFlt "*FCRoadGone" 0
+    player.AuxVarSetFlt "*FCRoadWheel" 0
+    player.AuxVarSetFlt "*FCRoadSide" 0
+    player.AuxVarErase "*FCRoadCount"
+    player.AuxVarSetFlt "*FCRoadLoop" 1
+    player.SetAngle Z 0
+    player.SetAngle X 0
+    player.AuxVarSetFlt "_FCTripPhase" 3
+end

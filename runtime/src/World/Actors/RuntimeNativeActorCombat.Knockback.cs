@@ -47,7 +47,11 @@ internal sealed partial class RuntimeNativeActorCombat
     private void FinishHitKnockbackPhysicsCore(double delta)
     {
         if (_state.HitKnockback is null) return;
-        if (Dead) { _state.HitKnockback = null; return; }
+        if (Dead)
+        {
+            _state.HitKnockback = null;
+            return;
+        }
         if (_lastKnockbackMotionFrame == Engine.GetPhysicsFrames()) return;
         if (_state.KnockedDown || _state.Unconscious)
         {

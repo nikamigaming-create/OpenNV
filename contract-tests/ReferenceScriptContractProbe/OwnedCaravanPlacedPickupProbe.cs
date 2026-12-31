@@ -11,12 +11,20 @@ internal static class OwnedCaravanPlacedPickupProbe
         using var content = RuntimeLiveContentSource.Current!;
         using var records = FalloutPluginStack.Load(content.PluginSources);
         var cards = records.EffectiveRecords("CCRD").Select(card => card.FormKey).ToHashSet();
-        var found = 0; var unavailable = 0; var passed = 0; var unread = 0; var failures = new List<string>();
+        var found = 0;
+        var unavailable = 0;
+        var passed = 0;
+        var unread = 0;
+        var failures = new List<string>();
         foreach (var reference in records.EffectiveRecords("REFR"))
         {
             FalloutFormKey item;
             try { item = FalloutDialogueTopic.RequiredForm(reference, "NAME"); }
-            catch (InvalidDataException) { ++unread; continue; }
+            catch (InvalidDataException)
+            {
+                ++unread;
+                continue;
+            }
             if (!cards.Contains(item)) continue;
             ++found;
             try
@@ -24,7 +32,11 @@ internal static class OwnedCaravanPlacedPickupProbe
                 var cell = FalloutCellSceneReader.ParentCell(reference) ?? throw new InvalidDataException("Reference has no parent cell.");
                 using var world = new FalloutReferenceWorld(records);
                 world.LoadCell(FalloutCellSceneReader.Read(records, cell));
-                if (!world.CanActivate(reference.FormKey)) { ++unavailable; continue; }
+                if (!world.CanActivate(reference.FormKey))
+                {
+                    ++unavailable;
+                    continue;
+                }
                 var inventory = new FalloutPlayerInventory();
                 world.Take(reference.FormKey, inventory, 1, null);
                 if (!world.Get(reference.FormKey).Taken || inventory.Item(item) is not null ||

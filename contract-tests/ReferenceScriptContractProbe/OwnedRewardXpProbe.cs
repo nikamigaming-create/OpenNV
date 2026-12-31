@@ -76,8 +76,8 @@ internal static class OwnedRewardXpProbe
                 FalloutDialogueTopic.ScriptText(record.ReadSubrecords().Single(field => field.Signature == "EDID").Data.Span)
                     .Equals("iMaxCharacterLevel", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(record => settingOrder[record.Plugin.Name]).ThenBy(record => record.HeaderOffset).ToArray();
-            var cap = unchecked((int)FalloutGameSettingIntegers.Read(records, "iMaxCharacterLevel"));
-            if (capDeclarations.Length > 0 && cap != BinaryPrimitives.ReadInt32LittleEndian(
+            var cap = FalloutPlayerLevelCap.Read(records);
+            if (capDeclarations.Length > 0 && cap < BinaryPrimitives.ReadInt32LittleEndian(
                 capDeclarations[^1].ReadSubrecords().Single(field => field.Signature == "DATA").Data.Span))
                 throw new InvalidDataException("Named character cap did not use the last winning source declaration.");
             if (cold.State.ExperiencePoints != vitals.State.ExperiencePoints || cold.State.Level != vitals.State.Level)
@@ -86,18 +86,30 @@ internal static class OwnedRewardXpProbe
                 throw new InvalidDataException("Owned source changed during isolated XP command execution.");
             JsonSerializer.Serialize(outputStream, new
             {
-                schema = "opennv-owned-reward-xp-component/v1", quest = quest.FormKey.ToString(),
-                winner = quest.Plugin.Name, sourceHash, stage = selectedStage,
-                script = script.FormKey.ToString(), scriptHash = Convert.ToHexString(SHA256.HashData(script.ReadData())),
+                schema = "opennv-owned-reward-xp-component/v1",
+                quest = quest.FormKey.ToString(),
+                winner = quest.Plugin.Name,
+                sourceHash,
+                stage = selectedStage,
+                script = script.FormKey.ToString(),
+                scriptHash = Convert.ToHexString(SHA256.HashData(script.ReadData())),
                 commands = commands.Select(value => new { sourceOrdinal = value.Ordinal, amount = value.Operand }).ToArray(),
-                after = vitals.State.ExperiencePoints, level = vitals.State.Level, next = vitals.State.NextLevelExperiencePoints,
+                after = vitals.State.ExperiencePoints,
+                level = vitals.State.Level,
+                next = vitals.State.NextLevelExperiencePoints,
                 cap,
-                capDeclarations = capDeclarations.Select(record => new { form = record.FormKey.ToString(),
-                    winner = record.Plugin.Name, loadOrder = settingOrder[record.Plugin.Name],
+                capDeclarations = capDeclarations.Select(record => new
+                {
+                    form = record.FormKey.ToString(),
+                    winner = record.Plugin.Name,
+                    loadOrder = settingOrder[record.Plugin.Name],
                     value = BinaryPrimitives.ReadInt32LittleEndian(record.ReadSubrecords().Single(field => field.Signature == "DATA").Data.Span),
-                    sourceHash = Convert.ToHexString(SHA256.HashData(record.ReadData())) }).ToArray(),
+                    sourceHash = Convert.ToHexString(SHA256.HashData(record.ReadData()))
+                }).ToArray(),
                 candidateMvid = typeof(FalloutPlayerExperience).Assembly.ManifestModule.ModuleVersionId,
-                sourceReadonly = true, cold = true, recording = false,
+                sourceReadonly = true,
+                cold = true,
+                recording = false,
                 boundary = "isolated original constant XP commands; disposable player state with no acquired XP modifiers; " +
                     "whole stage, compiled SCDA authority, live XP modifiers, XP presentation, level-up and campaign parity unverified"
             }, new JsonSerializerOptions { WriteIndented = true });

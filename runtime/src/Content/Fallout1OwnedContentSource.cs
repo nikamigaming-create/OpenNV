@@ -36,6 +36,7 @@ internal sealed class Fallout1OwnedContentSource : IFalloutClassicOwnedSource
 
     public string ProfileId { get; }
     internal string InstallRoot { get; }
+    public string? InstallFolder => InstallRoot;
     internal int LooseFileCount => _loose.Count;
     internal IReadOnlyList<string> OverlayOrder =>
         ["loose:data", CritterArchive, MasterArchive];

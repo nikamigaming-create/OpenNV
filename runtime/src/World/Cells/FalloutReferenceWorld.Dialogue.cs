@@ -7,10 +7,16 @@ internal sealed partial class FalloutReferenceWorld
     internal object TalkingActivatorBindings => _instances.Values.Where(instance => instance.TalkingActivatorActor is not null)
         .Select(instance => new { reference = instance.Reference.ToString(), actor = instance.TalkingActivatorActor!.Value.ToString() }).ToArray();
 
+    // The placed sound emitter remains the physical target even when another
+    // actor owns the dialogue conditions and voice.
+    internal bool IsTalkingActivator(FalloutFormKey reference) =>
+        _instances.TryGetValue(reference, out var instance) && records.GetEffective(reference).Signature == "REFR" &&
+        records.GetEffective(instance.Base).Signature == "TACT";
+
     internal void SetTalkingActivatorActor(FalloutFormKey reference, FalloutFormKey? actor)
     {
         var instance = Get(reference);
-        if (records.GetEffective(reference).Signature != "REFR" || records.GetEffective(instance.Base).Signature != "TACT")
+        if (!IsTalkingActivator(reference))
             throw new InvalidDataException("SetTalkingActivatorActor target is not a placed talking activator.");
         if (actor is { } selected) _ = Actor(selected);
         instance.TalkingActivatorActor = actor;

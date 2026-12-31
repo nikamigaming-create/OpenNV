@@ -1,0 +1,215 @@
+"""Private high-altitude traversal probe. Compares main-loop intervals, not GPU presentation.
+
+Run through private_run in the game queue with the separate 'build.cmd timing' wire.
+The player follows a speed trace. This is not a vehicle, walking or collision test.
+"""
+import json
+import math
+import os
+from pathlib import Path
+import time
+
+import room
+import wire
+
+PLUGINS, EXTRA_MODS = (), ()
+DISPLAY = (1920, 1080)
+WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', 0))
+WIRE_MOD = Path(__file__).resolve().parent / 'obj/timing'
+RENDERER = os.environ.get('FC_TRAVERSAL_XR') == '1'
+if RENDERER:
+    import rt_trial
+    DISPLAY, WISHES = rt_trial.DISPLAY, rt_trial.WISHES
+    launch_environment = rt_trial.launch_environment
+    report_worker = rt_trial.report_worker
+SPEEDS = (105, 560, 1000, 2000, 4000, 8000, 16000)
+START, HIGH, SOUTH = (-20000, 62000), 17000, -46000
+LOOP = (-20000, 20000)
+SECONDS = 9
+METRES = .0142875
+FLY = 'FCStream/Fly.txt'
+SCRIPT = Path(__file__).with_name('fly.txt')
+COUNTS = '*FCFlyCount', '*FCFlySum', '*FCFlyWorst', '*FCFlyLate', '*FCFlyStuck'
+
+
+def prepare(root):
+    if not (WIRE_MOD / 'NVSE/Plugins/OpenNVWire.dll').is_file():
+        raise RuntimeError('Build the timing wire first')
+    mod = root / 'stream'
+    target = mod / 'NVSE/user_defined_functions' / FLY
+    target.parent.mkdir(parents=True)
+    target.write_text(SCRIPT.read_text('ascii'), encoding='ascii')
+    mods = {'Stream': mod}
+    if RENDERER:
+        if rt_trial.PHASE != 'probe' or rt_trial.RECORD:
+            raise RuntimeError('Traversal cannot be combined with a different renderer trial')
+        mods.update(rt_trial.prepare(root))
+    return mods
+
+
+def say(*words):
+    print('Fly', *words, flush=True)
+
+
+def checked(*lines, refs=''):
+    result = room.do(*lines, refs=refs)
+    if result not in ('1', '1.0'):
+        raise RuntimeError(f'Flight setup failed: {result}')
+
+
+def timing(order, *lines):
+    return wire.order(order + ' timing', 'begin function {}\n' + '\n'.join(lines) + '\nSetFunctionValue 1\nend', 10)
+
+
+def intervals(reply):
+    words = reply.split()
+    if len(words) < 3 or words[0] != 'intervals' or int(words[1]) != len(words) - 2:
+        raise ValueError(f'Incomplete main-loop timing: {reply[:80]}')
+    values = list(map(float, words[2:]))
+    if any(not math.isfinite(t) or t <= 0 for t in values):
+        raise ValueError('Invalid main-loop clock')
+    return values
+
+
+def summary(values):
+    ordered = sorted(values)
+    n = len(values)
+    return dict(frames=n, elapsed_s=round(sum(values) / 1000, 3),
+                **{f'p{p}': round(ordered[math.ceil(n * p / 100) - 1], 2) for p in (50, 95, 99)},
+                worst=round(ordered[-1], 2), over25=sum(t > 25 for t in values),
+                over50=sum(t > 50 for t in values), over100=sum(t > 100 for t in values))
+
+
+def position(state):
+    return tuple(float(state[k]) for k in ('x', 'y', 'z'))
+
+
+def stereo():
+    """Check the private simulator's submitted layers. The main loop and headset clocks differ."""
+    state = wire.WIRE / 'xr/state.json'
+    for _ in range(10):
+        try:
+            current = json.loads(state.read_bytes())
+            break
+        except (OSError, ValueError):
+            time.sleep(.01)
+    else:
+        raise RuntimeError('Missing simulator telemetry')
+    return checked_stereo(current)
+
+
+def checked_stereo(current):
+    if (not current['sessionRunning'] or current['projectionViews'] != 2 or
+            current['errors'] or current['eventsDropped'] or current['captureSeq'] or
+            not math.isfinite(current['refreshHz']) or current['refreshHz'] <= 0 or
+            not isinstance(current['layeredFrames'], int) or current['layeredFrames'] < 0):
+        raise RuntimeError(f'Invalid stereo delivery: {current["projectionViews"]} views, '
+                           f'{current["errors"]} errors, {current["eventsDropped"]} dropped events')
+    return time.monotonic(), current['layeredFrames'], current['refreshHz']
+
+
+def check_motion(how, speed, travelled, simulated, ticks, loops, available):
+    target = speed * simulated
+    if how == 1:
+        target = min(available, target)
+    if (not math.isfinite(simulated) or simulated <= 0 or ticks < 2 or abs(ticks - loops) > 2 or
+            not math.isfinite(travelled) or travelled <= 0 or abs(travelled - target) > max(100, speed * .12)):
+        raise RuntimeError(f'Unverified move: {travelled=}, {simulated=}, {ticks=}, {loops=}, {target=}')
+
+
+def fly(how, speed, x, y):
+    """Capture intervals in memory between the two script orders. Status polling only reads a file."""
+    begin_y = y if how == 1 else y + 2600
+    checked('player.AuxVarSetFlt "*FCFly" 3', f'player.AuxVarSetFlt "*FCFlyX" {x}',
+            f'player.AuxVarSetFlt "*FCFlyY" {begin_y}', 'player.AuxVarSetFlt "*FCFlyTurn" 0',
+            f'player.AuxVarSetFlt "*FCFlySpeed" {speed}', f'player.SetPosEx {x} {begin_y} {HIGH}',
+            'player.SetAngle Z 180', 'player.SetAngle X 18')
+    time.sleep(5)
+    start = wire.state()
+    if start.get('any_menu') != '0' or math.dist(position(start), (x, begin_y, HIGH)) > 80:
+        raise RuntimeError(f'Flight did not settle at origin: {start}')
+    reset = [f'player.AuxVarSetFlt "{name}" 0' for name in COUNTS]
+    if wire.script('player.GetDead') != '0':
+        raise RuntimeError('Driver is not alive at the start of the trial')
+    if RENDERER:
+        begin, layers, refresh = stereo()
+    result = timing('start', *reset, f'player.AuxVarSetFlt "*FCFlyY" {y}', f'player.AuxVarSetFlt "*FCFly" {how}')
+    if result != 'timing':
+        raise RuntimeError(f'Missing timing instrument: {result}')
+    end = time.monotonic() + SECONDS
+    samples = []
+    try:
+        while time.monotonic() < end:
+            now = wire.state()
+            if now.get('frame') and (not samples or now['frame'] != samples[-1]['frame']):
+                samples.append(now)
+                if how == 1 and float(now['y']) <= SOUTH:
+                    break
+            time.sleep(.035)
+    finally:
+        reply = timing('end', 'player.AuxVarSetFlt "*FCFly" 0')
+    if not reply.startswith('intervals '):
+        say('timing lost', how, speed, 'last heartbeat', wire.state())
+    values = intervals(reply)
+    if RENDERER:
+        finish, submitted, hz = stereo()
+        if submitted <= layers or refresh != hz or finish <= begin:
+            raise RuntimeError('Stereo submission stopped or changed rate during the trial')
+    last = wire.state()
+    if not samples or not wire.alive() or any(s.get('any_menu') != '0' or s.get('loading') != '0' for s in samples):
+        raise RuntimeError(f'Missing telemetry or menu interrupted traversal: {last}')
+    if any(abs(float(s['z']) - HIGH) > 100 for s in samples):
+        raise RuntimeError(f'Altitude changed during flight: {last}')
+    simulated = float(wire.script('player.AuxVarGetFlt "*FCFlySum"'))
+    ticks = int(float(wire.script('player.AuxVarGetFlt "*FCFlyCount"')))
+    travelled = y - float(last['y']) if how == 1 else 2600 * math.radians(float(wire.script('player.AuxVarGetFlt "*FCFlyTurn"')))
+    check_motion(how, speed, travelled, simulated, ticks, len(values), y - SOUTH)
+    if how == 2 and any(abs(math.dist(position(s)[:2], (x, y)) - 2600) > 60 for s in samples):
+        raise RuntimeError('Player left the test circle')
+    row = dict(path='straight' if how == 1 else 'loop', speed=speed, kmh=round(speed * METRES * 3.6, 1),
+               metres=round(travelled * METRES, 1), achieved_kmh=round(travelled * METRES * 3600 / sum(values), 1),
+               cells_seen=len({s['cell'] for s in samples}), **summary(values))
+    if RENDERER:
+        row.update(sim_refresh=refresh, layered=submitted - layers,
+                   layer_window_s=round(finish - begin, 3), ray_tracing=rt_trial.TRACING)
+    say('result', json.dumps(row, separators=(',', ':')))
+
+
+def visits(selection):
+    blocks = [(how, speed, origin) for how, origin in ((1, START), (2, LOOP)) for speed in SPEEDS[:-1]]
+    # Leave the stress run until the end so a timeout there cannot erase the controls.
+    blocks.extend([(2, SPEEDS[-1], LOOP), (1, SPEEDS[-1], START)])
+    if selection == 'all':
+        return blocks
+    if selection == 'control':
+        return [test for test in blocks if test[0] == 2]
+    if selection == 'stress':
+        return blocks[-1:]
+    raise ValueError(f'Unknown traversal selection: {selection}')
+
+
+def run(profile):
+    blocks = visits(os.environ.get('FC_TRAVERSAL', 'all'))
+    if RENDERER:
+        if profile.name != 'ttw':
+            raise RuntimeError('Expected a private TTW simulation')
+        rt_trial.settled_title(wire.WIRE.parent)
+        if rt_trial.TRACING:
+            rt_trial.wait_for_renderer(wire.WIRE.parent, wire.WIRE.parent / 'renderer' / rt_trial.renderer.INI)
+        say('simulator', rt_trial.snapshot(wire.WIRE.parent))
+    room.enter('Goodsprings')
+    checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13',
+            'DisablePlayerControls 1 1 1 1 1 1 1', f'let rFly := CompileScript "{FLY}"',
+            'SetGameMainLoopCallback rFly 1 1 1', refs='ref rFly\n')
+    say('profile', profile.name, DISPLAY, 'scripted positions, tcl, ghost, tgm off')
+    if 'done:' not in wire.order('console', 'tcl', 5):
+        raise RuntimeError('Could not enable flight')
+    try:
+        for how, speed, origin in blocks:
+            say('begin', how, speed)
+            fly(how, speed, *origin)
+    finally:
+        if wire.alive():
+            checked('player.AuxVarSetFlt "*FCFly" 0')
+            wire.order('console', 'tcl', 5)
+    say('complete', len(blocks))

@@ -11,7 +11,7 @@ internal sealed partial class FalloutPlayerInventory
     {
         RequireNoChangeInProgress();
         var source = Item(form) ?? throw new InvalidOperationException("Fired ammunition is absent.");
-        if (source.RecordType != "AMMO" || count <= 0 || count > source.Count)
+        if (!FalloutWeaponPresentation.CanLoad(source.RecordType) || count <= 0 || count > source.Count)
             throw new InvalidDataException("Ammunition consumption is invalid.");
         if (returned is not null && (returned.RecordType is not ("MISC" or "AMMO") || returned.Count <= 0 || returned.Variants is { Count: > 0 }))
             throw new InvalidDataException("Recovered ammunition has invalid source inventory data.");

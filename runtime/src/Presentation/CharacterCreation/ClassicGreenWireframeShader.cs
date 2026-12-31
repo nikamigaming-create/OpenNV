@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.CharacterCreation;
 
@@ -11,10 +12,10 @@ internal static class ClassicGreenWireframeShader
 
     internal static ShaderMaterial Create(string resourceName)
     {
-        var material = new ShaderMaterial
+        var material = NativeHold.Keep(new ShaderMaterial
         {
             ResourceName = resourceName,
-            Shader = new Shader
+            Shader = NativeHold.Keep(new Shader
             {
                 Code = """
                     shader_type canvas_item;
@@ -35,8 +36,8 @@ internal static class ClassicGreenWireframeShader
                         COLOR = vec4(color, source.a);
                     }
                     """,
-            },
-        };
+            }),
+        });
         material.SetMeta("opennv_projection_role", ProjectionRole);
         return material;
     }

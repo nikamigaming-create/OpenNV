@@ -120,12 +120,16 @@ internal static class OwnedDialogueVoiceProbe
         var index = new FalloutDialogueVoiceIndex(content.ResourcePathsUnder("sound/voice"));
         var speakers = new Dictionary<FalloutFormKey, FalloutDialogueSpeaker>();
         var gaps = new Dictionary<string, int>(StringComparer.Ordinal);
-        var bound = 0; var overridden = 0; var decoded = 0; var scoped = 0;
+        var bound = 0;
+        var overridden = 0;
+        var decoded = 0;
+        var scoped = 0;
         foreach (var record in records.EffectiveRecords("INFO"))
         {
             try
             {
-                var info = FalloutDialogueTopic.Decode(record); decoded++;
+                var info = FalloutDialogueTopic.Decode(record);
+                decoded++;
                 var targets = info.Speaker is { } specified ? new[] { specified } : info.Conditions.Select(bytes => FalloutCondition.Read(record, bytes))
                     .Where(condition => condition.RunOn == 0 && condition.Kind == Function.GetIsID && condition.Comparison == 1 && (condition.Flags & 0xe0) == 0)
                     .Select(condition => condition.FormArgument1).Distinct().ToArray();
@@ -144,13 +148,17 @@ internal static class OwnedDialogueVoiceProbe
                                 throw new InvalidDataException("Voice resource is absent or empty.");
                             if (!content.TryRead(voice.LipPath, null, out var lip, out _) || lip.Length < 12)
                                 throw new InvalidDataException("Exact voice LIP resource is absent or empty.");
-                            bound++; if (!record.Plugin.Name.Equals(record.FormKey.OwnerPlugin, StringComparison.OrdinalIgnoreCase)) overridden++;
+                            bound++;
+                            if (!record.Plugin.Name.Equals(record.FormKey.OwnerPlugin, StringComparison.OrdinalIgnoreCase)) overridden++;
                         }
                         catch (Exception error) when (error is InvalidDataException or NotSupportedException) { Gap(error); }
                     }
                 }
             }
-            catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or InvalidOperationException) { Gap(error); }
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException or InvalidOperationException)
+            {
+                Gap(error);
+            }
         }
         Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
         {

@@ -13,11 +13,13 @@ public partial class NativeNifInstanceAudit
         var nativeReadbackRequired = DisplayServer.GetName() != "headless";
         var nativeReadbackFrames = 0;
         var unavailableHeadlessFrames = 0;
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         var resources = new List<Resource>();
         var randomField = typeof(RuntimeNifParticleSystem).GetField("_random", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var cacheField = typeof(RuntimeNifParticleSystem).GetField("_stepTransforms", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var camera = new Camera3D { Current = true, Position = new(3, 4, 8) }; fixture.AddChild(camera);
+        var camera = new Camera3D { Current = true, Position = new(3, 4, 8) };
+        fixture.AddChild(camera);
         try
         {
             foreach (var worldSpace in new[] { false, true })
@@ -32,7 +34,8 @@ public partial class NativeNifInstanceAudit
                 var source = FalloutNifFile.Read(bytes);
                 var capacity = ((FalloutNifParticleData)source.ReadObject(system.Geometry.Data)).Maximum;
                 Require(((FalloutNifParticleSystem)source.ReadObject(0)).WorldSpace == worldSpace, "Synthetic particle space was not decoded.");
-                var cached = Create(source); var observed = Create(source);
+                var cached = Create(source);
+                var observed = Create(source);
                 var events = new List<FalloutNifParticleLifecycleEvent>();
                 observed.Runtime.LifecycleEvent += events.Add; // Fresh-read reference path.
                 for (var frame = 0; frame < 120; frame++)
@@ -41,7 +44,8 @@ public partial class NativeNifInstanceAudit
                         .Scaled(Vector3.One * (1 + frame * .001f)), new(frame * .03f, frame * .017f, -frame * .021f));
                     cached.Root.Transform = observed.Root.Transform = pose;
                     cached.Emitter.Position = observed.Emitter.Position = new(MathF.Sin(frame * .1f), 1 + frame * .01f, MathF.Cos(frame * .07f));
-                    Advance(cached.Runtime, .1f); Advance(observed.Runtime, .1f);
+                    Advance(cached.Runtime, .1f);
+                    Advance(observed.Runtime, .1f);
                     var cachedState = JsonSerializer.SerializeToElement(cached.Runtime.Observation);
                     var observedState = JsonSerializer.SerializeToElement(observed.Runtime.Observation);
                     Require(cachedState.GetProperty("state").GetString() == observedState.GetProperty("state").GetString(),
@@ -49,14 +53,17 @@ public partial class NativeNifInstanceAudit
                     foreach (var name in new[] { "active", "births", "deaths", "collisions", "seconds" })
                         Require(cachedState.GetProperty(name).GetRawText() == observedState.GetProperty(name).GetRawText(),
                             "Cached node poses changed particle counts or clocks.");
-                    var cachedLife = cachedState.GetProperty("lifecycle"); var observedLife = observedState.GetProperty("lifecycle");
+                    var cachedLife = cachedState.GetProperty("lifecycle");
+                    var observedLife = observedState.GetProperty("lifecycle");
                     foreach (var property in cachedLife.EnumerateObject().Where(property => property.Name is not ("eventSink" or "LifecycleEventsWithoutSink")))
                         Require(property.Value.GetRawText() == observedLife.GetProperty(property.Name).GetRawText(),
                             "Cached node poses changed particle identity, generation or lifecycle accounting.");
                     Require(cached.Runtime.LifecycleEventsWithoutSink == events.Count,
                         "The cached path omitted a lifecycle event from its explicit unbound-sink accounting.");
-                    cached.Runtime.Publish(); observed.Runtime.Publish();
-                    var cachedBuffer = cached.Draw.Buffer; var observedBuffer = observed.Draw.Buffer;
+                    cached.Runtime.Publish();
+                    observed.Runtime.Publish();
+                    var cachedBuffer = cached.Draw.Buffer;
+                    var observedBuffer = observed.Draw.Buffer;
                     if (!nativeReadbackRequired && cachedBuffer.Length == 0 && observedBuffer.Length == 0)
                     {
                         unavailableHeadlessFrames++;
@@ -102,7 +109,8 @@ public partial class NativeNifInstanceAudit
             callback.Runtime.LifecycleEvent += value =>
             {
                 if (value.Kind != "birth") return;
-                births.Add(value.Position.X); callback.Emitter.Position += Vector3.Right;
+                births.Add(value.Position.X);
+                callback.Emitter.Position += Vector3.Right;
             };
             Advance(callback.Runtime, .05f);
             Require(births.Count >= 2 && births.Select((position, index) => position == index).All(value => value),
@@ -114,16 +122,20 @@ public partial class NativeNifInstanceAudit
 
             (Node3D Root, Node3D Emitter, RuntimeNifParticleSystem Runtime, MultiMesh Draw) Create(FalloutNifFile source)
             {
-                var root = new Node3D(); fixture.AddChild(root);
+                var root = new Node3D();
+                fixture.AddChild(root);
                 var runtime = new RuntimeNifParticleSystem();
                 randomField.SetValue(runtime, new Random(7319)); // Paired first-party fixture only.
-                var emitter = new Node3D { Position = Vector3.Up }; root.AddChild(emitter);
+                var emitter = new Node3D { Position = Vector3.Up };
+                root.AddChild(emitter);
                 var shader = new Shader { Code = "shader_type spatial; uniform bool source_particle_atlas;" };
                 var material = new ShaderMaterial { ResourceName = NativeNifEffectMaterial.ResourceIdentity, Shader = shader };
-                resources.Add(shader); resources.Add(material);
+                resources.Add(shader);
+                resources.Add(material);
                 runtime.Configure(source, (FalloutNifParticleSystem)source.ReadObject(0), new Dictionary<int, Node3D>
                 { [0] = runtime, [10] = emitter }, material, 1);
-                root.AddChild(runtime); runtime.SetProcess(false);
+                root.AddChild(runtime);
+                runtime.SetProcess(false);
                 runtime.Bind(source, new("Particles", "", "NiPSysEmitterCtlr", "Emitter", "BirthRate", 7, 9, 0)).Apply(0);
                 var draw = runtime.GetChildren().OfType<MultiMeshInstance3D>().Single().Multimesh;
                 return (root, emitter, runtime, draw);
@@ -136,8 +148,14 @@ public partial class NativeNifInstanceAudit
         }
 
         static void Advance(RuntimeNifParticleSystem runtime, float seconds)
-        { runtime.BeginParentMotion(seconds); runtime.Advance(seconds); runtime.EndParentMotion(); }
+        {
+            runtime.BeginParentMotion(seconds);
+            runtime.Advance(seconds);
+            runtime.EndParentMotion();
+        }
         static void Require(bool condition, string message)
-        { if (!condition) throw new InvalidDataException("Particle transform cache: " + message); }
+        {
+            if (!condition) throw new InvalidDataException("Particle transform cache: " + message);
+        }
     }
 }

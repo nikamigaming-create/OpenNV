@@ -30,6 +30,7 @@ internal sealed partial class NativeOwnedLoveTesterMenu
             target.QueueFree();
         }
         _choiceTargets.Clear();
-        _targetProjection?.Dispose(); _targetProjection = null;
+        _targetProjection?.Dispose();
+        _targetProjection = null;
     }
 }

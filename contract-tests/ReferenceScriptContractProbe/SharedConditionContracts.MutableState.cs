@@ -40,7 +40,7 @@ internal static partial class SharedConditionContracts
         Require(FalloutReferenceIdentity.IsInList(records, Key(0x200), Key(0x77), lists) &&
             FalloutEquippedItems.Any(records, Key(0x77), form => form == Key(0x71), lists),
             "Membership/equipment consumers retained a source-only view.");
-        var ammo = new FalloutTypedFormList(records, Key(0x76), "AMMO", lists);
+        var ammo = new FalloutTypedFormList(records, Key(0x76), kind => kind == "AMMO", lists);
         Require(ammo.Count == 1 && ammo[0] == Key(0x74), "Typed list did not resolve its source baseline.");
         lists.Add(Key(0x76), Key(0x75));
         Require(ammo.SequenceEqual(new[] { Key(0x75), Key(0x74) }), "Retained resource view missed a later runtime list mutation.");
@@ -50,8 +50,11 @@ internal static partial class SharedConditionContracts
         Require(cold.FormLists.Entries(Key(0x77)).SequenceEqual(lists.Entries(Key(0x77))) &&
             cold.FormLists.Entries(Key(0x76)).SequenceEqual(lists.Entries(Key(0x76))) &&
             cold.FormLists.Entries(Key(0x79)).Contains(playerReference), "Cold form-list order or engine player identity changed.");
-        Reject(() => cold.FormLists.Restore(captured with { Lists = captured.Lists.Select((entry, index) =>
-            index == 0 ? entry with { Sha256 = new string('0', 64) } : entry).ToArray() }));
+        Reject(() => cold.FormLists.Restore(captured with
+        {
+            Lists = captured.Lists.Select((entry, index) =>
+            index == 0 ? entry with { Sha256 = new string('0', 64) } : entry).ToArray()
+        }));
         Require(cold.FormLists.Entries(Key(0x77)).SequenceEqual(lists.Entries(Key(0x77))),
             "Rejected form-list restore partially replaced current state.");
         Reject(() => lists.Add(Key(0x77), Key(0xffffff)));
@@ -115,7 +118,12 @@ internal static partial class SharedConditionContracts
         Require(restored.ReadCurrent(confidence) == 6 && restored.ReadBase(confidence) == 3,
             "Cold player restore changed the force/damage/restore result.");
         Reject(() => new FalloutPlayerActorValues(records, playerSaved with { AiSha256 = new string('0', 64) }));
-        Reject(() => player.Change("Mood", "damageav", -1));
+        player.Change("Confidence", "damageav", 3);
+        var hurt = player.ReadCurrent(confidence);
+        player.Change("Confidence", "damageav", -1);
+        Require(player.ReadCurrent(confidence) == hurt + 1, "Damage below nothing did not mend by as much.");
+        player.Change("Confidence", "damageav", -100);
+        Require(player.ReadCurrent(confidence) == player.ReadPermanent(confidence), "Damage below nothing raised a value past its own height.");
         Reject(() => world.ChangeActorValue(Key(0x200), "Mood", "setav", float.NaN));
         Console.WriteLine("OPENNV_MUTABLE_SCRIPT_STATE_PASS nativeListOrder=true duplicateNoOp=true sourceImmutable=true " +
             "retainedConsumerView=true coldLists=true aiSourceCache=true aiDecisionEffects=true referencePools=true playerPools=true coldPools=true");

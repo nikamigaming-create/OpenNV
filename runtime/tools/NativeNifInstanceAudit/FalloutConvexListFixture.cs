@@ -12,8 +12,12 @@ internal static class FalloutConvexListFixture
     {
         var body = new byte[236];
         BinaryPrimitives.WriteInt32LittleEndian(body, transformed ? 6 : 3);
-        body[4] = 7; body[5] = 0x24; BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(6), 0x4567);
-        body[36] = 8; body[37] = 0x31; BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(38), 0x1234);
+        body[4] = 7;
+        body[5] = 0x24;
+        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(6), 0x4567);
+        body[36] = 8;
+        body[37] = 0x31;
+        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(38), 0x1234);
         BinaryPrimitives.WriteSingleLittleEndian(body.AsSpan(80), 1);
         BinaryPrimitives.WriteSingleLittleEndian(body.AsSpan(180), dynamic ? 3.25f : 0);
         BinaryPrimitives.WriteSingleLittleEndian(body.AsSpan(192), .6f);
@@ -23,12 +27,22 @@ internal static class FalloutConvexListFixture
         {
             ("NiNode", Bytes(writer =>
             {
-                writer.Write(0); writer.Write(0); writer.Write(-1);
+                writer.Write(0);
+                writer.Write(0);
+                writer.Write(-1);
                 if (version2 < 27) writer.Write((ushort)14); else writer.Write(14U);
                 foreach (var value in new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1 }) writer.Write(value);
-                writer.Write(0); writer.Write(1); writer.Write(0); writer.Write(0);
+                writer.Write(0);
+                writer.Write(1);
+                writer.Write(0);
+                writer.Write(0);
             })),
-            ("bhkCollisionObject", Bytes(writer => { writer.Write(0); writer.Write((ushort)1); writer.Write(2); })),
+            ("bhkCollisionObject", Bytes(writer =>
+            {
+                writer.Write(0);
+                writer.Write((ushort)1);
+                writer.Write(2);
+            })),
             ("bhkRigidBody", body),
             ("bhkConvexListShape", List(children ?? [4, 5], parentMaterial, cachedAabb)),
             ("bhkConvexVerticesShape", Cube(-3, childMaterial)),
@@ -41,16 +55,26 @@ internal static class FalloutConvexListFixture
             var data = blocks.Count;
             blocks[5] = ("bhkPackedNiTriStripsShape", Bytes(writer =>
             {
-                writer.Write(new byte[8]); writer.Write(0f); writer.Write(0U);
+                writer.Write(new byte[8]);
+                writer.Write(0f);
+                writer.Write(0U);
                 foreach (var value in new float[] { 1, 1, 1, 0, 0, 1, 1, 1, 0 }) writer.Write(value);
                 writer.Write(data);
             }));
             blocks.Add(("hkPackedNiTriStripsData", Bytes(writer =>
             {
-                writer.Write(1); writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)2); writer.Write((ushort)0);
-                writer.Write(3); writer.Write((byte)0);
+                writer.Write(1);
+                writer.Write((ushort)0);
+                writer.Write((ushort)1);
+                writer.Write((ushort)2);
+                writer.Write((ushort)0);
+                writer.Write(3);
+                writer.Write((byte)0);
                 foreach (var value in new float[] { 2, 0, 0, 4, 0, 0, 3, 1, 0 }) writer.Write(value);
-                writer.Write((ushort)1); writer.Write(new byte[] { 7, 0, 0, 0 }); writer.Write(3U); writer.Write(childMaterial);
+                writer.Write((ushort)1);
+                writer.Write(new byte[] { 7, 0, 0, 0 });
+                writer.Write(3U);
+                writer.Write(childMaterial);
             })));
         }
         return File(blocks, version2);
@@ -69,7 +93,8 @@ internal static class FalloutConvexListFixture
     internal static byte[] Wide(int count = 256)
     {
         if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
-        var original = Create(); var file = FalloutNifFile.Read(original);
+        var original = Create();
+        var file = FalloutNifFile.Read(original);
         var blocks = file.Blocks.Take(3).Select(block => (Type: block.TypeName,
             Bytes: original.AsSpan(block.Offset, block.Size).ToArray())).ToList();
         blocks.Add(("bhkConvexListShape", List(Enumerable.Range(4, count).ToArray(), 7, false)));
@@ -79,7 +104,8 @@ internal static class FalloutConvexListFixture
 
     internal static byte[] Nested(bool dynamic = false)
     {
-        var original = Create(dynamic); var file = FalloutNifFile.Read(original);
+        var original = Create(dynamic);
+        var file = FalloutNifFile.Read(original);
         var blocks = file.Blocks.Select(block => (Type: block.TypeName,
             Bytes: original.AsSpan(block.Offset, block.Size).ToArray())).ToList();
         blocks[3] = ("bhkConvexListShape", List([6], 7, false));
@@ -89,7 +115,8 @@ internal static class FalloutConvexListFixture
 
     internal static byte[] ChildTransformed(bool dynamic = false)
     {
-        var original = Create(dynamic); var file = FalloutNifFile.Read(original);
+        var original = Create(dynamic);
+        var file = FalloutNifFile.Read(original);
         var blocks = file.Blocks.Select(block => (Type: block.TypeName,
             Bytes: original.AsSpan(block.Offset, block.Size).ToArray())).ToList();
         blocks[3] = ("bhkConvexListShape", List([6, 5], 7, false));
@@ -99,28 +126,49 @@ internal static class FalloutConvexListFixture
 
     private static byte[] Transform(int child, uint material, bool quarterTurn, float x, float y, float z) => Bytes(writer =>
     {
-        writer.Write(child); writer.Write(material); writer.Write(.05f); writer.Write(new byte[8]);
+        writer.Write(child);
+        writer.Write(material);
+        writer.Write(.05f);
+        writer.Write(new byte[8]);
         var basis = quarterTurn ? new float[] { 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0 } :
             new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0 };
         foreach (var value in basis) writer.Write(value);
-        writer.Write(x); writer.Write(y); writer.Write(z); writer.Write(1f);
+        writer.Write(x);
+        writer.Write(y);
+        writer.Write(z);
+        writer.Write(1f);
     });
 
     private static byte[] List(int[] children, uint material, bool cachedAabb) => Bytes(writer =>
     {
-        writer.Write(children.Length); foreach (var child in children) writer.Write(child);
-        writer.Write(material); writer.Write(.05f); writer.Write(0x12345678U); writer.Write(0x7fc12345U);
-        writer.Write(0x11111111U); writer.Write(0x22222222U); writer.Write(0xa0000022U);
-        writer.Write(cachedAabb); writer.Write(.75f);
+        writer.Write(children.Length);
+        foreach (var child in children) writer.Write(child);
+        writer.Write(material);
+        writer.Write(.05f);
+        writer.Write(0x12345678U);
+        writer.Write(0x7fc12345U);
+        writer.Write(0x11111111U);
+        writer.Write(0x22222222U);
+        writer.Write(0xa0000022U);
+        writer.Write(cachedAabb);
+        writer.Write(.75f);
     });
 
     private static byte[] Cube(float centerX, uint material) => Bytes(writer =>
     {
-        writer.Write(material); writer.Write(.05f); writer.Write(new byte[24]); writer.Write(8);
+        writer.Write(material);
+        writer.Write(.05f);
+        writer.Write(new byte[24]);
+        writer.Write(8);
         foreach (var x in new[] { centerX - 1, centerX + 1 })
             foreach (var y in new[] { -1f, 1f })
                 foreach (var z in new[] { -1f, 1f })
-                { writer.Write(x); writer.Write(y); writer.Write(z); writer.Write(0f); }
+                {
+                    writer.Write(x);
+                    writer.Write(y);
+                    writer.Write(z);
+                    writer.Write(0f);
+                }
         writer.Write(6);
         foreach (var plane in new float[][]
         {
@@ -132,20 +180,35 @@ internal static class FalloutConvexListFixture
     private static byte[] File(IReadOnlyList<(string Type, byte[] Bytes)> blocks, uint version2) => Bytes(writer =>
     {
         writer.Write("Gamebryo File Format, Version 20.2.0.7\n"u8);
-        writer.Write(FalloutNifFile.Version); writer.Write((byte)1); writer.Write(FalloutNifFile.UserVersion);
-        writer.Write(blocks.Count); writer.Write(version2); writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+        writer.Write(FalloutNifFile.Version);
+        writer.Write((byte)1);
+        writer.Write(FalloutNifFile.UserVersion);
+        writer.Write(blocks.Count);
+        writer.Write(version2);
+        writer.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
         writer.Write((ushort)blocks.Count);
-        foreach (var block in blocks) { writer.Write(block.Type.Length); writer.Write(Encoding.ASCII.GetBytes(block.Type)); }
+        foreach (var block in blocks)
+        {
+            writer.Write(block.Type.Length);
+            writer.Write(Encoding.ASCII.GetBytes(block.Type));
+        }
         for (var index = 0; index < blocks.Count; ++index) writer.Write((ushort)index);
         foreach (var block in blocks) writer.Write(block.Bytes.Length);
-        writer.Write(1); writer.Write(19); writer.Write(19); writer.Write("AuthoredConvexLists"u8);
-        writer.Write(0); foreach (var block in blocks) writer.Write(block.Bytes);
-        writer.Write(1); writer.Write(0);
+        writer.Write(1);
+        writer.Write(19);
+        writer.Write(19);
+        writer.Write("AuthoredConvexLists"u8);
+        writer.Write(0);
+        foreach (var block in blocks) writer.Write(block.Bytes);
+        writer.Write(1);
+        writer.Write(0);
     });
 
     private static byte[] Bytes(Action<BinaryWriter> write)
     {
-        using var output = new MemoryStream(); using var writer = new BinaryWriter(output, Encoding.UTF8, true);
-        write(writer); return output.ToArray();
+        using var output = new MemoryStream();
+        using var writer = new BinaryWriter(output, Encoding.UTF8, true);
+        write(writer);
+        return output.ToArray();
     }
 }

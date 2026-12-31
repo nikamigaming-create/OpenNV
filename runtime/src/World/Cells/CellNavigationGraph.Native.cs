@@ -17,25 +17,15 @@ internal sealed partial class CellNavigationGraph
     internal IReadOnlyList<NavigationDoorAssociation> DoorAssociations { get; private set; } = [];
     internal IReadOnlyList<string> DoorAssociationErrors { get; private set; } = [];
 
+    private ILookup<(string Mesh, int Triangle), NavigationDoorAssociation> _doors = Array.Empty<NavigationDoorAssociation>().ToLookup(_ => ("", 0));
+
+    /// <summary>The doors that stand on one triangle of the ground.</summary>
+    internal IEnumerable<NavigationDoorAssociation> DoorsOn(FalloutWanderTriangle triangle) => _doors[(triangle.Mesh, triangle.Triangle)];
+
     internal void RequireDoorAssociations(FalloutFormKey door)
     {
         foreach (var association in DoorAssociations.Where(value => value.Source.Door == door))
             if (association.Error is { } error) throw new InvalidDataException(error);
-    }
-
-    internal bool ContainsDoorFloor(FalloutFormKey door, Vector3 point, float tolerance)
-    {
-        if (!point.IsFinite() || !float.IsFinite(tolerance) || tolerance < 0)
-            throw new ArgumentOutOfRangeException(nameof(point));
-        RequireDoorAssociations(door);
-        foreach (var association in DoorAssociations.Where(value => value.Source.Door == door))
-        {
-            if (!_navmeshesByFormId.TryGetValue(association.Mesh.ToString(), out var mesh))
-                throw new InvalidDataException("Door association lost its owning NAVM geometry.");
-            if (mesh.ClosestPoint(association.Source.Triangle, point).DistanceSquaredTo(point) <= tolerance * tolerance)
-                return true;
-        }
-        return false;
     }
 
     internal static CellNavigationGraph LoadOwned(FalloutPluginStack stack, FalloutFormKey cell)
@@ -56,9 +46,12 @@ internal sealed partial class CellNavigationGraph
             source.Edges.Select(value => new NavigationExternalConnection(value.Mesh.ToString(), value.Triangle, value.Type)).ToArray());
         }).ToArray();
         foreach (var mesh in meshes) mesh.ValidateAdjacency(cancellation);
-        var graph = new CellNavigationGraph(meshes);
+        var graph = new CellNavigationGraph(meshes) { Closed = stack.NavigationClosed };
         graph.DoorAssociations = sources.SelectMany(source => source.Doors.Select(door =>
             new NavigationDoorAssociation(source.Form, door, source.Triangles.Length))).ToArray();
+        graph._doors = graph.DoorAssociations.ToLookup(value => (value.Mesh.ToString(), (int)value.Source.Triangle));
+        // Made here, where whoever reads the map waits for it, and not when somebody first goes for a stroll.
+        graph._openBoundaryEdges = graph.EdgesBySquare();
         graph.DoorAssociationErrors = graph.DoorAssociations.Where(value => !value.Resolvable)
             .Select(value => value.Error!).ToArray();
         var sourceIdentity = string.Join("\n", sources.OrderBy(value => value.Form.ToString(), StringComparer.OrdinalIgnoreCase)

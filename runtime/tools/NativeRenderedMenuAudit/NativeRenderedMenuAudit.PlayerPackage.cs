@@ -28,13 +28,17 @@ public partial class NativeRenderedMenuAudit
             {
                 var actor = new RuntimeNativePlayer();
                 actor.Configure(configuration, transform);
-                AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false); actor.SetProcessUnhandledInput(false);
+                AddChild(actor);
+                actor.SetProcess(false);
+                actor.SetPhysicsProcess(false);
+                actor.SetProcessUnhandledInput(false);
                 return actor;
             }
             player = Create();
             var session = new FalloutScriptSession();
             var owner = new RuntimeNativePlayerPackage(records, player, session, world, () => marker.Cell);
-            owner.Apply(package.FormKey); owner.Advance(.375);
+            owner.Apply(package.FormKey);
+            owner.Advance(.375);
             var saved = session.Capture();
             if (saved.PlayerPackage?.Elapsed != .375) throw new InvalidDataException("Owned package did not retain its source clock.");
             var cold = new FalloutScriptSession();
@@ -44,10 +48,12 @@ public partial class NativeRenderedMenuAudit
             Transform3D Camera(RuntimeNativePlayer actor) => actor.GetChildren().OfType<Camera3D>().Single().Transform;
             if (cold.PlayerPackage != saved.PlayerPackage || Camera(player) != Camera(restoredPlayer))
                 throw new InvalidDataException("Cold package restarted its event or changed its source camera sample.");
-            owner.Advance(1.125); restored.Advance(1.125);
+            owner.Advance(1.125);
+            restored.Advance(1.125);
             if (session.PlayerPackage != cold.PlayerPackage || Camera(player) != Camera(restoredPlayer))
                 throw new InvalidDataException("Cold package lost its following source clock/camera sample.");
-            owner.Advance(9.125); restored.Advance(9.125);
+            owner.Advance(9.125);
+            restored.Advance(9.125);
             if (session.PlayerPackage != cold.PlayerPackage || Camera(player) != Camera(restoredPlayer))
                 throw new InvalidDataException("Cold package lost the remainder across its event/idle boundary.");
             var beforePending = session.PlayerPackage;
@@ -82,6 +88,11 @@ public partial class NativeRenderedMenuAudit
             if (!rejected) throw new InvalidDataException("Source looping package accepted forged completion.");
             GD.Print($"OPENNV_NATIVE_PLAYER_PACKAGE_PASS package={package.FormKey} target={definition.LocationReference} coldClock=true coldCamera=true pendingMovePaused=true sourceDriftRejected=true sourcePhaseRejected=true recording=false boundary=owned-component-fixture campaign=unverified nonCameraTargets=unbound parity=unverified");
         }
-        finally { player?.Free(); restoredPlayer?.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            player?.Free();
+            restoredPlayer?.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

@@ -32,11 +32,19 @@ internal static class ClassicEventDispatchProbe
             if (fallback.State.ProgramVariables[4] != action || fallback.State.ProgramVariables[0] != 0)
                 throw new InvalidOperationException("Missing/index-zero handler did not use source index one.");
         }
-        try { _ = Run("fallout-2", 15, true, second.ExecutedInstructions - 1); throw new Exception("First-load calls received independent budgets."); }
+        try
+        {
+            _ = Run("fallout-2", 15, true, second.ExecutedInstructions - 1);
+            throw new Exception("First-load calls received independent budgets.");
+        }
         catch (InvalidOperationException) { }
         foreach (var (campaign, action) in new[] { ("fallout-1", -1), ("fallout-1", 24), ("fallout-2", 28) })
         {
-            try { _ = Run(campaign, action, false); throw new Exception("Unknown script action was accepted."); }
+            try
+            {
+                _ = Run(campaign, action, false);
+                throw new Exception("Unknown script action was accepted.");
+            }
             catch (InvalidDataException) { }
         }
         if (JsonSerializer.Serialize(state) != before) throw new InvalidOperationException("Event dispatch mutated caller state.");
@@ -46,10 +54,38 @@ internal static class ClassicEventDispatchProbe
                 throw new InvalidOperationException("Script clock hour lost minute truncation or day rollover.");
         foreach (var (rate, tick) in new[] { (0, 0), (10, -1) })
         {
-            try { _ = ClassicIntTimerOwner.GameTimeHour(new(rate), tick); throw new Exception("Invalid clock input was accepted."); }
+            try
+            {
+                _ = ClassicIntTimerOwner.GameTimeHour(new(rate), tick);
+                throw new Exception("Invalid clock input was accepted.");
+            }
             catch (InvalidOperationException) { }
         }
+        KeepsTimeForThirteenYears();
         Console.WriteLine("OPENNV_CLASSIC_EVENT_DISPATCH_PASS firstLoadByCampaign=true sourceIndexFallback=true asciiNames=true descriptionByCampaign=true sharedBudget=true rollback=true");
+    }
+
+    // The second game gives its player thirteen years, which is more tenths of a second than a signed 32 bit number counts.
+    private static void KeepsTimeForThirteenYears()
+    {
+        const long day = 864000, years = 13 * 365 * day;
+        const int secondsLater = 5;
+        var clock = new ClassicIntTimerContract(10);
+        // A clock saved when it still had 32 bits.
+        var saved = JsonSerializer.Deserialize<ClassicIntTimerState>("""{"CurrentTick":302400,"NextSequence":1,"Pending":[{"Sequence":0,"TargetHandle":7,"DueTick":302450,"FixedParameter":3}]}""")!;
+        saved.Validate();
+        var woken = ClassicIntTimerOwner.TakeNextDue(saved, saved.CurrentTick + 50);
+        var old = ClassicIntTimerOwner.AdvanceIdle(woken.State, years);
+        old = ClassicIntTimerOwner.Schedule(old, 7, ClassicIntTimerOwner.GameTicks(clock, secondsLater), 4);
+        old = JsonSerializer.Deserialize<ClassicIntTimerState>(JsonSerializer.Serialize(old))!;
+        if (woken.Event.FixedParameter != 3 || old.CurrentTick != years || old.Pending is not [{ DueTick: years + 50 }] ||
+            ClassicIntTimerOwner.GameTimeHour(clock, years + 36000) != 100 ||
+            ClassicIntCalendar.Date("fallout-2", clock, years) != (2254, 7, 25))
+            throw new InvalidOperationException("The campaign clock does not last thirteen years.");
+        // Scripts see 32 bits of it, and the time between two looks at the clock is still right.
+        if (unchecked(ClassicIntTimerOwner.ScriptTime(old.Pending[0].DueTick) - ClassicIntTimerOwner.ScriptTime(old.CurrentTick)) != secondsLater * 10)
+            throw new InvalidOperationException("Scripts lost the time between two moments late in a campaign.");
+        Console.WriteLine("OPENNV_CLASSIC_CLOCK_PASS years=13 oldSave=true timers=true calendar=true scriptDifference=true");
     }
 
     private static ClassicIntProgram Program()
@@ -61,7 +97,8 @@ internal static class ClassicEventDispatchProbe
             var instructions = source.Select(row =>
             {
                 var instruction = new ClassicIntInstruction(offset, row.Opcode, row.Operand);
-                offset += row.Operand is null ? 2 : 6; return instruction;
+                offset += row.Operand is null ? 2 : 6;
+                return instruction;
             }).ToArray();
             declarations.Add(new(name, instructions[0].Offset, null, instructions));
         }
@@ -76,6 +113,7 @@ internal static class ClassicEventDispatchProbe
         Add("description_p_proc", (0x801c, null));
         return new("synthetic-event-dispatch", declarations, declarations.ToDictionary(row => row.Name),
             declarations.SelectMany(row => row.Instructions).ToDictionary(row => row.Offset),
-            new Dictionary<int, string>(), new Dictionary<int, string>()) { StartupProcedure = "StaRt" };
+            new Dictionary<int, string>(), new Dictionary<int, string>())
+        { StartupProcedure = "StaRt" };
     }
 }

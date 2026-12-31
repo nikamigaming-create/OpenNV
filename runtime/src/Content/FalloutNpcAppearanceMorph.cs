@@ -7,6 +7,19 @@ internal sealed record FalloutNpcAppearanceMorphSource(string LogicalPath, strin
 
 internal static class FalloutNpcAppearanceMorph
 {
+    // A combined installation can supply an older optional equipment morph with no
+    // matching NIF. Never apply a shorter table to the winning armor's vertex order.
+    // Required head, body and expression inputs retain the strict geometry checks.
+    internal static bool IsForeignArmorTable(string role, string model, string table,
+        int vertices, int basis, bool expressions)
+    {
+        if (role is not ("armor" or "armor-addon") || expressions || basis <= 0 || vertices <= basis)
+            return false;
+        int a = model.IndexOf("::", StringComparison.Ordinal);
+        int b = table.IndexOf("::", StringComparison.Ordinal);
+        return a > 0 && b > 0 && !model.AsSpan(0, a).Equals(table.AsSpan(0, b), StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>
     /// Statistical morphs are a companion resource of the selected source model.
     /// MODD identifies model body regions, not the presence of an EGM file.

@@ -11,6 +11,7 @@
     <Compile Include="../../runtime/src/Content/FalloutScriptArrayStore.Functions.cs" Link="FalloutScriptArrayStore.Functions.cs" />
     <Compile Include="../../runtime/src/Content/FalloutNvseNumericExpression.cs" Link="FalloutNvseNumericExpression.cs" />
     <Compile Include="../../runtime/src/Content/FalloutGameModeProgram.cs" Link="FalloutGameModeProgram.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutScriptNoReferenceException.cs" Link="FalloutScriptNoReferenceException.cs" />
     <Compile Include="../../runtime/src/Content/FalloutCompiledScript.cs" Link="FalloutCompiledScript.cs" />
     <Compile Include="../../runtime/src/Content/FalloutCompiledScriptCommands.cs" Link="FalloutCompiledScriptCommands.cs" />
     <Compile Include="../../runtime/src/Content/FalloutScriptLocals.cs" Link="FalloutScriptLocals.cs" />
@@ -47,6 +48,7 @@
     <Compile Include="../../runtime/src/Content/FalloutIdleAnimationData.cs" Link="FalloutIdleAnimationData.cs" />
     <Compile Include="../../runtime/src/Content/FalloutIdleAnimationPlayback.cs" Link="FalloutIdleAnimationPlayback.cs" />
     <Compile Include="../../runtime/src/Content/FalloutScriptPackage.cs" Link="FalloutScriptPackage.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutPackageParts.cs" Link="FalloutPackageParts.cs" />
     <Compile Include="../../runtime/src/Content/FalloutPackageLocation.cs" Link="FalloutPackageLocation.cs" />
     <Compile Include="../../runtime/src/Content/FalloutPackageData.cs" Link="FalloutPackageData.cs" />
     <Compile Include="../../runtime/src/Content/FalloutPackageRetirement.cs" Link="FalloutPackageRetirement.cs" />
@@ -80,6 +82,8 @@
     <Compile Include="../../runtime/src/Content/FalloutActorIdleSource.cs" Link="FalloutActorIdleSource.cs" />
     <Compile Include="../../runtime/src/Content/FalloutPluginReader.cs" Link="FalloutPluginReader.cs" />
     <Compile Include="../../runtime/src/Content/FalloutPluginStack.cs" Link="FalloutPluginStack.cs" />
+    <Compile Include="../../runtime/src/Gameplay/State/FalloutDifficulty.cs" Link="FalloutDifficulty.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutPluginStack.Placed.cs" Link="FalloutPluginStack.Placed.cs" />
     <Compile Include="../../runtime/src/Content/FalloutPluginStack.SharedSource.cs" Link="FalloutPluginStack.SharedSource.cs" />
     <Compile Include="../../runtime/src/Content/FalloutQuestObjectFlags.cs" Link="FalloutQuestObjectFlags.cs" />
     <Compile Include="../../runtime/src/Content/FalloutSoundVoices.cs" Link="FalloutSoundVoices.cs" />
@@ -99,10 +103,12 @@
     <Compile Include="../../runtime/src/Content/NativeGameInstallation.cs" Link="NativeGameInstallation.cs" />
     <Compile Include="../../runtime/src/Content/FalloutBsaArchive.cs" Link="FalloutBsaArchive.cs" />
     <Compile Include="../../runtime/src/Content/FalloutDeflateExtent.cs" Link="FalloutDeflateExtent.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutZlibFrame.cs" Link="FalloutZlibFrame.cs" />
     <Compile Include="../../runtime/src/Content/FalloutNumericGameSettings.cs" Link="FalloutNumericGameSettings.cs" />
     <Compile Include="../../runtime/src/Content/Definitions/FalloutConditionFunction.cs" Link="FalloutConditionFunction.cs" />
     <Compile Include="../../runtime/src/Content/Definitions/FalloutActorValueId.cs" Link="FalloutActorValueId.cs" />
     <Compile Include="../../runtime/src/Content/Definitions/FalloutActorValueNames.cs" Link="FalloutActorValueNames.cs" />
     <Compile Include="../../runtime/src/Content/FalloutExecutableDiscoveryHud.cs" Link="FalloutExecutableDiscoveryHud.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutPluginStack.Changed.cs" Link="FalloutPluginStack.Changed.cs" />
   </ItemGroup>
 </Project>

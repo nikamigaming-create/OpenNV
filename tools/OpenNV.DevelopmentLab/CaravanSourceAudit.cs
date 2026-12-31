@@ -22,12 +22,19 @@ internal static class CaravanSourceAudit
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException)
             { failures.Add(new { source = record.FormKey.ToString(), record.Signature, error = error.Message }); }
         }
-        var acquisitionRefused = 0; var acquisitionAdmitted = 0;
-        var interpreted = new List<FalloutCaravanMatch.Card>(); var interpretationFailures = new List<object>();
+        var acquisitionRefused = 0;
+        var acquisitionAdmitted = 0;
+        var interpreted = new List<FalloutCaravanMatch.Card>();
+        var interpretationFailures = new List<object>();
         var interpretedDecks = 0;
         foreach (var deck in decks)
         {
-            try { long next = 0; _ = FalloutCaravanCardAdapter.InterpretDeck(records, deck, _ => next++); ++interpretedDecks; }
+            try
+            {
+                long next = 0;
+                _ = FalloutCaravanCardAdapter.InterpretDeck(records, deck, _ => next++);
+                ++interpretedDecks;
+            }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or KeyNotFoundException)
             { interpretationFailures.Add(new { source = deck.Form.ToString(), error = error.Message }); }
         }
@@ -36,7 +43,11 @@ internal static class CaravanSourceAudit
             try { interpreted.Add(FalloutCaravanCardAdapter.Interpret(card, 0)); }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException)
             { interpretationFailures.Add(new { source = card.Form.ToString(), error = error.Message }); }
-            try { FalloutReferenceWorld.RequirePlayerItemAcquisition(records, records.GetEffective(card.Form), records.RuntimeFormKey(0x14)); ++acquisitionAdmitted; }
+            try
+            {
+                FalloutReferenceWorld.RequirePlayerItemAcquisition(records, records.GetEffective(card.Form), records.RuntimeFormKey(0x14));
+                ++acquisitionAdmitted;
+            }
             catch (NotSupportedException) { ++acquisitionRefused; }
         }
         // A resolved SCPT identity is not evidence that the card's script can
@@ -64,26 +75,51 @@ internal static class CaravanSourceAudit
                     error = failure.Message;
                 }
             }
-            return new { script = group.Key.ToString(), cardReferences = group.Count(), sourceBodies = texts.Length,
-                compiledBodies = compiled.Length, compiledBytes = compiled.Sum(field => (long)field.Data.Length),
-                sourceDisposition = disposition, parsedEvents = events, error, execution = "unverified" };
+            return new
+            {
+                script = group.Key.ToString(),
+                cardReferences = group.Count(),
+                sourceBodies = texts.Length,
+                compiledBodies = compiled.Length,
+                compiledBytes = compiled.Sum(field => (long)field.Data.Length),
+                sourceDisposition = disposition,
+                parsedEvents = events,
+                error,
+                execution = "unverified"
+            };
         }).ToArray();
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             schema = "opennv-caravan-source-audit/v1",
             cardDenominator = records.EffectiveRecords("CCRD").Count,
             deckDenominator = records.EffectiveRecords("CDCK").Count,
-            decodedCards = cards.Count, decodedDecks = decks.Count, failures,
-            interpretation = new { interpreted = interpreted.Count, interpretedDecks, failures = interpretationFailures,
+            decodedCards = cards.Count,
+            decodedDecks = decks.Count,
+            failures,
+            interpretation = new
+            {
+                interpreted = interpreted.Count,
+                interpretedDecks,
+                failures = interpretationFailures,
                 kinds = interpreted.GroupBy(card => card.Kind).Select(group => new { kind = group.Key.ToString(), count = group.Count() }),
-                boundary = "Static source interpretation; card behavior and retail gameplay remain unverified." },
-            acquisitionAdmission = new { admitted = acquisitionAdmitted, refused = acquisitionRefused,
-                boundary = "Static preflight only; no pickup, event or inventory mutation was attempted." },
+                boundary = "Static source interpretation; card behavior and retail gameplay remain unverified."
+            },
+            acquisitionAdmission = new
+            {
+                admitted = acquisitionAdmitted,
+                refused = acquisitionRefused,
+                boundary = "Static preflight only; no pickup, event or inventory mutation was attempted."
+            },
             cardRawIntegers = cards.GroupBy(card => new { card.FirstIntv, card.SecondIntv, card.Data })
                 .Select(group => new { group.Key.FirstIntv, group.Key.SecondIntv, group.Key.Data, count = group.Count() }),
             cardLabelCorrelations = cards.GroupBy(card => new { card.FirstIntv, card.SecondIntv })
-                .Select(group => new { group.Key.FirstIntv, group.Key.SecondIntv, count = group.Count(),
-                    labels = group.Select(card => card.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray() }),
+                .Select(group => new
+                {
+                    group.Key.FirstIntv,
+                    group.Key.SecondIntv,
+                    count = group.Count(),
+                    labels = group.Select(card => card.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()
+                }),
             cardScripts = scripts,
             decks = decks.Select(deck => new { deck.Form, cards = deck.Cards.Count, distinctCards = deck.Cards.Distinct().Count(), deck.Data }),
             boundary = "Source records, references and script parsing only; script execution, card semantics, rules, AI, menu, wager and retail behavior are unverified."

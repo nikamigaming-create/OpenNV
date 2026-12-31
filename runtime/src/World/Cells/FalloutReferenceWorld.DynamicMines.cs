@@ -18,7 +18,11 @@ internal sealed partial class FalloutReferenceWorld
             _dynamicMineSoundBindings.Add(id, records.SoundVoices.BindRuntimeReference(id,
                 () => !_disposed && _dynamicMines.ContainsKey(id) && RuntimeReferences.Require(id).Kind == FalloutRuntimeReferenceKind.Projectile));
         }
-        catch { _dynamicMines.Remove(mine.Saved.RuntimeId); throw; }
+        catch
+        {
+            _dynamicMines.Remove(mine.Saved.RuntimeId);
+            throw;
+        }
     }
 
     internal void RollbackDynamicMine(uint id)

@@ -94,12 +94,14 @@ internal sealed class NativeOwnedPcmData
         if (sourceRate <= 0 || outputRate <= 0 || !float.IsFinite(speed) || speed <= 0)
             throw new InvalidDataException("Owned decoder has an invalid mixing rate.");
         var scale = (float)((double)outputRate / sourceRate / speed);
-        var lower = scale; var upper = scale;
+        var lower = scale;
+        var upper = scale;
         for (var index = 0; index < 64; index++)
         {
             if (sourceRate * lower * speed == outputRate) return lower;
             if (sourceRate * upper * speed == outputRate) return upper;
-            lower = MathF.BitDecrement(lower); upper = MathF.BitIncrement(upper);
+            lower = MathF.BitDecrement(lower);
+            upper = MathF.BitIncrement(upper);
         }
         throw new NotSupportedException("Owned decoder cannot retain a unit source sample increment at this device rate.");
     }

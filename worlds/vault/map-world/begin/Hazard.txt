@@ -1,0 +1,155 @@
+; Call once per road frame, and once with variant zero before leaving.
+; Distance is the Y of the front bumper. A negative distance carries it
+; behind the cab. Lane is the same lateral displacement as *FCRoadSide.
+int iVariant
+float fDistance
+float fLane
+float fBeat
+int iPart
+int iShow
+int iMoved
+ref rPiece
+float fCross
+float fNose
+float fYaw
+float fAxC
+float fAxS
+float fRide
+float fRoll
+float fSwing
+float fPitch
+float fX
+float fY
+float fZ
+float fPanel
+float fVeilX
+float fVeilY
+float fVeilZ
+begin function { iVariant, fDistance, fLane, fBeat }
+    SetFunctionValue 0
+    if (player.AuxVarSize "*FCHazard") != 16
+        player.AuxVarErase "*FCHazard"
+        let rPiece := GetFormFromMod "OpenNV.esp" "001810"
+        player.AuxVarSetRef "*FCHazard" rPiece 0
+        let rPiece := GetFormFromMod "OpenNV.esp" "001811"
+        player.AuxVarSetRef "*FCHazard" rPiece 1
+        let rPiece := GetFormFromMod "OpenNV.esp" "001812"
+        player.AuxVarSetRef "*FCHazard" rPiece 2
+        let rPiece := GetFormFromMod "OpenNV.esp" "001813"
+        player.AuxVarSetRef "*FCHazard" rPiece 3
+        let rPiece := GetFormFromMod "OpenNV.esp" "001814"
+        player.AuxVarSetRef "*FCHazard" rPiece 4
+        let rPiece := GetFormFromMod "OpenNV.esp" "001815"
+        player.AuxVarSetRef "*FCHazard" rPiece 5
+        let rPiece := GetFormFromMod "OpenNV.esp" "001816"
+        player.AuxVarSetRef "*FCHazard" rPiece 6
+        let rPiece := GetFormFromMod "OpenNV.esp" "001817"
+        player.AuxVarSetRef "*FCHazard" rPiece 7
+        let rPiece := GetFormFromMod "OpenNV.esp" "001818"
+        player.AuxVarSetRef "*FCHazard" rPiece 8
+        let rPiece := GetFormFromMod "OpenNV.esp" "001819"
+        player.AuxVarSetRef "*FCHazard" rPiece 9
+        let rPiece := GetFormFromMod "OpenNV.esp" "00181A"
+        player.AuxVarSetRef "*FCHazard" rPiece 10
+        let rPiece := GetFormFromMod "OpenNV.esp" "00181B"
+        player.AuxVarSetRef "*FCHazard" rPiece 11
+        let rPiece := GetFormFromMod "OpenNV.esp" "00181C"
+        player.AuxVarSetRef "*FCHazard" rPiece 12
+        let rPiece := GetFormFromMod "OpenNV.esp" "00181D"
+        player.AuxVarSetRef "*FCHazard" rPiece 13
+        let rPiece := GetFormFromMod "OpenNV.esp" "00181E"
+        player.AuxVarSetRef "*FCHazard" rPiece 14
+        let rPiece := GetFormFromMod "OpenNV.esp" "00181F"
+        player.AuxVarSetRef "*FCHazard" rPiece 15
+    endif
+
+    ; The grip stays in the hand. The cage and pool of light swing below it.
+    if iVariant == 1
+        let fSwing := 16 * (sin (145 * fBeat)) + 3.6 * (cos (391 * fBeat))
+        let fRoll := 2 + 4 * (sin (127 * fBeat))
+    elseif iVariant == 2
+        ; Cross the line on a smooth curve. The nose points along the
+        ; tangent while crossing and straightens in the truck's lane.
+        let fCross := (2900 - fDistance) / 2480
+        if fCross > 1
+            let fCross := 1
+        elseif fCross < 0
+            let fCross := 0
+        endif
+        let fNose := 285 * fCross * fCross * (3 - 2 * fCross) - 300 - fLane
+        let fYaw := (0 - 39.5) * fCross * (1 - fCross)
+        let fAxC := cos fYaw
+        let fAxS := sin fYaw
+        let fRide := 0.54 * (sin (283 * fBeat)) + 0.18 * (cos (529 * fBeat))
+        ; A radius of 24, about nine metres a second. The tyres stay on
+        ; the tarmac while the sprung body rocks over the joints.
+        let fRoll := fBeat * 1504
+        let fRoll := 360 * (Floor (fRoll / 360)) - fRoll
+        let fVeilX := 65
+        let fVeilY := 181
+        let fVeilZ := 83 + fRide
+    endif
+
+    while iPart < 16
+        let rPiece := player.AuxVarGetRef "*FCHazard" iPart
+        let iShow := (iVariant == 1 && iPart < 3) || (iVariant == 2 && iPart >= 3)
+        if eval IsReference rPiece
+            if iShow == 0
+                if eval !(rPiece.GetDisabled)
+                    rPiece.Disable 0
+                endif
+            else
+                if rPiece.GetDisabled
+                    rPiece.Enable 0
+                endif
+                if iPart == 0
+                    rPiece.SetPosEx (178 - fLane) fDistance 0
+                elseif iPart == 1
+                    rPiece.SetPosEx (90.4 - fLane) (fDistance - 19.6) 88
+                    rPiece.SetAngleEx fRoll fSwing 0
+                elseif iPart == 2
+                    let fX := 90.4 - fLane + 18 * (sin fSwing) * (cos fRoll)
+                    let fY := fDistance - 19.6 - 18 * (sin fRoll)
+                    let fZ := 88 - 18 * (cos fSwing) * (cos fRoll)
+                    rPiece.SetPosEx fX fY fZ
+                else
+                    let fPitch := 0
+                    if iPart == 3
+                        let fX := 0
+                        let fY := 0
+                        let fZ := fRide
+                    elseif iPart < 6
+                        let fX := 0
+                        let fY := 71 + 217 * (iPart == 5)
+                        let fZ := 24
+                        let fPitch := fRoll
+                    elseif iPart < 8
+                        let fX := 106 * (iPart == 7) - 53
+                        let fY := 4
+                        let fZ := 50 + fRide
+                    else
+                        ; A wave travels away from the knot. Start each
+                        ; fold at the far edge of the preceding fold.
+                        let fX := fVeilX
+                        let fY := fVeilY
+                        let fZ := fVeilZ
+                        let fPanel := iPart - 8
+                        let fPitch := fPanel * 2.65 - 14
+                        let fPitch += (5 + 1.6 * fPanel) * (sin (305 * fBeat - fPanel * 41))
+                        let fPitch += 4.6 * (cos (517 * fBeat - fPanel * 65))
+                        let fVeilX += 17
+                        let fVeilY += 26 * (cos fPitch)
+                        let fVeilZ -= 26 * (sin fPitch)
+                    endif
+                    if iPart < 6 || iPart >= 8
+                        rPiece.SetAngleEx fPitch 0 fYaw
+                    endif
+                    rPiece.SetPosEx (fNose + fX * fAxC + fY * fAxS) (fDistance - fX * fAxS + fY * fAxC) fZ
+                endif
+                let iMoved += 1
+            endif
+        endif
+        let iPart += 1
+    loop
+    SetFunctionValue iMoved
+end

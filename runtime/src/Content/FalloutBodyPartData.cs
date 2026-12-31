@@ -17,7 +17,7 @@ internal sealed record FalloutBodyPartData(FalloutFormKey Form, IReadOnlyList<Fa
 {
     internal static int? LimbActorValue(string name) => Definitions.FalloutActorValueNames.TryParse(name, out var id) &&
         Definitions.FalloutActorValueNames.IsLimb(id) ? (int)id : null;
-    internal int CrippledMobilityCount(float maximumHealth, IReadOnlyDictionary<byte, float> damage)
+    internal int CrippledMobilityCount(float maximumHealth, IReadOnlyDictionary<byte, float>? damage, Func<int, World.Actors.FalloutActorValue?>? whole = null)
     {
         if (!float.IsFinite(maximumHealth) || maximumHealth <= 0)
             throw new InvalidDataException("Mobility condition requires positive finite health.");
@@ -27,16 +27,16 @@ internal sealed record FalloutBodyPartData(FalloutFormKey Form, IReadOnlyList<Fa
         {
             // BPND's actor-value binding defines function. A robot's weapon
             // may reuse a thigh bone without being a mobility limb.
-            if (LimbCondition(actorValue, maximumHealth, damage) <= 0) count++;
+            if (LimbCondition(actorValue, maximumHealth, damage, whole?.Invoke(actorValue)) <= 0) count++;
         }
         return count;
     }
 
-    internal float LimbCondition(int actorValue, float maximumHealth, IReadOnlyDictionary<byte, float>? damage)
+    internal float LimbCondition(int actorValue, float maximumHealth, IReadOnlyDictionary<byte, float>? damage, World.Actors.FalloutActorValue? whole = null)
     {
         var matching = Parts.Where(part => part.ActorValue == actorValue && part.HealthPercent > 0).ToArray();
         if (matching.Length == 0)
-            throw new NotSupportedException($"Body-part actor value {actorValue} has no source health threshold.");
+            return 100; // what a body does not have cannot be hurt
         if (matching.Select(part => part.Type).Distinct().Count() != matching.Length)
             throw new InvalidDataException("Body-part types are repeated.");
         // Quadruped front/rear regions can feed the same limb actor value.
@@ -51,7 +51,7 @@ internal sealed record FalloutBodyPartData(FalloutFormKey Form, IReadOnlyList<Fa
                 throw new InvalidDataException("Limb condition requires finite health and injury.");
             depleted += injury / threshold;
         }
-        return Math.Clamp(1 - depleted, 0, 1) * 100;
+        return Math.Max(0, (whole?.Current ?? 100) / 100 - depleted) * 100;
     }
 
     internal static FalloutBodyPartData Read(FalloutPluginRecord record)
@@ -102,7 +102,9 @@ internal sealed record FalloutBodyPartData(FalloutFormKey Form, IReadOnlyList<Fa
             if (field.Signature is not ("BPTN" or "BPNN" or "BPNT" or "BPNI" or "BPND" or "NAM1" or "NAM4" or "NAM5")) continue;
             if (hasData && field.Signature is "BPTN" or "BPNN")
             {
-                yield return current; current = []; hasData = false;
+                yield return current;
+                current = [];
+                hasData = false;
             }
             current.Add(field);
             hasData |= field.Signature == "BPND";

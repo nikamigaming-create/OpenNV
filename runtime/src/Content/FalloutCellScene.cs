@@ -60,7 +60,8 @@ internal sealed record FalloutPlacedReference(
     FalloutFormKey? EnableParent,
     bool EnableParentOpposite,
     FalloutFormKey? Emittance = null,
-    FalloutSpecialRendering? SpecialRendering = null);
+    FalloutSpecialRendering? SpecialRendering = null,
+    float? Radiation = null);
 
 internal sealed record FalloutTeleportDestination(
     FalloutFormKey Door,
@@ -114,7 +115,7 @@ internal static class FalloutCellSceneReader
 
     internal static bool IsReferenceType(string signature) => ReferenceTypes.Contains(signature);
 
-    internal static FalloutCellScene Read(FalloutPluginStack stack, FalloutFormKey cellKey)
+    internal static FalloutCellScene Read(FalloutPluginStack stack, FalloutFormKey cellKey, IReadOnlyList<FalloutPluginRecord>? only = null)
     {
         ArgumentNullException.ThrowIfNull(stack);
         var cellRecord = stack.GetEffective(cellKey);
@@ -153,7 +154,7 @@ internal static class FalloutCellSceneReader
         var cell = cellDefinition with { Lighting = lighting };
 
         var references = new List<FalloutPlacedReference>();
-        foreach (var record in stack.EffectiveCellChildren(cellKey, ReferenceTypes))
+        foreach (var record in only ?? stack.EffectiveCellChildren(cellKey, ReferenceTypes))
         {
             var parent = ParentCell(record);
             if (parent is null || parent.Value != cellKey)
@@ -204,7 +205,8 @@ internal static class FalloutCellSceneReader
                 (enableFlags & 1u) != 0,
                 emittanceBytes is null ? null : record.Plugin.AdjustOptionalFormId(
                     BinaryPrimitives.ReadUInt32LittleEndian(emittanceBytes)),
-                FalloutSpecialRendering.Read(record)));
+                FalloutSpecialRendering.Read(record),
+                OptionalSingle(values, "XRAD", record) is { Length: sizeof(float) } rads ? ReadFiniteSingle(rads, 0, record, "radiation") : null));
         }
 
         var bases = new Dictionary<FalloutFormKey, FalloutBaseObjectDefinition>();
@@ -241,9 +243,7 @@ internal static class FalloutCellSceneReader
             }
             var values = Values(record);
             var model = OptionalSingle(values, "MODL", record);
-            var modelPath = model is null ? null : NormalizeModelPath(Text(model), record.Signature);
-            if (model is not null && modelPath!.Length == 0)
-                throw Error(record, "MODL has an empty model path");
+            var modelPath = model is null ? null : UsableModelPath(Text(model), record);
             var light = record.Signature == "LIGH" ? ReadLight(values, record) : null;
             bases.Add(baseKey, new FalloutBaseObjectDefinition(
                 baseKey,
@@ -288,13 +288,14 @@ internal static class FalloutCellSceneReader
     internal static FalloutCellDefinition ReadDefinition(FalloutPluginStack stack, FalloutFormKey cellKey)
     {
         ArgumentNullException.ThrowIfNull(stack);
-        return DefinitionCache.GetOrCreateValue(stack).GetOrAdd(cellKey, key =>
+        // Asked many times in every frame, so what the reading needs is handed over and not captured.
+        return DefinitionCache.GetOrCreateValue(stack).GetOrAdd(cellKey, static (key, records) =>
         {
-            var record = stack.GetEffective(key);
+            var record = records.GetEffective(key);
             if (record.Signature != "CELL")
                 throw new InvalidDataException($"Requested cell {key} is {record.Signature}, not CELL.");
             return ReadDefinition(key, record, Values(record));
-        });
+        }, stack);
     }
 
     private static FalloutCellDefinition ReadDefinition(
@@ -329,6 +330,9 @@ internal static class FalloutCellSceneReader
         if (scale <= 0.0f) throw Error(record, "XSCL must be positive");
         return scale;
     }
+
+    /// <summary>Whether nothing in the records themselves ever takes a reference away.</summary>
+    internal static bool StandsByItself(FalloutPlacedReference reference) => reference.EnableParent is null && !IsInitiallyDisabled(reference);
 
     internal static bool IsInitiallyDisabled(FalloutPlacedReference reference) =>
         (reference.Flags & InitiallyDisabledFlag) != 0;
@@ -469,6 +473,15 @@ internal static class FalloutCellSceneReader
             return string.Empty;
         var end = Array.IndexOf(data, (byte)0);
         return Encoding.UTF8.GetString(data, 0, end < 0 ? data.Length : end);
+    }
+
+    // A few records name no file at all, or one on the machine it was made on. Such a thing has no shape, and the place it is in is there all the same.
+    private static string? UsableModelPath(string value, FalloutPluginRecord record)
+    {
+        if (value.AsSpan().Trim().Trim('\\').Trim('/').IsEmpty) return null;
+        if (!value.Contains(':')) return NormalizeModelPath(value, record.Signature);
+        Console.WriteLine($"OPENNV_MODEL_PATH_UNUSABLE record={record.FormKey} path={value.Trim()}");
+        return null;
     }
 
     internal static string NormalizeModelPath(string value, string signature)

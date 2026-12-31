@@ -1,0 +1,45 @@
+{
+ "Schema": "opennv-shared/talk.commands/v1.0",
+ "Commands": [
+  {
+   "Name": "equal",
+   "Code": "8033",
+   "With": [
+    "left",
+    "right"
+   ],
+   "Answers": true,
+   "Does": "Whether both are the same."
+  },
+  {
+   "Name": "less",
+   "Code": "8037",
+   "With": [
+    "left",
+    "right"
+   ],
+   "Answers": true,
+   "Does": "Whether the left is less than the right."
+  },
+  {
+   "Name": "add",
+   "Code": "8039",
+   "With": [
+    "left",
+    "right"
+   ],
+   "Answers": true,
+   "Does": "The sum. Of two texts: one after the other."
+  },
+  {
+   "Name": "global_var",
+   "Code": "80c5",
+   "With": [
+    "global"
+   ],
+   "Answers": true,
+   "Does": "A number the campaign remembers. Saved."
+  }
+ ],
+ "Words": []
+}

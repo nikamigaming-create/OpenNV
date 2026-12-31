@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src file: 'self'; img-src data: 'self'; base-uri 'none'; form-action 'none'">
+<title>The Long Haul · Field guide</title>
+<style>
+:root{color-scheme:dark;--bg:#091b20;--ink:#f7f1dc;--dim:#a4bbb7;--line:#2f4b4f;--mint:#8de3c8;--gold:#ffc765;--red:#ff9372;--panel:#10292f;--slate:#173a3e;--type:"Arial Narrow",Arial,sans-serif;--display:Impact,"Arial Narrow",sans-serif;--mono:Consolas,monospace}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--type);margin:0;border-top:5px solid var(--gold)}
+header,nav,main,footer{max-width:1560px;margin:auto;padding:0 4vw}
+header,.flex,nav,.bar,.listitem,.titles,.pairs,.controls{display:flex;align-items:center;gap:14px}
+.flex,.bar,.listitem,.titles,.pairs,.controls{justify-content:space-between}
+header{padding-block:22px;justify-content:space-between}
+.logo{font:26px/1 var(--display);letter-spacing:.025em}
+.brand{display:inline-block;width:34px;height:25px;border:2px solid var(--gold);border-radius:4px 4px 13px 13px;color:var(--gold);font:bold 16px/19px var(--mono);text-align:center;vertical-align:3px;margin-right:10px}
+.tiny,.kicker,.lab,th,.pill,.count{font:700 13px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.kicker{color:var(--gold)}.tiny,.lab{color:var(--dim)}.lab{letter-spacing:.03em}
+nav{gap:24px;overflow-x:auto;scrollbar-width:thin;border-bottom:1px solid var(--line)}
+button,select,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:9px 14px;min-height:42px}
+button,a,select,summary{cursor:pointer}a{color:var(--mint);text-underline-offset:3px}
+a:hover,button:hover{color:white}button:hover{border-color:var(--gold);background:#21454a}
+nav button{background:none;white-space:nowrap;color:var(--dim);padding:10px 0 13px;font-weight:700;border:0;border-bottom:3px solid transparent;border-radius:0;min-height:48px}
+nav button:hover{background:none}nav button[aria-selected=true]{color:var(--gold);border-color:var(--gold)}
+button:focus-visible,select:focus-visible,a:focus-visible,canvas:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+main{padding-top:28px;padding-bottom:38px}
+h1,h2,h3,p{margin:0}h1,h2{font-weight:400;font-family:var(--display);line-height:1.07}
+h1{font-size:clamp(42px,5.3vw,80px);letter-spacing:.005em;margin:8px 0 14px}
+h2{font-size:clamp(29px,3vw,43px);margin:6px 0}
+h3{font-size:20px;margin-bottom:7px}
+p{color:var(--dim);max-width:72ch}p+p{margin-top:12px}
+strong{color:var(--ink)}.notice{color:var(--gold)}.mint{color:var(--mint)}.dim{color:var(--dim)}.warn{color:var(--red)}
+button.primary,.primary{background:var(--gold);border-color:var(--gold);color:#112329;font-weight:700}
+button.primary:hover{background:#ffdea3}
+.grid{display:grid;gap:22px}.two{grid-template-columns:minmax(0,1.9fr) minmax(286px,1fr)}
+.grid>*{min-width:0}.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.panel{padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.64fr);align-items:center;gap:4.5vw;margin:4px 0 26px}
+.hero p{font-size:18px;max-width:32em}
+.film{display:block;width:100%;aspect-ratio:16/9;background:#02090c;object-fit:contain}
+.caption{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;font-size:14px;color:var(--dim)}
+.controls{flex-wrap:wrap;margin:15px 0;justify-content:flex-start;gap:10px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--line);padding:20px 0;margin:10px 0 30px}
+.stat{padding:0 1.55vw;border-left:1px solid var(--line)}
+.stat:first-child{padding-left:0;border-left:0}.stat b{display:block;font:40px/1.1 var(--display);color:var(--mint);margin:0 0 6px}
+.stat span{color:var(--dim);font-size:15px}.bar{margin:24px 0 14px;flex-wrap:wrap}
+.badge{font:bold 12px/1.5 var(--mono);text-transform:uppercase;border:1px solid var(--line);border-radius:3px;padding:3px 7px;display:inline-block;letter-spacing:.035em;color:var(--mint)}
+.badge.open{color:var(--gold);border-color:#715d39}.badge.cold{color:var(--dim)}
+.route{display:grid;grid-template-columns:1.1fr 1fr 1.9fr auto;align-items:center;gap:18px;padding:15px 10px;border-top:1px solid var(--line)}
+.route:hover,.rowBtn:hover{background:var(--panel)}.route>div:last-child{text-align:right}
+.route p,.foot{font-size:14px}.route b{font-size:18px}
+.rail{background:#102a2e;font-size:15px;border-left:4px solid var(--mint);padding:14px 18px;margin:12px 0 17px;color:#d2e3da}
+.chapter{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:6px;margin:10px 0 18px}
+.chapter button{text-align:left;font-size:14px}
+.chapter small{font:700 13px var(--mono);color:var(--gold);display:block}
+details{margin-top:10px}summary{color:var(--mint);font-weight:700;padding:6px 0}
+.thumb{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:4px;overflow:hidden;text-align:left;line-height:1}
+.thumb img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.thumb span{display:block;padding:12px 10px;line-height:1.25;font-weight:700;font-size:14px}
+.imgrow{display:grid;grid-template-columns:minmax(158px,0.74fr) repeat(3,minmax(0,1fr));gap:13px;margin:18px 0;padding-top:18px;border-top:1px solid var(--line)}
+.imgrow p{font-size:14px}.imgrow h3{line-height:1.12;margin-top:6px}
+legend{color:var(--dim)}.key{display:flex;gap:15px;flex-wrap:wrap;font-size:14px;color:var(--dim);margin:10px 0}
+.sw{display:inline-block;width:13px;height:13px;margin-right:6px;vertical-align:-1px}
+canvas{display:block;max-width:100%}#map{width:100%;cursor:crosshair;touch-action:manipulation}
+#table{max-height:590px;overflow:auto}#table button,.rowBtn{width:100%;display:flex;text-align:left;border:0;gap:12px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:11px 8px;background:transparent;border-radius:0;font-size:15px;overflow-wrap:anywhere}
+#table button:hover,#table button.sel,.rowBtn.sel,button.sel{background:var(--slate);color:var(--mint);border-color:var(--mint)}
+#table small,.rowBtn small{display:block;color:var(--dim);font:13px/1.5 var(--mono)}#table .length{font:14px var(--mono);text-align:right;flex-shrink:0}
+.info{font-size:14px;color:var(--dim);margin-top:10px}.pairs{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;gap:8px}.pairs b{font-family:var(--mono);font-size:15px;text-align:right}
+.plots{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:12px 0 7px}
+.plots button{border:1px solid transparent;text-align:center;font:17px var(--mono);padding:8px}
+.plots button.sel{border:2px solid var(--gold);color:var(--gold)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#obs img{max-height:110px;object-fit:cover;width:100%}
+#obs{gap:6px;margin-top:12px}
+#obs .thumb span{padding:5px;font-size:11px}
+#stage{position:relative;background:black} #testfilm{height:auto}
+#stage canvas{position:absolute;top:0;left:0;pointer-events:none;width:100%;height:100%}
+#track{width:100%;height:84px;cursor:crosshair}
+#range{width:100%;margin:0;accent-color:var(--mint)}
+.ticks{font:12px var(--mono);color:var(--dim)}
+#positions{display:flex;flex-wrap:wrap;gap:4px;max-height:180px;overflow:auto;margin:10px 0}
+#positions button{font:13px var(--mono);padding:5px 8px;min-height:33px}
+dialog{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;max-width:96vw;max-height:97vh;width:1320px;padding:16px}
+dialog::backdrop{background:#020a0dd9}dialog img{width:100%;height:auto;max-height:73vh;object-fit:contain;background:#020a0d;display:block}
+dialog .bar{margin:0 0 12px} dialog h3{margin:0}dialog .controls{margin:10px 0 0}
+dialog.precise{width:98vw}dialog.precise img{width:auto;max-height:none;max-width:none}dialog.precise #fullview{max-height:74vh;overflow:auto}
+footer{display:flex;justify-content:space-between;gap:20px;padding-block:24px;border-top:1px solid var(--line);font-size:14px;color:var(--dim)}
+[hidden]{display:none!important}
+@media(max-width:970px){#builds{grid-template-columns:minmax(0,1fr)}.two,.hero{grid-template-columns:1fr}.hero{gap:20px}.hero p{max-width:55em}.cards{grid-template-columns:1fr 1fr;gap:15px}.stat:nth-child(odd){border-left:0;padding-left:0}.imgrow{grid-template-columns:repeat(3,minmax(0,1fr))}.imgrow>div:first-child{grid-column:1/-1}.route{grid-template-columns:1.2fr 1fr auto;gap:10px}.route p{grid-row:2;grid-column:1/-1}.route>div:last-child{grid-column:3;grid-row:1}.route b{font-size:16px}}
+@media(max-width:590px){.tiny{font-size:11px}header{gap:4px;align-items:flex-start}header .tiny{max-width:90px;text-align:right}main{padding-top:16px}.logo{font-size:23px}.stat b{font-size:32px}nav{gap:18px}.thumb span{font-size:12px;padding:7px}.imgrow{gap:6px}.grid{gap:14px}.panel{padding:13px}.controls>select,.controls>input{max-width:100%}.route{grid-template-columns:1fr auto}.route p{grid-row:3}.route>div:last-child{grid-row:2;grid-column:1/-1;text-align:left}.route button{min-height:38px}footer{flex-direction:column}.key{gap:9px}.bar{gap:6px}h3{font-size:18px}input,button,select{max-width:100%}.caption{flex-wrap:wrap;gap:4px}.hero p{font-size:16px}}
+</style></head>
+<body>
+<header><div class="logo"><span class="brand">LH</span> THE LONG HAUL</div><span class="tiny">PRIVATE BUILD &nbsp; / &nbsp; FIELD GUIDE</span></header>
+<nav aria-label="Field guide">
+<button data-tab="trip" aria-selected="true">The reel</button><button data-tab="atlas">World grid</button>
+<button data-tab="stops">Road &amp; coast</button><button data-tab="motion">Shimmer check</button>
+<button data-tab="library">Film library</button></nav>
+<main>
+<section id="trip">
+<div class="hero"><div><div class="kicker">A field report from Little America</div><h1>What can we<br>see in play?</h1>
+<p>Ride out of Sandy Valley, cross Rustwater and take a launch down the Florida coast. The reel cuts between real tests, camera surveys and earlier builds.</p>
+<div class="controls"><button class="primary" id="watch">▶ &nbsp; Watch 01:07</button><button data-go="atlas">Explore the grid →</button></div>
+<div class="info">Silent footage · Flat game and separate OpenNV tests</div>
+</div><div><video controls muted playsinline preload="metadata" id="mainfilm" class="film" poster="__LOCAL_POSTER__" src="open-road.mp4"></video>
+<div class="caption"><span id="playing">Cape Canaveral · launch trial</span><a href="open-road.mp4">Open video ↗</a></div></div></div>
+<div id="measures" class="cards"></div>
+<details><summary>Jump to any of the 19 shots</summary><div id="chapters" class="chapter"></div></details>
+<div class="bar"><div><div class="kicker">Evidence by place</div><h2>Where the footage ends</h2></div><button data-go="library">All local films →</button></div>
+<div class="rail">We have footage for a short preview. No complete crossing, campaign, or headset run has been verified here. The routes below cover different parts of the project and different builds.</div>
+<div id="routeList"></div>
+</section>
+<section id="atlas" hidden>
+<div class="kicker">01 &nbsp; / &nbsp; Build inspection</div><h2>World grid</h2>
+<p>Pick an area, then a cell. Each exterior cell opens into 16 smaller squares. Camera markers locate the viewpoint only.</p>
+<div class="controls">
+<select id="area" aria-label="Region"></select><select id="world" aria-label="World or interior grouping"></select>
+<select id="reach" aria-label="Stretch of highway"></select>
+<select id="layer" aria-label="Map layer"><option value="views">Camera locations</option><option value="density">Placed objects</option><option value="relief">Elevation</option><option value="water">Water records</option><option value="review">Edge and overlap checks</option></select>
+</div>
+<div class="grid two">
+<div>
+<div class="flex"><div class="lab" id="overview"></div><button id="zoom">Zoom to 8 × 8</button></div>
+<div id="legend" class="key"></div>
+<canvas id="map" tabindex="0" width="960" height="460" aria-label="Cell grid, use arrow keys to move between cells"></canvas>
+<div id="cursor" class="info"></div>
+<div class="rail" id="mapnote"></div><details><summary>How the counts work</summary>
+<p>Each plugin is read independently. Regional records can describe earlier versions of the same place. The grid includes interiors and small edits to other worlds. Base-game New Vegas and DC space is outside this count. Blank squares lack records in the selected plugin.</p>
+<p>Edge checks compare available height, normal and vertex colour samples shared by two LAND records. They cannot detect shader seams, distant mesh errors or movement. Overlaps count repeated placements of the same base at the same transform. Inactive references are excluded. A match can be deliberate.</p></details>
+</div>
+<aside class="panel" id="readout"></aside>
+</div>
+<div class="bar"><h3>Build inventory</h3><span class="tiny">Records in local project plugins</span></div><div id="builds" class="grid three"></div>
+</section>
+<section id="stops" hidden>
+<div class="kicker">02 &nbsp; / &nbsp; Fixed private game cameras</div>
+<h2>Road &amp; coast</h2>
+<p>Each row shows a single stop or region. Select any frame for a larger view or jump to the camera’s cell. The review notes come from nine independent passes on the initial sheets.</p>
+<div class="controls"><button class="sel" id="atlantic">Atlantic · 27</button><button id="highway">Highway · 24</button>
+<a href="atlantic-grid.jpg">Sea sheet ↗</a><a href="highway-grid.jpg">Road sheet ↗</a>
+<a href="hatteras-waterline.png">Hatteras waterline · exact crop ↗</a>
+<a href="cape-hatteras.png">Full PNG ↗</a><a href="keys-south.png">Past the last pier ↗</a></div>
+<p class="info">The sheets predate the last seabed and cab adjustments. The separate Cape Hatteras and Keys images come from the rebuilt coast. The marked Hatteras line no longer crosses the reflection. Distant tree crowns, the gap at the landing and the mirror-like surface still need work.</p>
+<div class="rail" id="sheetNote"></div><div id="strip"></div>
+</section>
+<section id="motion" hidden>
+<div class="kicker">03 &nbsp; / &nbsp; Footage inspection</div><h2>Where the image flickers</h2>
+<p>These maps follow features across three frames at a time. A warmer tile means more brief brightness changes among points that moved and could be followed.</p>
+<div class="controls"><select id="take" aria-label="Measured recording"></select><select id="sensitivity" aria-label="Signal">
+<option value="3">Fine detail · 12 levels</option><option value="5">Strong changes · 24 levels</option><option value="4">Broad patches · 10 levels</option></select>
+<label><input id="visible" type="checkbox" checked style="min-height:auto"> Show grid</label></div>
+<div class="grid two"><div>
+<div id="stage"><video class="film" id="testfilm" muted playsinline preload="metadata"></video><canvas id="heat" width="1152" height="648"></canvas></div>
+<div class="controls"><button class="primary" id="toggle">▶ Play</button><button id="previous">−1 s</button><button id="next">+1 s</button><span class="lab" id="time"></span><a id="source">Open clip ↗</a></div>
+<input id="range" type="range" min="0" max="1" step=".05" value="0" aria-label="Clip time">
+<div class="lab">Reversals per second · Select a bar to seek</div><canvas width="1080" height="84" id="track"></canvas>
+<div class="flex ticks"><span>00:00</span><span id="endtime"></span></div>
+</div><aside class="panel"><div class="lab" id="window"></div><h2 id="percent"></h2>
+<p id="rate"></p><div id="band"></div><div class="key" id="colors"></div>
+<p class="info" id="motionDetail"></p><p class="info">Dark tiles with a dash have too few moving samples. Glints, wake, foliage, parallax, compression and aliasing can all register. A hot tile is a place to watch closely.</p>
+<p class="info">The screen grid is separate from the world grid. It cannot establish where a vehicle was, or why one surface flashed.</p></aside></div>
+</section>
+<section id="library" hidden>
+<div class="kicker">04 &nbsp; / &nbsp; Local archive</div><h2>Film library</h2>
+<p id="tapeInfo"></p><div class="controls">
+<input id="search" type="search" placeholder="Find a film or place" aria-label="Search films">
+<select id="shelf" aria-label="Folder"><option value="">All folders</option></select>
+<select id="alerts" aria-label="Review intervals"><option value="">Any result</option><option value="dark">Dark interval</option><option value="still">Low motion</option><option value="clear">Neither flag</option></select>
+<button id="clear">Clear filters</button><b class="lab" id="results"></b>
+</div>
+<div class="grid two"><div>
+<video controls playsinline muted preload="metadata" id="archive" class="film"></video>
+<div class="caption"><strong id="filmName"></strong><a id="direct">Open file ↗</a></div>
+<div class="lab" id="filmStats"></div><div class="info" id="reason"></div><div id="positions"></div>
+</div><div id="table"></div></div>
+<div class="rail">Four low-resolution brightness samples per second can flag a dark interval of at least half a second or little movement for 1.25 seconds. Titles, conversations and menus can trigger both. A clean decode says nothing about campaign coverage, terrain quality or headset comfort.</div>
+</section>
+</main>
+<dialog id="photo"><div class="bar"><h3 id="photoTitle"></h3><button id="close">Close ×</button></div>
+<div id="fullview"><img id="still" alt=""></div>
+<p class="info" id="pose"></p><div class="controls"><button id="back">← Previous</button><button id="forward">Next →</button><button id="actual">Actual pixels</button><button id="locate">Locate cell →</button></div></dialog>
+<footer><span>THE LONG HAUL &nbsp; / &nbsp; Local inspection copy</span><span>Private game files · Keep the guide beside the clips</span></footer>
+<script type="application/json" id="records">__LOCAL_EVIDENCE__</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id), d=JSON.parse($('records').textContent), all=Object.entries(d.reels)
+const fmt=n=>Number(n).toLocaleString('en-US'), hex=n=>n.toString(16).toUpperCase().padStart(8,'0')
+const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const media=p=>'../'+p.split('/').map(encodeURIComponent).join('/')
+const basename=p=>p.split('/').pop().replace(/\.mp4$/,'').replace(/-/g,' ')
+const pad=n=>String(n).padStart(2,'0'), stamp=n=>pad(Math.floor(n/60))+':'+pad(Math.floor(n%60))
+const pair=(a,b)=>'<div class="pairs"><span>'+escape(a)+'</span><b>'+escape(b)+'</b></div>'
+function add(id,label,value){$(id).add(new Option(label,value))}
+function go(id){
+ document.querySelectorAll('main>section').forEach(el=>el.hidden=el.id!==id)
+ document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===id)))
+ document.querySelectorAll('video').forEach(v=>v.pause())
+ if(id==='atlas')mapDraw()
+ if(id==='motion')motionDraw()
+ if(id==='library'&&!$('archive').getAttribute('src'))loadFilm('asterisk/open-road.mp4')
+ window.scrollTo(0,0)
+}
+document.querySelectorAll('[data-go],[data-tab]').forEach(el=>el.onclick=()=>go(el.dataset.go||el.dataset.tab))
+const totalCells=Object.values(d.areas).flatMap(a=>Object.values(a.worlds)).flatMap(w=>w.cells)
+const nLand=totalCells.filter(r=>r[10]!==null).length, nRooms=totalCells.filter(r=>r[0]===null).length
+const nPairs=Object.values(d.areas).flatMap(a=>Object.values(a.worlds)).reduce((n,w)=>n+w.pairs,0)
+const seconds=all.reduce((s,[path,v])=>s+v.seconds,0), cameraCount=new Set(d.shots.map(r=>r.cell)).size
+$('measures').innerHTML=[['01:07','19 shots at recorded speed'],[fmt(all.length),'Films decoded locally'],[fmt(d.shots.length),'Fixed views in '+cameraCount+' camera cells'],[fmt(totalCells.length),'Cell and room records checked']].map(a=>'<div class="stat"><b>'+a[0]+'</b><span>'+a[1]+'</span></div>').join('')
+function watch(index){const v=$('mainfilm');v.currentTime=d.timeline[index][0];v.play().catch(()=>{});if(v.getBoundingClientRect().top<0) v.scrollIntoView({block:'center'})}
+$('watch').onclick=()=>watch(0)
+$('mainfilm').ontimeupdate=()=>{let item=d.timeline.filter(it=>it[0]<=$('mainfilm').currentTime).pop();if(item)$('playing').textContent=item[4]+' · '+item[5].replace(/\s+/g,' ')}
+d.timeline.forEach((row,i)=>{
+ let b=document.createElement('button');b.innerHTML='<small>'+stamp(row[0])+'</small>'+escape(row[4]);b.onclick=()=>watch(i);$('chapters').append(b)
+})
+const routes=[
+ ['War room','Earlier build','The map table and licence are on film. The complete new-player loop has gaps.',0.0,'hub'],
+ ['Sandy Valley','Driven','The driver walked out, boarded the Jackrabbit and drove through three cells. The longer road is unverified.',6.1,'road'],
+ ['Rustwater','Driven','The Needleback drove over the bridge, turned through both bends and stopped. The test starts on the approach and spans eight cells.',12.2,'road'],
+ ['Night Mail','Guided rail','Exterior and cab views show an earlier guided journey. Switching, hijacks and alternate tracks are unverified.',16.2,'road'],
+ ['Western strip','Takeoff','A powered test left the strip. A landing and a continuous intercity flight remain open.',21.9,'road'],
+ ['Fallout 1 & 2','Earlier flights','Both landscapes appear in earlier flyovers. Campaign starts, individual quests and endings need separate evidence.',29.6,'california'],
+ ['New Vegas & DC','Separate engine','These aerial views use OpenNV. They do not demonstrate a transfer from the private New Vegas road.',36.2,null],
+ ['Tactics','Camera survey','Brahmin Wood, Freeport and Rock Falls were filmed with a free camera. Mission and squad play are separate checks.',42.2,'midwest'],
+ ['Cape Canaveral','Driven','The launch turned and braked in a five-cell trial with the wake visible. This covers about a quarter of a kilometer of the channel.',52.1,'road'],
+ ['High Water','Earlier footage','The Glades and Miami have earlier footage. This does not cover every landing, settlement or encounter.',57,'florida']
+]
+routes.forEach(([name,status,detail,sec,area],index)=>{
+ const item=document.createElement('div');item.className='route'
+ item.innerHTML='<b>'+escape(name)+'</b><div><span class="badge '+(status==='Driven'?'':'open')+'">'+escape(status)+'</span></div><p>'+escape(detail)+'</p><div><button>'+stamp(sec)+' &nbsp; ▶</button></div>'
+ item.querySelector('button').onclick=()=>watch(d.timeline.findIndex(row=>Math.abs(row[0]-sec)<.05))
+ $('routeList').append(item)
+})
+const names={road:'Through highway',dispatch:'Dispatch add-on',hub:'War room',california:'Fallout 1',north:'Fallout 2',midwest:'Tactics',florida:'High Water',towns:'Earlier regional worlds'}
+const titles={FCF1:'Southern California',FCF1Road:'Southern highway',FCF2:'Northern California',FCF2Road:'Northern highway',FCT01:'Brahmin Wood',FCT02:'Freeport',FCT03:'Rock Falls',HWMiami:'Miami',HWGlades:'The Glades',WastelandNV:'Mojave edit',Wasteland:'Capital edit',FCHighway:'Through highway'}
+const groups=[['Airstrip',185,191],...d.sections.map(s=>[s.name,s.east/4096,s.west/4096-1]),['Atlantic north',-236,-186],['Atlantic middle',-286,-237],['Atlantic south',-337,-287]]
+let current=null, viewport=null, zoom=false, dots=[], mapSpace=[], rooms=false, colCount=0, selectedPlot=0
+const risk=(area,r)=>{const dup=area.candidates[hex(r[2])]||[];return dup.filter(v=>!(v[2]==='01000A13'&&v[5]===-12000)).length}
+const fullName=w=>titles[w]||(/^FCWR\d$/.test(w)?d.sections[+w.slice(-1)-1].name:w)
+function buildIndex(){
+ for(let [key,a] of Object.entries(d.areas)){
+  const rows=Object.values(a.worlds).flatMap(g=>g.cells), outside=Object.values(a.unassigned).reduce((x,y)=>x+y,0)
+  add('area',names[key],key)
+  let b=document.createElement('button')
+  b.className='rowBtn'
+  b.innerHTML='<span><strong>'+escape(names[key])+'</strong><small>'+escape(a.file)+'</small><small>'+fmt(rows.length)+' records · '+outside+' outside</small></span><b>→</b>'
+  b.onclick=()=>{$('area').value=key;chooseArea();$('area').scrollIntoView({block:'center'})}
+  $('builds').append(b)
+ }
+ groups.forEach((g,i)=>add('reach',g[0],i))
+ $('reach').value='1'
+}
+function chooseArea(){
+ let key=$('area').value, ws=d.areas[key].worlds
+ $('world').replaceChildren()
+ Object.keys(ws).sort((a,b)=>(ws[b].cells.length-ws[a].cells.length)).forEach(w=>add('world',fullName(w)+' · '+fmt(ws[w].cells.length),w))
+ $('world').hidden=Object.keys(ws).length===1
+ chooseWorld()
+}
+function chooseWorld(target){
+ const key=$('area').value, w=$('world').value
+ $('reach').hidden=key!=='road'
+ const g=groups[+$('reach').value]
+ rooms=w==='Interiors'
+ colCount=0
+ zoom=false
+ mapSpace=d.areas[key].worlds[w].cells.filter(r=>key!=='road'||(r[1]>=g[1]&&r[1]<=g[2]))
+ if(rooms)colCount=Math.ceil(Math.sqrt(mapSpace.length*1.45))
+ current=mapSpace.find(r=>r[2]===target)||mapSpace.find(r=>key==='road'&&d.shots.some(s=>s.cell===r[2]))||mapSpace.find(r=>r[0]===0&&r[1]===0)||mapSpace[0]||null
+ selectedPlot=0
+ mapDraw()
+}
+const swatch=(color,name)=>'<span><i class="sw" style="background:'+color+'"></i>'+escape(name)+'</span>'
+const palettes={
+ views:[['#265457','Build record'],['#77d9ba','Fixed camera'],['#ffc765','Selected']],
+ density:[['#14343d','None'],['#326466','Few'],['#82d5b2','More'],['#f3cc74','Most in view']],
+ relief:[['#275367','Low'],['#83c1a5','Middle'],['#f2d69a','High'],['#323f44','No LAND']],
+ water:[['#285153','Dry or unspecified'],['#4d9bcb','Explicit water height']],
+ review:[['#265457','No flag'],['#849ba0','Stored decks'],['#f0ae59','Coincident origins'],['#ff7658','Edge gap']]
+}
+const plotXY=(cell,i)=>rooms?[i%colCount,-Math.floor(i/colCount)]:[cell[0],cell[1]]
+const mix=(a,b,t)=>'rgb('+a.map((n,i)=>Math.round(n*(1-t)+b[i]*t)).join(',')+')'
+function mapDraw(){
+ let key=$('area').value,a=d.areas[key],w=$('world').value,mode=$('layer').value
+ let cn=$('map'),ctx=cn.getContext('2d')
+ const sideways=key==='road'&&!zoom
+ const size=mapSpace.length, ext=Object.values(a.unassigned).reduce((s,n)=>s+n,0)
+ $('legend').innerHTML=palettes[mode].map(k=>swatch(...k)).join('')
+ $('overview').textContent=fmt(size)+' records · '+(sideways?'Travel left to right · north at left':rooms?'Rooms in file order':'North ↑ · 58.52 m cells')
+ $('zoom').hidden=rooms||size<=64
+ $('zoom').textContent=zoom?'Show full area':'Zoom to 8 × 8'
+ $('mapnote').textContent=fmt(nLand)+' LAND records, '+fmt(nRooms)+' rooms and '+fmt(totalCells.length-nLand-nRooms)+' other cells across the builds. '+fmt(nPairs)+' shared terrain edges checked. '+(ext?fmt(ext)+' reference origins fall outside '+a.file+'’s own grid.':'')
+ cn.hidden=!size
+ if(!size){
+  $('readout').innerHTML='<h3>Uses another world</h3><p>This add-on has no terrain cells of its own. These origins refer to a master world.</p>'+a.external.map(v=>pair(v[3],v[0]+' ('+v[1]+', '+v[2]+')')).join('')
+  $('cursor').textContent='No cells to draw in this file.'
+  dots=[];return
+ }
+ const items=mapSpace.map((r,i)=>[r,...plotXY(r,i)])
+ let xmin=Math.min(...items.map(it=>it[1])),xmax=Math.max(...items.map(it=>it[1])),ymin=Math.min(...items.map(it=>it[2])),ymax=Math.max(...items.map(it=>it[2]))
+ if(zoom){
+  xmin=Math.min(Math.max(xmin,current[0]-3),Math.max(xmin,xmax-7))
+  ymin=Math.min(Math.max(ymin,current[1]-3),Math.max(ymin,ymax-7))
+  xmax=Math.min(xmax,xmin+7);ymax=Math.min(ymax,ymin+7)
+ }
+ let nx=xmax-xmin+1,ny=ymax-ymin+1,cols=sideways?ny:nx,rows=sideways?nx:ny
+ let cw=1170, ch=sideways?380:Math.max(340,Math.min(928,Math.round(1170*rows/cols)))
+ cn.width=cw;cn.height=ch
+ ctx.fillStyle='#0d2228';ctx.fillRect(0,0,cw,ch)
+ let sw=(cw-54)/cols,sh=(ch-62)/rows
+ if(!sideways){sh=sw=Math.min(sw,sh)}
+ const dx=(cw-sw*cols)/2,dy=(ch-sh*rows)/2
+ const peak=Math.max(2,...mapSpace.map(r=>r[3]+r[4]))
+ const lev=mapSpace.filter(r=>r[10]!==null).map(r=>(r[10]+r[11])/2)
+ const lo=Math.min(...lev),hi=Math.max(...lev)
+ const photos=new Set(d.shots.map(s=>s.cell))
+ function color(r){
+  if(mode==='views')return key==='road'&&photos.has(r[2])?'#77d9ba':'#265457'
+  if(mode==='water')return r[12]!==null?'#4d9bcb':'#285153'
+  if(mode==='density'){
+   const t=Math.log1p(r[3]+r[4])/Math.log1p(peak)
+   return t<.8?mix([20,52,61],[130,213,178],t/.8):mix([130,213,178],[243,204,116],(t-.8)/.2)
+  }
+  if(mode==='review')return Math.max(...r.slice(7,10))>0?'#ff7658':risk(a,r)?'#f0ae59':r[6]?'#849ba0':'#265457'
+  if(r[10]===null)return '#323f44'
+  const t=((r[10]+r[11])/2-lo)/Math.max(1,hi-lo)
+  return t<.5?mix([39,83,103],[131,193,165],2*t):mix([131,193,165],[242,214,154],2*t-1)
+ }
+ dots=[]
+ for(const [r,x,y] of items){
+  if(x<xmin||x>xmax||y<ymin||y>ymax)continue
+  const i=sideways?ymax-y:x-xmin, j=sideways?x-xmin:ymax-y
+  const u=dx+i*sw,v=dy+j*sh
+  ctx.fillStyle=color(r)
+  const gap=sw<20?.8:1.6
+  ctx.fillRect(u+gap/2,v+gap/2,sw-gap,sh-gap)
+  dots.push({r,u,v,x,y,w:sw,h:sh})
+  if(Math.min(sw,sh)>54){
+   ctx.fillStyle='#f7f1dc';ctx.textAlign='center';ctx.font='bold 15px Consolas'
+   ctx.shadowColor='#06181a';ctx.shadowBlur=4
+   ctx.fillText(rooms?hex(r[2]).slice(-4):x+', '+y,u+sw/2,v+sh/2+5)
+   ctx.shadowBlur=0
+  }
+ }
+ const focus=dots.find(d=>d.r===current)
+ if(focus){
+  ctx.strokeStyle='#ffc765';ctx.lineWidth=3
+  ctx.strokeRect(focus.u+1,focus.v+1,focus.w-2,focus.h-2)
+ }
+ ctx.fillStyle='#c5d6cf';ctx.font='bold 18px Consolas';ctx.textAlign='left'
+ ctx.fillText(sideways?'NORTH  /  '+ymax:rooms?'ROOMS':'X '+xmin+'  /  Y '+ymax,dx,dy-9)
+ ctx.textAlign='right';ctx.fillText(sideways?ymin+'  /  SOUTH':rooms?fmt(size):'X '+xmax+'  /  Y '+ymin,cw-dx,ch-dy+23)
+ $('cursor').textContent=(mode==='density'?'Peak density is '+fmt(peak)+' placements. ':mode==='relief'&&lev.length?'Cell midpoints from '+(lo*.0142875).toFixed(1)+' to '+(hi*.0142875).toFixed(1)+' m. ':'')+(sideways?'Rows are stretched for inspection. ':'')+'Select a tile or use the arrow keys.'
+ readout()
+}
+function point(e){let b=$('map').getBoundingClientRect(), x=(e.clientX-b.left)*$('map').width/b.width,y=(e.clientY-b.top)*$('map').height/b.height;return dots.find(it=>x>=it.u&&x<it.u+it.w&&y>=it.v&&y<it.v+it.h)}
+$('map').onclick=e=>{let p=point(e);if(p){current=p.r;selectedPlot=0;mapDraw()}}
+$('map').onmousemove=e=>{let p=point(e);if(p)$('cursor').textContent=(rooms?p.r[13]:'Cell '+p.x+', '+p.y)+' · '+fmt(p.r[3])+' objects · '+fmt(p.r[4])+' actors · '+hex(p.r[2])}
+$('map').onkeydown=e=>{
+ const move={ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key]
+ if(!move||!current)return
+ e.preventDefault()
+ const [dx,dy]=move, i=mapSpace.indexOf(current), [x,y]=plotXY(current,i)
+ const side=$('area').value==='road'&&!zoom
+ let n=mapSpace.find((r,j)=>{let [a,b]=plotXY(r,j);return a===x+(side?-dy:dx)&&b===y+(side?-dx:dy)})
+ if(n){current=n;selectedPlot=0;mapDraw()}
+}
+function readout(){
+ const key=$('area').value, a=d.areas[key],r=current, pics=key==='road'?d.shots.filter(s=>s.cell===r[2]):[]
+ const dup=risk(a,r), park=r[6]-dup
+ let lines='<div class="kicker">'+escape(names[key])+' &nbsp; / &nbsp; '+hex(r[2])+'</div><h2>'+escape(rooms?r[13]:'Cell '+r[0]+', '+r[1])+'</h2>'
+ lines+=pair('Objects · actors',fmt(r[3])+' · '+fmt(r[4]))+pair('Initially disabled',fmt(r[5]))
+ if(r[10]!==null) lines+=pair('Ground range',r.slice(10,12).map(v=>(v*.0142875).toFixed(1)).join(' to ')+' m')+pair('Water level',r[12]===null?'unspecified':(r[12]*.0142875).toFixed(1)+' m')
+ lines+=pair('Coincident placements',dup)
+ if(park)lines+=pair('Decks stowed below road',park)
+ if(!rooms){
+  lines+=pair('Height / colour / normal gaps',r.slice(7,10).map(t=>t<0?'–':t).join(' / '))
+  lines+='<div class="info">Largest shared edge differences in game units and channel steps. A dash means no comparison.</div>'
+  const spots=r[14]||Array(16).fill(0)
+  if(!spots[selectedPlot])selectedPlot=spots.indexOf(Math.max(...spots))
+  lines+='<div class="bar"><b>Placement origins</b><span class="lab">North ↑</span></div><div class="plots">'
+  for(let y=3;y>=0;y--)for(let x=0;x<4;x++){
+   const ix=y*4+x,v=spots[ix]
+   lines+='<button data-plot="'+ix+'" class="'+(ix===selectedPlot?'sel':'')+'" style="background:'+mix([19,51,57],[39,116,109],Math.log1p(v)/Math.log1p(Math.max(1,...spots)))+'">'+v+'</button>'
+  }
+  lines+='</div><div id="plotnote" class="info"></div>'
+ }
+ lines+='<div id="obs" class="grid three"></div>'
+ if(!pics.length)lines+='<p class="info">No fixed camera registered here. A placement or a neighbour’s view does not prove play in this cell.</p>'
+ else lines+='<div class="info">Camera origins in this cell. Select a view to enlarge it.</div>'
+ $('readout').innerHTML=lines
+ if(!rooms){
+  function plot(ii){
+   selectedPlot=ii
+   document.querySelectorAll('[data-plot]').forEach(b=>b.classList.toggle('sel',+b.dataset.plot===ii))
+   const n=r[14]?.[ii]||0
+   $('plotnote').textContent='Plot '+String.fromCharCode(65+ii%4)+(Math.floor(ii/4)+1)+' · '+n+' origins in a 14.63 m square. Meshes can extend outside the square.'
+  }
+  document.querySelectorAll('[data-plot]').forEach(b=>b.onclick=()=>plot(+b.dataset.plot))
+  plot(selectedPlot)
+ }
+ pics.forEach(s=>$('obs').append(thumb(s,s.code)))
+}
+$('area').onchange=chooseArea;$('world').onchange=$('reach').onchange=()=>chooseWorld()
+$('layer').onchange=mapDraw;$('zoom').onclick=()=>{zoom=!zoom;mapDraw()}
+const notes={
+ coastgrid:[
+ 'The cranes read well. The high view loses the port against the headlands.',
+ 'The black bands distinguish the cape. The tower crops the passage and the white bands are very bright.',
+ 'The channel narrows between similar banks. The waterline lacks changes in material.',
+ 'Cypress and the fishing boat stand out. Small vegetation is sparse on the hooked bank.',
+ 'Far markers fade into haze. The lighthouse repeats and the bridge approach is hard to see.',
+ 'The tanks and gantry distinguish the site. Check the bright rocket and the platform’s supports.',
+ 'The city is distinct along the channel. The outer islands have few signs of the urban shore.',
+ 'The exposed bridge end reads as a cutoff. Inspect both landings together from water level.',
+ 'The landing gets lost against the shore. The vessel draws attention away from the destination.'
+ ],
+ routegrid:[
+ 'Repeated rock clusters and a checkered ground pattern stand out near the road.',
+ 'The cut slopes frame the route. In the shadow the pavement and rocks blend together.',
+ 'The dish marks the middle. The pale rock rows repeat and the service approach is hard to see.',
+ 'Review the speckled distant pavement, repeating ground bands and curved dark strip.',
+ 'Green slopes distinguish the region. Trunks and road edges disappear against dark ground.',
+ 'Dry slopes and repeated shading dominate. The stacks lack a clear industrial setting.',
+ 'Check the apparent pavement break in both directions. The outcrops and shoulder merge in shadow.',
+ 'The skyline announces arrival, then gives way to open ridges and an isolated ruin.'
+ ]}
+function thumb(s,caption){
+ const b=document.createElement('button'),im=document.createElement('img'),txt=document.createElement('span')
+ b.className='thumb';im.src=s.src;im.loading='lazy';im.alt=s.name+' · '+s.view
+ txt.textContent=caption;b.append(im,txt);b.onclick=()=>showPhoto(s);return b
+}
+let currentPhoto
+function sheet(type){
+ const sea=type==='coastgrid'
+ $('atlantic').classList.toggle('sel',sea);$('highway').classList.toggle('sel',!sea)
+ $('sheetNote').textContent=sea?'At water level along the route, facing out to sea, then above the water. The views check the horizon and bank shapes. They cannot verify movement or landing clearance.':'Each camera sits above the road at 15%, 50% and 85% of the regional length. The last view looks back. These views check the route at distance.'
+ $('strip').replaceChildren()
+ const images=d.shots.filter(s=>s.sheet===type)
+ for(let i=0;i<images.length;i+=3){
+  let box=document.createElement('div')
+  box.className='imgrow'
+  box.innerHTML='<div><span class="kicker">'+pad(i/3+1)+'</span><h3>'+escape(images[i].name)+'</h3><p>'+escape(notes[type][i/3])+'</p></div>'
+  images.slice(i,i+3).forEach((s,j)=>box.append(thumb(s,'ABC'[j]+'  ·  '+s.view)))
+  $('strip').append(box)
+ }
+}
+$('atlantic').onclick=()=>sheet('coastgrid');$('highway').onclick=()=>sheet('routegrid')
+function showPhoto(s){
+ currentPhoto=s
+ $('photoTitle').textContent=s.name+' · '+s.view
+ $('still').src=s.src;$('still').alt=$('photoTitle').textContent
+ $('pose').textContent='Camera cell '+s.position.slice(0,2).map(v=>Math.floor(v/4096)).join(', ')+' · Heading '+s.position[3]+'° · Pitch '+s.position[4]+'° · Private flat survey · Ghost and free camera · JPEG preview'
+ if(!$('photo').open)$('photo').showModal()
+ $('fullview').scrollTo(0,0)
+}
+function stepPhoto(step){
+ const rows=d.shots.filter(s=>s.sheet===currentPhoto.sheet)
+ showPhoto(rows[(rows.indexOf(currentPhoto)+step+rows.length)%rows.length])
+}
+$('back').onclick=()=>stepPhoto(-1);$('forward').onclick=()=>stepPhoto(1)
+$('photo').onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();stepPhoto(e.key==='ArrowRight'?1:-1)}}
+$('close').onclick=()=>$('photo').close()
+$('actual').onclick=()=>{$('actual').textContent=$('photo').classList.toggle('precise')?'Fit image':'Actual pixels'}
+$('locate').onclick=()=>{
+ $('photo').close()
+ const y=Math.floor(currentPhoto.position[1]/4096)
+ $('area').value='road';$('reach').value=groups.findIndex(g=>g[1]<=y&&y<=g[2]);$('layer').value='views'
+ chooseArea();chooseWorld(currentPhoto.cell);go('atlas')
+}
+let signal, progress=[], tMax=1
+const heatColors=['#5cc6b0','#bee39c','#f9c65d','#f57b44','#ed4236']
+const scale=v=>v<.01?0:v<.025?1:v<.05?2:v<.10?3:4
+const namesOfTakes={'driver-drivables-span.mp4':'Rustwater · first person','driver-drivables-departure.mp4':'Sandy Valley · first person','driver-drivables-canaveral.mp4':'Canaveral · chase camera','driver-drivables-launch.mp4':'Capital Pier · short launch','driver-skiff-chase.mp4':'Earlier skiff · cutoff at 01:54','boat-comparison.mp4':'Earlier boat comparison','driver-road-launch.mp4':'Earlier launch','off-the-pier.mp4':'Off the pier'}
+const video=$('testfilm')
+const total=arr=>arr.reduce((x,y)=>x+y,0)
+function onSecond(sec){
+ const unit=signal.seconds[sec], s=+$('sensitivity').value
+ if(!unit)return null
+ const seen=total(unit[2]),n=total(unit[s])
+ return {unit,s,n,seen,all:total(unit[0]),rate:seen>0?n/seen:0}
+}
+function readTake(){
+ signal=d.motion[+$('take').value]
+ video.src=encodeURIComponent(signal.clip)
+ video.style.aspectRatio=signal.size.join('/')
+ $('source').href=video.getAttribute('src')
+ tMax=signal.frames/signal.fps
+ $('range').max=tMax
+ $('endtime').textContent=stamp(tMax)
+ $('motionDetail').textContent=fmt(signal.triples)+' frame groups measured. '+fmt(signal.repeats)+' groups skipped for repeats. Measurements use one group per '+signal.stride+' frames.'
+ const pos=signal.clip.includes('skiff-chase')?114:signal.clip.includes('span')?18:signal.clip.includes('departure')?19:Math.min(6,tMax*.34)
+ video.onloadedmetadata=()=>{video.currentTime=pos;motionDraw()}
+ video.load()
+ histogram()
+ motionDraw()
+}
+function histogram(){
+ progress=Array.from({length:Math.ceil(tMax)},(_,i)=>onSecond(i))
+ const cv=$('track'),ctx=cv.getContext('2d'),w=cv.width/progress.length
+ const max=Math.max(.06,...progress.map(a=>a?a.rate:0))
+ ctx.fillStyle='#112b30';ctx.fillRect(0,0,cv.width,cv.height)
+ for(let i=0;i<progress.length;i++){
+  let pt=progress[i];if(!pt||pt.seen<32)continue
+  let h=Math.max(2,pt.rate*(cv.height-10)/max)
+  ctx.fillStyle=heatColors[scale(pt.rate)]
+  ctx.fillRect(w*i+1,cv.height-h,w-2,h)
+ }
+ ctx.fillStyle='#fff4de';ctx.fillRect(Math.min(cv.width-3,video.currentTime/tMax*cv.width),0,3,cv.height)
+}
+function motionDraw(){
+ if(!signal)return
+ const sec=Math.min(Math.floor(video.currentTime),Math.ceil(tMax)-1)
+ $('time').textContent=stamp(video.currentTime)+' / '+stamp(tMax)
+ $('range').value=video.currentTime
+ $('window').textContent='Screen · '+stamp(sec)+' – '+stamp(Math.min(sec+1,tMax))
+ const cv=$('heat'),ctx=cv.getContext('2d')
+ ctx.clearRect(0,0,cv.width,cv.height)
+ let st=onSecond(sec)
+ $('band').replaceChildren()
+ histogram()
+ if(!st||!st.seen){$('percent').textContent='No reading';$('rate').textContent='Too little trackable movement in this second.';return}
+ const w=cv.width/signal.cols,h=cv.height/signal.rows
+ ctx.font='bold 19px Consolas';ctx.textAlign='center';ctx.textBaseline='middle'
+ let tiles=[]
+ for(let n=0;n<st.unit[0].length;n++){
+  const points=st.unit[2][n], raw=st.unit[st.s][n]
+  let rate=raw/points,u=n%signal.cols*w,v=Math.floor(n/signal.cols)*h
+  const valid=points>=24,label=valid?(100*rate).toFixed(1)+'%':'–'
+  if(valid)tiles.push({rate,points,id:String.fromCharCode(65+n%signal.cols)+(1+Math.floor(n/signal.cols)),label})
+  ctx.fillStyle=valid?heatColors[scale(rate)]:'#09171e';ctx.globalAlpha=valid ? .37 : .23
+  ctx.fillRect(u,v,w,h);ctx.globalAlpha=.65;ctx.strokeStyle='#e4eeeb';ctx.lineWidth=1
+  ctx.strokeRect(u,v,w,h);ctx.globalAlpha=1
+  ctx.fillStyle='#05141bc9';ctx.fillRect(u+w/2-33,v+h/2-14,66,28);ctx.fillStyle='#fff';ctx.fillText(label,u+w/2,v+h/2+1)
+ }
+ $('percent').textContent=(st.rate*100).toFixed(2)+'%'
+ $('rate').textContent=fmt(st.n)+' reversals among '+fmt(st.seen)+' reliable moving samples. They cover '+(st.seen/st.all*100).toFixed(1)+'% of the probes in this second.'
+ $('band').innerHTML=tiles.sort((a,b)=>b.rate-a.rate).slice(0,3).map(p=>pair('Tile '+p.id+' · '+fmt(p.points)+' points',p.label)).join('')
+}
+d.motion.forEach((a,i)=>add('take',namesOfTakes[a.clip]||basename(a.clip),i))
+$('colors').innerHTML=['Under 1%','1–2.5%','2.5–5%','5–10%','10%+'].map((n,i)=>swatch(heatColors[i],n)).join('')+'<span>Columns A–L · rows 1–8 from top</span>'
+$('take').onchange=readTake
+$('sensitivity').onchange=motionDraw
+$('track').onclick=e=>{let b=$('track').getBoundingClientRect();video.currentTime=tMax*Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))}
+$('toggle').onclick=()=>video.paused?video.play().catch(()=>{}):video.pause()
+video.onplay=()=>$('toggle').textContent='Ⅱ Pause'
+video.onpause=()=>$('toggle').textContent='▶ Play'
+video.ontimeupdate=video.onseeked=motionDraw
+$('range').oninput=()=>{video.currentTime=+$('range').value}
+$('previous').onclick=()=>{video.currentTime=Math.max(0,video.currentTime-1)}
+$('next').onclick=()=>{video.currentTime=Math.min(tMax,video.currentTime+1)}
+$('visible').onchange=()=>$('heat').hidden=!$('visible').checked
+
+let selectedFilm='', subset=[]
+const tape=$('archive')
+function loadFilm(key,from=0){
+ const rec=d.reels[key]
+ selectedFilm=key
+ tape.pause();tape.muted=true;tape.src=media(key);tape.onloadedmetadata=()=>tape.currentTime=from;tape.load()
+ $('direct').href=media(key)
+ $('filmName').textContent=basename(key)
+ $('filmStats').textContent=rec.size.join(' × ')+' · '+rec.codec+' · '+stamp(rec.seconds)+' · '+fmt(rec.samples)+' probes'
+ const notes=[]
+ if(key.endsWith('driver-skiff-chase.mp4'))notes.push(['Old cutoff',114])
+ if(key.endsWith('driver-drivables-canaveral.mp4'))notes.push(['Open water',17.4],['Inspect tree crowns',20],['Steering',26],['Braking',34])
+ if(key.endsWith('driver-drivables-span.mp4'))notes.push(['Bridge',5.5],['Roadside',18])
+ for(const [a,b] of rec.dark)notes.push(['Dark',a,b])
+ for(const [a,b] of rec.still)notes.push(['Low motion',a,b])
+ $('reason').textContent=(rec.still.length||rec.dark.length)?rec.still.length+' low-motion and '+rec.dark.length+' dark intervals. Select a time to inspect.':'No dark or low-motion interval crossed the thresholds.'
+ $('positions').replaceChildren()
+ for(let [why,a,b] of notes){
+  const button=document.createElement('button')
+  button.textContent=why+' '+stamp(a)+(b?' · '+(b-a).toFixed(2)+' s':'')
+  button.onclick=()=>{tape.pause();tape.currentTime=Math.min(a,rec.seconds)}
+  $('positions').append(button)
+ }
+ for(let b of $('table').children)b.classList.toggle('sel',b.dataset.film===key)
+}
+function renderTable(){
+ const filter=$('search').value.toLowerCase().trim(), folder=$('shelf').value, flag=$('alerts').value
+ const normalize=k=>(k+' '+(namesOfTakes[k.split('/').pop()]||'')+' '+d.timeline.filter(r=>r[1]+'.mp4'===k).map(r=>r[4]+' '+r[5]).join(' ')).replace(/[-_]/g,' ').toLowerCase()
+ subset=all.filter(([k,v])=>(!folder||k.startsWith(folder+'/'))&&(!flag||(flag==='clear'?v.still.length+v.dark.length===0:v[flag].length))&&filter.replace(/[-_]/g,' ').split(/\s+/).every(s=>normalize(k).includes(s)))
+ $('table').replaceChildren()
+ $('results').textContent=fmt(subset.length)+' films'
+ for(const [k,v] of subset){
+  let b=document.createElement('button');b.dataset.film=k;b.classList.toggle('sel',k===selectedFilm)
+  b.innerHTML='<span>'+escape(basename(k))+'<small>'+escape(k.split('/')[0])+'</small></span><span class="length">'+stamp(v.seconds)+'<small>'+(v.dark.length||v.still.length?'<span class="notice">'+(v.dark.length+v.still.length)+' flags</span>':'–')+'</small></span>'
+  b.onclick=()=>loadFilm(k);$('table').append(b)
+ }
+ if(subset.length&&!subset.some(r=>r[0]===selectedFilm))loadFilm(subset[0][0])
+ if(!subset.length){$('table').textContent='No films match this search.';tape.pause()}
+}
+$('tapeInfo').textContent=fmt(all.length)+' videos · '+Math.floor(seconds/3600)+' h '+Math.floor((seconds%3600)/60)+' min · '+fmt(all.reduce((n,[k,v])=>n+v.samples,0))+' brightness probes. All clips stay on this computer.'
+Array.from(new Set(all.map(([k])=>k.split('/')[0]))).sort().forEach(folder=>add('shelf',folder,folder))
+$('search').oninput=$('alerts').onchange=$('shelf').onchange=renderTable
+$('clear').onclick=()=>{$('search').value=$('shelf').value=$('alerts').value='';renderTable()}
+buildIndex();chooseArea();sheet('coastgrid');readTake();loadFilm('asterisk/open-road.mp4');renderTable()
+</script>
+</body>
+</html>

@@ -23,8 +23,10 @@ public partial class NativeActorPerformanceAudit
         var actor = RuntimeNativeNpc.Create(records, content, placed, .0142875f,
             (_, _, _, _) => new StandardMaterial3D(), world.EquippedArmor(key, 1, globals), world.Get(key).Templates);
         AddChild(actor);
-        var player = new RuntimeNativePlayer(); AddChild(player);
-        player.SetProcess(false); player.SetPhysicsProcess(false);
+        var player = new RuntimeNativePlayer();
+        AddChild(player);
+        player.SetProcess(false);
+        player.SetPhysicsProcess(false);
         var context = new NativeActorCombatContext(() => player, () => new(1, 200, 200, 70, 70, 0, 100),
             (_, _) => throw new InvalidOperationException("Patrol idle component check attacked."),
             (_, to) => [to], _ => true, () => 1, globals, .4f, 9.81f);
@@ -55,6 +57,10 @@ public partial class NativeActorPerformanceAudit
             }
             GD.Print($"OPENNV_PATROL_IDLE_AUDIT_PASS reference={key} clips={idles.Length} pixels=unverified");
         }
-        finally { actor.Free(); player.Free(); }
+        finally
+        {
+            actor.Free();
+            player.Free();
+        }
     }
 }

@@ -1,0 +1,202 @@
+{
+ "Schema": "opennv-shared/export/v1.0",
+ "Game": "fallout-1",
+ "Exporter": 1,
+ "SourceRevision": "fixture",
+ "Modules": [
+  {
+   "Name": "people",
+   "Version": 3,
+   "Parts": [
+    {
+     "Name": "described",
+     "Files": [
+      {
+       "Path": "people/described.json",
+       "Bytes": 1568,
+       "Sha256": "20dfdd69dd5db5d4caa327a602d2bf882224d10ac24f8a4a30da116c4c2f17cb",
+       "Origin": "authored",
+       "Schema": "opennv-shared/people.described/v1.0"
+      }
+     ],
+     "Models": [
+      "creatures/gizmo.glb"
+     ],
+     "MadeFrom": [],
+     "Unsupported": 0
+    },
+    {
+     "Name": "moves",
+     "Files": [
+      {
+       "Path": "people/moves.json",
+       "Bytes": 3633,
+       "Sha256": "eab3a428bb55c14ade75ecc0792d14a1e7d8e90bd070ec17fcdb3caf6ccdec5a",
+       "Origin": "authored",
+       "Schema": "opennv-shared/people.moves/v1.0"
+      }
+     ],
+     "Models": [],
+     "MadeFrom": [],
+     "Unsupported": 0
+    }
+   ],
+   "Missing": []
+  },
+  {
+   "Name": "items",
+   "Version": 2,
+   "Parts": [
+    {
+     "Name": "weapons",
+     "Files": [
+      {
+       "Path": "items/weapons.json",
+       "Bytes": 1728,
+       "Sha256": "42d9051e111643e815a14a742af2d3853d8d969f753e1f3eacee95f4de910813",
+       "Origin": "authored",
+       "Schema": "opennv-shared/items.weapons/v1.0"
+      }
+     ],
+     "Models": [
+      "props/hunting_rifle.glb"
+     ],
+     "MadeFrom": [],
+     "Unsupported": 0
+    }
+   ],
+   "Missing": []
+  },
+  {
+   "Name": "creatures",
+   "Version": 2,
+   "Parts": [
+    {
+     "Name": "models",
+     "Files": [
+      {
+       "Path": "creatures/models.json",
+       "Bytes": 8120,
+       "Sha256": "f24c170fa0a0eb2431ae041010f544bd66a7f2925f1759af5a7a3502fc7b7aea",
+       "Origin": "authored",
+       "Schema": "opennv-shared/creatures.models/v1.0"
+      }
+     ],
+     "Models": [
+      "creatures/gizmo.glb"
+     ],
+     "MadeFrom": [],
+     "Unsupported": 0
+    }
+   ],
+   "Missing": []
+  },
+  {
+   "Name": "talk",
+   "Version": 2,
+   "Parts": [
+    {
+     "Name": "commands",
+     "Files": [
+      {
+       "Path": "talk/commands.json",
+       "Bytes": 720,
+       "Sha256": "b7dbc9e91e28dde8af6174c023674b8fb82bf5a2686cfb3bb1c8aaa0c6495336",
+       "Origin": "authored",
+       "Schema": "opennv-shared/talk.commands/v1.0"
+      }
+     ],
+     "Models": [],
+     "MadeFrom": [],
+     "Unsupported": 0
+    }
+   ],
+   "Missing": []
+  },
+  {
+   "Name": "world",
+   "Version": 5,
+   "Parts": [
+    {
+     "Name": "grid",
+     "Files": [
+      {
+       "Path": "world/grid.json",
+       "Bytes": 2356,
+       "Sha256": "81433e78f43cebbdcdd03f5cfda042e7b692c9dbe5cabfea9ca5d3f74e5631a5",
+       "Origin": "authored",
+       "Schema": "opennv-shared/world.grid/v1.0"
+      }
+     ],
+     "Models": [],
+     "MadeFrom": [],
+     "Unsupported": 0
+    },
+    {
+     "Name": "sample",
+     "Files": [
+      {
+       "Path": "world/maps/sample.bin",
+       "Bytes": 20532,
+       "Sha256": "f680614580d063cbe54566c204bee5cffb1c5570fb41fb51a88067f1abc2bdeb",
+       "Origin": "authored"
+      },
+      {
+       "Path": "world/maps/sample.json",
+       "Bytes": 4323,
+       "Sha256": "e24e2fe84d65e005f7ed570a1291a48e7271499288f89501c3c6c2f85414e576",
+       "Origin": "authored",
+       "Schema": "opennv-shared/world.map/v1.0"
+      }
+     ],
+     "Models": [],
+     "MadeFrom": [],
+     "Unsupported": 0
+    }
+   ],
+   "Missing": []
+  },
+  {
+   "Name": "films",
+   "Version": 1,
+   "Parts": [
+    {
+     "Name": "sample",
+     "Files": [
+      {
+       "Path": "films/sample.bin",
+       "Bytes": 1944,
+       "Sha256": "2641cf3a1a8b930a615afeff2317018c432fcda5c4fa9baeac196472583ce713",
+       "Origin": "authored"
+      },
+      {
+       "Path": "films/sample.json",
+       "Bytes": 7348,
+       "Sha256": "33925d199412cb63a55f134b549555802b40edbd714eecf57216df3a955a2e65",
+       "Origin": "authored",
+       "Schema": "opennv-shared/films.film/v1.0"
+      }
+     ],
+     "Models": [],
+     "MadeFrom": [],
+     "Unsupported": 0
+    }
+   ],
+   "Missing": []
+  }
+ ],
+ "Models": [
+  {
+   "Path": "models/creatures/gizmo.glb",
+   "Bytes": 39655200,
+   "Sha256": "ac03540c5bd282cf2bb6ae5e26aeaf710ff458f6dbd5a2d8c43631b550ec1f1e",
+   "Origin": "authored"
+  },
+  {
+   "Path": "models/props/hunting_rifle.glb",
+   "Bytes": 1008860,
+   "Sha256": "17224c3dc320f46f442dae1afacf38d1aa88b6bcd12d13579d7b558537cb7f79",
+   "Origin": "authored"
+  }
+ ]
+}

@@ -11,7 +11,8 @@ internal static class ConversationContracts
         var file = Path.Combine(directory, "Dialogue.esm");
         try
         {
-            var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+            var header = new byte[12];
+            BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
             var data = Join(Record("TES4", 0, Field("HEDR", header)),
                 Record("QUST", 0x700, Field("DATA", [1, 10])), Record("QUST", 0x701, Field("DATA", [0, 90])),
                 Record("QUST", 0x702, Field("DATA", [1, 80]), Condition(71, 0x777, 1),
@@ -49,11 +50,16 @@ internal static class ConversationContracts
                 Topic(0x814, "Orphan response text", Info(0x99b, 0x700, 0, 0, Field("NAM1", Text("orphan")))),
                 Topic(0x815, "Duplicate response number", Info(0x99c, 0x700, 0, 1,
                     Field("TRDT", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]), Field("NAM1", Text("duplicate")))),
-                Topic(0x816, "Scripted topic", InfoOfType(1, 0x9a0, 0x703, 128, 1),
+                Topic(0x816, "Scripted topic", InfoOfType(1, 0x9a0, 0x703, 8, 1),
                     Info(0x9a1, 0x702, 0, 1), Info(0x9a2, 0x700, 0, 1)),
                 Topic(0x817, "Scripted conversation", 0, 50, [InfoOfType(1, 0x9a3, 0x700, 0, 1)], type: 1),
+                Topic(0x81e, "Once a day", Limited(0x9c1, 0, 1), Limited(0x9c2, 4, 1), Limited(0x9c3, 4, 0)),
                 Topic(0x818, "Immediate results", Info(0x9a4, 0x700, 9, 2)),
-                Topic(0x819, "Immediate choice", Info(0x9a5, 0x700, 0, 1, Field("TCLT", U32(0x818)))));
+                Topic(0x819, "Immediate choice", Info(0x9a5, 0x700, 0, 1, Field("TCLT", U32(0x818)))),
+                Topic(0x81a, "SpeechChallengeFailure", Info(0x9b0, 0x700, 0, 1, Condition(72, 0x999, 1)), Info(0x9b1, 0x700, 0, 1)),
+                Topic(0x81b, "Talk round", Info(0x9b2, 0x700, 0x81, 1, Field("DNAM", U32(4)))),
+                Topic(0x81c, "Before talking round", Info(0x9b3, 0x700, 0, 1, Field("TCLT", U32(0x81b)), Field("TCLT", U32(0x802)))),
+                Topic(0x81f, "Nothing left to ask", Info(0x9d0, 0x700, 0, 1, Field("TCLT", U32(0x803)))));
             File.WriteAllBytes(file, data);
             using var records = FalloutPluginStack.Load(directory, ["Dialogue.esm"]);
             var quests = new FalloutQuestState(records);
@@ -91,36 +97,73 @@ internal static class ConversationContracts
             {
                 if (!begin) sharedTopics.Add(Key(0x802));
             }, addedTopics: sharedTopics);
-            addInResult.Start(Key(0x900), Key(0x80a)); addInResult.CompleteResponse();
+            addInResult.Start(Key(0x900), Key(0x80a));
+            addInResult.CompleteResponse();
             Require(addInResult.Choices.Any(choice => choice.Topic == Key(0x802)) && sharedTopics.Contains(Key(0x802)),
                 "A result-added topic did not appear in the same conversation and shared state.");
-            var immediate = Create(); immediate.Start(Key(0x900), Key(0x818));
+            var immediate = Create();
+            immediate.Start(Key(0x900), Key(0x818));
             Require(calls.SequenceEqual([(0x9a4u, true), (0x9a4u, false)]) && immediate.Phase == "speaking",
                 "Run Immediately did not consume both result blocks at selected conversation generation.");
-            immediate.CompleteResponse(); immediate.CompleteResponse();
+            immediate.CompleteResponse();
+            immediate.CompleteResponse();
             Require(calls.Count == 2 && immediate.Phase == "closed", "Immediate results repeated at response or audio completion.");
             calls.Clear();
-            var immediateChoice = Create(); immediateChoice.Start(Key(0x900), Key(0x819)); immediateChoice.CompleteResponse();
+            var immediateChoice = Create();
+            immediateChoice.Start(Key(0x900), Key(0x819));
+            immediateChoice.CompleteResponse();
             Require(immediateChoice.Choices.Single().Topic == Key(0x818) && calls.All(call => call.Info == 0x9a5),
                 "Offering an immediate topic executed its unselected result blocks.");
             immediateChoice.Choose(Key(0x818));
             Require(calls.TakeLast(2).SequenceEqual([(0x9a4u, true), (0x9a4u, false)]),
                 "Selecting an immediate topic lost ordered exactly-once result blocks.");
-            var failedImmediate = Create((_, begin) => { if (!begin) throw new NotSupportedException("Stopped immediate end."); });
+            var failedImmediate = Create((_, begin) =>
+            {
+                if (!begin) throw new NotSupportedException("Stopped immediate end.");
+            });
             Reject(() => failedImmediate.Start(Key(0x900), Key(0x818)));
             Require(failedImmediate.Phase == "failed" && failedImmediate.Response is null,
                 "A failed immediate result published successful speech.");
             calls.Clear();
+            var works = false;
+            var asked = new List<uint>();
+            var remembered = new HashSet<FalloutFormKey>();
+            FalloutConversation Talker() => new(records, quests, Unknown, (_, _) => { }, saidInfos: remembered)
+            {
+                Persuade = info =>
+                {
+                    asked.Add(info.Difficulty);
+                    return works;
+                },
+                Odds = info => info.IsChallenge ? "[40%]" : null,
+                Verdict = done => done ? "[YES]" : "[NO]"
+            };
+            var talker = Talker();
+            talker.Start(Key(0x900), Key(0x81c));
+            talker.CompleteResponse();
+            Require(talker.Choices.Select(choice => choice.Text).SequenceEqual(["[40%] Talk round", "Response prompt"]), "The chance of talking somebody round was not shown, or was shown for a plain choice.");
+            talker.Choose(Key(0x81b));
+            Require(asked.SequenceEqual([4u]) && talker.Info!.Record.FormKey == Key(0x9b1) && talker.Response!.Text == "[NO] Response 1", "A failed try did not lead to the speaker's own refusal.");
+            talker.CompleteResponse();
+            Require(talker.Choices.Single().Topic == Key(0x802), "After a refusal the other choices were lost, or the same thing could be asked again.");
+            remembered.Clear();
+            works = true;
+            talker = Talker();
+            talker.Start(Key(0x900), Key(0x81c));
+            talker.CompleteResponse();
+            talker.Choose(Key(0x81b));
+            Require(talker.Info!.Record.FormKey == Key(0x9b2) && talker.Response!.Text == "[YES] Response 1" && remembered.Count == 0, "A try that worked did not lead to the line that was hoped for.");
             var conversation = Create();
-            var filteredEmpty = Create(); filteredEmpty.Start(Key(0x900), Key(0x812));
+            var filteredEmpty = Create();
+            filteredEmpty.Start(Key(0x900), Key(0x812));
             Require(filteredEmpty.Info!.Record.FormKey == Key(0x999) && calls.SequenceEqual([(0x999u, true)]),
                 "An ineligible empty INFO prevented selection or executed its result.");
             calls.Clear();
             var selectedEmpty = Create();
-            Reject(() => selectedEmpty.Start(Key(0x900), Key(0x813)));
-            Require(selectedEmpty.Phase == "failed" && calls.Count == 0 && selectedEmpty.Response is null &&
-                selectedEmpty.Error!.Contains("zero-response", StringComparison.Ordinal),
-                "An unowned selected empty INFO ran effects or fabricated speech.");
+            selectedEmpty.Start(Key(0x900), Key(0x813));
+            Require(selectedEmpty.Phase == "speaking" && calls.SequenceEqual([(0x99au, true)]) && selectedEmpty.Response!.Text.Length == 0,
+                "A line without words did not run its script, or words were made up for it.");
+            calls.Clear();
             conversation.Start(Key(0x900), Key(0x800));
             Require(conversation.Info!.Record.FormKey == Key(0x910) && calls.SequenceEqual([(0x910u, true)]), "Greeting priority/start state or begin result changed.");
             conversation.CompleteResponse();
@@ -133,51 +176,107 @@ internal static class ConversationContracts
                 "Choice filtering or response prompt override failed.");
             Reject(() => conversation.Choose(Key(0x803)));
             Require(conversation.Phase == "choices" && conversation.Error is null, "Invalid input damaged a valid conversation.");
-            conversation.Choose(Key(0x802)); conversation.CompleteResponse();
+            conversation.Choose(Key(0x802));
+            conversation.CompleteResponse();
             Require(conversation.Phase == "closed" && calls.Count == 6, "Goodbye or exactly-once results failed.");
             conversation.Start(Key(0x900), Key(0x800));
             Require(conversation.Info!.Record.FormKey == Key(0x911), "Say-once state did not survive closing the menu.");
             conversation.CompleteResponse();
             quests.SetRunning(Key(0x701), true);
-            var priority = Create(); priority.Start(Key(0x900), Key(0x800));
+            var priority = Create();
+            priority.Start(Key(0x900), Key(0x800));
             Require(priority.Info!.Record.FormKey == Key(0x912), "Running quest priority did not select the winning response.");
             quests.SetRunning(Key(0x701), false);
-            var and = Create(); and.Start(Key(0x900), Key(0x804));
+            var and = Create();
+            and.Start(Key(0x900), Key(0x804));
             Require(and.Info!.Record.FormKey == Key(0x941), "Pure wrong-speaker conjunction did not exclude unrelated queries.");
             Reject(() => Create().Start(Key(0x900), Key(0x805)));
             Reject(() => Create().Start(Key(0x900), Key(0x806)));
-            var explicitSpeaker = Create(); explicitSpeaker.Start(Key(0x900), Key(0x807));
+            var explicitSpeaker = Create();
+            explicitSpeaker.Start(Key(0x900), Key(0x807));
             Require(explicitSpeaker.Info!.Record.FormKey == Key(0x971), "Explicit source speaker was ignored.");
-            var invalidFollow = Create(); invalidFollow.Start(Key(0x900), Key(0x808));
+            var invalidFollow = Create();
+            invalidFollow.Start(Key(0x900), Key(0x808));
             Reject(invalidFollow.CompleteResponse);
-            var defaults = Create(); defaults.Start(Key(0x900), Key(0x80a)); defaults.CompleteResponse();
+            var defaults = Create();
+            defaults.Start(Key(0x900), Key(0x80a));
+            defaults.CompleteResponse();
             Require(defaults.Choices.Select(choice => choice.Topic).SequenceEqual([Key(0x80b), Key(0x80a), Key(0x810)]) &&
                 defaults.Choices[^1].Info == Key(0x996),
                 "Unlinked response did not rebuild eligible top-level topics in source priority order.");
-            defaults.Choose(Key(0x80b)); defaults.CompleteResponse();
+            defaults.Choose(Key(0x80b));
+            defaults.CompleteResponse();
             Require(defaults.Choices.Single().Topic == Key(0x802), "Explicit links did not replace the default topic list.");
-            var added = Create(); added.Start(Key(0x900), Key(0x80e)); added.CompleteResponse();
+            var added = Create();
+            added.Start(Key(0x900), Key(0x80e));
+            added.CompleteResponse();
             Require(added.Choices.Select(choice => choice.Topic).SequenceEqual([Key(0x80b), Key(0x802), Key(0x80a), Key(0x810)]),
                 "Added topic was not combined with eligible default topics in source priority order.");
-            added.Choose(Key(0x810)); added.CompleteResponse();
+            added.Choose(Key(0x810));
+            added.CompleteResponse();
             Require(added.Phase == "closed", "Built-in GOODBYE did not finish after its actor's final response.");
-            var linked = Create(); linked.Start(Key(0x900), Key(0x811)); linked.CompleteResponse();
+            var spent = Create();
+            spent.Start(Key(0x900), Key(0x81f));
+            spent.CompleteResponse();
+            Require(spent.Phase == "closed" && spent.Error is null && spent.Choices.Count == 0, "A talk with nothing left to ask did not simply end.");
+            var linked = Create();
+            linked.Start(Key(0x900), Key(0x811));
+            linked.CompleteResponse();
             Require(linked.Choices.Select(choice => choice.Topic).SequenceEqual([Key(0x80a), Key(0x80b)]),
                 "Topic priority reordered the source's explicit TCLT links.");
             var executed = 0;
-            var failed = Create((_, _) => { executed++; throw new NotSupportedException("Unbound result effect."); });
+            var failed = Create((_, _) =>
+            {
+                executed++;
+                throw new NotSupportedException("Unbound result effect.");
+            });
             Reject(() => failed.Start(Key(0x900), Key(0x800)));
             Reject(() => failed.Start(Key(0x900), Key(0x800)));
             Require(executed == 1 && failed.Phase == "failed", "A failed begin effect repeated or published a response.");
-            var changed = Create(); changed.Start(Key(0x900), Key(0x800));
-            changed.CompleteResponse(); changed.CompleteResponse(); changed.CompleteResponse();
+            var changed = Create();
+            changed.Start(Key(0x900), Key(0x800));
+            changed.CompleteResponse();
+            changed.CompleteResponse();
+            changed.CompleteResponse();
             quests.SetRunning(Key(0x700), false);
             Reject(() => changed.Choose(Key(0x802)));
             Require(changed.Phase == "failed", "A stale offered choice bypassed current eligibility.");
+            DailyLines(records);
             ScriptedSelection(records);
-            Console.WriteLine("OPENNV_CONVERSATION_CONTRACT_PASS responseOrder=true exactlyOnce=true followUps=true sourceChoices=true topLevelReturn=true topicPriority=true addedTopics=true prompts=true questPriority=true sayOnce=true orderedConditions=true changedEligibility=true explicitFailure=true");
+            Console.WriteLine("OPENNV_CONVERSATION_CONTRACT_PASS responseOrder=true exactlyOnce=true followUps=true sourceChoices=true topLevelReturn=true topicPriority=true addedTopics=true prompts=true questPriority=true sayOnce=true orderedConditions=true changedEligibility=true explicitFailure=true persuasion=true");
         }
-        finally { File.Delete(file); Directory.Delete(directory); }
+        finally
+        {
+            File.Delete(file);
+            Directory.Delete(directory);
+        }
+    }
+
+    // What was said today is not said again today. Tomorrow it is, unless it may be said only once at all; and a save knows which day it was.
+    private static void DailyLines(FalloutPluginStack records)
+    {
+        var topic = FalloutDialogueTopic.Read(records, Key(0x81e));
+        FalloutQuestScripts Owner() => new(records, new FalloutQuestState(records), new HashSet<FalloutFormKey>(), new(), defaultProcessingDelay: 0);
+        uint? Next(FalloutQuestScripts scripts)
+        {
+            var info = topic.Select(Key(0x900), scripts.SaidInfos, _ => 0, _ => 1);
+            if (info is null) return null;
+            Require(info.IsLimited, "A limited line lost its limit.");
+            scripts.SaidInfos.Add(info.Record.FormKey);
+            return info.Record.FormKey.ObjectId;
+        }
+        var scripts = Owner();
+        scripts.BeginDay(7);
+        Require(Next(scripts) == 0x9c1 && Next(scripts) == 0x9c2 && Next(scripts) == 0x9c3 && Next(scripts) is null, "Limited lines were said twice on one day.");
+        scripts.BeginDay(7);
+        Require(Next(scripts) is null, "The same day began twice.");
+        var cold = Owner();
+        cold.Restore(scripts.Capture());
+        cold.BeginDay(7);
+        Require(Next(cold) is null, "A save forgot which day it was.");
+        cold.BeginDay(8);
+        Require(Next(cold) == 0x9c1 && Next(cold) is null, "A new day did not free the daily line, or freed one that is said only once.");
+        Console.WriteLine("OPENNV_DAILY_LINES_PASS sameDay=true nextDay=true onceForever=true save=true");
     }
 
     private static void ScriptedSelection(FalloutPluginStack records)
@@ -190,7 +289,8 @@ internal static class ConversationContracts
         {
             Require(condition.Function == 71 && condition.FormArgument1 == Key(0x777),
                 "Scripted selection evaluated a stage condition or lost its source quest argument.");
-            queries++; return member ? 1 : 0;
+            queries++;
+            return member ? 1 : 0;
         }
         var topics = new FalloutDialogueTopicCache(records);
         var topic = topics.Read(Key(0x816));
@@ -210,7 +310,8 @@ internal static class ConversationContracts
         Require(Select()!.Record.FormKey == Key(0x9a2), "Stopped quest stayed eligible after selection.");
         quests.SetRunning(Key(0x700), false);
         Require(Select() is null, "Empty scripted topic selection fabricated a response.");
-        var cold = new FalloutQuestState(records); cold.Restore(quests.Capture());
+        var cold = new FalloutQuestState(records);
+        cold.Restore(quests.Capture());
         var coldSelection = new FalloutDialogueQuestSelection(records, cold);
         Require(coldSelection.Select(topic, Key(0x900), new HashSet<FalloutFormKey>(), quest => cold.Stage(quest), Evaluate) is null,
             "Cold scripted selection lost live running-quest state.");
@@ -223,7 +324,10 @@ internal static class ConversationContracts
     }
 
     private static FalloutFormKey Key(uint id) => new("Dialogue.esm", id);
-    private static void Require(bool pass, string error) { if (!pass) throw new InvalidDataException(error); }
+    private static void Require(bool pass, string error)
+    {
+        if (!pass) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
@@ -235,7 +339,8 @@ internal static class ConversationContracts
     private static byte[] Join(params byte[][] data) => data.SelectMany(value => value).ToArray();
     private static byte[] Condition(ushort function, uint argument, float comparison, byte flags = 0)
     {
-        var data = new byte[28]; data[0] = flags;
+        var data = new byte[28];
+        data[0] = flags;
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(4), comparison);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), function);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(12), argument);
@@ -243,13 +348,17 @@ internal static class ConversationContracts
     }
     private static byte[] Info(uint id, uint quest, byte flags, int responses, params byte[][] extra)
         => InfoOfType(0, id, quest, flags, responses, extra);
+    private static byte[] Limited(uint id, byte flags, byte flags2) => Record("INFO", id, Join(
+        [Field("DATA", [0, 0, flags, flags2]), Field("QSTI", U32(0x700)), Field("TRDT", new byte[24]), Field("NAM1", Text("Limited"))]));
     private static byte[] InfoOfType(byte type, uint id, uint quest, byte flags, int responses, params byte[][] extra)
     {
         var fields = new List<byte[]> { Field("DATA", [type, 0, flags, 0]), Field("QSTI", U32(quest)) };
         for (var index = 1; index <= responses; index++)
         {
-            var response = new byte[24]; response[12] = (byte)index;
-            fields.Add(Field("TRDT", response)); fields.Add(Field("NAM1", Text($"Response {index}")));
+            var response = new byte[24];
+            response[12] = (byte)index;
+            fields.Add(Field("TRDT", response));
+            fields.Add(Field("NAM1", Text($"Response {index}")));
         }
         fields.AddRange(extra);
         return Record("INFO", id, Join(fields.ToArray()));
@@ -260,22 +369,31 @@ internal static class ConversationContracts
         => Topic(id, prompt, 2, priority, infos);
     private static byte[] Topic(uint id, string prompt, byte flags, float priority, byte[][] infos, byte type = 0)
     {
-        var body = Join(infos); var group = new byte[24 + body.Length];
+        var body = Join(infos);
+        var group = new byte[24 + body.Length];
         Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), id);
-        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(12), 7); body.CopyTo(group, 24);
+        BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(12), 7);
+        body.CopyTo(group, 24);
         return Join(Record("DIAL", id, Field("EDID", Text(prompt)), Field("FULL", Text(prompt)), Field("DATA", [type, flags]), Field("PNAM", BitConverter.GetBytes(priority))), group);
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var result = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(result, 6); return result;
+        var result = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(result, 6);
+        return result;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var result = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
+        var data = Join(fields);
+        var result = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(result, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id); data.CopyTo(result, 24); return result;
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), id);
+        data.CopyTo(result, 24);
+        return result;
     }
 }

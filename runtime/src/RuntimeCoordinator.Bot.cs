@@ -6,6 +6,7 @@ using OpenNV.Runtime.Diagnostics.Parity;
 using OpenNV.Runtime.Gameplay.Bots;
 using OpenNV.Runtime.World.Actors;
 using OpenNV.Runtime.World.Cells;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime;
 
@@ -17,7 +18,6 @@ public partial class RuntimeCoordinator
     private Aabb _botLocalBounds;
     private RuntimeSimulatorBotInput? _botSimulatorInput;
     private readonly BotInteractionEvidence _botInteractions = new();
-    private ulong _lastBotAidUseMsec;
 
     private bool NativeBotLoading(FalloutReferenceWorld world) =>
         _nativeDoorLoading || _nativeSessionTransitioning || _retiringNativeSession || world.PlayerMoves.Pending ||
@@ -103,7 +103,6 @@ public partial class RuntimeCoordinator
 
     private BotObservation ObserveNativeBot(string identity)
     {
-        CheckNativeBotHealing();
         var combat = ObserveNativeBotCombat();
         if (identity == ReactiveReferenceBot.CombatObservationIdentity) return NativeBotCombatControlObservation(combat);
         try { return ObserveNativeBotGoal(identity, combat); }
@@ -113,22 +112,6 @@ public partial class RuntimeCoordinator
             // A nonresident/faulted travel goal cannot suppress a genuine local
             // threat. Its failure is still re-observed before navigation resumes.
             return NativeBotCombatControlObservation(combat) with { ExecutionFault = "Gameplay execution stopped: " + error.Message };
-        }
-    }
-
-    private void CheckNativeBotHealing()
-    {
-        if (_nativeOpeningStageDriver is null || _nativeReferences is null || NativeBotLoading(_nativeReferences) || GetTree().Paused) return;
-        var vitals = _nativeOpeningStageDriver.Vitals;
-        if (vitals.HitPoints <= 0 || vitals.MaximumHitPoints <= 0 || vitals.HitPoints >= vitals.MaximumHitPoints * 0.65f) return;
-        var now = Time.GetTicksMsec();
-        if (now - _lastBotAidUseMsec < 2000) return;
-        var aid = _nativeInventory.Items.FirstOrDefault(item => item.RecordType == "ALCH" && item.Count > 0 &&
-            (item.EditorId == "Stimpak" || item.EditorId == "NVSuperStimpak"));
-        if (aid is not null)
-        {
-            _lastBotAidUseMsec = now;
-            _nativeOpeningStageDriver.UseAid(aid.FormKey);
         }
     }
 
@@ -163,11 +146,13 @@ public partial class RuntimeCoordinator
         var interaction = _botInteractions.ObserveInteraction(key.ToString(), NativeBotInteractionSnapshot(key));
         var geometryRequired = interaction.RequiresNativeGeometry(loading);
         var node = _nativeReferencePresentation?.Nodes.GetValueOrDefault(key);
-        var resident = node is not null && GodotObject.IsInstanceValid(node) && node.IsInsideTree() && node.IsVisibleInTree();
-        var sourcePoint = resident && node!.GetMeta("opennv_internal_static", false).AsBool() &&
+        var seen = node is not null && GodotObject.IsInstanceValid(node) && node.IsInsideTree() && node.IsVisibleInTree();
+        var standing = seen ? null : _nativeReferenceEvents?.StandingPoint(key, player.GlobalPosition);
+        var resident = seen || standing is not null;
+        var sourcePoint = seen && node!.GetMeta("opennv_internal_static", false).AsBool() &&
             _nativePluginStack!.GetEffective(key).Signature == "REFR" &&
             _nativePluginStack.GetEffective(referenceState.Base).Signature == "STAT";
-        var target = resident ? node!.GlobalPosition : Vector3.Zero;
+        var target = seen ? node!.GlobalPosition : standing ?? Vector3.Zero;
         var travelReady = false;
         if (!resident && _nativeActiveCell?.Cell.Worldspace is { } worldspace)
         {
@@ -182,24 +167,27 @@ public partial class RuntimeCoordinator
         }
         var aim = target;
         var activationOrigin = player.ActivationOrigin;
-        if (resident && geometryRequired && !sourcePoint)
+        var clearShot = false;
+        string? standingFault = null;
+        if (seen && geometryRequired && !sourcePoint)
         {
             if (RuntimeNativeActorCombat.Find(node) is { Dead: true } combat)
             {
                 var points = combat.CorpseAimPoints.ToArray();
                 if (points.Length == 0) throw new NotSupportedException("Corpse has no live physical pose for aiming.");
                 aim = points[0];
-                using var query = PhysicsRayQueryParameters3D.Create(activationOrigin, aim, player.CollisionMask | player.CollisionLayer);
+                using var query = NativeRays.Between(activationOrigin, aim, player.CollisionMask | player.CollisionLayer);
                 query.CollideWithAreas = true;
                 query.HitBackFaces = false;
-                query.Exclude = new Godot.Collections.Array<Rid>(player.CombatCollisionRids);
+                query.Exclude = NativeHold.Keep(new Godot.Collections.Array<Rid>(player.CombatCollisionRids));
                 foreach (var point in points)
                 {
                     query.To = point;
                     using var hit = player.GetWorld3D().DirectSpaceState.IntersectRay(query);
                     if (!hit.TryGetValue("collider", out var value) || value.AsGodotObject() is not Node contact ||
                         _nativeReferenceEvents?.AimedReference(contact)?.FormKey != key) continue;
-                    aim = point; break;
+                    aim = point;
+                    break;
                 }
             }
             else if (node is RuntimeNativeNpc actor)
@@ -210,12 +198,20 @@ public partial class RuntimeCoordinator
                     NativeCollisionResident).Aim;
             else if (node is not RuntimeNativeCreature)
             {
-                var geometry = NativeReferenceGeometryTarget.Observe(node!, player, activationOrigin,
+                var surface = NativeReferenceGeometryTarget.ObserveSurface(node!, player, activationOrigin,
                     player.CombatCollisionRids, contact => _nativeReferenceEvents?.CollisionReference(contact.GetInstanceId()) == key,
-                    NativeCollisionResident, (_configuration.Player.ActivationDistanceMeters +
-                        _configuration.Player.CapsuleHeightMeters + _configuration.Player.StepHeightMeters) * player.GlobalBasis.Y.Length());
-                target = geometry.Target;
-                aim = geometry.Aim;
+                    NativeCollisionResident);
+                aim = surface.Aim;
+                var camera = player.Camera.GlobalPosition;
+                clearShot = combatObservation.Weapon is { RangeMeters: var range } && camera.DistanceTo(aim) < range &&
+                    NativeBotCombatRay(player, camera, aim + (aim - camera).Normalized() * .01f).Reference == key.ToString();
+                try
+                {
+                    target = NativeReferenceGeometryTarget.ObserveFloor(surface, node!, player, player.CombatCollisionRids,
+                        NativeCollisionResident, (_configuration.Player.ActivationDistanceMeters +
+                            _configuration.Player.CapsuleHeightMeters + _configuration.Player.StepHeightMeters) * player.GlobalBasis.Y.Length()).Target;
+                }
+                catch (NotSupportedException error) { standingFault = error.Message; }
             }
             else
             {
@@ -254,8 +250,9 @@ public partial class RuntimeCoordinator
             player.GetMeta("opennv_source_looking_enabled", false).AsBool(), resident && player.CollisionResident,
             player.BlockingShape, interaction.Revision.ToString(CultureInfo.InvariantCulture), travelReady, door,
             _nativeQuestState?.ProgressRevision ?? 0, menus, controlMask, player.ModalInput, loading, Combat: combatObservation,
-            InteractionPending: interaction.PendingFurniture, SpeechActive: _nativeOpeningStageDriver?.SpeechActive == true,
-            FurnitureActive: player.FurnitureActive, FurniturePhase: player.FurniturePhase, TargetHit: targetHit);
+            InteractionPending: interaction.PendingFurniture, SpeechActive: _nativeOpeningStageDriver?.PeopleTalking == true,
+            FurnitureActive: player.FurnitureActive, FurniturePhase: player.FurniturePhase, TargetHit: targetHit,
+            ClearShot: clearShot, StandingFault: standingFault);
     }
 
     private static System.Numerics.Vector3 Vector3ToNumeric(Vector3 value) => new(value.X, value.Y, value.Z);

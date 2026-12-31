@@ -25,6 +25,11 @@ internal sealed partial class FalloutReferenceWorld
         return food;
     }
 
+    // Inventory eligibility can change between two timed scans (for example, after
+    // consuming the last available meal). Recheck the same predicate at admission.
+    internal bool HasSandboxFood(FalloutFormKey actor, int level, FalloutGlobalState? globals)
+        => Inventory(actor, level, globals).Contents.Items.Any(item => item.Count > 0 && IsActorFood(item.FormKey));
+
     private string BaseSignature(FalloutFormKey baseForm)
     {
         if (!_baseSignatures.TryGetValue(baseForm, out var sig))
@@ -85,12 +90,8 @@ internal sealed partial class FalloutReferenceWorld
             if (point.DistanceSquaredTo(center) > candidateRadius * candidateRadius) continue;
             result.Add(new(kind, instance.Reference, instance.Base, false));
         }
-        if (package.Activities.Allows(FalloutSandboxActivity.Eat))
-        {
-            if (Inventory(actor, level, globals).Contents.Items.Any(item =>
-                item.Count > 0 && IsActorFood(item.FormKey)))
-                result.Add(new(FalloutSandboxActivity.Eat, null, null, true));
-        }
+        if (package.Activities.Allows(FalloutSandboxActivity.Eat) && HasSandboxFood(actor, level, globals))
+            result.Add(new(FalloutSandboxActivity.Eat, null, null, true));
         if (package.Activities.Allows(FalloutSandboxActivity.Wander))
             result.Add(new(FalloutSandboxActivity.Wander, null, null, false));
         return result;

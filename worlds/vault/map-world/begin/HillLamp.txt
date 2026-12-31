@@ -1,0 +1,26 @@
+; The boy's lamp and its light, hung in a hand at this place. iOn zero: it is out.
+int iOn
+float fX
+float fY
+float fZ
+float fSwing
+ref rLamp
+ref rLight
+begin function {iOn, fX, fY, fZ, fSwing}
+    let rLamp := GetFormFromMod "OpenNV.esp" "001811"
+    let rLight := GetFormFromMod "OpenNV.esp" "001812"
+    if iOn == 0
+        if rLamp.GetDisabled == 0
+            rLamp.Disable 0
+            rLight.Disable 0
+        endif
+        return
+    endif
+    if rLamp.GetDisabled
+        rLamp.Enable 0
+        rLight.Enable 0
+    endif
+    rLamp.SetPosEx fX fY fZ
+    rLamp.SetAngleEx 2 fSwing 0
+    rLight.SetPosEx (fX + 18 * (sin fSwing)) fY (fZ - 18 * (cos fSwing))
+end

@@ -27,10 +27,17 @@ internal static class GameTimeProbe
         Require(clock.Hour == 0.5f && globals.Get(forms[1]) == 2 && globals.Get(forms[2]) == 1,
             "Source calendar rollover acquired a leap day or wrong month base.");
         globals.Set(forms[5], 30);
-        var savedGlobals = globals.Capture(); var savedClock = clock.Capture();
-        var restoredGlobals = new FalloutGlobalState(sources); restoredGlobals.Restore(savedGlobals);
-        var restoredClock = new FalloutGameTime(restoredGlobals, bindings, calendar); restoredClock.Restore(savedClock);
-        for (var step = 0; step < 17; step++) { clock.AdvanceSimulation(1f / 60); restoredClock.AdvanceSimulation(1f / 60); }
+        var savedGlobals = globals.Capture();
+        var savedClock = clock.Capture();
+        var restoredGlobals = new FalloutGlobalState(sources);
+        restoredGlobals.Restore(savedGlobals);
+        var restoredClock = new FalloutGameTime(restoredGlobals, bindings, calendar);
+        restoredClock.Restore(savedClock);
+        for (var step = 0; step < 17; step++)
+        {
+            clock.AdvanceSimulation(1f / 60);
+            restoredClock.AdvanceSimulation(1f / 60);
+        }
         Require(globals.Capture().Values.SequenceEqual(restoredGlobals.Capture().Values) && clock.Capture() == restoredClock.Capture(),
             "Cold restoration drifted from the same shared simulation ticks.");
         Require(globals.Get(forms[6]) == 0.125f, "Integer-declared global lost its original Float32 bits.");
@@ -43,8 +50,10 @@ internal static class GameTimeProbe
         var night = new FalloutPackageSchedule(-1, 5, 0, 22, 8);
         void SetTime(int month, int date, int weekday, float hour)
         {
-            globals.Set(bindings.Month, month); globals.Set(bindings.Day, date);
-            globals.Set(bindings.Hour, hour); globals.Set(bindings.DaysPassed, weekday + hour / 24);
+            globals.Set(bindings.Month, month);
+            globals.Set(bindings.Day, date);
+            globals.Set(bindings.Hour, hour);
+            globals.Set(bindings.DaysPassed, weekday + hour / 24);
         }
         SetTime(8, 25, 5, 21.999f);
         Require(!night.IsActive(clock), "Night package began before its authored hour.");
@@ -101,38 +110,56 @@ internal static class GameTimeProbe
     private static void CalendarTravel(FalloutCalendar calendar, FalloutGlobal[] sources, FalloutGameTimeBindings bindings)
     {
         var globals = new FalloutGlobalState(sources);
-        globals.Set(bindings.Year, 2277); globals.Set(bindings.Month, 8); globals.Set(bindings.Day, 1);
-        globals.Set(bindings.Hour, 12); globals.Set(bindings.DaysPassed, 777.25f);
-        var clock = new FalloutGameTime(globals, bindings, calendar); clock.InitializeNewGame();
+        globals.Set(bindings.Year, 2277);
+        globals.Set(bindings.Month, 8);
+        globals.Set(bindings.Day, 1);
+        globals.Set(bindings.Hour, 12);
+        globals.Set(bindings.DaysPassed, 777.25f);
+        var clock = new FalloutGameTime(globals, bindings, calendar);
+        clock.InitializeNewGame();
         Require(clock.GetDaysPassed(2277, 8, 18) == 13.5f, "Source date-query month boundary offset changed.");
         var requested = (1521.5f - clock.GetDaysPassed(2277, 8, 18)) * 24 + clock.Hour;
         clock.SetHour(requested);
         Require(clock.Hour == requested && globals.Get(bindings.Year) == 2277 && globals.Get(bindings.Month) == 8,
             "SetGameHour normalized time before the simulation clock.");
-        var saved = globals.Capture(); var savedClock = clock.Capture();
-        var coldGlobals = new FalloutGlobalState(sources); coldGlobals.Restore(saved);
-        var cold = new FalloutGameTime(coldGlobals, bindings, calendar); cold.Restore(savedClock);
-        clock.AdvanceSimulation(0); cold.AdvanceSimulation(0);
+        var saved = globals.Capture();
+        var savedClock = clock.Capture();
+        var coldGlobals = new FalloutGlobalState(sources);
+        coldGlobals.Restore(saved);
+        var cold = new FalloutGameTime(coldGlobals, bindings, calendar);
+        cold.Restore(savedClock);
+        clock.AdvanceSimulation(0);
+        cold.AdvanceSimulation(0);
         Require(clock.Hour == 12 && globals.Get(bindings.Year) == 2281 && globals.Get(bindings.Month) == 9 &&
             globals.Get(bindings.Day) == 19 && clock.GetDaysPassed(2277, 8, 18) == 1521.5f,
             "Authored multi-year hour arithmetic did not roll every source month and year.");
         Require(globals.Capture().Values.SequenceEqual(coldGlobals.Capture().Values) && clock.Capture() == cold.Capture(),
             "A raw pending travel hour lost exact cold continuation.");
-        for (var step = 0; step < 19; ++step) { clock.AdvanceSimulation(1f / 60); cold.AdvanceSimulation(1f / 60); }
+        for (var step = 0; step < 19; ++step)
+        {
+            clock.AdvanceSimulation(1f / 60);
+            cold.AdvanceSimulation(1f / 60);
+        }
         Require(globals.Capture().Values.SequenceEqual(coldGlobals.Capture().Values),
             "Cold multi-year travel clock drifted on following simulation ticks.");
         clock.SetHour(8);
         Require(clock.Hour == 32, "An earlier requested hour did not retain the source next-day wrap.");
         clock.AdvanceSimulation(0);
         Require(clock.Hour == 8 && globals.Get(bindings.Day) == 20, "A wrapped requested hour advanced the wrong date.");
-        var before = globals.Capture(); var beforeClock = clock.Capture();
+        var before = globals.Capture();
+        var beforeClock = clock.Capture();
         foreach (var invalid in new[] { double.NaN, double.PositiveInfinity, double.MaxValue, -1 })
             Reject<InvalidDataException>(() => clock.SetHour(FalloutGameTime.SourceHour(invalid)));
         Require(before.Values.SequenceEqual(globals.Capture().Values) && beforeClock == clock.Capture(),
             "Invalid source hours partially changed the global or clock owners.");
-        globals.Set(bindings.Year, 2281); globals.Set(bindings.Month, 9); globals.Set(bindings.Day, 13); globals.Set(bindings.Hour, 6);
+        globals.Set(bindings.Year, 2281);
+        globals.Set(bindings.Month, 9);
+        globals.Set(bindings.Day, 13);
+        globals.Set(bindings.Hour, 6);
         Require(clock.GetDaysPassed() == .25f, "Default date-query epoch differs.");
-        globals.Set(bindings.Month, 1); globals.Set(bindings.Day, 1); globals.Set(bindings.Hour, 12);
+        globals.Set(bindings.Month, 1);
+        globals.Set(bindings.Day, 1);
+        globals.Set(bindings.Hour, 12);
         Require(clock.GetDaysPassed(2281, 1, 31) == .5f && clock.GetDaysPassed(2282, 3, 1) == .5f,
             "Source month/future-date quirks were replaced with Gregorian arithmetic.");
         Reject<InvalidDataException>(() => clock.GetDaysPassed(2281, 0, 1));
@@ -154,11 +181,16 @@ internal static class GameTimeProbe
             var declaration = globals.Sources.Single(value => value.Form == form);
             Console.WriteLine($"OPENNV_OWNED_CLOCK_GLOBAL source={form} editor={declaration.EditorId} type={(char)declaration.Type} value={declaration.InitialValue:R} sha256={declaration.SourceSha256}");
         }
-        clock.InitializeNewGame(); clock.AdvanceSimulation(1f / 60);
-        var saved = globals.Capture(); var savedTime = clock.Capture();
-        var restoredGlobals = FalloutGlobalState.Read(records); restoredGlobals.Restore(saved);
-        var restoredClock = new FalloutGameTime(restoredGlobals, bindings, calendar); restoredClock.Restore(savedTime);
-        clock.AdvanceSimulation(1f / 60); restoredClock.AdvanceSimulation(1f / 60);
+        clock.InitializeNewGame();
+        clock.AdvanceSimulation(1f / 60);
+        var saved = globals.Capture();
+        var savedTime = clock.Capture();
+        var restoredGlobals = FalloutGlobalState.Read(records);
+        restoredGlobals.Restore(saved);
+        var restoredClock = new FalloutGameTime(restoredGlobals, bindings, calendar);
+        restoredClock.Restore(savedTime);
+        clock.AdvanceSimulation(1f / 60);
+        restoredClock.AdvanceSimulation(1f / 60);
         Require(globals.Capture().Values.SequenceEqual(restoredGlobals.Capture().Values), "Owned cold global restoration changed the next simulation tick.");
         var schedules = records.EffectiveRecords("PACK").Select(FalloutPackageSchedule.Read).ToArray();
         var active = schedules.Count(schedule => schedule.IsActive(clock));
@@ -166,14 +198,18 @@ internal static class GameTimeProbe
         foreach (var weekday in Enumerable.Range(0, 7))
             foreach (var hour in new[] { 0, 6, 12, 22 })
             {
-                globals.Set(bindings.Hour, hour); globals.Set(bindings.DaysPassed, weekday + hour / 24f);
+                globals.Set(bindings.Hour, hour);
+                globals.Set(bindings.DaysPassed, weekday + hour / 24f);
                 foreach (var schedule in schedules) _ = schedule.IsActive(clock);
             }
         Console.WriteLine($"OPENNV_OWNED_PACKAGE_SCHEDULE_PASS declarations={schedules.Length} coldSelection=true sevenDaySampling=true proceduresAndRetailTiming=separate");
         Console.WriteLine($"OPENNV_OWNED_GAME_TIME_PASS globals={globals.Sources.Count} calendarSha256={calendar.SourceSha256} initialHour={saved.Values.Single(value => value.Form == bindings.Hour).Value:R} matchedClock=unverified");
     }
 
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static void Reject<T>(Action action) where T : Exception
     {
         try { action(); } catch (T) { return; }

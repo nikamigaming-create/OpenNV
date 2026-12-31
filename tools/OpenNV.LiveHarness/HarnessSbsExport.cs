@@ -61,7 +61,9 @@ internal static class HarnessSbsExport
             $"drawtext=fontfile='{font}':text='Shared capture clock | state alignment unverified | audio not recorded | inspect report for gaps':x=18:y=h-30:fontsize=20:fontcolor=white[out]";
         var start = new ProcessStartInfo(config.Encoder)
         {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true,
         };
         foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-nostdin", "-n", "-f", "concat", "-safe", "0", "-i", segments["retail"],
             "-f", "concat", "-safe", "0", "-i", segments["opennv"], "-filter_complex", filter, "-map", "[out]", "-t", Number(config.EndSeconds - config.BeginSeconds),
@@ -84,18 +86,31 @@ internal static class HarnessSbsExport
         }
         var report = new
         {
-            schema = "opennv-shared-clock-sbs/v1", evidenceStatus = "pending-parity", config.SourceCommit,
-            config.BeginSeconds, config.EndSeconds, config.FramesPerSecond,
-            width = first.Width * 2, height = first.Height + Header + Footer, panelY = Header, panelWidth = first.Width, panelHeight = first.Height,
-            alignment = "shared capture clock only; game-state and event alignment unverified", audio = "not-recorded",
+            schema = "opennv-shared-clock-sbs/v1",
+            evidenceStatus = "pending-parity",
+            config.SourceCommit,
+            config.BeginSeconds,
+            config.EndSeconds,
+            config.FramesPerSecond,
+            width = first.Width * 2,
+            height = first.Height + Header + Footer,
+            panelY = Header,
+            panelWidth = first.Width,
+            panelHeight = first.Height,
+            alignment = "shared capture clock only; game-state and event alignment unverified",
+            audio = "not-recorded",
             policy = "Original native dimensions; common start/end; no per-engine time offset, speed change, crop, hue or exposure adjustment. Frame durations derive from the source index; output samples that timeline at the configured rate.",
-            configuration = Descriptor(configurationPath), video = Descriptor(video),
-            recording = status.Clone(), sourceFrameRetention = "temporary; deleted after export",
+            configuration = Descriptor(configurationPath),
+            video = Descriptor(video),
+            recording = status.Clone(),
+            sourceFrameRetention = "temporary; deleted after export",
             timeline = Descriptor(Path.Combine(config.RecordingDirectory, "timeline.jsonl")),
             streams = streams.Select(pair => new
             {
-                engine = pair.Key, source = Descriptor(Path.Combine(config.RecordingDirectory, pair.Key, "frames.jsonl")),
-                edit = Descriptor(segments[pair.Key]), frames = pair.Value.Length,
+                engine = pair.Key,
+                source = Descriptor(Path.Combine(config.RecordingDirectory, pair.Key, "frames.jsonl")),
+                edit = Descriptor(segments[pair.Key]),
+                frames = pair.Value.Length,
                 longestSourceInterval = pair.Value.Zip(pair.Value.Skip(1), (left, right) => right.Seconds - left.Seconds).DefaultIfEmpty().Max(),
             }).ToArray(),
         };

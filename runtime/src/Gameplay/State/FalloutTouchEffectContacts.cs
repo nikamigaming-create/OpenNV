@@ -10,7 +10,6 @@ internal static class FalloutTouchEffectContacts
 {
     internal static int MaximumAreaRadius(FalloutPluginStack records, FalloutIngestible source)
     {
-        FalloutInstantTouchEffects.RequireSourceOwner(source, areaDelivered: true, healthDelivered: true);
         var area = source.Effects.Where(effect => (effect.Flags & 0x2000) == 0).Select(effect => effect.Area).DefaultIfEmpty().Max();
         if (area == 0) return 0;
         var units = FalloutGameSettingFloats.Read(records, "fMagicUnitsPerFoot");
@@ -44,7 +43,9 @@ internal static class FalloutTouchEffectContacts
                 foreach (var target in contacts)
                 {
                     if (target.Reference == origin.Reference) continue;
-                    var x = (double)target.X - origin.X; var y = (double)target.Y - origin.Y; var z = (double)target.Z - origin.Z;
+                    var x = (double)target.X - origin.X;
+                    var y = (double)target.Y - origin.Y;
+                    var z = (double)target.Z - origin.Z;
                     if (x * x + y * y + z * z >= (double)radius * radius || !clearLineOfSight(origin, target)) continue;
                     Add(target.Reference, effect);
                 }

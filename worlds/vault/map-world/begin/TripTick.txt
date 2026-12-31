@@ -1,0 +1,248 @@
+; Called on the same game and menu ticks as the license. The moving scenery
+; itself is on the per-frame driver's clock. Never treat a menu tick as consent.
+int iPhase
+int iDest
+int iDraw
+int iScene
+int iDone
+int iReady
+int iStep
+ref rCall
+ref rEnd
+ref rName
+ref rHere
+ref rRoad
+ref rDesk
+ref rCard
+ref rBegin
+float fWait
+begin function {}
+    let iPhase := player.AuxVarGetFlt "_FCTripPhase"
+    if iPhase < 0
+        let rCall := CompileScript "FCVault/TripRescue.txt"
+        Call rCall
+        return
+    elseif iPhase == 0
+        return
+    endif
+    let iDest := player.AuxVarGetFlt "_FCTripTo"
+    if iDest > 2
+        let rCall := CompileScript "FCVault/LandTick.txt"
+        Call rCall
+        return
+    endif
+    if iPhase >= 7 && (player.AuxVarGetFlt "_FCTripOrigin" || player.AuxVarGetFlt "_FCLandSeen")
+        ; Not the first land. The way down was the same, the waking is another.
+        if iPhase == 7
+            let rCall := CompileScript "FCVault/TripScene.txt"
+            Call rCall 0 0 0 0
+            player.AuxVarSetFlt "_FCTripPhase" 8
+        endif
+        let rCall := CompileScript "FCVault/LandTick.txt"
+        Call rCall
+        return
+    endif
+    let iDraw := player.AuxVarGetFlt "_FCTripDraw"
+    let rHere := player.GetParentCell
+    let rRoad := GetFormFromMod "OpenNV.esp" "000A00"
+    if player.AuxVarGetFlt "_FCRevision"
+        let rCall := CompileScript "FCVault/Revise.txt"
+        Call rCall
+        return
+    endif
+    if iPhase < 8 && MenuMode
+        if iPhase == 7 && iDest == 2 && MenuMode 1001 && player.AuxVarGetFlt "*FCChart" && player.AuxVarGetFlt "*FCChartPaint" == 0
+            let rCall := CompileScript "FCVault/CapitalChart.txt"
+            if eval rCall
+                if eval Call rCall
+                    player.AuxVarSetFlt "*FCChartPaint" 1
+                endif
+            endif
+        endif
+        return
+    endif
+    if iPhase < 8 && player.AuxVarGetFlt "*FCLMode"
+        return
+    endif
+    if iPhase == 2
+        if rHere != rRoad
+            if player.AuxVarGetFlt "*FCTripMoving"
+                return
+            endif
+            let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+            if player.GetItemCount rCard != 1 || player.AuxVarGetFlt "_FCLTray"
+                player.AuxVarSetFlt "_FCTripPhase" 0
+                return
+            endif
+            let rDesk := GetFormFromMod "OpenNV.esp" "000A01"
+            if eval !(IsReference rDesk)
+                player.AuxVarSetFlt "_FCTripPhase" 0
+                return
+            endif
+            let iScene := (iDest - 1) * 2 + iDraw
+            player.AuxVarSetFlt "_FCTripScene" iScene
+            player.AuxVarSetFlt "_FCTripChoice" 0
+            player.AuxVarSetFlt "_FCTripRadio" 0
+            ; Let the engine settle and give the windshield a moment
+            ; to clear before Wren comes on. The final warning should
+            ; arrive while the driver can still see the hazard moving.
+            player.AuxVarSetFlt "_FCTripTime" (0 - 3.2)
+            player.AuxVarSetFlt "_FCTripLeft" 8200
+            if iScene == 1
+                ; Far enough for two things on the radio before the lamp is seen.
+                player.AuxVarSetFlt "_FCTripLeft" 15000
+                player.AuxVarErase "_FCHillStep"
+            endif
+            if iScene == 3
+                player.AuxVarSetFlt "_FCTripLeft" 13000
+                player.AuxVarErase "_FCBirthStep"
+            endif
+            player.AuxVarSetFlt "*FCTripMoving" 1
+            player.AuxVarErase "*FCTripPage"
+            player.AuxVarSetFlt "_FCTripHour" GameHour
+            set GameHour to 20.5
+            ToggleFirstPerson 1
+            DisablePlayerControls 1 1 1 0 0 1 1
+            player.MoveTo rDesk
+            return
+        endif
+        player.AuxVarErase "*FCTripMoving"
+        player.AuxVarSetFlt "*FCScoreCue" (iDest + 2)
+        player.AuxVarSetFlt "*FCRoadSpeed" 0
+        player.AuxVarSetFlt "*FCRoadPitch" 0.84
+        player.AuxVarSetFlt "*FCRoadGone" 0
+        player.AuxVarSetFlt "*FCRoadWheel" 0
+        player.AuxVarSetFlt "*FCRoadSide" 0
+        player.AuxVarErase "*FCRoadCount"
+        player.AuxVarSetFlt "*FCRoadLoop" 1
+        player.SetAngle Z 0
+        player.SetAngle X 0
+        player.AuxVarSetFlt "_FCTripPhase" 3
+        return
+    endif
+    if iPhase >= 3 && iPhase <= 7
+        if rHere != rRoad
+            return
+        endif
+        if iPhase == 5 && (player.AuxVarGetFlt "_FCTripScene" == 1 || player.AuxVarGetFlt "_FCTripScene" == 3)
+            ; The last hill plays by itself, frame by frame.
+            return
+        endif
+        if iPhase < 6 && player.AuxVarGetFlt "*FCRoadLoop" == 0
+            player.AuxVarSetFlt "*FCRoadLoop" 1
+        endif
+        if iPhase == 3 && player.AuxVarGetFlt "_FCTripTime" < 0
+            return
+        endif
+        if iPhase == 3 && (player.AuxVarGetFlt "_FCTripScene" == 1 || player.AuxVarGetFlt "_FCTripScene" == 3)
+            return
+        endif
+        let rCall := CompileScript "FCVault/TripSound.txt"
+        let iReady := Call rCall iPhase
+        if iPhase == 3 || iPhase == 5 || iReady == 0
+            return
+        endif
+    endif
+    if iPhase == 1 || iPhase == 4 || iPhase == 6
+        if player.AuxVarGetFlt "*FCTripPage" == iPhase
+            return
+        endif
+        let rCall := CompileScript "FCVault/TripPages.txt"
+        player.AuxVarSetFlt "*FCTripPage" iPhase
+        Call rCall iPhase
+        return
+    endif
+    if iPhase == 7 && iDest == 2 && player.AuxVarGetFlt "_FCReaderDone" == 0
+        ; Only the Capital medic needs the card before moving into the next room.
+        let rCall := CompileScript "FCVault/License.txt"
+        if eval Call rCall 4
+            player.AuxVarSetFlt "*FCReader" iDest
+        endif
+        return
+    endif
+    ; The signature must be final before the medic copies the scores.
+    if iPhase == 7 && iDest == 2 && player.AuxVarGetFlt "_FCEastRecord" == 0 && player.AuxVarGetFlt "_FCReviewedAt" == 0
+        let rCall := CompileScript "FCVault/Revise.txt"
+        Call rCall
+        return
+    endif
+    ; The medic needs a visible, signed record before leaving the cab.
+    if iPhase == 7 && iDest == 2 && player.AuxVarGetFlt "_FCEastRecord" == 0
+        let rCall := CompileScript "FCVault/TripPages.txt"
+        Call rCall 7
+        return
+    endif
+    if iDest == 1
+        let rEnd := CompileScript "FCVault/ArrivalWest.txt"
+    elseif iDest == 2 && GetModIndex "TaleOfTwoWastelands.esm" < 255
+        let rEnd := CompileScript "FCVault/ArrivalEast.txt"
+    endif
+    if eval !rEnd
+        if iDest == 2 && iPhase == 8
+            player.AuxVarSetFlt "*FCEastGate" 1
+        endif
+        let iDone := 0 - 1
+    elseif iPhase == 7
+        let iDone := Call rEnd 0
+        if iDone == 1
+            let rCall := CompileScript "FCVault/TripScene.txt"
+            Call rCall 0 0 0 0
+            let rBegin := GetFormFromMod "OpenNV.esp" "000B00"
+            StopQuest rBegin
+            player.AuxVarSetFlt "*FCVaultEntered" 3
+            EnablePlayerControls 1 0 0 0 0 1 1
+            if GetModIndex "TaleOfTwoWastelands.esm" < 255
+                let rName := BuildRef (GetModIndex "OpenNV.esp") (2463 + iDest)
+                let rCall := CompileScript "FCVault/ChooseBoth.txt"
+                let iStep := Call rCall rName
+                if iStep != 1
+                    player.AuxVarSetFlt "_FCTripPhase" (0 - 7)
+                    return
+                endif
+            endif
+            player.AuxVarErase "*FCTripRefused"
+            player.AuxVarSetFlt "_FCTripPhase" 8
+            return
+        endif
+    elseif iPhase == 8
+        ; Keep the cab dark under the native selectors. Give the local
+        ; clock back as soon as the new room is actually loaded.
+        if rHere != rRoad && player.AuxVarSize "_FCTripHour"
+            set GameHour to player.AuxVarGetFlt "_FCTripHour"
+            player.AuxVarErase "_FCTripHour"
+        endif
+        if iDest == 1 && player.AuxVarGetFlt "_FCWestArrival" == 0 && player.AuxVarGetFlt "_FCClinicStep" != 9
+            let rCall := CompileScript "FCVault/Clinic.txt"
+            if eval !rCall
+                player.AuxVarSetFlt "_FCTripPhase" (0 - 8)
+                EnablePlayerControls 1 0 0 0 0 0 0
+                return
+            endif
+            Call rCall
+            return
+        endif
+        let iDone := Call rEnd 1
+        if iDone == 1
+            player.AuxVarSetFlt "_FCTripOrigin" iDest
+            player.AuxVarSetFlt "_FCTripPhase" 0
+            player.AuxVarErase "*FCTripPage"
+            return
+        endif
+    endif
+    if iDone < 0
+        ; Another mod may hold the controls for a moment. Only eight seconds of refusals in a row count. This runs on every tenth frame.
+        let fWait := (player.AuxVarGetFlt "*FCTripRefused") + 10 * GetSecondsPassed
+        player.AuxVarSetFlt "*FCTripRefused" fWait
+        if fWait < 8
+            return
+        endif
+        player.AuxVarSetFlt "_FCTripPhase" (0 - iPhase)
+        player.AuxVarSetFlt "*FCRoadLoop" 0
+        ; The native Capital scene now owns its own movement lock.
+        if iDest != 2 || player.AuxVarGetFlt "_FCEastStep" < 2
+            EnablePlayerControls 1 0 0 0 0 1 1
+        endif
+    elseif iPhase >= 7
+        player.AuxVarErase "*FCTripRefused"
+    endif
+end

@@ -57,7 +57,8 @@ internal sealed class FalloutSpatialReferenceIdJsonConverter : JsonConverter<Fal
             JsonSerializer.Serialize(writer, source, options);
             return;
         }
-        value.Validate(); writer.WriteStartObject();
+        value.Validate();
+        writer.WriteStartObject();
         writer.WriteNumber(options.PropertyNamingPolicy?.ConvertName("RuntimeId") ?? "RuntimeId", value.RuntimeId!.Value);
         writer.WriteEndObject();
     }

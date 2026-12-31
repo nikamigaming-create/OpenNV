@@ -19,7 +19,8 @@ public sealed partial class ClassicPortraitAudit : Node
             var content = RuntimeLiveContentSource.Current!;
             using var records = FalloutPluginStack.Load(content.PluginSources);
             var contract = FalloutNativeRaceSexResolver.Resolve(records);
-            var entry = new RuntimeNativeRaceSexEntry(); AddChild(entry);
+            var entry = new RuntimeNativeRaceSexEntry();
+            AddChild(entry);
             entry.Configure(contract, contract.Female, records);
             entry.EnableEnvision(ClassicPortraitMode.Illustrated);
             Directory.CreateDirectory(args[1]);
@@ -54,7 +55,8 @@ public sealed partial class ClassicPortraitAudit : Node
             await Capture("live3d");
             using (var raw = entry.Portrait.View.GetTexture().GetImage()) raw.SavePng(Path.Combine(args[1], "raw-live3d.png"));
             var control = entry.Creation.Controls.Controls.First(row => row.Page == 12);
-            var range = entry.Creation.Limits(control); var value = entry.Creation.Value(control);
+            var range = entry.Creation.Limits(control);
+            var value = entry.Creation.Value(control);
             entry.Creation.SetControl(control, value < range.Maximum ? value + 1 : value - 1);
             entry.Creation.SetHairComponent(0, entry.Creation.Selection.Face!.HairColor[0] == 0 ? 30 : 0);
             await Capture("edited-live3d");
@@ -72,13 +74,27 @@ public sealed partial class ClassicPortraitAudit : Node
                 if (!reopened.Appearance().FaceGen.SymmetricGeometry.SequenceEqual(entry.Creation.Appearance().FaceGen.SymmetricGeometry) ||
                     JsonSerializer.Serialize(reopened.Selection) != edited)
                     throw new InvalidOperationException("Cold appearance restoration changed the edited character.");
-                try { _ = ClassicAppearanceDraft.Read(path, "fallout-2", "fixture-profile", content.StackId); throw new Exception("Cross-campaign appearance was accepted."); }
+                try
+                {
+                    _ = ClassicAppearanceDraft.Read(path, "fallout-2", "fixture-profile", content.StackId);
+                    throw new Exception("Cross-campaign appearance was accepted.");
+                }
                 catch (InvalidDataException) { }
             }
-            finally { if (File.Exists(path)) File.Delete(path); }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
             GD.Print("OPENNV_CLASSIC_PORTRAIT_AUDIT_PASS sameActor=true sameFaceBytes=true customEdits=true coldAppearanceRestore=true campaignIsolation=true likeness=unverified classicGameplayHandoff=unbound");
-            entry.ReleasePause(); RemoveChild(entry); entry.Free(); GetTree().Quit();
+            entry.ReleasePause();
+            RemoveChild(entry);
+            entry.Free();
+            GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
     }
 }

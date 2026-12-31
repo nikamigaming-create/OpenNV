@@ -19,6 +19,7 @@ test("New Vegas launches from the selected live Data folder only", () => {
     "--xr-mode", "off", "--",
     "--data-root", "D:\\Games\\Fallout New Vegas\\Data",
     "--campaign", "fallout-new-vegas",
+    "--presentation", "first-person",
     "--opening-menu",
     "--save-path", "D:\\Saves\\courier.json"
   ]);

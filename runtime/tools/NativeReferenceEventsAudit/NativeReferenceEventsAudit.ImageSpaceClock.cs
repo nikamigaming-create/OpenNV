@@ -18,7 +18,8 @@ public partial class NativeReferenceEventsAudit
             [new(0, System.Numerics.Vector4.One), new(1, System.Numerics.Vector4.Zero)],
             0, default, false, null, null);
         Require(modifier.Animated && modifier.Duration > 0, "Selected image effect has no finite authored duration.");
-        var state = new FalloutImageSpaceState(); state.Apply(modifier);
+        var state = new FalloutImageSpaceState();
+        state.Apply(modifier);
         var clock = new RuntimeNativeImageSpaceClock(state);
         var failedDriver = new RuntimeNativeOpeningStageDriver();
         const string fault = "synthetic independent appearance failure";
@@ -29,17 +30,20 @@ public partial class NativeReferenceEventsAudit
                 BindingFlags.Instance | BindingFlags.NonPublic) ??
                 throw new MissingFieldException("The driver failure fixture has no actual fault owner."))
                 .SetValue(failedDriver, fault);
-            AddChild(clock); clock.SetProcess(false);
+            AddChild(clock);
+            clock.SetProcess(false);
             GetTree().Paused = false;
             failedDriver._Process(modifier.Duration / 2);
             clock._Process(modifier.Duration / 2);
             Require(state.Active.Single().ElapsedSeconds == modifier.Duration / 2 &&
                 failedDriver.ExecutionError == fault,
                 "An unrelated driver failure froze or erased the shared effect lifetime.");
-            GetTree().Paused = true; clock._Process(modifier.Duration * 10);
+            GetTree().Paused = true;
+            clock._Process(modifier.Duration * 10);
             Require(state.Active.Single().ElapsedSeconds == modifier.Duration / 2,
                 "Paused presentation advanced the authoritative finite effect.");
-            GetTree().Paused = false; clock._Process(modifier.Duration / 2);
+            GetTree().Paused = false;
+            clock._Process(modifier.Duration / 2);
             Require(state.Active.Count == 0 && failedDriver.ExecutionError == fault,
                 "The finite source effect did not expire at its authored threshold or erased the real driver fault.");
             state.Apply(modifier with { Animated = false });
@@ -48,7 +52,12 @@ public partial class NativeReferenceEventsAudit
             GD.Print($"OPENNV_NATIVE_IMAGE_SPACE_CLOCK_PASS source={modifier.Form} duration={modifier.Duration:R} " +
                 "independentDriverFault=true exactDuration=true pauseRetained=true staticRetained=true retailPixels=unverified");
         }
-        finally { GetTree().Paused = paused; clock.Free(); failedDriver.Free(); }
+        finally
+        {
+            GetTree().Paused = paused;
+            clock.Free();
+            failedDriver.Free();
+        }
     }
 
     private void ExerciseOwnedImageSpaceClock(string game, string mod, string root, string form, string[] dependencies)

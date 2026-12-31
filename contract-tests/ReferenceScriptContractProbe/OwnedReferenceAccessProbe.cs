@@ -18,7 +18,8 @@ internal static class OwnedReferenceAccessProbe
         var room = FalloutDialogueTopic.Find(records, "REFR", "CG01PlayroomDoor").FormKey;
         var main = FalloutDialogueTopic.Find(records, "REFR", "CG01MainDoor").FormKey;
         using var world = new FalloutReferenceWorld(records);
-        var cell = FalloutCellSceneReader.Read(records, world.Get(room).Cell); world.LoadCell(cell);
+        var cell = FalloutCellSceneReader.Read(records, world.Get(room).Cell);
+        world.LoadCell(cell);
         var quests = new FalloutQuestState(records);
         var effects = new List<FalloutReferenceScriptEffect>();
         var executor = new FalloutReferenceScripts(records, world, quests, new((_, _) => false, effect =>
@@ -43,7 +44,8 @@ internal static class OwnedReferenceAccessProbe
             !effects.Any(effect => effect.Kind == FalloutReferenceEffectKind.DoorOpenState && effect.Target == room && effect.Enable))
             throw new InvalidDataException("Full winning stage72 lost room Unlock/default ownership or MainDoor locking.");
         var snapshots = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-        using var cold = new FalloutReferenceWorld(records); cold.Restore(snapshots);
+        using var cold = new FalloutReferenceWorld(records);
+        cold.Restore(snapshots);
         if (cold.GetLocked(room) != 0 || cold.GetLockLevel(room) != 100 || cold.Ownership(room) != world.Ownership(room) ||
             cold.GetLocked(main) != 1 || cold.GetLockLevel(main) != 100 ||
             !sourceHash.Equals(Convert.ToHexString(SHA256.HashData(quest.ReadData())), StringComparison.Ordinal))

@@ -13,6 +13,9 @@ internal sealed record FalloutWorldMap(FalloutFormKey World, string Texture, int
     internal Vector2 Project(float x, float y) => new(
         (x / 4096 - West) / (East - West), (North - y / 4096) / (North - South));
 
+    /// <summary>The spot of the land that a point of the map stands for.</summary>
+    internal Vector2 Unproject(float u, float v) => new((West + u * (East - West)) * 4096, (North - v * (North - South)) * 4096);
+
     internal static FalloutWorldMap Read(FalloutPluginStack records, FalloutFormKey world)
     {
         var cache = Maps.GetValue(records, _ => []);
@@ -50,21 +53,24 @@ internal sealed record FalloutWorldMap(FalloutFormKey World, string Texture, int
 
     internal static Vector2 Position(FalloutPluginStack records, FalloutFormKey world, float x, float y)
     {
-        var map = Read(records, world);
+        var (onX, onY, _) = OnParent(records, world, x, y);
+        return Read(records, world).Project(onX, onY);
+    }
+
+    /// <summary>Where a spot in a land lies in the measure of the land whose map shows it, and how much larger that measure is.</summary>
+    internal static (float X, float Y, float Scale) OnParent(FalloutPluginStack records, FalloutFormKey world, float x, float y)
+    {
+        if (world == Read(records, world).World) return (x, y, 1);
         // A child world has its own coordinate frame. ONAM supplies the map
         // scale and offsets; it does not alter gameplay coordinates.
-        if (world != map.World)
-        {
-            var data = records.GetEffective(world).ReadSubrecords().Single(field => field.Signature == "ONAM").Data.Span;
-            if (data.Length != 12) throw new InvalidDataException("World map offset requires twelve bytes.");
-            var scale = BinaryPrimitives.ReadSingleLittleEndian(data);
-            var dx = BinaryPrimitives.ReadSingleLittleEndian(data[4..]);
-            var dy = BinaryPrimitives.ReadSingleLittleEndian(data[8..]);
-            if (!float.IsFinite(scale) || scale <= 0 || !float.IsFinite(dx) || !float.IsFinite(dy))
-                throw new InvalidDataException("Invalid world map scale/offset.");
-            x = x * scale + dx * 4096; y = y * scale + dy * 4096;
-        }
-        return map.Project(x, y);
+        var data = records.GetEffective(world).ReadSubrecords().Single(field => field.Signature == "ONAM").Data.Span;
+        if (data.Length != 12) throw new InvalidDataException("World map offset requires twelve bytes.");
+        var scale = BinaryPrimitives.ReadSingleLittleEndian(data);
+        var dx = BinaryPrimitives.ReadSingleLittleEndian(data[4..]);
+        var dy = BinaryPrimitives.ReadSingleLittleEndian(data[8..]);
+        if (!float.IsFinite(scale) || scale <= 0 || !float.IsFinite(dx) || !float.IsFinite(dy))
+            throw new InvalidDataException("Invalid world map scale/offset.");
+        return (x * scale + dx * 4096, y * scale + dy * 4096, scale);
     }
 
     internal static IReadOnlyList<FalloutWorldMapMarker> SourceMarkers(FalloutPluginStack records, CancellationToken cancellation = default)
@@ -73,14 +79,17 @@ internal sealed record FalloutWorldMap(FalloutFormKey World, string Texture, int
     private static FalloutWorldMapMarkerIndex ReadMarkers(FalloutPluginStack records, CancellationToken cancellation)
     {
         var markers = new List<FalloutWorldMapMarker>();
-        foreach (var record in records.EffectiveRecords("REFR"))
+        var references = records.EffectiveRecords("REFR");
+        var marked = references.Across(record => record.Find("XMRK") is not null, cancellation);
+        for (var index = 0; index < marked.Length; index++)
         {
-            cancellation.ThrowIfCancellationRequested();
+            if (!marked[index]) continue;
+            var record = references[index];
             var fields = record.ReadSubrecords().ToArray();
-            if (!fields.Any(field => field.Signature == "XMRK")) continue;
             var data = fields.Single(field => field.Signature == "DATA").Data.Span;
             if (data.Length != 24) throw new InvalidDataException("Map marker requires a placed transform.");
-            var x = BinaryPrimitives.ReadSingleLittleEndian(data); var y = BinaryPrimitives.ReadSingleLittleEndian(data[4..]);
+            var x = BinaryPrimitives.ReadSingleLittleEndian(data);
+            var y = BinaryPrimitives.ReadSingleLittleEndian(data[4..]);
             if (!float.IsFinite(x) || !float.IsFinite(y)) throw new InvalidDataException("Non-finite map marker position.");
             markers.Add(new(FalloutMapMarker.Read(record), FalloutCellSceneReader.ParentWorldspace(record), x, y));
         }

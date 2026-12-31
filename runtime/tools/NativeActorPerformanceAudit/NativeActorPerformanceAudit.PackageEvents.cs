@@ -24,24 +24,29 @@ public partial class NativeActorPerformanceAudit
             using var world = new FalloutReferenceWorld(records);
             var caller = FalloutDialogueTopic.Find(records, "ACHR", actorId).FormKey;
             var quest = FalloutDialogueTopic.Find(records, "QUST", questId).FormKey;
-            var quests = new FalloutQuestState(records); quests.EnterStage(quest, stage);
+            var quests = new FalloutQuestState(records);
+            quests.EnterStage(quest, stage);
             // Diagnostic preparation supplies the reached enabled state. This
             // fixture does not execute the preceding campaign stage programs.
             world.Get(caller).Enabled = true;
-            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell); world.LoadCell(cell);
+            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell);
+            world.LoadCell(cell);
             var placed = cell.References.Single(value => value.FormKey == caller);
             var units = RuntimeConfiguration.Load().World.GameUnitsToMeters;
             var templates = world.InitializeActorTemplates(caller, 1);
             var attached = world.Get(caller).Script!.Record;
             var scriptHash = SHA256.HashData(attached.ReadData());
-            presentation = new Node3D(); AddChild(presentation);
+            presentation = new Node3D();
+            AddChild(presentation);
             var actor = RuntimeNativeNpc.Create(records, content, placed, units,
                 (_, _, _, _) => new StandardMaterial3D(), world.EquippedArmor(caller, 1), templates);
             Transform3D Placement(FalloutPlacedReference reference) => new(GamebryoCoordinate.ConvertReferenceEuler(
                 new(reference.RotationRadians[0], reference.RotationRadians[1], reference.RotationRadians[2]), reference.Scale),
                 GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * units);
-            actor.Transform = Placement(placed); presentation.AddChild(actor);
-            actor.SetProcess(false); actor.SetPhysicsProcess(false);
+            actor.Transform = Placement(placed);
+            presentation.AddChild(actor);
+            actor.SetProcess(false);
+            actor.SetPhysicsProcess(false);
             var embedded = new List<FalloutReferenceScriptEffect>();
             var embeddedScripts = new FalloutReferenceScripts(records, world, quests,
                 new((_, _) => false, effect => embedded.Add(effect)));
@@ -63,10 +68,12 @@ public partial class NativeActorPerformanceAudit
                     if (effect.Kind != FalloutReferenceEffectKind.SetStage || effect.Source != caller ||
                         effect.Target != quest || effect.Stage != expected)
                         throw new InvalidDataException("Attached source package event reached an unrelated effect.");
-                    effects.Add(effect); quests.EnterStage(quest, effect.Stage);
+                    effects.Add(effect);
+                    quests.EnterStage(quest, effect.Stage);
                 }), Placement, units, RuntimeConfiguration.Load().Player.CollisionLayer);
             presentation.AddChild(events);
-            var failures = new List<string>(); events.ReportDivergence = failures.Add;
+            var failures = new List<string>();
+            events.ReportDivergence = failures.Add;
             GetTree().Paused = true;
             var bootstrapCount = world.PendingPackageEventCount;
             events._Process(1.0 / 60);
@@ -119,16 +126,21 @@ public partial class NativeActorPerformanceAudit
         Func<FalloutPlacedReference, Transform3D> placement)
     {
         using var world = new FalloutReferenceWorld(records);
-        world.LoadCell(cell); world.Get(placed.FormKey).Enabled = true;
-        var quests = new FalloutQuestState(records); quests.EnterStage(quest, stage);
-        var root = new Node3D(); AddChild(root);
+        world.LoadCell(cell);
+        world.Get(placed.FormKey).Enabled = true;
+        var quests = new FalloutQuestState(records);
+        quests.EnterStage(quest, stage);
+        var root = new Node3D();
+        AddChild(root);
         try
         {
             var actor = RuntimeNativeNpc.Create(records, content, placed, units,
                 (_, _, _, _) => new StandardMaterial3D(), world.EquippedArmor(placed.FormKey, 1),
                 world.InitializeActorTemplates(placed.FormKey, 1));
-            actor.Transform = placement(placed); root.AddChild(actor);
-            actor.SetProcess(false); actor.SetPhysicsProcess(false);
+            actor.Transform = placement(placed);
+            root.AddChild(actor);
+            actor.SetProcess(false);
+            actor.SetPhysicsProcess(false);
             var attempts = 0;
             // Inject an adapter failure while executing the unchanged source
             // PACK. This is a failure-path probe, not an owned gameplay error.

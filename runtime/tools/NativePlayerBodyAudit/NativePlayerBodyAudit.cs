@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using System.Text.Json;
 using Godot;
 using OpenNV.Runtime.Content;
@@ -12,6 +13,12 @@ public partial class NativePlayerBodyAudit : Node3D
         try
         {
             var args = OS.GetCmdlineUserArgs();
+            if (args is ["--growth", var root, var campaign])
+            {
+                await CheckGrowth(root, campaign);
+                GetTree().Quit(0);
+                return;
+            }
             if (args.Length != 2) throw new ArgumentException("Expected owned Data and an ordinary native save.");
             RuntimeLiveContentSource.Configure(args[0], RuntimeLiveContentSource.FalloutNewVegasGame);
             using var content = RuntimeLiveContentSource.Current!;
@@ -25,7 +32,8 @@ public partial class NativePlayerBodyAudit : Node3D
                 .Select(key => (FalloutFormKey?)key).SingleOrDefault();
             var first = new RuntimeNativePlayerActor(records, content, appearance, weapon, true, .0142875f, Colors.White);
             var body = new RuntimeNativePlayerActor(records, content, appearance, weapon, false, .0142875f, Colors.White);
-            AddChild(first); AddChild(body);
+            AddChild(first);
+            AddChild(body);
             body.ConfigureBodyContacts(2);
             CheckSourceHeadVisibility(body);
             first.SetViewPolicy(true, false);
@@ -51,8 +59,11 @@ public partial class NativePlayerBodyAudit : Node3D
                     !shadows && meshes.Any(mesh => mesh.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off))
                     throw new InvalidOperationException("Hidden world body lost its shadow or leaked into the eye pass.");
             }
-            first.EnableTrackedArms(); body.EnableTrackedArms(first); body.UseTrackedWristShadow(first);
-            CheckTrackedHands(first); CheckTrackedHands(body);
+            first.EnableTrackedArms();
+            body.EnableTrackedArms(first);
+            body.UseTrackedWristShadow(first);
+            CheckTrackedHands(first);
+            CheckTrackedHands(body);
             foreach (var angle in new[] { 0f, .7f, -.8f })
             {
                 var head = new Transform3D(new Basis(Vector3.Up, angle) * new Basis(Vector3.Right, angle / 2) *
@@ -81,7 +92,8 @@ public partial class NativePlayerBodyAudit : Node3D
                     .Any(mesh => mesh.IsVisibleInTree() && mesh.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off)))
                     throw new InvalidOperationException("Live cuff no longer casts its own enlarged shadow.");
             }
-            var negative = body.BodyContacts[0]; negative.CollisionLayer = 0;
+            var negative = body.BodyContacts[0];
+            negative.CollisionLayer = 0;
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             if (Hit(body, negative)) throw new InvalidOperationException("Collision negative fixture did not remove the target.");
@@ -161,7 +173,11 @@ public partial class NativePlayerBodyAudit : Node3D
             }));
             GetTree().Quit(0);
         }
-        catch (Exception error) { GD.PushError("OPENNV_PLAYER_BODY_AUDIT_FAIL " + error); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError("OPENNV_PLAYER_BODY_AUDIT_FAIL " + error);
+            GetTree().Quit(1);
+        }
     }
 
     private void CheckContacts(RuntimeNativePlayerActor body)
@@ -172,8 +188,9 @@ public partial class NativePlayerBodyAudit : Node3D
     private bool Hit(RuntimeNativePlayerActor body, Area3D target)
     {
         var shape = target.GetChildren().OfType<CollisionShape3D>().First(value => !value.Disabled);
-        using var ray = PhysicsRayQueryParameters3D.Create(shape.GlobalPosition + Vector3.Back * 5, shape.GlobalPosition, 2);
-        ray.CollideWithAreas = true; ray.CollideWithBodies = false;
+        using var ray = NativeRays.Between(shape.GlobalPosition + Vector3.Back * 5, shape.GlobalPosition, 2);
+        ray.CollideWithAreas = true;
+        ray.CollideWithBodies = false;
         ray.Exclude = new(body.BodyContacts.Where(area => area != target).Select(area => area.GetRid()));
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
         return hit.TryGetValue("collider", out var collider) && collider.AsGodotObject() == target;

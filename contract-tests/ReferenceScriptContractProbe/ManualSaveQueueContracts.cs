@@ -10,8 +10,10 @@ internal static class ManualSaveQueueContracts
         try
         {
             BackgroundCommit(directory);
-            var session = Guid.NewGuid(); const string source = "synthetic-owned-source-stack";
-            var queue = new RuntimeManualSaveRequests(); var request = queue.Request(session, source, 20);
+            var session = Guid.NewGuid();
+            const string source = "synthetic-owned-source-stack";
+            var queue = new RuntimeManualSaveRequests();
+            var request = queue.Request(session, source, 20);
             var coalesced = queue.Request(session, source, 21);
             Require(coalesced.Slot == request.Slot && coalesced.RequestCount == 2, "Repeated pending F5 allocated a second slot.");
             var voice = new FalloutFiniteSoundVoice(10, new("Fixture.esm", 0x100), 7, new("Fixture.esm", 0x200),
@@ -59,7 +61,8 @@ internal static class ManualSaveQueueContracts
             queue.Request(session, source, 32);
             Require(!queue.Drain(session, source, 33, () => new(RuntimeManualSaveAdmissionKind.Ready), _ => throw new IOException("Writer unavailable.")) &&
                 queue.Receipt!.Error == "Writer unavailable." && writes == 1, "Write failure became a completed save.");
-            queue.Request(session, source, 34); queue.Cancel("Actual quit before commit.");
+            queue.Request(session, source, 34);
+            queue.Cancel("Actual quit before commit.");
             Require(queue.Receipt!.Disposition == "cancelled" && queue.History.Any(receipt => receipt.Disposition == "completed") &&
                 queue.History.Count(receipt => receipt.Disposition == "failed") == 6 && writes == 1,
                 "Retry/cancellation erased previous manual request histories or replayed a write.");
@@ -77,7 +80,11 @@ internal static class ManualSaveQueueContracts
         var completion = new TaskCompletionSource<RuntimeSaveSlotMetadata>(TaskCreationOptions.RunContinuationsAsynchronously);
         var captures = 0;
         Require(!queue.DrainPreparedBackground(session, "background", 2, 2, () => [],
-            () => new(RuntimeManualSaveAdmissionKind.Ready), _ => { captures++; return completion.Task; }) &&
+            () => new(RuntimeManualSaveAdmissionKind.Ready), _ =>
+            {
+                captures++;
+                return completion.Task;
+            }) &&
             queue.Pending && queue.Writing && captures == 1, "Background commit blocked or published before completion.");
         for (var frame = 0; frame < 100; frame++)
             Require(!queue.CompletePendingWrite() && queue.Pending, "An unfinished writer blocked or falsely completed.");
@@ -118,5 +125,8 @@ internal static class ManualSaveQueueContracts
         Console.WriteLine("OPENNV_BACKGROUND_SAVE_CONTRACT_PASS nonblocking=true captureOnce=true ownerCompletion=true failure=true retirementJoin=true");
     }
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
 }

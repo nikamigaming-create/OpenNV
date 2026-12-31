@@ -180,7 +180,11 @@ internal sealed class FalloutDat1Archive
             // Each compressed block starts a new LZSS dictionary. Carrying the
             // cursor over a block boundary preserves the byte count while
             // silently corrupting source files which span multiple blocks.
-            if (!priorNativeDecoder) { Array.Fill(dictionary, (byte)' '); writeCursor = InitialWriteCursor; }
+            if (!priorNativeDecoder)
+            {
+                Array.Fill(dictionary, (byte)' ');
+                writeCursor = InitialWriteCursor;
+            }
             var blockCursor = 0;
             while (blockCursor < block.Length)
             {

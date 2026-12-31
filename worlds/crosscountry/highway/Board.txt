@@ -1,0 +1,113 @@
+; Enter from the south apron of the stop. Only the owner's truck requires its key.
+ref rStop
+ref rStart
+ref rKey
+ref rBegin
+ref rNative
+ref rParked
+float fX
+float fY
+int iRoute
+int iJob
+int iReady
+ref rJob
+begin function {iRoute}
+    SetFunctionValue 0
+    let iJob := player.AuxVarGetFlt "*FCRoadOffer"
+    player.AuxVarErase "*FCRoadOffer"
+    if MenuMode || player.IsInCombat || player.GetDead || player.AuxVarGetFlt "_FCHighway"
+        return
+    endif
+    if player.AuxVarGetFlt "_FCTripPhase" || player.AuxVarGetFlt "_FCLiveOn" || player.AuxVarGetFlt "_FCTruckDrive"
+        return
+    endif
+    let rStop := GetFormFromMod "OpenNV.esp" "000D00"
+    if (player.GetParentCell) != rStop
+        return
+    endif
+    let fX := player.GetPos X
+    let fY := player.GetPos Y
+    if abs (fX - 1950) > 340 || fY > (0 - 3300) || fY < (0 - 5300)
+        return
+    endif
+    if iRoute < 1 || iRoute > @ROUTES@
+        return
+    endif
+    if iJob
+        if iRoute != @PICKUP@ || (iJob != 1 && iJob != 2)
+            return
+        endif
+        let rJob := CompileScript "FCHighway/Freight.txt"
+        if eval !(IsFormValid rJob)
+            return
+        endif
+        let iReady := Call rJob iJob
+        if iReady != 1
+            return
+        endif
+    endif
+    if iRoute == 1
+        let rKey := GetFormFromMod "OpenNV.esp" "001902"
+        if player.GetItemCount rKey < 1 || player.AuxVarGetFlt "_FCLiveTruckLost" || player.AuxVarGetFlt "_FCTruckState"
+            MessageEx "Fleet 77 needs its key and a working engine."
+            return
+        endif
+    endif
+    if iRoute == 3
+        let rStart := GetFormFromMod "FCHighway.esp" "000807"
+        let fY := (@PORT@)
+    elseif iRoute == @MAIL@
+        let rStart := GetFormFromMod "FCHighway.esp" "000808"
+        let fY := (@WEST@)
+    else
+        let rStart := GetFormFromMod "FCHighway.esp" "000805"
+        let fY := (@WEST@)
+    endif
+    if eval !(IsReference rStart)
+        return
+    endif
+    let rBegin := CompileScript "FCHighway/Start.txt"
+    if eval !(IsFormValid rBegin)
+        return
+    endif
+    ; Bind one controller for the entire departure. The add-on's own UDF
+    ; contains the optional opcodes. Never parse those without the add-on.
+    if iRoute == @PICKUP@ && IsModLoaded "FCRoadCars.esp"
+        let rNative := CompileScript "FCRoadCars/Ride.txt"
+        if eval !(IsFormValid rNative)
+            MessageEx "The pickup needs a working Drivables installation."
+            return
+        endif
+        let rParked := player.AuxVarGetRef "_FCRoadPickup"
+        if player.AuxVarGetFlt "_FCRoadIssued"
+            if eval !(IsReference rParked)
+                MessageEx "The pickup could not be located. Check the road garage."
+                return
+            endif
+        endif
+        let rStart := GetFormFromMod "FCHighway.esp" "00080B"
+        if eval !(IsReference rStart)
+            return
+        endif
+        Call rBegin iRoute fY 0
+        if iJob
+            player.AuxVarSetFlt "_FCRoadJob" iJob
+        endif
+        player.AuxVarSetFlt "_FCHighway" 5
+        ; Return to the stop's door even when the truck was left far away.
+        ; Never use a parked vehicle as a travel destination.
+        player.MoveTo rStart
+        SetFunctionValue 1
+        return
+    endif
+    ; The road's old lateral offset was for Fleet 77. The driver's
+    ; origin in the pickup and coach is already left of the centreline.
+    ; Put the middle of the axle on the crown. The driver is offset
+    ; from the vehicle centreline, especially in the coach.
+    Call rBegin iRoute fY (150 * (iRoute == 1) - @CAROFFSET@ * (iRoute == @PICKUP@) - @BUSOFFSET@ * (iRoute == @COACH@))
+    if iJob
+        player.AuxVarSetFlt "_FCRoadJob" iJob
+    endif
+    player.MoveTo rStart
+    SetFunctionValue 1
+end

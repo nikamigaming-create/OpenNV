@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "studio": "Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+  "revision": "5ecdb67327fd37bb2e042aab12ff7391903235d3",
+  "references": [
+    {
+      "id": "journey",
+      "sex": "f",
+      "register": "adult",
+      "seed": 308,
+      "direction": "An adult woman in her mid thirties. Low, clear natural speaking voice with a gentle Western American accent. Very close microphone, thoughtful, confident, slight dry humor. Conversational, no music.",
+      "text": "Look down at the floor. Every step has to clear the door, the wall, and the person standing in front of you."
+    },
+    {
+      "id": "ledger",
+      "sex": "m",
+      "register": "adult",
+      "seed": 307,
+      "direction": "A middle-aged American man with a rough baritone and a trace of a mountain accent, friendly and tired. Spoken naturally at a steady pace, in a quiet room.",
+      "text": "Give me a minute. I left my glasses by the register, and I need to check those numbers."
+    },
+    {
+      "id": "flint",
+      "sex": "m",
+      "register": "adult",
+      "seed": 482,
+      "direction": "A lean man of forty, careful Western American vowels, gravel and dry breath in a mid-low voice, distrustful but conversational, even pace.",
+      "text": "Somebody was here this morning. I can see where they moved the bench to get at the latch."
+    },
+    {
+      "id": "tiller",
+      "sex": "m",
+      "register": "senior",
+      "seed": 2183,
+      "direction": "A seventy year old American farmer. Very low warm aged bass, soft rasp, seasoned, unhurried, slight rural Southern accent.",
+      "text": "You know, I built that little shed myself. It was a long time ago, but I remember the smell of the wood."
+    },
+    {
+      "id": "button",
+      "sex": "f",
+      "register": "young",
+      "seed": 9314,
+      "direction": "An earnest twenty-year-old adult woman from California. High but soft and natural, bright, a little tentative, clean intimate sound.",
+      "text": "Oh, I think I know where I put it. Do you have a second while I check the back room?"
+    },
+    {
+      "id": "rill",
+      "sex": "f",
+      "register": "senior",
+      "seed": 1583,
+      "direction": "Older woman aged seventy, gentle clear Midwestern English, low and husky with fragile high notes. Calm but quietly commanding.",
+      "text": "That old dog still remembers the sound of your truck. He's been at the window since noon."
+    },
+    {
+      "id": "wrench",
+      "sex": "m",
+      "register": "young",
+      "seed": 4653,
+      "direction": "Young adult American male mechanic, nineteen. Lively tenor, a little nasal, quick but clear with a friendly smile.",
+      "text": "We got it working! Come on over here and listen to this thing. You won't believe the difference."
+    },
+    {
+      "id": "thimble",
+      "sex": "f",
+      "register": "adult",
+      "seed": 3842,
+      "direction": "A mature American woman with a lower register, a subtle East Coast accent and a little gravel, dry humor, very direct.",
+      "text": "All right. We'll try this once. I need you to put the box down and keep both hands where I can see them."
+    },
+    {
+      "id": "brass",
+      "sex": "m",
+      "register": "adult",
+      "seed": 5934,
+      "direction": "American man in his early thirties, clipped military instructor, resonant bass with crisp consonants, firmly spoken without yelling.",
+      "text": "Listen carefully. Check both ends of the hall before you open the gate, and make sure everyone gets through."
+    },
+    {
+      "id": "gale",
+      "sex": "f",
+      "register": "adult",
+      "seed": 3273,
+      "direction": "A deep contralto woman with natural Southwestern American English, bright clear attack and a slightly smoky resonance, decisive and measured.",
+      "text": "There are three routes over the hill. Take the eastern one if you want to get there before sunset."
+    },
+    {
+      "id": "kettle",
+      "sex": "m",
+      "register": "senior",
+      "seed": 827,
+      "direction": "An older New Yorker with a high creaky male register, dry and precise words, slight wheeze, warm conversational tone.",
+      "text": "The machine's perfectly fine. It's the switch that needs replacing. Hand me that little red tool."
+    },
+    {
+      "id": "fern",
+      "sex": "f",
+      "register": "senior",
+      "seed": 8342,
+      "direction": "An elderly English-speaking woman in her sixties. Soft and worn, gentle American Southern accent, fond yet matter of fact.",
+      "text": "Stay for a while. There's some bread on the table and I can put another cup of coffee on."
+    },
+    {
+      "id": "rookery",
+      "sex": "m",
+      "register": "young",
+      "seed": 2034,
+      "direction": "A young adult man, twenty-five. Low clear voice with relaxed Pacific coast American English, soft grin, quick natural rhythm.",
+      "text": "I knew you'd find me. I suppose there aren't that many good places to hide around here."
+    },
+    {
+      "id": "bramble",
+      "sex": "f",
+      "register": "young",
+      "seed": 4755,
+      "direction": "Young adult female, twenty-two, mid-range smoky American voice, short breaths, confident rapid delivery with a hint of amusement.",
+      "text": "Did he tell you that? He owes me for the last two trips, and I'm not going back until he pays."
+    },
+    {
+      "id": "chalk",
+      "sex": "m",
+      "register": "adult",
+      "seed": 8502,
+      "direction": "Middle aged American gentleman, precise and educated, light tenor, patient teacher speaking calmly and distinctly.",
+      "text": "Try the second drawer on your left. The map should be right underneath that stack of envelopes."
+    },
+    {
+      "id": "clover",
+      "sex": "f",
+      "register": "adult",
+      "seed": 3104,
+      "direction": "A woman in her forties speaking American English with a delicate Spanish accent. Warm mezzo, expressive rounded vowels with gentle concern.",
+      "text": "I need a little more light over here. Can you pull back the curtain and open that window?"
+    },
+    {
+      "id": "caliper",
+      "sex": "m",
+      "register": "adult",
+      "seed": 338,
+      "direction": "An American male in his late forties, musical low notes and a quietly amused tone, slight hoarseness and short breaths between thoughts.",
+      "text": "No, no. That's the spare part. The one we're looking for is a good bit heavier."
+    },
+    {
+      "id": "pepper",
+      "sex": "f",
+      "register": "adult",
+      "seed": 6132,
+      "direction": "A middle aged woman with a very clear, steady, neutral American voice. Polite, meticulous, highly articulate. Understated conversational performance.",
+      "text": "Your appointment is at nine. If you get here early, just knock twice and I'll let you in."
+    },
+    {
+      "id": "ash",
+      "sex": "m",
+      "register": "weathered",
+      "seed": 1554,
+      "direction": "An elderly adult male with very dry rough and raspy vocal fry and a broken whispery tone, deliberate pace, intelligible American English.",
+      "text": "Well, I know that sound. You get used to it after a while. Don't stand too close."
+    },
+    {
+      "id": "slate",
+      "sex": "f",
+      "register": "weathered",
+      "seed": 822,
+      "direction": "A middle-aged female speaker of American English with a low, gravelly, tired voice, almost hoarse, slow and clear, dark humor.",
+      "text": "I had a beautiful view from here once. Now I can barely see across the street."
+    },
+    {
+      "id": "relay",
+      "sex": "m",
+      "register": "system",
+      "seed": 8265,
+      "direction": "A mature male radio operator. Clean precise middle American broadcast voice, formal, very evenly paced, dry recording, human and restrained.",
+      "text": "The main hall is now open. Please leave the entrance clear and wait for the signal."
+    },
+    {
+      "id": "circuit",
+      "sex": "f",
+      "register": "system",
+      "seed": 3851,
+      "direction": "Precise female public address announcer, adult neutral American English, evenly spaced, calm, low and effortlessly clear. No background sounds.",
+      "text": "Attention, please. The next departure will be delayed. Remain in the waiting area until further notice."
+    },
+    {
+      "id": "silt",
+      "sex": "m",
+      "register": "young",
+      "seed": 1333,
+      "direction": "Male, twenty-six, American English with a faint Spanish accent, low and even with warm resonance, steady and attentive.",
+      "text": "It's a long walk out there. If you're going to leave tonight, I'd like to come with you."
+    },
+    {
+      "id": "willow",
+      "sex": "f",
+      "register": "young",
+      "seed": 9141,
+      "direction": "Woman of twenty-six, warm and engaging, bright American English, energetic, lightly textured mid-range voice with an honest laugh in the tone.",
+      "text": "Wait a second. Where did you get this? I've been looking everywhere for one that still works."
+    }
+  ]
+}

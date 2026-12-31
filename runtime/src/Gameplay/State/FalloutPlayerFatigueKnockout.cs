@@ -9,7 +9,9 @@ internal sealed record FalloutPlayerFatigueKnockout(FalloutFatigueKnockout State
     internal void Validate()
     {
         if (State is null) throw new InvalidDataException("Player fatigue knockout has no phase.");
-        State.Validate(); Ragdoll?.Validate(); Recovery?.Validate();
+        State.Validate();
+        Ragdoll?.Validate();
+        Recovery?.Validate();
         if (State.Phase == FalloutFatigueKnockoutPhase.GettingUp
             ? Recovery is null || Ragdoll is not null
             : Ragdoll is null || Recovery is not null)

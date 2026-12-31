@@ -48,9 +48,18 @@ internal static class OwnedPlayerResetProbe
                 throw new InvalidDataException("Cold reset changed vitals or source bytes.");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                schema = "opennv-owned-player-reset-audit/v1", quest = quest.FormKey, winner = quest.Plugin.Name, stage,
-                player = values.Source.Player, hp = state.ExactHitPoints, limbsCured = true, unrelatedVitalsRetained = true,
-                enginePlayerRecordCreated = false, cold = true, sourceReadOnly = true, recording = false,
+                schema = "opennv-owned-player-reset-audit/v1",
+                quest = quest.FormKey,
+                winner = quest.Plugin.Name,
+                stage,
+                player = values.Source.Player,
+                hp = state.ExactHitPoints,
+                limbsCured = true,
+                unrelatedVitalsRetained = true,
+                enginePlayerRecordCreated = false,
+                cold = true,
+                sourceReadOnly = true,
+                recording = false,
                 boundary = "isolated-original-command-and-shared-vitals;complete-campaign-ability-and-retail-parity-unverified"
             }));
         }

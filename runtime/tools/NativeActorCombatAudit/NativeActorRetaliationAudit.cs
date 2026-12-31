@@ -21,16 +21,20 @@ public partial class NativeActorCombatAudit
         RuntimeNativePlayer? player = null;
         if (!ambient)
         {
-            player = new(); AddChild(player);
+            player = new();
+            AddChild(player);
             player.Configure(RuntimeConfiguration.Load(), new(Basis.Identity, new(5, .05f, 0)));
             player.CollisionLayer = 1;
-            player.SetProcess(false); player.SetPhysicsProcess(false); player.SetProcessUnhandledInput(false);
+            player.SetProcess(false);
+            player.SetPhysicsProcess(false);
+            player.SetProcessUnhandledInput(false);
         }
         var floor = new StaticBody3D { Position = new(0, -.05f, 0) };
         if (sloped) floor.Rotation = new(Mathf.DegToRad(30), 0, 0);
         var floorShape = new CollisionShape3D { Shape = new BoxShape3D { Size = new(40, .1f, 40) } };
         floorShape.SetMeta("opennv_havok_material", 0u);
-        floor.AddChild(floorShape); AddChild(floor);
+        floor.AddChild(floorShape);
+        AddChild(floor);
         var collisionResident = true;
         var context = new NativeActorCombatContext(() => player, () => new(1, 200, 200, 70, 70, 0, 100),
             (_, _) => throw new InvalidOperationException("Retaliation fixture attacked the uninvolved player."),
@@ -96,7 +100,8 @@ public partial class NativeActorCombatAudit
                 while (state.Engagement is null && elapsed <= interval * maximum + .5)
                 {
                     await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                    attacker._PhysicsProcess(.25); elapsed += .25;
+                    attacker._PhysicsProcess(.25);
+                    elapsed += .25;
                     if (attacker.EngagementError is { } error) throw new InvalidOperationException(error);
                 }
                 if (state.Engagement?.Target != targetKey || elapsed < interval * maximum - .25 || state.AggroWarning is not null)
@@ -117,7 +122,8 @@ public partial class NativeActorCombatAudit
                 if (state.Engagement is not null) throw new InvalidOperationException("Unaggressive actor initiated combat.");
                 world.ChangeActorValue(key, "aggression", "setav", threat.Aggression);
                 var wall = new StaticBody3D { Position = new(0, 2, -.75f) };
-                wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(10, 4, .2f) } }); AddChild(wall);
+                wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(10, 4, .2f) } });
+                AddChild(wall);
                 try
                 {
                     await Frames(3);
@@ -185,7 +191,8 @@ public partial class NativeActorCombatAudit
         finally
         {
             foreach (var actor in actors) actor.Free();
-            player?.Free(); floor.Free();
+            player?.Free();
+            floor.Free();
         }
 
         RuntimeNativeActorCombat Create(FalloutFormKey reference, Vector3 position, FalloutReferenceWorld? owner = null)
@@ -196,7 +203,8 @@ public partial class NativeActorCombatAudit
             owner.InitializeActorTemplates(reference, 1, globals);
             var state = owner.Get(reference);
             _ = owner.IsEnabled(reference); // Validate the source chain before walking it.
-            var enableRoot = state; var desiredEnable = true;
+            var enableRoot = state;
+            var desiredEnable = true;
             while (enableRoot.EnableParent is { } parent)
             {
                 desiredEnable ^= parent.Opposite;
@@ -229,15 +237,22 @@ public partial class NativeActorCombatAudit
                 var npc = RuntimeNativeNpc.Create(records, content, placed, .0142875f,
                     (appearance, part, nif, geometry) => NativeNpcMaterial.Resolve(appearance, part, nif, geometry, records, new Color(.3f, .3f, .3f)),
                     equippedArmor: owner.EquippedArmor(reference, 1, globals), selection: state.Templates);
-                actor = npc; skeleton = npc.Skeleton; skeletonPath = npc.Appearance.SkeletonPath;
+                actor = npc;
+                skeleton = npc.Skeleton;
+                skeletonPath = npc.Appearance.SkeletonPath;
             }
             else
             {
                 var creature = RuntimeNativeCreature.Create(records, content, placed, state, .0142875f);
-                actor = creature; skeleton = creature.Skeleton; skeletonPath = creature.Appearance.SkeletonPath;
+                actor = creature;
+                skeleton = creature.Skeleton;
+                skeletonPath = creature.Appearance.SkeletonPath;
             }
-            actors.Add(actor); actor.Position = position + Vector3.Up * .05f;
-            AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false);
+            actors.Add(actor);
+            actor.Position = position + Vector3.Up * .05f;
+            AddChild(actor);
+            actor.SetProcess(false);
+            actor.SetPhysicsProcess(false);
             RuntimeNativeActorContacts.Configure(actor, skeleton, 2);
             var combat = RuntimeNativeActorCombat.Attach(actor, skeleton, skeletonPath, owner, state, records, content, 2, 3, context);
             if (!combat.CanReceiveExplosionDamage) throw new InvalidOperationException("Effective enabled actor rejected explosion eligibility.");

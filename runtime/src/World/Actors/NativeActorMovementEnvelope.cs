@@ -1,5 +1,6 @@
 using Godot;
 using OpenNV.Runtime.Formats.Gamebryo;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Actors;
 
@@ -73,8 +74,10 @@ internal sealed record NativeActorMovementEnvelope(float Radius, float AuthoredH
             Add(radius, Point(end, other * 2 - radius), Point(-end, other * 2 - radius));
             // The two lower supports offset source Y, including when X is
             // the selected long axis. Do not rotate this fixed source rule.
-            var positive = Point(end, lower); positive.Y -= inset;
-            var negative = Point(-end, lower); negative.Y += inset;
+            var positive = Point(end, lower);
+            positive.Y -= inset;
+            var negative = Point(-end, lower);
+            negative.Y += inset;
             Add(lowerRadius, positive + Vector3.Back * unitsToMetres, positive - Vector3.Back * unitsToMetres);
             Add(lowerRadius, negative + Vector3.Back * unitsToMetres, negative - Vector3.Back * unitsToMetres);
         }
@@ -92,6 +95,6 @@ internal sealed record NativeActorMovementCapsule(float Radius, Vector3 One, Vec
         var length = axis.Length();
         node.Position = (One + Two) * (.5f / actorScale);
         node.Quaternion = length > 0 ? new Quaternion(Vector3.Up, axis / length) : Quaternion.Identity;
-        node.Shape = new CapsuleShape3D { Radius = Radius / actorScale, Height = (length + Radius * 2) / actorScale };
+        node.Shape = NativeHold.Keep(new CapsuleShape3D { Radius = Radius / actorScale, Height = (length + Radius * 2) / actorScale });
     }
 }

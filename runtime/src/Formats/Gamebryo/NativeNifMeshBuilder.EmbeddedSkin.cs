@@ -1,4 +1,5 @@
 using Godot;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Formats.Gamebryo;
 
@@ -28,7 +29,7 @@ internal static partial class RuntimeNativeNifMeshBuilder
                 var morphMeshes = new List<MeshInstance3D>();
                 foreach (var partition in partitions)
                 {
-                    var skin = new Skin();
+                    var skin = NativeHold.Keep(new Skin());
                     skin.SetBindCount(partition.BonePalette.Length);
                     for (var bind = 0; bind < partition.BonePalette.Length; bind++)
                     {
@@ -37,11 +38,9 @@ internal static partial class RuntimeNativeNifMeshBuilder
                         skin.SetBindName(bind, skeleton.GetBoneName(bone));
                         skin.SetBindPose(bind, ConvertTransform(skinData.Bones[bone].SkinTransform));
                     }
-                    var arrays = BuildHardwareSkinArrays(geometry, data, partition);
-                    var mesh = new ArrayMesh();
-                    mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays,
-                        BuildMorphArrays(mesh, geometry, data, arrays, partition.VertexMap.Select(value => (int)value).ToArray()),
-                        flags: partition.InfluencesPerVertex == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0);
+                    using var arrays = BuildHardwareSkinArrays(geometry, data, partition);
+                    var mesh = NativeHold.Keep(new ArrayMesh());
+                    mesh.AddTriangles(arrays, partition.InfluencesPerVertex == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0, morphs: NativeHold.Keep(BuildMorphArrays(mesh, geometry, data, arrays, partition.VertexMap.Select(value => (int)value).ToArray())));
                     mesh.SurfaceSetMaterial(0, material);
                     var rendered = new MeshInstance3D
                     {
@@ -57,18 +56,24 @@ internal static partial class RuntimeNativeNifMeshBuilder
                     rendered.SetMeta("opennv_nif_skin_vertex_map", partition.VertexMap.Select(value => (int)value).ToArray());
                     result.AddChild(rendered);
                     if (morph is not null) morphMeshes.Add(rendered);
-                    SurfaceCount++; VertexCount += partition.VertexMap.Length;
+                    SurfaceCount++;
+                    VertexCount += partition.VertexMap.Length;
                     TriangleCount += arrays[(int)Mesh.ArrayType.Index].AsInt32Array().Length / 3;
                 }
                 _nodes.Add(geometry.Block.Index, result);
                 if (morph is not null) RegisterGeometryMorph(geometry, morph, morphMeshes.ToArray());
                 _embeddedSkins.Add((skeleton, instance));
                 PreserveExtraDataMetadata(result, geometry.ExtraData);
-                PreserveCollisionMetadata(result, collision); AddCollision(result, collision);
+                PreserveCollisionMetadata(result, collision);
+                AddCollision(result, collision);
                 NodeCount++;
                 return result;
             }
-            catch { result.Free(); throw; }
+            catch
+            {
+                result.Free();
+                throw;
+            }
         }
 
         internal void BindEmbeddedSkins()

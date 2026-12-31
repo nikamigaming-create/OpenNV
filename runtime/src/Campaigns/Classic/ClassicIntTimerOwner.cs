@@ -28,11 +28,11 @@ internal sealed record ClassicIntTimerContract(int TicksPerSecond)
 internal sealed record ClassicIntTimerEvent(
     long Sequence,
     int TargetHandle,
-    int DueTick,
+    long DueTick,
     int FixedParameter);
 
 internal sealed record ClassicIntTimerState(
-    int CurrentTick,
+    long CurrentTick,
     long NextSequence,
     IReadOnlyList<ClassicIntTimerEvent> Pending)
 {
@@ -57,7 +57,7 @@ internal sealed record ClassicIntTimerDelivery(
 
 internal static class ClassicIntTimerOwner
 {
-    internal static int GameTimeHour(ClassicIntTimerContract contract, int currentTick)
+    internal static int GameTimeHour(ClassicIntTimerContract contract, long currentTick)
     {
         if (contract.TicksPerSecond <= 0 || currentTick < 0)
             throw new InvalidOperationException("Classic INT clock input is invalid.");
@@ -65,11 +65,21 @@ internal static class ClassicIntTimerOwner
         return (int)(minutes / 60 % 24 * 100 + minutes % 60);
     }
 
-    internal static ClassicIntTimerState RemoveForObject(ClassicIntTimerState source, int targetHandle)
+    /// <summary>
+    /// The clock as scripts read it, whose numbers have 32 bits. It turns negative after 6.8 years, but the time between
+    /// two readings stays right.
+    /// </summary>
+    internal static int ScriptTime(long tick) => unchecked((int)tick);
+
+    internal static ClassicIntTimerState RemoveForObject(ClassicIntTimerState source, int targetHandle, int? fixedParameter = null)
     {
         source.Validate();
         if (targetHandle == 0) throw new InvalidOperationException("Classic INT timer target is null.");
-        var result = source with { Pending = source.Pending.Where(row => row.TargetHandle != targetHandle).ToArray() };
+        var result = source with
+        {
+            Pending = source.Pending.Where(row => row.TargetHandle != targetHandle ||
+            fixedParameter is { } parameter && row.FixedParameter != parameter).ToArray()
+        };
         result.Validate();
         return result;
     }
@@ -108,7 +118,7 @@ internal static class ClassicIntTimerOwner
 
     internal static ClassicIntTimerDelivery TakeNextDue(
         ClassicIntTimerState source,
-        int throughTick)
+        long throughTick)
     {
         source.Validate();
         if (throughTick < source.CurrentTick || source.Pending.Count == 0 ||
@@ -129,7 +139,7 @@ internal static class ClassicIntTimerOwner
 
     internal static ClassicIntTimerState AdvanceIdle(
         ClassicIntTimerState source,
-        int throughTick)
+        long throughTick)
     {
         source.Validate();
         if (throughTick < source.CurrentTick ||

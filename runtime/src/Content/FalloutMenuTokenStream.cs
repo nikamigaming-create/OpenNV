@@ -14,9 +14,13 @@ internal static class FalloutMenuTokenStream
     internal static IReadOnlyList<FalloutMenuToken> Read(ReadOnlySpan<byte> bytes)
     {
         var text = new UTF8Encoding(false, true).GetString(bytes);
-        var result = new List<FalloutMenuToken>(); var index = 0;
+        var result = new List<FalloutMenuToken>();
+        var index = 0;
         bool IsName(char c) => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.' or ':';
-        void Space() { while (index < text.Length && char.IsWhiteSpace(text[index])) ++index; }
+        void Space()
+        {
+            while (index < text.Length && char.IsWhiteSpace(text[index])) ++index;
+        }
         string Name()
         {
             var start = index;
@@ -39,27 +43,33 @@ internal static class FalloutMenuTokenStream
             {
                 var end = text.IndexOf("-->", index + 4, StringComparison.Ordinal);
                 if (end < 0) throw new InvalidDataException($"Menu comment is incomplete at offset {index}.");
-                index = end + 3; continue;
+                index = end + 3;
+                continue;
             }
-            ++index; var closing = index < text.Length && text[index] == '/';
+            ++index;
+            var closing = index < text.Length && text[index] == '/';
             if (closing) ++index;
-            var name = Name(); Space();
+            var name = Name();
+            Space();
             if (closing)
             {
                 if (index >= text.Length || text[index++] != '>')
                     throw new InvalidDataException($"Menu closing tag is incomplete at offset {start}.");
-                result.Add(new(FalloutMenuTokenKind.Close, name, start)); continue;
+                result.Add(new(FalloutMenuTokenKind.Close, name, start));
+                continue;
             }
             var attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             while (index < text.Length && text[index] != '>' && text[index] != '/')
             {
-                var attribute = Name(); Space();
+                var attribute = Name();
+                Space();
                 if (index >= text.Length || text[index++] != '=')
                     throw new InvalidDataException($"Menu attribute lacks a value at offset {index}.");
                 Space();
                 if (index >= text.Length || text[index] is not ('\'' or '"'))
                     throw new NotSupportedException($"Unquoted menu attribute at offset {index}.");
-                var quote = text[index++]; var valueStart = index;
+                var quote = text[index++];
+                var valueStart = index;
                 var end = text.IndexOf(quote, index);
                 if (end < 0) throw new InvalidDataException($"Menu attribute is incomplete at offset {valueStart}.");
                 if (text.AsSpan(valueStart, end - valueStart).Contains('<'))

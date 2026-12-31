@@ -17,15 +17,21 @@ internal static partial class NativeCapsuleNavigation
         if (!horizontalVelocity.IsFinite() || horizontalVelocity.Y != 0 || horizontalVelocity.LengthSquared() == 0 ||
             !float.IsFinite(delta) || delta <= 0 || maximumFrames <= 0 || body.FloorConstantSpeed || body.Velocity.Y != 0)
             throw new InvalidDataException("Ground departure requires finite horizontal motion and supported controller settings.");
-        var identity = body.GetInstanceId(); var rid = body.GetRid(); var world = body.GetWorld3D().GetInstanceId();
-        var transform = body.GlobalTransform; var velocity = body.Velocity;
+        var identity = body.GetInstanceId();
+        var rid = body.GetRid();
+        var world = body.GetWorld3D().GetInstanceId();
+        var transform = body.GlobalTransform;
+        var velocity = body.Velocity;
         bool OwnerValid() => GodotObject.IsInstanceValid(body) && body.IsInsideTree() && !body.IsQueuedForDeletion() &&
             body.GetInstanceId() == identity && body.GetRid().Equals(rid) && body.GetWorld3D().GetInstanceId() == world &&
             body.GlobalTransform == transform && body.Velocity == velocity && body.IsOnFloor();
         Action BindRetirement(Action retired)
         {
             body.TreeExiting += retired;
-            return () => { if (GodotObject.IsInstanceValid(body)) body.TreeExiting -= retired; };
+            return () =>
+            {
+                if (GodotObject.IsInstanceValid(body)) body.TreeExiting -= retired;
+            };
         }
         return new NativeNavigationScheduledEnumerable<NativeGroundDeparture?>(schedule,
             _ => GroundDepartureCore(body, transform, horizontalVelocity, delta, maximumFrames, resident).GetEnumerator(),
@@ -44,7 +50,8 @@ internal static partial class NativeCapsuleNavigation
             var next = position + horizontalVelocity * delta;
             if (!next.IsFinite() || !resident(position) || !resident(next))
                 throw new InvalidOperationException("Ground departure left resident collision geometry.");
-            parameters.From = new(start.Basis, position); parameters.Motion = horizontalVelocity * delta;
+            parameters.From = new(start.Basis, position);
+            parameters.Motion = horizontalVelocity * delta;
             if (PhysicsServer3D.BodyTestMotion(body.GetRid(), parameters, result))
                 throw new NotSupportedException("Ground departure encountered motion requiring collision or sliding ownership.");
             yield return null;

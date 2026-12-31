@@ -21,9 +21,12 @@ public partial class NativeRenderedMenuAudit
                 .Single(line => line.StartsWith("PlayMusic ", StringComparison.OrdinalIgnoreCase));
             var bindings = new FalloutScriptBindings(records, script, script, fields);
             var form = bindings.Form(command.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[1]).FormKey;
-            music = new(records) { Name = "OwnedMusicAudit" }; AddChild(music);
-            capture = new AudioEffectCapture { BufferLength = 2 }; AudioServer.AddBusEffect(0, capture);
-            long samples = 0; var peak = 0f;
+            music = new(records) { Name = "OwnedMusicAudit" };
+            AddChild(music);
+            capture = new AudioEffectCapture { BufferLength = 2 };
+            AudioServer.AddBusEffect(0, capture);
+            long samples = 0;
+            var peak = 0f;
             void Drain()
             {
                 var count = capture.GetFramesAvailable();
@@ -36,7 +39,10 @@ public partial class NativeRenderedMenuAudit
             async Task FramesUntil(Func<bool> completed, ulong deadline)
             {
                 while (!completed() && Time.GetTicksMsec() < deadline)
-                { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); Drain(); }
+                {
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    Drain();
+                }
             }
             music.Play(form);
             await FramesUntil(() => music.Capture()!.PositionSeconds > .25, Time.GetTicksMsec() + 3000);
@@ -48,8 +54,10 @@ public partial class NativeRenderedMenuAudit
             if (!voice.IsInGroup("opennv_music") || voice.VolumeDb != declaration.GainDb ||
                 voice.Stream is not AudioStreamMP3 { Loop: false })
                 throw new InvalidDataException("Owned music lost its movie routing, attenuation or nonloop declaration.");
-            music.Free(); music = new(records) { Name = "ColdOwnedMusicAudit" };
-            music.Restore(saved); AddChild(music);
+            music.Free();
+            music = new(records) { Name = "ColdOwnedMusicAudit" };
+            music.Restore(saved);
+            AddChild(music);
             await FramesUntil(() => music.Capture()!.PositionSeconds > saved.PositionSeconds + .1, Time.GetTicksMsec() + 3000);
             if (!music.Playing || music.Capture()!.PositionSeconds <= saved.PositionSeconds)
                 throw new InvalidOperationException("Music cold restore did not resume its actual playback cursor.");

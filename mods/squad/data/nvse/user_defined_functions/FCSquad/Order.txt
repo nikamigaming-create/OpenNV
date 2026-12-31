@@ -1,0 +1,19 @@
+; An order for one soldier, or for everybody if rWho is the player. Tell.txt has the numbers. Gives how many do it.
+ref rWho
+ref rTarget
+ref rMember
+ref rTell
+int iOrder
+int iSlot
+int iGiven
+begin function { rWho, iOrder, rTarget }
+    let rTell := CompileScript "FCSquad/Tell.txt"
+    while iSlot < 5
+        let rMember := player.AuxVarGetRef "_FCSquad" iSlot
+        let iSlot += 1
+        if eval (IsReference rMember) && (rWho == player || rWho == rMember)
+            let iGiven += Call rTell rMember iSlot iOrder rTarget
+        endif
+    loop
+    SetFunctionValue iGiven
+end

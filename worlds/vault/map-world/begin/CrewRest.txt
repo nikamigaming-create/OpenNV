@@ -1,0 +1,52 @@
+; The radio gives the nearest available human teammate a bunk.
+; Leaving the barracks ends the order even if the radio was not used again.
+ref rRadio
+ref rCaller
+ref rPack
+ref rCrew
+ref rOther
+ref rPrevious
+float fRange
+begin function {rRadio, rCaller}
+    if rCaller != player
+        return
+    endif
+    let rPack := GetFormFromMod "OpenNV.esp" "00140C"
+    let rCrew := player.AuxVarGetRef "_FCCrewRest"
+    if eval IsReference rCrew
+        if rCrew.GetCurrentStablePackage == rPack
+            rCrew.RemoveScriptPackage
+            rCrew.EvaluatePackage
+            let rPrevious := player.AuxVarGetRef "_FCCrewBeforeRest"
+            if eval (IsFormValid rPrevious) && (rCrew.GetPlayerTeammate) && (rCrew.GetCurrentStablePackage != rPrevious)
+                rCrew.AddScriptPackage rPrevious
+                rCrew.EvaluatePackage
+            endif
+        endif
+        player.AuxVarErase "_FCCrewBeforeRest"
+        player.AuxVarErase "_FCCrewRest"
+        MessageEx "Back on duty."
+        return
+    endif
+    let fRange := 800
+    let rOther := GetFirstRef 42 0
+    while rOther
+        if rOther != player && rOther.GetPlayerTeammate && rOther.GetDead == 0 && rOther.IsInCombat == 0 && rOther.GetDisabled == 0
+            if rOther.GetDistance player < fRange
+                let fRange := rOther.GetDistance player
+                let rCrew := rOther
+            endif
+        endif
+        let rOther := GetNextRef
+    loop
+    if eval IsReference rCrew
+        player.AuxVarSetRef "_FCCrewRest" rCrew
+        let rPrevious := rCrew.GetCurrentStablePackage
+        player.AuxVarSetRef "_FCCrewBeforeRest" rPrevious
+        rCrew.AddScriptPackage rPack
+        rCrew.EvaluatePackage
+        MessageEx "%n is off duty." rCrew
+    else
+        MessageEx "No crew here to take a bunk."
+    endif
+end

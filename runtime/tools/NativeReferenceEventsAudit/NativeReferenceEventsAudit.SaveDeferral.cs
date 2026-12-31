@@ -19,7 +19,9 @@ public partial class NativeReferenceEventsAudit
         var path = Path.Combine(directory, "Contact.esm");
         var player = new RuntimeNativePlayer();
         player.Configure(RuntimeConfiguration.Load(), Transform3D.Identity, FalloutCameraProjection.FromReferenceFov(75, 1));
-        AddChild(player); player.SetPhysicsProcess(false); player.SetProcessUnhandledInput(false);
+        AddChild(player);
+        player.SetPhysicsProcess(false);
+        player.SetProcessUnhandledInput(false);
         try { VerifySaveDeferral(path, player); }
         finally
         {
@@ -31,16 +33,21 @@ public partial class NativeReferenceEventsAudit
 
     private static void VerifySaveDeferral(string path, RuntimeNativePlayer player)
     {
-        var header = new byte[12]; BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
+        var header = new byte[12];
+        BinaryPrimitives.WriteSingleLittleEndian(header, 1.34f);
         var referenceBytes = Record("REFR", 0x901, Field("NAME", BitConverter.GetBytes(0x700u)), Field("DATA", new byte[24]));
-        var group = new byte[24 + referenceBytes.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
+        var group = new byte[24 + referenceBytes.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(group, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(4), (uint)group.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(group.AsSpan(8), 0x800);
-        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6); referenceBytes.CopyTo(group, 24);
-        var playerStats = new byte[24]; playerStats[8] = 1;
+        BinaryPrimitives.WriteInt32LittleEndian(group.AsSpan(12), 6);
+        referenceBytes.CopyTo(group, 24);
+        var playerStats = new byte[24];
+        playerStats[8] = 1;
         byte[] Setting(uint id, string name, byte[] value) => Record("GMST", id,
             Field("EDID", Encoding.ASCII.GetBytes(name + "\0")), Field("DATA", value));
         File.WriteAllBytes(path, Record("TES4", 0, Field("HEDR", header)).Concat(Record("ACTI", 0x700))
+            .Concat(Record("RACE", 0x19))
             .Concat(Record("NPC_", 7, Field("ACBS", playerStats), Field("DATA", [100, 0, 0, 0, 5, 5, 5, 5, 5, 5, 5])))
             .Concat(Setting(0x710, "fAVDHealthEnduranceMult", BitConverter.GetBytes(20f)))
             .Concat(Setting(0x711, "fAVDHealthLevelMult", BitConverter.GetBytes(0f)))
@@ -64,7 +71,8 @@ public partial class NativeReferenceEventsAudit
         JsonElement State() => JsonSerializer.SerializeToElement(driver.SaveRequestState);
         try
         {
-            Bind("_player", player); Bind("_scripts", scripts);
+            Bind("_player", player);
+            Bind("_scripts", scripts);
             Bind("_playerActorValues", new FalloutPlayerActorValues(records, legacy: new(5, 5, 5, 5, 5, 5, 5)));
             var vitals = new FalloutPlayerVitals(records, Key(7), new(5, 5, 5, 5, 5, 5, 5));
             Bind("_vitals", vitals);
@@ -72,6 +80,7 @@ public partial class NativeReferenceEventsAudit
                 _ => throw new InvalidOperationException("Unexpected ability condition in save-deferral fixture."));
             abilities.BindExecutor((_, _, _, _) => throw new InvalidOperationException("Unexpected active effect in save-deferral fixture."));
             Bind("_playerAbilities", abilities);
+            Bind("_playerSkills", new FalloutPlayerSkills(records, () => new(5, 5, 5, 5, 5, 5, 5), _ => false, () => [], null, inventory, Key(7), () => Key(0x19), () => false));
             Bind("_deliveredEffects", new FalloutDeliveredEffects(records,
                 (_, _, _, _) => throw new InvalidOperationException("Unexpected delivered effect in save-deferral fixture."), null));
             Bind("_activeCell", Key(0x800));
@@ -87,7 +96,11 @@ public partial class NativeReferenceEventsAudit
             var reference = world.Get(Key(0x901));
             reference.ProcedureCaptureBlocker = "First native procedure snapshot is pending.";
             var readinessQueries = 0;
-            reference.CanCaptureIdleRequests = () => { readinessQueries++; return true; };
+            reference.CanCaptureIdleRequests = () =>
+            {
+                readinessQueries++;
+                return true;
+            };
             var source = records.GetEffective(Key(0x700));
             driver.ApplyNativeSourceCommand(source.FormKey, new(records, source, source, []), "AutoSave", []);
             Require(!State().GetProperty("admissionObservation").GetProperty("sampled").GetBoolean() && readinessQueries == 0,

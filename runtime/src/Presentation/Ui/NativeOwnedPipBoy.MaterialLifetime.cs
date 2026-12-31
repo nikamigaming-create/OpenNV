@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.Presentation.Ui;
@@ -31,11 +32,11 @@ internal sealed partial class NativeOwnedPipBoy
                 // Shader parameters and PC texture substitutions belong to the
                 // focused menu. Mesh/texture resources remain shared read-only.
                 if (mesh.MaterialOverride is { } material)
-                    mesh.MaterialOverride = (Material)material.Duplicate();
+                    mesh.MaterialOverride = (Material)NativeHold.Keep(material.Duplicate());
                 else
                     for (var index = 0; index < mesh.Mesh.GetSurfaceCount(); index++)
                         if (mesh.GetActiveMaterial(index) is { } source)
-                            mesh.SetSurfaceOverrideMaterial(index, (Material)source.Duplicate());
+                            mesh.SetSurfaceOverrideMaterial(index, (Material)NativeHold.Keep(source.Duplicate()));
             }
         }
 

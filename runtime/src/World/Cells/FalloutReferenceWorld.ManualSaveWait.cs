@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.World.Cells;
@@ -23,7 +22,7 @@ internal sealed partial class FalloutReferenceWorld
                 if (voice.Reference != instance.Reference) throw new InvalidDataException("Manual wait belongs to another reference.");
                 var source = records.GetEffective(voice.Sound);
                 if (source.Signature != "SOUN" ||
-                    !Convert.ToHexString(SHA256.HashData(source.ReadData())).Equals(voice.SoundSha256, StringComparison.OrdinalIgnoreCase))
+                    !source.ReadDataHash().Equals(voice.SoundSha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Manual wait differs from the winning source sound.");
                 var entry = instance.AnimationSoundEvents.FindEvent(voice.Generation);
                 if (entry is null || entry.End != FalloutAnimationSoundEnd.Active || entry.Sound != voice.Sound ||

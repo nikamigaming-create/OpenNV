@@ -35,7 +35,8 @@ internal static class QuestMenuContracts
             scripts.Restore(legacy);
             Require(scripts.Capture().Instances.Count == 1, "Legacy parser omitted the newly admitted shared script owner.");
             state.SetRunning(Key(0x100), false);
-            var before = scripts.Capture(); scripts.Advance(1, gameMode: false, menus: [1001, 2]);
+            var before = scripts.Capture();
+            scripts.Advance(1, gameMode: false, menus: [1001, 2]);
             Require(JsonSerializer.Serialize(before) == JsonSerializer.Serialize(scripts.Capture()), "Stopped quest advanced a menu clock.");
 
             var context = new FalloutScriptMenus();
@@ -48,12 +49,18 @@ internal static class QuestMenuContracts
                 using (context.Enter(menu))
                     Require(context.Query(menu) == 1 && context.Query(2) == 1 && context.Query(1) == 0 && context.Query(1056) == 0,
                         "Loading/session menu lost its identity or selected a Pip-Boy/VATS filter.");
-            Reject(() => context.Publish(true, [1001])); Require(context.Query(1001) == 1, "Invalid frame mutated menu identity.");
-            Reject(() => context.Query(double.NaN)); context.Publish(true);
+            Reject(() => context.Publish(true, [1001]));
+            Require(context.Query(1001) == 1, "Invalid frame mutated menu identity.");
+            Reject(() => context.Query(double.NaN));
+            context.Publish(true);
             Require(context.Query() == 0 && context.Query(1001) == 0, "Closed menu retained script-visible identity.");
             Console.WriteLine("OPENNV_QUEST_MENU_CONTRACT_PASS sharedClock=true sourceOrder=true dynamicFilter=true return=true failurePrefix=true coldFault=true queryOwner=true parserMigration=true stopped=true parity=unverified");
         }
-        finally { foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file); Directory.Delete(directory); }
+        finally
+        {
+            foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file);
+            Directory.Delete(directory);
+        }
     }
 
     private static void Check(FalloutPluginStack records, bool shared)
@@ -67,24 +74,31 @@ internal static class QuestMenuContracts
         scripts.Advance(0, gameMode: false, menus: [1001, 2]);
         Require(state.Variable(Key(0x100), 1) == 123 && scripts.Capture().Instances.Single() is { Executions: 1, Error: null },
             "Source menu blocks lost order, dynamic filter, shared query or invocation ownership.");
-        state.SetVariable(Key(0x100), 1, 0); scripts.Advance(0);
+        state.SetVariable(Key(0x100), 1, 0);
+        scripts.Advance(0);
         Require(state.Variable(Key(0x100), 1) == 45, "Multiple GameMode blocks did not share source order.");
-        state.SetVariable(Key(0x100), 1, 0); state.SetVariable(Key(0x100), 3, 1);
+        state.SetVariable(Key(0x100), 1, 0);
+        state.SetVariable(Key(0x100), 3, 1);
         scripts.Advance(0, gameMode: false, menus: [1001, 2]);
         Require(state.Variable(Key(0x100), 1) == 1, "Return did not stop later event blocks.");
-        state.SetVariable(Key(0x100), 1, 0); state.SetVariable(Key(0x100), 3, 0); state.SetVariable(Key(0x100), 4, 1);
+        state.SetVariable(Key(0x100), 1, 0);
+        state.SetVariable(Key(0x100), 3, 0);
+        state.SetVariable(Key(0x100), 4, 1);
         scripts.Advance(0, gameMode: false, menus: [1001, 2]);
         var failed = scripts.Capture();
         Require(state.Variable(Key(0x100), 1) == 1 && failed.Instances.Single().Error is not null,
             "Failed menu block lost its prefix or executed later statements.");
         scripts.Advance(1, gameMode: false, menus: [1001, 2]);
         Require(JsonSerializer.Serialize(failed) == JsonSerializer.Serialize(scripts.Capture()), "Failed menu invocation retried.");
-        var coldState = new FalloutQuestState(records); coldState.Restore(state.Capture());
-        var cold = Scripts(records, coldState); cold.Restore(JsonSerializer.Deserialize<FalloutQuestScriptsSnapshot>(JsonSerializer.Serialize(failed))!);
+        var coldState = new FalloutQuestState(records);
+        coldState.Restore(state.Capture());
+        var cold = Scripts(records, coldState);
+        cold.Restore(JsonSerializer.Deserialize<FalloutQuestScriptsSnapshot>(JsonSerializer.Serialize(failed))!);
         cold.Advance(1, gameMode: false, menus: [1001, 2]);
         Require(coldState.Variable(Key(0x100), 1) == 1 && cold.Capture().Instances.Single().Error == failed.Instances.Single().Error,
             "Cold restoration retried or discarded a reached menu failure.");
-        var unknownState = new FalloutQuestState(records); var unknown = Scripts(records, unknownState);
+        var unknownState = new FalloutQuestState(records);
+        var unknown = Scripts(records, unknownState);
         unknown.Advance(0, gameMode: false);
         Require(unknownState.Variable(Key(0x100), 1) == 1 && unknown.Capture().Instances.Single().Error is not null,
             "Missing native menu identity silently selected a filtered block.");
@@ -96,7 +110,8 @@ internal static class QuestMenuContracts
         Require(claimedState.Variable(Key(0x100), 1) == 123 && claimed.Menus.Query() == 0 &&
             claimed.Capture().Instances.Single().Clock!.Invocations == 0,
             "Claimed menu handoff lost unfiltered blocks, source order or its caller context, or advanced the clock twice.");
-        world.Menus.Publish(false, [1001]); world.Dispose();
+        world.Menus.Publish(false, [1001]);
+        world.Dispose();
         Require(world.Menus.Query() == 0, "World retirement retained a menu frame.");
     }
 
@@ -105,11 +120,14 @@ internal static class QuestMenuContracts
     private static FalloutFormKey Key(uint id) => new("Menus.esm", id);
     private static byte[] Fixture()
     {
-        var header = new byte[20]; header[16] = 1; BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 4);
+        var header = new byte[20];
+        header[16] = 1;
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), 4);
         var script = Field("SCHR", header).Concat(Field("SCTX", Text(Body)));
         foreach (var (name, index) in new[] { "trace", "filter", "stop", "failure" }.Select((name, index) => (name, index + 1)))
         {
-            var local = new byte[24]; BinaryPrimitives.WriteUInt32LittleEndian(local, (uint)index);
+            var local = new byte[24];
+            BinaryPrimitives.WriteUInt32LittleEndian(local, (uint)index);
             script = script.Concat(Field("SLSD", local)).Concat(Field("SCVR", Text(name)));
         }
         return Record("TES4", 0, Field("HEDR", new byte[12]))
@@ -119,16 +137,25 @@ internal static class QuestMenuContracts
     private static byte[] Text(string text) => Encoding.ASCII.GetBytes(text + '\0');
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, byte[] data)
     {
-        var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
-        data.CopyTo(bytes, 24); return bytes;
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
     private static void TitleLifecycle()
     {
         Require(FalloutBitmapFont.DecodeCredits([0x92, 0xe9]) == "\u2019\u00e9" &&

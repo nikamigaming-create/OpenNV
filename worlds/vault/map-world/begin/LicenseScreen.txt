@@ -1,0 +1,73 @@
+; The text is phosphor on the actual glass. Keep the room and its controls visible.
+ref rMachine
+ref rCard
+ref rBank
+int iUse
+int iSlide
+int iPicture
+int iError
+begin function {}
+    let rMachine := GetFormFromMod "OpenNV.esp" "000A61"
+    if IsFormValid rMachine == 0 || MenuMode
+        return
+    endif
+    let iError := player.AuxVarGetFlt "*FCLError"
+    let iPicture := player.AuxVarGetFlt "*FCLPhotoState"
+    let iUse := player.AuxVarGetFlt "*FCLMode" == 1
+    if player.AuxVarGetFlt "_FCLTray" == 2
+        let iSlide := 6
+    elseif player.AuxVarGetFlt "_FCLTray" == 1 || player.AuxVarGetFlt "*FCLSigning"
+        let iSlide := 5
+    elseif player.AuxVarGetFlt "*FCLMode" == 3 && player.AuxVarGetFlt "*FCLReassign" == 1 && player.AuxVarGetFlt "_FCLIssued"
+        let iUse := 1
+        if iError >= 4
+            let iSlide := 8
+        elseif player.AuxVarGetFlt "*FCLPoints" || iError == 3
+            let iSlide := 3
+        else
+            let iSlide := 9
+        endif
+    elseif player.AuxVarGetFlt "_FCLIssued"
+        let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+        if player.GetItemCount rCard
+            let iSlide := 7
+        else
+            let iSlide := 10
+        endif
+    elseif player.AuxVarGetFlt "*FCLMode" == 1
+        if iError >= 4
+            let iSlide := 8
+        elseif iError > 0
+            let iSlide := iError
+        elseif player.AuxVarSize "*FCLApplicant" == 0
+            let iSlide := 1
+        elseif iPicture != 1 && iPicture != 5 && iPicture != 2 && player.AuxVarGetFlt "*FCLNoCamera" == 0
+            let iSlide := 2
+        elseif player.AuxVarGetFlt "*FCLTested" == 0 || player.AuxVarGetFlt "*FCLPoints"
+            let iSlide := 3
+        else
+            let iSlide := 4
+        endif
+    endif
+    if player.AuxVarGetFlt "*FCLSlide" == iSlide && player.AuxVarGetFlt "*FCLRedraw" == 0
+        return
+    endif
+    rMachine.SetNifBlockFlag "FCCardCRT" 0 (iSlide != 0)
+    rMachine.SetNifBlockFlag "FCCardCRT1" 0 (iSlide != 1)
+    rMachine.SetNifBlockFlag "FCCardCRT2" 0 (iSlide != 2)
+    rMachine.SetNifBlockFlag "FCCardCRT3" 0 (iSlide != 3)
+    rMachine.SetNifBlockFlag "FCCardCRT4" 0 (iSlide != 4)
+    rMachine.SetNifBlockFlag "FCCardCRT5" 0 (iSlide != 5)
+    rMachine.SetNifBlockFlag "FCCardCRT6" 0 (iSlide != 6)
+    rMachine.SetNifBlockFlag "FCCardCRT7" 0 (iSlide != 7)
+    rMachine.SetNifBlockFlag "FCCardCRT8" 0 (iSlide != 8)
+    rMachine.SetNifBlockFlag "FCCardCRT9" 0 (iSlide != 9)
+    rMachine.SetNifBlockFlag "FCCardCRT10" 0 (iSlide != 10)
+    player.AuxVarSetFlt "*FCLSlide" iSlide
+    let rBank := CompileScript "FCVault/DialPaint.txt"
+    if eval Call rBank iUse
+        player.AuxVarSetFlt "*FCLRedraw" 0
+    else
+        player.AuxVarSetFlt "*FCLRedraw" 1
+    endif
+end

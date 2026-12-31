@@ -22,7 +22,8 @@ internal sealed class RigFileCommandChannel : IDisposable
     {
         if (!Path.IsPathFullyQualified(directory) || !Directory.Exists(directory) || processId <= 0)
             throw new ArgumentException("Rig control requires an existing absolute channel and actual PID.");
-        _directory = Path.GetFullPath(directory); _pid = processId;
+        _directory = Path.GetFullPath(directory);
+        _pid = processId;
         _process = Process.GetProcessById(processId);
         _ = _process.Handle;
         _ = _process.StartTime; // Keep actual process identity/handle, not a reusable PID alone.
@@ -34,7 +35,9 @@ internal sealed class RigFileCommandChannel : IDisposable
         {
             owned = new(_ownerPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read);
             _owner = owned;
-            var bytes = Encoding.UTF8.GetBytes(_token); _owner.Write(bytes); _owner.Flush(true);
+            var bytes = Encoding.UTF8.GetBytes(_token);
+            _owner.Write(bytes);
+            _owner.Flush(true);
             _cursor = ReadState().GetProperty("nextCommandRequest").GetInt64();
             var commands = Directory.EnumerateFiles(_directory, "*.command").Take(100_001).ToArray();
             if (commands.Length > 100_000 || commands.Any(path => !long.TryParse(Path.GetFileNameWithoutExtension(path),
@@ -45,7 +48,8 @@ internal sealed class RigFileCommandChannel : IDisposable
         {
             owned?.Dispose();
             if (owned is not null) File.Delete(_ownerPath);
-            _process.Dispose(); throw;
+            _process.Dispose();
+            throw;
         }
     }
 
@@ -81,11 +85,19 @@ internal sealed class RigFileCommandChannel : IDisposable
             try
             {
                 using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
-                { var bytes = Encoding.UTF8.GetBytes(text); stream.Write(bytes); stream.Flush(true); }
+                {
+                    var bytes = Encoding.UTF8.GetBytes(text);
+                    stream.Write(bytes);
+                    stream.Flush(true);
+                }
                 File.Move(temporary, path);
             }
-            finally { if (File.Exists(temporary)) File.Delete(temporary); }
-            _unreturned = request; _cursor = checked(request + 1);
+            finally
+            {
+                if (File.Exists(temporary)) File.Delete(temporary);
+            }
+            _unreturned = request;
+            _cursor = checked(request + 1);
         }
         var receipt = await SettleAsync(cancellationToken);
         return (request, receipt!.Value);
@@ -144,7 +156,8 @@ internal sealed class RigFileCommandChannel : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return; _disposed = true;
+        if (_disposed) return;
+        _disposed = true;
         try
         {
             using var writer = LockWriter();

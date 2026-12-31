@@ -59,7 +59,8 @@ internal static class OwnedCompanionPackageProbe
         world.InitializeActorTemplates(placed, 1);
         if (world.Health(placed).Base != 180 || world.Placement(placed).Cell == world.Get(placed).Cell)
             throw new InvalidDataException("Moved actor used its source holding cell for encounter admission.");
-        var talked = false; var distantRequested = false;
+        var talked = false;
+        var distantRequested = false;
         float Condition(FalloutCondition condition) => condition.Function switch
         {
             50 => talked ? 1 : 0,

@@ -21,8 +21,12 @@ internal static class OwnedIngestibleProbe
         {
             if (field.Data.Length != 8) throw new InvalidDataException("Source inventory entry is malformed.");
             var item = owner.Plugin.AdjustFormId(BinaryPrimitives.ReadUInt32LittleEndian(field.Data.Span));
-            return new { item = item.ToString(), signature = records.GetEffective(item).Signature,
-                count = BinaryPrimitives.ReadInt32LittleEndian(field.Data.Span[4..]) };
+            return new
+            {
+                item = item.ToString(),
+                signature = records.GetEffective(item).Signature,
+                count = BinaryPrimitives.ReadInt32LittleEndian(field.Data.Span[4..])
+            };
         }).ToArray();
         var foods = inventory.Contents.Items.Where(item => world.IsActorFood(item.FormKey))
             .Select(item => new { item = item.FormKey.ToString(), item.Count }).ToArray();
@@ -43,8 +47,11 @@ internal static class OwnedIngestibleProbe
         var candidateFoods = possible.Where(key => records.GetEffective(key).Signature == "ALCH" && world.IsActorFood(key))
             .Select(key => FalloutIngestible.Read(records, key)).Select(value => new
             {
-                item = value.Form.ToString(), value.Flags, script = value.Script?.ToString(),
-                withdrawal = value.Withdrawal?.ToString(), value.AddictionChance,
+                item = value.Form.ToString(),
+                value.Flags,
+                script = value.Script?.ToString(),
+                withdrawal = value.Withdrawal?.ToString(),
+                value.AddictionChance,
                 poisonOnly = value.Effects.Count > 0 && value.Effects.All(effect => (effect.Flags & 5) == 5)
             }).ToArray();
         if (validateTraversal)
@@ -58,7 +65,8 @@ internal static class OwnedIngestibleProbe
             if (!ordered.Select(item => item.FormKey).ToHashSet().SetEquals(inventory.Contents.Items.Select(item => item.FormKey)))
                 throw new InvalidDataException("Owned native inventory traversal lost materialized forms.");
             var captured = world.Capture();
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(captured);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(captured);
             var retained = cold.Inventory(actor, 1, globals).Capture();
             if (JsonSerializer.Serialize(inventory.Capture()) != JsonSerializer.Serialize(retained))
                 throw new InvalidDataException("Owned cold inventory rerolled or reordered materialization provenance.");
@@ -66,9 +74,18 @@ internal static class OwnedIngestibleProbe
                 $"items={ordered.Count} foods={ordered.Count(item => world.IsActorFood(item.FormKey))} sourceBound=true cold=true " +
                 "addictiveFoodEligible=true nativeMealChoiceAndParity=separate");
         }
-        Console.WriteLine(JsonSerializer.Serialize(new { kind = "owned-actor-food-source", actor = actor.ToString(),
-            sourceOwner = owner.FormKey.ToString(), source, resolvedFoods = foods, candidateFoods,
-            random = "fresh-source-resolution", traversal = inventory.Contents.CaptureTraversal(), gameplay = "separate" }));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            kind = "owned-actor-food-source",
+            actor = actor.ToString(),
+            sourceOwner = owner.FormKey.ToString(),
+            source,
+            resolvedFoods = foods,
+            candidateFoods,
+            random = "fresh-source-resolution",
+            traversal = inventory.Contents.CaptureTraversal(),
+            gameplay = "separate"
+        }));
     }
 
     internal static void Run(string root)
@@ -102,14 +119,19 @@ internal static class OwnedIngestibleProbe
         var waterColdVitals = new FalloutPlayerVitals(records, player, new(5, 5, 5, 5, 5, 5, 5), waterVitals.State);
         var waterCold = new FalloutPlayerIngestibles(records, waterInventory, waterColdVitals, body, _ => 50, _ => false, () => false);
         waterCold.Restore(JsonSerializer.Deserialize<FalloutIngestiblesSnapshot>(JsonSerializer.Serialize(waterOwner.Capture()))!);
-        waterOwner.Advance(100); waterCold.Advance(100);
+        waterOwner.Advance(100);
+        waterCold.Advance(100);
         var healingEffect = waterSource.Effects.Single(effect => effect.ActorValue == 16);
         var waterExpected = waterBefore + healingEffect.Magnitude * healingEffect.EffectiveDuration;
         if (waterVitals.State.ExactHitPoints != waterExpected || waterColdVitals.State.ExactHitPoints != waterExpected ||
             waterOwner.Capture().Effects.Count != 0)
             throw new InvalidDataException("Owned water actor effect lost its duration or cold remainder.");
         var hardcoreWater = new FalloutPlayerIngestibles(records, waterInventory, waterVitals, body, _ => 50, _ => false, () => true);
-        try { hardcoreWater.PrepareActorEffect(waterSpell); throw new InvalidDataException("Unsupported dehydration effect was admitted."); }
+        try
+        {
+            hardcoreWater.PrepareActorEffect(waterSpell);
+            throw new InvalidDataException("Unsupported dehydration effect was admitted.");
+        }
         catch (NotSupportedException) { }
         if (waterVitals.State.ExactHitPoints != waterExpected || hardcoreWater.Capture().Effects.Count != 0)
             throw new InvalidDataException("Unsupported dehydration partially applied water healing.");
@@ -118,7 +140,8 @@ internal static class OwnedIngestibleProbe
             (FalloutGameSettingFloats.Read(records, "fMagicMedicineSkillBase") + FalloutGameSettingFloats.Read(records, "fMagicMedicineSkillMult") * .5f);
         foreach (var hardcore in new[] { false, true })
         {
-            var inventory = new FalloutPlayerInventory(); inventory.Add(records, form, 2, 1, true);
+            var inventory = new FalloutPlayerInventory();
+            inventory.Add(records, form, 2, 1, true);
             var vitals = new FalloutPlayerVitals(records, player, new(5, 5, 5, 5, 5, 5, 5));
             vitals.Damage(100);
             var before = vitals.State.ExactHitPoints;
@@ -137,14 +160,17 @@ internal static class OwnedIngestibleProbe
                 JsonSerializer.Deserialize<GameplayVitals>(JsonSerializer.Serialize(vitals.State))!);
             var cold = new FalloutPlayerIngestibles(records, inventory, restoredVitals, body, _ => 50, _ => false, () => hardcore);
             cold.Restore(JsonSerializer.Deserialize<FalloutIngestiblesSnapshot>(JsonSerializer.Serialize(owner.Capture()))!);
-            owner.Advance(4.5); cold.Advance(4.5);
+            owner.Advance(4.5);
+            cold.Advance(4.5);
             if (MathF.Abs(vitals.State.ExactHitPoints - before - expectedMagnitude) > .001f ||
                 restoredVitals.State.ExactHitPoints != vitals.State.ExactHitPoints || owner.Capture().Effects.Count != 0)
                 throw new InvalidDataException("Owned Stimpak timing or cold healing total diverged.");
         }
         var cactus = FalloutDialogueTopic.Find(records, "ALCH", "NVFreshBarrelCactusFruit").FormKey;
-        var foodInventory = new FalloutPlayerInventory(); foodInventory.Add(records, cactus, 1, 1, true);
-        var foodPools = new FalloutPlayerActorValues(records); foodPools.BindConstantModifiers((_, _) => []);
+        var foodInventory = new FalloutPlayerInventory();
+        foodInventory.Add(records, cactus, 1, 1, true);
+        var foodPools = new FalloutPlayerActorValues(records);
+        foodPools.BindConstantModifiers((_, _) => []);
         var foodVitals = new FalloutPlayerVitals(records, player, new(5, 5, 5, 5, 5, 5, 5));
         foodVitals.Damage(50);
         var foodHealth = foodVitals.State.ExactHitPoints;
@@ -166,7 +192,8 @@ internal static class OwnedIngestibleProbe
             throw new InvalidDataException("Owned cactus modifier did not expire once at its source duration.");
         Console.WriteLine("OPENNV_OWNED_FOOD_EFFECT_PASS cactus=true survivalScale=true timedHealth=true temporaryEndurance=true hardcoreConditions=false nativeEat=unverified");
         var meat = FalloutDialogueTopic.Find(records, "ALCH", "NVGeckoMeat").FormKey;
-        var meatInventory = new FalloutPlayerInventory(); meatInventory.Add(records, meat, 1, 1, true);
+        var meatInventory = new FalloutPlayerInventory();
+        meatInventory.Add(records, meat, 1, 1, true);
         var meatVitals = new FalloutPlayerVitals(records, player, new(5, 5, 5, 5, 5, 5, 5));
         meatVitals.Damage(50);
         var meatBefore = meatVitals.State.ExactHitPoints;
@@ -174,7 +201,8 @@ internal static class OwnedIngestibleProbe
             value => value == 20 ? 25 : 50, _ => false, () => false, foodPools);
         var meatEffects = FalloutIngestible.Read(records, meat).Effects;
         var rads = meatEffects.Single(effect => effect.ActorValue == 54);
-        meatOwner.Prepare(meat).Commit(); meatOwner.Advance(60);
+        meatOwner.Prepare(meat).Commit();
+        meatOwner.Advance(60);
         var healing = meatEffects.Single(effect => effect.ActorValue == 16);
         var healingScale = FalloutGameSettingFloats.Read(records, "fMagicSurvivalSkillBase") +
             FalloutGameSettingFloats.Read(records, "fMagicSurvivalSkillMult") * .5f;

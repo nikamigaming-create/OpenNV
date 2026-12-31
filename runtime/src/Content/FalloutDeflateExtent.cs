@@ -112,21 +112,33 @@ internal static class FalloutDeflateExtent
         while (used < lengths.Length)
         {
             var symbol = codeTree.Read(ref input);
-            if (symbol <= 15) { lengths[used++] = (byte)symbol; continue; }
+            if (symbol <= 15)
+            {
+                lengths[used++] = (byte)symbol;
+                continue;
+            }
             int repeat;
             byte value;
             switch (symbol)
             {
                 case 16:
                     if (used == 0) throw input.Error("repeat has no preceding code length");
-                    value = lengths[used - 1]; repeat = input.Read(2) + 3;
+                    value = lengths[used - 1];
+                    repeat = input.Read(2) + 3;
                     break;
-                case 17: value = 0; repeat = input.Read(3) + 3; break;
-                case 18: value = 0; repeat = input.Read(7) + 11; break;
+                case 17:
+                    value = 0;
+                    repeat = input.Read(3) + 3;
+                    break;
+                case 18:
+                    value = 0;
+                    repeat = input.Read(7) + 11;
+                    break;
                 default: throw input.Error("unknown code-length symbol");
             }
             if (repeat > lengths.Length - used) throw input.Error("code-length repeat exceeds both alphabets");
-            lengths.AsSpan(used, repeat).Fill(value); used += repeat;
+            lengths.AsSpan(used, repeat).Fill(value);
+            used += repeat;
         }
         if (lengths[256] == 0) throw input.Error("dynamic literal tree has no end-of-block symbol");
         return (new(lengths.AsSpan(0, literalCount)), new(lengths.AsSpan(literalCount), allowEmpty: true));
@@ -142,8 +154,10 @@ internal static class FalloutDeflateExtent
     private static Huffman FixedLiterals()
     {
         var lengths = new byte[288];
-        lengths.AsSpan(0, 144).Fill(8); lengths.AsSpan(144, 112).Fill(9);
-        lengths.AsSpan(256, 24).Fill(7); lengths.AsSpan(280, 8).Fill(8);
+        lengths.AsSpan(0, 144).Fill(8);
+        lengths.AsSpan(144, 112).Fill(9);
+        lengths.AsSpan(256, 24).Fill(7);
+        lengths.AsSpan(280, 8).Fill(8);
         return new(lengths);
     }
 
@@ -166,7 +180,8 @@ internal static class FalloutDeflateExtent
             {
                 if (length > 15) throw new InvalidDataException("Invalid DEFLATE Huffman code length.");
                 if (length == 0) continue;
-                _counts[length]++; _maximum = Math.Max(_maximum, length);
+                _counts[length]++;
+                _maximum = Math.Max(_maximum, length);
             }
             var available = 1;
             var total = 0;

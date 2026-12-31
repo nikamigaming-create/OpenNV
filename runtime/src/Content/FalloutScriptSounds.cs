@@ -58,13 +58,20 @@ internal sealed partial class FalloutScriptSounds(FalloutPluginStack records, Fa
         Func<FalloutScriptSoundRequest, FalloutScriptSoundPlayback> prepare, bool stereo)
     {
         if (_binding is not null) throw new InvalidOperationException("Script sounds already have a presentation owner.");
-        ArgumentNullException.ThrowIfNull(variants); ArgumentNullException.ThrowIfNull(prepare);
-        var binding = new Binding(variants, prepare, stereo); _binding = binding;
-        return new Scope(() => { if (_binding == binding) Clear(); });
+        ArgumentNullException.ThrowIfNull(variants);
+        ArgumentNullException.ThrowIfNull(prepare);
+        var binding = new Binding(variants, prepare, stereo);
+        _binding = binding;
+        return new Scope(() =>
+        {
+            if (_binding == binding) Clear();
+        });
     }
 
     internal void Play(FalloutFormKey caller, FalloutFormKey sound, bool systemSound = false)
         => Play(caller, sound, systemSound, null);
+
+    internal bool Bound => _binding is not null;
 
     internal void PlayAtReference(FalloutFormKey reference, FalloutFormKey sound)
     {
@@ -93,7 +100,7 @@ internal sealed partial class FalloutScriptSounds(FalloutPluginStack records, Fa
             // environmental, submersion and stereo/LFE presentation gaps.
             var random = new FalloutSoundRandomState(_random.State);
             var selection = FalloutAnimationSound.Select(reference is null ? source with { Flags = source.Flags | FalloutSoundFlags.TwoDimensional } : source,
-                binding.Variants(source), random, ownsLoopStop: true, stereoOutput: binding.Stereo);
+                binding.Variants(source), random, ownsLoopStop: true, stereoOutput: binding.Stereo, supportsRadiusLoop: reference is not null);
             if (selection.Play && !Path.GetExtension(selection.Path!).Equals(".wav", StringComparison.OrdinalIgnoreCase))
                 throw FalloutSoundPlaybackContract.Unsupported(source, "PlaySound for a non-WAV ambient effect");
             var request = new FalloutScriptSoundRequest(checked(_requests + 1), caller, source, selection, systemSound, reference);
@@ -109,14 +116,24 @@ internal sealed partial class FalloutScriptSounds(FalloutPluginStack records, Fa
                     throw new InvalidDataException("Prepared script sound has no matching owned media identity or duration.");
                 }
             }
-            _random.Restore(random.State); _requests = request.Id;
-            LastRequest = request; LastMedia = playback?.Media;
+            _random.Restore(random.State);
+            _requests = request.Id;
+            LastRequest = request;
+            LastMedia = playback?.Media;
             LastDisposition = selection.Play ? "queued-menu" : "source-sound-chance-skipped";
             if (playback is not null)
             {
-                var voice = new Voice(request, playback); _voices.Add(request.Id, voice);
+                var voice = new Voice(request, playback);
+                _voices.Add(request.Id, voice);
                 try { Update(voice, menus.Query() == 0); }
-                catch { _voices.Remove(request.Id); voice.Registration?.Dispose(); playback.Release(); LastDisposition = "failed-start"; throw; }
+                catch
+                {
+                    _voices.Remove(request.Id);
+                    voice.Registration?.Dispose();
+                    playback.Release();
+                    LastDisposition = "failed-start";
+                    throw;
+                }
             }
         }
         catch (FalloutPluginFormatException error)
@@ -138,8 +155,12 @@ internal sealed partial class FalloutScriptSounds(FalloutPluginStack records, Fa
             try { Update(voice, gameMode); }
             catch (Exception error)
             {
-                LastError = error.Message; LastDisposition = "failed-playback";
-                _voices.Remove(voice.Request.Id); voice.Registration?.Dispose(); voice.Playback.Release(); throw;
+                LastError = error.Message;
+                LastDisposition = "failed-playback";
+                _voices.Remove(voice.Request.Id);
+                voice.Registration?.Dispose();
+                voice.Playback.Release();
+                throw;
             }
         }
     }
@@ -150,7 +171,8 @@ internal sealed partial class FalloutScriptSounds(FalloutPluginStack records, Fa
         if (voice.Phase == "queued-menu")
         {
             if (!audible) return;
-            voice.Phase = "playing"; LastDisposition = "source-sound-playing";
+            voice.Phase = "playing";
+            LastDisposition = "source-sound-playing";
             voice.Registration = records.SoundVoices.Register(voice.Request.Source.FormKey, voice.Request.Reference,
                 voice.Request.Reference is null ? "PlaySound" : "PlaySound3D",
                 () => _voices.ContainsKey(voice.Request.Id), () => StopVoice(voice),
@@ -159,33 +181,50 @@ internal sealed partial class FalloutScriptSounds(FalloutPluginStack records, Fa
         }
         else if (audible == (voice.Phase == "paused-menu"))
         {
-            voice.Playback.Pause(!audible); voice.Phase = audible ? "playing" : "paused-menu";
+            voice.Playback.Pause(!audible);
+            voice.Phase = audible ? "playing" : "paused-menu";
         }
     }
 
     internal void Complete(long id)
     {
         if (!_voices.Remove(id, out var voice)) return;
-        _completed++; LastDisposition = "source-sound-completed"; voice.Registration?.Dispose(); voice.Playback.Release();
+        _completed++;
+        LastDisposition = "source-sound-completed";
+        voice.Registration?.Dispose();
+        voice.Playback.Release();
     }
 
     private void StopVoice(Voice voice)
     {
         if (!_voices.Remove(voice.Request.Id)) return;
-        ++_cancelled; LastDisposition = "source-sound-stopped";
-        voice.Registration?.Dispose(); voice.Playback.Release();
+        ++_cancelled;
+        LastDisposition = "source-sound-stopped";
+        voice.Registration?.Dispose();
+        voice.Playback.Release();
     }
 
     internal void Clear()
     {
         _binding = null;
-        var voices = _voices.Values.ToArray(); _voices.Clear();
-        foreach (var voice in voices) { _cancelled++; voice.Registration?.Dispose(); voice.Playback.Release(); }
+        var voices = _voices.Values.ToArray();
+        _voices.Clear();
+        foreach (var voice in voices)
+        {
+            _cancelled++;
+            voice.Registration?.Dispose();
+            voice.Playback.Release();
+        }
         if (voices.Length != 0) LastDisposition = "session-retired";
     }
     private sealed class Scope(Action release) : IDisposable
     {
         private Action? _release = release;
-        public void Dispose() { var release = _release; _release = null; release?.Invoke(); }
+        public void Dispose()
+        {
+            var release = _release;
+            _release = null;
+            release?.Invoke();
+        }
     }
 }

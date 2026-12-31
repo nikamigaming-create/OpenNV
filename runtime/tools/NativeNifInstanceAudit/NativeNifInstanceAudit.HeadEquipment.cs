@@ -80,7 +80,8 @@ public partial class NativeNifInstanceAudit
             var skeleton = NativeNifMeshBuilder.BuildActorSkeleton(skeletonBytes, .0142875f);
             try
             {
-                AddChild(skeleton.Node); skeleton.Node.Scale = Vector3.One * appearance.Height;
+                AddChild(skeleton.Node);
+                skeleton.Node.Scale = Vector3.One * appearance.Height;
                 var scene = NativeNifMeshBuilder.AddActorPart(model, skeleton,
                     materialOverride: (source, geometry) => NativeNpcMaterial.Resolve(appearance, part, source, geometry, records, Colors.Black, content),
                     contentSource: content, bipedSlots: part.BipedSlots);

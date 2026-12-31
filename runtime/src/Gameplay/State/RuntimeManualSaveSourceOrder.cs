@@ -17,11 +17,14 @@ internal sealed class RuntimeManualSaveSourceOrder : IDisposable
 
     internal RuntimeManualSaveSourceOrder(FalloutScriptManualSaveRequests source, RuntimeManualSaveReceipt manual, ulong phase)
     {
-        _source = source; _manual = manual; _startedPhase = phase;
+        _source = source;
+        _manual = manual;
+        _startedPhase = phase;
         source.RequireNoFailure();
         if (source.WritingRequestedSlot || source.EnteredInvocations != 0 || source.ObservedEnginePhase != phase)
             throw new NotSupportedException("Source ForceSave has no matching quiescent engine phase for ordered preparation.");
-        _original = Copy(source.Receipt); _expected = _original;
+        _original = Copy(source.Receipt);
+        _expected = _original;
         if (source.Pending && (_original is not { Sites.Count: > 0, Invocations.Count: > 0 } ||
             _original.RequestedPhase > phase || _original.Invocations!.Any(invocation => !invocation.Ended)))
             throw new NotSupportedException("Ordered ForceSave requires every original requesting invocation genuinely ended.");
@@ -101,5 +104,9 @@ internal sealed class RuntimeManualSaveSourceOrder : IDisposable
         left.Disposition == right.Disposition && left.Error == right.Error && left.SlotPath == right.SlotPath &&
         left.Sites.SequenceEqual(right.Sites) && (left.Invocations ?? []).SequenceEqual(right.Invocations ?? []);
 
-    public void Dispose() { _disposed = true; _draining = false; }
+    public void Dispose()
+    {
+        _disposed = true;
+        _draining = false;
+    }
 }

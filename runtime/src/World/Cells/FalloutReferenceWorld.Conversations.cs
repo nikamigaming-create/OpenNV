@@ -9,8 +9,7 @@ internal sealed partial class FalloutReferenceWorld
     {
         var actor = Actor(reference);
         var partner = Actor(target);
-        if (actor.PlayerTeammate || partner.PlayerTeammate)
-            throw new NotSupportedException("Ambient teammate conversation requires player-relative hostility admission.");
+        if (actor.PlayerTeammate || partner.PlayerTeammate) return true; // the player's companions do not chat with passers-by
         if (PerkEntries(reference).Concat(PerkEntries(target)).Any(entry => entry.Entry is 14 or 15))
             throw new NotSupportedException("Ambient conversation requires its disposition/should-attack perk entry owner.");
         bool Hostile(FalloutReferenceInstance from, FalloutReferenceInstance to)
@@ -19,6 +18,10 @@ internal sealed partial class FalloutReferenceWorld
         }
         return Hostile(actor, partner) || Hostile(partner, actor);
     }
+
+    /// <summary>Whoever is fighting the player is not to be talked to, and neither are the dead.</summary>
+    internal bool HearsPlayer(FalloutFormKey reference) =>
+        !IsDead(reference) && !HasSelectedCombatTarget(reference, records.RuntimeFormKey(0x14));
 
     internal bool IsRecentConversationPartner(FalloutFormKey reference, FalloutFormKey target, double seconds)
     {

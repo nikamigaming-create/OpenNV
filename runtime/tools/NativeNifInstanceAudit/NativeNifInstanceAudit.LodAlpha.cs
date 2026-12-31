@@ -30,7 +30,8 @@ public partial class NativeNifInstanceAudit
                 // the exact byte boundary; use the actual production shader.
                 foreach (var alpha in new byte[] { 0, 128, 129, 255 })
                 {
-                    image.Fill(new Color(1, 1, 1, alpha / 255f)); texture.Update(image);
+                    image.Fill(new Color(1, 1, 1, alpha / 255f));
+                    texture.Update(image);
                     for (var frame = 0; frame < 4; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     using var pixels = view.GetTexture().GetImage();
                     var visible = pixels.GetPixel(128, 32).R > .5f;

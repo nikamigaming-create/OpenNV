@@ -1,8 +1,15 @@
 extends SceneTree
 
+var sounds = {}
+
 func _initialize():
+    node_added.connect(observe_sound)
     call_deferred("exercise")
     create_timer(120.0).timeout.connect(func(): fail("timeout"))
+
+func observe_sound(node):
+    if node is AudioStreamPlayer and node.has_meta("opennv_title_sound") and node.has_meta("opennv_menu_sound_source") and node.stream:
+        sounds[str(node.get_meta("opennv_title_sound")).to_lower()] = true
 
 func fail(message):
     push_error("OPENNV_START_MENU_FAIL " + message)
@@ -27,10 +34,13 @@ func click(control):
     await process_frame
 
 func cancel():
+    await key(KEY_ESCAPE)
+
+func key(code):
     for pressed in [true, false]:
         var event = InputEventKey.new()
-        event.keycode = KEY_ESCAPE
-        event.physical_keycode = KEY_ESCAPE
+        event.keycode = code
+        event.physical_keycode = code
         event.pressed = pressed
         root.push_input(event, true)
         await process_frame
@@ -64,13 +74,34 @@ func exercise():
     if not canvas.get_node("sContinue").disabled or not canvas.get_node("sNew").has_focus():
         fail("fresh session did not focus New with Continue disabled")
         return
-    await click(canvas.get_node("sSettings"))
+    var background = canvas.get_parent().get_node("LoadingBackground")
+    var music = canvas.get_parent().get_node("OwnedMainTitleMusic")
+    var row = canvas.get_node("sNew")
+    if not is_equal_approx(row.size.y, canvas.get_node("sLoad").position.y - row.position.y):
+        fail("title hit regions do not fill each row")
+        return
+    await key(KEY_DOWN)
+    if not canvas.get_node("sLoad").has_focus():
+        fail("keyboard navigation skipped Load")
+        return
+    await key(KEY_DOWN)
+    await key(KEY_ENTER)
     var options = root.find_child("OpenNVRuntimeSettings", true, false)
-    if not options or not paused or canvas.is_visible_in_tree():
+    if not options or not paused or canvas.is_visible_in_tree() or not background.is_visible_in_tree() or not music.can_process():
         fail("settings did not take focus")
         return
     var scale = options.find_child("MouseSensitivityScale", true, false)
     var apply = options.find_child("ApplyRuntimeSettings", true, false)
+    if apply.get_theme_font("font").font_name != canvas.get_parent().get_meta("opennv_ui_font"):
+        fail("settings changed the source font")
+        return
+    root.size = Vector2i(640, 360)
+    await process_frame
+    await process_frame
+    for button in options.find_children("*", "Button", true, false):
+        if not root.get_visible_rect().encloses(button.get_global_rect()):
+            fail("settings action outside resized viewport " + str(button.name))
+            return
     scale.text = "NaN"
     await click(apply)
     if FileAccess.file_exists(path):
@@ -89,6 +120,8 @@ func exercise():
     if paused or not canvas.get_node("sSettings").has_focus():
         fail("settings did not return to title")
         return
+    root.size = Vector2i(1280, 720)
+    await process_frame
     await click(canvas.get_node("sSettings"))
     options = root.find_child("OpenNVRuntimeSettings", true, false)
     if not options or options.find_child("MouseSensitivityScale", true, false).text != "1.5":
@@ -110,10 +143,15 @@ func exercise():
         return
     await click(canvas.get_node("sDownloads"))
     var addons = root.find_child("ActiveAddons", true, false)
-    if not addons or canvas.is_visible_in_tree():
+    if not addons or canvas.is_visible_in_tree() or not background.is_visible_in_tree():
         fail("downloads did not open")
         return
     var count = addons.get_child_count()
+    var boundary = RegEx.create_from_string("[a-z][A-Z]")
+    for entry in addons.get_children():
+        if entry.text.is_empty() or entry.text.ends_with(".esm") or boundary.search(entry.text):
+            fail("unformatted add-on name " + entry.text)
+            return
     if count != int(OS.get_environment("OPENNV_EXPECT_ADDONS")):
         fail("unexpected active DLC count " + str(count))
         return
@@ -122,8 +160,12 @@ func exercise():
         fail("downloads did not restore focus")
         return
     await click(canvas.get_node("sLoad"))
-    if not paused or not root.find_child("SessionMenu", true, false):
+    var browser = root.find_child("SessionMenu", true, false)
+    if not paused or not browser or not background.is_visible_in_tree() or not browser.find_child("Back", true, false).has_focus():
         fail("save browser did not open")
+        return
+    if browser.find_child("LoadSelected", true, false).is_visible_in_tree():
+        fail("empty save browser offered a load action")
         return
     await cancel()
     if paused or not canvas.get_node("sLoad").has_focus():
@@ -137,6 +179,11 @@ func exercise():
     if canvas.has_node("confirm_container") or not canvas.get_node("sNew").has_focus():
         fail("new game cancel failed")
         return
+    for sound in ["uimenufocus", "uimenuok", "uimenuprevnext", "uimenucancel"]:
+        if not sounds.has(sound):
+            fail("missing title event audio " + sound)
+            return
+    print("OPENNV_TITLE_CONTINUITY_PASS keyboard=true resize=true audioSources=", sounds.size())
     var first_id = canvas.get_instance_id()
     if reload_current_scene() != OK:
         fail("title scene reload rejected")

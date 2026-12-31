@@ -25,9 +25,22 @@ internal static class MenuPcButtonContracts
             """);
         var selected = new List<string> { "First", "Second" };
         IReadOnlyList<string>? accepted = null;
-        var resets = 0; var submissions = 0; var submitted = false;
-        Action reset = () => { if (submitted) return; resets++; selected.Clear(); };
-        Action submit = () => { if (submitted) return; submitted = true; submissions++; accepted = selected.ToArray(); };
+        var resets = 0;
+        var submissions = 0;
+        var submitted = false;
+        Action reset = () =>
+        {
+            if (submitted) return;
+            resets++;
+            selected.Clear();
+        };
+        Action submit = () =>
+        {
+            if (submitted) return;
+            submitted = true;
+            submissions++;
+            accepted = selected.ToArray();
+        };
         var actions = new Dictionary<string, Action> { ["ResetAction"] = reset, ["ContinueAction"] = submit };
         var bindings = NativeMenuPcButtons.Bind(source, declaration => actions[declaration.TargetName]);
         Check(bindings.Declarations.Select(value => value.Key).SequenceEqual(new[] { "Z", "X" }) &&
@@ -40,12 +53,14 @@ internal static class MenuPcButtonContracts
         Check(bindings.TryDispatch(Key.Z, true, false) && resets == 1 && selected.Count == 0 && accepted is null,
             "The alternate source Reset did not edit only its actual draft.");
         // The same delegate is used by the mouse target and source shortcut.
-        selected.Add("Third"); reset();
+        selected.Add("Third");
+        reset();
         Check(resets == 2 && selected.Count == 0 && accepted is null, "Mouse/source Reset callbacks diverged.");
         selected.Add("Second");
         Check(bindings.TryDispatch(Key.X, true, false) && submissions == 1 && accepted is not null &&
             accepted.SequenceEqual(new[] { "Second" }), "Alternate source Continue invoked another callback or retained a stale draft.");
-        bindings.TryDispatch(Key.X, true, false); bindings.TryDispatch(Key.Z, true, false);
+        bindings.TryDispatch(Key.X, true, false);
+        bindings.TryDispatch(Key.Z, true, false);
         Check(submissions == 1 && resets == 2, "A completed callback replayed submission or changed the committed draft.");
 
         // An independently authored source can map multiple declared keys to
@@ -114,17 +129,23 @@ internal static class MenuPcButtonContracts
 
     private static void CommittedCallbackFailure()
     {
-        var committed = false; var commits = 0;
+        var committed = false;
+        var commits = 0;
         var failure = new IOException("The actual callback failed after its commit.");
         var bindings = NativeMenuPcButtons.Bind(Menu("""
             <_PCButton_X>Submit</_PCButton_X><rect name="Submit" />
             """), _ => () =>
         {
             if (committed) return;
-            committed = true; commits++;
+            committed = true;
+            commits++;
             throw failure;
         });
-        try { bindings.TryDispatch(Key.X, true, false); throw new InvalidOperationException("Callback failure disappeared."); }
+        try
+        {
+            bindings.TryDispatch(Key.X, true, false);
+            throw new InvalidOperationException("Callback failure disappeared.");
+        }
         catch (IOException error) { Check(ReferenceEquals(error, failure), "Source dispatch replaced the genuine callback failure."); }
         Check(committed && commits == 1, "A callback failure rolled back or lost its actual committed prefix.");
         bindings.TryDispatch(Key.X, true, false);
@@ -134,7 +155,10 @@ internal static class MenuPcButtonContracts
     private static XElement Menu(string body) => FalloutMenuXml.Parse(Encoding.UTF8.GetBytes(
         "<menu name=\"AuthoredMenu\">" + body + "</menu>")).Elements("menu").Single();
 
-    private static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Check(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

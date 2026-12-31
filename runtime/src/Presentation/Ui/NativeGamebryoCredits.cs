@@ -51,16 +51,25 @@ internal sealed partial class NativeGamebryoCredits : Control
                 var argument = value[3..^1];
                 switch (value[1])
                 {
-                    case 'X': x = Coordinate(x, argument); break;
-                    case 'Y': y = Coordinate(y, argument); break;
-                    case 'F': fontId = int.Parse(argument, CultureInfo.InvariantCulture); _ = Font(fontId); break;
+                    case 'X':
+                        x = Coordinate(x, argument);
+                        break;
+                    case 'Y':
+                        y = Coordinate(y, argument);
+                        break;
+                    case 'F':
+                        fontId = int.Parse(argument, CultureInfo.InvariantCulture);
+                        _ = Font(fontId);
+                        break;
                     case 'J':
                         if (argument is not ("L" or "C" or "R")) throw new InvalidDataException("Unknown credits justification.");
-                        justify = argument[0]; break;
+                        justify = argument[0];
+                        break;
                     case 'C':
                         var channels = argument.Split(',').Select(part => byte.Parse(part, CultureInfo.InvariantCulture)).ToArray();
                         if (channels.Length != 4) throw new InvalidDataException("Credits color requires four bytes.");
-                        color = Color.Color8(channels[0], channels[1], channels[2], channels[3]); break;
+                        color = Color.Color8(channels[0], channels[1], channels[2], channels[3]);
+                        break;
                     case 'I':
                         var fields = argument.Split(',', 4);
                         if (fields.Length != 4) throw new InvalidDataException("Invalid credits image command.");
@@ -118,7 +127,14 @@ internal sealed partial class NativeGamebryoCredits : Control
         }
     }
 
-    private void Close() { if (!IsQueuedForDeletion()) { _closed(); QueueFree(); } }
+    private void Close()
+    {
+        if (!IsQueuedForDeletion())
+        {
+            _closed();
+            QueueFree();
+        }
+    }
     private static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
     private static float Coordinate(float current, string value) => value.StartsWith('+') || value.StartsWith('-') ? current + Number(value) : Number(value);
     private sealed record CreditDraw(Vector2 Position, float Height, string? Text, NativeBitmapFontAsset? Font, Texture2D? Image, Vector2 Size, Color Color);

@@ -47,14 +47,18 @@ internal sealed partial class RuntimeNativeCreature
             _clock = state.Animation;
             _pendingSandboxPublished = true;
         }
-        catch { RetireSourceBindings(); throw; }
+        catch
+        {
+            RetireSourceBindings();
+            throw;
+        }
     }
 
     private bool CanCapturePendingSandboxStart() => IsInsideTree() && !HasDetachedPendingSandboxStart && !_sourceBindingsRetired &&
         _aiState is { } state && state.ProcedureCaptureBlocker == FalloutActorPendingSandboxStart.CaptureBlocker &&
         _aiError is null && _failedPackage is null && _initialPackageSelected && _packageSelectionAttempted &&
         _packageSelectionAttempts is > 0 and < long.MaxValue && _aiPackage is { } package && _sandboxPackage?.Form == package.FormKey &&
-        _packageEvents is { Active: { Procedure: 12, Idles.Count: 0 } active, Done: false, Error: null, LastEvent: "POBA" } events &&
+        _packageEvents is { Active: { Sandboxes: true } active, Done: false, Error: null, LastEvent: "POBA" } events &&
         active.Form == package.FormKey && events.LastPackage == package.FormKey && events.Revision is > 0 and < long.MaxValue &&
         Error is null && state.ScriptError is null && state.ScriptStoppedFrame is null &&
         !ScriptIdleActive && !_scriptIdleSourceCancelled && _eventIdleAnimation is null && _eventIdleClock is null &&
@@ -75,9 +79,14 @@ internal sealed partial class RuntimeNativeCreature
     private FalloutActorPendingSandboxStart CapturePendingSandboxStart()
     {
         if (!CanCapturePendingSandboxStart()) throw new NotSupportedException("Pending creature Sandbox has an independent continuation owner.");
-        var state = _aiState!; var records = _aiRecords!; var package = _aiPackage!;
+        var state = _aiState!;
+        var records = _aiRecords!;
+        var package = _aiPackage!;
         var owner = FalloutActorTemplateOwner.Resolve(records, records.GetEffective(state.Base), 32, state.Templates);
-        var basis = Transform.Basis; var position = Transform.Origin; var events = _packageEvents!; var activity = Activity.Capture();
+        var basis = Transform.Basis;
+        var position = Transform.Origin;
+        var events = _packageEvents!;
+        var activity = Activity.Capture();
         var saved = new FalloutActorPendingSandboxStart(state.Reference, owner.FormKey, FalloutActorFurnitureContinuation.RecordHash(owner),
             package.FormKey, FalloutActorFurnitureContinuation.RecordHash(package),
             [basis.X.X, basis.X.Y, basis.X.Z, basis.Y.X, basis.Y.Y, basis.Y.Z, basis.Z.X, basis.Z.Y, basis.Z.Z, position.X, position.Y, position.Z],
@@ -90,17 +99,26 @@ internal sealed partial class RuntimeNativeCreature
 
     private void RestorePendingSandboxStart(FalloutActorPendingSandboxStart saved)
     {
-        var state = _aiState!; var records = _aiRecords!;
+        var state = _aiState!;
+        var records = _aiRecords!;
         saved.Validate(records, state);
         if (!ReferenceEquals(saved, _pendingSandboxStagedReceipt) || _clock.Capture() != state.Animation.Capture())
             throw new InvalidDataException("Pending creature Sandbox lost its detached source or clock.");
         saved.RestoreEvents(records, state, _packageEvents!);
         Activity.Restore(saved.Activity);
-        _aiPackage = records.GetEffective(saved.Package); _sandboxPackage = FalloutSandboxPackage.Read(_aiPackage); _sandboxWander = null;
-        _initialPackageSelected = true; _packageSelectionAttempted = true;
-        _packageSelectionAttempts = saved.SelectionAttempts!.Value; _evaluateRequested = false;
-        _packageClock = saved.PollRemaining; _aiScheduleTime = saved.ScheduleTime; _aiQuestRevision = saved.QuestRevision;
-        _aiError = null; _failedPackage = null; state.ProcedureCaptureBlocker = FalloutActorPendingSandboxStart.CaptureBlocker;
+        _aiPackage = records.GetEffective(saved.Package);
+        _sandboxPackage = FalloutSandboxPackage.Read(_aiPackage);
+        _sandboxWander = null;
+        _initialPackageSelected = true;
+        _packageSelectionAttempted = true;
+        _packageSelectionAttempts = saved.SelectionAttempts!.Value;
+        _evaluateRequested = false;
+        _packageClock = saved.PollRemaining;
+        _aiScheduleTime = saved.ScheduleTime;
+        _aiQuestRevision = saved.QuestRevision;
+        _aiError = null;
+        _failedPackage = null;
+        state.ProcedureCaptureBlocker = FalloutActorPendingSandboxStart.CaptureBlocker;
     }
 
     private void BindPendingSandboxStartCapture()

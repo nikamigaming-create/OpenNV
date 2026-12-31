@@ -28,7 +28,8 @@ public partial class NativeRenderedMenuAudit
             var source = RuntimeLiveContentSource.Current!;
             using var records = FalloutPluginStack.Load(source.PluginSources);
             using var world = new FalloutReferenceWorld(records);
-            var quests = new FalloutQuestState(records); quests.Restore(saved.Quests!);
+            var quests = new FalloutQuestState(records);
+            quests.Restore(saved.Quests!);
             var dad = FalloutDialogueTopic.Find(records, "ACHR", "CG00DadREF");
             var doctor = FalloutDialogueTopic.Find(records, "ACHR", "CG00DoctorLiREF");
             var mom = concurrent ? FalloutDialogueTopic.Find(records, "ACHR", "CG00MomREF") : null;
@@ -40,7 +41,8 @@ public partial class NativeRenderedMenuAudit
             var units = configuration.World.GameUnitsToMeters;
             var cell = FalloutCellSceneReader.Read(records, world.Get(dad.FormKey).Cell);
             world.LoadCell(cell);
-            scene = new Node3D(); AddChild(scene);
+            scene = new Node3D();
+            AddChild(scene);
             foreach (var reference in new[] { dad, doctor, mom }.OfType<FalloutPluginRecord>())
             {
                 // This isolated body/audio fixture owns its active participants.
@@ -53,10 +55,13 @@ public partial class NativeRenderedMenuAudit
                     world.EquippedArmor(reference.FormKey, 1), templates);
                 body.Transform = new(GamebryoCoordinate.ConvertReferenceEuler(new(placed.RotationRadians[0], placed.RotationRadians[1], placed.RotationRadians[2]), placed.Scale),
                     GamebryoCoordinate.ConvertVector(new(placed.Position[0], placed.Position[1], placed.Position[2])) * units);
-                scene.AddChild(body); body.SetProcess(false); body.SetPhysicsProcess(false);
+                scene.AddChild(body);
+                body.SetProcess(false);
+                body.SetPhysicsProcess(false);
             }
             var stage = 70;
-            var said = saved.Scripts!.SaidInfos!.ToHashSet(); var beforeSaid = said.ToHashSet();
+            var said = saved.Scripts!.SaidInfos!.ToHashSet();
+            var beforeSaid = said.ToHashSet();
             speech = new RuntimeNativeSpeech();
             speech.Configure(records, configuration.ActorCompiler.FaceGenAnimation.Lip,
                 quest => quest == cg00 ? stage : quests.Stage(quest), condition =>
@@ -67,7 +72,8 @@ public partial class NativeRenderedMenuAudit
                 }, saidInfos: said,
                 templates: reference => world.Get(reference).Templates, quests: quests, playerFemale: () => saved.Character.Female,
                 references: world);
-            var subtitleRequests = 0; speech.PrepareSubtitle = _ => ++subtitleRequests;
+            var subtitleRequests = 0;
+            speech.PrepareSubtitle = _ => ++subtitleRequests;
             var events = new List<FalloutFormKey>();
             var scripts = new FalloutReferenceScripts(records, world, quests, new((_, _) => false, _ =>
                 throw new InvalidOperationException("Empty speech completion invented a source effect.")));
@@ -176,7 +182,8 @@ public partial class NativeRenderedMenuAudit
                 throw new InvalidDataException("The isolated speech fixture modified owned input or the reached save.");
             if (concurrent)
             {
-                speech.Free(); speech = new RuntimeNativeSpeech();
+                speech.Free();
+                speech = new RuntimeNativeSpeech();
                 speech.Configure(records, configuration.ActorCompiler.FaceGenAnimation.Lip,
                     quest => quest == cg00 ? stage : quests.Stage(quest),
                     condition => condition is { RunOn: 1, Function: 70, Reference: 0, Argument1: <= 1 } ?
@@ -188,7 +195,8 @@ public partial class NativeRenderedMenuAudit
                 var prefix = 0;
                 speech.ExecuteResults = (info, actor, begin) =>
                 {
-                    scripts.ExecuteResult(info, actor, begin); ++prefix;
+                    scripts.ExecuteResult(info, actor, begin);
+                    ++prefix;
                     throw new NotSupportedException("Isolated INFO prefix divergence.");
                 };
                 AddChild(speech);
@@ -208,6 +216,11 @@ public partial class NativeRenderedMenuAudit
                 $"deferred=true coalesced=true actualActorBinding=true voiceContinued=true saidUnchangedOnEmpty=true spokenCommands={spoken} emptyTopics=2 sourceReadonly=true recording=false " +
                 "boundary=isolated-owned-selection-body-audio-fixture coldContinuation=unverified eventFrameParity=unverified campaign=unverified");
         }
-        finally { speech?.Free(); scene?.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            speech?.Free();
+            scene?.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

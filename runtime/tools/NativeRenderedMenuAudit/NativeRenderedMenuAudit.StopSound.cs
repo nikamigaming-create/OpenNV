@@ -43,11 +43,14 @@ public partial class NativeRenderedMenuAudit
                 throw new InvalidDataException("Selected owned stop fixture requires the authored 2D loop.");
             var executor = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false,
                 _ => throw new InvalidDataException("Stop fixture invented a presentation effect.")));
-            var configuration = RuntimeConfiguration.Load(); var units = configuration.World.GameUnitsToMeters;
+            var configuration = RuntimeConfiguration.Load();
+            var units = configuration.World.GameUnitsToMeters;
             var dad = FalloutDialogueTopic.Find(records, "ACHR", "CG00DadREF");
             var doctor = FalloutDialogueTopic.Find(records, "ACHR", "CG00DoctorLiREF");
-            var cell = FalloutCellSceneReader.Read(records, world.Get(dad.FormKey).Cell); world.LoadCell(cell);
-            scene = new Node3D(); AddChild(scene);
+            var cell = FalloutCellSceneReader.Read(records, world.Get(dad.FormKey).Cell);
+            world.LoadCell(cell);
+            scene = new Node3D();
+            AddChild(scene);
             var actors = new Dictionary<FalloutFormKey, Node3D>();
             foreach (var reference in new[] { dad, doctor })
             {
@@ -57,14 +60,21 @@ public partial class NativeRenderedMenuAudit
                     world.EquippedArmor(reference.FormKey, 1), world.InitializeActorTemplates(reference.FormKey, 1));
                 body.Transform = new(GamebryoCoordinate.ConvertReferenceEuler(new(placed.RotationRadians[0], placed.RotationRadians[1], placed.RotationRadians[2]), placed.Scale),
                     GamebryoCoordinate.ConvertVector(new(placed.Position[0], placed.Position[1], placed.Position[2])) * units);
-                scene.AddChild(body); body.SetProcess(false); body.SetPhysicsProcess(false); actors.Add(reference.FormKey, body);
+                scene.AddChild(body);
+                body.SetProcess(false);
+                body.SetPhysicsProcess(false);
+                actors.Add(reference.FormKey, body);
             }
-            var listener = new Camera3D { Position = actors[dad.FormKey].Position, Current = true }; scene.AddChild(listener);
+            var listener = new Camera3D { Position = actors[dad.FormKey].Position, Current = true };
+            scene.AddChild(listener);
             var animation = new NativeOwnedAnimationSoundPlayer(records, source, actors[dad.FormKey], units, new(42));
             actors[dad.FormKey].AddChild(animation);
-            presenter = new(world.Sounds, source, world.Menus); AddChild(presenter);
-            capture = new AudioEffectCapture { BufferLength = 2 }; AudioServer.AddBusEffect(0, capture);
-            long samples = 0; var peak = 0f;
+            presenter = new(world.Sounds, source, world.Menus);
+            AddChild(presenter);
+            capture = new AudioEffectCapture { BufferLength = 2 };
+            AudioServer.AddBusEffect(0, capture);
+            long samples = 0;
+            var peak = 0f;
             void Drain()
             {
                 var count = capture.GetFramesAvailable();
@@ -77,13 +87,20 @@ public partial class NativeRenderedMenuAudit
             async Task Wait(ulong milliseconds)
             {
                 var deadline = Time.GetTicksMsec() + milliseconds;
-                while (Time.GetTicksMsec() < deadline) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); Drain(); }
+                while (Time.GetTicksMsec() < deadline)
+                {
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    Drain();
+                }
             }
             var animationCompletions = 0;
             if (!animation.DispatchSound(sound.FormKey, completed: () => ++animationCompletions).StartsWith("source-sound-", StringComparison.Ordinal))
                 throw new InvalidDataException("Owned animation loop did not start.");
-            var menu = NativeOwnedSoundPlayback.CreateMenu(sound, records, source, new(43)); scene.AddChild(menu); menu.Play();
-            world.Sounds.Play(quest.FormKey, sound.FormKey); var request = world.Sounds.LastRequest!;
+            var menu = NativeOwnedSoundPlayback.CreateMenu(sound, records, source, new(43));
+            scene.AddChild(menu);
+            menu.Play();
+            world.Sounds.Play(quest.FormKey, sound.FormKey);
+            var request = world.Sounds.LastRequest!;
             var script = presenter.GetChildren().OfType<AudioStreamPlayer>().Single();
             var native = animation.GetChildren().OfType<AudioStreamPlayer>().Single();
             if (records.SoundVoices.ActiveVoices != 3 || !menu.Playing || !native.Playing || !script.Playing ||
@@ -94,13 +111,17 @@ public partial class NativeRenderedMenuAudit
             await Wait(250);
             if (peak <= .000001f || capture.GetDiscardedFrames() != 0)
                 throw new InvalidDataException("Owned loops did not produce nonzero, lossless mixer samples.");
-            world.Menus.Publish(false, [1084]); GetTree().Paused = true; world.Sounds.Update(false);
+            world.Menus.Publish(false, [1084]);
+            GetTree().Paused = true;
+            world.Sounds.Update(false);
             executor.ExecuteStage(quest, entry, command);
             if (menu.Playing || native.Playing || script.Playing || world.Sounds.IsActive(request.Id) ||
                 records.SoundVoices.ActiveVoices != 0 || animationCompletions != 1)
                 throw new InvalidDataException("Owned StopSound missed a native owner or lost its response completion.");
-            GetTree().Paused = false; world.Menus.Publish(true);
-            await Wait(250); peak = 0;
+            GetTree().Paused = false;
+            world.Menus.Publish(true);
+            await Wait(250);
+            peak = 0;
             await Wait(250);
             if (peak > .000001f) throw new InvalidDataException("Stopped source loops remained audible in the native mixer.");
 
@@ -122,7 +143,10 @@ public partial class NativeRenderedMenuAudit
             executor.ExecuteStage(quest, entry, command);
             if (animationCompletions != 1 || !SHA256.HashData(quest.ReadData()).AsSpan().SequenceEqual(hash))
                 throw new InvalidDataException("Repeated stop replayed a completion or changed owned source bytes.");
-            presenter.Free(); presenter = null; scene.Free(); scene = null;
+            presenter.Free();
+            presenter = null;
+            scene.Free();
+            scene = null;
             if (records.SoundVoices.ActiveVoices != 0) throw new InvalidDataException("Native sound retirement leaked registry entries.");
             GD.Print("OPENNV_NATIVE_STOP_SOUND_PASS " + JsonSerializer.Serialize(new
             {
@@ -153,7 +177,8 @@ public partial class NativeRenderedMenuAudit
         finally
         {
             GetTree().Paused = paused;
-            presenter?.Free(); scene?.Free();
+            presenter?.Free();
+            scene?.Free();
             if (capture is not null)
             {
                 for (var index = AudioServer.GetBusEffectCount(0) - 1; index >= 0; --index)

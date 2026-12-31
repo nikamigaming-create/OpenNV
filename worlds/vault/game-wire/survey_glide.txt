@@ -1,0 +1,20 @@
+; Diagnostic camera in the private no-collision survey. One update per game frame.
+float fAlpha
+float fX
+float fY
+float fZ
+begin function {}
+    if player.AuxVarGetFlt "*FCOrbit" == 0 || MenuMode
+        return
+    endif
+    let fAlpha := (player.AuxVarGetFlt "*FCOrbitAt") + GetSecondsPassed / 10
+    if fAlpha >= 1
+        let fAlpha := 1
+        player.AuxVarSetFlt "*FCOrbit" 0
+    endif
+    player.AuxVarSetFlt "*FCOrbitAt" fAlpha
+    let fX := (player.AuxVarGetFlt "*FCOrbitX") + fAlpha * (player.AuxVarGetFlt "*FCOrbitDX")
+    let fY := (player.AuxVarGetFlt "*FCOrbitY") + fAlpha * (player.AuxVarGetFlt "*FCOrbitDY")
+    let fZ := (player.AuxVarGetFlt "*FCOrbitZ") + fAlpha * (player.AuxVarGetFlt "*FCOrbitDZ")
+    player.SetPosEx fX fY fZ
+end

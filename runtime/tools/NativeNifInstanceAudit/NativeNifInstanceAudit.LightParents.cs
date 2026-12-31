@@ -36,9 +36,13 @@ public partial class NativeNifInstanceAudit
         var skies = cells.ToDictionary(cell => cell.Cell.FormKey, cell =>
         {
             var sky = new FalloutSkyLightingState(records, FalloutGameSettingFloats.Read(records, "fDaytimeColorExtension"));
-            sky.EnterCell(cell.Cell); return sky;
+            sky.EnterCell(cell.Cell);
+            return sky;
         });
-        var cohort = new List<AuditedPlacedLight>(); var unbound = new List<object>(); var unparented = 0; var denominator = 0;
+        var cohort = new List<AuditedPlacedLight>();
+        var unbound = new List<object>();
+        var unparented = 0;
+        var denominator = 0;
         foreach (var cell in cells)
         {
             foreach (var reference in cell.References.Where(reference => cell.BaseObjects[reference.Base].Light is not null))
@@ -73,7 +77,9 @@ public partial class NativeNifInstanceAudit
         var enginePlayer = records.RuntimeFormKey(0x14);
         SourceLightEnableDomain SourceDomain(FalloutFormKey key)
         {
-            var visited = new HashSet<FalloutFormKey>(); var chain = new List<object>(); var opposite = false;
+            var visited = new HashSet<FalloutFormKey>();
+            var chain = new List<object>();
+            var opposite = false;
             while (key != enginePlayer)
             {
                 if (!visited.Add(key)) throw new InvalidDataException("Owned light parent graph contains a cycle.");
@@ -110,12 +116,18 @@ public partial class NativeNifInstanceAudit
         var initial = references.ToDictionary(reference => reference.FormKey, reference => Expected(reference.FormKey));
         if (references.Any(reference => world.IsEnabled(reference.FormKey) != initial[reference.FormKey]))
             throw new InvalidDataException("Initial world light state differs from original source XESP parity.");
-        var configuration = RuntimeConfiguration.Load(); var units = configuration.World.GameUnitsToMeters;
+        var configuration = RuntimeConfiguration.Load();
+        var units = configuration.World.GameUnitsToMeters;
         Transform3D Placement(FalloutPlacedReference reference) => new(
             GamebryoCoordinate.ConvertReferenceEuler(new(reference.RotationRadians[0], reference.RotationRadians[1], reference.RotationRadians[2]), reference.Scale),
             GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * units);
-        var constructions = new Dictionary<FalloutFormKey, int>(); var visibilityChecks = 0; var toggleUpdates = 0;
-        var enumerationSetupUpdates = 0; var grayTransitions = 0; var enumeratedStates = 0; var coldRootUpdates = 0;
+        var constructions = new Dictionary<FalloutFormKey, int>();
+        var visibilityChecks = 0;
+        var toggleUpdates = 0;
+        var enumerationSetupUpdates = 0;
+        var grayTransitions = 0;
+        var enumeratedStates = 0;
+        var coldRootUpdates = 0;
         // Bound lab work explicitly; larger domains retain exact symbolic
         // factorization rather than asserting that every assignment was run.
         const int maximumEnumeratedRootCount = 12;
@@ -126,15 +138,16 @@ public partial class NativeNifInstanceAudit
             (Node3D Root, RuntimeNativeReferencePresentation Projection) Publish(FalloutReferenceWorld authority,
                 IReadOnlyDictionary<FalloutFormKey, bool> enabled)
             {
-                var nativeRoot = new Node3D { Name = "OwnedLightParentAudit" }; AddChild(nativeRoot);
+                var nativeRoot = new Node3D { Name = "OwnedLightParentAudit" };
+                AddChild(nativeRoot);
                 Node3D Materialize(FalloutPlacedReference reference)
                 {
                     var item = cohort.Single(item => item.Reference.FormKey == reference.FormKey);
                     var light = RuntimeNativePlacedLightBuilder.Build(reference, item.Base, Placement(reference), units,
-                        configuration.Renderer.PointLightEnergyScale, configuration.Renderer.MinimumPointLightEnergy,
-                        configuration.Renderer.AuthoredPointLightShadows, records,
+                        configuration.Renderer.PointLightEnergyScale, configuration.Renderer.MinimumPointLightEnergy, records,
                         region => skies[reference.Cell].RegionEmittance(region, hour));
-                    light.SetMeta("opennv_reference_form_key", reference.FormKey.ToString()); nativeRoot.AddChild(light);
+                    light.SetMeta("opennv_reference_form_key", reference.FormKey.ToString());
+                    nativeRoot.AddChild(light);
                     constructions[reference.FormKey] = constructions.GetValueOrDefault(reference.FormKey) + 1;
                     return light;
                 }
@@ -148,7 +161,9 @@ public partial class NativeNifInstanceAudit
             {
                 foreach (var item in cohort)
                 {
-                    var key = item.Reference.FormKey; var enabled = Expected(key); visibilityChecks++;
+                    var key = item.Reference.FormKey;
+                    var enabled = Expected(key);
+                    visibilityChecks++;
                     if (authority.IsEnabled(key) != enabled)
                         throw new InvalidDataException($"World light {key} differs from independent source XESP parity.");
                     if (!projection.Nodes.TryGetValue(key, out var node))
@@ -165,13 +180,14 @@ public partial class NativeNifInstanceAudit
                     if (light.Transform != Placement(item.Reference) || light.LightColor != color ||
                         light.LightEnergy != MathF.Max(configuration.Renderer.MinimumPointLightEnergy, source.Intensity * configuration.Renderer.PointLightEnergyScale) ||
                         light.OmniRange != source.RadiusGameUnits * units || light.OmniAttenuation != RetailLighting.GodotOmniDecayForRetailRemap ||
-                        light.ShadowEnabled != configuration.Renderer.AuthoredPointLightShadows ||
                         light.GetMeta("opennv_ligh_reference").AsString() != key.ToString() ||
                         light.GetMeta("opennv_ligh_radius_game_units").AsSingle() != source.RadiusGameUnits)
                         throw new InvalidDataException($"Native source light {key} lost its placement or source parameters.");
                 }
             }
-            var publication = Publish(world, initial); root = publication.Root; var projection = publication.Projection;
+            var publication = Publish(world, initial);
+            root = publication.Root;
+            var projection = publication.Projection;
             Verify(world, projection);
             void QueueRoot(FalloutReferenceWorld authority, RuntimeNativeReferencePresentation native, FalloutFormKey key, bool enabled)
             {
@@ -180,23 +196,35 @@ public partial class NativeNifInstanceAudit
                 if (rootStates[key] != enabled && !changed) throw new InvalidDataException("An independent source root refused its queued change.");
                 if (references.Any(reference => authority.IsEnabled(reference.FormKey) != before[reference.FormKey]))
                     throw new InvalidDataException("The queued parent command bypassed the shared update.");
-                native.Advance(0); rootStates[key] = enabled; toggleUpdates++; Verify(authority, native);
+                native.Advance(0);
+                rootStates[key] = enabled;
+                toggleUpdates++;
+                Verify(authority, native);
             }
             foreach (var key in roots)
                 foreach (var enabled in new[] { false, true, false, true })
                     QueueRoot(world, projection, key, enabled);
             if (exhaustive)
             {
-                foreach (var key in roots) { QueueRoot(world, projection, key, false); enumerationSetupUpdates++; }
-                var states = 1 << roots.Length; var previousGray = 0;
-                Verify(world, projection); enumeratedStates = 1;
+                foreach (var key in roots)
+                {
+                    QueueRoot(world, projection, key, false);
+                    enumerationSetupUpdates++;
+                }
+                var states = 1 << roots.Length;
+                var previousGray = 0;
+                Verify(world, projection);
+                enumeratedStates = 1;
                 for (var ordinal = 1; ordinal < states; ordinal++)
                 {
-                    var gray = ordinal ^ (ordinal >> 1); var changedBits = (uint)(previousGray ^ gray);
+                    var gray = ordinal ^ (ordinal >> 1);
+                    var changedBits = (uint)(previousGray ^ gray);
                     if (BitOperations.PopCount(changedBits) != 1) throw new InvalidDataException("Gray transition changed multiple root bits.");
                     var bit = BitOperations.TrailingZeroCount(changedBits);
                     QueueRoot(world, projection, roots[bit], (gray & (1 << bit)) != 0);
-                    previousGray = gray; grayTransitions++; enumeratedStates++;
+                    previousGray = gray;
+                    grayTransitions++;
+                    enumeratedStates++;
                 }
                 if (enumeratedStates != states || grayTransitions != states - 1)
                     throw new InvalidDataException("The complete source root domain was not enumerated.");
@@ -213,17 +241,23 @@ public partial class NativeNifInstanceAudit
                 throw new InvalidDataException("Warm reentry lost source light instance identity.");
             var settled = references.ToDictionary(reference => reference.FormKey, reference => Expected(reference.FormKey));
             var snapshotBytes = JsonSerializer.SerializeToUtf8Bytes(world.Capture());
-            root.Free(); root = null;
+            root.Free();
+            root = null;
             using var cold = new FalloutReferenceWorld(records);
             cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(snapshotBytes)!);
             foreach (var cell in cells)
                 cold.LoadCell(cell with { References = references.Where(reference => reference.Cell == cell.Cell.FormKey).ToArray() });
             if (references.Any(reference => cold.IsEnabled(reference.FormKey) != settled[reference.FormKey]))
                 throw new InvalidDataException("Cold light publication changed source-derived enable state.");
-            var restored = Publish(cold, settled); root = restored.Root; Verify(cold, restored.Projection);
+            var restored = Publish(cold, settled);
+            root = restored.Root;
+            Verify(cold, restored.Projection);
             foreach (var key in roots)
                 foreach (var enabled in new[] { false, true })
-                { QueueRoot(cold, restored.Projection, key, enabled); coldRootUpdates++; }
+                {
+                    QueueRoot(cold, restored.Projection, key, enabled);
+                    coldRootUpdates++;
+                }
             if (constructions.Values.Any(count => count != 2))
                 throw new InvalidDataException("Cold parent changes rebuilt or failed to materialize a source light.");
             var sourceRows = cohort.Select(item => new

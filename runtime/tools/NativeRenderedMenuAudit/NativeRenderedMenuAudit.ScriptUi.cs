@@ -19,7 +19,8 @@ public partial class NativeRenderedMenuAudit
             AddChild(view);
             var hud = new NativeOwnedGameplayHud(records, "E", () => null, () => true, scriptUi: ui);
             view.AddChild(hud);
-            clock = new RuntimeNativeUiClock(() => ui); AddChild(clock);
+            clock = new RuntimeNativeUiClock(() => ui);
+            AddChild(clock);
             async Task Draws(int count = 3)
             {
                 for (var frame = 0; frame < count; ++frame)
@@ -49,7 +50,8 @@ public partial class NativeRenderedMenuAudit
         {
             GetTree().Paused = false;
             Engine.TimeScale = timeScale;
-            clock?.Free(); view?.Free();
+            clock?.Free();
+            view?.Free();
             RuntimeLiveContentSource.Clear();
         }
     }

@@ -1,0 +1,61 @@
+; Four times a second: who has arrived waits there, who was pushed away walks back, who has won stops, who has fallen lies.
+int iLoaded
+int iSlot
+int iMove
+int iAgain
+int iLow
+ref rWho
+ref rPost
+ref rTarget
+ref rCall
+begin function { iLoaded }
+    while iSlot < 5
+        let rWho := player.AuxVarGetRef "_FCSquad" iSlot
+        let iSlot += 1
+        if eval !(IsReference rWho)
+            continue
+        endif
+        let rCall := CompileScript "FCSquad/Down.txt"
+        if eval rWho.GetDead || rWho.GetDisabled || (rWho.AuxVarGetFlt "_FCSqScene") || (Call rCall rWho iSlot)
+            continue
+        endif
+        let iAgain := iLoaded
+        let rTarget := rWho.AuxVarGetRef "_FCSqTarget"
+        if eval IsReference rTarget
+            let rCall := CompileScript "FCSquad/CanAttack.txt"
+            if eval !(Call rCall rTarget)
+                rWho.AuxVarErase "_FCSqTarget"
+                rWho.SetCombatDisabled 0
+                rWho.StopCombat
+            elseif iLoaded
+                rWho.SetCombatDisabled 1 rTarget
+                rWho.StartCombat rTarget
+            endif
+        endif
+        let iMove := rWho.AuxVarGetFlt "_FCSqMove"
+        let iLow := rWho.AuxVarGetFlt "_FCSqLow"
+        let rPost := rWho.AuxVarGetRef "_FCSqPost"
+        let rCall := CompileScript "FCSquad/Near.txt"
+        if iMove == 3
+            if eval Call rCall rWho rPost 135
+                rWho.AuxVarSetFlt "_FCSqMove" 2
+                ; Another package would make a crouching soldier stand up for a moment. This one ends at the same place.
+                if iLow == 0
+                    let iAgain := 1
+                endif
+            endif
+        elseif eval iMove == 2 && !(rWho.IsInCombat) && !(IsReference rTarget)
+            if eval !(Call rCall rWho rPost 180)
+                rWho.AuxVarSetFlt "_FCSqMove" 3
+                let iAgain := 1
+            endif
+        endif
+        if iAgain
+            let rCall := CompileScript "FCSquad/Apply.txt"
+            Call rCall rWho iSlot
+        endif
+        if eval iLow && !(rWho.IsSneaking)
+            rWho.SetForceSneak 1
+        endif
+    loop
+end

@@ -48,7 +48,8 @@ public partial class NativeRenderedMenuAudit
             try
             {
                 rejected.Configure(records, configuration.ActorCompiler.FaceGenAnimation.Lip, quest => quests.Stage(quest), references: world);
-                AddChild(rejected); rejected.SetProcess(false);
+                AddChild(rejected);
+                rejected.SetProcess(false);
                 var empty = JsonSerializer.Serialize(rejected.CaptureFinishedState());
                 RejectFinished(() => rejected.RestoreFinishedState(FinishedSpeechCopy(invalid)),
                     "Malformed native source/clock snapshot was restored.");
@@ -76,14 +77,21 @@ public partial class NativeRenderedMenuAudit
                 dialogueRandom: world.ScriptValues.RandomBounded, references: world);
             resultSpeech.PrepareSubtitle = _ => { };
             resultSpeech.ReportDivergence = value => GD.Print("OPENNV_NATIVE_FINISHED_SPEECH_EXPECTED_RESULT_FAULT " + value);
-            var prefixes = 0; var sourceCompletions = 0; var notifications = 0; var ended = 0;
+            var prefixes = 0;
+            var sourceCompletions = 0;
+            var notifications = 0;
+            var ended = 0;
             const string resultError = "Isolated native INFO end-result prefix remains incomplete.";
             // Original begin results still use their real C# source owner.
             var scripts = new FalloutReferenceScripts(records, world, quests, new((_, _) => false,
                 _ => throw new InvalidDataException("Result-negative fixture reached an unrelated original effect.")));
             resultSpeech.ExecuteResults = (info, speaker, begin) =>
             {
-                if (begin) { scripts.ExecuteResult(info, speaker, true); return; }
+                if (begin)
+                {
+                    scripts.ExecuteResult(info, speaker, true);
+                    return;
+                }
                 ++prefixes;
                 throw new NotSupportedException(resultError);
             };
@@ -123,7 +131,8 @@ public partial class NativeRenderedMenuAudit
         legacy.ScriptValues.Restore(values);
         legacy.Restore(references.Select(value => value with { ScriptStoppedFrame = null }).ToArray());
         legacy.RestoreDetection(detection);
-        var states = new FalloutQuestState(records); states.Restore(quests);
+        var states = new FalloutQuestState(records);
+        states.Restore(quests);
         legacy.Detection.Bind(_ => throw new InvalidDataException("Missing original frame fabricated a location."),
             owner => owner == records.RuntimeFormKey(0x14) ? FalloutDetectionProcessLevel.High : null);
         var effects = 0;
@@ -138,7 +147,9 @@ public partial class NativeRenderedMenuAudit
                 var result = scripts.ResumeSpeechCompletion(receipt);
                 if (result.Error is not null) throw new NotSupportedException(result.Error);
             };
-            AddChild(native); native.SetProcess(false); native.RestoreFinishedState(finished);
+            AddChild(native);
+            native.SetProcess(false);
+            native.RestoreFinishedState(finished);
             native._Process(0);
             var receipt = finished.Failure!.Receipt.Completion();
             RequireFinished(!scripts.CanResumeSpeechCompletion(receipt) && native.Error == finished.Failure.Error && effects == 0 &&

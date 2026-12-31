@@ -10,11 +10,15 @@ internal sealed partial class FalloutScriptSounds
     {
         if (intents.Count == 0) return new(() => { }, () => { });
         var binding = _binding ?? throw new NotSupportedException("Inventory PlaySound has no owned presentation binding.");
-        var baseline = _requests; var randomState = _random.State;
+        var baseline = _requests;
+        var randomState = _random.State;
         var random = new FalloutSoundRandomState(randomState);
         var prepared = new List<(FalloutScriptSoundRequest Request, FalloutScriptSoundPlayback? Playback, long Revision)>();
-        var started = false; var completed = false;
-        var oldRequest = LastRequest; var oldMedia = LastMedia; var oldDisposition = LastDisposition;
+        var started = false;
+        var completed = false;
+        var oldRequest = LastRequest;
+        var oldMedia = LastMedia;
+        var oldDisposition = LastDisposition;
         try
         {
             foreach (var intent in intents)
@@ -34,7 +38,8 @@ internal sealed partial class FalloutScriptSounds
                     playback.Media.Sha256.Length != 64 || !playback.Media.Sha256.All(Uri.IsHexDigit) ||
                     string.IsNullOrWhiteSpace(playback.Media.Source) || !double.IsFinite(playback.Media.Duration) || playback.Media.Duration <= 0))
                 {
-                    playback.Release(); throw new InvalidDataException("Prepared inventory sound has no matching owned media.");
+                    playback.Release();
+                    throw new InvalidDataException("Prepared inventory sound has no matching owned media.");
                 }
                 prepared.Add((request, playback, revision));
             }
@@ -62,10 +67,12 @@ internal sealed partial class FalloutScriptSounds
                 prepared.Any(item => records.SoundPaths.Revision(item.Request.Source.FormKey) != item.Revision))
                 throw new InvalidOperationException("Script sound owner changed during inventory-event preparation.");
             started = true;
-            _random.Restore(random.State); _requests = checked(baseline + prepared.Count);
+            _random.Restore(random.State);
+            _requests = checked(baseline + prepared.Count);
             foreach (var item in prepared)
             {
-                LastRequest = item.Request; LastMedia = item.Playback?.Media;
+                LastRequest = item.Request;
+                LastMedia = item.Playback?.Media;
                 LastDisposition = item.Request.Selection.Play ? "queued-menu" : "source-sound-chance-skipped";
                 if (item.Playback is { } playback) _voices.Add(item.Request.Id, new(item.Request, playback));
             }
@@ -78,8 +85,11 @@ internal sealed partial class FalloutScriptSounds
             {
                 if (started && ownsTail)
                 {
-                    _requests = baseline; _random.Restore(randomState);
-                    LastRequest = oldRequest; LastMedia = oldMedia; LastDisposition = oldDisposition;
+                    _requests = baseline;
+                    _random.Restore(randomState);
+                    LastRequest = oldRequest;
+                    LastMedia = oldMedia;
+                    LastDisposition = oldDisposition;
                 }
             }
             if (!ownsTail)

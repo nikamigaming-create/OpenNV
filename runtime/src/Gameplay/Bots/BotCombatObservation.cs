@@ -43,6 +43,8 @@ internal sealed record BotCombatObservation(long Sample, string Scene, BotSkillB
     BotCombatWeapon? Weapon, BotCombatFiring Firing, IReadOnlyList<BotCombatTarget> Targets,
     string? ExecutionFault = null)
 {
+    /// <summary>Nothing carried mends a wound any more, so that leaving off to tend it helps nobody.</summary>
+    internal bool OutOfMedicine { get; init; }
     internal bool CanPause => !Paused && !Loading && !Defeated && !ModalInput;
     internal object State => new
     {
@@ -97,6 +99,11 @@ internal sealed record BotCombatAimEvidence(long Sample, string BodyOwner, float
     float[] Forward, float[] Muzzle, float[] MuzzleForward, string BodyRayReference, string MuzzleRayReference,
     string AimedReference)
 {
+    private const float BodyMiddleMeters = .1f;
+
+    // Up close the body is wide, and its middle moves faster than anybody can follow.
+    internal static float AllowedRadians(float distanceMeters) => MathF.Max(.025f, MathF.Atan(BodyMiddleMeters / distanceMeters));
+
     internal bool Matches(string reference, string mode)
     {
         if (BodyOwner != "source-BPNT-current-skeleton-pose" || BodyRayReference != reference ||
@@ -106,7 +113,7 @@ internal sealed record BotCombatAimEvidence(long Sample, string BodyOwner, float
         var forward = mode == "simulator" ? Vector(MuzzleForward) : Vector(Forward);
         var direction = Vector(BodyPoint) - origin;
         return direction.LengthSquared() > .0001f && forward.LengthSquared() >= .9f &&
-            Vector3.Dot(Vector3.Normalize(forward), Vector3.Normalize(direction)) >= MathF.Cos(.0251f);
+            Vector3.Dot(Vector3.Normalize(forward), Vector3.Normalize(direction)) >= MathF.Cos(AllowedRadians(direction.Length()) + .0001f);
     }
 
     private static bool Valid(float[]? values) => values is { Length: 3 } && values.All(float.IsFinite);
@@ -121,7 +128,12 @@ internal sealed record BotCombatReceipt(long BeforeSample, long Sample, long Bef
     float? ObservedHealthBefore = null, float? ObservedHealthAfter = null)
 {
     internal bool VerifiedShot => Error is null && Sample > BeforeSample && Shot == BeforeShots + 1 &&
-        LoadedBefore > 0 && LoadedAfter == LoadedBefore - 1 && ReserveBefore >= 0 && ReserveAfter == ReserveBefore;
+        LoadedBefore > 0 && ReserveBefore >= 0 && SpentOneRound(LoadedBefore, ReserveBefore, LoadedAfter, ReserveAfter);
+
+    // A weapon reloads itself from the reserve once its last round is gone.
+    internal static bool SpentOneRound(int loadedBefore, int reserveBefore, int loadedAfter, int reserveAfter) =>
+        loadedAfter + reserveAfter == loadedBefore + reserveBefore - 1 && reserveAfter >= 0 &&
+        (loadedAfter == loadedBefore - 1 || loadedBefore == 1 && loadedAfter > 0);
     internal bool VerifiedContact => VerifiedShot && Contact && !string.IsNullOrWhiteSpace(Collider) &&
         float.IsFinite(HealthBefore) && float.IsFinite(HealthAfter) && float.IsFinite(HealthDamage) &&
         HealthBefore > 0 && HealthDamage > 0 && HealthAfter < HealthBefore &&

@@ -31,7 +31,9 @@ public partial class NativePipBoyAudit
         using var press = new InputEventMouseButton { Position = map.Size / 2, ButtonIndex = MouseButton.Left, Pressed = true };
         using var drag = new InputEventMouseMotion { Position = map.Size / 2 + new Vector2(30, 20), Relative = new(30, 20), ButtonMask = MouseButtonMask.Left };
         using var release = new InputEventMouseButton { Position = drag.Position, ButtonIndex = MouseButton.Left };
-        map._GuiInput(press); map._GuiInput(drag); map._GuiInput(release);
+        map._GuiInput(press);
+        map._GuiInput(drag);
+        map._GuiInput(release);
         var expected = map.CaptureView();
         menu.Select(FalloutPipBoyPage.Data, 1);
         map = menu.GetChildren().OfType<NativeOwnedWorldMap>().Single();
@@ -50,7 +52,14 @@ public partial class NativePipBoyAudit
         menu.GetChildren().OfType<NativeBitmapMenuButton>().Single(button => button.Text == "Zoom in").EmitSignal(BaseButton.SignalName.Pressed);
         if (camera.Size >= zoomedOut || !Mathf.IsEqualApprox(camera.Size, span))
             throw new InvalidDataException("Local-map zoom in did not restore the source maximum-zoom camera span.");
-        menu.GetChildren().OfType<NativeBitmapMenuButton>().Single(button => button.Text == "Zoom in").EmitSignal(BaseButton.SignalName.Pressed);
+        if (records.IsStandaloneFallout3)
+        {
+            if (!menu.GetChildren().OfType<NativeBitmapMenuButton>().Any(button => button.Text == "Zoom out"))
+                throw new InvalidDataException("The single Fallout 3 zoom control lost its return direction.");
+            using var zoomFurther = new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Pressed = true };
+            localMap._GuiInput(zoomFurther);
+        }
+        else menu.GetChildren().OfType<NativeBitmapMenuButton>().Single(button => button.Text == "Zoom in").EmitSignal(BaseButton.SignalName.Pressed);
         if (!Mathf.IsEqualApprox(camera.Size, span)) throw new InvalidDataException("Local-map zoom exceeded the source maximum.");
 
         // This fixture has no station owner. Scrolling a failed page must not

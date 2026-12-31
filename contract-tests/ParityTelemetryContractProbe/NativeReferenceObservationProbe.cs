@@ -35,13 +35,24 @@ internal static class NativeReferenceObservationProbe
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
-        void Text(string value) { var bytes = Encoding.UTF8.GetBytes(value); writer.Write(bytes.Length); writer.Write(bytes); }
-        Text(reference.FormKey.ToString()); Text(reference.EditorId); Text(reference.Base.ToString());
-        Text(model.Signature); Text(model.EditorId); Text(disposition);
+        void Text(string value)
+        {
+            var bytes = Encoding.UTF8.GetBytes(value);
+            writer.Write(bytes.Length);
+            writer.Write(bytes);
+        }
+        Text(reference.FormKey.ToString());
+        Text(reference.EditorId);
+        Text(reference.Base.ToString());
+        Text(model.Signature);
+        Text(model.EditorId);
+        Text(disposition);
         writer.Write(reference.Flags);
         foreach (var value in reference.Position) writer.Write(value);
         foreach (var value in reference.RotationRadians) writer.Write(value);
-        writer.Write(reference.Scale); Text(model.ModelPath ?? string.Empty);
-        writer.Flush(); return stream.ToArray();
+        writer.Write(reference.Scale);
+        Text(model.ModelPath ?? string.Empty);
+        writer.Flush();
+        return stream.ToArray();
     }
 }

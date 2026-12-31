@@ -54,7 +54,7 @@ internal static class SoundCaptureDiagnosticContracts
         cancelledEvents.BindMedia(cancellation, new string('a', 64));
         cancelledEvents.Cancel(cancellation, "Actual emitter retirement.");
         Require(cancelledState.AnimationSoundCaptureDiagnostic!.Unsettled.Single() is
-            { End: FalloutAnimationSoundEnd.Cancelled, Error: "Actual emitter retirement." },
+        { End: FalloutAnimationSoundEnd.Cancelled, Error: "Actual emitter retirement." },
             "Cancellation diagnostics erased the actual reason or converted it to completion.");
         Reject(cancelled, caller, cancellation, sound, FalloutAnimationSoundEnd.Cancelled);
         var unloaded = new FalloutAnimationSoundEvents(caller);
@@ -63,8 +63,9 @@ internal static class SoundCaptureDiagnosticContracts
         unloaded.Complete(unloadGeneration, FalloutAnimationSoundEnd.SourceUnloaded);
         var coldUnloaded = new FalloutAnimationSoundEvents(caller);
         coldUnloaded.Restore(unloaded.Capture(), records);
-        Require(coldUnloaded.CaptureDiagnostic.Ready && coldUnloaded.Events.Single().End == FalloutAnimationSoundEnd.SourceUnloaded,
-            "Committed source unload lost its terminal audio state during cold capture.");
+        Require(unloaded.Events.Single().End == FalloutAnimationSoundEnd.SourceUnloaded &&
+            coldUnloaded.CaptureDiagnostic.Ready && !coldUnloaded.ActiveEvents.Any() && coldUnloaded.Generation == unloadGeneration,
+            "Committed source unload came back as a playing sound or lost its place in the order.");
         var opaque = new FalloutAnimationSoundEvents(caller);
         opaque.Fail(null, "Missing source owner.");
         Require(!opaque.CaptureDiagnostic.Ready && opaque.CaptureDiagnostic.Unsettled.Count == 0 &&
@@ -81,7 +82,8 @@ internal static class SoundCaptureDiagnosticContracts
         var source = FalloutSoundRecordReader.Read(records, new("Pose.esm", 0x6a));
         var playback = new FalloutAnimationSoundPlaybackSnapshot(new(120, 32000, 1, 48000,
             FalloutSoundLoop.Read(source), 33.25, 2, true, false), ".", true);
-        var ready = false; var calls = 0;
+        var ready = false;
+        var calls = 0;
         FalloutAnimationSoundPlaybackSnapshot Capture()
         {
             calls++;
@@ -111,7 +113,11 @@ internal static class SoundCaptureDiagnosticContracts
         Require(calls == 4 && second.PendingAnimationSounds == 0 && first.PendingAnimationSounds == 2,
             "Native audio readiness leaked across publications or mutated a previous observation.");
         ready = false;
-        try { world.Capture(); throw new InvalidDataException("Live audio readiness observation authorized persistent capture."); }
+        try
+        {
+            world.Capture();
+            throw new InvalidDataException("Live audio readiness observation authorized persistent capture.");
+        }
         catch (NotSupportedException) { }
         Require(calls > 4 && states.Select((state, index) => state.SoundRandom.State == random[index] &&
             JsonSerializer.Serialize(state.AnimationSoundEvents.Events) == before[index]).All(value => value),
@@ -146,7 +152,11 @@ internal static class SoundCaptureDiagnosticContracts
         }
         Require(JsonSerializer.Serialize(history.Events) == before && random.State == randomBefore,
             "PCM diagnostics changed the source history or random stream.");
-        try { history.Capture(); throw new InvalidDataException("Diagnostic refusal waived persistent capture."); }
+        try
+        {
+            history.Capture();
+            throw new InvalidDataException("Diagnostic refusal waived persistent capture.");
+        }
         catch (NotSupportedException) { }
         var invalid = FalloutAnimationSoundEvents.ObservePlayback(() => playback with
         { Samples = playback.Samples with { Position = double.NaN } });
@@ -165,9 +175,13 @@ internal static class SoundCaptureDiagnosticContracts
         catch (NotSupportedException error) when (error.Message.Contains(reference.ToString(), StringComparison.Ordinal) &&
             error.Message.Contains("generation=" + generation, StringComparison.Ordinal) &&
             error.Message.Contains("sound=" + sound, StringComparison.Ordinal) &&
-            error.Message.Contains("end=" + end, StringComparison.Ordinal)) { return; }
+            error.Message.Contains("end=" + end, StringComparison.Ordinal))
+        { return; }
         throw new InvalidDataException("Capture waived an unfinished sound or lost its exact refusal identity.");
     }
 
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
 }

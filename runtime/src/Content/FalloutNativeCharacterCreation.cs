@@ -28,7 +28,9 @@ internal sealed class FalloutNativeCharacterCreation
     internal FalloutNativeCharacterCreation(FalloutPluginStack records, FalloutNativeRaceSexContract contract,
         FalloutNativeRaceSexSelection current, FalloutInstallationSettings settings)
     {
-        _records = records; _contract = contract; _settings = settings;
+        _records = records;
+        _contract = contract;
+        _settings = settings;
         FalloutNativeRaceSexResolver.Validate(contract, current);
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Character creation has no owned content source.");
         var executable = content.FalloutExecutablePath;
@@ -89,7 +91,11 @@ internal sealed class FalloutNativeCharacterCreation
             if (presets.Count == 0) throw new NotSupportedException("Selected race and sex have no native character presets.");
             ApplyPreset(1);
         }
-        catch { Selection = before; throw; }
+        catch
+        {
+            Selection = before;
+            throw;
+        }
     }
 
     internal void ApplyPreset(int index)
@@ -109,7 +115,8 @@ internal sealed class FalloutNativeCharacterCreation
             Face = Face(appearance, _records.GetEffective(appearance.ModelOwner))
         });
         PresetIndex = index;
-        HairPresetIndex = 0; _customHair = true;
+        HairPresetIndex = 0;
+        _customHair = true;
     }
 
     internal void SetHair(FalloutNativeRaceSexPart part) => Commit(Selection with { HairRuntimeFormId = part.RuntimeFormId, HairEditorId = part.EditorId });
@@ -117,7 +124,8 @@ internal sealed class FalloutNativeCharacterCreation
     internal void SetHairComponent(int component, int value)
     {
         if (component is < 0 or > 2 || value is < 0 or > 255) throw new InvalidDataException("Hair colour component is outside its source domain.");
-        var color = Selection.Face!.HairColor.ToArray(); color[component] = (byte)value;
+        var color = Selection.Face!.HairColor.ToArray();
+        color[component] = (byte)value;
         Commit(Selection with { Face = Selection.Face with { HairColor = color } });
         _customHair = true;
     }
@@ -129,7 +137,8 @@ internal sealed class FalloutNativeCharacterCreation
         var color = Selection.Face!.HairColor.ToArray();
         for (var component = 0; component < 3; component++) color[component] = (byte)(value >> (component * 8));
         Commit(Selection with { Face = Selection.Face with { HairColor = color } });
-        HairPresetIndex = index; _customHair = false;
+        HairPresetIndex = index;
+        _customHair = false;
     }
 
     internal void SetAge(int value)
@@ -138,7 +147,8 @@ internal sealed class FalloutNativeCharacterCreation
         if (value < control.Minimum || value > control.Maximum) throw new InvalidDataException("Creation age slider is outside the native interval.");
         var source = Appearance();
         FalloutCtlAffineAxis[] Axes(int domain) => [_model.AffineAxes[0][0][domain], _model.AffineAxes[0][1][domain]];
-        var geometryAxes = Axes(0); var textureAxes = Axes(1);
+        var geometryAxes = Axes(0);
+        var textureAxes = Axes(1);
         var geometryAge = FalloutFaceGenControls.Attribute(source.FaceGen.SymmetricGeometry, source.RaceFaceGen.SymmetricGeometry, geometryAxes[0]);
         var textureAge = FalloutFaceGenControls.Attribute(source.FaceGen.SymmetricTexture, source.RaceFaceGen.SymmetricTexture, textureAxes[0]);
         // Native menu mapping uses Float64 operands promoted from Float32 and
@@ -178,13 +188,15 @@ internal sealed class FalloutNativeCharacterCreation
 
     internal (int Minimum, int Maximum) Limits(FalloutFaceControlBinding row)
     {
-        var minimum = row.Minimum.Resolve(_settings.Number); var maximum = row.Maximum.Resolve(_settings.Number);
+        var minimum = row.Minimum.Resolve(_settings.Number);
+        var maximum = row.Maximum.Resolve(_settings.Number);
         if (!float.IsFinite(minimum) || !float.IsFinite(maximum) || minimum >= maximum) throw new InvalidDataException("Face control range is invalid.");
         return (checked((int)(minimum * 10)), checked((int)(maximum * 10)));
     }
     internal int Value(FalloutFaceControlBinding row)
     {
-        var source = Appearance(); var bounds = Limits(row);
+        var source = Appearance();
+        var bounds = Limits(row);
         var value = FalloutFaceGenControls.Project(Coefficients(source.FaceGen, row.Group), Coefficients(source.RaceFaceGen, row.Group), Axis(row));
         return (int)Math.Clamp(value * 10, bounds.Minimum, bounds.Maximum);
     }
@@ -210,8 +222,14 @@ internal sealed class FalloutNativeCharacterCreation
     private static byte[] Coefficients(FalloutNpcFaceGen face, int group) => group switch { 0 => face.SymmetricGeometry, 2 => face.SymmetricTexture, _ => throw new NotSupportedException("Face domain is unbound.") };
     private void Commit(FalloutNativeRaceSexSelection next)
     {
-        var before = Selection; Selection = next;
-        try { Validate(); } catch { Selection = before; throw; }
+        var before = Selection;
+        Selection = next;
+        try { Validate(); }
+        catch
+        {
+            Selection = before;
+            throw;
+        }
         Revision++;
     }
     private void Validate()

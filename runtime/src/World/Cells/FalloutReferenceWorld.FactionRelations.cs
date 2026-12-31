@@ -31,8 +31,8 @@ internal sealed partial class FalloutReferenceWorld
             var reaction = BinaryPrimitives.ReadUInt32LittleEndian(data[8..]);
             if (reaction > 3) throw new InvalidDataException("Faction combat relation is invalid.");
             if (other != to) continue;
-            if (result is not null) throw new InvalidDataException("Faction repeats a source combat relation.");
-            result = reaction;
+            // Fallout 3 lists some factions twice. The first entry is the one found.
+            result ??= reaction;
         }
         return result ?? 0;
     }

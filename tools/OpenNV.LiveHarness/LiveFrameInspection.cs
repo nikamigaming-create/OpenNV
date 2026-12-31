@@ -50,10 +50,17 @@ internal static class LiveFrameInspection
                         throw new InvalidDataException("The native viewport frame has no complete original readback.");
                     Console.WriteLine(JsonSerializer.Serialize(new
                     {
-                        schema = "opennv-private-frame-inspection/v1", process = configuration.ProcessId,
-                        request, metadata = frame, pixelsPath = files[0], imagePath = files[1], metadataPath = files[2],
-                        temporary = true, cleanup = "caller finally after inspection or requested export",
-                        gameplayParity = "unverified", continuousRecording = false
+                        schema = "opennv-private-frame-inspection/v1",
+                        process = configuration.ProcessId,
+                        request,
+                        metadata = frame,
+                        pixelsPath = files[0],
+                        imagePath = files[1],
+                        metadataPath = files[2],
+                        temporary = true,
+                        cleanup = "caller finally after inspection or requested export",
+                        gameplayParity = "unverified",
+                        continuousRecording = false
                     }, Program.Json));
                     completed = true;
                     return;

@@ -1,0 +1,8 @@
+if IsModLoaded "FCHighway.esp"
+    ref fcHighwayLoop = CompileScript "FCHighway/Main.txt"
+    if eval IsFormValid fcHighwayLoop
+        SetGameMainLoopCallback fcHighwayLoop 1 1 1
+    else
+        PrintToConsole "Fleet 77 through road could not start."
+    endif
+endif

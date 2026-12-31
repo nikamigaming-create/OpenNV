@@ -30,7 +30,8 @@ internal sealed class FalloutNifMorphGeometry
                     time = transform.Time;
                     break;
                 case FalloutNifMorphController value when morph is null:
-                    morph = value; time = value.Time;
+                    morph = value;
+                    time = value.Time;
                     break;
                 default:
                     throw new NotSupportedException("Morph geometry has another unbound controller in its chain.");

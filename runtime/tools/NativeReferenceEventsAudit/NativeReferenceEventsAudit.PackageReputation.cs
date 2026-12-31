@@ -19,9 +19,13 @@ public partial class NativeReferenceEventsAudit
         {
             byte[] C(ushort function, uint selector, float comparison, byte flags = 0)
             {
-                var b = new byte[28]; b[0] = flags; BitConverter.GetBytes(comparison).CopyTo(b, 4);
-                BitConverter.GetBytes(function).CopyTo(b, 8); BitConverter.GetBytes(1u).CopyTo(b, 12);
-                BitConverter.GetBytes(selector).CopyTo(b, 16); return Field("CTDA", b);
+                var b = new byte[28];
+                b[0] = flags;
+                BitConverter.GetBytes(comparison).CopyTo(b, 4);
+                BitConverter.GetBytes(function).CopyTo(b, 8);
+                BitConverter.GetBytes(1u).CopyTo(b, 12);
+                BitConverter.GetBytes(selector).CopyTo(b, 16);
+                return Field("CTDA", b);
             }
             byte[] Pack(uint id, params byte[][] conditions) => Record("PACK", id,
                 new[] { Field("PSDT", [255, 255, 0, 255, 0, 0, 0, 0]) }.Concat(conditions).ToArray());
@@ -43,7 +47,11 @@ public partial class NativeReferenceEventsAudit
             var quests = new FalloutQuestState(records);
             var dispatches = 0;
             var unloaded = new FalloutUnloadedActorPackages(records, world, quests, null, null,
-                (_, _) => { dispatches++; throw new InvalidOperationException("Query audit cannot dispatch package events."); },
+                (_, _) =>
+                {
+                    dispatches++;
+                    throw new InvalidOperationException("Query audit cannot dispatch package events.");
+                },
                 () => throw new InvalidOperationException("Reputation query cannot request player level."));
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(RuntimeNativeNpc).GetField("_aiWorld", flags)!.SetValue(npc, world);
@@ -60,7 +68,8 @@ public partial class NativeReferenceEventsAudit
                 world.RestoreReputations(new(true, []));
                 var fresh = query(conditions[0]);
                 Require(fresh == 0, $"Actual {name} package adapter did not read fresh reputation.");
-                world.SetReputation(Key(1), 1, 85); world.SetReputation(Key(1), 0, 30);
+                world.SetReputation(Key(1), 1, 85);
+                world.SetReputation(Key(1), 0, 30);
                 var before = JsonSerializer.Serialize(world.CaptureReputations());
                 var ownerBefore = JsonSerializer.Serialize(unloaded.State);
                 foreach (var condition in conditions)
@@ -71,7 +80,8 @@ public partial class NativeReferenceEventsAudit
                     "Package selection mutated reputation state.");
                 world.RestoreReputations(JsonSerializer.Deserialize<FalloutReputationsSnapshot>(before));
                 Require(query(conditions[2]) == 3, "Package adapter lost cold-restored threshold inputs.");
-                world.RestoreReputations(null); world.SetReputation(Key(1), 1, 85);
+                world.RestoreReputations(null);
+                world.SetReputation(Key(1), 1, 85);
                 foreach (var condition in conditions)
                     RejectPackageReputation(() => query(condition with { Argument2 = 0 }));
                 Require(query(conditions[0]) == 85 && query(conditions[1]) == .85f, "Known legacy package axis was lost.");
@@ -90,7 +100,10 @@ public partial class NativeReferenceEventsAudit
         }
         finally
         {
-            npc.Free(); creature.Free(); File.Delete(Path.Combine(directory.FullName, "Contact.esm")); directory.Delete();
+            npc.Free();
+            creature.Free();
+            File.Delete(Path.Combine(directory.FullName, "Contact.esm"));
+            directory.Delete();
         }
     }
     private static void RejectPackageReputation(Action action)

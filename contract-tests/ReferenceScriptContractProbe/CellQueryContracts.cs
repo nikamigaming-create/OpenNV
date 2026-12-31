@@ -11,8 +11,10 @@ internal static class CellQueryContracts
         var directory = Directory.CreateTempSubdirectory("opennv-cell-query-");
         try
         {
-            var header = new byte[20]; U32(2).CopyTo(header, 12);
-            var questHeader = header.ToArray(); questHeader[16] = 1;
+            var header = new byte[20];
+            U32(2).CopyTo(header, 12);
+            var questHeader = header.ToArray();
+            questHeader[16] = 1;
             byte[][] Scope(byte[] scriptHeader, string source) => [Field("SCHR", scriptHeader),
                 Field("SLSD", Local(1)), Field("SCVR", Text("inside")), Field("SLSD", Local(2)), Field("SCVR", Text("prefix")),
                 Field("SCRO", U32(0x80)), Field("SCRO", U32(0x91)), Field("SCRO", U32(0x14)), Field("SCRO", U32(0x85)),
@@ -36,7 +38,9 @@ internal static class CellQueryContracts
             using var records = FalloutPluginStack.Load(directory.FullName, ["Cells.esm", "Override.esp"]);
             using var world = new FalloutReferenceWorld(records);
             var player = records.RuntimeFormKey(0x14);
-            var caller = Key(0x90); var other = Key(0x91); var region = Key(0x80);
+            var caller = Key(0x90);
+            var other = Key(0x91);
+            var region = Key(0x80);
             var script = records.GetEffective(Key(0x50));
             world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x81)));
             var playerCell = Key(0x81);
@@ -104,7 +108,8 @@ internal static class CellQueryContracts
             Reject(() => world.IsInCell(player, region));
             Reject(() => world.IsInCell(other, Key(2)));
             world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x81)));
-            world.Get(caller).Write(1, 0); world.Get(caller).Write(2, 42);
+            world.Get(caller).Write(1, 0);
+            world.Get(caller).Write(2, 42);
             var missing = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false, _ => { }));
             var result = missing.Activate(caller, player);
             Require(result.Error?.Contains("live cell owner", StringComparison.Ordinal) == true &&
@@ -139,14 +144,22 @@ internal static class CellQueryContracts
     }
 
     private static FalloutFormKey Key(uint id) => new("Cells.esm", id);
-    private static void Require(bool value, string message) { if (!value) throw new InvalidDataException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidDataException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
         throw new InvalidDataException("Invalid cell query was accepted.");
     }
     private static byte[] U32(uint value) => BitConverter.GetBytes(value);
-    private static byte[] Local(uint index) { var local = new byte[24]; U32(index).CopyTo(local, 0); return local; }
+    private static byte[] Local(uint index)
+    {
+        var local = new byte[24];
+        U32(index).CopyTo(local, 0);
+        return local;
+    }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Cell(uint id, string name, bool interior = true) => Record("CELL", id,
@@ -154,18 +167,32 @@ internal static class CellQueryContracts
         interior ? [] : Field("XCLC", new byte[8]));
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        U32((uint)data.Length).CopyTo(bytes, 4); U32(id).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        U32((uint)data.Length).CopyTo(bytes, 4);
+        U32(id).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Group(uint cell, params byte[][] rows) => TypedGroup(6, cell, rows);
     private static byte[] TypedGroup(uint type, uint cell, params byte[][] rows)
     {
-        var data = Join(rows); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
-        U32((uint)bytes.Length).CopyTo(bytes, 4); U32(cell).CopyTo(bytes, 8); U32(type).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(rows);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        U32((uint)bytes.Length).CopyTo(bytes, 4);
+        U32(cell).CopyTo(bytes, 8);
+        U32(type).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
 }

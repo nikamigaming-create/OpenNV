@@ -23,7 +23,15 @@ internal static partial class FalloutExecutableStringTable
         return ReadFaceControls(code, descriptors, address => BitConverter.Int32BitsToSingle(unchecked((int)U32(image.Read(address, 4), 0))));
     }
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], Dictionary<uint, string>> Descriptors = [];
+
     private static Dictionary<uint, string> ControlDescriptors(byte[] code, Image image)
+    {
+        if (Descriptors.TryGetValue(code, out var held)) return held;
+        return Descriptors.GetValue(code, key => ReadControlDescriptors(key, image));
+    }
+
+    private static Dictionary<uint, string> ReadControlDescriptors(byte[] code, Image image)
     {
         var descriptors = new Dictionary<uint, string>();
         for (var at = 0; at <= code.Length - 28; at++)
@@ -31,10 +39,16 @@ internal static partial class FalloutExecutableStringTable
             var input = code.AsSpan(at);
             uint descriptor, name;
             if (input[..4].SequenceEqual(new byte[] { 0x55, 0x8b, 0xec, 0x68 }) && input[8] == 0x68 && input[13] == 0xb9 && input[18] == 0xe8)
-            { descriptor = U32(input, 14); name = U32(input, 9); }
+            {
+                descriptor = U32(input, 14);
+                name = U32(input, 9);
+            }
             else if (input[..6].SequenceEqual(new byte[] { 0x55, 0x8b, 0xec, 0x51, 0xd9, 0x05 }) &&
                 input.Slice(10, 4).SequenceEqual(new byte[] { 0xd9, 0x1c, 0x24, 0x68 }) && input[18] == 0xb9 && input[23] == 0xe8)
-            { descriptor = U32(input, 19); name = U32(input, 14); }
+            {
+                descriptor = U32(input, 19);
+                name = U32(input, 14);
+            }
             else continue;
             if (image.IsWritableObject(descriptor) && image.Literal(name) is { } text && !descriptors.TryAdd(descriptor, text))
                 throw new InvalidDataException("Owned setting descriptor has multiple initializers.");
@@ -87,7 +101,8 @@ internal static partial class FalloutExecutableStringTable
                 !input.Slice(25, 2).SequenceEqual(new byte[] { 0x89, 0x85 }) ||
                 constructor.Start + at + 10 + I32(input, 6) != getter)
                 throw new NotSupportedException("Creation age setting has no admitted slider consumer.");
-            var minimum = unchecked((sbyte)prefix[8]); var maximum = unchecked((sbyte)prefix[6]);
+            var minimum = unchecked((sbyte)prefix[8]);
+            var maximum = unchecked((sbyte)prefix[6]);
             if (minimum >= maximum) throw new InvalidDataException("Creation age slider has an invalid source interval.");
             if (result is not null) throw new InvalidDataException("Creation age slider has multiple consumers.");
             result = new("sRSMAge", minimum, maximum);
@@ -116,7 +131,8 @@ internal static partial class FalloutExecutableStringTable
             var operand = U32(input, 1);
             if ((!direct && !called) || !settings.TryGetValue(direct ? operand - 4 : operand, out var label) || label != "sRSMCustomize") continue;
             var width = direct ? 8 : 13;
-            var labels = new List<string>(); var stack = unchecked((sbyte)input[width - 1]);
+            var labels = new List<string>();
+            var stack = unchecked((sbyte)input[width - 1]);
             var getter = direct ? 0 : at + 10 + BinaryPrimitives.ReadInt32LittleEndian(input[6..]);
             for (var index = 0; index < 16; index++)
             {
@@ -156,11 +172,18 @@ internal static partial class FalloutExecutableStringTable
         }
         if (rows is null || rows.Count == 0) return ReadPooledFaceControls(code, settings, constant);
         var result = new List<FalloutFaceControlBinding>();
-        var group = 0; var index = 0; var previous = rows[0].Offset - 16;
+        var group = 0;
+        var index = 0;
+        var previous = rows[0].Offset - 16;
         var geometryCount = 0;
         foreach (var row in rows)
         {
-            if (row.Offset != previous + 16) { geometryCount = index; group += 2; index = 0; }
+            if (row.Offset != previous + 16)
+            {
+                geometryCount = index;
+                group += 2;
+                index = 0;
+            }
             if (group > 2) throw new NotSupportedException("Owned control aggregate has another domain.");
             if (row.Setting is not null)
             {
@@ -168,7 +191,8 @@ internal static partial class FalloutExecutableStringTable
                 result.Add(new(group, index, row.Page, row.Setting, row.Minimum, row.Maximum));
             }
             else if (row.Page != 20) throw new InvalidDataException("An active face control has no source label.");
-            previous = row.Offset; index++;
+            previous = row.Offset;
+            index++;
         }
         if (group != 2) throw new NotSupportedException("Owned face controls lack a separate texture aggregate.");
 
@@ -181,7 +205,8 @@ internal static partial class FalloutExecutableStringTable
         var extent = tail.IndexOf(epilogue);
         if (extent < 0) throw new NotSupportedException("Owned control initializer has no admitted function boundary.");
         tail = tail[..extent];
-        var order = new List<int>(); int? getter = null;
+        var order = new List<int>();
+        int? getter = null;
         for (var at = 0; at <= tail.Length - 18; at++)
         {
             var input = tail[at..];
@@ -208,18 +233,31 @@ internal static partial class FalloutExecutableStringTable
 
         internal bool TryRow(out ControlInitializer row)
         {
-            var start = Position; row = null!;
+            var start = Position;
+            row = null!;
             if (!StoreImmediate(out var stack, out var page)) return false;
             string? label = null;
             if (Setting(out var key))
             {
                 label = key;
-                if (!Store(0x89, 0x85, 0x45, out var destination) || destination != stack + 4) { Position = start; return false; }
+                if (!Store(0x89, 0x85, 0x45, out var destination) || destination != stack + 4)
+                {
+                    Position = start;
+                    return false;
+                }
             }
             else if (!StoreImmediate(out var destination, out var value) || destination != stack + 4 || value != 0)
-            { Position = start; return false; }
-            if (!Limit(stack + 8, out var minimum) || !Limit(stack + 12, out var maximum)) { Position = start; return false; }
-            row = new(stack, page, label, minimum, maximum); return true;
+            {
+                Position = start;
+                return false;
+            }
+            if (!Limit(stack + 8, out var minimum) || !Limit(stack + 12, out var maximum))
+            {
+                Position = start;
+                return false;
+            }
+            row = new(stack, page, label, minimum, maximum);
+            return true;
         }
 
         private bool Setting(out string setting)
@@ -227,42 +265,73 @@ internal static partial class FalloutExecutableStringTable
             setting = "";
             if (Input.Length < 10 || Input[0] != 0xb9 || Input[5] != 0xe8 ||
                 !settings.TryGetValue(U32(Input, 1), out var key)) return false;
-            setting = key; Position += 10; return true;
+            setting = key;
+            Position += 10;
+            return true;
         }
 
         private bool Limit(int destination, out FalloutControlLimit limit)
         {
-            limit = null!; var start = Position;
+            limit = null!;
+            var start = Position;
             if (Setting(out var key))
             {
-                if (!key.StartsWith('f')) { Position = start; return false; }
+                if (!key.StartsWith('f'))
+                {
+                    Position = start;
+                    return false;
+                }
                 limit = new(key, 0);
             }
             else if (Input.Length >= 6 && Input[0] == 0xd9 && Input[1] == 0x05)
-            { limit = new(null, constant(U32(Input, 2))); Position += 6; }
+            {
+                limit = new(null, constant(U32(Input, 2)));
+                Position += 6;
+            }
             else if (Input.Length >= 2 && Input[0] == 0xd9 && Input[1] is 0xee or 0xe8)
-            { limit = new(null, Input[1] == 0xee ? 0 : 1); Position += 2; }
+            {
+                limit = new(null, Input[1] == 0xee ? 0 : 1);
+                Position += 2;
+            }
             else return false;
             if (!Store(0xd9, 0x9d, 0x5d, out var stack) || stack != destination || !float.IsFinite(limit.Constant))
-            { Position = start; return false; }
+            {
+                Position = start;
+                return false;
+            }
             return true;
         }
 
         private bool StoreImmediate(out int destination, out int value)
         {
-            var start = Position; value = 0;
+            var start = Position;
+            value = 0;
             if (!Store(0xc7, 0x85, 0x45, out destination)) return false;
-            if (Input.Length < 4) { Position = start; return false; }
-            value = BinaryPrimitives.ReadInt32LittleEndian(Input); Position += 4; return true;
+            if (Input.Length < 4)
+            {
+                Position = start;
+                return false;
+            }
+            value = BinaryPrimitives.ReadInt32LittleEndian(Input);
+            Position += 4;
+            return true;
         }
 
         private bool Store(byte opcode, byte wide, byte shortForm, out int destination)
         {
             destination = 0;
             if (Input.Length >= 6 && Input[0] == opcode && Input[1] == wide)
-            { destination = BinaryPrimitives.ReadInt32LittleEndian(Input[2..]); Position += 6; return true; }
+            {
+                destination = BinaryPrimitives.ReadInt32LittleEndian(Input[2..]);
+                Position += 6;
+                return true;
+            }
             if (Input.Length >= 3 && Input[0] == opcode && Input[1] == shortForm)
-            { destination = unchecked((sbyte)Input[2]); Position += 3; return true; }
+            {
+                destination = unchecked((sbyte)Input[2]);
+                Position += 3;
+                return true;
+            }
             return false;
         }
     }

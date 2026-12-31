@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.Presentation.Ui;
@@ -29,7 +30,7 @@ internal sealed partial class NativeGodotLauncher
         var housing = new PipBoyHousing { Name = "PipBoyHousing" };
         housing.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(housing);
-        Theme = new Theme { DefaultFont = _interfaceFont, DefaultFontSize = 15 };
+        Theme = NativeHold.Keep(new Theme { DefaultFont = _interfaceFont, DefaultFontSize = 15 });
         Theme.SetColor("font_color", "Label", Ink);
         Theme.SetColor("font_color", "Button", Ink);
         Theme.SetColor("font_hover_color", "Button", Ink);
@@ -98,7 +99,8 @@ internal sealed partial class NativeGodotLauncher
     public override void _ExitTree()
     {
         RetireDevice();
-        _launcherLayout?.Dispose(); _launcherLayout = null;
+        _launcherLayout?.Dispose();
+        _launcherLayout = null;
         _headingFont.Dispose();
         _interfaceFont.Dispose();
     }
@@ -160,7 +162,11 @@ internal sealed partial class NativeGodotLauncher
             button.Name = "LibraryFilter_" + filter;
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             button.AddThemeFontSizeOverride("font_size", 12);
-            button.Pressed += () => { _libraryFilter = filter; FilterLibrary(); };
+            button.Pressed += () =>
+            {
+                _libraryFilter = filter;
+                FilterLibrary();
+            };
             _filterButtons[filter] = button;
             filters.AddChild(button);
         }
@@ -321,6 +327,11 @@ internal sealed partial class NativeGodotLauncher
             }).CallDeferred();
         };
         summary.AddChild(_quickSetup);
+        _mo2 = ActionButton("Connect MO2", 32);
+        _mo2.Name = "TogglePortableProfile";
+        _mo2.AddThemeFontSizeOverride("font_size", 12);
+        _mo2.Pressed += TogglePortableProfile;
+        summary.AddChild(_mo2);
         var loadOrder = ActionButton("Mod order · Automatic", 32);
         loadOrder.Name = "OpenModLoadOrder";
         loadOrder.AddThemeFontSizeOverride("font_size", 12);
@@ -424,7 +435,7 @@ internal sealed partial class NativeGodotLauncher
         return panel;
     }
 
-    private static StyleBoxFlat Box(Color background, Color borderColor, int padding = 12, int border = 1) => new()
+    private static StyleBoxFlat Box(Color background, Color borderColor, int padding = 12, int border = 1) => NativeHold.Keep(new StyleBoxFlat()
     {
         BgColor = background,
         BorderColor = borderColor,
@@ -443,7 +454,7 @@ internal sealed partial class NativeGodotLauncher
         ContentMarginRight = padding,
         ContentMarginTop = 8,
         ContentMarginBottom = 8,
-    };
+    });
 
     private Button ActionButton(string text, int height) => new()
     {

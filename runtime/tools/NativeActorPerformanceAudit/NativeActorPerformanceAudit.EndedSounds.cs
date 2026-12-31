@@ -16,7 +16,8 @@ public partial class NativeActorPerformanceAudit
         string actorId, string soundId, string[] dependencies, bool finiteRetirement = false, bool actorRetirement = false)
     {
         var original = File.ReadAllBytes(checkpoint);
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         try
         {
             var setup = new FalloutModStackSelection([new(mod, root, dependencies)]).Resolve(game);
@@ -33,15 +34,21 @@ public partial class NativeActorPerformanceAudit
                 var parts = value.Split(':');
                 return parts.Length == 2 ? new(parts[0], Convert.ToUInt32(parts[1], 16)) : throw new ArgumentException("Expected plugin:hex-object-id.");
             }
-            var caller = Key(actorId); var sound = Key(soundId);
-            var quests = new FalloutQuestState(records); quests.Restore(saved.Quests!);
-            var globals = FalloutGlobalState.Read(records); globals.Restore(saved.Globals!);
+            var caller = Key(actorId);
+            var sound = Key(soundId);
+            var quests = new FalloutQuestState(records);
+            quests.Restore(saved.Quests!);
+            var globals = FalloutGlobalState.Read(records);
+            globals.Restore(saved.Globals!);
             var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records), FalloutCalendar.Read(Path.Combine(game, "FalloutNV.exe")));
             clock.Restore(saved.GameTime!);
             using var world = new FalloutReferenceWorld(records);
-            world.RestoreEncounterZones(saved.EncounterZones); world.Restore(saved.References);
-            world.RestoreActorOverrides(saved.ActorOverrides); world.RestoreFactionRelations(saved.FactionRelations);
-            var cell = FalloutCellSceneReader.Read(records, world.Placement(caller).Cell); world.LoadCell(cell);
+            world.RestoreEncounterZones(saved.EncounterZones);
+            world.Restore(saved.References);
+            world.RestoreActorOverrides(saved.ActorOverrides);
+            world.RestoreFactionRelations(saved.FactionRelations);
+            var cell = FalloutCellSceneReader.Read(records, world.Placement(caller).Cell);
+            world.LoadCell(cell);
             var reference = cell.References.Single(value => value.FormKey == caller);
             if (!world.IsEnabled(caller) || records.GetEffective(reference.Base).Signature != "NPC_" || world.Get(caller).Injury?.Dead == true)
                 throw new InvalidDataException("Sound fixture needs the checkpoint's actual enabled living source NPC.");
@@ -62,14 +69,22 @@ public partial class NativeActorPerformanceAudit
                     npc.Transform = Placement(owner, reference);
                     npc.Combat = RuntimeNativeActorCombat.Attach(npc, npc.Skeleton, npc.Appearance.SkeletonPath, owner, owner.Get(caller), records, content, 1, 1);
                     npc.ConfigureAi(records, quests, cell, placed => Placement(owner, placed), clock: clock, globals: globals, world: owner);
-                    fixture.AddChild(npc); npc.SetProcess(false); npc.SetPhysicsProcess(false); npc.Combat!.SetPhysicsProcess(false);
+                    fixture.AddChild(npc);
+                    npc.SetProcess(false);
+                    npc.SetPhysicsProcess(false);
+                    npc.Combat!.SetPhysicsProcess(false);
                     return npc;
                 }
-                catch { npc.Free(); throw; }
+                catch
+                {
+                    npc.Free();
+                    throw;
+                }
             }
             var warm = Assemble(world);
             using var warmLifetime = new PackageFixtureLifetime(warm);
-            var camera = new Camera3D { Position = warm.Position + Vector3.Up, Current = true }; fixture.AddChild(camera);
+            var camera = new Camera3D { Position = warm.Position + Vector3.Up, Current = true };
+            fixture.AddChild(camera);
             var events = world.Get(caller).AnimationSoundEvents;
             var sounds = new NativeOwnedAnimationSoundPlayer(records, content, warm, units, world.Get(caller).SoundRandom, events);
             warm.AddChild(sounds);
@@ -108,11 +123,13 @@ public partial class NativeActorPerformanceAudit
                 world.Get(caller).CurrentHitReactionError is null)
                 throw new InvalidDataException("Owned source did not retain its actual stopped predicate-read fault.");
             var before = world.Capture();
-            fixture.RemoveChild(warm); world.UnloadCell(cell.Cell.FormKey);
+            fixture.RemoveChild(warm);
+            world.UnloadCell(cell.Cell.FormKey);
             if (JsonSerializer.Serialize(world.Capture()) != JsonSerializer.Serialize(before))
                 throw new InvalidDataException("Child-first retirement changed finished sounds or stopped source history.");
             using var cold = new FalloutReferenceWorld(records);
-            cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(before))!); cold.LoadCell(cell);
+            cold.Restore(JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(before))!);
+            cold.LoadCell(cell);
             var resumed = Assemble(cold);
             using var resumedLifetime = new PackageFixtureLifetime(resumed);
             var coldEvents = cold.Get(caller).AnimationSoundEvents;
@@ -124,7 +141,8 @@ public partial class NativeActorPerformanceAudit
                 throw new InvalidDataException("Cold source history replayed a voice or changed fault, random, pose or audio history.");
             coldSounds.DispatchSound(sound);
             var interrupted = coldSounds.ActiveNativeVoices.Single();
-            interrupted.GetParent().RemoveChild(interrupted); interrupted.Free();
+            interrupted.GetParent().RemoveChild(interrupted);
+            interrupted.Free();
             if (coldEvents.Events.Last().End != FalloutAnimationSoundEnd.Cancelled || coldSounds.CanCaptureSilent)
                 throw new InvalidDataException("Emitter teardown was mistaken for genuine native completion.");
             var refused = false;

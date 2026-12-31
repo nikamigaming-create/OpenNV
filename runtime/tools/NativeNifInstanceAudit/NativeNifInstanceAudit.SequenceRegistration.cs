@@ -33,18 +33,27 @@ public partial class NativeNifInstanceAudit
             RequireEmptySequence(direct.ActiveSequence == "Direct",
                 "Static managed startup admission suppressed an active direct source controller.");
         }
-        finally { inactive.Free(); direct.Free(); }
+        finally
+        {
+            inactive.Free();
+            direct.Free();
+        }
         var nif = FalloutNifFile.Read(EmptyManagedSequenceFixture("duplicate"));
         var prototype = new RuntimeNativeNifPrototype(nif, .02f);
-        Node3D? first = null; Node3D? second = null;
+        Node3D? first = null;
+        Node3D? second = null;
         try
         {
-            first = prototype.Instantiate(); second = prototype.Instantiate();
+            first = prototype.Instantiate();
+            second = prototype.Instantiate();
             first.ProcessMode = second.ProcessMode = ProcessModeEnum.Disabled;
-            AddChild(first); AddChild(second);
+            AddChild(first);
+            AddChild(second);
             RuntimeNifControllerPlayer Player(Node3D node) => node.FindChildren("*", "", true, false)
                 .OfType<RuntimeNifControllerPlayer>().Single();
-            var warm = Player(first); var cold = Player(second); var original = Player(prototype.Scene.Root);
+            var warm = Player(first);
+            var cold = Player(second);
+            var original = Player(prototype.Scene.Root);
             var source = JsonSerializer.SerializeToElement(warm.Observation).GetProperty("sequences");
             RequireEmptySequence(source.GetArrayLength() == 2 &&
                 source.EnumerateArray().Select(sequence => sequence.GetProperty("SourceSequence").GetInt32()).SequenceEqual([8, 9]) &&
@@ -52,15 +61,27 @@ public partial class NativeNifInstanceAudit
                 warm.SequenceNames.SequenceEqual(["Loop"]) && warm.ActiveSequence is null &&
                 warm.SequenceRange("Loop") == (10f, 11f),
                 "Source registration discarded a repeated sequence or selected its earlier name binding.");
-            var events = new List<FalloutNifTextKeyEvent>(); var resumedEvents = new List<FalloutNifTextKeyEvent>();
-            warm.TextKeyHandler = key => { events.Add(key); return "audit-source-key"; };
-            cold.TextKeyHandler = key => { resumedEvents.Add(key); return "audit-source-key"; };
-            warm.RequestSourceSequence("Loop", 1); warm._Process(.4);
+            var events = new List<FalloutNifTextKeyEvent>();
+            var resumedEvents = new List<FalloutNifTextKeyEvent>();
+            warm.TextKeyHandler = key =>
+            {
+                events.Add(key);
+                return "audit-source-key";
+            };
+            cold.TextKeyHandler = key =>
+            {
+                resumedEvents.Add(key);
+                return "audit-source-key";
+            };
+            warm.RequestSourceSequence("Loop", 1);
+            warm._Process(.4);
             RequireEmptySequence(warm.ActiveSourceSequence == 9 && warm.SourceTimeSeconds == 10.4 &&
                 events.Select(key => key.Text).SequenceEqual(["start"]) && cold.TextKeyCount == 0 && original.TextKeyCount == 0,
                 "Name selection used a superseded block, clock or another instance.");
             var state = JsonSerializer.Deserialize<FalloutObjectAnimationSnapshot>(JsonSerializer.Serialize(warm.CaptureScriptState()))!;
-            cold.RestoreScriptState(state); warm._Process(2); cold._Process(2);
+            cold.RestoreScriptState(state);
+            warm._Process(2);
+            cold._Process(2);
             RequireEmptySequence(warm.ActiveSourceSequence == 9 && cold.ActiveSourceSequence == 9 &&
                 warm.SourceTimeSeconds == 11 && cold.SourceTimeSeconds == 11 && !warm.Playing && !cold.Playing &&
                 resumedEvents.SequenceEqual(events.Skip(1)) && resumedEvents.Select(key => key.Text).SequenceEqual(["end"]) &&
@@ -79,6 +100,11 @@ public partial class NativeNifInstanceAudit
                 "The refused detached controller retained a native node after retirement.");
             GD.Print("OPENNV_MANAGED_SEQUENCE_REGISTRATION_PASS fullNif=true retainedBlocks=true lastExactName=true clockFromSelectedBlock=true coldConsumedKeys=true instanceIsolation=true caseCollisionRefused=true refusedControllerFreed=true pixels=unverified");
         }
-        finally { first?.Free(); second?.Free(); prototype.Scene.Root.Free(); }
+        finally
+        {
+            first?.Free();
+            second?.Free();
+            prototype.Scene.Root.Free();
+        }
     }
 }

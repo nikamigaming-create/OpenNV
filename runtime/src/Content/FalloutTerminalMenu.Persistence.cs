@@ -49,10 +49,16 @@ internal sealed partial class FalloutTerminalMenu
         Action<FalloutFormKey> requireAdmission, Func<FalloutFormKey, FalloutCondition, float> evaluateCondition,
         Action<FalloutTerminalSelection> executeSelection)
     {
-        _records = records; _requireAdmission = requireAdmission; _evaluateCondition = evaluateCondition;
-        _executeSelection = executeSelection; Reference = saved.Reference; _referenceHash = saved.ReferenceHash;
-        RootPage = FalloutTerminal.Read(records, saved.Root); CurrentPage = FalloutTerminal.Read(records, saved.Page);
-        Generation = saved.Generation; Active = false;
+        _records = records;
+        _requireAdmission = requireAdmission;
+        _evaluateCondition = evaluateCondition;
+        _executeSelection = executeSelection;
+        Reference = saved.Reference;
+        _referenceHash = saved.ReferenceHash;
+        RootPage = FalloutTerminal.Read(records, saved.Root);
+        CurrentPage = FalloutTerminal.Read(records, saved.Page);
+        Generation = saved.Generation;
+        Active = false;
         if (saved.Receipt is { } receipt)
         {
             var page = FalloutTerminal.Read(records, receipt.Page);
@@ -141,7 +147,8 @@ internal sealed partial class FalloutTerminalMenu
     private static void RequireReachablePage(FalloutPluginStack records, FalloutFormKey root, FalloutFormKey target)
     {
         var seen = new HashSet<FalloutFormKey>();
-        var pending = new Queue<FalloutFormKey>(); pending.Enqueue(root);
+        var pending = new Queue<FalloutFormKey>();
+        pending.Enqueue(root);
         while (pending.TryDequeue(out var current))
         {
             if (!seen.Add(current)) continue;

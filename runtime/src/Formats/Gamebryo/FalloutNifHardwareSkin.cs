@@ -24,7 +24,8 @@ internal static class FalloutNifHardwareSkin
         // alongside 201/203/205/207/210 on the same cap geometry.
         >= 101 and <= 114 or >= 200 and <= 214 => false,
         >= 1000 and <= 14000 when partition.Value.BodyPart % 1000 == 0 => true,
-        _ => throw new NotSupportedException($"Unknown Fallout body partition {partition.Value.BodyPart}."),
+        // A few outfits number a piece no limb owns. It belongs to the whole body.
+        _ => true,
     };
 
     internal static bool VisibleAfterSevering(ushort part, IReadOnlyCollection<byte> severed) => part switch

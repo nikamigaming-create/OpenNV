@@ -1,0 +1,33 @@
+; A saved print is still waiting when the driver comes back. The printer
+; never creates a second item and a reprint never takes a new picture.
+ref rTray
+ref rArm
+int iFrame
+begin function {}
+    let rTray := GetFormFromMod "OpenNV.esp" "000A52"
+    if IsFormValid rTray == 0 || player.AuxVarGetFlt "_FCLIssued" == 0
+        return
+    endif
+    let iFrame := player.AuxVarGetFlt "*FCLFeed"
+    if iFrame == 0
+        rTray.SetInteractionDisabled 1
+        if rTray.GetDisabled
+            rTray.Enable
+        endif
+    endif
+    if player.AuxVarGetFlt "_FCLTray" == 2
+        let iFrame := 10
+    endif
+    rTray.SetPosEx (0 - 322.5) (0 - 1643 - iFrame * 1.35) 34.5
+    let rArm := GetFormFromMod "OpenNV.esp" "000A6C"
+    if iFrame < 10
+        rArm.SetAngle X (0 - 46 + iFrame * 4.6)
+        player.AuxVarSetFlt "*FCLFeed" (iFrame + 1)
+    else
+        rArm.SetAngle X 0
+        rTray.SetInteractionDisabled 0
+        player.AuxVarSetFlt "_FCLTray" 2
+        player.AuxVarSetFlt "*FCLFeed" 11
+        player.AuxVarSetFlt "*FCLRedraw" 1
+    endif
+end

@@ -1,0 +1,44 @@
+; Return a story family for the race saved on the signed license.
+; The optional race plugin defines paired adult and childhood looks.
+ref rBody
+ref rTest
+int iLook
+int iChild
+int iBase
+int iNumber
+int iSlot
+begin function {}
+    SetFunctionValue 0
+    if GetModIndex "FCPlayableRaces.esp" == 255
+        return
+    endif
+    let rBody := player.AuxVarGetRef "_FCLRace"
+    if IsFormValid rBody == 0
+        return
+    endif
+    let iSlot := GetModIndex "FCPlayableRaces.esp"
+    let iLook := 1
+    while iLook <= 18
+        let iNumber := 2048 + iLook - 1
+        if iLook > 16
+            let iNumber := 2336 + iLook - 17
+        endif
+        let iChild := 0
+        while iChild < 2
+            let iBase := iNumber + 16 * iChild
+            let rTest := BuildRef iSlot iBase
+            if rBody == rTest
+                if iLook == 1 || iLook == 4 || iLook == 7 || iLook == 10 || iLook == 13
+                    SetFunctionValue 1
+                elseif iLook == 2 || iLook == 5 || iLook == 8 || iLook == 11 || iLook == 17 || iLook == 18
+                    SetFunctionValue 2
+                else
+                    SetFunctionValue 3
+                endif
+                return
+            endif
+            let iChild += 1
+        loop
+        let iLook += 1
+    loop
+end

@@ -1,0 +1,96 @@
+; On every frame of the drive to another land. _FCLandStep: 0 on the road, 1 that land's own way of going down.
+; A land one knows never comes here: that is the live road.
+float fPush
+float fSteer
+float fStep
+float fTime
+float fLeft
+float fAhead
+float fSpeed
+float fRise
+int iDest
+int iEnd
+ref rCall
+begin function {fPush, fSteer}
+    if player.AuxVarGetFlt "_FCTripPhase" != 3
+        return
+    endif
+    let fStep := GetSecondsPassed
+    if fStep <= 0
+        return
+    elseif fStep > 0.1
+        let fStep := 0.1
+    endif
+    let fTime := (player.AuxVarGetFlt "_FCTripTime") + fStep
+    player.AuxVarSetFlt "_FCTripTime" fTime
+    if fTime < 0
+        return
+    elseif fTime < fStep
+        player.AuxVarSetFlt "*FCRoadSpeed" 300
+    endif
+    let iDest := player.AuxVarGetFlt "_FCTripTo"
+    if player.AuxVarGetFlt "_FCLandStep"
+        if iDest == 3
+            let rCall := CompileScript "FCVault/LandDoor.txt"
+        elseif iDest == 4
+            let rCall := CompileScript "FCVault/LandFire.txt"
+        elseif iDest == 5
+            let rCall := CompileScript "FCVault/LandHook.txt"
+        else
+            let rCall := CompileScript "FCVault/LandFlood.txt"
+        endif
+        if iDest == 5
+            let iEnd := Call rCall fTime fPush
+        else
+            let iEnd := Call rCall fTime
+        endif
+        if iEnd
+            player.AuxVarSetFlt "*FCRoadLoop" 0
+            player.AuxVarSetFlt "_FCTripPhase" 8
+        endif
+        return
+    endif
+
+    let fLeft := player.AuxVarGetFlt "_FCTripLeft"
+    if fPush >= 0 && fPush < 0.35
+        ; Hands off the pedal, the truck still rolls.
+        let fPush := 0.35
+    endif
+    if iDest == 4
+        ; A fever drives along. The road is where it was, the hands are not.
+        let fSteer += 0.5 * (sin (47 * fTime)) + 0.2 * (sin (131 * fTime))
+    elseif iDest == 7
+        ; The wind comes from the sea and leans on the trailer.
+        let fSteer += 0.6 * (sin (71 * fTime)) + 0.35 * (sin (193 * fTime))
+    elseif iDest == 5 && fLeft < 7000
+        ; A storm without rain. It is the light that one sees first, and the thunder is late.
+        let rCall := CompileScript "FCVault/LandStorm.txt"
+        Call rCall fTime
+    endif
+    if fLeft < 1500
+        let fPush := 0 - 0.9
+    endif
+    let fAhead := player.AuxVarGetFlt "*FCRoadGone"
+    let rCall := CompileScript "FCVault/Road.txt"
+    Call rCall fPush fSteer
+    let fLeft -= (player.AuxVarGetFlt "*FCRoadGone") - fAhead
+    let fSpeed := player.AuxVarGetFlt "*FCRoadSpeed"
+    player.AuxVarSetFlt "*FCRoadPitch" (0.84 + fSpeed / 2600)
+    player.AuxVarSetFlt "_FCTripLeft" fLeft
+    let iEnd := fLeft < 1500 && fSpeed < 45
+    if iDest == 7 && fLeft < 5000
+        ; Water on the road, and then no road.
+        let fRise := (5000 - fLeft) / 3500
+        if fRise > 1
+            let fRise := 1
+        endif
+        let rCall := BuildRef (GetModIndex "OpenNV.esp") 7714
+        rCall.SetPosEx 0 0 (58 * fRise - 6)
+    endif
+    if iEnd == 0
+        return
+    endif
+    player.AuxVarSetFlt "_FCTripTime" 0
+    player.AuxVarSetFlt "_FCLandStep" 1
+    player.AuxVarSetFlt "_FCLandBeat" 0
+end

@@ -9,6 +9,7 @@ internal partial class RuntimeNativePlayer
     private Func<FalloutFormKey, FalloutFormKey, FalloutCondition, float>? _weaponTouchCondition;
     private Action<float>? _weaponTouchHealthDamage;
     private readonly Dictionary<FalloutFormKey, FalloutIngestible?> _weaponTouchSources = [];
+    private long _touchSourcesRead;
 
     internal void ConfigureWeaponTouchEffects(Func<FalloutFormKey, FalloutFormKey, FalloutCondition, float> condition,
         Action<float> healthDamage)
@@ -18,16 +19,26 @@ internal partial class RuntimeNativePlayer
         _weaponTouchHealthDamage = healthDamage;
     }
 
+    /// <summary>The poison on the player's weapon, which goes over to whoever is hit with it, once.</summary>
+    internal Func<FalloutFormKey, FalloutIngestible?>? TakeWeaponPoison { get; set; }
+    /// <summary>Over how much of the way at which somebody would be seen the player is still seen.</summary>
+    internal Func<float>? Visibility { get; set; }
+
     internal FalloutIngestible? SelectWeaponTouchEffects(FalloutFormKey target, FalloutFormKey caster, FalloutFormKey weapon)
     {
+        if (_touchSourcesRead != _presentationRecords!.ChangeRevision)
+        {
+            _weaponTouchSources.Clear();
+            _touchSourcesRead = _presentationRecords.ChangeRevision;
+        }
         if (!_weaponTouchSources.TryGetValue(weapon, out var source))
             _weaponTouchSources.Add(weapon, source = FalloutWeaponTouchEffects.Read(_presentationRecords!, weapon));
         return source is null ? null : SelectDeliveredTouchEffects(target, caster, source);
     }
 
     internal FalloutIngestible SelectDeliveredTouchEffects(FalloutFormKey target, FalloutFormKey caster,
-        FalloutIngestible source, bool areaDelivered = false) => FalloutWeaponTouchEffects.Select(source, condition =>
-            (_weaponTouchCondition ?? throw new NotSupportedException("Weapon touch conditions have no authoritative host."))(target, caster, condition), areaDelivered);
+        FalloutIngestible source) => FalloutWeaponTouchEffects.Select(source, condition =>
+            (_weaponTouchCondition ?? throw new NotSupportedException("Weapon touch conditions have no authoritative host."))(target, caster, condition));
 
     internal Action PrepareTouchHealthDamage(float amount)
     {
@@ -49,10 +60,13 @@ internal partial class RuntimeNativePlayer
             if (IsDefeated?.Invoke() == true) return;
             var target = _presentationRecords!.RuntimeFormKey(0x14);
             if (SelectWeaponTouchEffects(target, caster, weapon) is not { } selected || selected.Effects.Count == 0)
-            { _shotEffectErrors.Remove("received-weapon-touch"); return; }
+            {
+                _shotEffectErrors.Remove("received-weapon-touch");
+                return;
+            }
             var amount = FalloutWeaponTouchEffects.HealthDamage(selected);
             var health = PrepareTouchHealthDamage(amount);
-            var values = selected with { Effects = selected.Effects.Where(effect => effect.ActorValue != 16).ToArray() };
+            var values = FalloutWeaponTouchEffects.Rest(selected);
             var apply = values.Effects.Count == 0 ? null : PrepareTouchEnchantment(target, caster, values);
             health();
             if (IsDefeated?.Invoke() != true) apply?.Invoke();

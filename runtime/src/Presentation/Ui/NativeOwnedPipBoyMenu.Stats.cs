@@ -44,10 +44,15 @@ internal sealed partial class NativeOwnedPipBoyMenu
             ("stats_drbag_button", FalloutDefaultObject.DoctorsBag, vitals.LimbDamage?.Values.Any(damage => damage > 0) == true)
         })
         {
+            if (slot == FalloutDefaultObject.DoctorsBag && _records.IsStandaloneFallout3) continue;
             var tile = Tile(name);
             if (!_statsAidForms.TryGetValue(slot, out var form))
                 _statsAidForms.Add(slot, form = FalloutDefaultObjects.Read(_records, slot));
-            if (form is null) { _tiles.Bind(tile, "visible", 0); continue; }
+            if (form is null)
+            {
+                _tiles.Bind(tile, "visible", 0);
+                continue;
+            }
             if (_records.GetEffective(form.Value).Signature != "ALCH")
                 throw new InvalidDataException("Stats aid default object is not an ingestible.");
             var count = _inventory.Item(form.Value)?.Count ?? 0;

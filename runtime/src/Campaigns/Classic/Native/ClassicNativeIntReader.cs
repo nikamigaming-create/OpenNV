@@ -29,7 +29,8 @@ internal static class ClassicNativeIntReader
         for (var index = 0; index < count; index++)
         {
             var row = 46 + index * 24;
-            var nameOffset = Word(row); var body = Word(row + 16);
+            var nameOffset = Word(row);
+            var body = Word(row + 16);
             if (nameOffset < 4 || body < identifierEnd || body >= bytes.Length) throw new InvalidDataException("INT procedure identity/body is invalid.");
             var name = Text(checked(identifierBase + nameOffset), identifierEnd);
             if (string.IsNullOrWhiteSpace(name)) throw new InvalidDataException("INT procedure has no name.");
@@ -54,14 +55,18 @@ internal static class ClassicNativeIntReader
             for (var offset = row.Body; offset < end;)
             {
                 if (end - offset < 2) throw new InvalidDataException("Truncated INT opcode.");
-                var start = offset; var opcode = BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(offset)); offset += 2;
+                var start = offset;
+                var opcode = BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(offset));
+                offset += 2;
                 int? operand = null;
                 if (opcode is 0xc001 or 0x9001 or 0xa001)
                 {
                     if (end - offset < 4) throw new InvalidDataException("Truncated INT push operand.");
-                    operand = Word(offset); offset += 4;
+                    operand = Word(offset);
+                    offset += 4;
                 }
-                var instruction = new ClassicIntInstruction(start, opcode, operand); code.Add(instruction);
+                var instruction = new ClassicIntInstruction(start, opcode, operand);
+                code.Add(instruction);
                 if (!instructions.TryAdd(start, instruction) && instructions[start] != instruction) throw new InvalidDataException("INT aliased bodies disagree.");
             }
             int? epilogue = code.Count >= tail.Length && code[^tail.Length].Operand == 0 &&
@@ -87,15 +92,18 @@ internal static class ClassicNativeIntReader
         {
             if (cursor + 2 > boundaries[0]) throw new InvalidDataException("INT module initialization is truncated.");
             var start = cursor;
-            var opcode = BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(cursor)); cursor += 2;
+            var opcode = BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(cursor));
+            cursor += 2;
             int? operand = null;
             if (opcode is 0xc001 or 0x9001 or 0xa001)
             {
                 if (cursor + 4 > boundaries[0]) throw new InvalidDataException("INT module operand is truncated.");
-                operand = Word(cursor); cursor += 4;
+                operand = Word(cursor);
+                cursor += 4;
             }
             var instruction = new ClassicIntInstruction(start, opcode, operand);
-            initializerCode.Add(instruction); instructions.Add(start, instruction);
+            initializerCode.Add(instruction);
+            instructions.Add(start, instruction);
         }
         if (initializerCode.Count < 4 || initializerCode[0].Opcode != 0x802c ||
             initializerCode[^2].Opcode != 0xc001 || initializerCode[^1].Opcode != 0x8004)

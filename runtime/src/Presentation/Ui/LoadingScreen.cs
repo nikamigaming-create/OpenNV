@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.Presentation.Ui;
@@ -23,7 +24,7 @@ internal partial class LoadingScreen : CanvasLayer
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(center);
         var panel = new PanelContainer { CustomMinimumSize = new Vector2(600, 200) };
-        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        panel.AddThemeStyleboxOverride("panel", NativeHold.Keep(new StyleBoxFlat
         {
             BgColor = new Color(0.018f, 0.030f, 0.026f),
             BorderColor = new Color(0.42f, 0.36f, 0.20f),
@@ -35,7 +36,7 @@ internal partial class LoadingScreen : CanvasLayer
             ContentMarginRight = 42,
             ContentMarginTop = 34,
             ContentMarginBottom = 34,
-        });
+        }));
         center.AddChild(panel);
         var content = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         content.AddThemeConstantOverride("separation", 24);

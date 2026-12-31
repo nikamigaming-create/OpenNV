@@ -14,7 +14,10 @@ public partial class RuntimeCoordinator
         // equipped device, including their lifetime through equipment changes.
         DisposeNativeXrPipBoy();
         if (!_nativeOpeningStageDriver.PipBoy.Available || _nativePlayer?.XrPresentation is not { } actor)
-        { _nativeOpeningStageDriver.PipBoy.SetOpen(false); return; }
+        {
+            _nativeOpeningStageDriver.PipBoy.SetOpen(false);
+            return;
+        }
         NativeOwnedPipBoyMenu? menu = null;
         try
         {
@@ -23,7 +26,8 @@ public partial class RuntimeCoordinator
                 actor.Actor.Appearance.Female, NativeAmbient(_nativeActiveCell!.Cell), _configuration.Player.DesktopInput.PipBoy.Action,
                 () => FocusNativeXrPipBoy(false), worldSpace: true);
             _nativePipBoyLayer = new CanvasLayer { Name = "NativePipBoyLayer", Layer = 100, ProcessMode = ProcessModeEnum.Always };
-            AddChild(_nativePipBoyLayer); _nativePipBoyLayer.AddChild(_nativePipBoy);
+            AddChild(_nativePipBoyLayer);
+            _nativePipBoyLayer.AddChild(_nativePipBoy);
             _nativeXr.PoseWristDevice = _nativePipBoy.PoseXrDevice;
             _nativeXr.ScrollPipBoy = _nativePipBoy.ScrollFromXr;
             menu = null;
@@ -43,13 +47,24 @@ public partial class RuntimeCoordinator
         _nativeXr!.PointAtPipBoy = null;
         _nativeXr.PoseWristDevice = null;
         _nativeXr.ScrollPipBoy = null;
-        var layer = _nativePipBoyLayer; var view = _nativePipBoy;
-        _nativePipBoyLayer = null; _nativePipBoy = null;
-        try { if (IsInstanceValid(view)) view!.RetireSourcePointerInput(); }
+        var layer = _nativePipBoyLayer;
+        var view = _nativePipBoy;
+        _nativePipBoyLayer = null;
+        _nativePipBoy = null;
+        try
+        {
+            if (IsInstanceValid(view)) view!.RetireSourcePointerInput();
+        }
         finally
         {
-            try { if (IsInstanceValid(layer)) layer!.Free(); }
-            finally { if (IsInstanceValid(view)) view!.Free(); }
+            try
+            {
+                if (IsInstanceValid(layer)) layer!.Free();
+            }
+            finally
+            {
+                if (IsInstanceValid(view)) view!.Free();
+            }
         }
     }
 

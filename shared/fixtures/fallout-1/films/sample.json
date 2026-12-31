@@ -1,0 +1,418 @@
+{
+ "Schema": "opennv-shared/films.film/v1.0",
+ "Id": "fallout-1/film/sample",
+ "StartedBy": [
+  "Nothing. It is a sample."
+ ],
+ "Seconds": 2,
+ "Samples": {
+  "File": "films/sample.bin",
+  "Offset": 1672,
+  "Count": 62,
+  "Type": "float32"
+ },
+ "Cuts": [
+  1.01
+ ],
+ "Original": {
+  "File": "art/cuts/sample.mve"
+ },
+ "Bounds": {
+  "Metres": 0.0005,
+  "Turn": 0.0005,
+  "Share": 0.002
+ },
+ "Nodes": [
+  {
+   "Name": "Scene",
+   "At": {
+    "Keys": {
+     "File": "films/sample.bin",
+     "Offset": 0,
+     "Count": 1,
+     "Type": "uint16"
+    },
+    "Values": {
+     "File": "films/sample.bin",
+     "Offset": 4,
+     "Count": 1,
+     "Type": "float32x3"
+    },
+    "Steps": false
+   },
+   "Turn": {
+    "Keys": {
+     "File": "films/sample.bin",
+     "Offset": 16,
+     "Count": 1,
+     "Type": "uint16"
+    },
+    "Values": {
+     "File": "films/sample.bin",
+     "Offset": 20,
+     "Count": 1,
+     "Type": "float32x4"
+    },
+    "Steps": false
+   },
+   "Size": {
+    "Keys": {
+     "File": "films/sample.bin",
+     "Offset": 36,
+     "Count": 1,
+     "Type": "uint16"
+    },
+    "Values": {
+     "File": "films/sample.bin",
+     "Offset": 40,
+     "Count": 1,
+     "Type": "float32x3"
+    },
+    "Steps": false
+   }
+  },
+  {
+   "Name": "Camera",
+   "At": {
+    "Keys": {
+     "File": "films/sample.bin",
+     "Offset": 52,
+     "Count": 6,
+     "Type": "uint16"
+    },
+    "Values": {
+     "File": "films/sample.bin",
+     "Offset": 64,
+     "Count": 6,
+     "Type": "float32x3"
+    },
+    "Steps": false
+   },
+   "Turn": {
+    "Keys": {
+     "File": "films/sample.bin",
+     "Offset": 136,
+     "Count": 3,
+     "Type": "uint16"
+    },
+    "Values": {
+     "File": "films/sample.bin",
+     "Offset": 144,
+     "Count": 3,
+     "Type": "float32x4"
+    },
+    "Steps": false
+   },
+   "Size": {
+    "Keys": {
+     "File": "films/sample.bin",
+     "Offset": 192,
+     "Count": 1,
+     "Type": "uint16"
+    },
+    "Values": {
+     "File": "films/sample.bin",
+     "Offset": 196,
+     "Count": 1,
+     "Type": "float32x3"
+    },
+    "Steps": false
+   },
+   "Parent": 0,
+   "Camera": {
+    "Angle": {
+     "Keys": {
+      "File": "films/sample.bin",
+      "Offset": 208,
+      "Count": 1,
+      "Type": "uint16"
+     },
+     "Values": {
+      "File": "films/sample.bin",
+      "Offset": 212,
+      "Count": 1,
+      "Type": "float32"
+     },
+     "Steps": false
+    },
+    "Near": 0.05,
+    "Far": 100
+   }
+  },
+  {
+   "Name": "Body",
+   "At": {
+    "Keys": {
+     "File": "films/sample.bin",
+     "Offset": 216,
+     "Count": 1,
+     "Type": "uint16"
+    },
+    "Values": {
+     "File": "films/sample.bin",
+     "Offset": 220,
+     "Count": 1,
+     "Type": "float32x3"
+    },
+    "Steps": false
+   },
+   "Turn": {
+    "Keys": {
+     "File": "films/sample.bin",
+     "Offset": 232,
+     "Count": 1,
+     "Type": "uint16"
+    },
+    "Values": {
+     "File": "films/sample.bin",
+     "Offset": 236,
+     "Count": 1,
+     "Type": "float32x4"
+    },
+    "Steps": false
+   },
+   "Size": {
+    "Keys": {
+     "File": "films/sample.bin",
+     "Offset": 252,
+     "Count": 1,
+     "Type": "uint16"
+    },
+    "Values": {
+     "File": "films/sample.bin",
+     "Offset": 256,
+     "Count": 1,
+     "Type": "float32x3"
+    },
+    "Steps": false
+   },
+   "Parent": 0,
+   "Body": {
+    "Bones": [
+     {
+      "Name": "shoulder",
+      "At": {
+       "Keys": {
+        "File": "films/sample.bin",
+        "Offset": 268,
+        "Count": 1,
+        "Type": "uint16"
+       },
+       "Values": {
+        "File": "films/sample.bin",
+        "Offset": 272,
+        "Count": 1,
+        "Type": "float32x3"
+       },
+       "Steps": false
+      }
+     },
+     {
+      "Name": "elbow",
+      "Parent": 0,
+      "At": {
+       "Keys": {
+        "File": "films/sample.bin",
+        "Offset": 284,
+        "Count": 1,
+        "Type": "uint16"
+       },
+       "Values": {
+        "File": "films/sample.bin",
+        "Offset": 288,
+        "Count": 1,
+        "Type": "float32x3"
+       },
+       "Steps": false
+      },
+      "Turn": {
+       "Keys": {
+        "File": "films/sample.bin",
+        "Offset": 300,
+        "Count": 51,
+        "Type": "uint16"
+       },
+       "Values": {
+        "File": "films/sample.bin",
+        "Offset": 404,
+        "Count": 51,
+        "Type": "float32x4"
+       },
+       "Steps": false
+      },
+      "Size": {
+       "Keys": {
+        "File": "films/sample.bin",
+        "Offset": 1220,
+        "Count": 1,
+        "Type": "uint16"
+       },
+       "Values": {
+        "File": "films/sample.bin",
+        "Offset": 1224,
+        "Count": 1,
+        "Type": "float32x3"
+       },
+       "Steps": false
+      }
+     }
+    ]
+   },
+   "Plays": "player"
+  },
+  {
+   "Name": "Flame",
+   "At": {
+    "Keys": {
+     "File": "films/sample.bin",
+     "Offset": 1236,
+     "Count": 1,
+     "Type": "uint16"
+    },
+    "Values": {
+     "File": "films/sample.bin",
+     "Offset": 1240,
+     "Count": 1,
+     "Type": "float32x3"
+    },
+    "Steps": false
+   },
+   "Turn": {
+    "Keys": {
+     "File": "films/sample.bin",
+     "Offset": 1252,
+     "Count": 1,
+     "Type": "uint16"
+    },
+    "Values": {
+     "File": "films/sample.bin",
+     "Offset": 1256,
+     "Count": 1,
+     "Type": "float32x4"
+    },
+    "Steps": false
+   },
+   "Size": {
+    "Keys": {
+     "File": "films/sample.bin",
+     "Offset": 1272,
+     "Count": 1,
+     "Type": "uint16"
+    },
+    "Values": {
+     "File": "films/sample.bin",
+     "Offset": 1276,
+     "Count": 1,
+     "Type": "float32x3"
+    },
+    "Steps": false
+   },
+   "Parent": 0,
+   "Light": {
+    "Kind": "lamp",
+    "Shadows": false,
+    "Colour": {
+     "Keys": {
+      "File": "films/sample.bin",
+      "Offset": 1288,
+      "Count": 1,
+      "Type": "uint16"
+     },
+     "Values": {
+      "File": "films/sample.bin",
+      "Offset": 1292,
+      "Count": 1,
+      "Type": "float32x3"
+     },
+     "Steps": false
+    },
+    "Energy": {
+     "Keys": {
+      "File": "films/sample.bin",
+      "Offset": 1304,
+      "Count": 60,
+      "Type": "uint16"
+     },
+     "Values": {
+      "File": "films/sample.bin",
+      "Offset": 1424,
+      "Count": 60,
+      "Type": "float32"
+     },
+     "Steps": false
+    },
+    "Range": {
+     "Keys": {
+      "File": "films/sample.bin",
+      "Offset": 1664,
+      "Count": 1,
+      "Type": "uint16"
+     },
+     "Values": {
+      "File": "films/sample.bin",
+      "Offset": 1668,
+      "Count": 1,
+      "Type": "float32"
+     },
+     "Steps": false
+    },
+    "Fade": 1
+   }
+  }
+ ],
+ "Airs": [
+  {
+   "Values": {
+    "ambient": {
+     "Keys": {
+      "File": "films/sample.bin",
+      "Offset": 1920,
+      "Count": 1,
+      "Type": "uint16"
+     },
+     "Values": {
+      "File": "films/sample.bin",
+      "Offset": 1924,
+      "Count": 1,
+      "Type": "float32x3"
+     },
+     "Steps": false
+    }
+   }
+  }
+ ],
+ "Surfaces": [],
+ "Scene": {
+  "Pictures": [],
+  "Surfaces": [],
+  "Pieces": [],
+  "Shapes": [],
+  "Places": {
+   "File": "films/sample.bin",
+   "Offset": 1672,
+   "Count": 0,
+   "Type": "float32x12"
+  },
+  "Tones": {
+   "File": "films/sample.bin",
+   "Offset": 1672,
+   "Count": 0,
+   "Type": "float32x4"
+  }
+ },
+ "Air": {
+  "Keys": {
+   "File": "films/sample.bin",
+   "Offset": 1936,
+   "Count": 1,
+   "Type": "uint16"
+  },
+  "Values": {
+   "File": "films/sample.bin",
+   "Offset": 1940,
+   "Count": 1,
+   "Type": "float32"
+  },
+  "Steps": true
+ }
+}

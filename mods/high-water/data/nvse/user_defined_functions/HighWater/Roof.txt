@@ -1,0 +1,99 @@
+; The pelican on the terrace looks at the player, hops over, takes what they hold in their hands, and flies to the roof across the street.
+; _HWAct: 0 it looks   1 it comes   2 it snatches   3 it flies away. Says 1 when it has landed over there.
+float fClock
+int iAct
+int iNext
+float fTurn
+float fSide
+float fAhead
+ref rBird
+ref rSpot
+ref rItem
+ref rGear
+ref rIdle
+ref rSound
+ref rStart
+string_var sModel
+begin function { fClock }
+    let rBird := GetFormFromMod "HighWater.esp" "000A12"
+    let iAct := player.AuxVarGetFlt "_HWAct"
+    let iNext := iAct
+    let rStart := CompileScript "HighWater/FlyStart.txt"
+    if rBird.GetDead
+        ; Shot before it could do it: then nothing is stolen, and the story goes on.
+        player.AuxVarSetFlt "_HWAct" 0
+        SetFunctionValue 1
+        return
+    endif
+
+    if iAct == 0
+        rBird.SetRestrained 1
+        let fTurn := rBird.GetHeadingAngle player
+        rBird.SetAngleEx 0 0 ((rBird.GetAngle Z) + fTurn * (1 - 2.718 ^ (-2 * GetSecondsPassed)))
+        ; Only somebody who stands on the terrace, not on the raft below it.
+        if (player.GetPos Z) > 95 && fClock > 5 && ((rBird.GetDistance player) < 560 || fClock > 30)
+            let rIdle := GetFormFromMod "HighWater.esp" "000918"
+            rBird.AuxVarSetRef "_HWLeave" rIdle
+            let rIdle := GetFormFromMod "HighWater.esp" "000919"
+            rBird.AuxVarSetRef "_HWArrive" rIdle
+            let rIdle := GetFormFromMod "HighWater.esp" "00091A"
+            rBird.AuxVarSetRef "_HWFly" rIdle
+            ; It lands an arm's length before the player.
+            let rSpot := GetFormFromMod "HighWater.esp" "000A13"
+            let fSide := (rBird.GetPos X) - (player.GetPos X)
+            let fAhead := (rBird.GetPos Y) - (player.GetPos Y)
+            let fTurn := 62 / (1 + (sqrt (fSide * fSide + fAhead * fAhead)))
+            rSpot.SetPosEx ((player.GetPos X) + fSide * fTurn) ((player.GetPos Y) + fAhead * fTurn) (player.GetPos Z)
+            Call rStart rBird rSpot
+            let rSound := GetFormFromMod "HighWater.esp" "00088C"
+            rBird.PlaySound3D rSound
+            let iNext := 1
+        endif
+    elseif iAct == 1
+        if (rBird.AuxVarGetFlt "*HWPhase") == 0
+            rBird.SetRestrained 1
+            let rIdle := GetFormFromMod "HighWater.esp" "00091B"
+            rBird.PlayIdleEx rIdle
+            let iNext := 2
+        endif
+    elseif iAct == 2
+        if fClock > 0.45 && (player.AuxVarGetFlt "_HWStolen") == 0
+            player.AuxVarSetFlt "_HWStolen" 1
+            let rSound := GetFormFromMod "HighWater.esp" "000888"
+            rBird.PlaySound3D rSound
+            let rItem := player.GetEquippedItemRef 5
+            if eval (IsReference rItem)
+                let rGear := rItem.GetBaseObject
+                player.AuxVarSetRef "_HWGear" rGear
+                ; Never rItem.MoveToContainer: that closes the game.
+                player.UnequipItem rGear 0 1
+                player.RemoveItemTarget rGear rBird 1 1
+                ; Everybody can see what it carries: the weapon itself, across its bill.
+                let sModel := "Load|" + (GetModelPath rGear)
+                AttachModel rBird 1 sModel
+                rBird.SetNifBlockRotation "Load" 0 0 90 1
+                MessageEx "The pelican has your %n!" rGear
+            endif
+        endif
+        if fClock > 1.3
+            let rSpot := GetFormFromMod "HighWater.esp" "000A14"
+            Call rStart rBird rSpot
+            let rSound := GetFormFromMod "HighWater.esp" "00088A"
+            rBird.PlaySound3D rSound
+            let iNext := 3
+        endif
+    elseif (rBird.AuxVarGetFlt "*HWPhase") == 0
+        ; Whoever saved while it flew finds it over there all the same.
+        let rSpot := GetFormFromMod "HighWater.esp" "000A14"
+        rBird.SetPosEx (rSpot.GetPos X) (rSpot.GetPos Y) (rSpot.GetPos Z)
+        rBird.SetRestrained 1
+        let iNext := 0
+        SetFunctionValue 1
+    endif
+
+    sv_Destruct sModel
+    if iNext != iAct
+        player.AuxVarSetFlt "_HWAct" iNext
+        player.AuxVarSetFlt "*HWClock" 0
+    endif
+end

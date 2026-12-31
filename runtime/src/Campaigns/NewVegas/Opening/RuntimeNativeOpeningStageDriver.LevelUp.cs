@@ -31,7 +31,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             source.StatsOwner != actor.StatsOwner || source.StatsSha256 != actor.StatsSha256)
             throw new InvalidDataException("Player advancement differs from the active player source.");
         var rules = FalloutLevelUpRules.Read(_pluginStack, source.SkillRate);
-        _advancement = new(source, new(() => _vitals.State.Level, () => _vitals.State.ExperiencePoints,
+        _advancement = new(source, new(() => _vitals.Level, () => _vitals.State.ExperiencePoints,
             _vitals.ExperienceThreshold, level => _vitals.AdvanceLevel(level, applyLevelEffects),
             PermanentLevelUpIntelligence,
             () => FalloutLevelUpRules.Read(_pluginStack, source.SkillRate), ReadLevelUpAdmission,
@@ -50,7 +50,7 @@ internal partial class RuntimeNativeOpeningStageDriver
 
     private FalloutLevelUpAdmission ReadLevelUpAdmission() => new(
         !GetTree().Paused && _vitals.State.ExactHitPoints > 0 && !_moviePlaying &&
-        !_player.FurnitureActive && !_player.ModalInput && _conversation?.Active != true && _speech?.Active != true &&
+        !_player.FurnitureActive && !_player.ModalInput && _conversation?.Active != true && // Others may go on talking to each other.
         _nameEntry is null && _raceSexEntry is null && _vigorEntry is null && _specialBookEntry is null &&
         _tagSkillEntry is null && _traitEntry is null && _recipeMenu is null && _barterMenu is null &&
         TerminalSaveBlocker is null && !_scripts.References!.PlayerMoves.Pending);
@@ -73,71 +73,29 @@ internal partial class RuntimeNativeOpeningStageDriver
             throw new NotSupportedException("Level-up rows differ from the current skill catalog.");
         _levelUpPerks = _pluginStack.EffectiveRecords("PERK")
             .Select(record => FalloutLevelUpPerkSource.Read(_pluginStack, record.FormKey))
-            .Where(perk => !perk.Trait && perk.Playable && !perk.Hidden)
+            // The perks that are only ever a reward name no level at all.
+            .Where(perk => !perk.Trait && perk.Playable && !perk.Hidden && perk.MinimumLevel > 0)
             .OrderBy(perk => perk.Name ?? perk.EditorId, StringComparer.Ordinal).ToArray();
         var world = _scripts.References!;
         var player = _pluginStack.RuntimeFormKey(0x14);
-        var abilities = new FalloutAbilityModifiers(_pluginStack);
         int Rank(FalloutFormKey perk) => world.AcquiredPerkRank(player, perk);
         FalloutLevelUpPerkSource Perk(FalloutFormKey form) => _levelUpPerks.Single(perk => perk.Form == form);
-        void RequireEffects(FalloutFormKey form)
+        void Acquire(FalloutFormKey form, int rank)
         {
-            var effects = abilities.Perk(form);
-            var spells = effects.Spells.Distinct().ToArray();
-            FalloutPlayerPerkCapabilities.RequireFirstRank(Perk(form), Rank(form), effects.Entries,
-                _playerSkills.PerkEntries, spells.SelectMany(abilities.ConstantModifiers).ToArray(),
-                spells.SelectMany(abilities.Scripts).ToArray(), _playerSkills.SkillOrder,
-                RequireNumericPerkCondition, RequireAbilityPerkCondition);
-        }
-        string? Unsupported(FalloutFormKey form)
-        {
-            if (Rank(form) > 0) return "Additional perk ranks require their rank-effect owner.";
-            try
-            {
-                _ = Perk(form).Enabled(level, Rank(form), PlayerExperienceCondition);
-                RequireEffects(form);
-                return null;
-            }
-            catch (Exception error) when (error is NotSupportedException or InvalidDataException)
-            { return error.Message; }
+            if (Rank(form) + 1 != rank || rank > Perk(form).MaximumRank) throw new InvalidOperationException("A perk is taken one rank at a time.");
+            _ = world.ChangePerk(player, form, true);
+            foreach (var (quest, stage) in FalloutAbilityModifiers.PerkStages(_pluginStack.GetEffective(form), rank)) _scriptHost.PrepareSetStage(quest, stage)();
         }
         return new(_levelUpSkills.Select(skill => skill.ActorValue).ToArray(), _playerSkills.ReadSkillBase,
             _playerSkills.WriteSkillBase, _playerSkills.DisplayedSkill, _playerSkills.IsTagged,
             requested => _playerSkills.LevelUpSkillBudget(requested, rules.TaggedSkillMultiplier),
             _levelUpPerks.Select(perk => new FalloutLevelUpPerkChoice(perk.Form, perk.SourceSha256, perk.MaximumRank)).ToArray(),
-            form => Unsupported(form) is null && Perk(form).Enabled(level, Rank(form), PlayerExperienceCondition), Rank,
-            (form, rank) => world.AcquireFirstPerkRank(player, form, rank, () => RequireEffects(form)), Unsupported);
+            form => Perk(form).Enabled(level, Rank(form), PlayerExperienceCondition), Rank,
+            Acquire);
     }
 
-    private void RequireNumericPerkCondition(FalloutCondition condition)
-    {
-        if (!FalloutInventoryConditions.TargetsPlayer(_pluginStack, condition))
-            throw new NotSupportedException("Perk numeric condition requires a non-player subject owner.");
-        RequirePlayerPerkConditionFunction(condition, allowLevel: true);
-    }
-
-    private void RequireAbilityPerkCondition(FalloutCondition condition)
-    {
-        if (condition.RunOn != 0)
-            throw new NotSupportedException("Perk ability condition requires a non-subject run-on owner.");
-        RequirePlayerPerkConditionFunction(condition, allowLevel: false);
-    }
-
-    private void RequirePlayerPerkConditionFunction(FalloutCondition condition, bool allowLevel)
-    {
-        // Capability checks only: do not read live values or execute conditions.
-        if (allowLevel && condition.Function == 80) return;
-        if (condition.Function == 74 && _globals is not null &&
-            _pluginStack.GetEffective(condition.FormArgument1).Signature == "GLOB") return;
-        if (condition.Function == 14 && condition.Argument1 <= int.MaxValue)
-        {
-            var value = (int)condition.Argument1;
-            if (FalloutPlayerActorValues.HasPool(value) || _playerSkills.SkillOrder.Contains(value) || value is 13 or 20 or 46) return;
-        }
-        throw new NotSupportedException($"Perk condition {condition.Function} has no admitted player effect capability.");
-    }
-
-    private void AdvancePlayerAdvancement()
+    private int _levelUpWaited;
+    private void AdvancePlayerAdvancement(bool waits)
     {
         if (_advancement is null) return;
         if (_advancement.FinishMenu()) return;
@@ -146,7 +104,22 @@ internal partial class RuntimeNativeOpeningStageDriver
             if (_levelUpMenu is null) _advancement.ReopenMenu();
             return;
         }
-        _advancement.TryOpen(_scripts.Session.InCharGen);
+        if (!waits && _advancement.TryOpen(_scripts.Session.InCharGen))
+        {
+            _levelUpWaited = 0;
+            return;
+        }
+        if (!_advancement.Waits)
+        {
+            _levelUpWaited = 0;
+            return;
+        }
+        // A level that is due and does not come is said once, with what is in its way.
+        if (_levelUpWaited < 900 && ++_levelUpWaited == 900)
+            GD.Print($"OPENNV_LEVEL_UP_WAITS level={_vitals.State.Level} experience={_vitals.State.ExperiencePoints} meter={waits} birth={_scripts.Session.InCharGen} paused={GetTree().Paused} " +
+                $"movie={_moviePlaying} seat={_player.FurnitureActive} modal={_player.ModalInput} talk={_conversation?.Active == true} speech={_speech?.Active == true} terminal={TerminalSaveBlocker} " +
+                $"entries={_nameEntry is not null},{_raceSexEntry is not null},{_vigorEntry is not null},{_specialBookEntry is not null},{_tagSkillEntry is not null},{_traitEntry is not null},{_recipeMenu is not null},{_barterMenu is not null} " +
+                $"moves={_scripts.References!.PlayerMoves.Pending}");
     }
 
     private void PresentLevelUpMenu(FalloutLevelUpMenuSession session)
@@ -156,7 +129,19 @@ internal partial class RuntimeNativeOpeningStageDriver
         NativeOwnedLevelUpMenu? menu = null;
         try
         {
-            menu = new NativeOwnedLevelUpMenu(_pluginStack, session, _levelUpSkills, _levelUpPerks,
+            var player = _pluginStack.RuntimeFormKey(0x14);
+            var world = _scripts.References!;
+            bool Ready(FalloutFormKey form)
+            {
+                var perk = _levelUpPerks.First(perk => perk.Form == form);
+                try { return perk.Enabled(session.Level, world.AcquiredPerkRank(player, form), PlayerExperienceCondition); }
+                catch (NotSupportedException error)
+                {
+                    GD.PushWarning($"OPENNV_PERK_CONDITION_UNBOUND perk={form} reason={error.Message}");
+                    return false;
+                }
+            }
+            menu = new NativeOwnedLevelUpMenu(_pluginStack, session, _levelUpSkills, FalloutPerkWords.Sort(_levelUpPerks, Ready),
                 () => _advancement!.FinishMenu(), FailLevelUpMenu);
             var tree = GetTree();
             var paused = tree.Paused;
@@ -170,7 +155,7 @@ internal partial class RuntimeNativeOpeningStageDriver
             };
             layer.TreeExiting += CloseLevelUpMenu;
             menu.TreeExiting += CloseLevelUpMenu;
-            AddChild(layer);
+            OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, layer);
             layer.AddChild(menu);
             if (menu.Error is { } error) throw new InvalidOperationException("Level-up presentation failed: " + error);
             tree.Paused = true;
@@ -198,6 +183,9 @@ internal partial class RuntimeNativeOpeningStageDriver
         var release = _releaseLevelUpInput;
         _releaseLevelUpInput = null;
         try { release?.Invoke(); }
-        finally { if (!layer.IsQueuedForDeletion()) layer.QueueFree(); }
+        finally
+        {
+            if (!layer.IsQueuedForDeletion()) layer.QueueFree();
+        }
     }
 }

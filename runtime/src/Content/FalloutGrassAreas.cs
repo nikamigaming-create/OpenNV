@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Numerics;
 
@@ -28,7 +29,7 @@ internal sealed record FalloutGrassArea(FalloutFormKey Cell, byte Quadrant, Vect
 
 internal sealed class FalloutGrassAreas(FalloutPluginStack stack)
 {
-    private readonly Dictionary<FalloutFormKey, IReadOnlyList<FalloutGrassDefinition>> _associations = [];
+    private readonly ConcurrentDictionary<FalloutFormKey, IReadOnlyList<FalloutGrassDefinition>> _associations = [];
     private static readonly int[] SampleOffsets = [-18, -17, -16, -1, 0, 1, 16, 17, 18];
 
     internal IReadOnlyList<FalloutGrassArea> Build(FalloutLandscapeTransport land, FalloutGrassSettings settings)
@@ -74,8 +75,7 @@ internal sealed class FalloutGrassAreas(FalloutPluginStack stack)
                         if (alphaLayer && !SampleOffsets.Any(offset => weights[center + offset] > .1f)) return;
                         var source = land.Textures[texture];
                         if (source.LandscapeTexture is not { } identity) return; // Initialized default LTEX has no authored GNAM.
-                        if (!_associations.TryGetValue(identity, out var grasses))
-                            _associations.Add(identity, grasses = FalloutGrassSource.ReadAssociations(stack, stack.GetEffective(identity)));
+                        var grasses = _associations.GetOrAdd(identity, known => FalloutGrassSource.ReadAssociations(stack, stack.GetEffective(known)));
                         var textureCount = 0;
                         foreach (var grass in grasses)
                         {

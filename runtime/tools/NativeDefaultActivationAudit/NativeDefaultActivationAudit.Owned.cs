@@ -17,7 +17,8 @@ public partial class NativeDefaultActivationAudit
         var setup = new FalloutModStackSelection([new(mod, root, dependencies)]).Resolve(game);
         RuntimeLiveContentSource.Configure(game, RuntimeLiveContentSource.FalloutNewVegasGame,
             setup.ContentRoots.Skip(1).ToArray(), setup.ActivePlugins, setup.Settings);
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         SourceCorpseFloor? floor = null;
         try
         {
@@ -39,14 +40,19 @@ public partial class NativeDefaultActivationAudit
             var record = records.GetEffective(identity);
             if (record.Signature != "ACHR") throw new InvalidDataException("Owned loot requires an actual winning ACHR.");
             using var world = new FalloutReferenceWorld(records);
-            world.RestoreEncounterZones(saved.EncounterZones); world.Restore(saved.References);
-            world.RestoreActorOverrides(saved.ActorOverrides); world.RestoreFactionRelations(saved.FactionRelations);
-            var quests = new FalloutQuestState(records); quests.Restore(saved.Quests);
-            var globals = FalloutGlobalState.Read(records); globals.Restore(saved.Globals);
+            world.RestoreEncounterZones(saved.EncounterZones);
+            world.Restore(saved.References);
+            world.RestoreActorOverrides(saved.ActorOverrides);
+            world.RestoreFactionRelations(saved.FactionRelations);
+            var quests = new FalloutQuestState(records);
+            quests.Restore(saved.Quests);
+            var globals = FalloutGlobalState.Read(records);
+            globals.Restore(saved.Globals);
             var level = saved.Vitals.Level;
             var sourceCell = world.ComposeResidency(FalloutCellSceneReader.Read(records, world.Placement(identity).Cell), .0142875f);
             var reference = sourceCell.References.Single(value => value.FormKey == identity);
-            var cell = sourceCell with { References = [reference] }; world.LoadCell(cell);
+            var cell = sourceCell with { References = [reference] };
+            world.LoadCell(cell);
             var state = world.Get(identity);
             if (records.GetEffective(state.Base).Signature != "NPC_" || state.Script is not { } script)
                 throw new InvalidDataException("Owned loot requires a real source NPC with an attached script.");
@@ -84,11 +90,18 @@ public partial class NativeDefaultActivationAudit
                     RuntimeNativeActorContacts.Configure(actor, actor.Skeleton, 2);
                     actor.Combat = RuntimeNativeActorCombat.Attach(actor, actor.Skeleton, actor.Appearance.SkeletonPath,
                         owner, owner.Get(identity), records, content, 2, 3);
-                    fixture.AddChild(actor); actor.SetProcess(false); actor.SetPhysicsProcess(false);
-                    actor.Combat.SetProcess(false); actor.Combat.SetPhysicsProcess(false);
+                    fixture.AddChild(actor);
+                    actor.SetProcess(false);
+                    actor.SetPhysicsProcess(false);
+                    actor.Combat.SetProcess(false);
+                    actor.Combat.SetPhysicsProcess(false);
                     return actor;
                 }
-                catch { actor.Free(); throw; }
+                catch
+                {
+                    actor.Free();
+                    throw;
+                }
             }
             async Task<RigidBody3D> FreezeBodies(RuntimeNativeNpc actor, bool cold = false)
             {
@@ -96,16 +109,20 @@ public partial class NativeDefaultActivationAudit
                 Require(actor.Combat!.Error is null && actor.Combat.Dead, "Actual source corpse has no prepared native owner: " + actor.Combat.Error);
                 var rig = actor.GetChildren().OfType<RuntimeNativeActorRagdoll>().Single();
                 if (naturalCollapse && !cold) await SettleSourceCorpse(actor, content, floor!, requireRenderer);
-                rig.SetProcess(false); rig.SetPhysicsProcess(false);
+                rig.SetProcess(false);
+                rig.SetPhysicsProcess(false);
                 var bodies = rig.GetChildren().OfType<RigidBody3D>().ToArray();
                 Require(rig.Active && bodies.Length > 0 && bodies.All(body => body.GetChildren().OfType<CollisionShape3D>()
                     .Any(shape => shape.Shape is not null)), "Owned loot aim has no actual source ragdoll collider.");
                 foreach (var body in bodies) body.Freeze = true;
                 return bodies[0];
             }
-            var player = new FalloutPlayerInventory(); player.Restore(restored.Inventory, saved.EquippedRuntimeFormIds.ToArray(), saved.InventoryRandomState);
+            var player = new FalloutPlayerInventory();
+            player.Restore(restored.Inventory, saved.EquippedRuntimeFormIds.ToArray(), saved.InventoryRandomState);
             world.BindPlayerInventory(player);
-            var reports = new List<string>(); var completed = new List<bool>(); var interactionCount = 0;
+            var reports = new List<string>();
+            var completed = new List<bool>();
+            var interactionCount = 0;
             NativeOwnedContainerMenu? menu = null;
             RuntimeNativeReferenceEvents Bind(FalloutReferenceWorld owner, RuntimeNativeNpc actor, FalloutPlayerInventory playerInventory)
             {
@@ -131,7 +148,8 @@ public partial class NativeDefaultActivationAudit
                     interactionCount++;
                 };
                 events.ObservePlayerActivationFinished = (_, success) => completed.Add(success);
-                fixture.AddChild(events); events.SetProcess(false);
+                fixture.AddChild(events);
+                events.SetProcess(false);
                 return events;
             }
             var actor = Assemble(world);
@@ -147,7 +165,8 @@ public partial class NativeDefaultActivationAudit
                     "Original native corpse independent-default observation lost its fault, source prefix or real owner.");
                 if (presentation) await ExerciseCorpseRayActivation(actor, events, identity, content, "warm");
                 else Require(events.TryActivate(collider) && !events.TryActivate(collider), "Owned default input was refused or queued twice.");
-                Pump(events); Pump(events);
+                Pump(events);
+                Pump(events);
                 Require(menu is not null && interactionCount == 1 && completed.SequenceEqual([true]) &&
                     JsonSerializer.Serialize(state.Capture()) == before && JsonSerializer.Serialize(quests.Capture()) == questBefore,
                     "Opening real corpse inventory lost its stopped invocation, source prefix, items or completion.");
@@ -168,18 +187,27 @@ public partial class NativeDefaultActivationAudit
                     .Single(button => button.Text == FalloutGameSettingStrings.Read(records, "sTakeAll")).EmitSignal(BaseButton.SignalName.Pressed);
                 Require(JsonSerializer.Serialize(state.Capture()) == suffix, "Repeated TakeAll regenerated the source inventory.");
                 var warmSkin = presentation ? await ObserveCorpseSkin(actor, content, "warm", requireRenderer) : null;
-                menu!.Free(); menu = null; events.Free(); actor.Free();
+                menu!.Free();
+                menu = null;
+                events.Free();
+                actor.Free();
                 var retired = state.Capture();
                 Require(JsonSerializer.Serialize(retired) == suffix, "Normal corpse retirement lost the fault or consumed inventory.");
                 using var cold = new FalloutReferenceWorld(records);
-                cold.RestoreEncounterZones(world.CaptureEncounterZones()); cold.Restore(world.Capture());
-                cold.RestoreActorOverrides(world.CaptureActorOverrides()); cold.RestoreFactionRelations(world.CaptureFactionRelations()); cold.LoadCell(cell);
-                var playerState = player.Capture(); var coldPlayer = new FalloutPlayerInventory();
-                coldPlayer.Restore(playerState.Inventory, playerState.EquippedRuntimeFormIds.ToArray(), playerState.InventoryRandomState); cold.BindPlayerInventory(coldPlayer);
+                cold.RestoreEncounterZones(world.CaptureEncounterZones());
+                cold.Restore(world.Capture());
+                cold.RestoreActorOverrides(world.CaptureActorOverrides());
+                cold.RestoreFactionRelations(world.CaptureFactionRelations());
+                cold.LoadCell(cell);
+                var playerState = player.Capture();
+                var coldPlayer = new FalloutPlayerInventory();
+                coldPlayer.Restore(playerState.Inventory, playerState.EquippedRuntimeFormIds.ToArray(), playerState.InventoryRandomState);
+                cold.BindPlayerInventory(coldPlayer);
                 var coldActor = Assemble(cold);
                 try
                 {
-                    var coldCollider = await FreezeBodies(coldActor, cold: true); var coldEvents = Bind(cold, coldActor, coldPlayer);
+                    var coldCollider = await FreezeBodies(coldActor, cold: true);
+                    var coldEvents = Bind(cold, coldActor, coldPlayer);
                     Require(coldEvents.CanAdmitIndependentDefaultInteraction(identity) && cold.Get(identity).ScriptError == fault.Error,
                         "Cold real corpse lost independent-default admission or acknowledged its stopped invocation.");
                     if (presentation) await ExerciseCorpseRayActivation(coldActor, coldEvents, identity, content, "cold");
@@ -217,12 +245,22 @@ public partial class NativeDefaultActivationAudit
                         $"scriptSha256={Convert.ToHexString(sourceHashes[2])} sourceOnActivate=false componentDeath=true consumedDeathFault={JsonSerializer.Serialize(fault.Error)} " +
                         $"actualNativeBodies=true queuedOnce=true sourceContainerXml=true transferredKinds={(presentation ? 0 : loot.Length)} retainedFaultAndPrefix=true " +
                         "coldInventoryAndDefault=true sourceAndCheckpointUnchanged=true campaignAndPixelsUnverified=true");
-                    menu!.Free(); menu = null; coldEvents.Free();
+                    menu!.Free();
+                    menu = null;
+                    coldEvents.Free();
                 }
                 finally { coldActor.Free(); }
             }
-            finally { if (GodotObject.IsInstanceValid(actor)) actor.Free(); }
+            finally
+            {
+                if (GodotObject.IsInstanceValid(actor)) actor.Free();
+            }
         }
-        finally { fixture.Free(); floor?.Dispose(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            fixture.Free();
+            floor?.Dispose();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

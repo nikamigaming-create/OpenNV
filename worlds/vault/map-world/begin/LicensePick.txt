@@ -1,0 +1,73 @@
+; Only the scene that requested a correction can authorize a change.
+int iButton
+int iMode
+int iResult
+ref rSign
+ref rCases
+ref rBag
+begin function {iButton}
+    let iMode := player.AuxVarGetFlt "*FCLMode"
+    if iMode < 2 || iMode > 4 || player.AuxVarGetFlt "*FCLPage" != 1
+        return
+    endif
+    player.AuxVarSetFlt "*FCLPage" 0
+    if iMode == 4
+        if player.AuxVarGetFlt "*FCReader"
+            ; A dismissed menu has no answer. The arrival will ask again.
+            if player.AuxVarGetFlt "*FCLPaint" == 3
+                if player.AuxVarGetFlt "*FCReader" == 1 && (iButton == 0 || iButton == 1)
+                    player.AuxVarSetFlt "_FCClinicAnswer" (iButton + 1)
+                    player.AuxVarSetFlt "_FCReaderDone" 1
+                elseif player.AuxVarGetFlt "*FCReader" == 2 && iButton == 0
+                    player.AuxVarSetFlt "_FCReaderDone" 1
+                endif
+            endif
+            player.AuxVarErase "*FCReader"
+        elseif player.AuxVarGetFlt "_FCDPacked" && player.AuxVarGetFlt "*FCLPaint" == 3
+            let rCases := CompileScript "FCVault/DriverQuests.txt"
+            let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+            Call rCases 2 rBag
+            if iButton == 0 && player.AuxVarGetFlt "_FCTripOrigin" == 1 && player.AuxVarGetFlt "_FCClinicStep" == 9 && player.AuxVarGetFlt "_FCClinicAsk"
+                player.AuxVarSetFlt "*FCCopyNext" 1
+            endif
+        endif
+        let iResult := 1
+    elseif iMode == 2
+        if iButton == 0
+            let iResult := 1
+        else
+            let iResult := 2
+        endif
+    elseif player.AuxVarGetFlt "*FCLTested" && player.AuxVarGetFlt "*FCLError" == 0
+        if iButton == 0
+            let rSign := CompileScript "FCVault/LicenseSign.txt"
+            let iResult := Call rSign
+            if iResult == 0
+                player.AuxVarSetFlt "*FCLError" 5
+                player.AuxVarSetFlt "*FCLNext" 1
+                return
+            endif
+        elseif iButton == 1
+            player.AuxVarSetFlt "*FCLNext" 2
+            return
+        else
+            let iResult := 2
+        endif
+    elseif iButton == 0
+        player.AuxVarSetFlt "*FCLError" 0
+        player.AuxVarSetFlt "*FCLNext" 2
+        return
+    else
+        let iResult := 2
+    endif
+    if iMode != 4
+        player.AuxVarSetFlt "_FCLResult" iResult
+    endif
+    player.AuxVarSetFlt "*FCLMode" 0
+    player.AuxVarErase "*FCLBefore"
+    player.AuxVarErase "*FCLDraft"
+    player.AuxVarErase "*FCLLive"
+    player.AuxVarErase "*FCLPoints"
+    player.AuxVarErase "*FCLTested"
+    player.AuxVarErase "*FCLError"
+end

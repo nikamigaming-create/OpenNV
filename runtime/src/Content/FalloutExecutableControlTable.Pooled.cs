@@ -34,7 +34,8 @@ internal static partial class FalloutExecutableStringTable
                 var slot = starts[0] + index * 16;
                 var page = reader.Integer(slot);
                 var label = reader.Value(slot + 4);
-                var minimum = reader.Limit(slot + 8); var maximum = reader.Limit(slot + 12);
+                var minimum = reader.Limit(slot + 8);
+                var maximum = reader.Limit(slot + 12);
                 if (label.Setting is { } labelSetting && labelSetting.StartsWith('s') && page is >= 0 and < 20)
                     rows.Add(new(0, index, page, labelSetting, minimum, maximum));
                 else if (page != 20 || label.Setting is not null || label.Bits != 0 ||
@@ -68,7 +69,8 @@ internal static partial class FalloutExecutableStringTable
                 if (order.Contains(sample[1])) throw new InvalidDataException("Pooled tone coefficients are declared more than once.");
                 var declaration = PooledToneDeclaration(tail[end..], reader.Position + end, reader, consumer.Pages, ref constructor);
                 rows.Add(new(2, sample[1], declaration.Page, declaration.Label, declaration.Minimum, declaration.Maximum));
-                order.Add(sample[1]); offset = end - 1;
+                order.Add(sample[1]);
+                offset = end - 1;
             }
             if (count == 0 || order.Count == 0) throw new NotSupportedException("Pooled face-control domains are incomplete.");
             result = new(rows, order, count);
@@ -78,7 +80,9 @@ internal static partial class FalloutExecutableStringTable
 
     private static (int End, int Getter, int Buffer, int Pages) PooledGeometryConsumer(ReadOnlySpan<byte> code, int origin, int start)
     {
-        var labelPointer = false; var stride = false; int? pages = null;
+        var labelPointer = false;
+        var stride = false;
+        int? pages = null;
         for (var at = 0; at <= code.Length - 17; at++)
         {
             var input = code[at..];
@@ -119,8 +123,16 @@ internal static partial class FalloutExecutableStringTable
             if (length == 8 && input[..2].SequenceEqual(new byte[] { 0xf3, 0x0f }) &&
                 input[2] is 0x5d or 0x5f && (input[3] & 0xc7) == 0x85)
             {
-                if (input[2] == 0x5d) { maximum = I32(input, 4); maxRegister = (input[3] >> 3) & 7; }
-                else { minimum = I32(input, 4); minRegister = (input[3] >> 3) & 7; }
+                if (input[2] == 0x5d)
+                {
+                    maximum = I32(input, 4);
+                    maxRegister = (input[3] >> 3) & 7;
+                }
+                else
+                {
+                    minimum = I32(input, 4);
+                    minRegister = (input[3] >> 3) & 7;
+                }
             }
             end += length;
         }
@@ -136,7 +148,8 @@ internal static partial class FalloutExecutableStringTable
 
     private static int ToneInstructionLength(ReadOnlySpan<byte> code)
     {
-        var cursor = 1; var immediate = 0;
+        var cursor = 1;
+        var immediate = 0;
         if (code[0] is >= 0x50 and <= 0x57) return 1;
         if (code[0] is 0x6a or 0x68) { cursor = code[0] == 0x6a ? 2 : 5; }
         else
@@ -146,7 +159,9 @@ internal static partial class FalloutExecutableStringTable
             else if (code[0] is not (0xd9 or 0x8b or 0x89 or 0xff))
                 throw new NotSupportedException("Pooled tone constructor has an unbound instruction.");
             if (cursor >= code.Length) throw new InvalidDataException("Pooled tone instruction is truncated.");
-            var modrm = code[cursor++]; var mode = modrm >> 6; var basis = modrm & 7;
+            var modrm = code[cursor++];
+            var mode = modrm >> 6;
+            var basis = modrm & 7;
             if (mode != 3 && basis == 4)
             {
                 if (cursor >= code.Length) throw new InvalidDataException("Pooled tone address expression is truncated.");
@@ -182,36 +197,54 @@ internal static partial class FalloutExecutableStringTable
         {
             var input = code.Span[Position..];
             if (input.IsEmpty) return false;
-            var cursor = 0; var scalar = input.Length >= 3 && input[..2].SequenceEqual(new byte[] { 0xf3, 0x0f });
+            var cursor = 0;
+            var scalar = input.Length >= 3 && input[..2].SequenceEqual(new byte[] { 0xf3, 0x0f });
             if (scalar) cursor = 2;
             var opcode = input[cursor++];
             if (!scalar && opcode is 0x68 or 0x6a || !scalar && opcode is >= 0x50 and <= 0x57)
-            { Position += opcode == 0x68 ? 5 : opcode == 0x6a ? 2 : 1; return Position <= code.Length; }
+            {
+                Position += opcode == 0x68 ? 5 : opcode == 0x6a ? 2 : 1;
+                return Position <= code.Length;
+            }
             if (!scalar && opcode == 0xa1)
-            { _registers[0] = Absolute(U32(input, cursor), false); Position += 5; return true; }
+            {
+                _registers[0] = Absolute(U32(input, cursor), false);
+                Position += 5;
+                return true;
+            }
             if (scalar ? opcode is not (0x10 or 0x11) : opcode is not (0x8b or 0x89 or 0xc7 or 0x8d)) return false;
             if (cursor >= input.Length) throw new InvalidDataException("Pooled assignment is truncated.");
-            var modrm = input[cursor++]; var reg = ((modrm >> 3) & 7) + (scalar ? 8 : 0);
+            var modrm = input[cursor++];
+            var reg = ((modrm >> 3) & 7) + (scalar ? 8 : 0);
             var operand = Operand(input, ref cursor, modrm);
             if (opcode == 0x8d) _registers[reg] = null;
             else if (opcode == 0xc7)
             {
                 if ((modrm & 0x38) != 0) throw new NotSupportedException("Pooled immediate assignment has another operation.");
-                Write(operand, new(null, U32(input, cursor))); cursor += 4;
+                Write(operand, new(null, U32(input, cursor)));
+                cursor += 4;
             }
             else if (opcode is 0x8b or 0x10) _registers[reg] = Read(operand, scalar);
             else Write(operand, _registers[reg], scalar);
-            Position += cursor; return true;
+            Position += cursor;
+            return true;
         }
 
         private static (int Kind, int Value) Operand(ReadOnlySpan<byte> input, ref int cursor, byte modrm)
         {
-            var mode = modrm >> 6; var basis = modrm & 7;
+            var mode = modrm >> 6;
+            var basis = modrm & 7;
             if (mode == 3) return (0, basis);
-            if (mode == 0 && basis == 5) { var address = I32(input, cursor); cursor += 4; return (2, address); }
+            if (mode == 0 && basis == 5)
+            {
+                var address = I32(input, cursor);
+                cursor += 4;
+                return (2, address);
+            }
             if (basis != 5 || mode is not (1 or 2)) throw new NotSupportedException("Pooled assignment has an unbound address expression.");
             if (cursor >= input.Length) throw new InvalidDataException("Pooled frame displacement is truncated.");
-            var slot = mode == 1 ? unchecked((sbyte)input[cursor]) : I32(input, cursor); cursor += mode == 1 ? 1 : 4;
+            var slot = mode == 1 ? unchecked((sbyte)input[cursor]) : I32(input, cursor);
+            cursor += mode == 1 ? 1 : 4;
             return (1, slot);
         }
         private PooledControlValue? Read((int Kind, int Value) operand, bool scalar) => operand.Kind switch

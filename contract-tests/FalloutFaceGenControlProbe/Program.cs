@@ -6,7 +6,9 @@ using OpenNV.Runtime.Formats.FaceGen;
 using var buffer = new MemoryStream();
 using (var output = new BinaryWriter(buffer, Encoding.Latin1, true))
 {
-    output.Write("FRCTL001"u8); output.Write(123U); output.Write(456U);
+    output.Write("FRCTL001"u8);
+    output.Write(123U);
+    output.Write(456U);
     foreach (var count in new[] { 2, 1, 3, 0 }) output.Write(count);
     foreach (var count in new[] { 2, 1, 3, 0 })
     {
@@ -14,16 +16,36 @@ using (var output = new BinaryWriter(buffer, Encoding.Latin1, true))
         if (count == 0) continue;
         for (var i = 0; i < count; i++) output.Write(i == 0 ? -0.0f : (i + 1) * 0.75f);
         var label = Encoding.Latin1.GetBytes($"Arbitrary control {count}");
-        output.Write(label.Length); output.Write(label);
+        output.Write(label.Length);
+        output.Write(label);
     }
     var value = 0;
-    void Vector(int count) { for (var i = 0; i < count; i++) output.Write(++value / 1024f); }
+    void Vector(int count)
+    {
+        for (var i = 0; i < count; i++) output.Write(++value / 1024f);
+    }
     for (var population = 0; population < 5; population++)
         for (var attribute = 0; attribute < 2; attribute++)
-            foreach (var domain in new[] { 2, 3 }) { Vector(domain); Vector(1); }
+            foreach (var domain in new[] { 2, 3 })
+            {
+                Vector(domain);
+                Vector(1);
+            }
     for (var from = 0; from < 5; from++)
-        for (var to = 0; to < 5; to++) if (from != to) { Vector(2); Vector(3); Vector(1); }
-    for (var population = 0; population < 5; population++) { Vector(2); Vector(3); Vector(25); Vector(4); Vector(9); }
+        for (var to = 0; to < 5; to++) if (from != to)
+        {
+            Vector(2);
+            Vector(3);
+            Vector(1);
+        }
+    for (var population = 0; population < 5; population++)
+    {
+        Vector(2);
+        Vector(3);
+        Vector(25);
+        Vector(4);
+        Vector(9);
+    }
 }
 var bytes = buffer.ToArray();
 var model = FalloutCtlFile.Read(bytes);
@@ -57,7 +79,10 @@ if (args is [var root])
         $"dimensions={string.Join(',', owned.BasisCounts)} controls={string.Join(',', owned.Controls.Select(group => group.Count))} " +
         $"modelSlots={owned.Distributions.Count} nativeEditing=unverified");
 }
-static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+static void Require(bool condition, string message)
+{
+    if (!condition) throw new InvalidOperationException(message);
+}
 static void Reject(byte[] data)
 {
     try { _ = FalloutCtlFile.Read(data); } catch (InvalidDataException) { return; }

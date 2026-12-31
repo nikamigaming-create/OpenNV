@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 
 namespace OpenNV.Runtime.Gameplay.State;
@@ -31,7 +30,7 @@ internal sealed class FalloutActorBaseFlagState(FalloutPluginStack records)
         var fields = source.ReadSubrecords().Where(field => field.Signature == "ACBS").ToArray();
         if (fields.Length != 1 || fields[0].Data.Length != 24)
             throw new InvalidDataException("Actor base has invalid ACBS data.");
-        return new(source.FormKey, source.Plugin.Name, Convert.ToHexString(SHA256.HashData(source.ReadData())), essential);
+        return new(source.FormKey, source.Plugin.Name, source.ReadDataHash(), essential);
     }
 
     internal FalloutActorBaseFlagsSnapshot Capture() => new(_changes.Values

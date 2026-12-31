@@ -33,10 +33,13 @@ internal static class LightSourceGraph
         }
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            schema = "opennv-light-source-graph/v1", denominator = sources.Length, decoded = rows.Count,
+            schema = "opennv-light-source-graph/v1",
+            denominator = sources.Length,
+            decoded = rows.Count,
             flags = rows.GroupBy(row => row.Flags).OrderBy(group => group.Key)
                 .Select(group => new { value = group.Key, count = group.Count(), withModel = group.Count(row => row.Model is not null) }),
-            failures, rows,
+            failures,
+            rows,
             boundary = "Winning light declarations only; placed references, model resolution, runtime execution and retail behavior are uninspected."
         }));
         return failures.Count == 0 ? 0 : 1;

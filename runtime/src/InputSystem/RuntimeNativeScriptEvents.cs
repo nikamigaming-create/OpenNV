@@ -20,10 +20,17 @@ internal sealed partial class RuntimeNativeScriptEvents(FalloutScriptEvents even
         var mode = ProcessMode;
         _savePreparationPaused = true;
         try { ProcessMode = ProcessModeEnum.Always; }
-        catch { _savePreparationPaused = false; throw; }
+        catch
+        {
+            _savePreparationPaused = false;
+            throw;
+        }
         return new SavePause(() =>
         {
-            try { if (GodotObject.IsInstanceValid(this)) ProcessMode = mode; }
+            try
+            {
+                if (GodotObject.IsInstanceValid(this)) ProcessMode = mode;
+            }
             finally { _savePreparationPaused = false; }
         });
     }
@@ -81,6 +88,11 @@ internal sealed partial class RuntimeNativeScriptEvents(FalloutScriptEvents even
     private sealed class SavePause(Action release) : IDisposable
     {
         private Action? _release = release;
-        public void Dispose() { var release = _release; _release = null; release?.Invoke(); }
+        public void Dispose()
+        {
+            var release = _release;
+            _release = null;
+            release?.Invoke();
+        }
     }
 }

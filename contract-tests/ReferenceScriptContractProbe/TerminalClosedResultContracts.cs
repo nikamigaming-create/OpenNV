@@ -32,21 +32,38 @@ internal static partial class TerminalContracts
                 throw;
             }
         });
-        try { menu.Select(6, menu.Generation); throw new InvalidDataException("Nested source failure was absent."); }
+        try
+        {
+            menu.Select(6, menu.Generation);
+            throw new InvalidDataException("Nested source failure was absent.");
+        }
         catch (NotSupportedException) { }
         Require(menu.Error is not null && menu.BlockingError is null && quests.Variable(A(0x60), 1) == 1 && calls == 2,
             "Closed nested failure lost its prefix or became an unrelated global blocker.");
         Reject(menu.RequireSaveable);
-        menu.Close(); menu.RequireSaveable();
+        menu.Close();
+        menu.RequireSaveable();
         var results = stages.CaptureResults();
         var saved = JsonSerializer.Deserialize<FalloutTerminalClosedSnapshot>(JsonSerializer.Serialize(menu.CaptureClosed(results)))!;
         Require(saved.Receipt is { State: FalloutTerminalSelectionState.Failed, ClosedStageFailure.Statement: 1 },
             "Terminal failed instruction or consumed selection receipt was lost.");
         var coldCalls = 0;
         var cold = FalloutTerminalMenu.RestoreClosed(records, saved, results,
-            _ => { ++coldCalls; throw new InvalidOperationException("Cold admission executed."); },
-            (_, _) => { ++coldCalls; throw new InvalidOperationException("Cold predicate executed."); },
-            _ => { ++coldCalls; throw new InvalidOperationException("Cold result executed."); });
+            _ =>
+            {
+                ++coldCalls;
+                throw new InvalidOperationException("Cold admission executed.");
+            },
+            (_, _) =>
+            {
+                ++coldCalls;
+                throw new InvalidOperationException("Cold predicate executed.");
+            },
+            _ =>
+            {
+                ++coldCalls;
+                throw new InvalidOperationException("Cold result executed.");
+            });
         cold.RequireSaveable();
         Require(!cold.Active && cold.Error == menu.Error && cold.BlockingError is null && coldCalls == 0 &&
             JsonSerializer.Serialize(cold.CaptureClosed(results)) == JsonSerializer.Serialize(saved) && calls == 2 &&
@@ -56,7 +73,8 @@ internal static partial class TerminalContracts
         // Closing an unrelated menu remains possible; the failed owner's
         // source receipt is neither discarded nor acknowledged by that action.
         var independent = new FalloutTerminalMenu(records, A(0x90), _ => { }, (_, _) => 0, _ => { });
-        independent.Close(); independent.RequireSaveable();
+        independent.Close();
+        independent.RequireSaveable();
         Reject(() => FalloutTerminalMenu.ValidateClosed(records, [saved, saved], results));
         Reject(() => FalloutTerminalMenu.ValidateClosed(records, [saved with { ReferenceHash = new string('0', 64) }], results));
         Reject(() => FalloutTerminalMenu.ValidateClosed(records, [saved with { Page = A(0x7a), PageHash = FalloutTerminal.Read(records, A(0x7a)).SourceHash }], results));

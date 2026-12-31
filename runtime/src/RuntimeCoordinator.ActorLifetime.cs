@@ -27,15 +27,23 @@ public partial class RuntimeCoordinator
         }
         // Model-less placed SOUNs also own real native descendants. Their
         // source-unload receipt must precede tree teardown at this same boundary.
-        Retire(() => NativeOwnedPlacedSound.RetireSubtree(root));
-        foreach (var combat in SceneGraph.NodeTraversal.SelfAndDescendants<RuntimeNativeActorCombat>(root))
-            Retire(combat.RetireSourceBindings);
-        foreach (var npc in SceneGraph.NodeTraversal.SelfAndDescendants<RuntimeNativeNpc>(root))
-            Retire(npc.RetireSourceBindings);
-        foreach (var creature in SceneGraph.NodeTraversal.SelfAndDescendants<RuntimeNativeCreature>(root))
-            Retire(creature.RetireSourceBindings);
+        var owners = SceneGraph.NodeTraversal.SelfAndDescendants<Node>(root)
+            .Where(node => node is NativeOwnedPlacedSound or RuntimeNativeActorCombat or RuntimeNativeNpc or RuntimeNativeCreature).ToArray();
+        foreach (var sound in owners.OfType<NativeOwnedPlacedSound>()) Retire(sound.RetireSourceBindings);
+        foreach (var combat in owners.OfType<RuntimeNativeActorCombat>()) Retire(() => combat.RetireSourceBindings());
+        foreach (var npc in owners.OfType<RuntimeNativeNpc>()) Retire(npc.RetireSourceBindings);
+        foreach (var creature in owners.OfType<RuntimeNativeCreature>()) Retire(creature.RetireSourceBindings);
         if (failure is not null)
-            throw new InvalidOperationException("Actor retirement could not retain every outgoing continuation.", failure);
+            throw new InvalidOperationException("Actor retirement could not retain every outgoing continuation: " + failure.Message, failure);
+    }
+
+    /// <summary>
+    /// Lets go of what walks out of the loaded land. Whatever of it could not be put away is lost and named; the land itself goes on streaming.
+    /// </summary>
+    internal static void ReleaseNativeActorBindings(Node root)
+    {
+        try { RetireNativeActorBindings(root); }
+        catch (Exception error) { GD.PushError($"OPENNV_NATIVE_ACTOR_RELEASE_DIVERGENCE {error.InnerException ?? error}"); }
     }
 
     // Whole detached CELL staging never receives ExitTree. Retain every actor
@@ -69,10 +77,15 @@ public partial class RuntimeCoordinator
             void Retire(Action retire)
             {
                 try { retire(); }
+                // What stopped the building of this body is told already; what it could not put away on top of that is only noted.
+                catch (Exception error) when (World.Cells.FalloutReferenceWorld.RoutineFault(error))
+                {
+                    GD.Print($"OPENNV_ACTOR_CONSTRUCTION_UNKEPT {error.Message}");
+                }
                 catch (Exception error) { GD.PushError($"OPENNV_ACTOR_CONSTRUCTION_RETIRE_FAILED {error}"); }
             }
             foreach (var combat in actor.FindChildren("*", "", true, false).OfType<RuntimeNativeActorCombat>())
-                Retire(combat.RetireSourceBindings);
+                Retire(() => combat.RetireSourceBindings());
             foreach (var sound in actor.FindChildren("*", "", true, false).OfType<NativeOwnedAnimationSoundPlayer>())
                 Retire(sound.RetirePlayback);
             if (actor is RuntimeNativeNpc npc) Retire(npc.RetireSourceBindings);
@@ -80,7 +93,10 @@ public partial class RuntimeCoordinator
         }
         finally
         {
-            try { if (GodotObject.IsInstanceValid(actor)) actor.Free(); }
+            try
+            {
+                if (GodotObject.IsInstanceValid(actor)) actor.Free();
+            }
             finally
             {
                 // Only an actual still-live previous presentation can recover

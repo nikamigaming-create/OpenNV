@@ -25,12 +25,22 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_routeSearch is not null || _routeDoor is not null || _routeError is not null || _coarseRouteError is not null)
             _deathRouteRetirement ??= new(_routeSearch is not null, _routeError, _coarseRouteError, _routeFailures,
                 _routeDoor?.Reference, _routeDoor?.Requested ?? false, _routeDoor?.Seconds ?? 0, _routeDoor?.Error);
-        if (_routeSearch is not null) { DisposeRouteSearch(); _retiredPursuitSearches++; }
+        if (_routeSearch is not null)
+        {
+            DisposeRouteSearch();
+            _retiredPursuitSearches++;
+        }
         // A requested door action belongs to the reference event/motion owner.
         // Retire only this dead actor's wait; never cancel or complete the door.
-        _routeDoor = null; _routeProbe = null; _routeIntent = null;
-        _pursuitPath = []; _pursuitCursor = 0; _routeClock = 0; _routeStall = 0;
-        PackageOwnsPose = false; PackageMoving = false;
+        _routeDoor = null;
+        _routeProbe = null;
+        _routeIntent = null;
+        _pursuitPath = [];
+        _pursuitCursor = 0;
+        _routeClock = 0;
+        _routeStall = 0;
+        PackageOwnsPose = false;
+        PackageMoving = false;
         if (_actor is CharacterBody3D body) body.Velocity = Vector3.Zero;
         _previousKnockbackVertical = 0;
         Activity.SetMovement(false, false);
@@ -122,7 +132,9 @@ internal sealed partial class RuntimeNativeActorCombat
         for (var index = 0; index < coverage.Count; index++)
         {
             if (coverage[index].Covered == FalloutNifTransformComponents.All) continue;
-            var p = node.GetBonePosePosition(index); var q = node.GetBonePoseRotation(index); var s = node.GetBonePoseScale(index);
+            var p = node.GetBonePosePosition(index);
+            var q = node.GetBonePoseRotation(index);
+            var s = node.GetBonePoseScale(index);
             bones.Add(new(index, node.GetBoneName(index).ToString(), [p.X, p.Y, p.Z], [q.X, q.Y, q.Z, q.W], [s.X, s.Y, s.Z]));
         }
         return new(_skeletonPath, _skeleton.Source.Sha256, bones);
@@ -174,10 +186,12 @@ internal sealed partial class RuntimeNativeActorCombat
             }
             _enemyObject = staged.SingleOrDefault(pair => pair.Saved.Owner == "combat").Native;
             _packageWeapon = staged.SingleOrDefault(pair => pair.Saved.Owner == "package").Native;
-            _enemyWeapon = weapon; _enemyWeaponHandling = handling;
+            _enemyWeapon = weapon;
+            _enemyWeaponHandling = handling;
             if (_packageWeapon is not null)
             {
-                _packageWeaponPrepared = true; _packageWeaponType = _packageWeapon.Weapon.WeaponAnimationType;
+                _packageWeaponPrepared = true;
+                _packageWeaponType = _packageWeapon.Weapon.WeaponAnimationType;
             }
             if (saved.EmbeddedMuzzleBone is { } embedded)
             {
@@ -186,7 +200,11 @@ internal sealed partial class RuntimeNativeActorCombat
             }
             _deathRouteRetirement = saved.RouteRetirement;
             _launchRefusal = saved.LaunchRefusal?.Copy();
-            if (_launchRefusal is not null) { _engagementError = _launchRefusal.Error; _launchRefusalOwnsError = true; }
+            if (_launchRefusal is not null)
+            {
+                _engagementError = _launchRefusal.Error;
+                _launchRefusalOwnsError = true;
+            }
         }
         catch
         {
@@ -202,7 +220,8 @@ internal sealed partial class RuntimeNativeActorCombat
         {
             var ready = CorpseEquipmentCaptureReady(false);
             var finiteReady = CorpseEquipmentCaptureReady(true);
-            _retiredCorpseEquipmentReady = ready; _retiredCorpseEquipmentFiniteReady = finiteReady;
+            _retiredCorpseEquipmentReady = ready;
+            _retiredCorpseEquipmentFiniteReady = finiteReady;
             if (finiteReady) _state.CorpseEquipment = CaptureCorpseEquipmentForRetirement(true)?.Copy();
         }
     }

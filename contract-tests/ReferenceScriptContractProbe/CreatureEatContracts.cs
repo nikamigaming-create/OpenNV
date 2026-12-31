@@ -15,7 +15,9 @@ internal static partial class FurnitureContracts
 
     private static byte[] CreatureEatFixture(uint id, uint flags = 0x82006, sbyte hour = 22, int duration = 10, bool secondary = false, bool conflictingSecondary = false)
     {
-        var data = new byte[12]; BitConverter.GetBytes(flags).CopyTo(data, 0); data[4] = 3;
+        var data = new byte[12];
+        BitConverter.GetBytes(flags).CopyTo(data, 0);
+        data[4] = 3;
         BitConverter.GetBytes((ushort)0x200).CopyTo(data, 8);
         return Record("PACK", id, Field("EDID", Text("CreatureEat" + id)), Field("PKDT", data),
             Field("PLDT", Join(BitConverter.GetBytes(2), new byte[4], BitConverter.GetBytes(256))),
@@ -45,7 +47,8 @@ internal static partial class FurnitureContracts
         var item = FalloutCreatureEatItem.Select(records, source, bound =>
         {
             Require(bound == 2, "Creature Eat changed the winning FLST choice range.");
-            ++calls; return 0;
+            ++calls;
+            return 0;
         });
         Require(calls == 1 && item.Source == new FalloutFormKey("Seats.esm", 0x740) &&
             item.Item == new FalloutFormKey("Seats.esm", 0x716) && item.Index == 0,
@@ -66,7 +69,8 @@ internal static partial class FurnitureContracts
         Reject(() => (motion with { Eat = npcMotion.Eat }).Validate());
         Reject(() => (progress with { Creature = progress.Creature! with { Arrived = false } }).Validate());
         var cold = JsonSerializer.Deserialize<FalloutActorPackageMotion>(JsonSerializer.Serialize(motion))!;
-        cold.Validate(); cold.EatPackage!.Creature!.UsedItem!.Validate(records, source);
+        cold.Validate();
+        cold.EatPackage!.Creature!.UsedItem!.Validate(records, source);
         Require(cold.EatPackage == progress && cold.Eat is null && calls == 1,
             "Cold Creature Eat lost its exact used item/clock or invented ingestion/reselection.");
         Console.WriteLine("OPENNV_CREATURE_EAT_CONTRACT_PASS source=true winningList=true retainedChoice=true timedMustComplete=true cold=true inventoryTransaction=false physicalPlayback=separate");

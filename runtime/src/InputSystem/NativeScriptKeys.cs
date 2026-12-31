@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 
 namespace OpenNV.Runtime.InputSystem;
@@ -9,7 +10,7 @@ internal static class NativeScriptKeys
     internal static InputEvent Create(int code)
     {
         if (code >= 256)
-            return new InputEventMouseButton
+            return NativeHold.Keep(new InputEventMouseButton
             {
                 ButtonIndex = code switch
                 {
@@ -22,11 +23,11 @@ internal static class NativeScriptKeys
                     265 => MouseButton.WheelDown,
                     _ => throw new NotSupportedException($"DirectInput mouse binding {code} has no native button."),
                 }
-            };
+            });
         foreach (var key in Enum.GetValues<Key>().Distinct())
             foreach (var location in key is Key.Shift or Key.Ctrl or Key.Alt
                 ? new[] { KeyLocation.Left, KeyLocation.Right } : [KeyLocation.Unspecified])
-                if (Code(key, location) == code) return new InputEventKey { PhysicalKeycode = key, Location = location };
+                if (Code(key, location) == code) return NativeHold.Keep(new InputEventKey { PhysicalKeycode = key, Location = location });
         throw new NotSupportedException($"DirectInput keyboard binding {code} has no native physical key.");
     }
 

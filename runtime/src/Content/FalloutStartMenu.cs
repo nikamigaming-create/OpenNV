@@ -65,5 +65,9 @@ internal sealed class FalloutStartMenu
         State = retry ? Phase.Ready : Phase.Failed;
     }
 
-    internal void Retire() { Child = null; State = Phase.Retired; }
+    internal void Retire()
+    {
+        Child = null;
+        State = Phase.Retired;
+    }
 }

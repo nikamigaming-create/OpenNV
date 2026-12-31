@@ -11,6 +11,13 @@ internal sealed partial class FalloutReferenceWorld
     private sealed record UsedItemContext(FalloutFormKey Item, int? Level, bool? Activate);
     private UsedItemContext? _usedItemContext;
 
+    /// <summary>Asked of the script language, for whatever the conditions have no answer of their own to.</summary>
+    internal Func<FalloutFormKey, FalloutConditionQuery, float?>? ScriptAnswer { get; set; }
+
+    /// <summary>Where the item that is being used is worn or held, or -1.</summary>
+    internal int UsedItemEquipType => _usedItemContext is { } used && records.GetEffective(used.Item).ReadSubrecords().FirstOrDefault(row => row.Signature == "ETYP").Data is { Length: 4 } data
+        ? BinaryPrimitives.ReadInt32LittleEndian(data.Span) : -1;
+
     internal IDisposable EnterUsedItem(FalloutFormKey item, int? level = null, bool? activate = null)
     {
         _ = records.GetEffective(item);

@@ -22,7 +22,11 @@ public partial class NativeActorSeverAudit : Node3D
             GD.Print("OPENNV_NATIVE_ACTOR_SEVER_AUDIT_PASS sourceJoints=true sourcePartitions=true coldRestore=true ordinaryGameplay=separate");
             GetTree().Quit();
         }
-        catch (Exception error) { GD.PushError("OPENNV_NATIVE_ACTOR_SEVER_AUDIT_FAIL " + error); GetTree().Quit(1); }
+        catch (Exception error)
+        {
+            GD.PushError("OPENNV_NATIVE_ACTOR_SEVER_AUDIT_FAIL " + error);
+            GetTree().Quit(1);
+        }
     }
 
     private async Task Exercise(FalloutPluginStack records, RuntimeLiveContentSource content, FalloutFormKey key)
@@ -30,17 +34,21 @@ public partial class NativeActorSeverAudit : Node3D
         var cell = FalloutCellSceneReader.Read(records, FalloutCellSceneReader.ParentCell(records.GetEffective(key))!.Value);
         var placed = cell.References.Single(value => value.FormKey == key);
         var globals = FalloutGlobalState.Read(records);
-        using var world = new FalloutReferenceWorld(records); world.LoadCell(cell);
+        using var world = new FalloutReferenceWorld(records);
+        world.LoadCell(cell);
         var sourceParts = world.BodyParts(key).Parts.Where(part => (part.Flags & 1) != 0).ToArray();
         foreach (var part in sourceParts)
         {
-            using var instance = new FalloutReferenceWorld(records); instance.LoadCell(cell);
+            using var instance = new FalloutReferenceWorld(records);
+            instance.LoadCell(cell);
             var actor = Create(instance);
             var floor = new StaticBody3D { Position = actor.Root.Position - Vector3.Up * .05f };
-            floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(20, .1f, 20) } }); AddChild(floor);
+            floor.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(20, .1f, 20) } });
+            AddChild(floor);
             try
             {
-                AddChild(actor.Root); await Frames(3);
+                AddChild(actor.Root);
+                await Frames(3);
                 var health = instance.Health(key).Current;
                 var contact = actor.Root.FindChildren("*", "Area3D", true, false).OfType<Area3D>().First(area => actor.Combat.HitPart(area) == 0);
                 var hit = actor.Combat.Hit(contact, new(health * 20 + 1000, 1, 100, 1), records.RuntimeFormKey(0x14), 1, globals);
@@ -59,11 +67,14 @@ public partial class NativeActorSeverAudit : Node3D
                 if (minY < floor.Position.Y - .2 || maxY > floor.Position.Y + 4)
                     throw new InvalidDataException($"Severed body escaped its floor: {minY}..{maxY} floor={floor.Position.Y}.");
                 actor.Root.Free();
-                using var restored = new FalloutReferenceWorld(records); restored.Restore([saved]); restored.LoadCell(cell);
+                using var restored = new FalloutReferenceWorld(records);
+                restored.Restore([saved]);
+                restored.LoadCell(cell);
                 var cold = Create(restored);
                 try
                 {
-                    AddChild(cold.Root); await Frames(3);
+                    AddChild(cold.Root);
+                    await Frames(3);
                     if (cold.Combat.Error is not null) throw new InvalidDataException(cold.Combat.Error);
                     CheckSkin(cold.Root, part);
                     if (restored.Get(key).Capture().Injury!.SeveredParts!.SequenceEqual(new[] { part.Type }) != true)
@@ -72,23 +83,33 @@ public partial class NativeActorSeverAudit : Node3D
                 }
                 finally { cold.Root.Free(); }
             }
-            finally { if (IsInstanceValid(actor.Root)) actor.Root.Free(); floor.Free(); }
+            finally
+            {
+                if (IsInstanceValid(actor.Root)) actor.Root.Free();
+                floor.Free();
+            }
         }
 
         (Node3D Root, RuntimeNativeActorCombat Combat) Create(FalloutReferenceWorld owner)
         {
-            Node3D root; RuntimeNativeNifSkeleton skeleton; string path;
+            Node3D root;
+            RuntimeNativeNifSkeleton skeleton;
+            string path;
             if (records.GetEffective(placed.Base).Signature == "NPC_")
             {
                 var armor = owner.EquippedArmor(key, 1, globals);
                 var npc = RuntimeNativeNpc.Create(records, content, placed, .0142875f,
                     (appearance, part, nif, geometry) => NativeNpcMaterial.Resolve(appearance, part, nif, geometry, records, new Color(.3f, .3f, .3f)), armor);
-                root = npc; skeleton = npc.Skeleton; path = npc.Appearance.SkeletonPath;
+                root = npc;
+                skeleton = npc.Skeleton;
+                path = npc.Appearance.SkeletonPath;
             }
             else
             {
                 var creature = RuntimeNativeCreature.Create(records, content, placed, owner.Get(key), .0142875f);
-                root = creature; skeleton = creature.Skeleton; path = creature.Appearance.SkeletonPath;
+                root = creature;
+                skeleton = creature.Skeleton;
+                path = creature.Appearance.SkeletonPath;
             }
             root.Transform = new(GamebryoCoordinate.ConvertReferenceEuler(new(placed.RotationRadians[0], placed.RotationRadians[1], placed.RotationRadians[2]), placed.Scale),
                 GamebryoCoordinate.ConvertVector(new(placed.Position[0], placed.Position[1], placed.Position[2])) * .0142875f);
@@ -126,7 +147,8 @@ public partial class NativeActorSeverAudit : Node3D
             var before = previous * binding * vertex;
             var after = anchor * changed * vertex;
             if (before.DistanceTo(after) > .00001f) throw new InvalidDataException("Cut rebinding displaced a skin vertex.");
-            var moved = anchor; moved.Origin += Vector3.Right * 2;
+            var moved = anchor;
+            moved.Origin += Vector3.Right * 2;
             if ((moved * changed * vertex - after).DistanceTo(Vector3.Right * 2) > .00001f)
                 throw new InvalidDataException("Detached skin does not follow its own side of the cut.");
         }
@@ -134,6 +156,10 @@ public partial class NativeActorSeverAudit : Node3D
 
     private async Task Frames(int count)
     {
-        for (var i = 0; i < count; i++) { await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        for (var i = 0; i < count; i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
     }
 }

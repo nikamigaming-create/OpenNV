@@ -150,7 +150,10 @@ internal static class PlayerNoteMembershipContracts
     }
 
     private static FalloutFormKey Key(uint id) => new("Base.esm", id);
-    private static void Require(bool value, string error) { if (!value) throw new InvalidDataException(error); }
+    private static void Require(bool value, string error)
+    {
+        if (!value) throw new InvalidDataException(error);
+    }
     private static void Reject(Action action)
     {
         try { action(); }
@@ -160,7 +163,10 @@ internal static class PlayerNoteMembershipContracts
     private static void Unknown(Action action)
     {
         try { action(); }
-        catch (NotSupportedException error) when (error.Message.Contains("no authoritative collected-note membership", StringComparison.Ordinal)) { return; }
+        catch (NotSupportedException error) when (error.Message.Contains("no authoritative collected-note membership", StringComparison.Ordinal))
+        {
+            return;
+        }
         throw new InvalidDataException("Unknown membership supplied a fabricated answer or mutation.");
     }
     private static byte[] Text(string text) => Encoding.ASCII.GetBytes(text + '\0');

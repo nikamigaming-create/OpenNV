@@ -9,7 +9,26 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
     private bool _sourcePcmPublished;
     private NativeOwnedSoundSourceScene? _dispatchScene;
     private sealed record PendingSourceSound(string? Text, FalloutFormKey? Sound, Node3D? Emitter,
-        Action? Completed, NativeOwnedSoundSourceScene? Scene, bool SourceEmitter, Action<string>? Admitted = null);
+        Action? Completed, NativeOwnedSoundSourceScene? Scene, bool SourceEmitter, Action<string>? Admitted = null,
+        bool CameraKey = false, bool EndCamera = false);
+    private bool _cameraKey;
+
+    internal string DispatchPlayerCamera(string key)
+    {
+        if (!_sourcePoseBoundary || _retired) throw new InvalidOperationException("Player camera has no sound pose owner.");
+        _pendingSourceSounds.Enqueue(new(key, null, null, null, CurrentSourceScene(), true, CameraKey: true));
+        return "source-sound-awaiting-pose-publication";
+    }
+
+    internal void EndPlayerCamera()
+    {
+        // Package changes may retain the same pose and its ambience. Only
+        // removal releases this camera's loops. Keep weapon audio and finite
+        // native playback independent, including queued keys in this tick.
+        if (SourcePosePending)
+            _pendingSourceSounds.Enqueue(new(null, null, null, null, null, false, EndCamera: true));
+        else RetireAttachedLoops(cameraOnly: true);
+    }
     private readonly Queue<PendingSourceSound> _pendingSourceSounds = [];
     private readonly Dictionary<Node3D, NativeOwnedSoundSourceScene> _emitterScenes = [];
     private readonly Dictionary<ulong, Dictionary<string, Node3D>> _sceneEmitters = [];
@@ -104,6 +123,13 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
         RequirePcmRestored();
         while (_pendingSourceSounds.TryPeek(out var pending))
         {
+            if (pending.EndCamera)
+            {
+                RetireAttachedLoops(cameraOnly: true);
+                _pendingSourceSounds.Dequeue();
+                continue;
+            }
+            _cameraKey = pending.CameraKey;
             _dispatchScene = pending.Scene;
             try
             {
@@ -131,7 +157,11 @@ internal sealed partial class NativeOwnedAnimationSoundPlayer
                 }
                 _pendingSourceSounds.Dequeue();
             }
-            finally { _dispatchScene = null; }
+            finally
+            {
+                _dispatchScene = null;
+                _cameraKey = false;
+            }
         }
     }
 

@@ -1,0 +1,56 @@
+; The game owns its face editor and its seven dial pages. The console keeps
+; a draft only. A cancelled, incomplete or inconsistent test cannot issue a card.
+int iAction
+int iIndex
+int iBudget
+int iSum
+int iValid
+float fScore
+ref rRead
+ref rPiece
+begin function {iAction}
+    let rRead := CompileScript "FCVault/LicenseStats.txt"
+    let iBudget := player.AuxVarGetFlt "*FCLPoints"
+    while iIndex < 7
+        let iBudget += player.AuxVarGetFlt "*FCLDraft" iIndex
+        let iIndex += 1
+    loop
+    if iAction == 1
+        ; Reopening a test puts the last completed draft back on the dials.
+        if player.AuxVarGetFlt "*FCLTested"
+            if eval !(Call rRead 1)
+                Call rRead 2
+                player.AuxVarSetFlt "*FCLError" 3
+                if player.AuxVarGetFlt "*FCLMode" == 3
+                    player.AuxVarSetFlt "*FCLNext" 1
+                endif
+                return
+            endif
+        endif
+        player.AuxVarSetFlt "*FCLNative" 3
+        ShowLoveTesterMenuParams iBudget
+        return
+    endif
+    let iValid := Call rRead 0
+    let iIndex := 0
+    while iIndex < 7
+        let iSum += player.AuxVarGetFlt "*FCLLive" iIndex
+        let iIndex += 1
+    loop
+    if iValid && iSum == iBudget
+        let iIndex := 0
+        while iIndex < 7
+            let fScore := player.AuxVarGetFlt "*FCLLive" iIndex
+            player.AuxVarSetFlt "*FCLDraft" fScore iIndex
+            let iIndex += 1
+        loop
+        player.AuxVarSetFlt "*FCLPoints" 0
+        player.AuxVarSetFlt "*FCLTested" 1
+    else
+        player.AuxVarSetFlt "*FCLError" 3
+    endif
+    if eval !(Call rRead 2)
+        player.AuxVarSetFlt "*FCLError" 5
+        player.AuxVarSetFlt "*FCLTested" 0
+    endif
+end

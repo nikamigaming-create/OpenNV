@@ -14,7 +14,8 @@ public partial class NativeActorPerformanceAudit
     private async Task OwnedAttackVariants(string game, string mod, string root, string checkpoint, string actorId, string[] dependencies,
         bool routeLifecycle = false)
     {
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         var savedBytes = File.ReadAllBytes(checkpoint);
         try
         {
@@ -39,17 +40,21 @@ public partial class NativeActorPerformanceAudit
             if (identity.Length != 2) throw new ArgumentException("Attack fixture requires plugin:hex-object-id.");
             var caller = new FalloutFormKey(identity[0], Convert.ToUInt32(identity[1], 16));
             if (records.GetEffective(caller).Signature != "ACHR") throw new InvalidDataException("Attack fixture is not a winning ACHR.");
-            var globals = FalloutGlobalState.Read(records); globals.Restore(saved.Globals!);
+            var globals = FalloutGlobalState.Read(records);
+            globals.Restore(saved.Globals!);
             using var world = new FalloutReferenceWorld(records);
-            world.RestoreEncounterZones(saved.EncounterZones); world.Restore(saved.References!);
-            world.RestoreActorOverrides(saved.ActorOverrides); world.RestoreFactionRelations(saved.FactionRelations);
+            world.RestoreEncounterZones(saved.EncounterZones);
+            world.Restore(saved.References!);
+            world.RestoreActorOverrides(saved.ActorOverrides);
+            world.RestoreFactionRelations(saved.FactionRelations);
             var state = world.Get(caller);
             if (records.GetEffective(state.Base).Signature != "NPC_" || state.Injury?.Dead == true)
                 throw new InvalidDataException("Attack fixture needs its actual living source NPC.");
             var originalEngagement = state.Engagement;
             if (originalEngagement is not null)
                 throw new InvalidDataException("Independent attack assembly fixture needs an unengaged source checkpoint actor.");
-            var cell = FalloutCellSceneReader.Read(records, world.Placement(caller).Cell); world.LoadCell(cell);
+            var cell = FalloutCellSceneReader.Read(records, world.Placement(caller).Cell);
+            world.LoadCell(cell);
             var placed = cell.References.Single(reference => reference.FormKey == caller);
             var config = RuntimeConfiguration.Load();
             var vitals = saved.Vitals ?? throw new InvalidDataException("Attack checkpoint has no player vitals.");
@@ -71,11 +76,18 @@ public partial class NativeActorPerformanceAudit
                         pose.RotationRadians[2]), placed.Scale), GamebryoCoordinate.ConvertVector(new(pose.Position[0], pose.Position[1], pose.Position[2])) * units);
                     npc.Combat = RuntimeNativeActorCombat.Attach(npc, npc.Skeleton, npc.Appearance.SkeletonPath,
                         owner, owner.Get(caller), records, content, 2, 3, context);
-                    fixture.AddChild(npc); npc.SetProcess(false); npc.SetPhysicsProcess(false);
-                    npc.Combat.SetProcess(false); npc.Combat.SetPhysicsProcess(false);
+                    fixture.AddChild(npc);
+                    npc.SetProcess(false);
+                    npc.SetPhysicsProcess(false);
+                    npc.Combat.SetProcess(false);
+                    npc.Combat.SetPhysicsProcess(false);
                     return npc;
                 }
-                catch { npc.Free(); throw; }
+                catch
+                {
+                    npc.Free();
+                    throw;
+                }
             }
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var prepare = typeof(RuntimeNativeActorCombat).GetMethod("PrepareCombatPresentation", flags)!;
@@ -86,7 +98,8 @@ public partial class NativeActorPerformanceAudit
             var clipsField = typeof(RuntimeNativeActorCombat).GetField("_combatClips", flags)!;
             state.AttackRandom.Restore(17);
             state.Engagement = new(records.RuntimeFormKey(0x14), AttackRandomState: 17);
-            var actor = Assemble(world); using var lifetime = new PackageFixtureLifetime(actor);
+            var actor = Assemble(world);
+            using var lifetime = new PackageFixtureLifetime(actor);
             // A restored/standing procedure may face before any motion has
             // prepared its turn rate/world scale. Exercise that public entry
             // before the existing movement preparation and cold-save proofs.
@@ -154,7 +167,8 @@ public partial class NativeActorPerformanceAudit
             var reports = new List<object>();
             for (var index = 0; index < paths.Count; index++)
             {
-                var path = paths[index]; var clip = clips[path];
+                var path = paths[index];
+                var clip = clips[path];
                 if (FalloutAttackAnimationSelection.Select(paths, () => (uint)index) != path || clip.Events.Discharges == 0)
                     throw new InvalidDataException("Native source alternative lost explicit indexing or authored discharge.");
                 var active = new FalloutActorEngagement(records.RuntimeFormKey(0x14), "attack", .3, false,
@@ -172,10 +186,14 @@ public partial class NativeActorPerformanceAudit
                     expected.Add(poses);
                 }
                 using var cold = new FalloutReferenceWorld(records);
-                cold.RestoreEncounterZones(saved.EncounterZones); cold.Restore(fixtureReferences);
-                cold.RestoreActorOverrides(saved.ActorOverrides); cold.RestoreFactionRelations(saved.FactionRelations); cold.LoadCell(cell);
+                cold.RestoreEncounterZones(saved.EncounterZones);
+                cold.Restore(fixtureReferences);
+                cold.RestoreActorOverrides(saved.ActorOverrides);
+                cold.RestoreFactionRelations(saved.FactionRelations);
+                cold.LoadCell(cell);
                 cold.Get(caller).Engagement = retained;
-                var resumed = Assemble(cold); using var resumedLifetime = new PackageFixtureLifetime(resumed);
+                var resumed = Assemble(cold);
+                using var resumedLifetime = new PackageFixtureLifetime(resumed);
                 prepare.Invoke(resumed.Combat, null);
                 if (!SameAttackState(cold.Get(caller).Engagement!, retained)) throw new InvalidDataException("Cold native preparation changed retained variant state.");
                 var coldClips = (Dictionary<string, NativeActorCombatAnimation>)clipsField.GetValue(resumed.Combat)!;
@@ -253,6 +271,10 @@ public partial class NativeActorPerformanceAudit
             }));
             GD.Print("OPENNV_NATIVE_OWNED_ATTACK_VARIANTS_PASS nativePreparation=true allVariants=true preparationNoDraw=true coldKfHashClock=true nativePoses=true repeatedEngagements=8 cachedPreparationNoDraw=true stoppedScriptUnchanged=true sourceUnchanged=true campaign=false framesRecorded=false");
         }
-        finally { fixture.Free(); RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            fixture.Free();
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

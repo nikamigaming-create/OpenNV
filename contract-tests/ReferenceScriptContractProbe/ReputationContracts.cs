@@ -41,6 +41,10 @@ internal static class ReputationContracts
                         "if GetReputationPct FirstRep 0 != 2.5\nUnownedBadCommand\nendif\n" +
                         "if 0 && GetReputationPct FirstRep 2\nUnownedBadCommand\nendif\n" +
                         "SetReputation FirstRep 0 -8.5\nend"))),
+                Record("GMST", 16, Field("EDID", Text("fReputationBumpVeryMajor")), Field("DATA", BitConverter.GetBytes(12f))),
+                Record("GMST", 17, Field("EDID", Text("fReputationThresholdOne")), Field("DATA", BitConverter.GetBytes(.25f))),
+                Record("GMST", 18, Field("EDID", Text("fReputationThresholdTwo")), Field("DATA", BitConverter.GetBytes(.5f))),
+                Record("GMST", 19, Field("EDID", Text("fReputationThresholdThree")), Field("DATA", BitConverter.GetBytes(.75f))),
                 Record("CELL", 0x80, Field("DATA", [1])), Group(0x80,
                     Record("REFR", 0x90, Field("NAME", BitConverter.GetBytes(7u)), Field("DATA", new byte[24])),
                     Record("REFR", 0x91, Field("NAME", BitConverter.GetBytes(10u)), Field("DATA", new byte[24])),
@@ -49,6 +53,15 @@ internal static class ReputationContracts
             using var world = new FalloutReferenceWorld(records);
             Require(world.Reputation(Key(1), 0) == 0 && world.Reputation(Key(1), 1) == 0, "Fresh reputation was not source zero.");
             world.LoadCell(FalloutCellSceneReader.Read(records, Key(0x80)));
+            var told = new List<(int Fame, int Infamy)>();
+            world.StandingChanged = (_, fame, infamy) => told.Add((fame, infamy));
+            world.MoveReputation(Key(2), 1, 40);
+            world.MoveReputation(Key(2), 1, 20);
+            world.MoveReputation(Key(2), 1, 10);
+            world.MoveReputation(Key(2), 0, 160);
+            world.SetReputation(Key(2), 1, 0);
+            world.SetReputation(Key(2), 0, 0);
+            Require(told.SequenceEqual([(1, 0), (1, 3)]), "A new standing was not told once, or a value set outright was told.");
             var effects = 0;
             var scripts = new FalloutReferenceScripts(records, world, new(records), new((_, _) => false, _ => ++effects));
             var activated = scripts.Activate(Key(0x90), records.RuntimeFormKey(0x14));
@@ -64,12 +77,18 @@ internal static class ReputationContracts
             foreach (var form in new uint[] { 3, 4, 5, 6, 15 })
                 Reject(() => world.ReputationPercentage(Key(form), 0));
             var capture = RoundTrip(world.CaptureReputations());
-            foreach (var (reference, command) in new[] { (0x91u, "AddReputation"), (0x92u, "RemoveReputation") })
+            using (var stepped = new FalloutReferenceWorld(records))
             {
-                var result = scripts.Activate(Key(reference), records.RuntimeFormKey(0x14));
-                Require(result.Error?.Contains(command, StringComparison.OrdinalIgnoreCase) == true &&
-                    JsonSerializer.Serialize(world.CaptureReputations()) == JsonSerializer.Serialize(capture),
-                    "Unbound reputation effect was hidden by the independent setter or partly changed reputation.");
+                stepped.LoadCell(FalloutCellSceneReader.Read(records, Key(0x80)));
+                stepped.SetReputation(Key(1), 0, 50);
+                stepped.SetReputation(Key(1), 1, 20);
+                var steps = new FalloutReferenceScripts(records, stepped, new(records), new((_, _) => false, _ => { }));
+                Require(steps.Activate(Key(0x91), records.RuntimeFormKey(0x14)).Error is null &&
+                    stepped.Reputation(Key(1), 1) == 32 && stepped.Reputation(Key(1), 0) == 50,
+                    "The fifth step of fame did not rise by the size that the game settings give.");
+                Require(steps.Activate(Key(0x92), records.RuntimeFormKey(0x14)).Error is null &&
+                    stepped.Reputation(Key(1), 0) == 38 && stepped.Reputation(Key(1), 1) == 32,
+                    "The fifth step taken from the other side did not fall by the same size.");
             }
             using var precision = new FalloutReferenceWorld(records);
             precision.SetReputation(Key(2), 1, 1.1);
@@ -82,7 +101,8 @@ internal static class ReputationContracts
             foreach (var form in new uint[] { 3, 4, 5, 6 }) Reject(() => world.SetReputation(Key(form), 1, 5));
             foreach (var amount in new[] { double.NaN, double.PositiveInfinity, double.MaxValue })
                 Reject(() => world.SetReputation(Key(1), 1, amount));
-            foreach (var axis in new[] { -1d, .5, 2, double.NaN }) Reject(() => world.SetReputation(Key(1), axis, 1));
+            foreach (var axis in new[] { -1d, .5, 3, double.NaN }) Reject(() => world.SetReputation(Key(1), axis, 1));
+            world.SetReputation(Key(1), 2, 1); // There is no third side, and nothing comes of naming it.
             Require(JsonSerializer.Serialize(world.CaptureReputations()) == JsonSerializer.Serialize(capture), "Rejected write mutated reputation.");
             foreach (var invalid in new[]
             {
@@ -106,13 +126,15 @@ internal static class ReputationContracts
                 world.Reputation(Key(1), 0) == -8.5f && cold.Reputation(Key(1), 0) == 250,
                 $"Quest reputation query did not use the shared owner or changed a cold sibling: {questError}");
             cold.RestoreReputations(null);
-            Reject(() => cold.Reputation(Key(1), 0)); Reject(() => cold.Reputation(Key(1), 1));
+            Reject(() => cold.Reputation(Key(1), 0));
+            Reject(() => cold.Reputation(Key(1), 1));
             Reject(() => cold.ReputationPercentage(Key(1), 0));
             cold.SetReputation(Key(1), 1, 12.125);
             Require(cold.Reputation(Key(1), 1) == 12.125f, "Explicit legacy setter did not establish its own axis.");
             Require(cold.ReputationPercentage(Key(1), 1) == 12.125f / 100f,
                 "Established legacy axis was not available to the script percentage getter.");
-            Reject(() => cold.Reputation(Key(1), 0)); Reject(() => cold.Reputation(Key(2), 1));
+            Reject(() => cold.Reputation(Key(1), 0));
+            Reject(() => cold.Reputation(Key(2), 1));
             using var legacyCold = new FalloutReferenceWorld(records);
             legacyCold.RestoreReputations(RoundTrip(cold.CaptureReputations()));
             Require(legacyCold.Reputation(Key(1), 1) == 12.125f && !legacyCold.CaptureReputations().FreshBaseline,
@@ -191,28 +213,47 @@ internal static class ReputationContracts
     private static FalloutReputationsSnapshot RoundTrip(FalloutReputationsSnapshot value) =>
         JsonSerializer.Deserialize<FalloutReputationsSnapshot>(JsonSerializer.Serialize(value))!;
     private static FalloutFormKey Key(uint value) => new("Reputation.esm", value);
-    private static byte[] QuestHeader() { var bytes = new byte[20]; bytes[16] = 1; return bytes; }
+    private static byte[] QuestHeader()
+    {
+        var bytes = new byte[20];
+        bytes[16] = 1;
+        return bytes;
+    }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)data.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id); data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), id);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Group(uint cell, params byte[][] values)
     {
-        var data = Join(values); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        var data = Join(values);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)bytes.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), cell); BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 6);
-        data.CopyTo(bytes, 24); return bytes;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), cell);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), 6);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

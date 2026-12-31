@@ -12,7 +12,8 @@ public partial class NativeActorPerformanceAudit
     private async Task NpcCheckpoint(string game, string? mod, string? root, string actorId, string questId,
         short stage, string expected, string[] dependencies, float? scheduleHour = null)
     {
-        var fixture = new Node3D(); AddChild(fixture);
+        var fixture = new Node3D();
+        AddChild(fixture);
         try
         {
             if (mod is null)
@@ -31,21 +32,27 @@ public partial class NativeActorPerformanceAudit
             var caller = identity is { Length: 2 } ? new FalloutFormKey(identity[0], Convert.ToUInt32(identity[1], 16)) :
                 FalloutDialogueTopic.Find(records, "ACHR", actorId).FormKey;
             var quest = FalloutDialogueTopic.Find(records, "QUST", questId).FormKey;
-            var quests = new FalloutQuestState(records); quests.EnterStage(quest, stage);
+            var quests = new FalloutQuestState(records);
+            quests.EnterStage(quest, stage);
             var globals = FalloutGlobalState.Read(records);
             var clock = new FalloutGameTime(globals, FalloutGameTimeBindings.Read(records),
                 FalloutCalendar.Read(Path.Combine(game, "FalloutNV.exe")));
             if (scheduleHour is { } hour) clock.SetHour(hour);
             if (expected == "selection") world.UnloadedPackages = new(records, world, quests, clock, globals,
                 (_, _) => throw new InvalidDataException("Failed selection unload ran package results."), () => 1);
-            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell); world.LoadCell(cell);
-            var rootReference = caller; var enabled = true; var parents = new HashSet<FalloutFormKey>();
+            var cell = FalloutCellSceneReader.Read(records, world.Get(caller).Cell);
+            world.LoadCell(cell);
+            var rootReference = caller;
+            var enabled = true;
+            var parents = new HashSet<FalloutFormKey>();
             while (world.Get(rootReference).EnableParent is { } parent)
             {
                 if (!parents.Add(rootReference)) throw new InvalidDataException("Fixture enable chain is cyclic.");
-                enabled ^= parent.Opposite; rootReference = parent.Reference;
+                enabled ^= parent.Opposite;
+                rootReference = parent.Reference;
             }
-            world.SetEnabled(rootReference, enabled); world.AdvanceEnableChanges(0, new(1, 1), _ => false);
+            world.SetEnabled(rootReference, enabled);
+            world.AdvanceEnableChanges(0, new(1, 1), _ => false);
             // Explicit source state for this isolated continuation fixture.
             // No prior campaign, dialogue or quest result is claimed.
             world.Get(caller).TalkedToPlayer = true;
@@ -63,14 +70,20 @@ public partial class NativeActorPerformanceAudit
                 var templates = owner.InitializeActorTemplates(caller, 1, globals);
                 var actor = RuntimeNativeNpc.Create(records, content, placed, units,
                     (_, _, _, _) => new StandardMaterial3D(), owner.EquippedArmor(caller, 1, globals), templates);
-                actor.Transform = Placement(owner, placed); fixture.AddChild(actor);
-                actor.SetProcess(false); actor.SetPhysicsProcess(false);
+                actor.Transform = Placement(owner, placed);
+                fixture.AddChild(actor);
+                actor.SetProcess(false);
+                actor.SetPhysicsProcess(false);
                 try
                 {
                     actor.ConfigureAi(records, quests, cell, reference => Placement(owner, reference),
                         clock: clock, globals: globals, world: owner);
                 }
-                catch { actor.Free(); throw; }
+                catch
+                {
+                    actor.Free();
+                    throw;
+                }
                 return actor;
             }
             var warm = Assemble(world);
@@ -95,7 +108,8 @@ public partial class NativeActorPerformanceAudit
                 for (var frame = 0; frame < 7200 && !world.Get(caller).DialogueCaptureReady; ++frame)
                     warm._Process(1d / 60);
             }
-            var saved = world.Capture(); var actorState = saved.Single(value => value.Reference == caller);
+            var saved = world.Capture();
+            var actorState = saved.Single(value => value.Reference == caller);
             bool HasOwner(FalloutReferenceSnapshot state) => expected switch
             {
                 "furniture" => state.FurnitureContinuation is not null,
@@ -141,7 +155,8 @@ public partial class NativeActorPerformanceAudit
                     GD.Print("OPENNV_FURNITURE_BASE_HANDOFF_PASS actualProcedure=true priorWalkingClock=true cold=true");
                 }
                 using var handoffWorld = new FalloutReferenceWorld(records);
-                handoffWorld.Restore(saved); handoffWorld.LoadCell(cell);
+                handoffWorld.Restore(saved);
+                handoffWorld.LoadCell(cell);
                 RuntimeNativeNpc AssembleHandoff()
                 {
                     var result = Assemble(handoffWorld);
@@ -174,7 +189,11 @@ public partial class NativeActorPerformanceAudit
                                 if (right.TryGetProperty(field.Name, out var value)) Difference(field.Value, value, path + "." + field.Name);
                             return;
                         }
-                        static string Bounded(JsonElement value) { var text = value.GetRawText(); return text[..Math.Min(512, text.Length)]; }
+                        static string Bounded(JsonElement value)
+                        {
+                            var text = value.GetRawText();
+                            return text[..Math.Min(512, text.Length)];
+                        }
                         GD.Print($"OPENNV_FURNITURE_HANDOFF_DIFFERENCE field={path} before={Bounded(left)} after={Bounded(right)}");
                     }
                     Difference(before.RootElement, after, "actor");
@@ -203,7 +222,8 @@ public partial class NativeActorPerformanceAudit
                 FurnitureIdleSuffix(warm, resumed, world, cold, caller, actorState);
             foreach (var delta in new[] { 0d, .01, .125, .25 })
             {
-                warm._Process(delta); resumed._Process(delta);
+                warm._Process(delta);
+                resumed._Process(delta);
                 if (resumed.Transform != warm.Transform || resumed.AiError != warm.AiError ||
                     JsonSerializer.Serialize(cold.Get(caller).Capture()) != JsonSerializer.Serialize(world.Get(caller).Capture()))
                     throw new InvalidDataException("Native cold NPC continuation diverged after identical clock advancement.");
@@ -212,7 +232,8 @@ public partial class NativeActorPerformanceAudit
             {
                 var beforeUnload = world.Capture();
                 var failureBeforeUnload = beforeUnload.Single(value => value.Reference == caller).SelectionFailure!;
-                fixture.RemoveChild(warm); world.UnloadCell(cell.Cell.FormKey);
+                fixture.RemoveChild(warm);
+                world.UnloadCell(cell.Cell.FormKey);
                 var retained = world.Get(caller);
                 if (retained.CanCaptureSelectionFailure is not null || retained.CaptureSelectionFailure is not null ||
                     retained.QueryCurrentPackage is not null || retained.CapturePackageAssignment is not null ||
@@ -252,7 +273,8 @@ public partial class NativeActorPerformanceAudit
                 var occupied = beforeUnload.Single(value => value.Reference == caller).FurnitureContinuation!;
                 if (occupied.IdleState?.ActiveAnimation is null)
                     throw new InvalidDataException("Native suffix fixture finished its selected overlay before unload.");
-                fixture.RemoveChild(warm); world.UnloadCell(cell.Cell.FormKey);
+                fixture.RemoveChild(warm);
+                world.UnloadCell(cell.Cell.FormKey);
                 var retained = world.Get(caller);
                 var afterUnload = world.PendingProcedureCaptureCount == 0 ? world.Capture() : null;
                 if (retained.CaptureFurniture is not null || retained.CanCaptureFurniture is not null ||
@@ -315,7 +337,10 @@ public partial class NativeActorPerformanceAudit
                 "nativeCold=true exactPose=true clock=true randomAndBlink=true sourceEffectsNotReplayed=true " +
                 "replacementCaptureOwnerPreserved=true fixture=isolated-owned-records campaignAndParity=unverified recording=false");
         }
-        finally { if (GodotObject.IsInstanceValid(fixture)) fixture.Free(); }
+        finally
+        {
+            if (GodotObject.IsInstanceValid(fixture)) fixture.Free();
+        }
     }
 
     private static void RestoreFurnitureReservation(RuntimeNativeNpc actor, FalloutReferenceWorld world,
@@ -375,8 +400,11 @@ public partial class NativeActorPerformanceAudit
             state.QueryCurrentPackage != package)
             throw new InvalidDataException("Retiring actor overwrote another native owner's continuation or binding.");
         state.CanCapturePendingPackageSelection = state.CanCaptureDialogue = state.CanCaptureFurniture = null;
-        state.CapturePendingPackageSelection = null; state.CaptureDialogue = null; state.CaptureFurniture = null;
-        state.QueryCurrentPackage = null; state.CapturePackageAssignment = null;
+        state.CapturePendingPackageSelection = null;
+        state.CaptureDialogue = null;
+        state.CaptureFurniture = null;
+        state.QueryCurrentPackage = null;
+        state.CapturePackageAssignment = null;
     }
 
     private static void NativePackageQuestRunning(RuntimeNativeNpc actor, FalloutPluginStack records,
@@ -396,7 +424,9 @@ public partial class NativeActorPerformanceAudit
         var creature = RuntimeNativeCreature.Create(records, content, creatureReference, creatureState, units);
         try
         {
-            creature.SetProcess(false); creature.SetPhysicsProcess(false); fixture.AddChild(creature);
+            creature.SetProcess(false);
+            creature.SetPhysicsProcess(false);
+            fixture.AddChild(creature);
             creature.ConfigureAi(records, quests, world);
             NativeCreaturePackageSitting(actor, creature, records, world, caller, conditions[0].Owner);
             foreach (var condition in conditions)
@@ -419,7 +449,8 @@ public partial class NativeActorPerformanceAudit
                         catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
                         throw new InvalidDataException("Native package quest query admitted an unrelated function, scope or record type.");
                     }
-                    Refuse(() => actor.EvaluateAiCondition(invalid)); Refuse(() => creature.PackageCondition(invalid));
+                    Refuse(() => actor.EvaluateAiCondition(invalid));
+                    Refuse(() => creature.PackageCondition(invalid));
                 }
                 quests.SetRunning(condition.FormArgument1, original);
                 GD.Print($"OPENNV_NATIVE_PACKAGE_QUEST_RUNNING_PASS actor={caller} source={condition.Owner.FormKey} " +

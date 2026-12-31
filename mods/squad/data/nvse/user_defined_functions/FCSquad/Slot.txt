@@ -1,0 +1,18 @@
+; One through five for a member, zero for an outsider. Empty slots can be reused.
+ref rWho
+ref rMember
+int iSlot
+begin function { rWho }
+    SetFunctionValue 0
+    if eval !(IsReference rWho)
+        return
+    endif
+    while iSlot < 5
+        let rMember := player.AuxVarGetRef "_FCSquad" iSlot
+        let iSlot += 1
+        if eval rMember == rWho
+            SetFunctionValue iSlot
+            break
+        endif
+    loop
+end

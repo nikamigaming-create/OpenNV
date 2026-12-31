@@ -8,10 +8,12 @@ internal sealed class FalloutBarterPricing
     private readonly float _buyBase, _buyMultiplier, _sellBase, _sellMultiplier;
     private readonly float _conditionBase, _conditionMultiplier, _conditionExponent;
 
-    internal FalloutBarterPricing(FalloutPluginStack records)
+    internal FalloutBarterPricing(FalloutPluginStack records, Func<FalloutFormKey, int?>? scripted = null, Func<float, float>? asked = null)
     {
         _buyBase = Setting(records, "fBarterBuyBase");
         _buyMultiplier = Setting(records, "fBarterBuyMult");
+        _scripted = scripted;
+        _asked = asked;
         _sellBase = Setting(records, "fBarterSellBase");
         _sellMultiplier = Setting(records, "fBarterSellMult");
         _conditionBase = Setting(records, "fItemConditionValueBase");
@@ -19,13 +21,16 @@ internal sealed class FalloutBarterPricing
         _conditionExponent = Setting(records, "fItemConditionValueExp");
     }
 
-    internal int Total(FalloutCampaignItem item, int count, bool vendorSells, float barterSkill, int discount)
+    private readonly Func<FalloutFormKey, int?>? _scripted;
+    private readonly Func<float, float>? _asked;
+
+    internal int Total(FalloutCampaignItem item, int count, bool vendorSells, float barterSkill, int discount, bool worn = false)
     {
         if (count <= 0 || count > item.Count) throw new ArgumentOutOfRangeException(nameof(count));
         if (discount is < -100 or > 100) throw new ArgumentOutOfRangeException(nameof(discount));
         if (!float.IsFinite(barterSkill) || barterSkill is < 0 or > 100)
             throw new InvalidDataException("Player Barter skill is outside runtime bounds.");
-        var value = item.Value ?? throw new NotSupportedException($"Item {item.FormKey} has no source-owned trade value.");
+        var value = _scripted?.Invoke(item.FormKey) ?? item.Value ?? throw new NotSupportedException($"Item {item.FormKey} has no source-owned trade value.");
         var baseFactor = vendorSells
             ? _buyBase + _buyMultiplier * (barterSkill / 100)
             : _sellBase + _sellMultiplier * (barterSkill / 100);
@@ -36,13 +41,15 @@ internal sealed class FalloutBarterPricing
         // before applying an explicit ShowBarterMenu discount.
         baseFactor = vendorSells ? Math.Max(1, baseFactor) : Math.Min(1, baseFactor);
         var factor = baseFactor * discountFactor;
+        if (vendorSells && _asked is { } asked) factor = asked(factor);
         if (!float.IsFinite(factor) || factor < 0)
             throw new InvalidDataException("Winning barter settings produce a negative or non-finite price.");
 
         var variants = item.Variants ?? [new(item.Count)];
         var remaining = count;
         var total = 0;
-        foreach (var variant in variants)
+        // What is worn goes last, as it does when the goods change hands.
+        foreach (var variant in worn && item.RecordType != "WEAP" ? variants.Skip(1).Append(variants[0]) : variants)
         {
             if (remaining == 0) break;
             var units = Math.Min(remaining, variant.Count);
@@ -57,6 +64,10 @@ internal sealed class FalloutBarterPricing
         if (remaining != 0) throw new InvalidDataException($"Item {item.FormKey} variants do not cover the trade quantity.");
         return total;
     }
+
+    /// <summary>What a thing is worth more when it is in this state instead of that.</summary>
+    internal double ConditionGain(FalloutCampaignItem item, float from, float to) => (double)(_scripted?.Invoke(item.FormKey) ?? item.Value ?? 0) *
+        (ConditionValueMultiplier(item.RecordType, to) - ConditionValueMultiplier(item.RecordType, from));
 
     private float ConditionValueMultiplier(string signature, float? condition)
     {

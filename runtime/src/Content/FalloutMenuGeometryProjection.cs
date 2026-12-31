@@ -37,12 +37,16 @@ internal sealed class FalloutMenuGeometryProjection
 
     internal IReadOnlyList<Vector3> Clip(FalloutMenuWorldTriangle triangle)
     {
-        Require(triangle.A); Require(triangle.B); Require(triangle.C);
+        Require(triangle.A);
+        Require(triangle.B);
+        Require(triangle.C);
         // Intersecting a triangle with six half spaces creates at most nine
         // vertices. Extra capacity detects invalid growth instead of truncating.
         Span<Vector3> first = stackalloc Vector3[12];
         Span<Vector3> second = stackalloc Vector3[12];
-        first[0] = triangle.A; first[1] = triangle.B; first[2] = triangle.C;
+        first[0] = triangle.A;
+        first[1] = triangle.B;
+        first[2] = triangle.C;
         var count = 3;
         foreach (var plane in _planes)
         {
@@ -51,7 +55,8 @@ internal sealed class FalloutMenuGeometryProjection
             var previousDistance = Distance(plane, previous);
             for (var index = 0; index < count; index++)
             {
-                var current = first[index]; var currentDistance = Distance(plane, current);
+                var current = first[index];
+                var currentDistance = Distance(plane, current);
                 if ((previousDistance <= 0) != (currentDistance <= 0))
                 {
                     var amount = previousDistance / (previousDistance - currentDistance);
@@ -74,11 +79,13 @@ internal sealed class FalloutMenuGeometryProjection
                         second[next++] = current;
                     }
                 }
-                previous = current; previousDistance = currentDistance;
+                previous = current;
+                previousDistance = currentDistance;
             }
             if (next > 1 && second[0] == second[next - 1]) next--;
             if (next < 3) return [];
-            second[..next].CopyTo(first); count = next;
+            second[..next].CopyTo(first);
+            count = next;
         }
         return first[..count].ToArray();
     }
@@ -123,18 +130,27 @@ internal sealed class FalloutMenuGeometryProjection
 
     internal static bool RayTriangle(Vector3 origin, Vector3 direction, FalloutMenuWorldTriangle triangle, out double distance)
     {
-        Require(origin); Require(direction); Require(triangle.A); Require(triangle.B); Require(triangle.C);
+        Require(origin);
+        Require(direction);
+        Require(triangle.A);
+        Require(triangle.B);
+        Require(triangle.C);
         if (LengthSquared(direction) == 0) throw new InvalidDataException("Menu pointer ray has no direction.");
         distance = 0;
         // Use doubles for the determinant and barycentrics, retaining closed
         // shared edges without normalizing a transformed ray's depth domain.
-        var first = Sub(triangle.B, triangle.A); var second = Sub(triangle.C, triangle.A);
-        var ray = Tuple(direction); var cross = Cross(ray, second); var determinant = Dot(first, cross);
+        var first = Sub(triangle.B, triangle.A);
+        var second = Sub(triangle.C, triangle.A);
+        var ray = Tuple(direction);
+        var cross = Cross(ray, second);
+        var determinant = Dot(first, cross);
         if (determinant == 0) return false;
-        var offset = Sub(origin, triangle.A); var u = Dot(offset, cross) / determinant;
+        var offset = Sub(origin, triangle.A);
+        var u = Dot(offset, cross) / determinant;
         const double edgeTolerance = 1e-5;
         if (u < -edgeTolerance || u > 1 + edgeTolerance) return false;
-        var q = Cross(offset, first); var v = Dot(ray, q) / determinant;
+        var q = Cross(offset, first);
+        var v = Dot(ray, q) / determinant;
         if (v < -edgeTolerance || u + v > 1 + edgeTolerance) return false;
         distance = Dot(second, q) / determinant;
         return double.IsFinite(distance) && distance >= 0;

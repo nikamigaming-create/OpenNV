@@ -102,13 +102,18 @@ internal static class RuntimeNativeNifSoundEmitters
             if (nodes.Length == 1 && nodes[0] is BoneAttachment3D bound &&
                 bound.HasMeta("opennv_nif_sound_bone_emitter") && bound.GetSkeleton() == skeleton && bound.BoneIdx == bone)
             {
-                Refresh(bound); return (bound, true);
+                Refresh(bound);
+                return (bound, true);
             }
             if (nodes.Length != 0)
                 throw new NotSupportedException($"Source sound emitter {name} has both bone and native node owners.");
             return (BindBone(skeleton!, bone, cache), true);
         }
-        if (nodes.Length == 1) { Refresh(nodes[0]); return (cache[name] = nodes[0], true); }
+        if (nodes.Length == 1)
+        {
+            Refresh(nodes[0]);
+            return (cache[name] = nodes[0], true);
+        }
         if (nodes.Length != 0)
             throw new NotSupportedException($"Source sound emitter {name} has {nodes.Length} native node owners.");
         // All admitted models retain their own fixed-string domain, including
@@ -139,18 +144,36 @@ internal static class RuntimeNativeNifSoundEmitters
         var name = skeleton.GetBoneName(bone).ToString();
         if (cache.TryGetValue(name, out var known) && GodotObject.IsInstanceValid(known) &&
             known is BoneAttachment3D existing && existing.GetSkeleton() == skeleton && existing.BoneIdx == bone)
-        { Refresh(existing); return existing; }
+        {
+            Refresh(existing);
+            return existing;
+        }
         var owned = skeleton.GetChildren().OfType<BoneAttachment3D>()
             .Where(node => node.HasMeta("opennv_nif_sound_bone_emitter") && node.BoneIdx == bone).ToArray();
         if (owned.Length > 1) throw new InvalidDataException("Source sound bone has multiple native adapters.");
-        if (owned.Length == 1) { Refresh(owned[0]); cache[name] = owned[0]; return owned[0]; }
+        if (owned.Length == 1)
+        {
+            Refresh(owned[0]);
+            cache[name] = owned[0];
+            return owned[0];
+        }
         var block = skeleton.GetBoneMeta(bone, "opennv_nif_block").AsInt32();
         var node = new BoneAttachment3D { Name = $"SourceSoundBone_{block}", BoneIdx = bone, OverridePose = false };
         node.SetMeta("opennv_nif_sound_bone_emitter", true);
         node.SetMeta("opennv_nif_source_name", name);
         node.SetMeta("opennv_nif_block", block);
-        try { skeleton.AddChild(node); Refresh(node); cache[name] = node; return node; }
-        catch { node.Free(); throw; }
+        try
+        {
+            skeleton.AddChild(node);
+            Refresh(node);
+            cache[name] = node;
+            return node;
+        }
+        catch
+        {
+            node.Free();
+            throw;
+        }
     }
 
     internal static void Refresh(Node3D emitter)

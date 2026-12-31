@@ -41,7 +41,8 @@ internal static class FactionRelationContracts
                     Reference("REFR", 0x90, 9), Reference("ACHR", 0x91, 7), Reference("ACHR", 0x92, 8),
                     Reference("ACHR", 0x94, 0x70), Reference("ACHR", 0x95, 0x71)),
                 Record("CELL", 0x81, Field("DATA", [1])), Group(0x81, Reference("ACHR", 0x93, 8))));
-            File.WriteAllBytes(Path.Combine(directory.FullName, "Patch.esp"), Join(Header("Relations.esm"), Faction(0x10, "FirstFaction", 3),
+            File.WriteAllBytes(Path.Combine(directory.FullName, "Patch.esp"), Join(Header("Relations.esm"), Record("FACT", 0x10, Field("EDID", Text("FirstFaction")),
+                    Field("XNAM", Join(U32(0x11), U32(0), U32(3))), Field("XNAM", Join(U32(0x11), U32(0), U32(1)))),
                 Record("PACK", 0x40, Field("PTDT", Join(U32(0), U32(0x92), new byte[8])),
                     Field("CTDA", SameCellCondition(0x14)))));
             using var records = FalloutPluginStack.Load(directory.FullName, ["Relations.esm", "Patch.esp"]);
@@ -93,8 +94,9 @@ internal static class FactionRelationContracts
                 Query(world, value with { RunOn = 1 }) == 9 &&
                 Query(world, value with { RunOn = 2, Reference = 0x92 }) == 9,
                 "Actor-value scope did not resolve actual self, package target and explicit reference.");
-            Reject(() => Query(world, value with { Argument1 = 47 }));
-            Reject(() => Query(world, value with { RunOn = 3 }));
+            Require(Query(world, value with { Argument1 = 47 }) == 0, "A value nobody has touched is not nothing.");
+            Reject(() => Query(world, value with { Argument1 = 46 }));
+            ConditionOfNobody.NotTrue(() => Query(world, value with { RunOn = 3 }));
             var distance = value with { Function = 1, Argument1 = 0x14 };
             world.Get(Key(0x91)).QuerySpatialPlacement = () => new(Key(0x80), [3, 4, 12], [0, 0, 0]);
             Require(Query(world, distance, new(Key(0x80), [0, 0, 0], [0, 0, 0])) == 13,
@@ -120,9 +122,9 @@ internal static class FactionRelationContracts
                 Query(world, sameCell with { Argument1 = 0x92 }) == 0,
                 "Same-cell scope ignored current moved placement, package target or explicit source reference.");
             Reject(() => Query(world, sameCell));
-            Reject(() => Query(world, sameCell with { Argument2 = 1 }, playerHere));
-            Reject(() => Query(world, sameCell with { RunOn = 3 }, playerHere));
-            Reject(() => Query(world, sameCell with { RunOn = 2, Reference = 0 }, playerHere));
+            Require(Query(world, sameCell with { Argument2 = 1 }, playerHere) == 1, "An argument without a use changed the same-cell answer.");
+            ConditionOfNobody.NotTrue(() => Query(world, sameCell with { RunOn = 3 }, playerHere));
+            ConditionOfNobody.NotTrue(() => Query(world, sameCell with { RunOn = 2, Reference = 0 }, playerHere));
             world.Get(Key(0x91)).QuerySpatialPlacement = () => playerElsewhere;
             Reject(() => Query(world, sameCell, playerElsewhere));
             world.Get(Key(0x91)).QuerySpatialPlacement = null;
@@ -135,7 +137,7 @@ internal static class FactionRelationContracts
                 Query(spatialCold, sameCell with { Argument1 = 0x92 }) == 0 &&
                 JsonSerializer.Serialize(spatialCold.Capture()) == coldBeforeQuery,
                 "Cold same-cell query lost moved cell state or mutated authoritative state.");
-            Reject(() => Query(world, sameCell with { Function = 45 }, playerHere));
+            Require(Query(world, sameCell with { Function = 45 }, playerHere) == 0, "Somebody out of sight noticed the player.");
             Console.WriteLine("OPENNV_AI_SAME_CELL_CONTRACT_PASS fullBinaryReader=true winningMaster=true actualPlayerCell=true placedReferenceTarget=true scopedSubject=true movedCold=true nativeCellMismatchRefused=true unknownDetectionRefused=true");
             Console.WriteLine("OPENNV_FACTION_AI_REFERENCE_CONTRACT_PASS winningSource=true directional=true objectAndQuest=true liveCombat=true cold=true atomicReject=true actualActorValues=true scopedQueries=true nativePoseDistance=true unsupportedRefused=true");
         }
@@ -172,7 +174,8 @@ internal static class FactionRelationContracts
         Require(FalloutActorThreat.Relation(records, active, to,
             (faction, _) => faction == Key(0x14) ? throw new InvalidOperationException("Removed membership was queried.") : faction == Key(0x12) ? 1u : 3u) == 3,
             "Removed rank participated or active rank magnitude replaced reaction priority.");
-        active[Key(0x12)] = 127; active[Key(0x13)] = 0;
+        active[Key(0x12)] = 127;
+        active[Key(0x13)] = 0;
         Require(FalloutActorThreat.Relation(records, active, to,
             (faction, _) => faction == Key(0x12) ? 1u : 3u) == 3,
             "A higher active membership rank replaced the stronger combat relation.");
@@ -221,7 +224,9 @@ internal static class FactionRelationContracts
         var overrides = JsonSerializer.Deserialize<FalloutActorOverrides[]>(JsonSerializer.Serialize(world.CaptureActorOverrides()))!;
         var relations = JsonSerializer.Deserialize<FalloutFactionRelationSnapshot[]>(JsonSerializer.Serialize(world.CaptureFactionRelations()))!;
         using var cold = new FalloutReferenceWorld(records);
-        cold.Restore(references); cold.RestoreActorOverrides(overrides); cold.RestoreFactionRelations(relations);
+        cold.Restore(references);
+        cold.RestoreActorOverrides(overrides);
+        cold.RestoreFactionRelations(relations);
         Require(cold.ActorRelation(Key(0x94), Key(0x95)) == 2 && cold.ActorRelation(Key(0x95), Key(0x94)) == 3 &&
             FalloutActorThreat.Relation(records, shared, shared, cold.FactionCombatReaction) == 3 &&
             cold.ActorFactions(Key(0x94))[Key(0x14)] == -1 &&
@@ -243,31 +248,56 @@ internal static class FactionRelationContracts
     private static byte[] Reference(string signature, uint id, uint form) => Record(signature, id, Field("NAME", U32(form)), Field("DATA", new byte[24]));
     private static byte[] Header(string? master = null) => Record("TES4", 0, Field("HEDR", new byte[12]),
         master is null ? [] : Join(Field("MAST", Text(master)), Field("DATA", new byte[8])));
-    private static byte[] QuestHeader() { var bytes = new byte[20]; bytes[16] = 1; return bytes; }
+    private static byte[] QuestHeader()
+    {
+        var bytes = new byte[20];
+        bytes[16] = 1;
+        return bytes;
+    }
     private static byte[] Group(uint cell, params byte[][] records)
     {
-        var data = Join(records); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
-        U32((uint)bytes.Length).CopyTo(bytes, 4); U32(cell).CopyTo(bytes, 8); U32(6).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(records);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes("GRUP").CopyTo(bytes, 0);
+        U32((uint)bytes.Length).CopyTo(bytes, 4);
+        U32(cell).CopyTo(bytes, 8);
+        U32(6).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Record(string signature, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        U32((uint)data.Length).CopyTo(bytes, 4); U32(id).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        U32((uint)data.Length).CopyTo(bytes, 4);
+        U32(id).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
     private static byte[] Field(string signature, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(signature).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] SameCellCondition(uint target)
     {
-        var bytes = new byte[28]; BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), 1);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), 32); U32(target).CopyTo(bytes, 12); return bytes;
+        var bytes = new byte[28];
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(8), 32);
+        U32(target).CopyTo(bytes, 12);
+        return bytes;
     }
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] U32(uint value) => BitConverter.GetBytes(value);
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); } catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }

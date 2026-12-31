@@ -6,7 +6,7 @@ namespace OpenNV.Runtime.World.Actors;
 internal sealed partial class RuntimeNativeActorCombat
 {
     internal FalloutFormKey TouchEffectTarget => _state.Reference;
-    internal Godot.Node3D TouchEffectBody => _actor;
+    internal Godot.Node3D Body => _actor;
     internal void ReceiveHostileTouch(FalloutFormKey attacker) => Provoke(attacker);
 
     private string? _weaponTouchError;
@@ -38,17 +38,22 @@ internal sealed partial class RuntimeNativeActorCombat
         try
         {
             if (Dead) return;
-            var player = _context?.Player() ?? throw new NotSupportedException("Weapon touch has no shared condition host.");
-            var selected = player.SelectWeaponTouchEffects(_state.Reference, attacker, weapon);
-            if (selected is null || selected.Effects.Count == 0) { _weaponTouchError = null; return; }
-            var amount = FalloutWeaponTouchEffects.HealthDamage(selected);
-            var health = PrepareTouchHealthDamage(amount, attacker, level, globals);
-            var values = selected with { Effects = selected.Effects.Where(effect => effect.ActorValue != 16).ToArray() };
-            var apply = values.Effects.Count == 0 ? null : _world.PrepareActorTouchEnchantment(_state.Reference, values,
-                _ => throw new InvalidOperationException("Selected weapon effect retained an unevaluated condition."));
-            health();
-            apply?.Invoke();
-            if (!Dead && selected.Effects.Any(effect => (effect.Flags & 1) != 0)) ReceiveHostileTouch(attacker);
+            // People fight on while the player is between two places. Nobody can weigh an effect before the game is up.
+            if ((_context?.Effects?.Invoke() ?? _context?.Player()) is not { } player) return;
+            Receive(player.SelectWeaponTouchEffects(_state.Reference, attacker, weapon));
+            if (!Dead && _records.RuntimeFormId(attacker) == 0x14 && player.TakeWeaponPoison?.Invoke(weapon) is { } poison)
+                Receive(player.SelectDeliveredTouchEffects(_state.Reference, attacker, poison));
+
+            void Receive(FalloutIngestible? selected)
+            {
+                if (selected is null || selected.Effects.Count == 0) return;
+                var health = PrepareTouchHealthDamage(FalloutWeaponTouchEffects.HealthDamage(selected), attacker, level, globals);
+                var values = FalloutWeaponTouchEffects.Rest(selected);
+                var apply = values.Effects.Count == 0 ? null : player.PrepareTouchEnchantment(_state.Reference, attacker, values);
+                health();
+                if (!Dead) apply?.Invoke();
+                if (!Dead && selected.Effects.Any(effect => (effect.Flags & 1) != 0)) ReceiveHostileTouch(attacker);
+            }
             _weaponTouchError = null;
         }
         catch (Exception error)

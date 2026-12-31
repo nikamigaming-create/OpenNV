@@ -10,33 +10,70 @@ internal static class ExteriorNifContracts
         MeshUvRecovery();
         foreach (var type in new[] { "BSRangeNode", "BSBlastNode", "BSDamageStage" })
         {
-            var range = Bytes(w => { Av(w); w.Write(0U); w.Write(0U); w.Write(new byte[] { 2, 7, 3 }); });
+            var range = Bytes(w =>
+            {
+                Av(w);
+                w.Write(0U);
+                w.Write(0U);
+                w.Write(new byte[] { 2, 7, 3 });
+            });
             if (FalloutNifFile.Read(File([(type, range)])).ReadNode(0).Range is not { Minimum: 2, Maximum: 7, Current: 3 })
                 throw new InvalidOperationException("Range-node byte fields changed.");
             Reject(() => FalloutNifFile.Read(File([(type, range[..^1])])).ReadNode(0));
         }
-        var node = Bytes(w => { Av(w); w.Write(1U); w.Write(1); w.Write(0U); w.Write(2); });
+        var node = Bytes(w =>
+        {
+            Av(w);
+            w.Write(1U);
+            w.Write(1);
+            w.Write(0U);
+            w.Write(2);
+        });
         var shape = Bytes(w =>
         {
-            Av(w); w.Write(-1); w.Write(-1); w.Write(0U); w.Write(-1); w.Write(false);
-            w.Write(2U); w.Write((byte)1); w.Write(0U); w.Write(10U); w.Write((byte)0); w.Write(30U); w.Write(5U);
+            Av(w);
+            w.Write(-1);
+            w.Write(-1);
+            w.Write(0U);
+            w.Write(-1);
+            w.Write(false);
+            w.Write(2U);
+            w.Write((byte)1);
+            w.Write(0U);
+            w.Write(10U);
+            w.Write((byte)0);
+            w.Write(30U);
+            w.Write(5U);
         });
         var morph = Bytes(w =>
         {
             w.Write((ushort)2);
             foreach (var value in new uint[] { 1, 1, 4, 8, 4, 0, 0 }) w.Write(value);
-            w.Write((byte)2); w.Write(1U); w.Write(true);
+            w.Write((byte)2);
+            w.Write(1U);
+            w.Write(true);
             foreach (var value in new uint[] { 8, 1, 0, 1, 4 }) w.Write(value);
-            w.Write(-20f); w.Write(200f);
+            w.Write(-20f);
+            w.Write(200f);
         });
         var sky = Bytes(w =>
         {
-            Net(w); w.Write((ushort)1); w.Write(1U); w.Write(0x200U); w.Write(0U);
-            w.Write(1f); w.Write(3U); Text(w, "textures/sky/test.dds"); w.Write(3U);
+            Net(w);
+            w.Write((ushort)1);
+            w.Write(1U);
+            w.Write(0x200U);
+            w.Write(0U);
+            w.Write(1f);
+            w.Write(3U);
+            Text(w, "textures/sky/test.dds");
+            w.Write(3U);
         });
         (string, byte[])[] blocks = [("BSMultiBoundNode", node), ("BSSegmentedTriShape", shape),
             ("BSMultiBound", Bytes(w => w.Write(3))),
-            ("BSMultiBoundAABB", Bytes(w => { foreach (var value in new float[] { 100, -20, 30, 10, 20, 5 }) w.Write(value); })),
+            ("BSMultiBoundAABB", Bytes(w =>
+            {
+                foreach (var value in new float[] { 100, -20, 30, 10, 20, 5 }) w.Write(value);
+            })),
             ("NiAdditionalGeometryData", morph), ("SkyShaderProperty", sky)];
         var input = File(blocks);
         var reads = new List<FalloutNifReadRange>();
@@ -66,7 +103,8 @@ internal static class ExteriorNifContracts
         blocks[1] = ("BSSegmentedTriShape", shape[..^1]);
         Reject(() => FalloutNifFile.Read(File(blocks)).ReadGeometry(1));
         blocks[1] = ("BSSegmentedTriShape", shape);
-        var badMorph = morph.ToArray(); badMorph[30] = 3; // Unsupported stream flags.
+        var badMorph = morph.ToArray();
+        badMorph[30] = 3; // Unsupported stream flags.
         blocks[4] = ("NiAdditionalGeometryData", badMorph);
         Reject(() => FalloutNifFile.Read(File(blocks)).ReadObject(4));
         blocks[4] = ("NiAdditionalGeometryData", morph[..^1]);
@@ -78,17 +116,34 @@ internal static class ExteriorNifContracts
     {
         var data = Bytes(w =>
         {
-            w.Write(0); w.Write((ushort)31); w.Write((byte)0); w.Write((byte)0); w.Write(true);
-            w.Write((ushort)0); w.Write(false);
+            w.Write(0);
+            w.Write((ushort)31);
+            w.Write((byte)0);
+            w.Write((byte)0);
+            w.Write(true);
+            w.Write((ushort)0);
+            w.Write(false);
             foreach (var value in new[] { 1f, 2f, 3f, 5f }) w.Write(value);
-            w.Write(true); w.Write((ushort)0); w.Write(-1); w.Write(true); w.Write((ushort)0);
-            w.Write(true); w.Write(false); w.Write(true); w.Write(false); w.Write(true); w.Write((byte)2);
+            w.Write(true);
+            w.Write((ushort)0);
+            w.Write(-1);
+            w.Write(true);
+            w.Write((ushort)0);
+            w.Write(true);
+            w.Write(false);
+            w.Write(true);
+            w.Write(false);
+            w.Write(true);
+            w.Write((byte)2);
             foreach (var value in new[] { 0f, .5f, 0f, 1f, .5f, .5f, 0f, 1f }) w.Write(value);
             w.Write(false);
         });
         var file = FalloutNifFile.Read(File([("NiPSysData", data)]));
-        if (file.ReadObject(0) is not FalloutNifParticleData { Maximum: 31, Active: 0, HasVertices: true,
-            HasRadii: true, HasSizes: true, HasColors: true, HasTextureIndices: true, Subtextures.Length: 2 } value ||
+        if (file.ReadObject(0) is not FalloutNifParticleData
+            {
+                Maximum: 31, Active: 0, HasVertices: true,
+                HasRadii: true, HasSizes: true, HasColors: true, HasTextureIndices: true, Subtextures.Length: 2
+            } value ||
             value.Subtextures[1] != new FalloutNifVector4(.5f, .5f, 0f, 1f))
             throw new InvalidOperationException("Particle runtime-capacity bits or atlas offsets were misread as saved arrays.");
         Reject(() => FalloutNifFile.Read(File([("NiPSysData", data[..^1])])).ReadObject(0));
@@ -101,7 +156,10 @@ internal static class ExteriorNifContracts
         {
             var data = Bytes(w =>
             {
-                w.Write(0); w.Write(4000U); w.Write(0); w.Write(true);
+                w.Write(0);
+                w.Write(4000U);
+                w.Write(0);
+                w.Write(true);
                 if (type == "NiPSysDragModifier")
                 {
                     w.Write(0);
@@ -110,7 +168,8 @@ internal static class ExteriorNifContracts
                 else
                 {
                     foreach (var value in new[] { 20f, 3f, .2f, .1f, .5f, .3f, 1f, .5f, .2f, .8f, 2f, 1f, 3f, .4f }) w.Write(value);
-                    w.Write(0); w.Write(7f);
+                    w.Write(0);
+                    w.Write(7f);
                     if (type == "NiPSysCylinderEmitter") w.Write(11f);
                 }
             });
@@ -139,12 +198,30 @@ internal static class ExteriorNifContracts
     {
         byte[] Mesh(ushort vertices, bool coordinates) => Bytes(w =>
         {
-            w.Write(0); w.Write(vertices); w.Write((byte)0); w.Write((byte)0); w.Write(false);
-            w.Write((byte)2); w.Write((byte)0); w.Write(false);
-            w.Write(0f); w.Write(0f); w.Write(0f); w.Write(0f); w.Write(false);
-            if (coordinates) { w.Write(.25f); w.Write(.75f); }
-            w.Write((ushort)0); w.Write(-1); w.Write((ushort)0);
-            w.Write(0U); w.Write(false); w.Write((ushort)0);
+            w.Write(0);
+            w.Write(vertices);
+            w.Write((byte)0);
+            w.Write((byte)0);
+            w.Write(false);
+            w.Write((byte)2);
+            w.Write((byte)0);
+            w.Write(false);
+            w.Write(0f);
+            w.Write(0f);
+            w.Write(0f);
+            w.Write(0f);
+            w.Write(false);
+            if (coordinates)
+            {
+                w.Write(.25f);
+                w.Write(.75f);
+            }
+            w.Write((ushort)0);
+            w.Write(-1);
+            w.Write((ushort)0);
+            w.Write(0U);
+            w.Write(false);
+            w.Write((ushort)0);
         });
         var unique = FalloutNifFile.Read(File([("NiTriShapeData", Mesh(1, true))])).ReadMeshData(0);
         if (unique.DecodedUvSets != 1 || unique.TextureCoordinates[0][0] != new FalloutNifTexCoord(.25f, .75f))
@@ -157,30 +234,52 @@ internal static class ExteriorNifContracts
         }
         throw new InvalidOperationException("Ambiguous UV layout recovery did not fail closed.");
     }
-    private static void Net(BinaryWriter w) { w.Write(0); w.Write(0U); w.Write(-1); }
+    private static void Net(BinaryWriter w)
+    {
+        w.Write(0);
+        w.Write(0U);
+        w.Write(-1);
+    }
     private static void Av(BinaryWriter w)
     {
-        Net(w); w.Write((ushort)14); w.Write((ushort)0);
+        Net(w);
+        w.Write((ushort)14);
+        w.Write((ushort)0);
         foreach (var value in new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1 }) w.Write(value);
-        w.Write(0U); w.Write(-1);
+        w.Write(0U);
+        w.Write(-1);
     }
-    private static void Text(BinaryWriter w, string text) { w.Write(text.Length); w.Write(Encoding.ASCII.GetBytes(text)); }
+    private static void Text(BinaryWriter w, string text)
+    {
+        w.Write(text.Length);
+        w.Write(Encoding.ASCII.GetBytes(text));
+    }
     private static byte[] Bytes(Action<BinaryWriter> write)
     {
-        using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream);
-        write(writer); return stream.ToArray();
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        write(writer);
+        return stream.ToArray();
     }
     private static byte[] File((string Type, byte[] Payload)[] blocks) => Bytes(w =>
     {
         w.Write(Encoding.ASCII.GetBytes("Gamebryo File Format, Version 20.2.0.7\n"));
-        w.Write(FalloutNifFile.Version); w.Write((byte)1); w.Write(FalloutNifFile.UserVersion);
-        w.Write(blocks.Length); w.Write(34U); w.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
+        w.Write(FalloutNifFile.Version);
+        w.Write((byte)1);
+        w.Write(FalloutNifFile.UserVersion);
+        w.Write(blocks.Length);
+        w.Write(34U);
+        w.Write(new byte[] { 1, 0, 1, 0, 1, 0 });
         w.Write((ushort)blocks.Length);
         foreach (var block in blocks) Text(w, block.Type);
         for (var index = 0; index < blocks.Length; index++) w.Write((ushort)index);
         foreach (var block in blocks) w.Write(block.Payload.Length);
-        w.Write(1U); w.Write(7U); Text(w, "fixture"); w.Write(0U);
+        w.Write(1U);
+        w.Write(7U);
+        Text(w, "fixture");
+        w.Write(0U);
         foreach (var block in blocks) w.Write(block.Payload);
-        w.Write(1U); w.Write(0);
+        w.Write(1U);
+        w.Write(0);
     });
 }

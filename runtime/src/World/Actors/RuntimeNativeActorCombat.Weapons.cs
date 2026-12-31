@@ -12,6 +12,7 @@ internal sealed partial class RuntimeNativeActorCombat
     private FalloutActorEngagement ReselectCombatWeapon(FalloutActorEngagement state)
     {
         var previous = _enemyWeapon?.Form;
+        _weaponChanged = false;
         RetireCombatWeaponPresentation();
         _state.Engagement = state.Transition("pursue") with
         { WeaponHandling = _enemyWeaponHandling?.Capture() ?? state.WeaponHandling };
@@ -25,22 +26,28 @@ internal sealed partial class RuntimeNativeActorCombat
 
     private void RetireCombatWeaponPresentation()
     {
-        _enemyMuzzle?.Retire(); _enemyMuzzle = null;
-        RetireAttachment(_enemyObject); _enemyObject = null;
-        _embeddedMuzzle?.Free(); _embeddedMuzzle = null;
+        _enemyMuzzle?.Retire();
+        _enemyMuzzle = null;
+        RetireAttachment(_enemyObject);
+        _enemyObject = null;
+        _embeddedMuzzle?.Free();
+        _embeddedMuzzle = null;
         // A package must not later resurrect the exhausted combat choice.
-        RetireAttachment(_packageWeapon); _packageWeapon = null;
+        RetireAttachment(_packageWeapon);
+        _packageWeapon = null;
         _packageBipedWeapon = null;
-        _packageWeaponPrepared = false; _packageWeaponType = 0;
+        _packageWeaponPrepared = false;
+        _packageWeaponType = 0;
         _packageAim = _packageGrip = null;
-        _enemyWeapon = null; _enemyDamage = null; _enemySkillValues = null;
+        _enemyWeapon = null;
+        _enemyDamage = null;
+        _enemySkillValues = null;
         _enemyShot = null;
-        if (_enemyRayExclusions is not null) ((Godot.Collections.Array)_enemyRayExclusions).Dispose();
-        _enemyRayExclusions = null;
         _muzzlePresentationError = _casingPresentationError = _beamPresentationError = null;
         _combatIdle = _combatAim = _combatGrip = null;
         // These controllers bind directly to their weapon's source nodes.
-        _combatClips.Clear(); _pathTurnAnimations.Clear();
+        _combatClips.Clear();
+        _pathTurnAnimations.Clear();
         static void RetireAttachment(NativeActorWeaponAttachment? attachment)
         {
             if (attachment is null) return;
@@ -56,7 +63,7 @@ internal sealed partial class RuntimeNativeActorCombat
         var style = _world.CombatStyle(_state.Reference);
         var choices = owned.Contents.Items.Where(item => item.RecordType == "WEAP" && !owned.Unequipped.Contains(item.FormKey))
             .Select(item => (Item: item, Weapon: _world.WeaponPresentation(item.FormKey, false, owned.Contents.WeaponModMask(item.FormKey))))
-            .Where(row => FalloutWeaponCondition.CanUse(row.Weapon, row.Item) &&
+            .Where(row => FalloutWeaponCondition.CanUse(row.Weapon, row.Item) && !row.Weapon.IsMine && !row.Weapon.IsNonDischargeAction && KnowsHow(row.Weapon) && // nobody fights with a mine in the hand or a camera
                 (style?.WeaponRestriction != 1 || row.Weapon.IsMeleeWeapon) &&
                 (style?.WeaponRestriction != 2 || !row.Weapon.IsMeleeWeapon) &&
                 HasUsableAmmunition(row.Weapon))
@@ -70,7 +77,13 @@ internal sealed partial class RuntimeNativeActorCombat
         var selected = choices.FirstOrDefault().Item;
         var previous = owned.Contents.EquippedObject(_records, 5);
         owned.ResolveWeaponSelection(_records, selected?.FormKey);
-        if (previous != selected?.FormKey) _world.InventoryChanged(_state.Reference);
+        if (previous != selected?.FormKey)
+        {
+            _world.InventoryChanged(_state.Reference);
+            if (previous is { } empty && !_world.WeaponPresentation(empty, firstPerson: false, owned.Contents.WeaponModMask(empty)).IsMeleeWeapon &&
+                owned.Contents.Item(empty) is not null && !HasUsableAmmunition(_world.WeaponPresentation(empty, firstPerson: false, owned.Contents.WeaponModMask(empty))))
+                Cry("NoAmmo", _state.Engagement?.Target, 3);
+        }
         return selected;
 
         bool HasUsableAmmunition(FalloutWeaponPresentation weapon)
@@ -110,7 +123,7 @@ internal sealed partial class RuntimeNativeActorCombat
         if (_enemyWeaponHandling is null)
         {
             _enemyWeaponHandling = new(owned.Contents, nativeNpc: true);
-            if (_state.Engagement!.WeaponHandling is { } restored)
+            if (_state.Engagement?.WeaponHandling is { } restored)
                 _enemyWeaponHandling.Restore(restored, key => _world.WeaponPresentation(key, false),
                     (key, mods) => _world.WeaponPresentation(key, false, mods));
             else if (Ranged) _enemyWeaponHandling.CompleteReload(_enemyWeapon);
@@ -132,32 +145,33 @@ internal sealed partial class RuntimeNativeActorCombat
         }
         _enemyDamage = new(_records, owned.Contents, value => value is >= 32 and <= 45 ?
             _actor is RuntimeNativeNpc ? _world.ActorValue(_state.Reference, FalloutActorValue.SourceSlot(value)) : _enemySkillValues[value - 32] :
-            throw new NotSupportedException("Actor weapon skill is outside its source skill block."), () => _world.PerkEntries(_state.Reference).ToArray());
+            value is 17 or 56 or FalloutHitRules.WeaponArm ? _world.StrikingValue(_state.Reference, value) :
+            throw new NotSupportedException("Actor weapon skill is outside its source skill block."), () => _world.PerkEntries(_state.Reference).ToArray(),
+            condition => (_world.ActorEffectCondition ?? throw new NotSupportedException("Actor perk questions have nobody to answer them."))(_state.Reference, condition));
         var group = _enemyWeapon.AnimationGroup;
         var style = _world.CombatStyle(_state.Reference);
         _attackRange = Ranged ? _enemyWeapon.MaximumRange * _skeleton.UnitsToMetres * (style?.MaximumRangeMultiplier ?? 1) :
             _enemyWeapon.Reach * FalloutGameSettingFloats.ReadRetained(_records, "fCombatDistance", nameof(RuntimeNativeActorCombat)) * _skeleton.UnitsToMetres;
         _movementPath = SelectPath(directory, $"locomotion/{group}fastforward", $"locomotion/{group}forward",
             $"locomotion/{(_actor is RuntimeNativeNpc npc && npc.Appearance.Female ? "female" : "male")}/mtfastforward",
-            "locomotion/mtfastforward", "locomotion/mtforward", "mtforward");
+            "locomotion/mtfastforward", "locomotion/mtforward", "mtforward", "locomotion/mtidle", "mtidle"); // what is bolted down only stands
         _combatIdle = Clip(SelectPath(directory, "locomotion/mtidle", "mtidle"), true);
         if (_actor is RuntimeNativeNpc)
         {
             _combatAim = Clip(SelectPath(directory, group + "aim"), true);
-            if (_enemyWeapon.Grip != 255)
-            {
-                if (_enemyWeapon.Grip is < 230 or > 235) throw new NotSupportedException("Source weapon grip index is unbound.");
-                _combatGrip = Clip(SelectPath(directory, group + "handgrip" + (_enemyWeapon.Grip - 229)), true);
-            }
+            if (_enemyWeapon.HandGripGroup is { } grip && _content.ActorAnimations.Find(directory, grip) is not null) _combatGrip = Clip(SelectPath(directory, grip), true);
         }
-        var attack = group + _enemyWeapon.AttackGroup;
-        _attackPaths = SelectAttackPaths(directory, attack);
+        // A turret built for one kind of gun may be given another: any attack it knows with that grip serves.
+        _attackPaths = SelectAttackPaths(directory, [.. _enemyWeapon.AttackGroups, "2haattack", "2hrattackloop"]);
+        _heavyPaths = [];
+        _blockClip = null;
+        if (!Ranged) PrepareHeavy(directory, group, _actor is RuntimeNativeNpc ? group == "h2h" ? "mt" : group : null);
     }
 
     private Transform3D MuzzlePose() => _enemyObject is not null ?
-        _enemyWeapon is { IsThrownWeapon: true } or { IsMine: true } ? _enemyObject.ReleaseTransform(_skeleton) : _enemyObject.Socket(_skeleton, "ProjectileNode") :
+        _enemyWeapon is { IsThrownWeapon: true } or { IsMine: true } ? _enemyObject.ReleaseTransform(_skeleton) : _enemyObject.MuzzleTransform(_skeleton) :
         _skeleton.Node.GlobalTransform * _skeleton.Node.GetBoneGlobalPose(_skeleton.BoneIndex(_embeddedMuzzle!.BoneName.ToString()));
 
     private Node3D MuzzleNode() => _embeddedMuzzle is not null ? _embeddedMuzzle :
-        _enemyObject!.Nodes.Single(node => node.GetMeta("opennv_nif_source_name", "").AsString() == "ProjectileNode");
+        _enemyObject!.Muzzle;
 }

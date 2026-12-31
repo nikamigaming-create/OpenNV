@@ -1,0 +1,8 @@
+; OnActivate for what one uses on the way to another land and for the three sides of 77. LandUse.txt asks for it.
+ref rThing
+ref rWho
+begin function {rThing, rWho}
+    if rWho == player
+        player.AuxVarSetRef "*FCLandUse" rThing
+    endif
+end

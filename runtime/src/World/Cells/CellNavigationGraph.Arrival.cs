@@ -6,6 +6,20 @@ internal sealed partial class CellNavigationGraph
 {
     // Source destination radius is a region on the reachable authored floor.
     // Native support is still mandatory; this predicate cannot create it.
+    private HashSet<NavigationNode> Reach(NavigationNode first, Func<NavigationNode, bool> within)
+    {
+        var reached = new HashSet<NavigationNode> { first };
+        var queue = new Queue<NavigationNode>();
+        queue.Enqueue(first);
+        while (queue.TryDequeue(out var current))
+            foreach (var neighbor in Neighbors(current)) if (!reached.Contains(neighbor) && within(neighbor))
+            {
+                reached.Add(neighbor);
+                queue.Enqueue(neighbor);
+            }
+        return reached;
+    }
+
     internal Func<Vector3, bool> ArrivalRegion(Vector3 start, Vector3 requested, Vector3 selected,
         float radius, float horizontalTolerance, float heightTolerance, bool actorHeightProjection = false,
         Func<Vector3, bool>? reachableFloor = null)
@@ -26,10 +40,17 @@ internal sealed partial class CellNavigationGraph
         HashSet<NavigationNode>? reached = null;
         if (reachableFloor is null)
         {
-            reached = [];
-            var queue = new Queue<NavigationNode>(); queue.Enqueue((actorHeightProjection ? NearestActorNode(start) : NearestNode(start)).Node);
-            while (queue.TryDequeue(out var current))
-                if (reached.Add(current)) foreach (var neighbor in Neighbors(current)) queue.Enqueue(neighbor);
+            // The ground of a whole country hangs together. A short walk asks about the ground around itself first, and about all
+            // of it only where the way there goes further round than that.
+            var first = (actorHeightProjection ? NearestActorNode(start) : NearestNode(start)).Node;
+            var goal = (actorHeightProjection ? NearestActorNode(selected) : NearestNode(selected)).Node;
+            var near = new Vector2(start.X - requested.X, start.Y - requested.Y).Length() + radius + 1024;
+            reached = Reach(first, node =>
+            {
+                var at = node.NavMesh.ClosestPoint(node.TriangleIndex, requested);
+                return new Vector2(at.X - requested.X, at.Y - requested.Y).LengthSquared() <= near * near;
+            });
+            if (!reached.Contains(goal)) reached = Reach(first, _ => true);
         }
         var selectedFloor = actorHeightProjection ? NearestActorNode(selected) : NearestNode(selected);
         var offset = selected - requested;

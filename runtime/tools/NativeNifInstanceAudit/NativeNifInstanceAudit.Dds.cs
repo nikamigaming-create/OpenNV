@@ -34,7 +34,11 @@ public partial class NativeNifInstanceAudit
         if (cube is not Cubemap || cube.GetMeta("opennv_environment_texture_kind").AsString() != "cube")
             throw new InvalidDataException("A six-face environment resource lost its cube binding.");
         BinaryPrimitives.WriteUInt32LittleEndian(cubePayload.AsSpan(112), 0x600);
-        try { using var invalid = NativeNifEnvironmentTexture.Load(cubePayload, "incomplete-cube"); throw new InvalidOperationException("Incomplete cube was admitted."); }
+        try
+        {
+            using var invalid = NativeNifEnvironmentTexture.Load(cubePayload, "incomplete-cube");
+            throw new InvalidOperationException("Incomplete cube was admitted.");
+        }
         catch (InvalidDataException) { }
         var faces = new Godot.Collections.Array<Image>();
         try
@@ -44,7 +48,10 @@ public partial class NativeNifInstanceAudit
             if (faces.Any(face => face.GetFormat() != Image.Format.Rgba8 || face.GetMipmapCount() != 3))
                 throw new InvalidOperationException("Cubemap faces lost their common format or mip levels.");
         }
-        finally { foreach (var face in faces) face.Dispose(); }
+        finally
+        {
+            foreach (var face in faces) face.Dispose();
+        }
         GD.Print("OPENNV_DDS_UPLOAD_PASS encodedAlpha=true authoredMipBytes=true opaqueCompressed=true cubemapFaces=true environment2D=true incompleteCubeRefused=true");
     }
 
@@ -85,7 +92,8 @@ public partial class NativeNifInstanceAudit
             """ };
         using var material = new ShaderMaterial { Shader = shader };
         var rect = new ColorRect { Material = material };
-        AddChild(view); view.AddChild(rect);
+        AddChild(view);
+        view.AddChild(rect);
         try
         {
             var rgba = expected.GetData();
@@ -111,7 +119,10 @@ public partial class NativeNifInstanceAudit
                         {
                             var alpha = rgba[expected.GetMipmapOffset(level) + (y * width + x) * 4 + 3];
                             var actual = (int)MathF.Round(pixels.GetPixel(x, y).R * 255);
-                            if (texture == raw) { if (actual != alpha) rawMismatches++; }
+                            if (texture == raw)
+                            {
+                                if (actual != alpha) rawMismatches++;
+                            }
                             else
                             {
                                 samples++;
@@ -141,8 +152,16 @@ public partial class NativeNifInstanceAudit
         var bytes = new byte[128 + 56];
         "DDS "u8.CopyTo(bytes);
         void UInt(int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
-        UInt(4, 124); UInt(8, 0xa1007); UInt(12, 8); UInt(16, 8); UInt(20, 32); UInt(28, 4);
-        UInt(76, 32); UInt(80, 4); "DXT1"u8.CopyTo(bytes.AsSpan(84)); UInt(108, 0x401008);
+        UInt(4, 124);
+        UInt(8, 0xa1007);
+        UInt(12, 8);
+        UInt(16, 8);
+        UInt(20, 32);
+        UInt(28, 4);
+        UInt(76, 32);
+        UInt(80, 4);
+        "DXT1"u8.CopyTo(bytes.AsSpan(84));
+        UInt(108, 0x401008);
         for (var offset = 128; offset < bytes.Length; offset += 8)
         {
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(offset), opaque ? ushort.MaxValue : (ushort)0);

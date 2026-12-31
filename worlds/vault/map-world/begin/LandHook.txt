@@ -1,0 +1,108 @@
+; The Midwest. An airship comes out of the storm, too low, and its anchor goes through the roof of the truck.
+; The driver climbs the chain, with boots over three states, while the crew talks about whether to cut it. They do not cut it.
+; _FCLandBeat: 0 it comes. 1 black. 2 on the chain. 3 black, the end. Gives 1 at the end.
+float fTime
+float fPush
+float fY
+float fSwing
+float fHigh
+float fStep
+int iBeat
+int iNext
+int iPkg
+ref rCall
+ref rShip
+ref rAnchor
+ref rLand
+ref rSound
+begin function {fTime, fPush}
+    SetFunctionValue 0
+    let iPkg := GetModIndex "OpenNV.esp"
+    let iBeat := player.AuxVarGetFlt "_FCLandBeat"
+    let iNext := iBeat
+    let rShip := BuildRef iPkg 7736
+    let rAnchor := BuildRef iPkg 7737
+    let rLand := BuildRef iPkg 7738
+    if iBeat < 2
+        if iBeat == 0
+            ; The engine has gone out with the first stroke. Road and truck stand still, and something moves over the stars.
+            player.AuxVarSetFlt "*FCRoadSpeed" 0
+            let rCall := CompileScript "FCVault/LandStorm.txt"
+            Call rCall fTime
+            if fTime < 0.1
+                player.AuxVarSetFlt "*FCRoadLoop" 0
+                let rSound := GetFormFromMod "FalloutNV.esm" "0BA04E"
+                rShip.PlaySound3D rSound
+            endif
+            let fY := 5600 - 930 * fTime
+            let fSwing := 60 * (sin (38 * fTime))
+            rShip.SetPosEx fSwing fY 1020
+            rAnchor.SetPosEx fSwing fY 330
+            if fTime > 5.9
+                let iNext := 1
+                let rSound := GetFormFromMod "FalloutNV.esm" "1694C5"
+                player.PlaySound3D rSound
+            endif
+        elseif fTime > 1.1
+            let iNext := 2
+            player.SetAngle Z 0
+            player.SetAngle X (0 - 24)
+            let rCall := CompileScript "FCVault/HillCab.txt"
+            Call rCall 0
+            let rCall := CompileScript "FCVault/LandLight.txt"
+            Call rCall 6
+        endif
+        let rCall := CompileScript "FCVault/HillPin.txt"
+        Call rCall 0 0 161.4 (iNext == 1)
+    else
+        let fSwing := 14 * (sin (31 * fTime))
+        rShip.SetPosEx 21000 14000 0
+        rAnchor.SetPosEx 21000 14000 (0 - 742)
+        rLand.SetPosEx 21000 14000 (0 - 5200)
+        let rCall := CompileScript "FCVault/HillTruck.txt"
+        Call rCall 21000 14000 (0 - 1130) 20
+        ; Hand over hand. Whoever pushes forward, with a key or a stick, is quicker. Whoever does nothing is pulled up in the end.
+        let fHigh := player.AuxVarGetFlt "*FCLandHigh"
+        if fHigh == 0
+            let fHigh := 0 - 540
+        endif
+        let fStep := GetSecondsPassed
+        if fStep > 0.1
+            let fStep := 0.1
+        endif
+        if iBeat == 2 && fTime > 1.5
+            if player.AuxVarGetFlt "*FCLandKnock" < 2
+                player.AuxVarSetFlt "*FCLandKnock" 2
+                let rSound := GetFormFromMod "OpenNV.esp" "001E3C"
+                PlaySound rSound
+                let rCall := CompileScript "FCVault/Caption.txt"
+                Call rCall 201
+            endif
+            if fPush > 0.2
+                let fHigh += 30 * fStep * (0.4 + (abs (sin (150 * fTime))))
+            else
+                let fHigh += 13 * fStep
+            endif
+            let fStep := fTime - 2.4 * (Floor (fTime / 2.4))
+            if fStep < 0.05
+                let rSound := GetFormFromMod "FalloutNV.esm" "14DE28"
+                player.PlaySound3D rSound
+            endif
+        endif
+        if fHigh > (0 - 44)
+            let fHigh := 0 - 44
+            let iNext := 3
+        endif
+        player.AuxVarSetFlt "*FCLandHigh" fHigh
+        let rCall := CompileScript "FCVault/HillPin.txt"
+        Call rCall (20996 + fSwing) 13966 fHigh (iNext == 3)
+        if iBeat == 3 && fTime > 0.8
+            player.AuxVarErase "*FCLandHigh"
+            SetFunctionValue 1
+        endif
+    endif
+    if iNext != iBeat
+        player.AuxVarSetFlt "_FCLandBeat" iNext
+        player.AuxVarSetFlt "_FCTripTime" 0
+    endif
+end

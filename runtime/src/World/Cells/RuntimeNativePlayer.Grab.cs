@@ -34,9 +34,17 @@ internal partial class RuntimeNativePlayer
     private bool GrabInput(InputEvent inputEvent)
     {
         var action = _configuration.Player.DesktopInput.Grab.Action;
-        if (inputEvent.IsActionReleased(action)) { ReleaseGrab(); return true; }
+        if (inputEvent.IsActionReleased(action))
+        {
+            ReleaseGrab();
+            return true;
+        }
         if (!inputEvent.IsActionPressed(action) || inputEvent.IsEcho()) return false;
-        if (_grabbedBody is not null) { ReleaseGrab(); return true; }
+        if (_grabbedBody is not null)
+        {
+            ReleaseGrab();
+            return true;
+        }
         if (!_modalInput && _activationEnabled && _furniturePhase == 0 && _sourceCamera is null && IsDefeated?.Invoke() != true)
             TryGrab();
         return true;
@@ -58,10 +66,21 @@ internal partial class RuntimeNativePlayer
         if (events is null) return false;
         if (!body.TryBeginGrab(this, hit, _configuration.Pickup.GrabResponseHertz,
             _configuration.Pickup.GrabMaximumAccelerationMetersPerSecondSquared)) return false;
-        _grabbedBody = body; _grabLocalPoint = body.ToLocal(hit); _grabTarget = hit;
+        _grabbedBody = body;
+        _grabLocalPoint = body.ToLocal(hit);
+        _grabTarget = hit;
         _grabDistance = ActivationOrigin.DistanceTo(hit);
-        try { events(true); _grabEvents = events; }
-        catch { body.ReleaseGrab(this); _grabbedBody = null; throw; }
+        try
+        {
+            events(true);
+            _grabEvents = events;
+        }
+        catch
+        {
+            body.ReleaseGrab(this);
+            _grabbedBody = null;
+            throw;
+        }
         return true;
     }
 
@@ -70,7 +89,11 @@ internal partial class RuntimeNativePlayer
     internal void XrToggleGrab()
     {
         if (FatigueKnockoutActive) return;
-        if (_grabbedBody is not null) { ReleaseGrab(); return; }
+        if (_grabbedBody is not null)
+        {
+            ReleaseGrab();
+            return;
+        }
         if (!_modalInput && _activationEnabled && _furniturePhase == 0 && _sourceCamera is null && IsDefeated?.Invoke() != true)
             TryGrab();
     }
@@ -81,7 +104,11 @@ internal partial class RuntimeNativePlayer
     {
         if (!GodotObject.IsInstanceValid(_grabbedBody)) return;
         for (Node? node = _grabbedBody; node is not null; node = node.GetParent())
-            if (node == root) { ReleaseGrab(); return; }
+            if (node == root)
+            {
+                ReleaseGrab();
+                return;
+            }
     }
 
     private void AdvanceGrab()
@@ -90,7 +117,10 @@ internal partial class RuntimeNativePlayer
         if (!GodotObject.IsInstanceValid(_grabbedBody) || _grabbedBody.IsQueuedForDeletion() ||
             !_grabbedBody.IsVisibleInTree() || !_grabbedBody.CanProcess() || _grabbedBody.Freeze ||
             _modalInput || !_activationEnabled || _furniturePhase != 0 || _sourceCamera is not null || IsDefeated?.Invoke() == true)
-        { ReleaseGrab(); return; }
+        {
+            ReleaseGrab();
+            return;
+        }
         var aim = (Node3D?)_xr?.RightAim ?? _camera;
         _grabTarget = aim.GlobalPosition - aim.GlobalBasis.Z * _grabDistance;
         _grabbedBody.SetGrabTarget(this, _grabTarget);
@@ -100,7 +130,8 @@ internal partial class RuntimeNativePlayer
     {
         if (GodotObject.IsInstanceValid(_grabbedBody)) _grabbedBody!.ReleaseGrab(this);
         _grabbedBody = null;
-        var events = _grabEvents; _grabEvents = null;
+        var events = _grabEvents;
+        _grabEvents = null;
         events?.Invoke(false);
     }
 

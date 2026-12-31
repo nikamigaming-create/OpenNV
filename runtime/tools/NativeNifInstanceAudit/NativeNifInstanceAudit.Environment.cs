@@ -12,16 +12,20 @@ public partial class NativeNifInstanceAudit
                 "owned_environment_fog_range() * .001 + vec3(owned_environment_fog_units() * .0001); }"
         };
         var material = new ShaderMaterial { Shader = shader, ResourceName = NativeNifLightingMaterial.ResourceIdentity };
-        var first = Create(); var second = Create();
+        var first = Create();
+        var second = Create();
         try
         {
-            var ambient = new Vector3(.2f, .1f, .05f); var fog = new Vector3(.1f, .2f, .3f); var range = new Vector3(1, 2, 1);
+            var ambient = new Vector3(.2f, .1f, .05f);
+            var fog = new Vector3(.1f, .2f, .3f);
+            var range = new Vector3(1, 2, 1);
             NativeNifMaterialEnvironment.Bind(first.Mesh, ambient, fog, range, .0142875f);
             NativeNifMaterialEnvironment.Bind(second.Mesh, ambient, fog, range, .0142875f);
             NativeNifMaterialEnvironment.BindExterior(second.Mesh);
             NativeNifMaterialEnvironment.PublishExterior(ambient, fog, range, .0142875f);
             await Draw();
-            var local = Pixel(first.View); var exterior = Pixel(second.View);
+            var local = Pixel(first.View);
+            var exterior = Pixel(second.View);
             Require(Distance(local, exterior) < .01f, "Shared exterior constants changed the local material's pixels.");
             NativeNifMaterialEnvironment.PublishExterior(new(.05f, .5f, .1f), new(.3f, .1f, .2f), new(2, 1, 2), .02f);
             await Draw();
@@ -32,7 +36,11 @@ public partial class NativeNifInstanceAudit
             Require(Distance(local, Pixel(second.View)) < .01f, "Interior rebinding retained exterior constants.");
             GD.Print("OPENNV_ENVIRONMENT_PIXELS_PASS localEqualsShared=true weatherUpdates=true independentViewport=true interiorRebind=true");
         }
-        finally { first.View.Free(); second.View.Free(); }
+        finally
+        {
+            first.View.Free();
+            second.View.Free();
+        }
 
         (SubViewport View, MeshInstance3D Mesh) Create()
         {
@@ -47,8 +55,15 @@ public partial class NativeNifInstanceAudit
         {
             for (var frame = 0; frame < 4; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }
-        static Color Pixel(SubViewport view) { using var image = view.GetTexture().GetImage(); return image.GetPixel(32, 32); }
+        static Color Pixel(SubViewport view)
+        {
+            using var image = view.GetTexture().GetImage();
+            return image.GetPixel(32, 32);
+        }
         static float Distance(Color a, Color b) => new Vector3(a.R - b.R, a.G - b.G, a.B - b.B).Length();
-        static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+        static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidDataException(message);
+        }
     }
 }

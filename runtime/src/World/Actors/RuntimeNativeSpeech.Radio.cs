@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using Godot;
 using OpenNV.Runtime.Content;
 
@@ -7,29 +6,51 @@ namespace OpenNV.Runtime.World.Actors;
 internal partial class RuntimeNativeSpeech
 {
     private readonly Dictionary<FalloutFormKey, FalloutRadioConversation> _radioConversations = [];
-    private Dictionary<FalloutFormKey, List<FalloutFormKey>>? _radioReceivers;
 
     internal void StartRadioConversation(FalloutFormKey station, FalloutFormKey? topic)
     {
         if (Error is not null) throw new InvalidOperationException(Error);
         try
         {
-            if (!_radioConversations.TryGetValue(station, out var conversation))
-                _radioConversations.Add(station, conversation = new(_stack,
-                    _references ?? throw new InvalidOperationException("Radio has no reference world."),
-                    _quests ?? throw new InvalidOperationException("Radio has no quest state."), EvaluateRadioCondition,
-                    _questStage, _said, _dialogueRandom));
-            if (IsDialogueBusy(station))
-                throw new NotSupportedException("Radio interruption requires its retained result/cursor owner.");
+            var conversation = Conversation(station);
+            // Whatever the station was saying gives way to what it is told to say.
+            if (_channels.TryGetValue(station, out var busy) && busy.Info is not null) Release(busy);
+            conversation.Abandon();
             conversation.Start(station, topic);
             if (conversation.Info is { } info)
                 StartCore(new(station.ToString(), "", conversation.Topic!.Value.ToString()), _stack.GetEffective(station),
                     conversation.Topic.Value, null, selectedInfo: info, radio: conversation);
-            GD.Print($"OPENNV_NATIVE_RADIO_REQUEST station={station} topic={conversation.Topic} active={conversation.Active} continuous=false owner=source-radio-conversation");
+            GD.Print($"OPENNV_NATIVE_RADIO_REQUEST station={station} topic={conversation.Topic} active={conversation.Active} continuous={conversation.Broadcast} owner=source-radio-conversation");
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException or FileNotFoundException or InvalidOperationException)
-        { Fail(error); throw; }
+        {
+            Fail(error);
+            throw;
+        }
     }
+
+    private FalloutRadioConversation Conversation(FalloutFormKey station)
+    {
+        if (!_radioConversations.TryGetValue(station, out var conversation))
+            _radioConversations.Add(station, conversation = new(_stack,
+                _references ?? throw new InvalidOperationException("Radio has no reference world."),
+                _quests ?? throw new InvalidOperationException("Radio has no quest state."), EvaluateRadioCondition,
+                _questStage, _said, _dialogueRandom));
+        return conversation;
+    }
+
+    /// <summary>How this somebody's own state answers each condition of a line, one sign for each: 1 holds, 0 does not, ? unanswered.</summary>
+    internal string Judge(FalloutDialogueInfo info, FalloutFormKey speaker) => string.Concat(info.Asked.Select(condition =>
+    {
+        try
+        {
+            return FalloutCondition.AllPass([condition with { Flags = (byte)(condition.Flags & ~1) }], asked => EvaluateRadioCondition(DialogueSubject(speaker), asked), true) ? '1' : '0';
+        }
+        catch (Exception) { return '?'; }
+    }));
+
+    /// <summary>What one function answers about somebody. Any record of the game's own file stands for whoever would ask.</summary>
+    internal float Worth(FalloutCondition asked, FalloutFormKey speaker) => EvaluateRadioCondition(DialogueSubject(speaker), asked);
 
     private float EvaluateRadioCondition(FalloutFormKey station, FalloutCondition condition) => new FalloutDialogueConditions(
         _stack, _quests!, station, SpeakerIdentity(station), _conditionContext, actorValue: _actorValue,
@@ -42,7 +63,9 @@ internal partial class RuntimeNativeSpeech
     private void BindRadioSpeaker(Voice voice, FalloutPluginRecord station, Node3D? presentation, FalloutRadioConversation radio)
     {
         EndListenerAnimation(voice);
-        voice.Speaker = null; voice.Creature = null; voice.Presentation = presentation;
+        voice.Speaker = null;
+        voice.Creature = null;
+        voice.Presentation = presentation;
         voice.TalkingActivator = true;
         voice.DialogueSubject = station.FormKey;
         voice.Identity = radio.VoiceIdentity();
@@ -50,41 +73,36 @@ internal partial class RuntimeNativeSpeech
         UpdateRadioListener(voice);
     }
 
-    private IReadOnlyList<FalloutFormKey> PhysicalRadioListeners(FalloutFormKey stationBase)
+    private IReadOnlyList<FalloutFormKey> PhysicalRadioListeners(FalloutRadioStation station)
     {
-        if (_radioReceivers is null)
-        {
-            _radioReceivers = [];
-            var receivers = new Dictionary<FalloutFormKey, FalloutFormKey>();
-            foreach (var record in _stack.EffectiveRecords("ACTI"))
-            {
-                var fields = record.ReadSubrecords().Where(field => field.Signature == "RNAM").ToArray();
-                if (fields.Length == 0) continue;
-                if (fields.Length != 1 || fields[0].Data.Length != 4)
-                    throw new InvalidDataException($"Radio receiver {record.FormKey} has invalid station identity.");
-                var source = record.Plugin.AdjustOptionalFormId(BinaryPrimitives.ReadUInt32LittleEndian(fields[0].Data.Span));
-                if (source is { } form) receivers.Add(record.FormKey, form);
-            }
-            foreach (var reference in _stack.EffectiveRecords("REFR"))
-                if (receivers.TryGetValue(FalloutDialogueTopic.RequiredForm(reference, "NAME"), out var source))
-                {
-                    if (!_radioReceivers.TryGetValue(source, out var list)) _radioReceivers.Add(source, list = []);
-                    list.Add(reference.FormKey);
-                }
-        }
-        return (_radioReceivers.GetValueOrDefault(stationBase) ?? []).Where(reference =>
-            _presentation?.Invoke(reference) is { } node && node.IsVisibleInTree() && _references!.IsEnabled(reference)).ToArray();
+        var carriers = _references!.RadioCarriers.Where(actor => actor.NpcRadioStation == station.Reference).Select(actor => actor.Reference);
+        var switchedOn = (FalloutRadioReceivers.TryRead(_stack)?.GetValueOrDefault(station.Base) ?? []).Where(reference => _references!.Get(reference).DoorOpen);
+        return switchedOn.Concat(carriers).Where(reference =>
+            _presentation?.Invoke(reference) is { } node && node.IsInsideTree() && _references!.IsEnabled(reference)).ToArray();
     }
 
     private void UpdateRadioListener(Voice voice)
     {
         var station = voice.Radio!.Station!;
-        var audible = PhysicalRadioListeners(station.Base).Count != 0 || _references!.PipBoyRadio.CurrentStation == station.Reference;
+        var nearby = PhysicalRadioListeners(station);
+        bool tuned = _references!.PipBoyRadio.CurrentStation == station.Reference;
+        var audible = nearby.Count != 0 || tuned;
+        if (voice.RadioAudible != audible)
+        {
+            voice.RadioAudible = audible;
+            voice.Pcm?.SetAudible(audible);
+            GD.Print($"OPENNV_RADIO_RECEIVERS station={station.Reference} tuned={tuned} physical={string.Join(',', nearby)} audible={audible}");
+        }
         // The transmitter clock continues without a receiver. Actual resident
-        // ACTI radios and the player receiver determine whether it is audible.
+        // ACTI radios, actor receivers and the player receiver determine whether it is audible.
         // Spatial attenuation and receiver toggle state remain explicit lanes.
+        if (voice.Radio!.Transient)
+        {
+            PlaceRadio(voice, tuned, nearby);
+            return;
+        }
         voice.Player.VolumeDb = audible ? 0 : -80;
-        _unbound.Add("radio-physical-attenuation-and-receiver-toggle-state");
+        _unbound.Add("scripted-radio-physical-attenuation");
     }
 
     private object RadioState => _radioConversations.Select(pair => new
@@ -95,9 +113,8 @@ internal partial class RuntimeNativeSpeech
         pair.Value.Active,
         pair.Value.CompletedLines,
         physicalListeners = pair.Value.Station is { } source ?
-            PhysicalRadioListeners(source.Base).Select(form => form.ToString()).ToArray() : [],
-        continuousGeneration = "unbound",
-        interruption = "unbound",
+            PhysicalRadioListeners(source).Select(form => form.ToString()).ToArray() : [],
+        pair.Value.Broadcast,
         activeSave = _channels.TryGetValue(pair.Key, out var voice) && CanCaptureRadioVoice(voice) ? "source-pcm-response" : "unbound"
     }).ToArray();
 }

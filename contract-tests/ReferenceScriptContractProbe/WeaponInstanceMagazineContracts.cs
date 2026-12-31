@@ -14,6 +14,8 @@ internal static class WeaponInstanceMagazineContracts
         var weapon = source with { ClipSize = 3, AmmoUse = 1 };
         var shot = sourceShot with { RecoveredItem = null, RecoveryPercent = 0 };
         SeparateMagazines(records, weapon, shot);
+        SwapKinds(records, weapon with { Ammunition = [Key(2), Key(0x961), Key(27)] });
+        FreeShots(records, weapon with { FreeShotEvery = 4 }, shot);
         DropPickupAndTrade(records, weapon);
         BatchTransfer(records, weapon, reverse: false);
         BatchTransfer(records, weapon, reverse: true);
@@ -45,6 +47,20 @@ internal static class WeaponInstanceMagazineContracts
         inventory.Equip(records, Key(1));
     }
 
+    private static void SwapKinds(FalloutPluginStack records, FalloutWeaponPresentation weapon)
+    {
+        var inventory = Inventory(records);
+        var handling = new FalloutWeaponHandling(inventory);
+        handling.CompleteReload(weapon);
+        Require(handling.NextAmmunition(weapon) is null, "A kind that is not carried was offered.");
+        inventory.Add(records, Key(27), 2, 1, true);
+        Require(handling.NextAmmunition(weapon) == Key(27), "The kinds that are not carried were not passed over.");
+        handling.SwapAmmunition(weapon, Key(27));
+        Require(handling.Ammunition(weapon) == Key(27) && handling.Loaded(Key(1)) == 0 && handling.CanReload(weapon) && inventory.Item(Key(2))!.Count == 17, "Swapping lost rounds or left the old ones loaded.");
+        handling.CompleteReload(weapon);
+        Require(handling.Loaded(Key(1)) == 2 && handling.NextAmmunition(weapon) == Key(2), "The other kind was not loaded, or there was no way back.");
+    }
+
     private static void SeparateMagazines(FalloutPluginStack records, FalloutWeaponPresentation weapon, FalloutWeaponShot shot)
     {
         var inventory = Inventory(records);
@@ -74,6 +90,20 @@ internal static class WeaponInstanceMagazineContracts
         coldInventory.Remove(Key(2), 12, true);
         Require(coldInventory.LoadedInventoryRounds(Key(2)) <= 4 && coldInventory.Item(Key(2))!.Count == 4,
             "Explicit ammunition removal retained more loaded rounds than exist.");
+    }
+
+    private static void FreeShots(FalloutPluginStack records, FalloutWeaponPresentation weapon, FalloutWeaponShot shot)
+    {
+        var inventory = Inventory(records);
+        var handling = new FalloutWeaponHandling(inventory);
+        weapon = weapon with { ClipSize = 12 };
+        handling.CompleteReload(weapon);
+        var carried = inventory.Item(Key(2))!.Count;
+        for (var fired = 1; fired <= 8; fired++)
+        {
+            Require(handling.ConsumeShot(weapon, shot, records), "A weapon with a recycler refused its shot.");
+            Require(inventory.Item(Key(2))!.Count == carried - fired + fired / 4 && handling.Loaded(Key(1)) == 12 - fired + fired / 4, "One shot in four was not free.");
+        }
     }
 
     private static void DropPickupAndTrade(FalloutPluginStack records, FalloutWeaponPresentation weapon)
@@ -159,7 +189,8 @@ internal static class WeaponInstanceMagazineContracts
                 }
                 var sourceBefore = JsonSerializer.Serialize(source.Capture());
                 var targetBefore = JsonSerializer.Serialize(target.Capture());
-                var sourceRevision = source.Revision; var targetRevision = target.Revision;
+                var sourceRevision = source.Revision;
+                var targetRevision = target.Revision;
                 target.PrepareChange = (_, _) => new(() => throw new InvalidOperationException("Refused trade entry publication."), () => { });
                 Reject(Trade);
                 Require(source.Revision == sourceRevision && target.Revision == targetRevision &&
@@ -184,7 +215,10 @@ internal static class WeaponInstanceMagazineContracts
         .GroupBy(extra => JsonSerializer.Serialize(extra with { Count = 1, Hotkey = null }))
         .Select(group => group.Key + "=" + group.Sum(extra => extra.Count)).Order(StringComparer.Ordinal));
 
-    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
     private static void Reject(Action action)
     {
         try { action(); }

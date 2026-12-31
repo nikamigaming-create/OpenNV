@@ -1,0 +1,19 @@
+; One of the lights of these places burns: 0 the moon, 1 noon, 2 dusk, 3 the fire, 4 the crack of the door, 5 lightning. Below zero: none.
+; 6 is the hatch of the airship, and 7, the clouds, burns with it.
+int iWhich
+int iLight
+ref rLight
+begin function {iWhich}
+    let iLight := 0
+    while iLight < 8
+        let rLight := BuildRef (GetModIndex "OpenNV.esp") (7720 + iLight)
+        if iLight == iWhich || (iWhich == 6 && iLight == 7)
+            if rLight.GetDisabled
+                rLight.Enable 0
+            endif
+        elseif rLight.GetDisabled == 0
+            rLight.Disable 0
+        endif
+        let iLight += 1
+    loop
+end

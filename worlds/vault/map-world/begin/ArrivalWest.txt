@@ -1,0 +1,279 @@
+; First trip to the Mojave. Call rWest 0 to check, then Call rWest 1 on
+; game and menu ticks, including after the move. 1 ready, 0 waiting, -1 refused.
+; The caller owns the road, FCBegin, TTW region flags and the trip receipt.
+; This function never edits the license, starts a film or answers a dialogue.
+int iAction
+int iStep
+; Counted in tens of frames at 60 a second, so that a fast computer does not wait less.
+float iWait
+int iMatch
+int iStage
+ref rRise
+ref rStrain
+int iBedside
+string_var sSigned
+string_var sLive
+ref rHere
+ref rRoad
+ref rBegin
+ref rCard
+ref rBag
+ref rIntro
+ref rClinic
+ref rFloor
+ref rDoor
+ref rHouse
+ref rKit
+begin function {iAction}
+    SetFunctionValue (0 - 1)
+    if iAction < 0 || iAction > 1 || player.AuxVarGetFlt "_FCTripTo" != 1
+        return
+    endif
+    let iStep := player.AuxVarGetFlt "_FCWestArrival"
+    if iStep == 7 && iAction == 1
+        SetFunctionValue 1
+        return
+    endif
+    if iStep < 0 || iStep > 6 || (iAction == 0 && iStep)
+        return
+    endif
+
+    ; Wait for the requested selector itself. A pause, a loading screen or
+    ; simply waiting a few frames is never evidence of player acceptance.
+    if iStep == 1 || iStep == 3
+        if (iStep == 1 && MenuMode 1048) || (iStep == 3 && MenuMode 1084)
+            player.AuxVarSetFlt "_FCWestArrival" (iStep + 1)
+            player.AuxVarErase "*FCWestWait"
+        elseif MenuMode == 0
+            let iWait := player.AuxVarGetFlt "*FCWestWait"
+            if iWait >= 120
+                return
+            endif
+            player.AuxVarSetFlt "*FCWestWait" (iWait + 60 * GetSecondsPassed)
+        endif
+        SetFunctionValue 0
+        return
+    endif
+    if MenuMode || player.AuxVarGetFlt "*FCLMode"
+        SetFunctionValue 0
+        return
+    endif
+
+    let rHere := player.GetParentCell
+    let rRoad := GetFormFromMod "OpenNV.esp" "000A00"
+    let rBegin := GetFormFromMod "OpenNV.esp" "000B00"
+    let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+    let rBag := GetFormFromMod "OpenNV.esp" "000B19"
+    let rIntro := GetFormFromMod "FalloutNV.esm" "102037"
+    let rClinic := GetFormFromMod "FalloutNV.esm" "104C1C"
+    let rFloor := GetFormFromMod "FalloutNV.esm" "104C0E"
+    let rDoor := GetFormFromMod "FalloutNV.esm" "103E61"
+    if IsFormValid rRoad == 0 || IsFormValid rBegin == 0 || IsFormValid rCard == 0
+        return
+    endif
+    if IsFormValid rIntro == 0 || IsFormValid rClinic == 0
+        return
+    endif
+    if eval !(IsReference rFloor) || !(IsReference rDoor) || !(IsReference rBag)
+        return
+    endif
+    let rHouse := rDoor.GetParentCell
+    if eval !(IsFormValid rHouse) || (rFloor.GetParentCell) != rHouse || rHouse == rRoad
+        return
+    endif
+    if iStep != 6 && rHere != rRoad
+        if iAction != 1 || rHere != rHouse || player.AuxVarGetFlt "_FCClinicStep" != 9
+            return
+        endif
+    endif
+    if iStep == 6
+        if eval rHere != rHouse || (rBag.GetParentCell) != rHouse
+            let iWait := player.AuxVarGetFlt "*FCWestWait"
+            if iWait >= 120
+                return
+            endif
+            player.AuxVarSetFlt "*FCWestWait" (iWait + 60 * GetSecondsPassed)
+            SetFunctionValue 0
+            return
+        endif
+    endif
+
+    ; Compare the signed identity with the live actor. Never try to fix a
+    ; mismatch by resetting a race, changing a stat or reopening a menu.
+    if player.AuxVarGetFlt "_FCLIssued" != 1 || player.AuxVarGetFlt "_FCLTray" || player.GetItemCount rCard != 1
+        return
+    endif
+    if eval (player.GetRace) != (player.AuxVarGetRef "_FCLRace") || (player.AuxVarSize "_FCLScores") != 7
+        return
+    endif
+    let sSigned := player.AuxVarGetStr "_FCLName"
+    let sLive := player.GetName
+    let iMatch := sSigned == sLive
+    sv_Destruct sSigned
+    sv_Destruct sLive
+    if iMatch == 0
+        return
+    endif
+    if player.GetBaseAV Strength != player.AuxVarGetFlt "_FCLScores" 0
+        return
+    endif
+    if player.GetBaseAV Perception != player.AuxVarGetFlt "_FCLScores" 1
+        return
+    endif
+    if player.GetBaseAV Endurance != player.AuxVarGetFlt "_FCLScores" 2
+        return
+    endif
+    if player.GetBaseAV Charisma != player.AuxVarGetFlt "_FCLScores" 3
+        return
+    endif
+    if player.GetBaseAV Intelligence != player.AuxVarGetFlt "_FCLScores" 4
+        return
+    endif
+    if player.GetBaseAV Agility != player.AuxVarGetFlt "_FCLScores" 5
+        return
+    endif
+    if player.GetBaseAV Luck != player.AuxVarGetFlt "_FCLScores" 6
+        return
+    endif
+
+    let iStage := GetStage rClinic
+    let iBedside := player.AuxVarGetFlt "_FCClinicMark" == 98
+    if iStep == 5
+        ; Let the native standing motion finish. The transition topic ends
+        ; by directing the doctor to the door and starting his exit package.
+        if iBedside == 0 || rHere != rHouse || player.AuxVarGetFlt "_FCDPacked" != 1
+            return
+        endif
+        if iStage != 105 && iStage != 110 && iStage != 115
+            return
+        endif
+        let iWait := player.AuxVarGetFlt "*FCWestWait"
+        if iWait >= 240
+            return
+        endif
+        if iWait < 18 || iStage == 105
+            player.AuxVarSetFlt "*FCWestWait" (iWait + 60 * GetSecondsPassed)
+            SetFunctionValue 0
+            return
+        endif
+        if iStage != 110 && iStage != 115
+            return
+        endif
+        player.RemoveScriptPackage
+        AutoDisplayObjectives 1
+        player.AuxVarSetFlt "_FCWestArrival" 6
+        player.AuxVarErase "*FCWestWait"
+        SetFunctionValue 0
+        return
+    endif
+    if iStep == 6
+        ; The player may have already walked over the trigger while loading.
+        ; Only the game's own farewell is allowed to proceed beyond 110.
+        if iStage != 110 && iStage != 115 && iStage != 200
+            return
+        endif
+        if iStage == 110
+            if GetObjectiveDisplayed rClinic 50 == 0 || GetPlayerControlsDisabled 1 0 0 0 0 0 0
+                return
+            endif
+            if GetPlayerControlsDisabled 0 0 0 1 0 0 0
+                return
+            endif
+            ; The player chooses where to look and when to follow.
+        endif
+        player.AuxVarErase "*FCWestWait"
+        player.AuxVarSetFlt "_FCWestArrival" 7
+        SetFunctionValue 1
+        return
+    endif
+
+    ; Leave any existing opening or completed game alone. VCG01 can already
+    ; be running at New, but the bedside scene must never have fired.
+    if GetQuestRunning rIntro || GetStage rIntro || GetStageDone rIntro 0
+        return
+    endif
+    if GetQuestCompleted rClinic
+        return
+    endif
+    if iBedside
+        if iAction != 1 || iStage != 98 || rHere != rHouse || GetQuestRunning rClinic == 0
+            return
+        endif
+        if player.AuxVarGetFlt "_FCClinicWord" == 0 || GetVariable "bBeganTest" rClinic == 0
+            return
+        endif
+    elseif iStage || GetStageDone rClinic 0
+        return
+    endif
+    ; The old kit flags are temporary and can be absent after a road save.
+    ; A packed bag and a committed handoff both have durable receipts.
+    if player.AuxVarGetFlt "_FCDPacked" || player.AuxVarGetFlt "*FCKitPlace" || player.AuxVarGetFlt "*FCKit" > 1
+        return
+    endif
+    let rKit := CompileScript "FCVault/Kit.txt"
+    if IsFormValid rKit == 0
+        return
+    endif
+    if iAction == 0
+        if player.AuxVarGetFlt "_FCTripOrigin" == 0
+            SetFunctionValue 1
+        endif
+        return
+    endif
+    if GetQuestRunning rBegin
+        return
+    endif
+
+    SetFunctionValue 0
+    if iStep == 0
+        player.AuxVarErase "*FCWestWait"
+        player.AuxVarSetFlt "_FCWestArrival" 1
+        SetTagSkills 3 1
+        return
+    endif
+    if iStep == 2
+        player.AuxVarSetFlt "_FCWestArrival" 3
+        ShowTraitMenu
+        return
+    endif
+
+    if player.AuxVarGetFlt "*FCWrenVoice" > 0 || player.AuxVarGetFlt "*FCWrenSay"
+        return
+    endif
+    ; Claim the one placement before calling out. A failed Kit is reported
+    ; instead of running its inventory and room setup a second time.
+    SetFunctionValue (0 - 1)
+    player.AuxVarSetFlt "_FCWestArrival" 5
+    Call rKit 1
+    if player.AuxVarGetFlt "*FCKitPlace" != 1 || player.AuxVarGetFlt "*FCKit" != 2
+        return
+    endif
+    if iBedside
+        let rRise := GetFormFromMod "FalloutNV.esm" "1055C4"
+        let rStrain := GetFormFromMod "FalloutNV.esm" "16A8A3"
+        if IsFormValid rRise == 0 || IsFormValid rStrain == 0
+            return
+        endif
+        player.AuxVarErase "*FCWestWait"
+        player.AddScriptPackage rRise
+        ApplyImageSpaceModifier rStrain
+        SetStage rClinic 105
+        SetFunctionValue 0
+        return
+    endif
+    if GetQuestRunning rClinic == 0
+        StartQuest rClinic
+    endif
+    SetStage rClinic 110
+    if GetStage rClinic != 110
+        return
+    endif
+    ; An older road save can still reach this handoff without the earlier
+    ; move. Use the same clear landing in front of the bag.
+    ToggleFirstPerson 1
+    player.AuxVarSetFlt "_FCWestArrival" 6
+    SetFunctionValue 0
+    if rHere != rHouse
+        player.MoveTo rDoor -452 16 4
+    endif
+end

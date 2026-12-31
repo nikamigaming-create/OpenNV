@@ -23,7 +23,10 @@ internal sealed partial class FalloutReferenceWorld
 {
     private readonly FalloutFormKey _enginePlayer = records.RuntimeFormKey(0x14);
     private readonly SortedDictionary<long, FalloutReferenceInstance> _enableWork = [];
-    internal long PresentationRevision { get; private set; }
+    // Everybody whose being there hangs on somebody else, by whom it hangs on.
+    private readonly Dictionary<FalloutFormKey, List<FalloutReferenceInstance>> _enableChildren = [];
+    /// <summary>Whether something stands, or how much of it can be seen, may have changed; and so may whatever hangs on it.</summary>
+    internal event Action<FalloutFormKey>? PresentationChanged;
     internal int PendingEnableWorkCount => _enableWork.Count;
 
     private void TrackReferenceWork(FalloutReferenceInstance instance, bool presentationChanged)
@@ -37,22 +40,38 @@ internal sealed partial class FalloutReferenceWorld
         if (instance.ActivationRelay is { Children.Count: > 0 })
             _activationWork[instance.WorldRegistrationOrder] = instance;
         else _activationWork.Remove(instance.WorldRegistrationOrder);
-        if (presentationChanged) ++PresentationRevision;
+        if (presentationChanged) PresentationChanged?.Invoke(instance.Reference);
+    }
+
+    /// <summary>A reference and all that come and go with it, near or through others.</summary>
+    internal IReadOnlyCollection<FalloutFormKey> WithDependants(FalloutFormKey reference)
+    {
+        var found = new HashSet<FalloutFormKey> { reference };
+        var open = new Queue<FalloutFormKey>(found);
+        while (open.TryDequeue(out var parent))
+            foreach (var child in _enableChildren.GetValueOrDefault(parent) ?? [])
+                if (found.Add(child.Reference)) open.Enqueue(child.Reference);
+        return found;
     }
 
     internal bool IsEnabled(FalloutFormKey reference)
     {
-        HashSet<FalloutFormKey>? visiting = null;
         var opposite = false;
+        // Asked for hundreds of things in every frame, so no list is kept of who was passed on the way up. Now and then somebody on the
+        // way is remembered, and whoever meets them again goes round in circles.
+        var landmark = reference;
+        int steps = 0, nextLandmark = 1;
         while (reference != _enginePlayer)
         {
             var instance = Get(reference);
             if (instance.Deleted || instance.Taken) return opposite;
             if (instance.EnableParent is not { } parent) return instance.Enabled != opposite;
-            visiting ??= [];
-            if (!visiting.Add(reference)) throw new InvalidDataException($"Enable-parent cycle reaches {reference}.");
             opposite ^= parent.Opposite;
             reference = parent.Reference;
+            if (reference == landmark) throw new InvalidDataException($"Enable-parent cycle reaches {reference}.");
+            if (++steps != nextLandmark) continue;
+            landmark = reference;
+            nextLandmark *= 2;
         }
         return !opposite;
     }
@@ -90,18 +109,7 @@ internal sealed partial class FalloutReferenceWorld
         var pending = _enableWork.Values.Where(instance => instance.EnableRequest is not null).ToArray();
         void Apply(FalloutReferenceInstance instance, bool enabled, bool fade)
         {
-            bool Affected(FalloutReferenceInstance value)
-            {
-                var visited = new HashSet<FalloutFormKey>();
-                while (visited.Add(value.Reference))
-                {
-                    if (value == instance) return true;
-                    if (value.EnableParent is not { } parent || records.RuntimeFormId(parent.Reference) == 0x14) return false;
-                    value = Get(parent.Reference);
-                }
-                return false; // An unrelated invalid chain is not this command's target.
-            }
-            var affected = _instances.Values.ToArray().Where(Affected).ToArray();
+            var affected = WithDependants(instance.Reference).Select(Get).ToArray();
             var before = affected.ToDictionary(value => value.Reference, value => IsEnabled(value.Reference));
             instance.Enabled = enabled;
             instance.EnableRequest = null;

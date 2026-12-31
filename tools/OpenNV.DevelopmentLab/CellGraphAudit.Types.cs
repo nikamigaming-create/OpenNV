@@ -104,7 +104,8 @@ internal static partial class CellGraphAudit
         internal readonly Dictionary<string, object> Resources = new(StringComparer.OrdinalIgnoreCase);
         internal ReadObservation(RuntimeLiveContentSource source)
         {
-            _source = source; _previous = source.ResourceReadObserver;
+            _source = source;
+            _previous = source.ResourceReadObserver;
             source.ResourceReadObserver = (logical, identity, bytes) =>
             {
                 Resources[Canonical(logical)] = new { path = Canonical(logical), source = identity, sha256 = Hash(bytes.Span), bytes = bytes.Length };

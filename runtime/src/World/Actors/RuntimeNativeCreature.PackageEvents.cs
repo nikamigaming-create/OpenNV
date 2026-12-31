@@ -31,6 +31,11 @@ internal sealed partial class RuntimeNativeCreature
         });
         try
         {
+            if ((package.Flags & FalloutScriptPackage.DoorFlags) != 0)
+            {
+                if (kind == "POEA") world.RequirePackageDoorActions(actor, package, "PLDT");
+                world.RequirePackageDoorActions(actor, package, kind);
+            }
             if (package.EventPrograms.GetValueOrDefault(kind) is { } program)
             {
                 if (ExecutePackageEvent is { } execute) execute(program, actor);
@@ -70,9 +75,8 @@ internal sealed partial class RuntimeNativeCreature
             Skeleton.HasSourceTarget(name) || Skeleton.MaterialChannels.HasSourceTarget(name)));
         var animation = new RuntimeNativeNifAnimation(nif, sequence, Skeleton, link => BindAttachment(nif, link, attachments),
             externalObjectTargets: targets, externalAccumulationRoot: externalAccumulationRoot);
-        if (animation.UnboundChannels.Count != 0)
-            throw new NotSupportedException("Creature event idle has unbound source channels: " +
-                string.Join("; ", animation.UnboundChannels.Select(channel => channel.Source.NodeName + "/" + channel.Reason)));
+        animation.MissUnbound();
+        animation.RegisterAttachmentTransforms(attachments);
         _ = GroupKeys(animation);
         return (animation, nif.Sha256.ToUpperInvariant());
     }
@@ -98,7 +102,9 @@ internal sealed partial class RuntimeNativeCreature
         saved.Validate();
         if (ScriptIdleActive) throw new NotSupportedException("Creature package event idle cannot compose an active script idle.");
         animation.ApplySourceTime(clock.SourceSeconds);
-        _eventIdleAnimation = animation; _eventIdleClock = clock; _aiState!.PackageIdle = saved;
+        _eventIdleAnimation = animation;
+        _eventIdleClock = clock;
+        _aiState!.PackageIdle = saved;
     }
 
     private bool AdvanceEventIdle(double delta)
@@ -118,11 +124,16 @@ internal sealed partial class RuntimeNativeCreature
         else RuntimeNativeNifAnimation.ApplyLayers((_animation, SourceSeconds), (animation, clock.SourceSeconds));
         if (clock.Complete)
         {
-            _eventIdleAnimation = null; _eventIdleClock = null; _aiState.PackageIdle = null; _evaluateRequested = true;
+            _eventIdleAnimation = null;
+            _eventIdleClock = null;
+            _aiState.PackageIdle = null;
+            _evaluateRequested = true;
             GD.Print($"OPENNV_CREATURE_PACKAGE_IDLE_END reference={Appearance.Reference} idle={saved.Idle} sourceSeconds={clock.SourceSeconds:R}");
         }
         return true;
     }
+
+    private readonly HashSet<string> _unboundKeys = [];
 
     private void DispatchIdleInterval(RuntimeNativeNifAnimation animation, FalloutIdleAnimationInterval interval, FalloutFormKey idle)
     {
@@ -136,7 +147,8 @@ internal sealed partial class RuntimeNativeCreature
             for (var segment = 0; segment < values.Length; ++segment)
             {
                 var value = values[segment].Trim();
-                var structural = value.Equals("start", StringComparison.OrdinalIgnoreCase) || value.Equals("end", StringComparison.OrdinalIgnoreCase) ||
+                // A note that begins with a dash was for the tool that made the file.
+                var structural = value.StartsWith('-') || value.Equals("start", StringComparison.OrdinalIgnoreCase) || value.Equals("end", StringComparison.OrdinalIgnoreCase) ||
                     value.Equals("StartLoop", StringComparison.OrdinalIgnoreCase) || value.Equals("EndLoop", StringComparison.OrdinalIgnoreCase);
                 var kind = declarations.Kind(ordinal, segment);
                 structural |= kind == FalloutIdleGroupKeyKind.GroupMarker;
@@ -148,18 +160,30 @@ internal sealed partial class RuntimeNativeCreature
                     ? "source-nonmatching-group-marker" : kind == FalloutIdleGroupKeyKind.TransitionMetadata &&
                         _aiState?.CreatureScriptIdle?.OwnsTransitionMetadata(idle) == true &&
                         (ReferenceEquals(animation, _scriptIdleAnimation) || _outgoingScriptIdles.Any(value => ReferenceEquals(value.Animation, animation)))
-                        ? "source-transition-metadata" : structural ? "source-phase-owner" : DispatchCreatureTextKey(value);
+                        ? "source-transition-metadata" : structural ? "source-phase-owner" :
+                            _sounds.Dispatch(FalloutAnimationSound.RepeatedEvent(value, PreviousSegments(animation, ordinal, values, segment)));
                 if (disposition.Contains("unbound", StringComparison.Ordinal))
-                    throw new NotSupportedException($"Creature event idle key {value} is unbound.");
+                {
+                    // What a key asks for may be missing, but the creature goes on moving.
+                    if (_unboundKeys.Count < 64 && _unboundKeys.Add(value)) GD.PushError($"OPENNV_NATIVE_CREATURE_ANIMATION_DIVERGENCE reference={Appearance.Reference}: event idle key {value} is unbound.");
+                }
                 _lastEvent = new { ordinal = ++_eventCount, idle = idle.ToString(), key.Time, key = value, disposition };
             }
         }
     }
 
+    private static IEnumerable<string> PreviousSegments(RuntimeNativeNifAnimation animation, int ordinal, string[] values, int segment)
+    {
+        for (var index = segment - 1; index >= 0; --index) yield return values[index];
+        for (var i = ordinal - 1; i >= 0; --i)
+        {
+            var previous = animation.TextKeys[i].Value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+            for (var index = previous.Length - 1; index >= 0; --index) yield return previous[index];
+        }
+    }
+
     private FalloutIdleGroupTextKeys GroupKeys(RuntimeNativeNifAnimation animation) =>
         _idleGroupKeys.GetValue(animation, static source => FalloutIdleGroupTextKeys.Read(source.Sequence.Name, source.TextKeys));
-
-    private string DispatchCreatureTextKey(string value) => _sounds.Dispatch(value);
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 }

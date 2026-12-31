@@ -106,7 +106,11 @@ internal static partial class NativeNavigationContracts
                 Math.Abs(lift - humanoid.Radius * (1 / sloped.Y - 1)) < .01f)
                 throw new InvalidOperationException("Player hull clearance reused a capsule slope support formula.");
         }
-        finally { sourcePlayer.Free(); genericPlayer.Free(); }
+        finally
+        {
+            sourcePlayer.Free();
+            genericPlayer.Free();
+        }
         var basis = NativeCapsuleNavigation.PlanningBasis(Basis.Identity.Scaled(new(2, 2, 2)), Vector3.Zero, Vector3.Right);
         if ((basis * Vector3.Forward).Normalized().Dot(Vector3.Right) < .99999f ||
             basis.Scale.DistanceTo(new(2, 2, 2)) > .000001f)

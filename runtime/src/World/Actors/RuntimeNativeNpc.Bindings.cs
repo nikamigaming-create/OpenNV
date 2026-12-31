@@ -15,6 +15,7 @@ internal partial class RuntimeNativeNpc
         if (ReferenceEquals(state.CaptureIdleRequests, _idleRequestsCapture)) state.CaptureIdleRequests = null;
         if (ReferenceEquals(state.CanCaptureSandboxMarker, _sandboxMarkerReady)) state.CanCaptureSandboxMarker = null;
         if (ReferenceEquals(state.CaptureSandboxMarker, _sandboxMarkerCapture)) state.CaptureSandboxMarker = null;
+        if (ReferenceEquals(state.RetireMarkerApproach, _retireMarkerApproach)) state.RetireMarkerApproach = null;
         if (ReferenceEquals(state.CapturePackageAssignment, _packageAssignmentCapture)) state.CapturePackageAssignment = null;
         if (ReferenceEquals(state.CanCapturePendingPackageSelection, _pendingSelectionReady)) state.CanCapturePendingPackageSelection = null;
         if (ReferenceEquals(state.CapturePendingPackageSelection, _pendingSelectionCapture)) state.CapturePendingPackageSelection = null;
@@ -31,6 +32,7 @@ internal partial class RuntimeNativeNpc
         if (ReferenceEquals(state.CaptureDialogue, _dialogueCapture)) state.CaptureDialogue = null;
         if (ReferenceEquals(state.CanCaptureFurniture, _furnitureCaptureReady)) state.CanCaptureFurniture = null;
         if (ReferenceEquals(state.CaptureFurniture, _furnitureCapture)) state.CaptureFurniture = null;
+        if (ReferenceEquals(state.LeaveSeat, _seatLeaving)) state.LeaveSeat = null;
     }
 
     // A failed replacement may have temporarily acquired these callbacks. The
@@ -68,6 +70,7 @@ internal partial class RuntimeNativeNpc
         state.CaptureDialogue ??= _dialogueCapture;
         state.CanCaptureFurniture ??= _furnitureCaptureReady;
         state.CaptureFurniture ??= _furnitureCapture;
+        state.LeaveSeat ??= _seatLeaving;
         state.CaptureHeadTracking ??= _headCapture;
         Combat?.RestoreSourceBindings();
     }

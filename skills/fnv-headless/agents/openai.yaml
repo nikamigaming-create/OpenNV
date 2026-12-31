@@ -1,0 +1,4 @@
+interface:
+  display_name: "Headless New Vegas"
+  short_description: "Run and film flat New Vegas on a private desktop"
+  default_prompt: "Use $fnv-headless to check the isolated New Vegas profile and capture a bounded run without taking over my screen."

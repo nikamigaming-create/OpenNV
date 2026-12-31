@@ -10,6 +10,7 @@ internal sealed class FalloutPlayerMovementSpeed
 {
     private readonly FalloutPluginStack _records;
     private readonly FalloutPlayerInventory _inventory;
+    private readonly bool _newVegasEquipment;
     private readonly FalloutBodyPartData _body;
     private float _base, _run, _sneak, _holstered, _oneLeg, _twoLeg, _mediumArmor, _heavyArmor, _rifle, _bigGun;
     private long _inventoryRevision = -1, _settingsRevision = -1;
@@ -17,7 +18,9 @@ internal sealed class FalloutPlayerMovementSpeed
 
     internal FalloutPlayerMovementSpeed(FalloutPluginStack records, FalloutPlayerInventory inventory)
     {
-        _records = records; _inventory = inventory;
+        _records = records;
+        _inventory = inventory;
+        _newVegasEquipment = !records.IsStandaloneFallout3;
         _body = FalloutBodyPartData.Read(records.GetEffective(records.RuntimeFormKey(0x1d)));
     }
 
@@ -30,11 +33,19 @@ internal sealed class FalloutPlayerMovementSpeed
             return float.IsFinite(value) && value >= 0 ? value :
                 throw new InvalidDataException($"Movement setting {name} is invalid.");
         }
-        _base = Setting("fMoveBaseSpeed"); _run = Setting("fMoveRunMult");
-        _sneak = Setting("fMoveSneakMult"); _holstered = Setting("fMoveNoWeaponMult");
-        _oneLeg = Setting("fMoveOneCrippledLegSpeedMult"); _twoLeg = Setting("fMoveTwoCrippledLegsSpeedMult");
-        _mediumArmor = Setting("fMoveMediumArmorPenalty"); _heavyArmor = Setting("fMoveHeavyArmorPenalty");
-        _rifle = Setting("fMove2HRPenalty"); _bigGun = Setting("fMove2HBigPenalty");
+        _base = Setting("fMoveBaseSpeed");
+        _run = Setting("fMoveRunMult");
+        _sneak = Setting("fMoveSneakMult");
+        _holstered = Setting("fMoveNoWeaponMult");
+        _oneLeg = Setting("fMoveOneCrippledLegSpeedMult");
+        _twoLeg = Setting("fMoveTwoCrippledLegsSpeedMult");
+        if (_newVegasEquipment)
+        {
+            _mediumArmor = Setting("fMoveMediumArmorPenalty");
+            _heavyArmor = Setting("fMoveHeavyArmorPenalty");
+            _rifle = Setting("fMove2HRPenalty");
+            _bigGun = Setting("fMove2HBigPenalty");
+        }
         _settingsRevision = _records.NumericSettings.Revision;
         _inventoryRevision = -1;
     }
@@ -65,8 +76,8 @@ internal sealed class FalloutPlayerMovementSpeed
         var ignore = Finite(actorValue(72), "IgnoreCrippledLimbs");
         if (ignore < int.MinValue || (double)ignore > int.MaxValue)
             throw new NotSupportedException("IgnoreCrippledLimbs exceeds its source integer query.");
-        var crippled = (_body.LimbCondition(29, vitals.MaximumHitPoints, vitals.LimbDamage) <= 0 ? 1 : 0) +
-            (_body.LimbCondition(30, vitals.MaximumHitPoints, vitals.LimbDamage) <= 0 ? 1 : 0);
+        var crippled = (vitals.LimbCondition(_body, 29) <= 0 ? 1 : 0) +
+            (vitals.LimbCondition(_body, 30) <= 0 ? 1 : 0);
         var overencumbered = Overencumbered(actorValue, perks, condition);
         var limbMultiplier = !overencumbered && (int)ignore != 0 ? 1 :
             crippled == 2 ? _twoLeg : crippled == 1 ? _oneLeg : 1;
@@ -89,7 +100,9 @@ internal sealed class FalloutPlayerMovementSpeed
     private void RefreshEquipment()
     {
         RefreshSettings();
-        if (_inventoryRevision == _inventory.Revision) return;
+        // Standalone Fallout 3 has no New Vegas equipment category penalties.
+        // Its separate weight/encumbrance curve still needs a verified contract.
+        if (!_newVegasEquipment || _inventoryRevision == _inventory.Revision) return;
         var armorPenalty = 0f;
         if (_inventory.EquippedObject(_records, 2) is { } armor)
         {
@@ -117,7 +130,8 @@ internal sealed class FalloutPlayerMovementSpeed
                 _ => throw new NotSupportedException("Movement weapon category is unbound."),
             };
         }
-        _armorPenalty = armorPenalty; _weaponPenalty = weaponPenalty;
+        _armorPenalty = armorPenalty;
+        _weaponPenalty = weaponPenalty;
         _inventoryRevision = _inventory.Revision;
     }
 }

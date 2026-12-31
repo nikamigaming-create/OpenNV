@@ -58,7 +58,7 @@ internal sealed partial class RuntimeNativeActorCombat
         double delta, NativeActorCombatContext context, FalloutEatPackage? source, bool retryIdle = true)
     {
         if ((activity is null) == (standalone is null)) throw new InvalidOperationException("Eating needs exactly one parent procedure.");
-        if (weaponDrawn) throw new NotSupportedException("Eat requires its source holstered procedure.");
+        weaponDrawn = false; // Whoever eats needs both hands, even somebody told to go there with a weapon out.
         var retained = _state.DeferredPackageContinuation?.RetainedAssignment is null &&
             _state.PackageMotion?.Package == package.FormKey ? _state.PackageMotion.Eat : null;
         var meal = retained ?? SelectMeal(activity?.Target, context, source);
@@ -207,7 +207,8 @@ internal sealed partial class RuntimeNativeActorCombat
             throw new InvalidDataException("Retained Eat animation differs from its source.");
         var next = motion.Seconds + delta;
         if (!double.IsFinite(next)) throw new InvalidDataException("Eat animation clock overflowed.");
-        PrepareMovement(); StopPackageMotion();
+        PrepareMovement();
+        StopPackageMotion();
         Activity.SetMovement(false, false);
         MoveActor(animation.RootDisplacement(motion.Seconds, next), delta, null);
         foreach (var key in animation.Events.Crossed(motion.Seconds, next, motion.StartPending, true)) PackageSounds().Dispatch(key);
@@ -233,7 +234,9 @@ internal sealed partial class RuntimeNativeActorCombat
         if (standalone is { Furniture: true } && _actor is RuntimeNativeNpc npc)
         {
             _state.PackageMotion = npc.CaptureEatFurnitureMotion(package, standalone);
-            _packageDestinationActive = false; PackageMoving = false; PackageOwnsPose = false;
+            _packageDestinationActive = false;
+            PackageMoving = false;
+            PackageOwnsPose = false;
         }
         else
         {
@@ -282,19 +285,28 @@ internal sealed partial class RuntimeNativeActorCombat
         try
         {
             var clip = new NativeActorCombatAnimation(source.AnimationPath, _content, _skeleton, null, true, objects: objects);
-            _eatObjects?.Dispose(); _eatObjects = objects;
-            _eatIdle = idle; return _eatAnimation = clip;
+            _eatObjects?.Dispose();
+            _eatObjects = objects;
+            _eatIdle = idle;
+            return _eatAnimation = clip;
         }
-        catch { objects?.Dispose(); throw; }
+        catch
+        {
+            objects?.Dispose();
+            throw;
+        }
     }
 
     private void PublishEatMotion(FalloutPluginRecord package, FalloutSandboxActivityProgress? activity,
         FalloutActorEatPackageProgress? standalone, FalloutActorEatProgress meal, NativeActorCombatAnimation clip, double seconds, bool includeStart)
     {
-        var position = _actor.GlobalPosition; var rotation = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
+        var position = _actor.GlobalPosition;
+        var rotation = _actor.GlobalBasis.Orthonormalized().GetRotationQuaternion();
         var hash = package.ReadDataHash();
         _state.PackageMotion = new(package.FormKey, hash, clip.Path, clip.Hash, seconds, includeStart,
             [position.X, position.Y, position.Z], [rotation.X, rotation.Y, rotation.Z, rotation.W], Sandbox: activity, Eat: meal, EatPackage: standalone);
-        _packageDestinationActive = false; PackageMoving = false; PackageOwnsPose = true;
+        _packageDestinationActive = false;
+        PackageMoving = false;
+        PackageOwnsPose = true;
     }
 }

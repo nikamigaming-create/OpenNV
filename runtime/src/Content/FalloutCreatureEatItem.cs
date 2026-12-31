@@ -48,7 +48,11 @@ internal sealed record FalloutCreatureEatItem(FalloutFormKey Source, string Sour
 
     private static FalloutFormKey[] Items(FalloutPluginRecord source)
     {
-        if (source.Signature != "FLST") { RequireItem(source); return [source.FormKey]; }
+        if (source.Signature != "FLST")
+        {
+            RequireItem(source);
+            return [source.FormKey];
+        }
         var fields = source.ReadSubrecords().Where(field => field.Signature == "LNAM").ToArray();
         if (fields.Length == 0) throw new NotSupportedException("Empty Creature Eat source list requires its native empty-selection owner.");
         return fields.Select(field => field.Data.Length == 4

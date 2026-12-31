@@ -17,16 +17,22 @@ public partial class NativeActorPerformanceAudit
         if (creature.Appearance.Reference == npcReference ||
             creature.PackageCondition(condition) != world.GetSitting(npcReference))
             throw new InvalidDataException("Creature sitting query did not reach the other actual native NPC's physical owner.");
-        var physical = world.Get(npcReference).QuerySitting; var retained = world.Get(npcReference).FurnitureContinuation;
+        var physical = world.Get(npcReference).QuerySitting;
+        var retained = world.Get(npcReference).FurnitureContinuation;
         try
         {
-            world.Get(npcReference).QuerySitting = null; world.Get(npcReference).FurnitureContinuation = null;
+            world.Get(npcReference).QuerySitting = null;
+            world.Get(npcReference).FurnitureContinuation = null;
             var refused = false;
             try { _ = creature.PackageCondition(condition); }
             catch (NotSupportedException) { refused = true; }
             if (!refused) throw new InvalidDataException("Creature sitting query borrowed its caller after the explicit NPC owner disappeared.");
         }
-        finally { world.Get(npcReference).QuerySitting = physical; world.Get(npcReference).FurnitureContinuation = retained; }
+        finally
+        {
+            world.Get(npcReference).QuerySitting = physical;
+            world.Get(npcReference).FurnitureContinuation = retained;
+        }
         GD.Print($"OPENNV_NATIVE_CREATURE_PACKAGE_SITTING_PASS creature={creature.Appearance.Reference} subject={npcReference} " +
             $"phase={npc.SittingState} actualOtherNativeOwner=true missingOwnerRefused=true adapterInput=neutral-component gameplayAndParity=unverified recording=false");
     }
@@ -49,7 +55,8 @@ public partial class NativeActorPerformanceAudit
         // measured phase comes from actual native occupied/cold furniture.
         var self = new FalloutCondition(package, 0, 3, 159, 0, 0, 0, 0);
         var explicitActor = self with { RunOn = 2, Reference = DeclaredReference(actor) };
-        var beforeWarm = JsonSerializer.Serialize(world.Capture()); var beforeCold = JsonSerializer.Serialize(cold.Capture());
+        var beforeWarm = JsonSerializer.Serialize(world.Capture());
+        var beforeCold = JsonSerializer.Serialize(cold.Capture());
         if (warm.EvaluateAiCondition(self) != 3 || warm.EvaluateAiCondition(explicitActor) != 3 ||
             resumed.EvaluateAiCondition(self) != 3 || resumed.EvaluateAiCondition(explicitActor) != 3)
             throw new InvalidDataException("Native AI sitting dispatch lost its actual physical warm/cold owner.");
@@ -63,18 +70,25 @@ public partial class NativeActorPerformanceAudit
                 catch (Exception error) when (error is InvalidDataException or NotSupportedException) { return; }
                 throw new InvalidDataException("Native sitting query admitted invalid arguments, scope or a furniture subject.");
             }
-            Refuse(() => warm.EvaluateAiCondition(invalid)); Refuse(() => resumed.EvaluateAiCondition(invalid));
+            Refuse(() => warm.EvaluateAiCondition(invalid));
+            Refuse(() => resumed.EvaluateAiCondition(invalid));
         }
-        var physical = cold.Get(actor).QuerySitting; var retained = cold.Get(actor).FurnitureContinuation;
+        var physical = cold.Get(actor).QuerySitting;
+        var retained = cold.Get(actor).FurnitureContinuation;
         try
         {
-            cold.Get(actor).QuerySitting = null; cold.Get(actor).FurnitureContinuation = null;
+            cold.Get(actor).QuerySitting = null;
+            cold.Get(actor).FurnitureContinuation = null;
             var refused = false;
             try { _ = resumed.EvaluateAiCondition(explicitActor); }
             catch (NotSupportedException) { refused = true; }
             if (!refused) throw new InvalidDataException("Native sitting query substituted its caller after explicit physical-owner loss.");
         }
-        finally { cold.Get(actor).QuerySitting = physical; cold.Get(actor).FurnitureContinuation = retained; }
+        finally
+        {
+            cold.Get(actor).QuerySitting = physical;
+            cold.Get(actor).FurnitureContinuation = retained;
+        }
         if (JsonSerializer.Serialize(world.Capture()) != beforeWarm || JsonSerializer.Serialize(cold.Capture()) != beforeCold)
             throw new InvalidDataException("Sitting query or refusal mutated the native warm/cold continuation.");
         GD.Print($"OPENNV_NATIVE_PACKAGE_SITTING_PASS actor={actor} package={package.FormKey} occupied=true " +

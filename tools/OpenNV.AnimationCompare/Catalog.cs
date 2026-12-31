@@ -127,7 +127,8 @@ internal static partial class Catalog
             catch (Exception error) when (SourceError(error))
             {
                 _failures.Add(Failure("catalog-fatal", directory, error));
-                using var rows = Writer("failures"); foreach (var failure in _failures) Row(rows, failure);
+                using var rows = Writer("failures");
+                foreach (var failure in _failures) Row(rows, failure);
                 State("incomplete; fatal catalog failure");
                 throw;
             }

@@ -1,0 +1,15 @@
+; Holds somebody at a place of the moving road, turned the way asked. What the arms do is their own business.
+ref rWho
+float fX
+float fY
+float fZ
+float fTurn
+begin function {rWho, fX, fY, fZ, fTurn}
+    if eval !(IsReference rWho)
+        return
+    endif
+    rWho.SetPosEx fX fY fZ
+    if rWho.GetDead == 0
+        rWho.SetAngle Z fTurn
+    endif
+end

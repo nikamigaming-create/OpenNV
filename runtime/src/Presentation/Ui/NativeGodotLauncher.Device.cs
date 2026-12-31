@@ -1,5 +1,6 @@
 using Godot;
 using System.Text.Json;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.Presentation.Ui;
 
@@ -63,7 +64,7 @@ internal sealed partial class NativeGodotLauncher
             AddChild(_deviceView);
             var scene = ResourceLoader.Load<PackedScene>(DeviceScenePath)
                 ?? throw new InvalidDataException("Original device GLB could not be loaded.");
-            _deviceModel = scene.Instantiate<Node3D>();
+            _deviceModel = NativeHold.Keep(scene).Instantiate<Node3D>();
             _deviceView.AddChild(_deviceModel);
             var nodes = _deviceModel.FindChildren("*", "", true, false).OfType<Node3D>().Prepend(_deviceModel).ToArray();
             var screen = nodes.OfType<MeshInstance3D>().Single(node => node.Name == "CRT_Screen");
@@ -95,19 +96,19 @@ internal sealed partial class NativeGodotLauncher
             _instrumentReadout.Size = new Vector2(1200, 900);
             _instrumentReadout.Scale = new Vector2(1.2f, 1.2f);
             _instrumentReadout.Position = new Vector2(55, 0);
-            var screenMaterial = new StandardMaterial3D
+            var screenMaterial = NativeHold.Keep(new StandardMaterial3D
             {
                 ResourceName = "Dedicated phosphor instrument readout",
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 AlbedoTexture = _deviceCanvas.GetTexture(),
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
                 CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            };
+            });
             screen.MaterialOverride = screenMaterial;
             foreach (var glass in nodes.OfType<MeshInstance3D>().Where(node => node.Name == "CRT_Glass"))
             {
                 glass.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                glass.MaterialOverride = new StandardMaterial3D
+                glass.MaterialOverride = NativeHold.Keep(new StandardMaterial3D
                 {
                     ResourceName = "Original instrument glass",
                     AlbedoColor = new Color(.13f, .22f, .16f, .025f),
@@ -116,7 +117,7 @@ internal sealed partial class NativeGodotLauncher
                     ClearcoatEnabled = true,
                     Clearcoat = .15f,
                     DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
-                };
+                });
             }
             var readyLens = nodes.OfType<MeshInstance3D>().Single(node => node.Name == "StatusLamp_ReadyLens");
             _deviceReadyMaterial = new StandardMaterial3D
@@ -132,7 +133,7 @@ internal sealed partial class NativeGodotLauncher
             _deviceView.AddChild(_deviceCamera);
             var environment = new WorldEnvironment
             {
-                Environment = new Godot.Environment
+                Environment = NativeHold.Keep(new Godot.Environment
                 {
                     BackgroundMode = Godot.Environment.BGMode.Color,
                     BackgroundColor = new Color("101410"),
@@ -140,7 +141,7 @@ internal sealed partial class NativeGodotLauncher
                     AmbientLightColor = new Color("b8c1ac"),
                     AmbientLightEnergy = .30f,
                     TonemapMode = Godot.Environment.ToneMapper.Filmic,
-                },
+                }),
             };
             _deviceView.AddChild(environment);
             var key = new DirectionalLight3D { RotationDegrees = new Vector3(-35, -28, 0), LightEnergy = .55f, ShadowEnabled = true };
@@ -278,14 +279,16 @@ internal sealed partial class NativeGodotLauncher
             throw new InvalidDataException("Selector contract has no pointer-tip mesh name.");
         var pointer = nodes.OfType<MeshInstance3D>().Single(node => node.Name == pointerName);
         var toSelector = selector.GlobalTransform.AffineInverse() * pointer.GlobalTransform;
-        var neutral = Vector3.Zero; var count = 0;
+        var neutral = Vector3.Zero;
+        var count = 0;
         if (pointer.Mesh is not ArrayMesh pointerMesh) throw new InvalidDataException("Selector pointer requires imported geometry.");
         for (var surface = 0; surface < pointerMesh.GetSurfaceCount(); surface++)
         {
             using var arrays = pointerMesh.SurfaceGetArrays(surface);
             foreach (var vertex in arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array())
             {
-                neutral += toSelector * vertex; count++;
+                neutral += toSelector * vertex;
+                count++;
             }
         }
         if (count == 0) throw new InvalidDataException("Selector pointer geometry is empty.");
@@ -297,7 +300,8 @@ internal sealed partial class NativeGodotLauncher
         var limits = _deviceMotionLimits["CONTROL_MainTuning_pivotY"];
         for (var index = 0; index < positions.Length; index++)
         {
-            var position = positions[index]; var game = position.GetProperty("game_id").GetString()!;
+            var position = positions[index];
+            var game = position.GetProperty("game_id").GetString()!;
             var degrees = position.GetProperty("local_rotation_degrees").GetSingle();
             var front = position.GetProperty("front_angle_degrees").GetSingle();
             if (game != gameOrder[index] || !float.IsFinite(degrees) || !float.IsFinite(front) ||
@@ -368,7 +372,11 @@ internal sealed partial class NativeGodotLauncher
             for (Node? parent = mesh; parent is not null && parent != _deviceModel; parent = parent.GetParent())
             {
                 var binding = _deviceControls.FirstOrDefault(pair => pair.Value == parent);
-                if (binding.Key is not null) { control = binding.Key; break; }
+                if (binding.Key is not null)
+                {
+                    control = binding.Key;
+                    break;
+                }
             }
             for (var surface = 0; surface < sourceMesh.GetSurfaceCount(); surface++)
             {
@@ -394,10 +402,12 @@ internal sealed partial class NativeGodotLauncher
                     for (var vertex = 0; vertex < vertices.Length; vertex++)
                     {
                         var uv = uvs[vertex];
-                        var x = 2 * uv.X - 1; var y = 1 - 2 * uv.Y;
+                        var x = 2 * uv.X - 1;
+                        var y = 1 - 2 * uv.Y;
                         var radius = Mathf.Pow(Mathf.Pow(MathF.Abs(x), 6) + Mathf.Pow(MathF.Abs(y), 6), 1f / 6);
                         var scale = radius > 1 ? 1 / radius : 1;
-                        x *= scale; y *= scale;
+                        x *= scale;
+                        y *= scale;
                         var expected = new Vector3(-.099f + .155f * x, .263f + .108f * y,
                             .064f + .014f * (1 - x * x) * (1 - y * y));
                         if ((toModel * vertices[vertex]).DistanceTo(expected) > .0015f)
@@ -432,14 +442,19 @@ internal sealed partial class NativeGodotLauncher
             var localDirection = inverse.Basis * direction;
             for (var i = 0; i < surface.Indices.Length; i += 3)
             {
-                var a = surface.Indices[i]; var b = surface.Indices[i + 1]; var c = surface.Indices[i + 2];
+                var a = surface.Indices[i];
+                var b = surface.Indices[i + 1];
+                var c = surface.Indices[i + 2];
                 var edge1 = surface.Vertices[b] - surface.Vertices[a];
                 var edge2 = surface.Vertices[c] - surface.Vertices[a];
-                var cross = localDirection.Cross(edge2); var determinant = edge1.Dot(cross);
+                var cross = localDirection.Cross(edge2);
+                var determinant = edge1.Dot(cross);
                 if (MathF.Abs(determinant) < 1e-9f) continue;
-                var offset = localOrigin - surface.Vertices[a]; var u = offset.Dot(cross) / determinant;
+                var offset = localOrigin - surface.Vertices[a];
+                var u = offset.Dot(cross) / determinant;
                 if (u is < 0 or > 1) continue;
-                var q = offset.Cross(edge1); var v = localDirection.Dot(q) / determinant;
+                var q = offset.Cross(edge1);
+                var v = localDirection.Dot(q) / determinant;
                 if (v < 0 || u + v > 1) continue;
                 var distance = edge2.Dot(q) / determinant;
                 if (!float.IsFinite(distance) || distance < 0 || distance >= nearest) continue;
@@ -459,8 +474,10 @@ internal sealed partial class NativeGodotLauncher
         _deviceReadButton.TooltipText = "Magnify the instrument readout — F3";
         _deviceReadButton.Pressed += () =>
         {
-            CancelDevicePointer(); ActivateInstrumentControl("CONTROL_Toggle_1_pivotX", 1);
-            GetViewport().GuiReleaseFocus(); GrabFocus();
+            CancelDevicePointer();
+            ActivateInstrumentControl("CONTROL_Toggle_1_pivotX", 1);
+            GetViewport().GuiReleaseFocus();
+            GrabFocus();
         };
         _deviceViewControls.AddChild(_deviceReadButton);
         _deviceStandardButton = ActionButton("Accessible launcher (F2)", 38);
@@ -476,7 +493,8 @@ internal sealed partial class NativeGodotLauncher
     private void ToggleDeviceStandardView()
     {
         if (_deviceInterface is null || _deviceCanvas is null || _deviceImage is null) return;
-        CancelDevicePointer(); GetViewport().GuiReleaseFocus();
+        CancelDevicePointer();
+        GetViewport().GuiReleaseFocus();
         _deviceStandardView = !_deviceStandardView;
         _deviceInterface.Visible = _deviceStandardView;
         _deviceImage.Visible = !_deviceStandardView;
@@ -502,7 +520,8 @@ internal sealed partial class NativeGodotLauncher
         _deviceCamera.Position = target + direction;
         _deviceCamera.LookAt(target, Vector3.Up);
         var vertical = MathF.Tan(Mathf.DegToRad(_deviceCamera.Fov / 2));
-        var right = _deviceCamera.Basis.X; var up = _deviceCamera.Basis.Y;
+        var right = _deviceCamera.Basis.X;
+        var up = _deviceCamera.Basis.Y;
         var distance = .1f;
         for (var corner = 0; corner < 8; corner++)
         {
@@ -518,19 +537,30 @@ internal sealed partial class NativeGodotLauncher
     public override void _Input(InputEvent input)
     {
         if (_deviceCanvas is null || _deviceModel is null) return;
-        if (_fileDialog is not null || _stackWindow is not null) { CancelDevicePointer(); return; }
+        if (_fileDialog is not null || _stackWindow is not null)
+        {
+            CancelDevicePointer();
+            return;
+        }
         if (input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F2 } or
             InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Back })
         {
-            ToggleDeviceStandardView(); GetViewport().SetInputAsHandled(); return;
+            ToggleDeviceStandardView();
+            GetViewport().SetInputAsHandled();
+            return;
         }
         if (_deviceStandardView) return;
-        if (HandleInstrumentInput(input)) { GetViewport().SetInputAsHandled(); return; }
+        if (HandleInstrumentInput(input))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (input is InputEventKey or InputEventJoypadButton or InputEventJoypadMotion) return;
         if (input is not InputEventMouse mouse) return;
         if (_deviceViewControls is not null && _deviceViewControls.GetGlobalRect().HasPoint(mouse.Position))
         {
-            CancelDevicePointer(); return;
+            CancelDevicePointer();
+            return;
         }
         var hit = PickDevice(mouse.Position);
         if (hit?.Control is { } hovered) SetInstrumentFocus(hovered);
@@ -544,7 +574,8 @@ internal sealed partial class NativeGodotLauncher
                 ReleaseDeviceControl();
                 if (hit?.Control == name) ActivateDeviceControl(name, name == "CONTROL_FunctionKey_1" && held ? 0 : 1);
             }
-            GetViewport().SetInputAsHandled(); return;
+            GetViewport().SetInputAsHandled();
+            return;
         }
         if (hit?.Uv is not null)
         {
@@ -553,7 +584,8 @@ internal sealed partial class NativeGodotLauncher
             if (input is InputEventMouseButton { Pressed: true } scroll &&
                 scroll.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
                 PageInstrumentFeedback(scroll.ButtonIndex == MouseButton.WheelUp ? -1 : 1);
-            GetViewport().SetInputAsHandled(); return;
+            GetViewport().SetInputAsHandled();
+            return;
         }
         CancelDevicePointer();
         if (hit?.Control is not { } control || input is not InputEventMouseButton { Pressed: true } button) return;
@@ -601,11 +633,20 @@ internal sealed partial class NativeGodotLauncher
         }
         foreach (var node in new Node?[] { _deviceViewControls, _deviceImage, _deviceView, _deviceCanvas })
             if (node is not null && GodotObject.IsInstanceValid(node)) node.QueueFree();
-        _deviceViewControls = null; _deviceImage = null; _deviceView = null; _deviceCanvas = null;
+        _deviceViewControls = null;
+        _deviceImage = null;
+        _deviceView = null;
+        _deviceCanvas = null;
         _deviceInterface?.Show();
-        _deviceModel = null; _deviceCamera = null; _deviceInterface = null;
-        _deviceControls.Clear(); _deviceControlRest.Clear(); _devicePickSurfaces.Clear(); _deviceMotionLimits.Clear();
-        _deviceSelectorPoses.Clear(); DeviceSelectorContractStatus = "selector-contract-not-bound";
+        _deviceModel = null;
+        _deviceCamera = null;
+        _deviceInterface = null;
+        _deviceControls.Clear();
+        _deviceControlRest.Clear();
+        _devicePickSurfaces.Clear();
+        _deviceMotionLimits.Clear();
+        _deviceSelectorPoses.Clear();
+        DeviceSelectorContractStatus = "selector-contract-not-bound";
         _deviceReadyMaterial = null;
         _instrumentReadout = null;
         GetNodeOrNull<Control>("PipBoyHousing")?.Show();

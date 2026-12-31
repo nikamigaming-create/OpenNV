@@ -1,0 +1,19 @@
+; This callback belongs only to the pending application, never to a later review.
+string_var sEntry
+begin function {sEntry}
+    if player.AuxVarGetFlt "*FCLMode" != 1 || player.AuxVarGetFlt "*FCLPage" != 7
+        return
+    endif
+    player.AuxVarSetFlt "*FCLPage" 0
+    player.AuxVarSetFlt "*FCLRedraw" 1
+    if eval (sv_Length sEntry) == 0
+        return
+    endif
+    ; A vertical bar would turn a name into a new button. Reject control text.
+    if eval (sv_Find "|" sEntry) >= 0 || (sv_Find "%r" sEntry) >= 0 || (sv_Length sEntry) > 24
+        player.AuxVarSetFlt "*FCLError" 1
+        return
+    endif
+    player.AuxVarSetFlt "*FCLError" 0
+    player.AuxVarSetStr "*FCLApplicant" (sEntry)
+end

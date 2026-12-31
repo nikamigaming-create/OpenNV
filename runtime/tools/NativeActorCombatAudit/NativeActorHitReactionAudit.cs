@@ -63,14 +63,20 @@ public partial class NativeActorCombatAudit
             var coldNpc = RuntimeNativeNpc.Create(records, content, placed, skeleton.UnitsToMetres,
                 (appearance, piece, nif, geometry) => NativeNpcMaterial.Resolve(appearance, piece, nif, geometry, records, new Color(.3f, .3f, .3f)),
                 coldWorld.EquippedArmor(key, 1, globals), selection: coldWorld.Get(key).Templates);
-            coldActor = coldNpc; coldSkeleton = coldNpc.Skeleton; path = coldNpc.Appearance.SkeletonPath;
+            coldActor = coldNpc;
+            coldSkeleton = coldNpc.Skeleton;
+            path = coldNpc.Appearance.SkeletonPath;
         }
         else
         {
             var coldCreature = RuntimeNativeCreature.Create(records, content, placed, coldWorld.Get(key), skeleton.UnitsToMetres);
-            coldActor = coldCreature; coldSkeleton = coldCreature.Skeleton; path = coldCreature.Appearance.SkeletonPath;
+            coldActor = coldCreature;
+            coldSkeleton = coldCreature.Skeleton;
+            path = coldCreature.Appearance.SkeletonPath;
         }
-        AddChild(coldActor); coldActor.SetProcess(false); coldActor.SetPhysicsProcess(false);
+        AddChild(coldActor);
+        coldActor.SetProcess(false);
+        coldActor.SetPhysicsProcess(false);
         var cold = RuntimeNativeActorCombat.Attach(coldActor, coldSkeleton, path, coldWorld, coldWorld.Get(key), records, content, 2, 3, context);
         cold.SetPhysicsProcess(false);
         try

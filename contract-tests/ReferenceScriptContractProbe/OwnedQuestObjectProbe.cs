@@ -17,13 +17,16 @@ internal static class OwnedQuestObjectProbe
         var fields = quest.ReadSubrecords().ToArray();
         var begin = Array.FindIndex(fields, field => field.Signature == "INDX" && BinaryPrimitives.ReadInt16LittleEndian(field.Data.Span) == stage);
         if (begin < 0) throw new InvalidDataException("Selected source stage is absent.");
-        var end = begin + 1; while (end < fields.Length && fields[end].Signature is not ("INDX" or "QOBJ")) end++;
+        var end = begin + 1;
+        while (end < fields.Length && fields[end].Signature is not ("INDX" or "QOBJ")) end++;
         var count = 0;
         using var world = new FalloutReferenceWorld(records);
         for (var index = begin + 1; index < end;)
         {
-            var next = index + 1; while (next < end && fields[next].Signature != "QSDT") next++;
-            var entry = fields[index..next]; index = next;
+            var next = index + 1;
+            while (next < end && fields[next].Signature != "QSDT") next++;
+            var entry = fields[index..next];
+            index = next;
             var sources = entry.Where(field => field.Signature == "SCTX").ToArray();
             if (sources.Length == 0) continue;
             var source = sources.Single();

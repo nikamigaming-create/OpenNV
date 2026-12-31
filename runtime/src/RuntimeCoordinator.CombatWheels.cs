@@ -20,11 +20,15 @@ public partial class RuntimeCoordinator
             else _nativeInventory.Equip(_nativePluginStack!, form);
         }, () =>
         {
-            _nativeCombatWheel = null; layer.QueueFree();
-            GetTree().Paused = paused; player.SetModalInput(false); Input.MouseMode = mouse;
+            _nativeCombatWheel = null;
+            layer.QueueFree();
+            GetTree().Paused = paused;
+            player.SetModalInput(false);
+            Input.MouseMode = mouse;
         });
         player.SetModalInput(true);
-        AddChild(layer); layer.AddChild(_nativeCombatWheel);
+        OpenNV.Runtime.Presentation.OpenXR.NativeXrCanvas.Show(this, layer);
+        layer.AddChild(_nativeCombatWheel);
         GetTree().Paused = true;
         if (_nativeXr is null)
         {

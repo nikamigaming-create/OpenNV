@@ -50,7 +50,11 @@ internal static class HackingLayoutContracts
         {
             if (bound == 30)
             {
-                if (junk++ % 408 == 0) { ++grids; choices = 0; }
+                if (junk++ % 408 == 0)
+                {
+                    ++grids;
+                    choices = 0;
+                }
                 return 0;
             }
             Require(bound == 403, "Exhaustion changed the position range.");
@@ -82,7 +86,11 @@ internal static class HackingLayoutContracts
             ++retiredDraws;
             if (bound == 30)
             {
-                if (answerJunk++ % 408 == 0) { ++answerGrids; answerChoices = 0; }
+                if (answerJunk++ % 408 == 0)
+                {
+                    ++answerGrids;
+                    answerChoices = 0;
+                }
                 return 0;
             }
             ++answerChoices;
@@ -100,7 +108,11 @@ internal static class HackingLayoutContracts
         var cancelledDraws = 0;
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
-        Reject(() => FalloutHackingLayout.Create(generated, _ => { ++cancelledDraws; return 0; }, cancelled.Token), null);
+        Reject(() => FalloutHackingLayout.Create(generated, _ =>
+        {
+            ++cancelledDraws;
+            return 0;
+        }, cancelled.Token), null);
         Require(cancelledDraws == 0, "Cancelled layout consumed a random draw.");
         using var duringFill = new CancellationTokenSource();
         var fillDraws = 0;

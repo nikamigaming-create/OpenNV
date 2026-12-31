@@ -1,0 +1,4 @@
+; After every load.
+ref rFresh
+let rFresh := CompileScript "FCVault/Fresh.txt"
+Call rFresh

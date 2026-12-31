@@ -82,7 +82,9 @@ internal sealed partial class FalloutRadioConversation
         ValidateFinishedState(records, snapshot);
         // Selection, source results, audio and RNG have already finished. Restore
         // their actual ended history without evaluating another line.
-        Station = snapshot.Station; Topic = snapshot.Topic; CompletedLines = snapshot.CompletedLines;
+        Station = snapshot.Station;
+        Topic = snapshot.Topic;
+        CompletedLines = snapshot.CompletedLines;
     }
 
     private static bool HashMatches(FalloutPluginRecord record, string hash) => hash is { Length: 64 } && hash.All(Uri.IsHexDigit) &&

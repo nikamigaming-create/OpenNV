@@ -3,6 +3,7 @@ using OpenNV.Runtime.Content;
 using OpenNV.Runtime.Formats.Gamebryo;
 using OpenNV.Runtime.Gameplay.State;
 using OpenNV.Runtime.World.Cells;
+using OpenNV.Runtime.SceneGraph;
 
 namespace OpenNV.Runtime.World.Actors;
 
@@ -13,7 +14,6 @@ internal sealed partial class RuntimeNativeActorCombat
     private RuntimeNativeShotEffects? _enemyShotEffects;
     private NativeOwnedAnimationSoundPlayer? _enemyShotSounds;
     private NativeActorMuzzle? _enemyMuzzle;
-    private Godot.Collections.Array<Rid>? _enemyRayExclusions;
     private string? _muzzlePresentationError;
     private string? _casingPresentationError;
     private string? _beamPresentationError;
@@ -59,19 +59,21 @@ internal sealed partial class RuntimeNativeActorCombat
             _enemyShotEffects = new(_records, _content, _skeleton.UnitsToMetres, _mover, _mask, _enemyShotSounds);
         }
         if (!_enemyShotEffects.IsInsideTree()) _actor.AddChild(_enemyShotEffects);
-        try { _enemyShotEffects.PrepareShell(weapon); _casingPresentationError = null; }
+        try
+        {
+            _enemyShotEffects.PrepareShell(weapon);
+            _casingPresentationError = null;
+        }
         catch (Exception error)
         {
             _casingPresentationError = error.Message;
             GD.PushError($"OPENNV_CASING_PRESENTATION_UNBOUND reference={_state.Reference} {error.Message}");
         }
-        _enemyRayExclusions ??= new(_actor.FindChildren("*", "", true, false).OfType<CollisionObject3D>()
-            .Select(body => body.GetRid()).Append(_mover!.GetRid()));
         var socketPose = MuzzlePose();
         var from = socketPose.Origin;
         var direction = (TargetPoint(player) - from).Normalized();
         using (var line = RuntimeNativeProjectileCollision.CastThroughSmallTransparent(_actor.GetWorld3D(),
-            _enemyShot.Projectile, from, TargetPoint(player), _mask, _enemyRayExclusions,
+            _enemyShot.Projectile, from, TargetPoint(player), _mask, CollisionRids,
             out _, out _, out _))
         {
             var obstruction = line.Count == 0 ? null : line["collider"].AsGodotObject() as Node;
@@ -100,6 +102,7 @@ internal sealed partial class RuntimeNativeActorCombat
             return;
         }
         if (!handling.ConsumeShot(weapon, _enemyShot, _records)) return;
+        MakeNoise(WeaponLoudness);
         _enemyMuzzle?.Flash();
         if (weapon.Sounds.TryGetValue("shoot", out var sound)) _enemySounds!.DispatchSound(sound);
         var before = TargetHealth(player);
@@ -120,8 +123,7 @@ internal sealed partial class RuntimeNativeActorCombat
         for (var pellet = 0; pellet < _enemyShot.Projectiles; pellet++)
         {
             var pelletDirection = FalloutWeaponSpread.DeviateLaunch(direction, launchExtentRadians, handling.NextShotRandomUnit);
-            var exclusions = new Godot.Collections.Array<Rid>();
-            foreach (var body in _enemyRayExclusions!) exclusions.Add(body);
+            var exclusions = NativeHold.Keep(new Godot.Collections.Array<Rid>(CollisionRids));
             var end = from + pelletDirection * (_enemyShot.Projectile.Range * _skeleton.UnitsToMetres);
             var visualEnd = end;
             var start = from;
@@ -174,7 +176,10 @@ internal sealed partial class RuntimeNativeActorCombat
                 int? impactMaterial = null;
                 if (hasImpact)
                 {
-                    try { impactMaterial = playerHit || actorTarget ? 6 : FalloutImpact.MaterialIndex(NativeNifCollisionBuilder.HitMaterial(collision)); }
+                    try
+                    {
+                        impactMaterial = playerHit || actorTarget ? 6 : FalloutImpact.MaterialIndex(NativeNifCollisionBuilder.HitMaterial(collision));
+                    }
                     catch (Exception error) when (error is NotSupportedException or InvalidDataException)
                     {
                         if (_impactMaterialError != error.Message)
@@ -261,7 +266,11 @@ internal sealed partial class RuntimeNativeActorCombat
             pellets.Add(new { index = pellet, contacts, direction = new[] { pelletDirection.X, pelletDirection.Y, pelletDirection.Z } });
             if (_enemyShot.Projectile.Type == 4)
             {
-                try { _enemyShotEffects.Beam(_enemyShot.Projectile, from, visualEnd); _beamPresentationError = null; }
+                try
+                {
+                    _enemyShotEffects.Beam(_enemyShot.Projectile, from, visualEnd);
+                    _beamPresentationError = null;
+                }
                 catch (Exception error)
                 {
                     _beamPresentationError = error.Message;
@@ -271,7 +280,10 @@ internal sealed partial class RuntimeNativeActorCombat
         }
         if (!weapon.IsThrownWeapon && !weapon.IsMine && _enemyObject?.HasSocket("ShellCasingNode") == true && _casingPresentationError is null && weapon.ShellModel is not null && GetViewport().GetCamera3D() is { } camera)
         {
-            try { _enemyShotEffects.EjectCasing((_enemyObject ?? throw new NotSupportedException("Embedded weapon casing socket is unbound.")).Socket(_skeleton, "ShellCasingNode"), camera.GlobalPosition); }
+            try
+            {
+                _enemyShotEffects.EjectCasing((_enemyObject ?? throw new NotSupportedException("Embedded weapon casing socket is unbound.")).Socket(_skeleton, "ShellCasingNode"), camera.GlobalPosition);
+            }
             catch (Exception error)
             {
                 _casingPresentationError = error.Message;
@@ -357,6 +369,7 @@ internal sealed partial class RuntimeNativeActorCombat
         FalloutActorHit? actorHit = null;
         var playerHit = part is not null;
         var hitReference = collider is null ? null : _context?.CollisionReference?.Invoke(collider.GetInstanceId());
+        if (shot.Projectile.ExplosionSource is null) _world.Impact(shot.Projectile.Form, _state.Reference, shot.Weapon, hitReference, point);
         try { RuntimeNativeProjectileImpulse.Apply(_records, shot.Projectile, collider, point, direction, _skeleton.UnitsToMetres); }
         catch (Exception error)
         {
@@ -369,7 +382,7 @@ internal sealed partial class RuntimeNativeActorCombat
             {
                 healthBefore = _context!.Vitals().ExactHitPoints;
                 _world.RecordActorWeaponContact(_records.RuntimeFormKey(0x14), _state.Reference, shot.Weapon, damage.WeaponScriptInstance);
-                _context.DamagePlayer(damage, part!.Value);
+                _context.DamagePlayer(damage with { By = _state.Reference, With = shot.Weapon }, part!.Value);
                 player!.ReceiveWeaponTouchEffects(_state.Reference, shot.Weapon);
                 healthAfter = _context.Vitals().ExactHitPoints;
                 _hits++;
@@ -387,6 +400,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 actorHit = combat.Hit(collider, damage, _state.Reference, _context!.Level(), _context.Globals,
                     shot.OnHitBehavior, _enemyWeaponHandling!.NextShotRandomUnit,
                     hitWeapon: shot.Weapon, hitKind: FalloutReferenceHitKind.Projectile);
+                combat.NailLimbs(shot.Projectile, actorHit, direction);
                 healthBefore = actorHit.HealthBefore;
                 healthAfter = actorHit.HealthAfter;
                 _hits++;
@@ -498,7 +512,7 @@ internal sealed partial class RuntimeNativeActorCombat
                 var projectileDirection = FalloutWeaponSpread.DeviateLaunch(
                     direction, launchExtentRadians, handling.NextShotRandomUnit);
                 var flight = effects.PrepareProjectile(shot.Projectile, _context!.Gravity,
-                    origin, projectileDirection, _mask, _enemyRayExclusions!);
+                    origin, projectileDirection, _mask, CollisionRids);
                 flight.OnContact = contact => ApplyProjectileTargetContact(player, shot, damage, contact);
                 if (shot.Projectile.ExplosionSource is not null)
                     flight.OnDetonate = point => ApplyEnemyProjectileDetonation(player, shot, explosionDamage!.Value, point);
@@ -510,6 +524,8 @@ internal sealed partial class RuntimeNativeActorCombat
                 return;
             }
             foreach (var flight in flights) effects.LaunchProjectile(flight);
+            MakeNoise(WeaponLoudness);
+            if (weapon.WeaponAnimationType is 9 or 10) Cry("FireExplosive", _state.Engagement?.Target, 2);
             _enemyMuzzle?.Flash();
             if (weapon.Sounds.TryGetValue("shoot", out var sound)) _enemySounds!.DispatchSound(sound);
             if (!weapon.IsThrownWeapon && !weapon.IsMine && _enemyObject?.HasSocket("ShellCasingNode") == true && weapon.ShellModel is not null && _casingPresentationError is null && GetViewport().GetCamera3D() is { } camera)
@@ -558,14 +574,8 @@ internal sealed partial class RuntimeNativeActorCombat
         if (shot.SkillActorValue is < 32 or > 45 || skillValues.Length != 28)
             throw new NotSupportedException("NPC weapon skill does not resolve to the source skill block.");
 
-        var health = _world.Health(_state.Reference);
-        var limbDamage = _state.Injury?.LimbDamage;
         var parts = _world.BodyParts(_state.Reference).Parts;
-        bool Crippled(IEnumerable<FalloutBodyPart> arms) => arms.Any(part =>
-        {
-            var threshold = health.Base * part.HealthPercent / 100.0f;
-            return threshold > 0 && (limbDamage?.GetValueOrDefault(part.Type) ?? 0) >= threshold;
-        });
+        bool Crippled(IEnumerable<FalloutBodyPart> arms) => arms.Any(part => part.ActorValue is >= 25 and <= 31 && _world.LimbCondition(_state.Reference, part.ActorValue) <= 0);
         var leftArms = parts.Where(part => part.Type is 3 or 4).ToArray();
         var rightArms = parts.Where(part => part.Type is 5 or 6).ToArray();
         if (_actor is RuntimeNativeNpc && (leftArms.Length == 0 || rightArms.Length == 0))
@@ -577,7 +587,8 @@ internal sealed partial class RuntimeNativeActorCombat
             _world.ActorValue(_state.Reference, "strength"),
             moving: running, running: running, sneaking: Activity.Sneaking,
             leftArmCrippled: Crippled(leftArms), rightArmCrippled: Crippled(rightArms),
-            _state.ProjectileLaunch, _world.PerkEntries(_state.Reference).ToArray());
+            _state.ProjectileLaunch, _world.PerkEntries(_state.Reference).ToArray(),
+            _records.IsStandaloneFallout3 ? _enemyWeaponHandling!.ShotCondition(shot.Weapon) : 1);
     }
 
     private void ApplyProjectileTargetContact(RuntimeNativePlayer? player, FalloutWeaponShot shot,
@@ -585,6 +596,7 @@ internal sealed partial class RuntimeNativeActorCombat
     {
         if (shot.Projectile.ExplosionSource is not null) return;
         var hitReference = contact.Collider is null ? null : _context?.CollisionReference?.Invoke(contact.Collider.GetInstanceId());
+        _world.Impact(shot.Projectile.Form, _state.Reference, shot.Weapon, hitReference, contact.Point);
         if (contact.Collider is { } objectCollider && RuntimeNativeDestructible.Find(objectCollider) is { } destructible)
             destructible.Hit(damage.Amount, _state.Reference);
         byte? part = null;
@@ -596,7 +608,7 @@ internal sealed partial class RuntimeNativeActorCombat
             part = contact.Collider == player ? (byte)0 : player.CombatHitPart(contact.Collider!);
             healthBefore = _context!.Vitals().ExactHitPoints;
             _world.RecordActorWeaponContact(_records.RuntimeFormKey(0x14), _state.Reference, shot.Weapon, damage.WeaponScriptInstance);
-            _context.DamagePlayer(damage, part.Value);
+            _context.DamagePlayer(damage with { By = _state.Reference, With = shot.Weapon }, part.Value);
             player.ReceiveWeaponTouchEffects(_state.Reference, shot.Weapon);
             healthAfter = _context.Vitals().ExactHitPoints;
             _hits++;
@@ -606,6 +618,7 @@ internal sealed partial class RuntimeNativeActorCombat
             actorHit = combat.Hit(collider, damage, _state.Reference, _context!.Level(), _context.Globals,
                 shot.OnHitBehavior, _enemyWeaponHandling!.NextShotRandomUnit,
                 hitWeapon: shot.Weapon, hitKind: FalloutReferenceHitKind.Projectile);
+            combat.NailLimbs(shot.Projectile, actorHit, contact.Direction);
             part = actorHit.Part;
             healthBefore = actorHit.HealthBefore;
             healthAfter = actorHit.HealthAfter;
@@ -648,6 +661,7 @@ internal sealed partial class RuntimeNativeActorCombat
         FalloutWeaponDamage blastDamage, Vector3 point)
     {
         if (shot.Projectile.ExplosionSource is not { } explosion) return;
+        _world.Impact(shot.Projectile.Form, _state.Reference, shot.Weapon, null, point);
         try { _enemyShotEffects!.Explosion(explosion, point); }
         catch (Exception error) { GD.PushError($"OPENNV_EXPLOSION_EFFECT_UNBOUND reference={_state.Reference} {error.Message}"); }
         _lastExplosion = RuntimeNativeExplosionCombat.Detonate(_actor, _actor, _records, explosion, blastDamage,

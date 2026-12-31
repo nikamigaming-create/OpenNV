@@ -10,6 +10,9 @@
     <Compile Include="../../runtime/src/Content/FalloutContentWorkers.cs" Link="FalloutContentWorkers.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutPluginReader.cs" Link="FalloutPluginReader.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutPluginStack.cs" Link="FalloutPluginStack.cs" />
+    <Compile Include="../../runtime/src/Gameplay/State/FalloutDifficulty.cs" Link="FalloutDifficulty.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutExteriorGrid.cs" Link="FalloutExteriorGrid.cs" />
+    <Compile Include="..\..\runtime\src\Content\FalloutPluginStack.Placed.cs" Link="FalloutPluginStack.Placed.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutPluginStack.SharedSource.cs" Link="FalloutPluginStack.SharedSource.cs" />
     <Compile Include="../../runtime/src/Content/FalloutQuestObjectFlags.cs" Link="FalloutQuestObjectFlags.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutSoundVoices.cs" Link="FalloutSoundVoices.cs" />
@@ -24,11 +27,14 @@
     <Compile Include="..\..\runtime\src\Content\FalloutCellScene.cs" Link="FalloutCellScene.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutSpecialRendering.cs" Link="FalloutSpecialRendering.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutPlacedLight.cs" Link="FalloutPlacedLight.cs" />
+    <Compile Include="..\..\runtime\src\Content\FalloutLightFlicker.cs" Link="FalloutLightFlicker.cs" />
+    <Compile Include="..\..\runtime\src\Content\FalloutLightPulse.cs" Link="FalloutLightPulse.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutNewGamePlayerStart.cs" Link="FalloutNewGamePlayerStart.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutDoorTransition.cs" Link="FalloutDoorTransition.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutLandscapeTransport.cs" Link="FalloutLandscapeTransport.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutBsaArchive.cs" Link="FalloutBsaArchive.cs" />
     <Compile Include="../../runtime/src/Content/FalloutDeflateExtent.cs" Link="FalloutDeflateExtent.cs" />
+    <Compile Include="../../runtime/src/Content/FalloutZlibFrame.cs" Link="FalloutZlibFrame.cs" />
     <Compile Include="..\..\runtime\src\Content\RuntimeLiveContentSource.cs" Link="RuntimeLiveContentSource.cs" />
     <Compile Include="..\..\runtime\src\Content\RuntimeLiveContentSource.Reuse.cs" Link="RuntimeLiveContentSource.Reuse.cs" />
     <Compile Include="..\..\runtime\src\Content\FalloutContentLayers.cs" Link="FalloutContentLayers.cs" />
@@ -47,5 +53,6 @@
     <Compile Include="../../runtime/src/Content/FalloutInstallationSettings.cs" Link="FalloutInstallationSettings.cs" />
     <Compile Include="../../runtime/src/Content/FalloutRendererConfiguration.cs" Link="FalloutRendererConfiguration.cs" />
     <Compile Include="../../runtime/src/Content/FalloutExternalEmittance.cs" Link="FalloutExternalEmittance.cs" />
+    <Compile Include="..\..\runtime\src\Content\FalloutPluginStack.Changed.cs" Link="FalloutPluginStack.Changed.cs" />
   </ItemGroup>
 </Project>

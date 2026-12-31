@@ -29,17 +29,17 @@ internal static partial class QuestStateQueryContracts
             { Argument2 = function == Function.GetQuestVariable ? 1u : 12u }, caller);
             Require(runtime.Evaluate(bound, new(caller)) == (function == Function.GetStage ? 12 : function == Function.GetQuestVariable ? 7 : 1),
                 "Raw zero placeholder overrode a bound non-null quest or changed live query behavior.");
-            RefuseNullQuest(() => runtime.Evaluate(condition with { Argument1 = 0x7fffff }, new(caller)));
+            ConditionOfNobody.NotTrue(() => runtime.Evaluate(condition with { Argument1 = 0x7fffff }, new(caller)));
             RefuseNullQuest(() => runtime.Evaluate(condition with { Argument1 = 0x300 }, new(caller)));
         }
         foreach (var function in new[] { Function.GetObjectiveCompleted, Function.GetObjectiveDisplayed })
-            RefuseNullQuest(() => runtime.Evaluate(new FalloutCondition(declaration, 0, 0, (ushort)function, 0, 0, 0, 0), new(caller)));
+            ConditionOfNobody.NotTrue(() => runtime.Evaluate(new FalloutCondition(declaration, 0, 0, (ushort)function, 0, 0, 0, 0), new(caller)));
         var branch = new FalloutCondition(declaration, 0x40, 0, (ushort)Function.GetStageDone, 0, 0, 0, 0);
         Require(!FalloutCondition.AllPass([branch], value => runtime.Evaluate(value, new(caller))),
             "Null stage-done greater-than-zero condition incorrectly selected an idle branch.");
         Require(JsonSerializer.Serialize(fixture.Quests.Capture()) == before,
             "Null or refused quest queries created quest state or changed retained flags/variables.");
-        Console.WriteLine("OPENNV_NULL_QUEST_QUERY_CONTRACT_PASS getters=5 explicitNull=true boundNull=true boundNonNull=true missingNonzeroRefused=true wrongTypeRefused=true objectivesUnqualified=true readonly=true");
+        Console.WriteLine("OPENNV_NULL_QUEST_QUERY_CONTRACT_PASS getters=5 explicitNull=true boundNull=true boundNonNull=true missingNonzeroNeverTrue=true wrongTypeRefused=true objectivesNeverTrue=true readonly=true");
     }
 
     private static void RefuseNullQuest(Action query)

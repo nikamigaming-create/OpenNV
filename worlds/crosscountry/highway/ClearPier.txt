@@ -1,0 +1,22 @@
+int iBoard
+ref rCall
+ref rAnchor
+ref rSkiff
+begin function {iBoard}
+    if player.AuxVarGetFlt "_FCHighwayRoute" == 1
+        let rAnchor := GetFormFromMod "FCHighway.esp" "000806"
+        let rCall := CompileScript "FCVault/TruckBody.txt"
+        Call rCall rAnchor (0 - 1) 0
+    else
+        let rCall := CompileScript "FCHighway/Stow.txt"
+        Call rCall
+    endif
+    if iBoard == 0
+        let rSkiff := BuildRef (GetModIndex "FCHighway.esp") @BERTH@
+        if eval IsReference rSkiff
+            rSkiff.SetPosEx -150 (@PORT@) (@STOW@)
+        endif
+    endif
+    player.AuxVarErase "*FCHighwayParked"
+    player.AuxVarErase "*FCHighwayBerth"
+end

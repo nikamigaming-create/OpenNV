@@ -1,0 +1,7 @@
+; A few seconds after every arrival, with the feet on the ground: the game saves. Whoever dies here does not lose the drive as well.
+begin function {}
+    if player.GetDead || player.AuxVarGetFlt "_FCTripPhase" || player.AuxVarGetFlt "_FCLiveOn"
+        return
+    endif
+    AutoSave
+end

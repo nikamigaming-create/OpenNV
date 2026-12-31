@@ -1,0 +1,38 @@
+int fcIndex
+ref fcStart
+ref fcSensor
+ref fcLoan
+float fcAngle
+begin function {fcIndex,fcStart,fcSensor}
+    let fcLoan := player.AuxVarGetRef "_FCWLoan"
+    if eval fcLoan && (IsFormValid fcLoan) && !fcLoan.GetDead
+        if eval (fcLoan.GetParentWorldspace) != (player.GetParentWorldspace) || (fcLoan.GetDistance player) > 3250
+            MessageEx "Your roadster is checked out elsewhere. Register another car or walk."
+            return
+        endif
+        set FCWAtGate to fcIndex
+        MessageEx "Roadster ready. Drive past the dispatch fire."
+        return
+    endif
+    if eval (player.GetItemCount Caps001) < 75
+        MessageEx "Roadster deposit is 75 caps. Returned on a full crossing."
+        return
+    endif
+    ref fcModel = GetFormFromMod "UmDrivingVIIIb.esp" "00E6BC"
+    if eval !fcModel || !(IsFormValid fcModel)
+        return
+    endif
+    let fcLoan := fcStart.PlaceAtMe fcModel 1 0 0
+    if eval !fcLoan || !(IsFormValid fcLoan)
+        return
+    endif
+    player.RemoveItem Caps001 75 1
+    let fcAngle := fcSensor.GetAngle Z
+    fcLoan.SetAngle Z fcAngle
+    fcLoan.SetPersistent 1
+    player.AuxVarSetRef "_FCWLoan" fcLoan
+    set FCWLoan to 1
+    set FCWAtGate to fcIndex
+    set FCWWear to 0
+    MessageEx "Roadster checked out for 75 caps. Board it and drive past the fire."
+end

@@ -49,7 +49,10 @@ internal sealed class FalloutDetectionEvents
 
     internal void Bind(Func<FalloutFormKey, FalloutReferencePlacement> location,
         Func<FalloutFormKey, FalloutDetectionProcessLevel?>? process)
-    { _location = location; _process = process; }
+    {
+        _location = location;
+        _process = process;
+    }
 
     internal FalloutDetectionEventRequest Prepare(FalloutFormKey owner, FalloutFormKey location,
         int soundLevel, int requestedType)
@@ -85,8 +88,11 @@ internal sealed class FalloutDetectionEvents
         if (!float.IsFinite(sourceExpireSeconds()) || sourceActorBound <= 0 ||
             !float.IsFinite(initialSimulationSeconds) || initialSimulationSeconds < 0)
             throw new InvalidDataException("Detection lifetime or source actor domain is invalid.");
-        _expireSeconds = sourceExpireSeconds; _sourceActorBound = sourceActorBound;
-        _actor = actor; _reference = reference; _cell = cell;
+        _expireSeconds = sourceExpireSeconds;
+        _sourceActorBound = sourceActorBound;
+        _actor = actor;
+        _reference = reference;
+        _cell = cell;
         _simulationSeconds = initialSimulationSeconds;
     }
 
@@ -104,7 +110,8 @@ internal sealed class FalloutDetectionEvents
             throw new InvalidDataException("Detection event domain exceeds selected source actor references.");
         var created = new FalloutDetectionEventState(request with { Position = request.Position.ToArray() },
             request.ObservedSeconds, checked(_revision + 1), UnboundConsumer);
-        _events[request.Owner] = created; _revision = created.Revision;
+        _events[request.Owner] = created;
+        _revision = created.Revision;
         return created;
     }
 
@@ -160,7 +167,9 @@ internal sealed class FalloutDetectionEvents
         }
         // Source lifetime is evaluated on actual simulation advance, including
         // when a changed winning setting makes a restored pending event expire.
-        _events.Clear(); foreach (var (owner, value) in restored) _events.Add(owner, value);
-        _simulationSeconds = snapshot.SimulationSeconds; _revision = snapshot.Revision;
+        _events.Clear();
+        foreach (var (owner, value) in restored) _events.Add(owner, value);
+        _simulationSeconds = snapshot.SimulationSeconds;
+        _revision = snapshot.Revision;
     }
 }

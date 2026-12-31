@@ -58,9 +58,15 @@ internal static class OwnedNumericGameSettingProbe
                 throw new InvalidDataException("Owned source result bytes changed during numeric mutation.");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                schema = "opennv-owned-numeric-game-setting-audit/v1", quest = quest.FormKey, winner = quest.Plugin.Name,
-                commands = commands.Length, settings = names.Select(pair => new { name = pair.Key, before = pair.Value.Before, after = pair.Value.Expected }).ToArray(),
-                warm = true, coldReset = true, sourceReadonly = true, recording = false,
+                schema = "opennv-owned-numeric-game-setting-audit/v1",
+                quest = quest.FormKey,
+                winner = quest.Plugin.Name,
+                commands = commands.Length,
+                settings = names.Select(pair => new { name = pair.Key, before = pair.Value.Before, after = pair.Value.Expected }).ToArray(),
+                warm = true,
+                coldReset = true,
+                sourceReadonly = true,
+                recording = false,
                 boundary = "isolated-owned-setting-commands;karma-behavior-and-campaign-parity-unverified",
             }));
         }

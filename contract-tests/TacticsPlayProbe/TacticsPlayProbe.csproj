@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\runtime\src\Formats\Tactics\*.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Play\*.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Content\*.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\TacticsGround.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsLookRows.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsSceneryRows.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsSceneryTable.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsPerimeter.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsMargin.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsLimits.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsSilhouette.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsContour.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsSculpture.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Scenery\TacticsCarvedSurface.cs" />
+    <Compile Include="..\..\runtime\src\Campaigns\Tactics\Bodies\TacticsDeed.cs" />
+  </ItemGroup>
+</Project>

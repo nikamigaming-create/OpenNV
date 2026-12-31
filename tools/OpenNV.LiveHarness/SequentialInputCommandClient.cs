@@ -38,8 +38,14 @@ internal sealed class SequentialInputCommandClient : IDisposable
             throw new ArgumentException("A sequential input client requires an existing absolute private channel, actual process and bounded receipt deadline.");
         (_directory, _engine, _processId, _timeoutMilliseconds, _clock) = (Path.GetFullPath(directory), engine, processId, timeoutMilliseconds, clock);
         _ownershipPath = Path.Combine(_directory, "sequential-input.owner");
-        _token = JsonSerializer.Serialize(new { owner = "OpenNV.SequentialInput", token = Guid.NewGuid(),
-            process = Environment.ProcessId, targetProcess = processId, engine }, Program.Json);
+        _token = JsonSerializer.Serialize(new
+        {
+            owner = "OpenNV.SequentialInput",
+            token = Guid.NewGuid(),
+            process = Environment.ProcessId,
+            targetProcess = processId,
+            engine
+        }, Program.Json);
         using var publication = LockWriter(_directory);
         _ownership = new(_ownershipPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read);
         Process? process = null;
@@ -48,7 +54,9 @@ internal sealed class SequentialInputCommandClient : IDisposable
             process = Process.GetProcessById(_processId);
             _ = process.Handle; // Retain this recipient, including after exit; never reopen a reused PID.
             _process = process;
-            var identity = Encoding.UTF8.GetBytes(_token); _ownership.Write(identity); _ownership.Flush(true);
+            var identity = Encoding.UTF8.GetBytes(_token);
+            _ownership.Write(identity);
+            _ownership.Flush(true);
             var state = ReadState();
             var published = PublishedRequests(_directory);
             if (engine == "opennv")
@@ -104,7 +112,11 @@ internal sealed class SequentialInputCommandClient : IDisposable
         JsonElement state;
         while (true)
         {
-            try { state = ReadJson(path); break; }
+            try
+            {
+                state = ReadJson(path);
+                break;
+            }
             catch (FileNotFoundException) when (publication.ElapsedMilliseconds < Math.Min(_timeoutMilliseconds, 250) && !_process.HasExited)
             { Thread.Sleep(5); }
             catch (IOException error) when (OperatingSystem.IsWindows() && (error.HResult & 0xffff) is 32 or 33 or 1175 &&
@@ -285,7 +297,10 @@ internal sealed class SequentialInputCommandClient : IDisposable
             File.WriteAllText(temporary, DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture), new UTF8Encoding(false));
             File.Move(temporary, path, true);
         }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
     }
 
     internal static JsonElement ReadJson(string path)
@@ -329,10 +344,17 @@ internal sealed class SequentialInputCommandClient : IDisposable
         try
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
-            { var bytes = Encoding.UTF8.GetBytes(text); stream.Write(bytes); stream.Flush(true); }
+            {
+                var bytes = Encoding.UTF8.GetBytes(text);
+                stream.Write(bytes);
+                stream.Flush(true);
+            }
             File.Move(temporary, path);
         }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
     }
 
     // Narrow existing HarnessWindow.Send join: every producer uses the same
@@ -349,7 +371,8 @@ internal sealed class SequentialInputCommandClient : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return; _disposed = true;
+        if (_disposed) return;
+        _disposed = true;
         try
         {
             using var writer = LockWriter(_directory);
@@ -359,6 +382,10 @@ internal sealed class SequentialInputCommandClient : IDisposable
             if (!same) throw new IOException("The command channel ownership changed; its replacement is retained.");
             File.Delete(_ownershipPath);
         }
-        finally { _ownership.Dispose(); _process.Dispose(); }
+        finally
+        {
+            _ownership.Dispose();
+            _process.Dispose();
+        }
     }
 }

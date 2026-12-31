@@ -53,7 +53,9 @@ public partial class NativeActorPerformanceAudit
             actor.Combat = RuntimeNativeActorCombat.Attach(actor, actor.Skeleton, actor.Appearance.SkeletonPath, world, state, records, content, 2, 3, context);
             actor.ConfigureAi(records, quests, world, clock, globals);
             parent.AddChild(actor);
-            actor.SetProcess(false); actor.SetPhysicsProcess(false); actor.Combat.SetPhysicsProcess(false);
+            actor.SetProcess(false);
+            actor.SetPhysicsProcess(false);
+            actor.Combat.SetPhysicsProcess(false);
             actor._PhysicsProcess(0);
             var expected = new FalloutFormKey("FalloutNV.esm", 0x0410af);
             var events = (FalloutPackageEvents)(typeof(RuntimeNativeCreature).GetField("_packageEvents", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(actor)
@@ -63,7 +65,8 @@ public partial class NativeActorPerformanceAudit
             var snapshot = state.Capture();
             var pending = snapshot.PendingSandboxStart ?? throw new InvalidDataException("Creature pending Sandbox was not captured.");
             var pose = actor.Transform;
-            actor.Free(); actor = null;
+            actor.Free();
+            actor = null;
             using var coldWorld = new FalloutReferenceWorld(records);
             coldWorld.Restore([snapshot]);
             coldWorld.LoadCell(cell);
@@ -86,7 +89,9 @@ public partial class NativeActorPerformanceAudit
                 var advancedClock = originalClock! with { ElapsedSeconds = originalClock.ElapsedSeconds + .25 };
                 cold.Animation.Restore(advancedClock);
                 parent.AddChild(interrupted);
-                interrupted.SetProcess(false); interrupted.SetPhysicsProcess(false); interrupted.Combat.SetPhysicsProcess(false);
+                interrupted.SetProcess(false);
+                interrupted.SetPhysicsProcess(false);
+                interrupted.Combat.SetPhysicsProcess(false);
                 var rejected = false;
                 try { interrupted.RequireSourcePublication(); }
                 catch (InvalidDataException) { rejected = true; }
@@ -94,14 +99,19 @@ public partial class NativeActorPerformanceAudit
                     throw new InvalidDataException("Interrupted creature publication changed the newer clock or receipt.");
                 cold.Animation.Restore(originalClock);
             }
-            finally { if (GodotObject.IsInstanceValid(interrupted)) interrupted.Free(); }
+            finally
+            {
+                if (GodotObject.IsInstanceValid(interrupted)) interrupted.Free();
+            }
             restored = RuntimeNativeCreature.Create(records, content, placed, cold, units);
             restored.Combat = RuntimeNativeActorCombat.Attach(restored, restored.Skeleton, restored.Appearance.SkeletonPath, coldWorld, cold, records, content, 2, 3, context);
             restored.ConfigureAi(records, quests, coldWorld, clock, globals);
             if (cold.Animation.Capture() != originalClock || cold.PendingSandboxStart is null)
                 throw new InvalidDataException("Detached creature replaced its retained clock or receipt.");
             parent.AddChild(restored);
-            restored.SetProcess(false); restored.SetPhysicsProcess(false); restored.Combat.SetPhysicsProcess(false);
+            restored.SetProcess(false);
+            restored.SetPhysicsProcess(false);
+            restored.Combat.SetPhysicsProcess(false);
             var publicationReceipt = cold.PendingSandboxStart;
             RuntimeCoordinator.RequireNativeActorPublication(restored);
             RuntimeCoordinator.RequireNativeActorPublication(parent);
@@ -121,7 +131,8 @@ public partial class NativeActorPerformanceAudit
                 throw new InvalidDataException("Cold creature did not publish its first Sandbox activity: " + System.Text.Json.JsonSerializer.Serialize(restored.AiState));
             _ = cold.Capture();
             GD.Print("OPENNV_OWNED_CREATURE_PENDING_SANDBOX_PASS retainedClock=true transformedParent=true coldPose=true beginOnce=true selectionCount=true interruptedPublication=true sharedPublicationIdempotent=true firstActivity=true gameplay=unverified retail=unverified");
-            restored.Free(); restored = null;
+            restored.Free();
+            restored = null;
         }
         finally
         {
@@ -172,10 +183,16 @@ public partial class NativeActorPerformanceAudit
             if (actor.AiError is not null || actor.CurrentPackage != expected || actor.IsInsideTree() || world.ActorPackageStartLocation(key) is not null)
                 throw new InvalidDataException("Detached actor did not retain the expected unstarted source package: " + actor.AiError);
             var state = world.Get(key);
-            try { _ = state.Capture(); throw new InvalidDataException("Detached start incorrectly admitted capture."); }
+            try
+            {
+                _ = state.Capture();
+                throw new InvalidDataException("Detached start incorrectly admitted capture.");
+            }
             catch (NotSupportedException error) when (error.Message.Contains("awaiting live native start pose", StringComparison.Ordinal)) { }
             parent.AddChild(actor);
-            actor.SetProcess(false); actor.SetPhysicsProcess(false); actor.Combat.SetPhysicsProcess(false);
+            actor.SetProcess(false);
+            actor.SetPhysicsProcess(false);
+            actor.Combat.SetPhysicsProcess(false);
             var expectedPlacement = world.SpatialPlacement(key, null, units);
             actor._PhysicsProcess(0);
             var start = world.ActorPackageStartLocation(key) ?? throw new InvalidDataException("Attached actor did not publish its start location: " + actor.AiError);
@@ -190,6 +207,10 @@ public partial class NativeActorPerformanceAudit
                 throw new InvalidDataException("Active Sandbox recaptured a moved pose or repeated its begin event.");
             GD.Print("OPENNV_OWNED_CURRENT_SANDBOX_NATIVE_START_PASS detached=true captureBlocked=true transformedParent=true sharedSpatialPose=true retainedAfterMove=true beginOnce=true ordinaryMovement=unverified retail=unverified");
         }
-        finally { if (GodotObject.IsInstanceValid(actor)) actor.Free(); if (GodotObject.IsInstanceValid(parent)) parent.Free(); }
+        finally
+        {
+            if (GodotObject.IsInstanceValid(actor)) actor.Free();
+            if (GodotObject.IsInstanceValid(parent)) parent.Free();
+        }
     }
 }

@@ -39,31 +39,50 @@ internal static class OwnedTerminalProbe
             schema = "opennv-owned-terminal-source/v1",
             timestampUtc = DateTime.UtcNow,
             runtimeMvid = typeof(FalloutTerminal).Module.ModuleVersionId,
-            reference = reference.ToString(), terminal = basis.ToString(),
-            sourceHash = terminal.SourceHash, entries = terminal.Entries.Count,
-            selectedEntry = entryIndex, selectedFragment = selected.Program.Identity,
-            difficulty = terminal.Difficulty, terminalFlags = terminal.Flags, serverType = terminal.ServerType,
+            reference = reference.ToString(),
+            terminal = basis.ToString(),
+            sourceHash = terminal.SourceHash,
+            entries = terminal.Entries.Count,
+            selectedEntry = entryIndex,
+            selectedFragment = selected.Program.Identity,
+            difficulty = terminal.Difficulty,
+            terminalFlags = terminal.Flags,
+            serverType = terminal.ServerType,
             password = terminal.Password?.ToString(),
             menu = terminal.Entries.Select(entry => new
             {
-                index = entry.Index, flags = entry.Flags,
-                itemTextLength = entry.Text.Length, resultTextLength = entry.ResultText.Length,
-                note = entry.Note?.ToString(), submenu = entry.Submenu?.ToString(),
-                compiledSize = entry.Program.CompiledSize, locals = entry.Program.Locals.Count,
+                index = entry.Index,
+                flags = entry.Flags,
+                itemTextLength = entry.Text.Length,
+                resultTextLength = entry.ResultText.Length,
+                note = entry.Note?.ToString(),
+                submenu = entry.Submenu?.ToString(),
+                compiledSize = entry.Program.CompiledSize,
+                locals = entry.Program.Locals.Count,
                 references = entry.Program.References.Select(value => new
                 { form = value.Form?.ToString(), localIndex = value.LocalIndex }).ToArray(),
                 conditions = entry.Conditions.Select(condition => new
                 {
-                    condition.Function, condition.Flags, condition.Comparison, condition.RunOn,
-                    rawArgument1 = condition.Argument1, rawArgument2 = condition.Argument2, rawReference = condition.Reference
-                }).ToArray(), fragment = entry.Program.Identity
+                    condition.Function,
+                    condition.Flags,
+                    condition.Comparison,
+                    condition.RunOn,
+                    rawArgument1 = condition.Argument1,
+                    rawArgument2 = condition.Argument2,
+                    rawReference = condition.Reference
+                }).ToArray(),
+                fragment = entry.Program.Identity
             }).ToArray(),
             sources = sources.Select((record, index) => new
             {
-                identity = record.FormKey.ToString(), signature = record.Signature,
-                winner = record.Plugin.Name, masters = record.Plugin.Masters, sha256 = before[index]
+                identity = record.FormKey.ToString(),
+                signature = record.Signature,
+                winner = record.Plugin.Name,
+                masters = record.Plugin.Masters,
+                sha256 = before[index]
             }).ToArray(),
-            sourceUnchanged = true, recording = false,
+            sourceUnchanged = true,
+            recording = false,
             boundary = "source-reader/selected-compiled-binding-and-parser-only; no-world/menu-input/unlock/script-effects/campaign/native-process/retail-oracle; ordinary-terminal-and-parity-unverified"
         };
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

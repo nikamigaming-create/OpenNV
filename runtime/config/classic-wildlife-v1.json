@@ -1,0 +1,35 @@
+{
+  "Schema": "opennv-classic-wildlife/v1",
+  "Beasts": [
+    { "Art": "masrat", "Walk": 0.9, "Run": 5.2, "Girth": 0.35, "Timid": true },
+    { "Art": "mamrat", "Walk": 1.0, "Run": 5.0, "Girth": 0.5, "Timid": true },
+    { "Art": "mamurt", "Walk": 1.0, "Run": 5.2, "Girth": 0.4, "Timid": true },
+    { "Art": "mabran", "Walk": 1.0, "Run": 4.6, "Girth": 0.6, "Hunts": ["masrat"] },
+    { "Art": "mabrom", "Walk": 1.1, "Run": 5.6, "Girth": 0.9, "Timid": true },
+    { "Art": "maantt", "Walk": 1.2, "Run": 4.2, "Girth": 0.7, "Hunts": ["masrat"] },
+    { "Art": "mamant", "Walk": 1.0, "Run": 4.8, "Girth": 0.6, "Hunts": ["masrat", "mamrat", "mamurt"] },
+    { "Art": "mascrp", "Walk": 1.2, "Run": 5.5, "Girth": 0.9, "Hunts": ["mabrom", "mamant", "mamrat", "mamurt", "masrat", "maantt", "maddog"] },
+    { "Art": "mascp2", "Walk": 1.2, "Run": 5.5, "Girth": 0.7, "Hunts": ["mabrom", "mamant", "mamrat", "mamurt", "masrat", "maantt"] },
+    { "Art": "maddog", "Walk": 1.4, "Run": 8.0, "Girth": 0.45, "Hunts": ["mamrat", "mamurt", "masrat", "magcko", "mabrom"] },
+    { "Art": "magcko", "Walk": 1.1, "Run": 6.2, "Girth": 0.45, "Hunts": ["mascrp", "mascp2", "mamant", "masrat", "maantt"] },
+    { "Art": "magko2", "Walk": 1.1, "Run": 6.0, "Girth": 0.55, "Hunts": ["maantt", "masrat", "mamrat"] },
+    { "Art": "mafire", "Walk": 1.1, "Run": 6.0, "Girth": 0.6, "Hunts": ["mabrom", "maddog", "magcko", "mamant"] },
+    { "Art": "mathng", "Walk": 0.9, "Run": 3.4, "Girth": 0.8, "Hunts": ["masrat", "mamrat", "maddog"] },
+    { "Art": "maclw2", "Walk": 1.5, "Run": 7.8, "Girth": 0.6, "Hunts": ["mabrom", "mamant", "maddog", "mafire", "masrat"] },
+    { "Art": "maclaw", "Walk": 1.6, "Run": 9.0, "Girth": 1.0, "Hunts": ["mabrom", "mamant", "maddog", "mascrp", "mascp2", "mafire", "magcko", "mathng"] }
+  ],
+  "FirstGame": [
+    { "Zones": ["0", "1", "6", "7", "10", "12", "13", "14"], "Critter": 164, "Least": 5, "Most": 9, "Chance": 26 },
+    { "Zones": ["0", "1", "5", "6", "7", "10", "12", "13", "14"], "Critter": 11, "Least": 2, "Most": 5, "Chance": 26 },
+    { "Zones": ["0", "1", "7", "8", "10", "13", "14"], "Critter": 163, "Least": 4, "Most": 7, "Chance": 20 },
+    { "Zones": ["0", "2", "3", "4", "5", "6", "13"], "Critter": 162, "Least": 4, "Most": 8, "Chance": 20 },
+    { "Zones": ["2", "3", "4", "5"], "Critter": 166, "Least": 2, "Most": 4, "Chance": 22 },
+    { "Zones": ["2", "3", "4", "15"], "Critter": 164, "Least": 4, "Most": 7, "Chance": 14 },
+    { "Zones": ["1", "8", "9", "14"], "Critter": 159, "Least": 6, "Most": 11, "Chance": 26 },
+    { "Zones": ["15", "1", "10"], "Critter": 176, "Least": 3, "Most": 6, "Chance": 18 },
+    { "Zones": ["2", "8", "9"], "Critter": 165, "Least": 1, "Most": 2, "Chance": 9 },
+    { "Zones": ["11"], "Critter": 168, "Least": 1, "Most": 3, "Chance": 24 },
+    { "Zones": ["11", "9", "15"], "Critter": 163, "Least": 4, "Most": 7, "Chance": 18 },
+    { "Zones": ["11", "15"], "Critter": 159, "Least": 6, "Most": 10, "Chance": 18 }
+  ]
+}

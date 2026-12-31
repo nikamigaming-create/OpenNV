@@ -113,14 +113,26 @@ internal static class ReferenceReplay
                 double Value() => step.GetProperty("value").GetDouble();
                 switch (operation)
                 {
-                    case "load": world.LoadCell(FalloutCellSceneReader.Read(records, Target())); break;
-                    case "unload": scripts.UnloadCell(Target()); world.UnloadCell(Target()); break;
-                    case "furniture": furniture[Target()] = Form(Text("seat")); break;
+                    case "load":
+                        world.LoadCell(FalloutCellSceneReader.Read(records, Target()));
+                        break;
+                    case "unload":
+                        scripts.UnloadCell(Target());
+                        world.UnloadCell(Target());
+                        break;
+                    case "furniture":
+                        furniture[Target()] = Form(Text("seat"));
+                        break;
                     case "objective":
                         quests.ApplyObjective(new(Text("target"), step.GetProperty("index").GetUInt32(),
-                        Text("state") == "displayed", step.GetProperty("value").GetBoolean())); break;
-                    case "quest-variable": quests.SetVariable(Target(), Slot(Target(), Text("name")), Value()); break;
-                    case "reference-variable": world.Get(Target()).Write(Slot(Target(), Text("name")), Value()); break;
+                        Text("state") == "displayed", step.GetProperty("value").GetBoolean()));
+                        break;
+                    case "quest-variable":
+                        quests.SetVariable(Target(), Slot(Target(), Text("name")), Value());
+                        break;
+                    case "reference-variable":
+                        world.Get(Target()).Write(Slot(Target(), Text("name")), Value());
+                        break;
                     case "event":
                         var result = scripts.Dispatch(Target(), Text("name"),
                             step.TryGetProperty("actor", out var actor) ? Form(actor.GetString()!) : null,

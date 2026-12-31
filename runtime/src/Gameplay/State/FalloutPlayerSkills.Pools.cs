@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OpenNV.Runtime.Content;
 using OpenNV.Runtime.World.Actors;
 
@@ -106,11 +105,16 @@ internal sealed partial class FalloutPlayerSkills
         var before = _skillPools.GetValueOrDefault(value) ?? new();
         switch (operation.ToLowerInvariant())
         {
-            case "setav" or "setactorvalue": WriteUnmodifiedSkill(value, operand); return;
-            case "modav" or "modactorvalue": Publish(value, before with { Permanent = before.Permanent + operand }); return;
+            case "setav" or "setactorvalue":
+                WriteUnmodifiedSkill(value, operand);
+                return;
+            case "modav" or "modactorvalue":
+                Publish(value, before with { Permanent = before.Permanent + operand });
+                return;
             case "forceav" or "forceactorvalue":
                 var difference = operand - ReadSkill(value, FalloutActorValueRead.Current);
-                Publish(value, before with { Permanent = before.Permanent + difference }); return;
+                Publish(value, before with { Permanent = before.Permanent + difference });
+                return;
             default: throw new NotSupportedException($"Player skill command {operation} has no pool owner.");
         }
     }
@@ -157,7 +161,7 @@ internal sealed partial class FalloutPlayerSkills
             var identity = catalog.Single(skill => FalloutNativeTagSkillResolver.ActorValueName(_records, skill).Equals(name, StringComparison.OrdinalIgnoreCase));
             var source = _records.GetEffective(_records.RuntimeFormKey(identity.RuntimeFormId));
             return new FalloutPlayerSkillSource(value, source.FormKey, source.Plugin.Name,
-                Convert.ToHexString(SHA256.HashData(source.ReadData())).ToLowerInvariant());
+                source.ReadDataHash().ToLowerInvariant());
         }).ToArray();
     }
 

@@ -1,0 +1,277 @@
+; Only compile with TTW active. The caller owns the radio, world flags, Wren
+; and the trip. Release the trip's input lock before committing. Keep polling
+; through the child's first walk. TTW owns movement and every dialogue here.
+; 0 checks readiness without writing. 1 advances. Return -1 on failure,
+; 0 while waiting, 1 when ready (check) or handed over (advance).
+float iAction
+float fStep
+ref rTTW
+ref rBirth
+ref rChild
+ref rCradle
+ref rCard
+ref rRace
+ref rKit
+string_var sSigned
+string_var sNow
+int iBad
+int iStage
+int iChild
+int iBirthRun
+int iChildRun
+int iBook
+int iMenu
+int iHold
+; Counted in tens of frames at 60 a second, so that a fast computer does not wait less.
+float fWait
+int iIndex
+int iWhole
+float fScore
+float fTotal
+begin function {iAction}
+    SetFunctionValue -1
+    if iAction != 0 && iAction != 1
+        return
+    endif
+    let fStep := player.AuxVarGetFlt "_FCEastStep"
+    if fStep == 5
+        SetFunctionValue 1
+        return
+    endif
+    let iWhole := fStep
+    if fStep < 0 || fStep > 4 || fStep != iWhole
+        return
+    endif
+    if fStep > 0 && iAction == 0
+        SetFunctionValue 0
+        return
+    endif
+    ; Keep ordinary menus out of the transition budget. An active book
+    ; is a conflict. Observe that tick before refusing to touch the quest.
+    if MenuMode 1060
+        let iBook := 1
+    elseif MenuMode || player.AuxVarGetFlt "*FCWrenVoice" > 0 || player.AuxVarGetFlt "*FCWrenSay" || player.AuxVarGetFlt "*FCLMode" || player.AuxVarGetFlt "*FCLInspect"
+        SetFunctionValue 0
+        return
+    endif
+    let rTTW := GetFormFromMod "TaleOfTwoWastelands.esm" "001E0F"
+    let rBirth := GetFormFromMod "FalloutNV.esm" "01F388"
+    let rChild := GetFormFromMod "Fallout3.esm" "014E83"
+    if IsFormValid rTTW == 0 || IsFormValid rBirth == 0 || IsFormValid rChild == 0
+        if fStep >= 2
+            player.AuxVarSetFlt "*FCEastGate" 11
+        endif
+        return
+    endif
+    ; Native quests can keep moving after dispatch stops. Retain the
+    ; exact poll in session variables, never in the signed record.
+    if fStep >= 2
+        let iStage := GetStage rBirth
+        let iBirthRun := GetQuestRunning rBirth
+        let iChild := GetStage rChild
+        let iChildRun := GetQuestRunning rChild
+        let iMenu := GetActiveMenuMode
+        player.AuxVarSetFlt "*FCEastBirth" iStage
+        player.AuxVarSetFlt "*FCEastBirthRun" iBirthRun
+        player.AuxVarSetFlt "*FCEastChild" iChild
+        player.AuxVarSetFlt "*FCEastChildRun" iChildRun
+        player.AuxVarSetFlt "*FCEastMenu" iMenu
+        if iBook
+            player.AuxVarSetFlt "*FCEastGate" 10
+        endif
+    endif
+    if iBook
+        return
+    endif
+    if fStep < 2
+        let rCradle := GetFormFromMod "Fallout3.esm" "039562"
+        if IsFormValid rCradle == 0 || GetQuestRunning rBirth || GetStage rBirth || GetQuestRunning rChild || GetStage rChild
+            return
+        endif
+        if fStep == 1 && (player.GetParentCell) != (rCradle.GetParentCell)
+            SetFunctionValue 0
+            return
+        endif
+    elseif fStep == 2
+        if iStage < 80 || iStage > 100
+            player.AuxVarSetFlt "*FCEastGate" 20
+            return
+        endif
+        if iStage == 80 && iBirthRun == 0
+            player.AuxVarSetFlt "*FCEastGate" 21
+            return
+        endif
+        if iChild > 40 || GetStageDone rChild 50
+            player.AuxVarSetFlt "*FCEastGate" 26
+            return
+        endif
+        ; Stopping the old quest and starting the new one need not be
+        ; atomic. Neither an intermediate stage nor a stopped quest can
+        ; grant credit. Bound only these gaps, never a player's choice.
+        if iStage != 80 && iStage != 90 && iStage != 100
+            let iHold := 22
+        elseif iStage == 90 && iBirthRun == 0
+            let iHold := 23
+        elseif iStage == 100 && iChildRun == 0
+            if iBirthRun == 0 || iChild > 0
+                let iHold := 24
+            endif
+        endif
+        let fWait := player.AuxVarGetFlt "*FCEastWait"
+        if iHold
+            player.AuxVarSetFlt "*FCEastGate" iHold
+            if fWait >= 120
+                return
+            endif
+            let fWait := fWait + 60 * GetSecondsPassed
+            player.AuxVarSetFlt "*FCEastWait" fWait
+            SetFunctionValue 0
+            return
+        endif
+        if fWait
+            player.AuxVarErase "*FCEastWait"
+        endif
+        if iStage < 100 || iChild < 10
+            player.AuxVarSetFlt "*FCEastGate" 25
+            SetFunctionValue 0
+            return
+        endif
+        player.AuxVarSetFlt "_FCEastStep" 3
+        let fStep := 3
+    endif
+    if fStep == 3
+        ; Let the family scene and the playpen run. Catch the pre-book
+        ; checkpoint before the activation script can ask for 40 again.
+        if iChildRun == 0 || iChild < 10 || iChild > 40 || GetStageDone rChild 50
+            player.AuxVarSetFlt "*FCEastGate" 30
+            return
+        endif
+        if iChild < 40
+            player.AuxVarSetFlt "*FCEastGate" 31
+            SetFunctionValue 0
+            return
+        endif
+    elseif fStep == 4
+        if GetStageDone rChild 50 == 0 || iChild < 50 || iChildRun == 0
+            player.AuxVarSetFlt "*FCEastGate" 40
+            return
+        endif
+        ; Test only movement and looking. TTW still owns age restrictions.
+        if GetPlayerControlsDisabled 1 0 0 0 0 0 0 || GetPlayerControlsDisabled 0 0 0 0 1 0 0
+            player.AuxVarSetFlt "*FCEastGate" 41
+            SetFunctionValue 0
+            return
+        endif
+    endif
+    ; Entry and the book are the only checkpoints. Never edit or reissue
+    ; a signed record, or keep enforcing a character build after transfer.
+    if fStep >= 3
+        player.AuxVarSetFlt "*FCEastGate" 50
+    endif
+    let rCard := GetFormFromMod "OpenNV.esp" "000A50"
+    if IsFormValid rCard == 0 || player.AuxVarGetFlt "_FCLIssued" != 1 || player.AuxVarGetFlt "_FCLTray"
+        return
+    endif
+    if player.GetItemCount rCard != 1 || player.AuxVarSize "_FCLPhotoData" < 1 || player.AuxVarSize "_FCLScores" != 7
+        return
+    endif
+    let rRace := player.AuxVarGetRef "_FCLRace"
+    if IsFormValid rRace == 0 || player.GetRace != rRace
+        if fStep >= 3
+            player.AuxVarSetFlt "*FCEastGate" 51
+        endif
+        return
+    endif
+    let sSigned := player.AuxVarGetStr "_FCLName"
+    let sNow := player.GetName
+    if eval (sv_Length sSigned) == 0 || sSigned == "<no name>" || sSigned != sNow
+        let iBad := 1
+    endif
+    sv_Destruct sSigned sNow
+    if iBad
+        if fStep >= 3
+            player.AuxVarSetFlt "*FCEastGate" 52
+        endif
+        return
+    endif
+    if fStep >= 3
+        player.AuxVarSetFlt "*FCEastGate" 53
+    endif
+    while iIndex < 7
+        let fScore := player.AuxVarGetFlt "_FCLScores" iIndex
+        let iWhole := fScore
+        if fScore < 1 || fScore > 10 || fScore != iWhole
+            return
+        endif
+        let fTotal += fScore
+        let iIndex += 1
+    loop
+    if fTotal != 40
+        return
+    endif
+    if fStep >= 3
+        player.AuxVarSetFlt "*FCEastGate" 54
+    endif
+    if player.GetBaseAV Strength != player.AuxVarGetFlt "_FCLScores" 0 || player.GetBaseAV Perception != player.AuxVarGetFlt "_FCLScores" 1
+        return
+    endif
+    if player.GetBaseAV Endurance != player.AuxVarGetFlt "_FCLScores" 2 || player.GetBaseAV Charisma != player.AuxVarGetFlt "_FCLScores" 3
+        return
+    endif
+    if player.GetBaseAV Intelligence != player.AuxVarGetFlt "_FCLScores" 4 || player.GetBaseAV Agility != player.AuxVarGetFlt "_FCLScores" 5
+        return
+    endif
+    if player.GetBaseAV Luck != player.AuxVarGetFlt "_FCLScores" 6
+        return
+    endif
+    if fStep == 0
+        let rKit := CompileScript "FCVault/Kit.txt"
+        if eval !rKit
+            return
+        endif
+        if player.AuxVarGetFlt "*FCKitPlace" || player.AuxVarGetFlt "*FCKit" == 2
+            return
+        endif
+        if iAction == 0
+            SetFunctionValue 1
+            return
+        endif
+        ; Claim the one kit transfer before touching the bag. A partial
+        ; call must not append a second copy of Wren's note on retry.
+        player.AuxVarSetFlt "_FCEastStep" -1
+        Call rKit 2
+        if player.AuxVarGetFlt "*FCKitPlace" != 2 || player.AuxVarGetFlt "*FCKit" != 2
+            return
+        endif
+        player.AuxVarSetFlt "_FCEastStep" 1
+        SetFunctionValue 0
+        player.MoveTo rCradle
+        return
+    elseif fStep == 1
+        ; The black that BirthRoad.txt left over the eyes. Another drive needs them.
+        let rCradle := BuildRef (GetModIndex "OpenNV.esp") 8017
+        if eval IsReference rCradle
+            rCradle.SetPosEx 0 (0 - 27000) (0 - 900)
+        endif
+        ; Check the same identity after the cell change, before the first
+        ; native choice. The name and appearance already belong to the driver.
+        player.SetAngle Z 180
+        player.AuxVarSetFlt "_FCEastStep" 2
+        SetFunctionValue 0
+        StartQuest rBirth
+        SetStage rBirth 80
+        return
+    endif
+    if fStep == 3
+        ; The book normally starts its own timer before opening the menu.
+        ; Credit that same stage exactly once, never skip the return or escort.
+        player.AuxVarSetFlt "_FCEastStep" 4
+        player.AuxVarSetFlt "*FCEastGate" 42
+        SetFunctionValue 0
+        SetStage rChild 50
+        return
+    endif
+    player.AuxVarSetFlt "*FCEastGate" 0
+    player.AuxVarSetFlt "_FCEastStep" 5
+    SetFunctionValue 1
+end

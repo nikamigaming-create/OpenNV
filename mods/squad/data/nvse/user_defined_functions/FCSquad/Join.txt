@@ -1,0 +1,55 @@
+; Somebody joins: rWho, and rOrders, the list that squad.records() wrote into the plugin of the land.
+; Gives the place in the squad, 1 to 5, and 0 if there is none. Whoever is in it already keeps their place.
+ref rWho
+ref rOrders
+ref rMember
+ref rLand
+ref rCall
+int iSlot
+begin function { rWho, rOrders }
+    SetFunctionValue 0
+    if eval !(IsReference rWho) || !(IsFormValid rOrders) || rWho == player
+        return
+    endif
+    if eval !(rWho.IsActor) || rWho.GetDisabled || rWho.GetDead
+        return
+    endif
+    let rCall := CompileScript "FCSquad/Slot.txt"
+    let iSlot := Call rCall rWho
+    if iSlot
+        SetFunctionValue iSlot
+        return
+    endif
+    while iSlot < 5
+        let rMember := player.AuxVarGetRef "_FCSquad" iSlot
+        if eval !(IsReference rMember)
+            break
+        endif
+        let iSlot += 1
+    loop
+    if iSlot == 5
+        return
+    endif
+    ; Where they belong: Home.txt and Rest.txt ask for it when the player leaves.
+    let rLand := rWho.GetParentWorldspace
+    if eval !(IsFormValid rLand)
+        let rLand := rWho.GetParentCell
+    endif
+    if eval !(IsFormValid rLand)
+        return
+    endif
+    let rCall := CompileScript "FCSquad/Post.txt"
+    if eval !(Call rCall rWho rWho)
+        return
+    endif
+    player.AuxVarSetRef "_FCSquad" rWho iSlot
+    rWho.AuxVarSetRef "_FCSqOrders" rOrders
+    rWho.AuxVarSetFlt "_FCSqMove" 1
+    rWho.AuxVarSetRef "_FCSqLand" rLand
+    ; The game itself keeps whoever is essential from dying. They fall, and Down.txt keeps them there until somebody helps.
+    rWho.SetActorRefEssential 1
+    rWho.SetPlayerTeammate 1
+    let rCall := CompileScript "FCSquad/Apply.txt"
+    Call rCall rWho (iSlot + 1)
+    SetFunctionValue (iSlot + 1)
+end

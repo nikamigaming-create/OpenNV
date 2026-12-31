@@ -21,7 +21,8 @@ public partial class NativeReferenceEventsAudit
         var key = FalloutDialogueTopic.Find(records, "REFR", referenceId).FormKey;
         var quest = FalloutDialogueTopic.Find(records, "QUST", questId);
         var questHash = SHA256.HashData(quest.ReadData());
-        var cell = FalloutCellSceneReader.Read(records, world.Get(key).Cell); world.LoadCell(cell);
+        var cell = FalloutCellSceneReader.Read(records, world.Get(key).Cell);
+        world.LoadCell(cell);
         var placed = cell.References.Single(value => value.FormKey == key);
         var model = cell.BaseObjects[placed.Base].ModelPath ?? throw new InvalidDataException("Selected door has no source model.");
         Require(content.TryRead(model, null, out var bytes, out _), "Selected owned door model is absent.");
@@ -33,13 +34,16 @@ public partial class NativeReferenceEventsAudit
             RuntimeNifControllerPlayer Controller, RuntimeNativeReferenceEvents Events)
             Bind(FalloutReferenceWorld owner)
         {
-            var root = new Node3D(); AddChild(root); roots.Add(root);
+            var root = new Node3D();
+            AddChild(root);
+            roots.Add(root);
             var presentation = new RuntimeNativeReferencePresentation(owner, [placed], reference =>
             {
                 var transform = new Transform3D(GamebryoCoordinate.ConvertReferenceEuler(
                     new(reference.RotationRadians[0], reference.RotationRadians[1], reference.RotationRadians[2]), reference.Scale),
                     GamebryoCoordinate.ConvertVector(new(reference.Position[0], reference.Position[1], reference.Position[2])) * units);
-                var node = prototype.InstantiatePlaced(transform); node.SetMeta("opennv_reference_form_key", key.ToString());
+                var node = prototype.InstantiatePlaced(transform);
+                node.SetMeta("opennv_reference_form_key", key.ToString());
                 root.AddChild(node);
                 var controllers = NodeTraversal.SelfAndDescendants<RuntimeNifControllerPlayer>(node).ToArray();
                 RuntimeNativeDoorMotion.Attach(node, owner.Get(key), controllers, () => changes++);
@@ -74,13 +78,16 @@ public partial class NativeReferenceEventsAudit
             var observedOpening = live.Events.PlayerRouteDoor(key);
             Require(observedOpening.Open && observedOpening.Moving && !observedOpening.Pending && observedOpening.Error is null,
                 "Player route observation accepted opening target state as settled collision.");
-            live.Controller._Process(live.Controller.FiniteEffectDuration / 2); live.Motion.Synchronize();
+            live.Controller._Process(live.Controller.FiniteEffectDuration / 2);
+            live.Motion.Synchronize();
             var midPose = Pose(live.Node);
             var clock = JsonSerializer.Serialize(live.Controller.CaptureScriptState());
             live.Presentation.Apply(new(FalloutReferenceEffectKind.DoorOpenState, quest.FormKey, key, Enable: true));
             Require(clock == JsonSerializer.Serialize(live.Controller.CaptureScriptState()), "Repeated source target restarted the door clock.");
             var saved = JsonSerializer.Deserialize<FalloutReferenceSnapshot[]>(JsonSerializer.Serialize(world.Capture()))!;
-            using var cold = new FalloutReferenceWorld(records); cold.Restore(saved); cold.LoadCell(cell);
+            using var cold = new FalloutReferenceWorld(records);
+            cold.Restore(saved);
+            cold.LoadCell(cell);
             var restored = Bind(cold);
             Require(restored.Presentation.GetOpenState(key) == 2 && Pose(restored.Node) == midPose &&
                 JsonSerializer.Serialize(restored.Controller.CaptureScriptState()) == clock,
@@ -100,15 +107,18 @@ public partial class NativeReferenceEventsAudit
             {
                 Require(effect.Kind == FalloutReferenceEffectKind.DoorOpenState && effect.Target == key && !effect.Enable,
                     "Owned stage dispatched activation or another unbound effect.");
-                restored.Presentation.Apply(effect); effects++;
+                restored.Presentation.Apply(effect);
+                effects++;
             }, GetOpenState: restored.Presentation.GetOpenState));
             var stages = new FalloutQuestStages(records, quests, scripts.StageSteps,
                 _ => throw new NotSupportedException("Selected stage unexpectedly requires a condition owner."));
             stages.Enter(quest.FormKey, stage);
             Require(effects == 1 && !cold.Get(key).DoorOpen && restored.Presentation.GetOpenState(key) == 4,
                 "Winning authored stage did not close the actual source door.");
-            stages.Enter(quest.FormKey, stage); Require(effects == 1, "Retained stage repeated its result.");
-            restored.Controller._Process(restored.Controller.FiniteEffectDuration); restored.Motion.Synchronize();
+            stages.Enter(quest.FormKey, stage);
+            Require(effects == 1, "Retained stage repeated its result.");
+            restored.Controller._Process(restored.Controller.FiniteEffectDuration);
+            restored.Motion.Synchronize();
             Require(restored.Presentation.GetOpenState(key) == 3 && CollisionPose(restored.Node) == closed,
                 "Owned closing did not restore closed source collision.");
             var doorSnapshot = saved.Single(value => value.Reference == key);
@@ -118,7 +128,9 @@ public partial class NativeReferenceEventsAudit
                 DoorMotion = doorSnapshot.DoorMotion! with { Sha256 = changedHash },
                 ObjectAnimations = doorSnapshot.ObjectAnimations!.Select(value => value with { Sha256 = changedHash }).ToArray(),
             };
-            using var rejected = new FalloutReferenceWorld(records); rejected.Restore([drift]); rejected.LoadCell(cell);
+            using var rejected = new FalloutReferenceWorld(records);
+            rejected.Restore([drift]);
+            rejected.LoadCell(cell);
             try
             {
                 RuntimeNativeDoorMotion.RequireSavedSourceMatch(rejected.Get(key), live.Controller);

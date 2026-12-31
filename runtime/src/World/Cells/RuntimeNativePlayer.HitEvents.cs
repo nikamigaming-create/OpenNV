@@ -22,6 +22,9 @@ internal partial class RuntimeNativePlayer
     private FalloutFormKey? HitReference(Node? collider) => collider is null ? null :
         _hitReference?.Invoke(collider.GetInstanceId());
 
+    private void Impact(FalloutWeaponShot shot, FalloutFormKey? struck, Vector3 point) =>
+        _hitReferences?.Impact(shot.Projectile.Form, _presentationRecords!.RuntimeFormKey(0x14), shot.Weapon, struck, point);
+
     private bool MarkWeaponHit(FalloutFormKey? reference, FalloutFormKey attacker, FalloutFormKey weapon,
         FalloutReferenceHitKind kind)
     {

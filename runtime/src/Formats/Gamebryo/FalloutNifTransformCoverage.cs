@@ -16,9 +16,22 @@ internal struct FalloutNifBlendWeights
     {
         var value = unchecked((sbyte)priority);
         _count++;
-        if (!_active) { _highest = value; _active = true; }
-        else if (value > _highest) { _next = _highest; _hasNext = true; _highest = value; }
-        else if (value < _highest && (!_hasNext || value > _next)) { _next = value; _hasNext = true; }
+        if (!_active)
+        {
+            _highest = value;
+            _active = true;
+        }
+        else if (value > _highest)
+        {
+            _next = _highest;
+            _hasNext = true;
+            _highest = value;
+        }
+        else if (value < _highest && (!_hasNext || value > _next))
+        {
+            _next = value;
+            _hasNext = true;
+        }
     }
 
     internal void Gather(byte priority, float weight, float ease)
@@ -26,7 +39,11 @@ internal struct FalloutNifBlendWeights
         if (!float.IsFinite(weight) || weight < 0 || !float.IsFinite(ease) || ease is < 0 or > 1)
             throw new InvalidDataException("Controller interpolator has an invalid weight or ease.");
         var value = unchecked((sbyte)priority);
-        if (value == _highest) { _highestEase = Math.Max(_highestEase, ease); _highestSum += weight * ease; }
+        if (value == _highest)
+        {
+            _highestEase = Math.Max(_highestEase, ease);
+            _highestSum += weight * ease;
+        }
         else if (_hasNext && value == _next) _nextSum += weight * ease;
         if (!float.IsFinite(_highestSum) || !float.IsFinite(_nextSum))
             throw new InvalidDataException("Controller interpolator weight sum is not finite.");

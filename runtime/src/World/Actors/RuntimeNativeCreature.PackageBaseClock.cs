@@ -23,6 +23,7 @@ internal sealed partial class RuntimeNativeCreature
             _clock.Change(clock.Resource, clock.Sha256);
             SetMeta("opennv_selected_animation", clock.Resource);
         }
-        _clock.Restore(clock); _packageBaseAdoptFrame = Engine.GetProcessFrames();
+        _clock.Restore(clock);
+        _packageBaseAdoptFrame = Engine.GetProcessFrames();
     }
 }

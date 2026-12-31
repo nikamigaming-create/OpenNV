@@ -9,6 +9,7 @@ internal sealed class ReactiveCombatSkill
     internal const string SkillId = "source-reference-single-ray-combat/v1";
     internal const int MaximumShots = 12, MaximumMisses = 2;
     internal const float ExecutionLimitSeconds = 60, ReceiptLimitSeconds = 4;
+    private const float RaiseLimitSeconds = 1;
     private readonly ReactiveSteering _steering = new();
     private readonly List<BotCombatReceipt> _receipts = [];
     private readonly VerifiedBotSkillLibrary _skills;
@@ -21,6 +22,8 @@ internal sealed class ReactiveCombatSkill
     private Guid _attempt;
     private long _lastSample = -1;
     private float _elapsed, _waiting, _aiming, _obstructed, _stale;
+    // How long the aim button has been held without the gun coming up.
+    private float _raising;
     private int _misses, _recoveries, _reloads, _reloadLoaded, _reloadTotal;
     private bool _pendingObserved, _reusedVerification;
     internal bool Active { get; private set; }
@@ -74,14 +77,24 @@ internal sealed class ReactiveCombatSkill
         if (Active) throw new InvalidOperationException("A combat skill already owns ordinary input.");
         if (SelectThreat(state, target.Reference) is null)
             throw new InvalidOperationException("Combat requires an actual resident source threat targeting the player or a protected actor.");
-        _attempt = Guid.NewGuid(); _binding = state.Binding; _scene = state.Scene;
-        _reference = target.Reference; _sourceFault = target.SourceFault;
-        _weapon = state.Weapon?.Reference ?? ""; _ammunition = state.Weapon?.Ammunition ?? "";
+        _attempt = Guid.NewGuid();
+        _binding = state.Binding;
+        _scene = state.Scene;
+        _reference = target.Reference;
+        _sourceFault = target.SourceFault;
+        _weapon = state.Weapon?.Reference ?? "";
+        _ammunition = state.Weapon?.Ammunition ?? "";
         _projectile = state.Weapon?.Projectile;
-        _phase = "observing"; _failureKind = _error = null; Feedback = null;
-        _elapsed = _waiting = _aiming = _obstructed = _stale = 0;
-        _lastSample = -1; _misses = _recoveries = _reloads = 0;
-        _receipts.Clear(); _steering.Reset(); _beforeShot = null; _beforeTarget = null;
+        _phase = "observing";
+        _failureKind = _error = null;
+        Feedback = null;
+        _elapsed = _waiting = _aiming = _obstructed = _stale = _raising = 0;
+        _lastSample = -1;
+        _misses = _recoveries = _reloads = 0;
+        _receipts.Clear();
+        _steering.Reset();
+        _beforeShot = null;
+        _beforeTarget = null;
         _pendingObserved = false;
         _reusedVerification = _skills.IsVerified(state.Binding, _weapon, _ammunition);
         Active = true;
@@ -98,7 +111,8 @@ internal sealed class ReactiveCombatSkill
     private (string Kind, string Error)? SourceOwnerFailure(BotCombatObservation state,
         out BotCombatTarget target, out BotCombatWeapon weapon)
     {
-        target = null!; weapon = null!;
+        target = null!;
+        weapon = null!;
         var matches = state.Targets.Where(target => target.Reference == _reference).ToArray();
         if (matches.Length != 1 || !matches[0].Resident || !matches[0].Enabled)
             return ("observation-loss", "Combat target lost its unique resident source owner.");
@@ -143,7 +157,7 @@ internal sealed class ReactiveCombatSkill
                 return Refuse("observation-loss", "Combat camera/projectile pose is invalid.");
             if (!float.IsFinite(state.HitPoints) || !float.IsFinite(state.MaximumHitPoints) || state.MaximumHitPoints <= 0)
                 return Refuse("engine-owner", "Player vitals have no finite authoritative owner.");
-            if (state.HitPoints <= Math.Max(1, state.MaximumHitPoints * .15f))
+            if (!state.OutOfMedicine && state.HitPoints <= Math.Max(1, state.MaximumHitPoints * .15f))
                 return Refuse("safety-stop", "Player health requires ordinary healing or retreat.");
             if (state.Sample < _lastSample) return Refuse("observation-loss", "Combat observation revision regressed.");
             _elapsed += seconds;
@@ -154,7 +168,8 @@ internal sealed class ReactiveCombatSkill
                 if (_stale > 1) return Refuse("observation-loss", "No fresh native physics observation for combat.");
                 return new(default);
             }
-            _lastSample = state.Sample; _stale = 0;
+            _lastSample = state.Sample;
+            _stale = 0;
             var ownerFailure = SourceOwnerFailure(state, out var target, out var weapon);
             _sourceFault = target?.SourceFault ?? _sourceFault;
             if (ownerFailure is { } failure) return Refuse(failure.Kind, failure.Error);
@@ -173,7 +188,11 @@ internal sealed class ReactiveCombatSkill
                 _waiting += seconds;
                 if (weapon.Action is null && weapon.Loaded > _reloadLoaded &&
                     weapon.Loaded + weapon.Reserve == _reloadTotal && state.Firing.Shots == _beforeShot!.Firing.Shots)
-                { _phase = "aiming"; _waiting = _aiming = 0; _beforeShot = null; }
+                {
+                    _phase = "aiming";
+                    _waiting = _aiming = 0;
+                    _beforeShot = null;
+                }
                 else
                 {
                     if (_waiting > 6) return Refuse("receipt-refusal", "Ordinary reload produced no settled conserved ammunition receipt.");
@@ -195,8 +214,12 @@ internal sealed class ReactiveCombatSkill
             if (weapon.Loaded == 0)
             {
                 if (weapon.Reserve <= 0) return Refuse("safety-stop", "No carried source ammunition remains; ordinary inventory or retreat is required.");
-                _reloads++; _reloadLoaded = weapon.Loaded; _reloadTotal = weapon.Loaded + weapon.Reserve;
-                _beforeShot = state; _phase = "awaiting-reload"; _waiting = 0;
+                _reloads++;
+                _reloadLoaded = weapon.Loaded;
+                _reloadTotal = weapon.Loaded + weapon.Reserve;
+                _beforeShot = state;
+                _phase = "awaiting-reload";
+                _waiting = 0;
                 return new(new(false, 0, 0) { Combat = new(Reload: true) });
             }
             if (target.BodyRayReference != _reference || target.MuzzleRayReference != _reference)
@@ -216,10 +239,20 @@ internal sealed class ReactiveCombatSkill
             if (direction.LengthSquared() <= .0001f) return Refuse("observation-loss", "The combat body point overlaps the aiming origin.");
             var angle = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(forward), Vector3.Normalize(direction)), -1, 1));
             var aimReady = state.Binding.InputMode == "simulator" || weapon.Aiming;
-            if (angle > .025f || state.AimedReference != _reference || !aimReady)
+            _raising = aimReady ? 0 : _raising + seconds;
+            if (_raising > RaiseLimitSeconds)
+            {
+                // A menu or a loading screen let go of the button: let go too, and press it again.
+                _raising = 0;
+                return Aim(state, body, seconds, false);
+            }
+            if (angle > BotCombatAimEvidence.AllowedRadians(direction.Length()) || state.AimedReference != _reference || !aimReady)
                 return Aim(state, body, seconds, true);
-            _beforeShot = state; _beforeTarget = target; _pendingObserved = false;
-            _phase = "awaiting-shot"; _waiting = 0;
+            _beforeShot = state;
+            _beforeTarget = target;
+            _pendingObserved = false;
+            _phase = "awaiting-shot";
+            _waiting = 0;
             // Do not turn the camera or controller after accepting its live ray.
             return new(new(false, 0, 0) { Combat = new(Aim: true, Fire: true) });
         }
@@ -249,7 +282,7 @@ internal sealed class ReactiveCombatSkill
         var shot = state.Firing.Last;
         if (shot is null || shot.Ordinal != state.Firing.Shots || shot.Weapon != _weapon ||
             shot.Ammunition != _ammunition || shot.Projectile != _projectile || shot.Projectiles != 1 ||
-            weapon.Loaded != before.Weapon!.Loaded - 1 || weapon.Reserve != before.Weapon.Reserve)
+            !BotCombatReceipt.SpentOneRound(before.Weapon!.Loaded, before.Weapon.Reserve, weapon.Loaded, weapon.Reserve))
             return Refuse("receipt-refusal", "Actual shot/source/ammunition receipt does not match this ordinary fire attempt.");
         if (shot.PendingAtDischarge is < 0 or > 1 || state.Firing.PendingImpacts is < 0 or > 1)
             return Refuse("receipt-refusal", "The single-ray skill observed ambiguous impact ownership.");
@@ -263,19 +296,24 @@ internal sealed class ReactiveCombatSkill
         if (impact is null && shot.PendingAtDischarge == 1 &&
             (_pendingObserved || state.Firing.ImpactToken != before.Firing.ImpactToken))
             impact = state.Firing.LastImpact;
+        var fault = impact?.Error;
+        // What the shot did to another says nothing about the one aimed at.
+        if (impact?.Reference != _reference) impact = null;
         var contact = shot.Reference == _reference && impact is { Error: null, HealthDamage: > 0 } &&
-            impact.Reference == _reference && impact.Weapon == _weapon && impact.Projectile == _projectile && impact.HitEventMarked;
+            impact.Weapon == _weapon && impact.Projectile == _projectile && impact.HitEventMarked;
         var receipt = new BotCombatReceipt(before.Sample, state.Sample, before.Firing.Shots, state.Firing.Shots,
             _reference!, _weapon!, _ammunition!, _projectile!, before.Weapon!.Loaded, weapon.Loaded,
             before.Weapon.Reserve, weapon.Reserve, impact?.HealthBefore ?? _beforeTarget!.Health!.Value,
             impact?.HealthAfter ?? target.Health!.Value,
             contact ? impact!.HealthDamage : 0, contact, contact && impact!.Died, target.Dead, shot.Collider,
-            impact?.Error, new(before.Sample, _beforeTarget!.BodyOwner!, BotCombatObservation.Coordinates(_beforeTarget.BodyPoint!.Value),
+            fault, new(before.Sample, _beforeTarget!.BodyOwner!, BotCombatObservation.Coordinates(_beforeTarget.BodyPoint!.Value),
                 BotCombatObservation.Coordinates(before.Camera), BotCombatObservation.Coordinates(before.Forward),
                 BotCombatObservation.Coordinates(before.Muzzle), BotCombatObservation.Coordinates(before.MuzzleForward),
                 _beforeTarget.BodyRayReference!, _beforeTarget.MuzzleRayReference!, before.AimedReference!),
             _beforeTarget.Health!.Value, target.Health!.Value);
-        _receipts.Add(receipt); _beforeShot = null; _beforeTarget = null;
+        _receipts.Add(receipt);
+        _beforeShot = null;
+        _beforeTarget = null;
         if (!receipt.VerifiedShot) return Refuse("receipt-refusal", "A delivered fire edge is not verified ammunition/shot progress.");
         if (contact && (impact!.HealthBefore is null || impact.HealthAfter is null || !receipt.VerifiedContact))
             return Refuse("receipt-refusal", "Observed target health does not agree with this actual source damage receipt.");
@@ -283,7 +321,7 @@ internal sealed class ReactiveCombatSkill
         {
             var hitAlreadyDead = shot.Reference == _reference && impact is
             { Error: null, HealthBefore: <= 0, HealthAfter: <= 0, HealthDamage: 0, Died: false } &&
-                impact.Reference == _reference && impact.Weapon == _weapon && impact.Projectile == _projectile;
+                impact.Weapon == _weapon && impact.Projectile == _projectile;
             if (target.Dead && impact?.Died != true &&
                 (receipt.VerifiedContact || shot.Reference != _reference || hitAlreadyDead))
                 return Refuse("safety-stop", "Target died without an attributable player killing shot.");
@@ -296,13 +334,16 @@ internal sealed class ReactiveCombatSkill
         {
             if (shot.Reference == _reference)
                 return Refuse("engine-owner", "The actual target contact has no fresh attributed damage/Hit continuation receipt.");
-            _recoveries++; _misses++;
+            _recoveries++;
+            _misses++;
             if (!float.IsFinite(shot.DistanceMeters) || shot.DistanceMeters < Vector3.Distance(before.Muzzle, BeforeTargetPoint(before)) - .3f ||
                 _misses > MaximumMisses)
                 return Refuse("bot-policy", "Actual shot obstruction or repeated miss requires ordinary repositioning.");
         }
         else _misses = 0;
-        _phase = "aiming"; _waiting = _aiming = 0; _steering.Reset();
+        _phase = "aiming";
+        _waiting = _aiming = 0;
+        _steering.Reset();
         return new(default);
     }
 
@@ -311,8 +352,14 @@ internal sealed class ReactiveCombatSkill
     private Vector3 BeforeTargetPoint(BotCombatObservation before) =>
         before.Targets.Single(target => target.Reference == _reference).BodyPoint ?? before.Camera;
 
-    internal void Cancel(string reason) { if (Active) Finish(false, "cancelled", "cancelled", reason); }
-    internal void Abort(string kind, string error) { if (Active) Finish(false, "blocked", kind, error); }
+    internal void Cancel(string reason)
+    {
+        if (Active) Finish(false, "cancelled", "cancelled", reason);
+    }
+    internal void Abort(string kind, string error)
+    {
+        if (Active) Finish(false, "blocked", kind, error);
+    }
 
     // A new scene needs a fresh goal and target observation. Never abandon a
     // shot or reload whose ordinary input still needs its receipt.
@@ -329,7 +376,11 @@ internal sealed class ReactiveCombatSkill
 
     private void Finish(bool success, string phase, string? kind, string? error)
     {
-        Active = false; _phase = phase; _failureKind = kind; _error = error; _steering.Reset();
+        Active = false;
+        _phase = phase;
+        _failureKind = kind;
+        _error = error;
+        _steering.Reset();
         Feedback = new(_attempt, SkillId, _binding!, _scene!, _reference!, _weapon!, _ammunition!,
             success, phase, kind, error, _recoveries, _reloads, _reusedVerification, _receipts.ToArray(), _sourceFault);
     }

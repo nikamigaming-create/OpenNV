@@ -1,3 +1,4 @@
+using OpenNV.Runtime.SceneGraph;
 using Godot;
 using OpenNV.Runtime.Presentation.Rendering;
 
@@ -53,20 +54,20 @@ internal static class NativeOwnedMediaLoader
     private static AudioStreamWav? LoadWav(byte[] payload)
     {
         NativeOwnedMediaFormat.ValidateWav(payload);
-        return AudioStreamWav.LoadFromBuffer(
-            payload, new Godot.Collections.Dictionary());
+        return NativeHold.Keep(AudioStreamWav.LoadFromBuffer(
+            payload, NativeHold.Keep(new Godot.Collections.Dictionary())));
     }
 
     private static AudioStreamMP3? LoadMp3(byte[] payload)
     {
         NativeOwnedMediaFormat.ValidateMp3(payload);
-        return AudioStreamMP3.LoadFromBuffer(payload);
+        return NativeHold.Keep(AudioStreamMP3.LoadFromBuffer(payload));
     }
 
     private static AudioStreamOggVorbis? LoadOgg(byte[] payload)
     {
         _ = NativeOwnedMediaFormat.OggFormat(payload);
-        return AudioStreamOggVorbis.LoadFromBuffer(payload);
+        return NativeHold.Keep(AudioStreamOggVorbis.LoadFromBuffer(payload));
     }
 
     private static byte[] Read(

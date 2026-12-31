@@ -23,9 +23,17 @@ internal sealed class RecordedInputDeliveryJournal : IDisposable
         {
             _writer = new(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read), new UTF8Encoding(false)) { AutoFlush = true };
             try { Write(new { schema = "opennv-input-delivery-journal/v1", header, gameplayParity = "unverified" }); }
-            catch { _writer.Dispose(); throw; }
+            catch
+            {
+                _writer.Dispose();
+                throw;
+            }
         }
-        catch { _hash.Dispose(); throw; }
+        catch
+        {
+            _hash.Dispose();
+            throw;
+        }
     }
 
     internal void Append(string phase, long microseconds, object value)
@@ -38,7 +46,8 @@ internal sealed class RecordedInputDeliveryJournal : IDisposable
     private void Write(object value)
     {
         var line = JsonSerializer.Serialize(value, RecordedInputTape.Json);
-        _writer.WriteLine(line); RecordedInputTape.AppendHash(_hash, line);
+        _writer.WriteLine(line);
+        RecordedInputTape.AppendHash(_hash, line);
     }
 
     internal void Finish(long microseconds, string? error, object? state = null)
@@ -59,7 +68,11 @@ internal sealed class RecordedInputDeliveryJournal : IDisposable
                 gameplayParity = "unverified"
             }, RecordedInputTape.Json));
         }
-        finally { _writer.Dispose(); _hash.Dispose(); }
+        finally
+        {
+            _writer.Dispose();
+            _hash.Dispose();
+        }
     }
     public void Dispose() => Finish(_lastMicroseconds, "Receipt journal retired without an explicit completed segment.");
 }

@@ -30,8 +30,6 @@ internal sealed partial class RuntimeNativeCreature
         {
             if (!IsInsideTree()) throw new NotSupportedException("Creature Eat needs its live package-start pose.");
             var firstAdmission = IsFirstResidentProcedureAdmission(record);
-            if (!_initialPackageSelected && state.PackageAssignment is { Done: false } assignment && assignment.Package == record.FormKey && !firstAdmission)
-                throw new InvalidDataException("Saved active Creature Eat has no retained producer continuation.");
             if (firstAdmission && FalloutPackageSchedule.Read(record).Hour == -1)
                 throw new NotSupportedException("Deferred Creature Eat with unspecified start hour has no retained source assignment clock.");
             world.CaptureActorPackageStartLocation(actor, Skeleton.UnitsToMetres);

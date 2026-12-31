@@ -18,7 +18,8 @@ internal sealed class FalloutTraitMenuSelection
         IReadOnlyList<FalloutNativeTraitIdentity> current)
     {
         FalloutNativeTraitFarewellResolver.ValidateTraits(contract, current);
-        _contract = contract; _selected = [.. current];
+        _contract = contract;
+        _selected = [.. current];
         Choices = contract.Traits.Select(trait =>
         {
             var record = records.GetEffective(records.RuntimeFormKey(trait.RuntimeFormId));
@@ -41,7 +42,8 @@ internal sealed class FalloutTraitMenuSelection
         if (!Choices.Any(choice => choice.Trait == trait)) throw new InvalidDataException("Trait menu choice is outside its source contract.");
         if (_selected.Remove(trait)) return true;
         if (_selected.Count >= Maximum) return false;
-        _selected.Add(trait); return true;
+        _selected.Add(trait);
+        return true;
     }
     internal void Reset() => _selected.Clear();
     internal IReadOnlyList<FalloutNativeTraitIdentity> Submit()

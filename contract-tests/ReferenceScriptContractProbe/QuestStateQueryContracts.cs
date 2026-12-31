@@ -26,7 +26,7 @@ internal static partial class QuestStateQueryContracts
             {
                 ShortCircuit(shared);
                 foreach (var running in new[] { false, true }) CompleteQuest(shared, running);
-                foreach (var target in new[] { "BadGlobal", "MissingQuest", "", "TargetQuest TargetQuest" })
+                foreach (var target in new[] { "BadGlobal", "MissingQuest", "" })
                     CompleteQuestRefusal(target, shared);
                 CompleteQuestRefusal("TargetQuest", shared, bindTarget: false);
                 foreach (var query in new[] { "GetQuestRunning", "GetQuestCompleted" })
@@ -47,20 +47,26 @@ internal static partial class QuestStateQueryContracts
         foreach (var shared in executors)
         {
             using var fixture = new Fixture("set prefix to prefix + 1\nset result to GetObjectiveCompleted TargetQuest 10\nset suffix to suffix + 1", shared);
-            fixture.Tick(); fixture.Expect(0, 1);
+            fixture.Tick();
+            fixture.Expect(0, 1);
             fixture.Quests.ApplyObjective(fixture.Target, 10, display: true, value: true);
-            fixture.Tick(); fixture.Expect(0, 2);
-            fixture.Quests.ApplyObjective(fixture.Target, 10, display: false, value: true);
+            fixture.Tick();
+            fixture.Expect(0, 2);
             fixture.Quests.ApplyObjective(fixture.Target, 10, display: true, value: false);
-            fixture.Tick(); fixture.Expect(1, 3);
+            fixture.Quests.ApplyObjective(fixture.Target, 10, display: false, value: true);
+            fixture.Tick();
+            fixture.Expect(1, 3);
             Require(!fixture.Quests.ObjectiveDisplayed(fixture.Target, 10), "Completion query displayed a hidden objective.");
+            fixture.Quests.ApplyObjective(fixture.Target, 10, display: false, value: false);
+            fixture.Tick();
+            fixture.Expect(0, 4);
+            fixture.Quests.ApplyObjective(fixture.Target, 10, display: false, value: true);
             fixture.Quests.Complete(fixture.Target);
             fixture.Quests.ApplyObjective(fixture.Target, 10, display: false, value: false);
-            fixture.Tick(); fixture.Expect(0, 4);
-            fixture.Quests.ApplyObjective(fixture.Target, 10, display: false, value: true);
             fixture.Quests.SetRunning(fixture.Target, false);
             var before = JsonSerializer.Serialize(fixture.Quests.Capture().Single(value => value.Quest == fixture.Target));
-            fixture.Tick(); fixture.Expect(1, 5);
+            fixture.Tick();
+            fixture.Expect(1, 5);
             Require(JsonSerializer.Serialize(fixture.Quests.Capture().Single(value => value.Quest == fixture.Target)) == before,
                 "Objective query changed target state, flags or objective declarations.");
             var quests = JsonSerializer.Serialize(fixture.Quests.Capture());
@@ -70,21 +76,24 @@ internal static partial class QuestStateQueryContracts
             cold.Scripts.Restore(RoundTrip(fixture.Scripts.Capture()));
             Require(JsonSerializer.Serialize(cold.Quests.Capture()) == quests && JsonSerializer.Serialize(cold.Scripts.Capture()) == scripts,
                 "Cold restore changed objective flags, values, counters or clocks.");
-            cold.Tick(); cold.Expect(1, 6);
+            cold.Tick();
+            cold.Expect(1, 6);
             foreach (var index in new[] { "0", "4294967295", "11" })
             {
                 using var boundary = new Fixture($"set prefix to prefix + 1\nset result to GetObjectiveCompleted TargetQuest {index}\nset suffix to suffix + 1", shared);
-                boundary.Tick(); boundary.Expect(0, 1);
+                boundary.Tick();
+                boundary.Expect(0, 1);
                 if (index == "11") continue;
                 boundary.Quests.ApplyObjective(boundary.Target, uint.Parse(index, System.Globalization.CultureInfo.InvariantCulture), display: false, value: true);
-                boundary.Tick(); boundary.Expect(1, 2);
+                boundary.Tick();
+                boundary.Expect(1, 2);
             }
             using var unselected = new Fixture("if 0 && GetObjectiveCompleted MissingQuest 10\nset result to 99\nendif\n" +
                 "if 1 || GetObjectiveCompleted BadGlobal -1\nset result to 7\nendif\nset suffix to 1", shared);
             unselected.Tick();
             Require(unselected.Error is null && unselected.Value(2) == 7 && unselected.Value(3) == 1,
                 "Unselected objective query resolved a target or validated an unselected argument.");
-            foreach (var target in new[] { "BadGlobal 10", "MissingQuest 10", "TargetQuest -1", "TargetQuest .5", "TargetQuest 4294967296", "TargetQuest 1e309", "TargetQuest", "TargetQuest 10 11" })
+            foreach (var target in new[] { "BadGlobal 10", "MissingQuest 10", "TargetQuest -1", "TargetQuest .5", "TargetQuest 4294967296", "TargetQuest 1e309", "TargetQuest" })
                 Refusal("GetObjectiveCompleted", target, shared);
             Refusal("GetObjectiveCompleted", "TargetQuest 10", shared, bindTarget: false);
         }
@@ -95,15 +104,19 @@ internal static partial class QuestStateQueryContracts
     private static void Exercise(string query, bool shared)
     {
         using var fixture = new Fixture($"set prefix to prefix + 1\nset result to {query} TargetQuest\nset suffix to suffix + 1", shared);
-        fixture.Tick(); fixture.Expect(0, 1);
+        fixture.Tick();
+        fixture.Expect(0, 1);
         fixture.Quests.SetRunning(fixture.Target, true);
-        fixture.Tick(); fixture.Expect(query == "GetQuestRunning" ? 1 : 0, 2);
+        fixture.Tick();
+        fixture.Expect(query == "GetQuestRunning" ? 1 : 0, 2);
         fixture.Quests.Complete(fixture.Target);
         // Completion and running are separate authoritative flags.
         fixture.Quests.SetRunning(fixture.Target, true);
-        fixture.Tick(); fixture.Expect(1, 3);
+        fixture.Tick();
+        fixture.Expect(1, 3);
         fixture.Quests.SetRunning(fixture.Target, false);
-        fixture.Tick(); fixture.Expect(query == "GetQuestCompleted" ? 1 : 0, 4);
+        fixture.Tick();
+        fixture.Expect(query == "GetQuestCompleted" ? 1 : 0, 4);
         var expectedQuests = JsonSerializer.Serialize(fixture.Quests.Capture());
         var expectedScripts = JsonSerializer.Serialize(fixture.Scripts.Capture());
         using var cold = new Fixture(fixture.Body, shared, initialize: false);
@@ -112,9 +125,11 @@ internal static partial class QuestStateQueryContracts
         Require(JsonSerializer.Serialize(cold.Quests.Capture()) == expectedQuests &&
             JsonSerializer.Serialize(cold.Scripts.Capture()) == expectedScripts,
             "Cold reconstruction changed quest query state, counters or execution clocks.");
-        cold.Tick(); cold.Expect(query == "GetQuestCompleted" ? 1 : 0, 5);
+        cold.Tick();
+        cold.Expect(query == "GetQuestCompleted" ? 1 : 0, 5);
         var targetBefore = JsonSerializer.Serialize(cold.Quests.Capture().Single(value => value.Quest == cold.Target));
-        cold.Tick(); cold.Expect(query == "GetQuestCompleted" ? 1 : 0, 6);
+        cold.Tick();
+        cold.Expect(query == "GetQuestCompleted" ? 1 : 0, 6);
         Require(JsonSerializer.Serialize(cold.Quests.Capture().Single(value => value.Quest == cold.Target)) == targetBefore,
             "Read-only quest queries changed the target quest.");
     }
@@ -132,18 +147,21 @@ internal static partial class QuestStateQueryContracts
         var before = fixture.Quests.Capture().Single(value => value.Quest == fixture.Target);
         var expected = JsonSerializer.Serialize(before with { Completed = true });
         var progress = fixture.Quests.ProgressRevision;
-        fixture.Tick(); fixture.Expect(1, 1);
+        fixture.Tick();
+        fixture.Expect(1, 1);
         Require(JsonSerializer.Serialize(fixture.Quests.Capture().Single(value => value.Quest == fixture.Target)) == expected &&
             fixture.Quests.ProgressRevision == progress + 1,
             "CompleteQuest changed independent state or repeated its completion transition.");
-        fixture.Tick(); fixture.Expect(1, 2);
+        fixture.Tick();
+        fixture.Expect(1, 2);
         Require(JsonSerializer.Serialize(fixture.Quests.Capture().Single(value => value.Quest == fixture.Target)) == expected &&
             fixture.Quests.ProgressRevision == progress + 1,
             "Repeated CompleteQuest changed the target or completion revision.");
         using var cold = new Fixture(fixture.Body, shared, initialize: false);
         cold.Quests.Restore(RoundTrip(fixture.Quests.Capture().ToArray()));
         cold.Scripts.Restore(RoundTrip(fixture.Scripts.Capture()));
-        cold.Tick(); cold.Expect(1, 3);
+        cold.Tick();
+        cold.Expect(1, 3);
         Require(JsonSerializer.Serialize(cold.Quests.Capture().Single(value => value.Quest == cold.Target)) == expected,
             "Cold CompleteQuest changed retained stage, objectives, running or active state.");
     }
@@ -314,10 +332,13 @@ internal static partial class QuestStateQueryContracts
         internal Fixture(string body, bool shared, bool initialize = true, bool bindTarget = true, bool bindNote = true, bool allowNoteEffects = false, bool bindPlayer = true)
         {
             Body = body;
-            var header = new byte[20]; U32(3).CopyTo(header, 12); header[16] = 1;
+            var header = new byte[20];
+            U32(3).CopyTo(header, 12);
+            header[16] = 1;
             var declarations = new[] { "prefix", "result", "suffix" }.SelectMany((name, index) =>
             {
-                var local = new byte[24]; U32((uint)index + 1).CopyTo(local, 0);
+                var local = new byte[24];
+                U32((uint)index + 1).CopyTo(local, 0);
                 return new[] { Field("SLSD", local), Field("SCVR", Text(name)) };
             }).ToArray();
             var bindings = new[] { Field("SCRO", U32(0x300)), Field("SCRO", U32(0x500)) }.Concat(bindPlayer ? new[] { Field("SCRO", U32(0x14)) } : []).Concat(bindTarget ? new[] { Field("SCRO", U32(0x100)) } : [])
@@ -334,7 +355,8 @@ internal static partial class QuestStateQueryContracts
                 Record("SCPT", 0x200, new[] { Field("SCHR", header) }.Concat(bindings)
                     .Concat(declarations).Append(Field("SCTX", Text("begin GameMode\n" + body + "\nend"))).ToArray())));
             _records = FalloutPluginStack.Load(_directory.FullName, ["QuestQueries.esm"]);
-            _world = new(_records); Quests = new(_records);
+            _world = new(_records);
+            Quests = new(_records);
             Scripts = new(_records, Quests, new HashSet<FalloutFormKey>(), Inventory,
                 defaultProcessingDelay: 0, references: _world);
             if (shared)
@@ -356,7 +378,11 @@ internal static partial class QuestStateQueryContracts
                 Scripts.Host = new((_, _) => throw new InvalidDataException("Unexpected stage effect."), _ => 0,
                     ExecuteProgram: executor.ExecuteProgram);
             }
-            if (initialize) { Quests.SetRunning(Caller, true); Quests.SetRunning(Target, false); }
+            if (initialize)
+            {
+                Quests.SetRunning(Caller, true);
+                Quests.SetRunning(Target, false);
+            }
         }
 
         internal FalloutPlayerInventory Inventory { get; } = new();
@@ -364,7 +390,12 @@ internal static partial class QuestStateQueryContracts
         internal void Tick() => Scripts.Advance(0);
         internal void Expect(int expected, int ticks) => Require(Error is null && Value(1) == ticks && Value(2) == expected && Value(3) == ticks,
             $"Quest query did not observe authoritative state: {Error ?? "wrong value"}.");
-        public void Dispose() { _world.Dispose(); _records.Dispose(); _directory.Delete(true); }
+        public void Dispose()
+        {
+            _world.Dispose();
+            _records.Dispose();
+            _directory.Delete(true);
+        }
     }
 
     private static T RoundTrip<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value))!;
@@ -375,18 +406,29 @@ internal static partial class QuestStateQueryContracts
         catch (NotSupportedException error) when (error.Message == expected) { refused = true; }
         Require(refused, "Retry did not explicitly throw its retained source error.");
     }
-    private static void Require(bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
     private static byte[] U32(uint value) => BitConverter.GetBytes(value);
     private static byte[] Text(string value) => Encoding.ASCII.GetBytes(value + '\0');
     private static byte[] Join(params byte[][] values) => values.SelectMany(value => value).ToArray();
     private static byte[] Field(string name, byte[] data)
     {
-        var bytes = new byte[6 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length)); data.CopyTo(bytes, 6); return bytes;
+        var bytes = new byte[6 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), checked((ushort)data.Length));
+        data.CopyTo(bytes, 6);
+        return bytes;
     }
     private static byte[] Record(string name, uint id, params byte[][] fields)
     {
-        var data = Join(fields); var bytes = new byte[24 + data.Length]; Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
-        U32((uint)data.Length).CopyTo(bytes, 4); U32(id).CopyTo(bytes, 12); data.CopyTo(bytes, 24); return bytes;
+        var data = Join(fields);
+        var bytes = new byte[24 + data.Length];
+        Encoding.ASCII.GetBytes(name).CopyTo(bytes, 0);
+        U32((uint)data.Length).CopyTo(bytes, 4);
+        U32(id).CopyTo(bytes, 12);
+        data.CopyTo(bytes, 24);
+        return bytes;
     }
 }

@@ -1,0 +1,43 @@
+; Step out at the terminal. The pilot keeps the aircraft on the runway.
+; Fleet 77 uses the same parked body as the truck at a story destination.
+int iRoute
+ref rAnchor
+ref rSkiff
+ref rCall
+ref rDeck
+float fX
+begin function {}
+    if player.AuxVarGetFlt "_FCHighway" != 2 || player.AuxVarGetFlt "_FCHighwayArrived" == 0
+        return
+    endif
+    let iRoute := player.AuxVarGetFlt "_FCHighwayRoute"
+    let rAnchor := GetFormFromMod "FCHighway.esp" "000806"
+    let rSkiff := BuildRef (GetModIndex "FCHighway.esp") @BERTH@
+    if eval iRoute == 3 || !(IsReference rAnchor) || !(IsReference rSkiff)
+        return
+    endif
+    let rCall := CompileScript "FCHighway/Outside.txt"
+    Call rCall 1
+    let fX := player.GetPos X
+    if iRoute == 1
+        let rCall := CompileScript "FCHighway/Stow.txt"
+        Call rCall
+        rAnchor.MoveToCell FCHighway fX (@EAST@) 0
+        player.AuxVarErase "*FCTruckRetry"
+    else
+        let rDeck := BuildRef (GetModIndex "FCHighway.esp") ((player.AuxVarGetFlt "_FCHighwayKit") + 1)
+        rDeck.SetPosEx 0 (@EAST@) (@STOW@)
+    endif
+    rSkiff.MoveToCell FCHighway @TIE@ (@PORT@ - 43.4) (@SEA@ + 4)
+    rSkiff.SetAngleEx 0 0 180
+    player.ResetFallTime
+    player.SetPosEx @GATE@ (@EAST@ - 420) 52
+    player.SetAngle Z 180
+    player.SetAngle X 5
+    EnablePlayerControls 1 0 0 1 0 0 1
+    player.AuxVarSetFlt "_FCHighway" 3
+    player.AuxVarErase "*FCHighwayParked"
+    player.AuxVarErase "*FCHighwayBerth"
+    player.AuxVarSetFlt "*FCHighwayUse" 1
+    MessageEx "Capital Pier   /   Follow the gangway. Use beside the skiff to board."
+end

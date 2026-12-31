@@ -1,0 +1,18 @@
+; A Viper car can subsequently change hands. Release only our own NPC ride.
+ref rRival
+ref rDriver
+ref rCurrent
+ref rBase
+begin function {}
+    let rRival := player.AuxVarGetRef "_FCRoadRival"
+    let rDriver := player.AuxVarGetRef "_FCRoadDriver"
+    if eval (IsReference rRival) && (IsReference rDriver)
+        let rBase := GetFormFromMod "FCRoadCars.esp" "000841"
+        let rCurrent := DrvGetRideDriver rRival
+        if eval (rRival == rBase) && (rCurrent == rDriver) && ((DrvGetPlayerVehicle) != rRival)
+            DrvStopRide rRival 0
+        endif
+    endif
+    player.AuxVarErase "*FCRoadRetry"
+    player.AuxVarErase "*FCRoadWait"
+end

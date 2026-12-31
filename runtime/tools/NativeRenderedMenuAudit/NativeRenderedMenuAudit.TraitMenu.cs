@@ -36,8 +36,14 @@ public partial class NativeRenderedMenuAudit
             AddChild(clock);
             for (var frame = 0; frame < 6; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (ticks == 0) throw new InvalidDataException("Trait fixture has no advancing gameplay clock.");
-            var activeEntry = new RuntimeNativeTraitEntry(); entry = activeEntry; AddChild(activeEntry);
-            entry.Accepted += selection => { accepted = selection; activeEntry.ReleasePause(); };
+            var activeEntry = new RuntimeNativeTraitEntry();
+            entry = activeEntry;
+            AddChild(activeEntry);
+            entry.Accepted += selection =>
+            {
+                accepted = selection;
+                activeEntry.ReleasePause();
+            };
             entry.Failed += error => failed = error;
             entry.Configure(records, contract, []);
             menu = entry.GetChildren().OfType<NativeOwnedTraitMenu>().Single();
@@ -72,33 +78,51 @@ public partial class NativeRenderedMenuAudit
             var selectedPixels = await Pixels();
             if (Selected() != 1 || accepted is not null || baseline.AsSpan().SequenceEqual(selectedPixels))
                 throw new InvalidDataException("Trait pointer selection did not change the source marker/draft.");
-            Key(Godot.Key.Down); Key(Godot.Key.Enter); await Pixels();
+            Key(Godot.Key.Down);
+            Key(Godot.Key.Enter);
+            await Pixels();
             if (Selected() != 2 || accepted is not null) throw new InvalidDataException("Trait keyboard selection did not update the draft.");
-            Key(Godot.Key.Down); Key(Godot.Key.Enter); await Pixels();
+            Key(Godot.Key.Down);
+            Key(Godot.Key.Enter);
+            await Pixels();
             if (Selected() != 2) throw new InvalidDataException("Trait menu exceeded its source limit.");
-            Key(Godot.Key.R); await Pixels();
+            Key(Godot.Key.R);
+            await Pixels();
             if (Selected() != 0 || accepted is not null) throw new InvalidDataException("Trait Reset committed or retained selections.");
             rows[0].GrabFocus();
             var resetPixels = await Pixels();
             if (!baseline.AsSpan().SequenceEqual(resetPixels)) throw new InvalidDataException("Reset did not restore source pixels at matched focus.");
-            Key(Godot.Key.Enter); await Pixels();
+            Key(Godot.Key.Enter);
+            await Pixels();
             if (ticks != pausedTicks) throw new InvalidDataException("Trait input advanced paused gameplay.");
             var selected = State().GetProperty("selected").EnumerateArray().Select(value => value.GetProperty("runtimeFormId").GetUInt32()).ToArray();
-            Key(Godot.Key.A); await Pixels();
+            Key(Godot.Key.A);
+            await Pixels();
             if (accepted is null || !accepted.Select(value => value.RuntimeFormId).SequenceEqual(selected))
                 throw new InvalidDataException("Source Done shortcut did not submit the draft.");
             for (var frame = 0; frame < 6; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (GetTree().Paused || ticks == pausedTicks) throw new InvalidDataException("Done did not release native gameplay.");
-            entry.ReleasePause(); entry.Free(); entry = null; menu = null;
+            entry.ReleasePause();
+            entry.Free();
+            entry = null;
+            menu = null;
             GetTree().Paused = true;
-            entry = new RuntimeNativeTraitEntry(); AddChild(entry); entry.Configure(records, contract, []);
-            entry.ReleasePause(); entry.Free(); entry = null;
+            entry = new RuntimeNativeTraitEntry();
+            AddChild(entry);
+            entry.Configure(records, contract, []);
+            entry.ReleasePause();
+            entry.Free();
+            entry = null;
             if (!GetTree().Paused) throw new InvalidDataException("Trait disposal resumed a previously paused tree.");
             GetTree().Paused = false;
-            entry = new RuntimeNativeTraitEntry(); AddChild(entry); entry.Configure(records, contract, []);
-            entry.Free(); entry = null;
+            entry = new RuntimeNativeTraitEntry();
+            AddChild(entry);
+            entry.Configure(records, contract, []);
+            entry.Free();
+            entry = null;
             if (GetTree().Paused) throw new InvalidDataException("Trait tree exit leaked its pause.");
-            var zero = new FalloutTraitMenuSelection(records, contract, []); zero.Reset();
+            var zero = new FalloutTraitMenuSelection(records, contract, []);
+            zero.Reset();
             if (zero.Submit().Count != 0) throw new InvalidDataException("Trait menu rejected zero selections.");
             if (!source.TryRead("menus/trait_menu.xml", null, out var after, out _) || !hash.AsSpan().SequenceEqual(SHA256.HashData(after)))
                 throw new InvalidDataException("Trait fixture changed owned XML.");
@@ -125,6 +149,12 @@ public partial class NativeRenderedMenuAudit
                 boundary = "isolated-owned-trait-menu;campaign-native-timing-retail-and-XR-unverified"
             }));
         }
-        finally { entry?.Free(); clock?.Free(); GetTree().Paused = previousPause; RuntimeLiveContentSource.Clear(); }
+        finally
+        {
+            entry?.Free();
+            clock?.Free();
+            GetTree().Paused = previousPause;
+            RuntimeLiveContentSource.Clear();
+        }
     }
 }

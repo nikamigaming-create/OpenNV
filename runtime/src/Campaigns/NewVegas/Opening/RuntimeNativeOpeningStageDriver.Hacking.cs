@@ -28,28 +28,29 @@ internal partial class RuntimeNativeOpeningStageDriver
         RequireTerminalReference(reference);
         var world = _scripts.References!;
         var instance = world.Get(reference);
-        var terminal = FalloutTerminal.Read(_pluginStack, instance.Base);
         _ = world.TerminalHackResult(reference);
-        if (terminal.Difficulty > 4 || (terminal.Flags & 1) != 0 || instance.LockState is not null)
-            throw new NotSupportedException("This terminal needs its key-only, leveled or overridden difficulty owner.");
+        // A script may have locked it harder or easier than it was made.
+        var difficulty = world.GetLockLevel(reference) switch { <= 0 => (byte)0, <= 25 => (byte)1, <= 50 => (byte)2, <= 75 => (byte)3, <= 100 => (byte)4, _ => (byte)5 };
+        if (difficulty > 4) throw new InvalidOperationException("Only its password opens this terminal.");
         if (TerminalHacked(reference)) throw new InvalidOperationException("Terminal is already hacked.");
         if (world.TerminalHackLockedOut(reference, () => FalloutPlayerPerkNumericEffects.Apply(
                 20, 0, _playerSkills.PerkEntries, PlayerExperienceCondition)))
             throw new InvalidOperationException("This terminal is locked out.");
         RequireHackingConsequences(reference);
-        var request = FalloutHackingRequest.Read(_pluginStack, instance.Base, terminal.Difficulty, PlayerSkillValue("Science"));
+        var request = FalloutHackingRequest.Read(_pluginStack, instance.Base, difficulty, PlayerSkillValue("Science"));
         if (!float.IsFinite(request.CurrentScience) || request.CurrentScience < request.MinimumScience)
             throw new InvalidOperationException("Current Science is below this terminal's requirement.");
         var generationScience = FalloutHackingPerkEffects.ApplyScienceBonus(request.CurrentScience,
             _playerSkills.PerkEntries, PlayerExperienceCondition);
         _ = request.RequestedWords(_ => generationScience);
-        var result = -1; var fallback = 0;
+        var result = -1;
+        var fallback = 0;
         foreach (var name in new[] { "VeryEasy", "Easy", "Average", "Hard", "VeryHard" })
         {
             if (result >= 0) break;
             var threshold = unchecked((int)FalloutGameSettingIntegers.Read(_pluginStack, "iXPLevelHackComputer" + name));
             var reward = unchecked((int)FalloutGameSettingIntegers.Read(_pluginStack, "iXPRewardHackComputer" + name));
-            if (terminal.Difficulty <= threshold) result = reward; else fallback = reward;
+            if (difficulty <= threshold) result = reward; else fallback = reward;
         }
         var content = RuntimeLiveContentSource.Current ?? throw new InvalidOperationException("Owned dictionary source is absent.");
         if (!content.TryRead("menus/falloutdict.txt", null, out var bytes, out _))
@@ -61,15 +62,15 @@ internal partial class RuntimeNativeOpeningStageDriver
         var candidates = FalloutHackingCandidates.GenerateFromProcess(dictionary, request, _ => generationScience);
         var session = FalloutHackingLayout.CreateFromProcess(candidates)
             .CreateTransaction(value => value is >= (byte)'A' and <= (byte)'Z' or >= (byte)'a' and <= (byte)'z');
-        _hackingReference = reference; _hackingSession = session; _hackingOutcomeApplied = false;
+        _hackingReference = reference;
+        _hackingSession = session;
+        _hackingOutcomeApplied = false;
         _hackingReward = result >= 0 ? result : fallback;
         return session;
     }
 
     private void RequireHackingConsequences(FalloutFormKey reference)
     {
-        if (_scripts.References!.Ownership(reference).Owner is not null)
-            throw new NotSupportedException("Owned terminal hacking requires its crime/witness consequence owner.");
         _scripts.MiscStatistics.RequireIncrement(5);
         _scripts.Challenges.RequireStatisticIncrement(5);
     }
@@ -92,9 +93,15 @@ internal partial class RuntimeNativeOpeningStageDriver
                 _scripts.References!.SetTerminalHacked(reference, true);
                 RewardExperience(_hackingReward);
                 _scripts.MiscStatistics.Increment(5);
+                Achieve(new(FalloutDeedKind.UseSkill) { Skill = 40 });
+                BrokeInto(reference);
             }
         }
-        catch (Exception error) { FailTerminalHacking(reference, error); throw; }
+        catch (Exception error)
+        {
+            FailTerminalHacking(reference, error);
+            throw;
+        }
     }
 
     internal void FailTerminalHacking(FalloutFormKey reference, Exception error)
@@ -107,6 +114,7 @@ internal partial class RuntimeNativeOpeningStageDriver
     internal void EndTerminalHacking(FalloutFormKey reference)
     {
         if (_hackingReference != reference) return;
-        _hackingReference = null; _hackingSession = null;
+        _hackingReference = null;
+        _hackingSession = null;
     }
 }
