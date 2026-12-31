@@ -25,6 +25,7 @@
 #include <dsound.h>
 #include <sstream>
 #include <vector>
+#include "flight_trace.hpp"
 #ifdef OPENNV_PRIVATE_KEYS
 #include "frame_sink.hpp"
 #include "key_probe.hpp"
@@ -99,10 +100,25 @@ Hitches hitches;
 // Bounded main-loop timing. No pictures, GPU readbacks or file I/O per tick.
 // Keep the time spent in the ordinary quarter-second status update in the measurement.
 struct Intervals {
+    struct Work {
+        ULONGLONG cpu = 0;
+        IO_COUNTERS io{};
+
+        bool sample() {
+            FILETIME start, end, kernel, user;
+            if (!GetProcessTimes(GetCurrentProcess(), &start, &end, &kernel, &user) ||
+                !GetProcessIoCounters(GetCurrentProcess(), &io)) return false;
+            auto ticks = [](FILETIME t) { return (ULONGLONG(t.dwHighDateTime) << 32) | t.dwLowDateTime; };
+            cpu = ticks(kernel) + ticks(user);
+            return true;
+        }
+    } from;
+    bool trace = false;
     // Enough for a 14 minute crossing at 144 Hz. Allocate only in timing sessions.
     std::vector<double> values;
     size_t count = 0;
     double last = 0;
+    double first = 0;
     bool collecting = false;
     void tick(double now) {
         if (!collecting) return;
@@ -114,15 +130,28 @@ struct Intervals {
     std::string start() {
         if (collecting) return "timing already active";
         values.resize(128 * 1024);
+        trace = flight_trace::enabled();
+        if (trace && !from.sample()) return "no process counters";
         count = 0;
         collecting = true;
-        last = seconds();
+        first = last = seconds();
         return "timing";
     }
     std::string finish() {
         if (!collecting) return "timing was not active";
         collecting = false;
         if (count > values.size()) return "timing overflow";
+        if (trace) {
+            Work to;
+            if (!to.sample() || to.cpu < from.cpu || to.io.ReadOperationCount < from.io.ReadOperationCount ||
+                to.io.ReadTransferCount < from.io.ReadTransferCount) return "invalid process counters";
+            std::ostringstream window;
+            window.precision(17);
+            window << GetCurrentProcessId() << ' ' << GetCurrentThreadId() << ' ' << first << ' ' << last << ' '
+                   << (to.cpu - from.cpu) << ' ' << (to.io.ReadOperationCount - from.io.ReadOperationCount) << ' '
+                   << (to.io.ReadTransferCount - from.io.ReadTransferCount);
+            put(wire / "flight.window", window.str());
+        }
         std::ostringstream report;
         report << "intervals " << count;
         for (size_t i = 0; i < count; ++i) report << ' ' << values[i];

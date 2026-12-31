@@ -2,26 +2,32 @@
 
 FC_TRAVERSAL_XR=1 takes the same trip in TTWVR and the simulated headset, seen from outside only, through the settings of stream_wire.
 FC_GRAPHICS names a 32-bit d3d9.dll for the disposable game (DXVK, for example). Without it the game draws through Windows. Both runs use the
-same display layer. FC_CODE_SEEN names a folder for the game's code of the plain run, to compare with TTWVR's. FC_SMOOTH=1 adds our
+same display layer unless FC_GRAPHICS_DIRECT=1 selects ordinary D3D9 without the 9Ex capture wrapper.
+FC_CODE_SEEN names a folder for the game's code of the plain run, to compare with TTWVR's. FC_SMOOTH=1 adds our
 Smooth Land. FC_FAR=1 adds the player's own TTWVR far land pack, and FC_GRID=7 loads more
 land in full detail. FC_SPLIT=3 draws far land finer from twice the usual 1.5. FC_LOW=600 follows the ground at that height, at 154 km/h. FC_QUICK=5 flies the fast straight five times and nothing else, for a comparison of two such runs. FC_FILM names a folder
 for a film of one more such flight. It measures the game's address space, video memory and main-loop intervals, not GPU presentation.
 """
 import ctypes
+import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 
 import flight_film
+import flight_trace
+import heap_route
 import redirects
 import room
+import storage_trace
 import stream_wire
 import wire
 
-FAR = os.environ.get('FC_FAR', '')
+FAR = os.environ.get('FC_FAR') == '1'
 FAR_LAND = Path('D:/TTWVR/Filthy Flashlight/mods/TTWVR LOD Medium')      # the player's own copy, only read
 PLUGINS, EXTRA_MODS = (('TTWVR LOD.esp',) if FAR else ()), ()
 DISPLAY = (1920, 1080)
@@ -31,10 +37,15 @@ CLEAR = '(GetFormFromMod "FalloutNV.esm" "176574")'
 GRID = int(os.environ.get('FC_GRID', '5'))      # squares of land in full detail along each side, with the player in the middle
 WISHES = (*stream_wire.WISHES, ('iPresentInterval', 0), ('uGridsToLoad', GRID), ('uExterior Cell Buffer', (GRID + 1) ** 2))
 WIRE_MOD = stream_wire.WIRE_MOD
-LAYER = Path(__file__).resolve().parents[1] / 'dxvk-proof/build/d3d9.dll'
+HERE = Path(__file__).resolve()
+REPO = HERE.parents[3] if HERE.parents[1].name == 'vault' else HERE.parents[2]
+LAYER = REPO / 'local/flat-capture/build/d3d9.dll'
 CHOSEN = os.environ.get('FC_GRAPHICS')
+DIRECT = os.environ.get('FC_GRAPHICS_DIRECT') == '1'
 CODE = os.environ.get('FC_CODE_SEEN')
-SMOOTH = Path(__file__).resolve().parents[2] / 'worlds/vault/smooth-land/mod' if os.environ.get('FC_SMOOTH') == '1' else None
+SMOOTH = REPO / 'worlds/vault/smooth-land/mod' if os.environ.get('FC_SMOOTH') == '1' else None
+if SMOOTH and os.environ.get('FC_SMOOTH_MOD'):
+    SMOOTH = Path(os.environ['FC_SMOOTH_MOD']).resolve(strict=True)
 QUICK = int(os.environ.get('FC_QUICK', '0'))
 FILM = os.environ.get('FC_FILM')
 if FILM:
@@ -47,12 +58,36 @@ MB = 1 << 20
 VIEW_APART = 6                                 # of 255, on average, between the two ends of the straight. A still picture gives under one
 KINDS = {0x20000: 'private', 0x40000: 'mapped', 0x1000000: 'image'}
 RENDERER = stream_wire.RENDERER
+BUNDLE = os.environ.get('FC_GRAPHICS_MOD')
+if BUNDLE:
+    if DIRECT or CHOSEN or FILM:
+        raise ValueError('Use the combined mod by itself')
+    sys.path.insert(0, str(HERE.parents[1] / 'flat-dxvk'))
+    import OpenNVGraphics
+    SMOOTH = Path(BUNDLE).resolve(strict=True)
+    if not RENDERER:
+        DIRECT = True
+        CHOSEN = str(SMOOTH / OpenNVGraphics.FLAT)
 CONTROLS = next((up / 'ttwvr-seated-controls' for up in Path(__file__).resolve().parents if (up / 'ttwvr-seated-controls').is_dir()), None)
+if DIRECT and FILM:
+    raise RuntimeError('Direct D3D9 has no capture wrapper')
 if RENDERER:
-    if CHOSEN:
+    if CHOSEN or DIRECT:
         raise RuntimeError('TTWVR brings its own graphics layer')
     DISPLAY, WISHES = stream_wire.DISPLAY, stream_wire.WISHES
     launch_environment = stream_wire.launch_environment
+
+# Optional controls affect only a disposable INI. Verify what the engine
+# actually accepted instead of inferring it from the edited file.
+LOADING = {}
+for variable, key in (('FC_CELL_BUFFER', 'uExterior Cell Buffer:General'),
+                      ('FC_BACKGROUND_IO', 'bUseBackgroundFileLoader:BackgroundLoad')):
+    if variable in os.environ:
+        value = int(os.environ[variable])
+        if value < 0 or (variable == 'FC_BACKGROUND_IO' and value > 1):
+            raise ValueError(variable)
+        LOADING[key] = value
+        WISHES = (*WISHES, (key.split(':')[0], value))
 
 
 class Region(ctypes.Structure):
@@ -71,7 +106,6 @@ def address_space(pid):
         raise ctypes.WinError(ctypes.get_last_error())
     taken = {'private': 0, 'mapped': 0, 'image': 0, 'reserved': 0}
     free = largest = address = 0
-    blocks = {}
     piece = Region()
     try:
         while address < 0xFFFF0000 and kernel.VirtualQueryEx(process, address, ctypes.byref(piece), ctypes.sizeof(piece)):
@@ -81,15 +115,10 @@ def address_space(pid):
             else:
                 committed = piece.size if piece.state == 0x1000 else 0
                 taken[KINDS[piece.type] if committed else 'reserved'] += piece.size
-                block = blocks.setdefault(piece.allocation, [0, 0, KINDS[piece.type]])
-                block[0] += piece.size
-                block[1] += committed
             address = piece.base + piece.size
     finally:
         kernel.CloseHandle(ctypes.c_void_p(process))
-    return {**{kind: size // MB for kind, size in taken.items()}, 'free': free // MB, 'largest_hole': largest // MB,
-            'blocks': [[f'{base:08X}', size // MB, used // MB, kind] for base, (size, used, kind) in
-                       sorted(blocks.items(), key=lambda b: -b[1][0])[:12]]}
+    return {**{kind: size // MB for kind, size in taken.items()}, 'free': free // MB, 'largest_hole': largest // MB}
 
 
 def processor_ms(pid):
@@ -98,9 +127,13 @@ def processor_ms(pid):
     kernel.OpenProcess.restype = ctypes.c_void_p
     process = ctypes.c_void_p(kernel.OpenProcess(0x1000, False, pid))
     times = [ctypes.c_uint64() for _ in range(4)]
-    if not process.value or not kernel.GetProcessTimes(process, *map(ctypes.byref, times)):
+    if not process.value:
         raise ctypes.WinError(ctypes.get_last_error())
-    kernel.CloseHandle(process)
+    try:
+        if not kernel.GetProcessTimes(process, *map(ctypes.byref, times)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        kernel.CloseHandle(process)
     return (times[2].value + times[3].value) / 10000
 
 
@@ -115,14 +148,19 @@ def say(*words):
 
 
 def prepare(root):
-    if not RENDERER:
+    os.environ.pop('FC_DIRECT3D', None)
+    if not RENDERER and not DIRECT:
         shutil.copyfile(LAYER, root / 'game/d3d9.dll')
+    if CHOSEN and not BUNDLE:
         (root / 'checks').mkdir(exist_ok=True)
-        os.environ.pop('FC_DIRECT3D', None)
-    if CHOSEN:
-        other = root / 'game/FCGraphics.dll'
+        other = root / 'game' / ('d3d9.dll' if DIRECT else 'FCGraphics.dll')
         shutil.copyfile(CHOSEN, other)
-        os.environ.update(FC_DIRECT3D=str(other), DXVK_LOG_PATH=str(root / 'checks'), DXVK_LOG_LEVEL='info')
+        if not DIRECT:
+            os.environ['FC_DIRECT3D'] = str(other)
+            say('pools', os.environ.get('FC_PROJECTION_POOLS') or 'managed')
+        os.environ.update(DXVK_LOG_PATH=str(root / 'checks'), DXVK_LOG_LEVEL='info',
+                          DXVK_SHADER_CACHE_PATH=str(root / 'checks'))
+        say('graphics sha256', hashlib.sha256(other.read_bytes()).hexdigest())
     mods = stream_wire.prepare(root)
     if SMOOTH:
         if not (SMOOTH / 'NVSE/Plugins/OpenNVSmoothLand.dll').is_file():
@@ -132,7 +170,7 @@ def prepare(root):
         if not (FAR_LAND / PLUGINS[0]).is_file():
             raise RuntimeError('The far land pack is not installed')
         mods['Far land'] = FAR_LAND
-    if RENDERER:
+    if RENDERER and not os.environ.get('FC_PLAYER_LOADOUT'):
         # The simulated headset keeps showing the first picture that DLSS made. Our own controls module copies them another way.
         plugins = root / 'controls/NVSE/Plugins'
         plugins.mkdir(parents=True)
@@ -141,14 +179,54 @@ def prepare(root):
     return mods
 
 
+def select_graphics(profile, resources):
+    """Exercise the same selector a launch from MO2 uses on this disposable mod list."""
+    if not BUNDLE:
+        return
+    organizer = profile.parents[1]
+    game = organizer.parent / 'game'
+    rows = (profile / 'modlist.txt').read_text(encoding='utf-8-sig').splitlines()
+    mods = [organizer / 'overwrite', *(organizer / 'mods' / row[1:] for row in rows if row.startswith('+'))]
+
+    def resolve(name):
+        return next((mod / name for mod in mods if (mod / name).is_file()), None)
+
+    launch = OpenNVGraphics.Launch()
+    resources.callback(launch.finish)
+    mode = launch.begin(game, resolve)
+    say('selected', mode)
+    if mode != ('TTWVR' if RENDERER else 'flat'):
+        raise RuntimeError('Unexpected renderer from enabled mods')
+    if mode == 'flat':
+        checks = game.parent / 'checks'
+        os.environ.update(DXVK_LOG_PATH=str(checks), DXVK_LOG_LEVEL='info', DXVK_SHADER_CACHE_PATH=str(checks))
+        say('graphics sha256', OpenNVGraphics.digest(game / 'd3d9.dll'))
+
+
+def before_launch(profile):
+    if os.environ.get('FC_ROUND_TRIP'):
+        if not BUNDLE:
+            raise RuntimeError('The renderer switch requires the combined mod')
+        import switch_save
+        switch_save.prepare(profile, SMOOTH)
+
+
 def report_worker(root):
+    if os.environ.get('FC_FLIGHT_TRACE') == '1':
+        owner = wire.state().get('process')
+        for sink in ('land', 'dxvk'):
+            path = wire.WIRE / (sink + '.events')
+            if path.exists() and owner:
+                spans = flight_trace.read(path, int(owner), 0., float('inf'))
+                slowest = sorted(spans, key=lambda e: e.end - e.begin, reverse=True)[:6]
+                say('whole session', sink, [(e.label, round((e.end - e.begin) * 1000, 2), e.detail) for e in slowest])
     if RENDERER:
         stream_wire.report_worker(root)
         return
     for log in (root / 'checks').glob('*d3d9.log'):
         lines = log.read_text(errors='replace').splitlines()
         for line in lines:
-            if any(word in line for word in ('DXVK:', 'Driver', 'NVIDIA', 'err:', 'warn:')):
+            if any(word in line for word in ('DXVK:', 'Build:', 'Driver', 'NVIDIA', 'err:', 'warn:', 'd3d9.', 'dxvk.')):
                 say('dxvk', line[:160])
 
 
@@ -156,14 +234,72 @@ def measure(pid, place):
     say('memory', json.dumps({'place': place, **address_space(pid), 'video': video_memory(), 'fps': wire.state().get('fps')}))
 
 
+def observe_launch(resources):
+    from observe_modules import Witness
+    global observer
+    observer = Witness()
+    resources.callback(observer.close)
+
+
+def verified_modules(modules, game, *, renderer, chosen, direct, smooth):
+    names = {m['name'].casefold() for m in modules}
+    if not {'falloutnv.exe', 'nvse_1_4.dll', 'usvfs_x86.dll'} <= names:
+        raise RuntimeError('Incomplete private game')
+    if ('opennvsmoothland.dll' in names) != smooth or ('ttwvr.dll' in names) != renderer:
+        raise RuntimeError('Unexpected Gamebryo plugin set')
+    local_d3d = any(m.get('path') and Path(m['path']) == game / 'd3d9.dll' for m in modules)
+    if renderer and (chosen or direct or local_d3d or 'fcgraphics.dll' in names or 'opennvflat.dll' in names):
+        raise RuntimeError('Flat layer in stereo process')
+    if renderer and not {'ttwvr_dxvk_d3d9.dll', 'vulkan-1.dll'} <= names:
+        raise RuntimeError('Missing TTWVR graphics module')
+    if not renderer and any('ttwvr' in name and 'd3d9' in name for name in names):
+        raise RuntimeError('Stereo layer in flat process')
+    if chosen:
+        expected = game / ('d3d9.dll' if direct else 'FCGraphics.dll')
+        if not any(m.get('path') and Path(m['path']) == expected for m in modules):
+            raise RuntimeError(f'Expected graphics module did not load: {expected.name}')
+        if 'vulkan-1.dll' not in names:
+            raise RuntimeError('Missing Vulkan loader')
+    return sorted(name for name in names if any(s in name for s in ('smoothland', 'd3d9', 'fcgraphics', 'opennvflat', 'vulkan', 'ttwvr')))
+
+
 def loaded_modules(pid):
-    game = redirects.Game(pid)
-    game.close()
-    said = [name for _, _, name in game.modules if any(word in name.lower() for word in ('smoothland', 'd3d9', 'fcgraphics', 'vulkan'))]
+    session = observer.tool('process_attach', pid=pid, mode='observe')
+    try:
+        if session['mode'] != 'observe':
+            raise RuntimeError('Expected a read-only Win32 observer')
+        modules = observer.tool('process_modules', session_id=session['session_id'])
+        if SMOOTH and os.environ.get('FC_FLIGHT_TRACE') == '1':
+            targets = heap_route.inspect(observer, session, modules, wire.WIRE.parent / 'game')
+            say('heap jumps', targets)
+            if any('unresolved jump' in names or ('ttwvr.dll' in names) != RENDERER for names in targets.values()):
+                raise RuntimeError('The expected allocator routing could not be verified')
+    finally:
+        observer.tool('process_detach', session_id=session['session_id'])
+    said = verified_modules(modules, wire.WIRE.parent / 'game', renderer=RENDERER, chosen=CHOSEN,
+                            direct=DIRECT, smooth=bool(SMOOTH))
     log = wire.WIRE.parent / 'game/OpenNVSmoothLand.log'
     if SMOOTH and not log.is_file():
         raise RuntimeError('Smooth Land did not start')
+    if SMOOTH:
+        say('shared', hashlib.sha256((SMOOTH / 'NVSE/Plugins/OpenNVSmoothLand.dll').read_bytes()).hexdigest())
+        if 'land table on FormHeap: ready' not in log.read_text():
+            raise RuntimeError('Missing FormHeap initialization')
     return said + (log.read_text().splitlines() if SMOOTH else [])
+
+
+def check_shared(*, traversal=True):
+    if not SMOOTH:
+        return
+    notes = (wire.WIRE.parent / 'game/OpenNVSmoothLand.log').read_text().splitlines()
+    if not all(f'{feature}: on' in notes for feature in
+               ('short naps', 'ready textures', 'exact clock', 'far blocks in turn', 'no blinking land')):
+        raise RuntimeError('A Smooth Land hook is inactive')
+    status = [line.split(': ')[-1] for line in notes if line.startswith('land table on FormHeap:')]
+    say('heap lifetime', status)
+    expected = {'tracking'} if traversal else {'ready', 'tracking'}
+    if not status or status[-1] not in expected or not set(status) <= {'cleared', 'ready', 'tracking'}:
+        raise RuntimeError('Unverified land swap lifetime')
 
 
 def intervals(pid, seconds=6):
@@ -184,6 +320,27 @@ def noted(kind, flight):
     finally:
         stream_wire.INSTRUMENT = 'timing'
     notes = wire.WIRE / 'hitches.txt'
+    if os.environ.get('FC_HITCHES') == '1':
+        # Keep raw addresses in the disposable run. Report time grouped by
+        # image, including helper threads observed during the main wait.
+        from collections import Counter
+        import hitch_report
+        rows = notes.read_text()
+        frames = hitch_report.frames(rows)
+        image = lambda entry: entry.rpartition('+')[0].lower() or 'unknown'
+        inside = Counter()
+        callers = Counter()
+        for ms, stacks in frames:
+            for stack in stacks:
+                inside[image(stack[0])] += ms / len(stacks)
+                for module in set(map(image, stack)):
+                    callers[module] += ms / len(stacks)
+        others = Counter(image(stack[0]) for group in hitch_report.others(rows).values()
+                         for stack in group if stack)
+        say('sampled', len(frames), 'long frames', sum(len(s) for ms, s in frames), 'main samples',
+            'innermost ms', [(k, round(v, 1)) for k, v in inside.most_common(8)],
+            'inclusive ms', [(k, round(v, 1)) for k, v in callers.most_common(8)],
+            'worker samples', others.most_common(10))
     if CODE and notes.is_file():
         shutil.copyfile(notes, Path(CODE, f"hitches-{'ttwvr' if RENDERER else 'flat'}{'-smooth' if SMOOTH else ''}{kind}.txt"))
 
@@ -200,8 +357,13 @@ def restored(profile, pid):
     save = profile / 'saves/FlightStart.fos'
     if save.exists():
         raise RuntimeError('Expected a profile without this save')
+    stream_wire.checked('SetInCharGen 0')
     for _ in range(6):                          # it refuses while the land still settles
         time.sleep(5)
+        if wire.state().get('any_menu') == '1':
+            room.quiet()
+        if wire.state().get('any_menu') != '0':
+            raise RuntimeError('A menu is blocking the diagnostic save')
         say('save', wire.order('console', 'save ' + save.stem, 30))
         time.sleep(4)
         if save.is_file():
@@ -266,13 +428,22 @@ def see_code(pid, moment='start'):
 
 
 def run(profile):
+    say('profile', hashlib.sha256((profile / 'loadorder.txt').read_bytes()).hexdigest())
     if RENDERER:
         stream_wire.settle(profile)
     room.enter('Goodsprings')
     pid = int(wire.state()['process'])
-    say('graphics', 'TTWVR' if RENDERER else CHOSEN or 'Windows', loaded_modules(pid))
-    if RENDERER:
-        wire.order('console', JUMP, 30)
+    say('graphics', 'TTWVR' if RENDERER else CHOSEN or 'Windows', 'direct' if DIRECT else 'wrapped' if not RENDERER else 'stereo', loaded_modules(pid))
+    if os.environ.get('FC_ROUND_TRIP'):
+        import switch_save
+        switch_save.run(profile, pid, JUMP)
+        check_shared(traversal=False)
+        say('complete')
+        return
+    reload = RENDERER or os.environ.get('FC_RESTORE') == '1'
+    if reload:
+        if 'done:' not in (reply := wire.order('console', JUMP, 60)):
+            raise RuntimeError(f'Could not reach the save area: {reply}')
         restored(profile, pid)
     stream_wire.checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13', 'DisablePlayerControls 1 1 1 1 1 1 1',
                         f'let rFly := CompileScript "{stream_wire.FLY}"', 'SetGameMainLoopCallback rFly 1 1 1', refs='ref rFly\n')
@@ -280,6 +451,11 @@ def run(profile):
     if SPLIT:
         stream_wire.checked(f'SetNumericINISetting "fSplitDistanceMult:TerrainManager" {SPLIT}', 'SetFunctionValue 1')
         say('split', wire.script('GetNumericINISetting "fSplitDistanceMult:TerrainManager"'))
+    for key, expected in LOADING.items():
+        actual = wire.script(f'GetNumericINISetting "{key}"')
+        say('setting', key, actual)
+        if float(actual) != expected:
+            raise RuntimeError(f'Unexpected loading setting {key}={actual}')
     measure(pid, 'start')
     if CODE:
         see_code(pid)
@@ -293,13 +469,20 @@ def run(profile):
         measure(pid, place)
         say('result', json.dumps({'path': 'standing in ' + place, **intervals(pid)}))
     room.do('ToggleFirstPerson 1')
-    if not RENDERER:
-        wire.order('console', JUMP, 30)
+    if not reload:
+        if 'done:' not in (reply := wire.order('console', JUMP, 60)):
+            raise RuntimeError(f'Could not reach the start area: {reply}')
         time.sleep(4)
-    wire.order('console', 'tcl', 5)
-    for how, speed, origin in [(1, 8000, stream_wire.START)] * QUICK or FLIGHTS:
+    if 'done:' not in (reply := wire.order('console', 'tcl', 45)):
+        raise RuntimeError(f'Could not enable flight: {reply}')
+    for how, speed, origin in [(1, 3000 if LOW else 8000, stream_wire.START)] * QUICK or FLIGHTS:
         before = processor_ms(pid)
-        stream_wire.fly(how, speed, *origin)
+        with storage_trace.collect(os.environ.get('FC_HOST_STORAGE') == '1') as host:
+            values = stream_wire.fly(how, speed, *origin, low=LOW if QUICK else 0,
+                                     finish_route=how == 1 and os.environ.get('FC_FINISH_ROUTE') == '1')
+        if os.environ.get('FC_FLIGHT_TRACE') == '1':
+            result = flight_trace.report(wire.WIRE, pid, values, land=bool(SMOOTH), dxvk=bool(CHOSEN), host=host)
+            say('trace', json.dumps(result, separators=(',', ':')))
         say('processor', how, speed, round((processor_ms(pid) - before) / 1000, 2), 'seconds with settling')
         measure(pid, f'after flight at {speed}')
     if FILM:
@@ -310,10 +493,12 @@ def run(profile):
             check_view()
         say('complete')
         return
-    noted('', fast_straight)
+    if CODE or os.environ.get('FC_HITCHES') == '1':
+        noted('', fast_straight)
     if QUICK:
         if RENDERER:
             check_view()
+        check_shared()
         say('complete')
         return
     fight(pid)

@@ -1,5 +1,6 @@
 """Run a bounded wire test from lane.sh on a private desktop and disposable profile."""
 import argparse
+from contextlib import ExitStack
 import ctypes
 import os
 from pathlib import Path
@@ -10,10 +11,12 @@ import tempfile
 import time
 
 HERE = Path(__file__).resolve().parent
-LOCAL = HERE.parent
+LOCAL = Path(os.environ.get('FC_WIRE_LOCAL', HERE.parent)).resolve()
 CAPTURE = LOCAL / 'cast-runtime/tools/OpenNV.FlatCapture'
 TESTS = LOCAL.parents[1] / 'ttwvr-seated-controls/tests'
 sys.path[:0] = [str(CAPTURE), str(TESTS)]
+if (HERE.parents[2] / 'mods/road-voice').is_dir():
+    sys.path.append(str(HERE.parents[2] / 'mods/road-voice'))
 import flat_desktop as booth
 import flat_game as flat
 import slot
@@ -24,6 +27,8 @@ def stage(root, target, hall, trial):
     game = root / 'game'
     game.mkdir()
     wrappers = set() if getattr(trial, 'RENDERER', False) else {'dsound.dll', 'd3d9.dll'}
+    if getattr(trial, 'DIRECT', False):
+        wrappers.discard('d3d9.dll')
     native_sound = getattr(trial, 'NATIVE_SOUND', False) or trial.__name__ == 'opening_flat' or (
         trial.__name__ == 'trip_wire' and os.environ.get('FC_TRIP_NATIVE_SOUND') == '1')
     if native_sound:
@@ -60,6 +65,12 @@ def stage(root, target, hall, trial):
         else:
             mods['Trial'] = prepared
         plugins.extend(trial.PLUGINS)
+    if os.environ.get('FC_PLAYER_LOADOUT'):
+        if (target != 'ttw' or trial.__name__ != 'graphics_wire' or os.environ['FC_PLAYER_LOADOUT'] != 'OpenNV'
+                or not (os.environ.get('FC_ROUND_TRIP') or trial.QUICK)):
+            raise ValueError('Expected a private TTW flight or save test')
+        import profile_trial
+        return profile_trial.stage(root, hall, mods, trial)
     start = f'{len(flat.MASTERS[target]):02X}000B00'
     wishes = [('SCharGenQuest', start), ('SLocalSavePath', '__MO_Saves\\\\'),
               ('bMusicEnabled', 0), ('fDefaultMusicVolume', 0), ('fMainMenuMusicVolume', 0),
@@ -77,7 +88,7 @@ def silent_start(games):
     print(faults.read_text(errors='replace')[-3000:] if faults.is_file() else 'no faults written', flush=True)
 
 
-def worker(args):
+def worker(args, resources):
     desktop = booth.guard()
     import camera
     camera.probe()
@@ -91,8 +102,12 @@ def worker(args):
     sys.path.insert(0, str(args.trials))
     trial = importlib.import_module(args.test)
     profile = stage(root, args.target, args.hall, trial)
+    if hasattr(trial, 'select_graphics'):
+        trial.select_graphics(profile, resources)
     if hasattr(trial, 'before_launch'):
         trial.before_launch(profile)
+    if hasattr(trial, 'observe_launch'):
+        trial.observe_launch(resources)
     env = dict(os.environ, OPENNV_WIRE=str(wire.WIRE), FC_PRIVATE_WIRE='1',
                PATH=flat.STEAM + ';' + os.environ['PATH'])
     env.pop('FC_PRIVATE_RENDERER', None)
@@ -157,7 +172,8 @@ def main():
     parser.add_argument('--root', type=Path)
     args = parser.parse_args()
     if args.root:
-        worker(args)
+        with ExitStack() as resources:
+            worker(args, resources)
         return 0
     if not (args.hall / 'OpenNV.esp').is_file():
         parser.error('Missing hall build')

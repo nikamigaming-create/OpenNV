@@ -1,0 +1,187 @@
+import json
+import os
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import OpenNVGraphics as graphics
+import build
+import measure
+
+
+class Graphics(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.game, self.mod = self.root / 'game', self.root / 'mod'
+        self.game.mkdir()
+        (self.game / 'FalloutNV.exe').touch()
+        self.target = self.game / 'd3d9.dll'
+        self.binary = self.mod / graphics.FLAT
+        self.land = self.mod / graphics.LAND
+        self.vr = self.mod / graphics.VR
+        for file in (self.binary, self.land):
+            file.parent.mkdir(parents=True)
+            file.write_bytes(file.name.encode())
+        self.binary.with_name('build.json').write_text(json.dumps(
+            {graphics.FLAT: graphics.digest(self.binary), graphics.LAND: graphics.digest(self.land)}))
+        self.launch = graphics.Launch()
+
+    def resolve(self, path):
+        return str(self.mod / path) if (self.mod / path).is_file() else ''
+
+    def test_toggle_between_launches(self):
+        for stereo in (False, True, False):
+            if stereo:
+                self.vr.touch()
+            else:
+                self.vr.unlink(missing_ok=True)
+            self.assertEqual(self.launch.begin(self.game, self.resolve), 'TTWVR' if stereo else 'flat')
+            self.assertEqual(self.target.is_file(), not stereo)
+            if not stereo:
+                self.assertTrue(self.binary.samefile(self.target))
+            with self.assertRaises(RuntimeError):
+                self.launch.begin(self.game, self.resolve)
+            self.launch.finish()
+            self.launch.finish()
+            self.assertFalse(self.target.exists())
+            self.assertTrue(self.binary.exists())
+
+    def test_do_not_claim_existing_or_replaced_file(self):
+        self.target.write_bytes(b'player file')
+        with self.assertRaises(RuntimeError):
+            self.launch.begin(self.game, self.resolve)
+        self.launch.finish()
+        self.assertEqual(self.target.read_bytes(), b'player file')
+        self.target.unlink()
+        self.launch.begin(self.game, self.resolve)
+        self.target.unlink()
+        self.target.write_bytes(b'changed while running')
+        with self.assertRaises(RuntimeError):
+            self.launch.finish()
+        self.assertEqual(self.target.read_bytes(), b'changed while running')
+
+    def test_unrelated_profile_and_mismatched_pair(self):
+        self.assertEqual(self.launch.begin(self.game, lambda name: None), 'inactive')
+        self.land.write_bytes(b'new version')
+        with self.assertRaises(RuntimeError):
+            self.launch.begin(self.game, self.resolve)
+        self.assertFalse(self.target.exists())
+
+    def test_organizer_callbacks(self):
+        callbacks = {}
+        organizer = SimpleNamespace(
+            onAboutToRun=lambda handler: callbacks.setdefault('start', handler) is handler,
+            onFinishedRun=lambda handler: callbacks.setdefault('end', handler) is handler,
+            managedGame=lambda: SimpleNamespace(gameDirectory=lambda: SimpleNamespace(absolutePath=lambda: str(self.game))),
+            resolvePath=self.resolve)
+        with patch.dict('sys.modules', mobase=SimpleNamespace(IPlugin=object)):
+            plugin = graphics.createPlugin()
+        self.assertTrue(plugin.init(organizer))
+        self.assertTrue(callbacks['start'](str(self.game / 'other.exe')))
+        self.assertFalse(self.target.exists())
+        for name in ('nvse_loader.exe', 'FalloutNV.exe'):
+            app = str(self.game / name)
+            self.assertTrue(callbacks['start'](app))
+            callbacks['end']('unrelated.exe', 0)
+            self.assertTrue(self.target.samefile(self.binary))
+            callbacks['end'](app, 1)
+            self.assertFalse(self.target.exists())
+        self.assertTrue(callbacks['start']('FalloutNV.exe', object(), '-test'))
+        self.assertTrue(self.target.samefile(self.binary))
+        callbacks['end']('FalloutNV.exe', 0)
+        self.assertFalse(self.target.exists())
+        self.assertTrue(callbacks['start'](str(self.root / 'FalloutNV.exe'), object(), ''))
+        self.assertFalse(self.target.exists())
+        self.vr.touch()
+        self.assertTrue(callbacks['start'](app))
+        self.assertFalse(self.target.exists())
+        callbacks['end'](app, 0)
+        self.vr.unlink()
+        self.assertTrue(callbacks['start'](app))
+        self.assertTrue(self.target.samefile(self.binary))
+        callbacks['end'](app, 0)
+        self.assertFalse(self.target.exists())
+
+    def test_full_profile_keeps_the_same_selector(self):
+        for mode in ('flat', 'stereo'):
+            args = measure.arguments([mode, '--profile', 'OpenNV', '--mod', str(self.mod), '--trace', '--storage'])
+            _, env, _ = measure.trial(args)
+            self.assertEqual(env['FC_HOST_STORAGE'], '1')
+            self.assertEqual(env['FC_PLAYER_LOADOUT'], 'OpenNV')
+            self.assertEqual(env['FC_GRAPHICS_MOD'], str(self.mod))
+            self.assertEqual(env['FC_TRAVERSAL_XR'], str(int(mode == 'stereo')))
+
+    def test_racing_existing_target(self):
+        def raced(binary, path):
+            path.write_bytes(b'new file')
+            raise FileExistsError(path)
+
+        with patch.object(os, 'link', raced), self.assertRaises(FileExistsError):
+            self.launch.begin(self.game, self.resolve)
+        self.launch.finish()
+        self.assertEqual(self.target.read_bytes(), b'new file')
+
+    def test_private_launch_does_not_inherit_diagnostics(self):
+        for mode in ('flat', 'stereo', 'switch', 'windows'):
+            args = measure.arguments([mode, '--mod', str(self.mod)])
+            with patch.dict(os.environ, FC_FILM='on', FC_DIRECT3D='foreign', DXVK_CONFIG='other'):
+                command, env, minutes = measure.trial(args)
+            self.assertNotIn('FC_FILM', env)
+            self.assertNotIn('FC_DIRECT3D', env)
+            self.assertEqual('DXVK_CONFIG' in env, mode == 'flat')
+            self.assertEqual('FC_GRAPHICS_MOD' in env, mode in ('flat', 'stereo'))
+            self.assertEqual(command[3].name, 'round_trip.py' if mode == 'switch' else 'private_run.py')
+            self.assertGreater(minutes, 0)
+
+
+class Recipe(unittest.TestCase):
+    def test_refuse_wrong_or_missing_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'd3d9.dll'
+            path.write_bytes(b'not an x86 DLL')
+            with self.assertRaises(ValueError):
+                build.verify(path)
+            with self.assertRaises(ValueError):
+                build.check_source(path.parent)
+        for text in ('', 'xx'):
+            with self.assertRaises(ValueError):
+                build.replace_once(text, 'x', 'y')
+
+    def test_anchors_require_the_expected_revision(self):
+        with self.assertRaises(ValueError):
+            build.overlay('src/d3d9/d3d9_device.cpp', 'other source')
+        self.assertIn('OpenNV flat', build.overlay('version.h.in', '"@VCS_TAG@"'))
+        portable = build.overlay('src/util/config/config.cpp',
+                                 r'    { R"(\\Fallout( -)? New Vegas.*\\(FalloutNV)?(Launcher)?\.exe$)", {{')
+        self.assertIn(r'\\FalloutNV(Launcher)?\.exe$', portable)
+        self.assertNotIn('d3d9.openNvWaitOutsideLock', portable)
+        self.assertIn('d3d9.openNvTexturePacking', portable)
+        options = build.overlay('src/d3d9/d3d9_options.cpp', '    this->extraFrontbuffer = false;')
+        self.assertIn('config.getOption<bool>("d3d9.openNvWaitOutsideLock", false)', options)
+        device = build.overlay('src/util/util_unmap.h', '    MemoryFilePool();\nreturn m_allocation > 0;;')
+        self.assertIn('MemoryFilePool(bool pack = false)', device)
+        self.assertIn('return m_allocation >= 0;', device)
+
+    def test_fence_lifetime_and_rotation_order(self):
+        sample = """    m_parent->SetMostRecentlyUsedSwapchain(this);
+      PresentImage(presentInterval);
+      return D3D_OK;
+      return D3DERR_DEVICEREMOVED;
+#endif
+    }
+  }
+    SyncFrameLatency();"""
+        source = build.overlay_swapchain(sample)
+        names = ('m_openNvPending.synchronize()', 'PresentImage(presentInterval)',
+                 'sync::SyncPoint point(', 'm_openNvPending = point', 'lock = D3D9DeviceLock{}',
+                 'point.synchronize()')
+        order = [source.index(name) for name in names]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(source.count('SyncFrameLatency();'), 1)
+        self.assertNotIn('m_wctx', source.split('lock = D3D9DeviceLock{}')[1])
+
+
+if __name__ == '__main__':
+    unittest.main()

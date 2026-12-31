@@ -12,7 +12,7 @@ if not defined VSCMD_ARG_TGT_ARCH (
 if errorlevel 1 exit /b 1
 set "out=%CD%\..\..\local\flat-capture\build"
 if not exist "%out%" mkdir "%out%"
-python -B forward.py "%out%"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%CD%\Write-Forwarders.ps1" -OutputDirectory "%out%"
 if errorlevel 1 exit /b 1
 cl /nologo /std:c++17 /EHsc /W4 /O2 /permissive- /MD /LD /I"%out%" projection.cpp /Fo:"%out%\projection.obj" /Fe:"%out%\d3d9.dll" /link /DEF:presentation.def /IMPLIB:"%out%\projection.lib"
 if errorlevel 1 exit /b 1

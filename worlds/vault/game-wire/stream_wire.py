@@ -53,7 +53,7 @@ def say(*words):
 
 
 def checked(*lines, refs=''):
-    result = room.do(*lines, refs=refs)
+    result = wire.script(refs + 'begin function {}\n' + '\n'.join(lines) + '\nSetFunctionValue 1\nend', 45)
     if result not in ('1', '1.0'):
         raise RuntimeError(f'Flight setup failed: {result}')
 
@@ -118,7 +118,7 @@ def check_motion(how, speed, travelled, simulated, ticks, loops, available):
         raise RuntimeError(f'Unverified move: {travelled=}, {simulated=}, {ticks=}, {loops=}, {target=}')
 
 
-def fly(how, speed, x, y, low=0):
+def fly(how, speed, x, y, low=0, *, finish_route=False):
     """Capture intervals in memory between the two script orders. Status polling only reads a file. ``low`` follows the ground that far up."""
     begin_y = y if how == 1 else y + 2600
     checked('player.AuxVarSetFlt "*FCFly" 3', f'player.AuxVarSetFlt "*FCFlyX" {x}',
@@ -137,7 +137,7 @@ def fly(how, speed, x, y, low=0):
     result = timing('start', *reset, f'player.AuxVarSetFlt "*FCFlyY" {y}', f'player.AuxVarSetFlt "*FCFly" {how}')
     if result != 'timing':
         raise RuntimeError(f'Missing timing instrument: {result}')
-    end = time.monotonic() + SECONDS
+    end = time.monotonic() + (60 if finish_route else SECONDS)
     samples = []
     try:
         while time.monotonic() < end:
@@ -165,6 +165,8 @@ def fly(how, speed, x, y, low=0):
     ticks = int(float(wire.script('player.AuxVarGetFlt "*FCFlyCount"')))
     travelled = y - float(last['y']) if how == 1 else 2600 * math.radians(float(wire.script('player.AuxVarGetFlt "*FCFlyTurn"')))
     check_motion(how, speed, travelled, simulated, ticks, len(values), y - SOUTH)
+    if finish_route and (how != 1 or abs(travelled - (y - SOUTH)) > 10):
+        raise RuntimeError(f'Flight did not reach the end: {travelled} of {y - SOUTH}')
     if how == 2 and any(abs(math.dist(position(s)[:2], (x, y)) - 2600) > 60 for s in samples):
         raise RuntimeError('Player left the test circle')
     row = dict(path='straight' if how == 1 else 'loop', speed=speed, kmh=round(speed * METRES * 3.6, 1),
@@ -174,6 +176,7 @@ def fly(how, speed, x, y, low=0):
         row.update(sim_refresh=refresh, layered=submitted - layers,
                    layer_window_s=round(finish - begin, 3), ray_tracing=rt_trial.TRACING)
     say('result', json.dumps(row, separators=(',', ':')))
+    return values
 
 
 def visits(selection):

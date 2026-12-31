@@ -1,0 +1,58 @@
+# OpenNV flat DXVK
+
+This is a local x86 D3D9 build for the New Vegas mod. It uses [DXVK 3.2.1](https://github.com/doitsujin/dxvk/tree/83247ae03db742faee609d31619a86dcdbfe0a3e) under its own license. The build checks the pinned commit and submodule revisions, applies the OpenNV changes in an isolated clone and marks the result as modified. Only the recipe, original changes and test sources belong in Git.
+
+## Build
+
+Use the x86 Visual C++ tools, Windows SDK, Git, Python 3.11 or newer, Meson, Ninja and the Vulkan SDK's glslang on PATH. The tested tool versions include Meson 1.9.2, Ninja 1.13.0 and glslang 16.6.0. From the repository root run
+
+```powershell
+.\worlds\vault\flat-dxvk\build.cmd
+```
+
+The first build fetches the pinned public sources. Later builds reuse the checkout and refuse unknown edits. Use `--work D:\path\to\dedicated-build` to change the ignored `local\dxvk` working directory. `current` holds the checked PE32 library, notices and the two portable MO2 folders. The build also compiles and tests [Smooth Land](../smooth-land/README.md).
+
+## One profile
+
+1. With the game and MO2 closed, add `current\plugins\OpenNVGraphics.py` to the portable organizer's `plugins` directory. The organizer needs its standard [plugin interface](https://www.modorganizer.org/python-plugins-doc/autoapi/mobase/index.html).
+2. Install `current\mods\OpenNV Smooth Land` as one mod. Keep only one winning copy of `OpenNVSmoothLand.dll`. Keep your chosen LOD pack enabled. Preserve any existing custom settings when upgrading.
+3. Use the same profile, plugin order, local saves and game entry. Launch `nvse_loader.exe` or the xNVSE-enabled `FalloutNV.exe` from MO2. Exit the game before changing modes. Enable TTWVR for stereo and disable it for flat.
+
+The selector looks for the winning `NVSE\Plugins\TTWVR.dll` in virtual Data. In stereo it leaves the game root alone. In flat it makes one exclusive hard link to the packaged renderer in the game directory for the duration of the run. This requires a writable game directory on the same volume as the mod and a filesystem supporting hard links. The selector checks file identity before removing its own link at exit. It refuses to replace existing files. If MO2 is interrupted, check for a leftover link before launching again. Keep any unrelated D3D9 wrapper, ENB or ReShade installation separate. Launching outside the managed entry does not invoke the selector.
+
+Both modes use the same Gamebryo hooks, public xNVSE FormHeap calls, load notifications and settings. The selector supplies no ESM or ESP. DXVK never allocates or owns game objects. Keep display synchronization or a suitable game frame limit for play. The uncapped traversal setting is for diagnostics.
+
+## Graphics changes
+
+- Match the upstream New Vegas compatibility profile by executable name in a portable game slot.
+- The ordinary build keeps DXVK's original locking order. Set `d3d9.openNvWaitOutsideLock = True` to test an alternative. Finish submission and rotation of the back buffers under the device lock. Keep the frame fence and target alive and wait after releasing the lock. A second Present observes the preceding wait before submitting another frame. The limiter and maximum latency still apply.
+- The private camera calls ordinary Direct3D 9 for explicit comparison backends. This preserves managed textures and buffers. The private Windows system backend still uses 9Ex.
+- Correlated timing is dormant unless both private-wire and trace flags are enabled. Each producer has a bounded timeline. Overflow, missing presents and mismatched clocks fail the trial. The worker lock total is in thread-milliseconds and can count more than one simultaneous waiter. CPU time covers the game process. Read bytes are process I/O counters, including cached reads. Video memory is machine-wide.
+
+## Why the work is split here
+
+[JohnnyGuitar's I/O interface](https://github.com/carxt/JohnnyGuitarNVSE/blob/de79e2fc33d3b16ac128194784266f92258baa7b/JG/internal/Game/Bethesda/IOManager.cpp) separates loading one priority from draining the entire queue. Its [priority definitions](https://github.com/carxt/JohnnyGuitarNVSE/blob/de79e2fc33d3b16ac128194784266f92258baa7b/JG/internal/Game/Bethesda/BSEnums.hpp) identify zero as critical. Preserve that distinction when checking the player crossing. Never return early because a poll budget elapsed. Keep terrain lifetime on [xNVSE's game loop](https://github.com/xNVSE/NVSE/blob/master/nvse/nvse/PluginAPI.h). A clock call can arrive from a helper thread.
+
+[Geometry Clipmaps, section 5](https://hhoppe.com/geomclipmap.pdf) describes bounding the work of updating distant detail while preserving coarser coverage. The [SIGGRAPH 2021 Nanite course, streaming section](https://advances.realtimerendering.com/s2021/Karis_Nanite_SIGGRAPH_Advances_2021_final.pdf#page=127) prioritizes requests and accounts for dependencies. Both are useful for optional visible detail. Neither licenses dropping an engine reference, collision dependency or save event. Smooth Land limits far block attachments and keeps the previous land during a handoff. The game retains control of cell readiness.
+
+The [Gamebryo Floodgate presentation](https://www.nvidia.com/content/nvision2008/tech_presentations/game_developer_track/nvision08-stream_proc_with_cuda_with_gamebryo.pdf) discusses the cost of copying work and synchronizing workers. [New Vegas Tick Fix](https://github.com/carxt/New-Vegas-Tick-Fix/blob/f442e43d5b82cd229d5ea84ff181142e8a233ec6/nvtf/internal/GeometryPrecacheQueue.cpp) separates geometry preparation from drawing. Check both worker contention and the actual main-loop intervals before enabling an alternate synchronization order. [Direct3D 9 pool rules](https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dpool) also make a 9Ex wrapper with rewritten resource flags a different workload from a direct game launch.
+
+## Local checks
+
+Use the private integration checkout, the project's signed-in Steam session, the verified TTWVR bundle and the simulated headset. The observer uses the Win32 Ghidrust MCP in observe mode and Capstone for the public allocator entries. The private launcher needs its normal local display and audio prerequisites.
+
+```powershell
+.\worlds\vault\flat-dxvk\test.cmd
+python -B -m unittest discover -s worlds/vault/flat-dxvk
+python -B -m unittest discover -s worlds/vault/game-wire
+python -B worlds/vault/flat-dxvk/measure.py present
+python -B worlds/vault/flat-dxvk/measure.py flat --trace --wait-outside-lock
+python -B worlds/vault/flat-dxvk/measure.py flat --trace
+python -B worlds/vault/flat-dxvk/measure.py stereo --trace
+python -B worlds/vault/flat-dxvk/measure.py switch
+python -B worlds/vault/flat-dxvk/measure.py switch --profile OpenNV
+```
+
+`measure.py` checks launcher status and readiness and uses the project queue. Give it `--mod` with the built mod folder if you changed the work directory. Use `--wrapped` for the private camera, `--ground` for terrain following, and `--rate 0` for an uncapped flat run. `reference --reference <absolute-path>` takes a separate stock DXVK build. Simulator view checks use two temporary endpoint images after timing. Normal frame recording stays off.
+
+The flight is scripted movement with collision disabled. Measurements are main-loop intervals. A save check uses three fresh game processes and temporary save/cosave pairs. It checks plugin order, shared binary, world, cell, position, health, level, one quest stage and base-form inventory counts. The additional profile option reads the OpenNV mod list and settings without reading player saves. These are diagnostic checks. Physical headset behavior, all scripts, every inventory instance attribute and final pixels require separate evidence.
