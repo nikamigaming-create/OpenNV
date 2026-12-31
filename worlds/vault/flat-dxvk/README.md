@@ -20,7 +20,7 @@ The first build fetches the pinned public sources. Later builds reuse the checko
 
 The selector looks for the winning `NVSE\Plugins\TTWVR.dll` in virtual Data. In stereo it leaves the game root alone. In flat it makes one exclusive hard link to the packaged renderer in the game directory for the duration of the run. This requires a writable game directory on the same volume as the mod and a filesystem supporting hard links. The selector checks file identity before removing its own link at exit. It refuses to replace existing files. If MO2 is interrupted, check for a leftover link before launching again. Keep any unrelated D3D9 wrapper, ENB or ReShade installation separate. Launching outside the managed entry does not invoke the selector.
 
-Both modes use the same Gamebryo hooks, public xNVSE FormHeap calls, load notifications and settings. The selector supplies no ESM or ESP. DXVK never allocates or owns game objects. Keep display synchronization or a suitable game frame limit for play. The uncapped traversal setting is for diagnostics.
+Both modes use the same Gamebryo hooks, public xNVSE FormHeap calls, load notifications and settings. The selector supplies no ESM or ESP. DXVK never allocates or owns game objects. The flat build defaults to 60 FPS because the terrain clock does not adjust [Havok for higher rates](https://performance.moddinglinked.com/falloutnv.html). Explicit `d3d9.maxFrameRate` settings override this limit. The private diagnostic uses 90 FPS unless overridden. TTWVR keeps its own pacing.
 
 ## Graphics changes
 
@@ -67,7 +67,14 @@ python -B worlds/vault/flat-dxvk/measure.py flat --trace --profile OpenNV --grou
 python -B worlds/vault/flat-dxvk/measure.py stereo --trace --profile OpenNV --ground --flights 2
 python -B worlds/vault/flat-dxvk/measure.py switch
 python -B worlds/vault/flat-dxvk/measure.py switch --profile OpenNV
+python -B worlds/vault/flat-dxvk/compare.py --reference 'D:\path\to\stock\x32\d3d9.dll' --rate 60
+python -B worlds/vault/flat-dxvk/compare.py --stereo
+python -B worlds/vault/flat-dxvk/compare.py --windows
 ```
+
+Each comparison starts four separate game processes in control, modified, modified, control order. It checks the load order, renderer, binary fingerprints, route and pass count. The direct DXVK comparison uses stock DXVK without Smooth Land and the combined OpenNV mod. Both stereo launches use TTWVR. Both Windows launches use the same private D3D9Ex wrapper because ordinary system D3D9 refused windowed mode on the inactive desktop. In those last two comparisons only Smooth Land changes. All controls retain the TTW files, xNVSE and the same private controller. The count above 50 ms and the total milliseconds beyond 50 ms include every pass.
+
+Only `--trace` samples the five longest intervals for [thread CPU time](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getthreadtimes), process CPU time, process reads and [thread cycles](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-querythreadcycletime). The CPU time counters can be coarse. Cycles stay in their original units. A small CPU delta alone cannot identify what the thread waited for.
 
 The device test writes and verifies 160 MiB. The large test checks system memory, commit and NVIDIA device headroom before each 4,224 MiB run. Both use synthetic textures, two resets, 270 presents, 30 color readbacks and a concurrent upload thread. The optional `--storage` flight flag brackets the route and each player wait with aggregate [Windows disk and memory samples](https://learn.microsoft.com/en-us/windows/win32/api/pdh/nf-pdh-pdhgetrawcountervalue). Check the reported time margins. Device reads include other processes. A first pass can start with a warm file cache.
 

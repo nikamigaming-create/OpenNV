@@ -75,7 +75,11 @@ def overlay(name, text):
         pattern = r'\\FalloutNV(Launcher)?\.exe$'
         text = replace_once(text, r'\\Fallout( -)? New Vegas.*\\(FalloutNV)?(Launcher)?\.exe$', pattern)
         start = '    { R"(' + pattern + ')", {{'
-        return replace_once(text, start, start + '\n      { "d3d9.openNvTexturePacking",         "True" },')
+        # The flat terrain clock does not rescale Havok. Keep ordinary play
+        # capped on profiles without a high-frame-rate physics fix. A user's
+        # explicit DXVK settings take precedence over application defaults.
+        return replace_once(text, start, start + '\n      { "d3d9.openNvTexturePacking",         "True" },'
+                                                 '\n      { "d3d9.maxFrameRate",                   "60" },')
     if name == 'src/d3d9/d3d9_options.h':
         return replace_once(text, '    bool extraFrontbuffer;',
                             '    bool extraFrontbuffer;\n    bool openNvWaitOutsideLock;\n    bool openNvTexturePacking;')

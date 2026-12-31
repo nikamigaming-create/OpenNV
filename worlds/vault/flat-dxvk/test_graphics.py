@@ -124,7 +124,7 @@ class Graphics(unittest.TestCase):
             self.assertEqual(env['FC_ROUTE_TOTALS'], '1')
             self.assertEqual(env['FC_SMOOTH'], '0')
             self.assertEqual(env['FC_FLIGHT_TRACE'], '0')
-            self.assertEqual(env.get('FC_GRAPHICS_DIRECT') == '1', mode != 'stereo')
+            self.assertEqual(env.get('FC_GRAPHICS_DIRECT') == '1', mode in ('flat', 'reference'))
             self.assertEqual('FC_GRAPHICS' in env, mode in ('flat', 'reference'))
 
     def test_racing_existing_target(self):
@@ -153,10 +153,10 @@ class Graphics(unittest.TestCase):
 class Comparison(unittest.TestCase):
     def test_missing_or_mixed_evidence_never_counts(self):
         row = dict(path='straight', frames=10, elapsed_s=1, p50=12, p95=31, p99=99, worst=101,
-                   over25=2, over50=1, over100=1, metres=1543., kmh=411.5, achieved_kmh=401., cells_seen=28)
+                   over25=2, over50=1, over100=1, excess50_ms=51, metres=1543., kmh=411.5, achieved_kmh=401., cells_seen=28)
         trace = dict(counts={}, read_ops=1, read_bytes=12345, cpu_ms=964,
                      host=dict(read_bytes=1024, free_min_mib=2200, group_busy_pct=65.9))
-        log = ('Fly profile same\nFly graphics sha256 check\nFly result ' + json.dumps(row)
+        log = ('Fly profile same\nFly graphics sha256 check\nFly graphics test direct []\nFly result ' + json.dumps(row)
                + '\nFly trace ' + json.dumps(trace) + '\nFly complete')
         control = compare.parse('DXVK', log, 1)
         ours = compare.parse('OpenNV', log + '\nFly shared plugin', 1)
@@ -171,9 +171,32 @@ class Comparison(unittest.TestCase):
             compare.side_by_side([control, ours, control])
         with self.assertRaises(ValueError):
             compare.side_by_side([ours, compare.parse('DXVK', log.replace('same', 'other'), 1)])
+        with self.assertRaises(ValueError):
+            compare.side_by_side([control, ours, ours, compare.parse('DXVK', log.replace('check', 'other'), 1)])
+        windows = log.replace('sha256 check\nFly graphics test direct', 'Windows wrapped')
+        compare.parse('Windows 9Ex', windows, 1, backend='windows')
+        with self.assertRaises(ValueError):
+            compare.parse('DXVK', windows, 1)
+        stereo = windows.replace('Windows wrapped', 'TTWVR stereo').replace(
+            json.dumps(row), json.dumps(dict(row, layered=85, sim_refresh=90, ray_tracing=False)))
+        with self.assertRaises(ValueError):
+            compare.parse('TTWVR', stereo, 1, backend='stereo')
+        stereo += '\nFly view apart 20'
+        control = compare.parse('TTWVR', stereo, 1, backend='stereo')
+        ours = compare.parse('OpenNV', stereo + '\nFly shared plugin', 1, backend='stereo')
+        with patch('builtins.print'):
+            compare.side_by_side([control, ours])
 
 
 class Recipe(unittest.TestCase):
+    def test_play_limit_applies_only_to_the_flat_new_vegas_profile(self):
+        upstream = r'    { R"(\\Fallout( -)? New Vegas.*\\(FalloutNV)?(Launcher)?\.exe$)", {{'
+        profile = build.overlay('src/util/config/config.cpp', upstream)
+        self.assertIn(r'\\FalloutNV(Launcher)?\.exe$', profile)
+        self.assertIn('"d3d9.maxFrameRate",', profile)
+        self.assertIn('"60"', profile)
+        self.assertIn('"d3d9.openNvTexturePacking",', profile)
+
     def test_refuse_wrong_or_missing_input(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'd3d9.dll'

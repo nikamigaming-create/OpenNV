@@ -101,19 +101,50 @@ Hitches hitches;
 // Keep the time spent in the ordinary quarter-second status update in the measurement.
 struct Intervals {
     struct Work {
-        ULONGLONG cpu = 0;
+        ULONGLONG cpu = 0, game = 0, cycles = 0;
         IO_COUNTERS io{};
 
-        bool sample() {
+        bool sample(bool detail) {
             FILETIME start, end, kernel, user;
             if (!GetProcessTimes(GetCurrentProcess(), &start, &end, &kernel, &user) ||
                 !GetProcessIoCounters(GetCurrentProcess(), &io)) return false;
             auto ticks = [](FILETIME t) { return (ULONGLONG(t.dwHighDateTime) << 32) | t.dwLowDateTime; };
             cpu = ticks(kernel) + ticks(user);
+            if (detail) {
+                if (!GetThreadTimes(GetCurrentThread(), &start, &end, &kernel, &user) ||
+                    !QueryThreadCycleTime(GetCurrentThread(), &cycles)) return false;
+                game = ticks(kernel) + ticks(user);
+            }
             return true;
         }
-    } from;
-    bool trace = false;
+        bool follows(const Work& a) const {
+            return cpu >= a.cpu && game >= a.game && cycles >= a.cycles &&
+                io.ReadOperationCount >= a.io.ReadOperationCount && io.ReadTransferCount >= a.io.ReadTransferCount;
+        }
+    } from, previous;
+    // Only the five longest intervals need the adjacent CPU and I/O samples.
+    // Nothing is written while crossing. Comparisons sample just the endpoints.
+    struct Peak {
+        size_t index = 0;
+        ULONGLONG cpu = 0, game = 0, cycles = 0, reads = 0, bytes = 0;
+    };
+    std::array<Peak, 5> peaks{};
+    bool trace = false, detail = false, valid = false;
+    void observe() {
+        Work now;
+        valid = now.sample(true) && now.follows(previous);
+        if (!valid) return;
+        auto at = std::find_if(peaks.begin(), peaks.end(), [&](const Peak& row) {
+            return !row.index || values[count] > values[row.index - 1];
+        });
+        if (at != peaks.end()) {
+            std::move_backward(at, peaks.end() - 1, peaks.end());
+            *at = {count + 1, now.cpu - previous.cpu, now.game - previous.game, now.cycles - previous.cycles,
+                   now.io.ReadOperationCount - previous.io.ReadOperationCount,
+                   now.io.ReadTransferCount - previous.io.ReadTransferCount};
+        }
+        previous = now;
+    }
     // Enough for a 14 minute crossing at 144 Hz. Allocate only in timing sessions.
     std::vector<double> values;
     size_t count = 0;
@@ -122,7 +153,10 @@ struct Intervals {
     bool collecting = false;
     void tick(double now) {
         if (!collecting) return;
-        if (count < values.size()) values[count] = (now - last) * 1000;
+        if (count < values.size()) {
+            values[count] = (now - last) * 1000;
+            if (detail && valid) observe();
+        }
         hitches.frame(last, now);
         ++count;
         last = now;
@@ -131,9 +165,13 @@ struct Intervals {
         if (collecting) return "timing already active";
         values.resize(128 * 1024);
         wchar_t totals[2] = {};
-        trace = flight_trace::enabled()
+        detail = flight_trace::enabled();
+        trace = detail
             || (GetEnvironmentVariableW(L"FC_ROUTE_TOTALS", totals, 2) == 1 && totals[0] == L'1');
-        if (trace && !from.sample()) return "no process counters";
+        if (trace && !from.sample(detail)) return "no process counters";
+        peaks = {};
+        previous = from;
+        valid = true;
         count = 0;
         collecting = true;
         first = last = seconds();
@@ -145,16 +183,19 @@ struct Intervals {
         if (count > values.size()) return "timing overflow";
         if (trace) {
             Work to;
-            if (!to.sample() || to.cpu < from.cpu || to.io.ReadOperationCount < from.io.ReadOperationCount ||
-                to.io.ReadTransferCount < from.io.ReadTransferCount) return "invalid process counters";
+            if (!valid || !to.sample(detail) || !to.follows(previous)) return "invalid process counters";
             std::ostringstream window;
             window.precision(17);
             window << GetCurrentProcessId() << ' ' << GetCurrentThreadId() << ' ' << first << ' ' << last << ' '
                    << (to.cpu - from.cpu) << ' ' << (to.io.ReadOperationCount - from.io.ReadOperationCount) << ' '
                    << (to.io.ReadTransferCount - from.io.ReadTransferCount);
+            for (auto& row : peaks) if (row.index)
+                window << '\n' << row.index << ' ' << row.cpu << ' ' << row.game << ' ' << row.cycles
+                       << ' ' << row.reads << ' ' << row.bytes;
             put(wire / "flight.window", window.str());
         }
         std::ostringstream report;
+        if (detail) report.precision(17);
         report << "intervals " << count;
         for (size_t i = 0; i < count; ++i) report << ' ' << values[i];
         return report.str();

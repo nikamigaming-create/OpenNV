@@ -79,9 +79,7 @@ Status scan(Reader& file, Range bounds, uint32_t base, Plan& plan) {
     const auto end = begin + main.size;
     if (begin <= plan.root || begin - plan.root < sizeof(Header)
         || begin - plan.root - sizeof(Header) != root.size) return Status::MissingGroup;
-    // Don't spend more memory on a sparse table than its whole group.
-    if (base != plan.root || count > main.size / sizeof(uint32_t)) return Status::NoRegion;
-    plan.offsets.resize(count);
+    if (base != plan.root) return Status::NoRegion;
     uint32_t limits[3] = {end};
     unsigned depth = 0;
     uint32_t expected = begin + sizeof(Header);
@@ -118,6 +116,9 @@ Status scan(Reader& file, Range bounds, uint32_t base, Plan& plan) {
             if (!bounds.contains(x, y)) return Status::OutsideGrid;
             const auto key = file.slot(x, y);
             if (key >= count || key != bounds.slot(x, y) || at <= base) return Status::BadSlot;
+            // A tiny override can inherit a whole world's extent. Negative
+            // lookups matter here too. Skip allocation for empty groups.
+            if (plan.offsets.empty()) plan.offsets.resize(count);
             if (plan.offsets[key]) return Status::Duplicate;
             plan.offsets[key] = at - base;
             plan.cells.push_back({x, y, key, at});

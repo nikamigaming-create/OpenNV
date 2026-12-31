@@ -136,11 +136,35 @@ def summary(values, main, start, finish, events, *, dxvk):
         left = right
     return dict(counts=dict(counts), longest_ms=peaks, cell_waits=waits, texture_backing=backing,
                 worker_lock_ms=round(worker_ms, 3), worker_lock_during_pacing_ms=round(overlap, 3),
-                frames=sorted(worst, key=lambda row: -row['ms'])[:5])
+                frames=sorted(worst, key=lambda row: -values[row['frame'] - 1])[:5])
+
+
+def peak_work(rows, values, totals):
+    """The controller retains five adjacent counter deltas, with ties in frame order."""
+    indices = sorted(range(len(values)), key=lambda index: -values[index])[:5]
+    if len(rows) != len(indices):
+        raise ValueError('Missing or extra slow-frame counters')
+    result = {}
+    for i, line in zip(indices, rows, strict=True):
+        fields = line.split()
+        if len(fields) != 6 or not all(value.isdecimal() for value in fields):
+            raise ValueError('Malformed slow-frame counters')
+        frame, cpu, main, cycles, reads, size = map(int, fields)
+        if frame != i + 1:
+            raise ValueError('Slow-frame counter and clock order differ')
+        result[frame] = dict(cpu_ticks=cpu, main_ticks=main, main_cycles=cycles, reads=reads, read_bytes=size)
+    for key, total in zip(('cpu_ticks', 'reads', 'read_bytes'), totals, strict=True):
+        if sum(work[key] for work in result.values()) > total:
+            raise ValueError('Frame work exceeds route total')
+    for row in result.values():
+        row['process_cpu_ms'] = round(row.pop('cpu_ticks') / 10000, 2)
+        row['main_cpu_ms'] = round(row.pop('main_ticks') / 10000, 2)
+    return result
 
 
 def report(wire, pid, values, *, land, dxvk, host=None):
-    owner, main, start, finish, cpu, reads, count = (wire / 'flight.window').read_text().split()
+    window, *peaks = (wire / 'flight.window').read_text().splitlines()
+    owner, main, start, finish, cpu, reads, count = window.split()
     if int(owner) != pid:
         raise ValueError('Trace belongs to a different process')
     start, finish = float(start), float(finish)
@@ -151,6 +175,12 @@ def report(wire, pid, values, *, land, dxvk, host=None):
     if not all(value.isdecimal() for value in (cpu, reads, count)):
         raise ValueError('Invalid process counters')
     result = summary(values, int(main), start, finish, events, dxvk=dxvk)
+    if land or dxvk:
+        work = peak_work(peaks, values, (int(cpu), int(reads), int(count)))
+        for frame in result['frames']:
+            frame['work'] = work[frame['frame']]
+    elif peaks:
+        raise ValueError('Unexpected instrumentation during an endpoint comparison')
     if host is not None:
         import storage_trace
         result['host'] = storage_trace.select(host, start, finish)

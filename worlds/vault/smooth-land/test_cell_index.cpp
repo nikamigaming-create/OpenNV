@@ -108,6 +108,20 @@ int main() {
     assert(!Range::convert(std::numeric_limits<float>::quiet_NaN(), c));
     assert(!Range::convert(134217728.f, c));
     assert(examine({}) == Status::Ready);
+    {
+        SimulatedFile sparse;
+        sparse.rows[6].x = -4;
+        sparse.rows[6].y = -5;
+        sparse.rows[8].x = 4;
+        sparse.rows[8].y = 5;
+        struct Wide : SimulatedFile {
+            uint32_t slot(int32_t x, int32_t y) const { return (x + 4) + (y + 5) * 9; }
+        } wide{sparse};
+        Plan plan;
+        assert(scan(wide, {-4, -5, 4, 5}, 100, plan) == Status::Ready);
+        assert(plan.offsets.size() == 99 && plan.offsets.front() == 192 && plan.offsets.back() == 254);
+        assert(plan.offsets[49] == 0 && plan.offsets.size() * sizeof(uint32_t) > wide.rows[1].h.size);
+    }
     assert(examine({}, {1, 0, -5, 0}) == Status::NoRegion);
     assert(examine({}, {-32768, -32768, 32767, 32767}) == Status::NoRegion);
     assert(examine({}, {-1, -2, 1, 1}) == Status::OutsideGrid);

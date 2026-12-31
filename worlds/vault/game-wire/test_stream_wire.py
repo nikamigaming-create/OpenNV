@@ -15,7 +15,9 @@ class Traversal(unittest.TestCase):
     def test_long_stall_stays_in_tail(self):
         result = stream.summary([120, 50] + 98 * [10])
         self.assertEqual(result, dict(frames=100, elapsed_s=1.15, p50=10, p95=10, p99=50, worst=120,
-                                      over25=2, over50=1, over100=1))
+                                      over25=2, over50=1, over100=1, excess50_ms=70))
+        self.assertEqual(stream.summary([50, 51, 81, 30])['excess50_ms'], 32)
+        self.assertEqual(stream.summary([50, 33])['excess50_ms'], 0)
 
     def test_stereo_requires_live_uncaptured_delivery(self):
         stereo = dict(sessionRunning=True, projectionViews=2, errors=0, eventsDropped=0, captureSeq=0,

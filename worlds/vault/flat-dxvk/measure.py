@@ -26,7 +26,7 @@ def arguments(argv):
     parser.add_argument('--wait-outside-lock', action='store_true', help='let workers use D3D9 during frame pacing')
     parser.add_argument('--stock-chunks', action='store_true', help='use upstream x86 texture backing sizes')
     parser.add_argument('--totals', action='store_true', help='matched process counters without renderer or engine spans')
-    parser.add_argument('--stock-game', action='store_true', help='omit Smooth Land and use direct graphics for a baseline')
+    parser.add_argument('--stock-game', action='store_true', help='omit Smooth Land for a matched control')
     cell = parser.add_mutually_exclusive_group()
     cell.add_argument('--no-cell-index', action='store_true', help='leave every native cell lookup unchanged')
     cell.add_argument('--audit-cells', action='store_true', help='check installed tables with the C# plugin reader after exit')
@@ -96,9 +96,9 @@ def trial(args):
         env['FC_CELL_AUDIT'] = '1'
     if args.profile:
         env['FC_PLAYER_LOADOUT'] = args.profile
-    if args.totals and args.mode == 'windows':
-        env['FC_GRAPHICS_DIRECT'] = '1'
-    elif args.stock_game and args.mode == 'flat':
+    # Windows D3D9 cannot initialize its ordinary adapter on the private
+    # desktop. Both Windows legs use the same system 9Ex camera backend.
+    if args.stock_game and args.mode == 'flat':
         env['FC_GRAPHICS'] = str((args.mod / 'OpenNV/Graphics/d3d9.dll').resolve(strict=True))
         env['FC_GRAPHICS_DIRECT'] = '1'
     elif args.mode in ('flat', 'stereo') and not args.wrapped and not args.stock_game:

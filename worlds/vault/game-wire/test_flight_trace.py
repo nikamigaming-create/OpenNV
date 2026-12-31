@@ -3,7 +3,7 @@ import struct
 import unittest
 from pathlib import Path
 
-from flight_trace import EVENT, HEADER, LIMIT, Span, read, report, summary
+from flight_trace import EVENT, HEADER, LIMIT, Span, peak_work, read, report, summary
 from graphics_wire import verified_modules
 from heap_route import route
 import storage_trace
@@ -14,7 +14,7 @@ class Trace(unittest.TestCase):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.path = self.folder / 'dxvk.events'
         self.window = self.folder / 'flight.window'
-        self.window.write_text('100 7 1 1.04 100000 8 512')
+        self.window.write_text('100 7 1 1.04 100000 8 512\n1 90000 50000 125000 7 512')
 
     def log(self, *, pid=100, rate=1000, count=1, version=2, seq=1, capacity=LIMIT, thread=7, end=1040):
         with self.path.open('wb') as file:
@@ -24,14 +24,31 @@ class Trace(unittest.TestCase):
 
     def test_wire_clock_owner_and_interval(self):
         self.log()
+        self.window.write_text('100 7 1 1.04 100000 8 512\n2 90000 50000 125000 7 512\n1 10000 0 10 1 0')
         self.assertEqual(list(read(self.path, 100, 0, 1)), [])
         diag = report(self.folder, 100, [10, 30], land=False, dxvk=True)
         self.assertEqual(diag['counts'], {'Present': 1})
         self.assertEqual((diag['cpu_ms'], diag['read_ops'], diag['read_bytes']), (10., 8, 512))
-        self.assertEqual(diag['frames'], [dict(frame=2, ms=30, main=[['Present', 30, 9]], worker=[])])
+        self.assertEqual(diag['frames'], [dict(frame=2, ms=30, main=[['Present', 30, 9]], worker=[],
+                                              work=dict(main_cpu_ms=5., process_cpu_ms=9., main_cycles=125000,
+                                                        reads=7, read_bytes=512))])
         for pid, values in [(101, [10, 30]), (100, [20]), (100, [0, 40]), (100, [float('nan')])]:
             with self.subTest(pid=pid, values=values), self.assertRaises(ValueError):
                 report(self.folder, pid, values, land=False, dxvk=True)
+
+    def test_aligned_peak_samples_and_matched_totals(self):
+        values = [1, 44, 55, 44, 2, 55, 4]
+        rows = [f'{index} 10 10 123 5 24' for index in (3, 6, 2, 4, 7)]
+        totals = (50, 25, 120)
+        self.assertEqual(list(peak_work(rows, values, totals)), [3, 6, 2, 4, 7])
+        for bad in (rows[:4], rows[::-1], [*rows, rows[0]], ['3 10 10 123 5 25', *rows[1:]],
+                    ['3 10 10 123 -1 24', *rows[1:]]):
+            with self.assertRaises(ValueError):
+                peak_work(bad, values, totals)
+        with self.assertRaises(ValueError):
+            report(self.folder, 100, [40], land=False, dxvk=False)
+        self.window.write_text('100 7 1 1.04 100000 8 512')
+        self.assertEqual(report(self.folder, 100, [40], land=False, dxvk=False)['counts'], {})
 
     def test_line_alignment_and_little_endian_fields(self):
         self.assertEqual((HEADER.size, EVENT.size), (128, 64))

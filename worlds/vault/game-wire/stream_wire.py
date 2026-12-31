@@ -78,7 +78,8 @@ def summary(values):
     return dict(frames=n, elapsed_s=round(sum(values) / 1000, 3),
                 **{f'p{p}': round(ordered[math.ceil(n * p / 100) - 1], 2) for p in (50, 95, 99)},
                 worst=round(ordered[-1], 2), over25=sum(t > 25 for t in values),
-                over50=sum(t > 50 for t in values), over100=sum(t > 100 for t in values))
+                over50=sum(t > 50 for t in values), over100=sum(t > 100 for t in values),
+                excess50_ms=round(sum(t - 50 for t in values if t > 50), 2))
 
 
 def position(state):
