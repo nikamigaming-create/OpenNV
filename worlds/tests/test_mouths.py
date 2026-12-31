@@ -27,6 +27,7 @@ class Mouths(unittest.TestCase):
     def test_a_truck_fits(self):
         try:
             import shapes
+            from worlds.inspector import shapes as both
             from worlds.classic.growth import forms
             from worlds.crosscountry.records import sources,text
             models={i:text(dict(f)[b'MODL']).lower().replace('/','\\') for s in sources() for t in (b'STAT',b'SCOL',b'MSTT') for i,f in s.named(t) if b'MODL' in dict(f)}
@@ -37,10 +38,11 @@ class Mouths(unittest.TestCase):
         for name,(base,u,v,lift,turn,*more) in parts:
             scale,pitch,roll=(*more,*(1,0,0)[len(more):])
             if base not in kept:
-                try:kept[base]=shapes.mesh(got['meshes\\'+models[base]])
+                # Both what is drawn and what one bumps into: they are not the same shape in the game's own rocks.
+                try:kept[base]=both.read(got['meshes\\'+models[base]]).corners
                 except Exception:unread.add((name,models[base]));kept[base]=None
             if kept[base] is None:continue
-            points,faces=kept[base];w=turned(points*scale,turn,pitch,roll)[faces]+(v,u,lift);low,high=w.min(1),w.max(1)
+            w=turned(kept[base].reshape(-1,3)*scale,turn,pitch,roll).reshape(-1,3,3)+(v,u,lift);low,high=w.min(1),w.max(1)
             if ((high[:,0]>-HALF)&(low[:,0]<HALF)&(high[:,2]>25)&(low[:,2]<HIGH)).any() and u>-1500:blocked.append(f'{name} {models[base]} at {u:.0f} {v:.0f} reaches {np.abs(w[...,0][(high[:,2]>25)&(low[:,2]<HIGH)]).min():.0f}')
         print('not readable here:',sorted(unread));self.assertFalse(blocked,'\n'+'\n'.join(blocked))
 

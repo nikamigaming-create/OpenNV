@@ -20,8 +20,10 @@ class Files:
         """``folders``: the mods of ours, the one that wins first."""
         self.folders = [Path(folder) for folder in folders]
         self.archived = {}
-        for archive in sorted(data.glob('*.bsa')):
-            self._list(archive)
+        # Archives of a mod win over the game's own, and the folder that wins first comes last.
+        for folder in dict.fromkeys((data, *reversed(self.folders))):
+            for archive in sorted(folder.glob('*.bsa')):
+                self._list(archive)
 
     def _list(self, archive):
         """Notes where each file of an archive lies."""
