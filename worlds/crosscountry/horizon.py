@@ -20,7 +20,8 @@ from .signs import N,dds
 from . import distant_water
 
 INTERVALS=32
-GRID=INTERVALS+1
+# The nearest tiles lie under the real ground round the traveller, and take its shape twice as finely.
+NEAR=64
 
 def settings(r):return DATA/'LODSettings'/(r.key+'.DLODSettings')
 def tiles(r):
@@ -38,18 +39,19 @@ def paths(r):
     yield settings(r)
     for args in tiles(r):yield from filenames(r,*args)
 
-def topology():
-    uv=[(x/INTERVALS,y/INTERVALS) for y in range(GRID) for x in range(GRID)]
+def topology(intervals=INTERVALS):
+    grid=intervals+1
+    uv=[(x/intervals,y/intervals) for y in range(grid) for x in range(grid)]
     tris=[]
-    for j in range(INTERVALS):
-        for i in range(INTERVALS):
-            k=j*GRID+i
+    for j in range(intervals):
+        for i in range(intervals):
+            k=j*grid+i
             if (i^j)&1:
-                tris.extend(((k,k+1,k+GRID),(k+1,k+GRID+1,k+GRID)))
-            else:tris.extend(((k,k+1,k+GRID+1),(k,k+GRID+1,k+GRID)))
+                tris.extend(((k,k+1,k+grid),(k+1,k+grid+1,k+grid)))
+            else:tris.extend(((k,k+1,k+grid+1),(k,k+grid+1,k+grid)))
     rim=[]
-    for start,step in ((0,1),(INTERVALS,GRID),(GRID**2-1,-1),(INTERVALS*GRID,-GRID)):
-        rim.extend(start+step*j for j in range(INTERVALS))
+    for start,step in ((0,1),(intervals,grid),(grid**2-1,-1),(intervals*grid,-grid)):
+        rim.extend(start+step*j for j in range(intervals))
     return skirts(uv,tris,rim)
 
 def skirts(uv,tris,rim):
@@ -207,8 +209,8 @@ def shape_for(d,root,uv,tris,paths):
     return a
 
 @lru_cache(None)
-def template(length, detail=0, water=()):
-    uv,tris,base=corridor(abs(detail), detail < 0) if detail else topology()
+def template(length, detail=0, water=(), intervals=INTERVALS):
+    uv,tris,base=corridor(abs(detail), detail < 0) if detail else topology(intervals)
     d,root=nodes()
     names=[DATA/('a'*length),DATA/('b'*length)]
     shape_for(d,root,uv,tris,names)
@@ -238,7 +240,7 @@ def template(length, detail=0, water=()):
 # Muted albedos for the distant material mix. The diffuse map contains only
 # procedural gradients and noise with the authored vertex colours.
 PIGMENT={
- 0x15458:(101,100,90),0x15455:(103,100,91),0x1356b2:(85,69,54),
+ 0x1545f:(85,83,73),0x15455:(103,100,91),0x1356b2:(85,69,54),
  0x3a764:(99,106,98),0x2fae3:(98,92,79),0x103ff7:(124,118,101),
  0x15457:(94,88,76),0x20524:(134,132,121),0x9565c:(73,60,46),
  0x357ba:(114,101,84),0x357b8:(174,166,145),0x1f958:(68,67,61),
@@ -278,6 +280,19 @@ def heights(t,x,y):
         beyond = beyond * (1 - weight) + shore * weight
     return z+(beyond-z)*far,ix,iy
 
+def under(t,x,y,pitch):
+    """Heights for corners ``pitch`` apart, sunk where the ground dips between two of them. So the far ground never comes through the real one."""
+    z=heights(t,x,y)[0]
+    sink=np.zeros_like(z)
+    half=pitch/2
+    for dx,dy in ((1,0),(0,1),(1,1),(1,-1)):
+        for way in (-half,half):
+            between=heights(t,x+dx*way,y+dy*way)[0]
+            other=heights(t,x+2*dx*way,y+2*dy*way)[0]
+            sink=np.maximum(sink,(z+other)/2-between)
+    return z-sink-UNDER
+UNDER=16
+
 def layer(t,level,x,y):
     mesh,day,normal=filenames(t.r,level,x,y)
     paths=[str(k.relative_to(DATA)).replace('/','\\').encode('ascii') for k in (day,normal)]
@@ -285,11 +300,12 @@ def layer(t,level,x,y):
     assert length==len(paths[1])
     detail = getattr(t, 'detail', lambda *_: 0)(level, x, y)
     water = distant_water.table(t, level, x, y)
-    uv,raw,addresses,base=template(length, detail, water)
+    near=level==4 and not detail
+    uv,raw,addresses,base=template(length, detail, water, NEAR if near else INTERVALS)
     size=level*CELL
     x0,y0=x*CELL,y*CELL
     vx,vy=uv[:,0]*size,uv[:,1]*size
-    vz,_,_=heights(t,x0+vx,y0+vy)
+    vz=under(t,x0+vx,y0+vy,size/NEAR) if near else heights(t,x0+vx,y0+vy)[0]
     if not np.isfinite(vz).all():raise ValueError(mesh)
     points=np.empty((len(vz),3),dtype='<f4')
     points[:,0],points[:,1],points[:,2]=vx,vy,vz

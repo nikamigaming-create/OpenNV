@@ -83,6 +83,29 @@ def fallen(bearing, lean=86):
     return math.degrees(math.atan2(y, z)), -math.degrees(math.asin(x))
 
 
+def about(axis, degrees):
+    """The turn round an axis, for points in columns."""
+    x, y, z = axis / np.linalg.norm(axis)
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    cross = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    return np.eye(3) + s * cross + (1 - c) * cross @ cross
+
+
+def angles(turn):
+    """Yaw, pitch and roll of a whole turn: the other way round from ``turned``."""
+    x = math.atan2(-turn[1, 2], turn[2, 2])
+    y = math.asin(max(-1., min(1., turn[0, 2])))
+    z = math.atan2(-turn[0, 1], turn[0, 0])
+    return -math.degrees(z), -math.degrees(x), -math.degrees(y)
+
+
+def resting(terrain, x, y, yaw, room, axis=(0, 1, 0), over=0):
+    """Yaw, pitch and roll of a thing that rolled ``over`` its own axis and now lies with the slope."""
+    dx, dy = ((terrain.ground(x + a * room, y + b * room) - terrain.ground(x - a * room, y - b * room)) / (2 * room) for a, b in ((1, 0), (0, 1)))
+    slope = np.eye(3) if math.hypot(dx, dy) < 1e-6 else about(np.array([-dy, dx, 0]), -math.degrees(math.atan(math.hypot(dx, dy))))
+    return angles(slope @ about(np.array([0, 0, 1]), -yaw) @ about(np.array(axis, float), over))
+
+
 @lru_cache(None)
 def models():
     found = {BOMB: BOMB_MODEL}
@@ -169,13 +192,21 @@ class Thrower:
         tall = high[2] - low[2]
         if not self.free(x, y, min(reach(base, scale), 1100)):
             return False
-        pitch, roll = rng.uniform(-9, 9), rng.uniform(-9, 9)
+        wide, deep = high[0] - low[0], high[1] - low[1]
+        long = (1, 0, 0) if wide > deep else (0, 1, 0)
+        way = rng.randrange(360) if away is None else (away + rng.uniform(-14, 14)) % 360
+        over = rng.uniform(-9, 9)
         if rng.random() < flat:
-            if tall > 1.4 * max(high[0] - low[0], high[1] - low[1]):
-                pitch = rng.choice((-1, 1)) * rng.uniform(76, 88)
+            if tall > 1.4 * max(wide, deep):
+                # It fell over, with its top away from the blast.
+                long, over = (1, 0, 0), -rng.uniform(76, 88)
+            elif max(wide, deep) > 1.4 * min(wide, deep):
+                # A wreck rolls over its length, and comes to rest on a side or on its roof. It does not stand on its nose.
+                over = rng.choice((-1, 1)) * rng.choice((rng.uniform(78, 100), rng.uniform(78, 100), rng.uniform(166, 180), rng.uniform(18, 40)))
             else:
-                roll = rng.choice((-1, 1)) * rng.uniform(24, 95)
-        lay(self.scene, base, x, y, rng.randrange(360) if away is None else (away + rng.uniform(-14, 14)) % 360, pitch, roll, scale=scale, sunk=rng.uniform(.08, .24))
+                over = rng.choice((-1, 1)) * rng.uniform(24, 95)
+        yaw, pitch, roll = resting(self.terrain, x, y, way, max(128, .5 * max(wide, deep) * scale), long, over)
+        lay(self.scene, base, x, y, yaw % 360, pitch, roll, scale=scale, sunk=rng.uniform(.08, .24))
         self.take(x, y, .8 * min(reach(base, scale), 1100))
         return True
 

@@ -64,6 +64,9 @@ class Shoulder:
             foot=25*jitter
             bank=[t.ground(x+i*foot,y+j*foot) for i,j in ((0,1),(0,-1),(1,0),(-1,0))]
             if max(bank)-min(bank)>foot*1.83:return
+            wide,tall=TREES[n]
+            # A stump is mostly roots. On a steep slope they would stand out into the air.
+            if tall<2*wide and max(abs(t.ground(x+i*wide*jitter/2,y+j*wide*jitter/2)-z) for i,j in ((0,1),(0,-1),(1,0),(-1,0)))>.22*wide*jitter:return
             z=min(z,*bank)
             bx,by=math.floor(x/352),math.floor(y/352)
             spread=min(159,max(42,TREES[n][0]*jitter*.49))

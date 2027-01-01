@@ -124,7 +124,7 @@ REGIONS=(
     Region(5,'The Ozarks','Tulsa Exchange','Dead Letter','The Stockade','The Turnpike','Exchange Road',
            88,1,2,0x15457,0x357b6,0x15455,0x17907,2870,67),
     Region(6,'The Great Rivers','Saint Louis Wharf','Intake Row','The Levee','Interstate 64','Low Water',
-           96,1,1,0x15458,0x1545a,0x103ff4,0x17907,2130,95),
+           96,1,1,0x1545f,0x1545a,0x103ff4,0x17907,2130,95),
     Region(7,'Coal Country','Charleston Works','Last Shift','The Tipple','Coal Pike','Ridge Road',
            100,-1,4,0x357ba,0x14c70,0xbc119,0x17907,4640,41),
     Region(8,'Capital Fringe','Fairfax Motor Pool','County Line','The Burn','Interstate 66','Valley Road',

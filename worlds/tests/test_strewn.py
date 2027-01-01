@@ -26,6 +26,22 @@ class Strewn(unittest.TestCase):
             pitch, roll, yaw = turn
             np.testing.assert_allclose(strewn.turned(yaw, pitch, roll), scene.matrix(np.radians(turn), 1), atol=1e-9)
 
+    def test_a_wreck_rolls_over_its_length_and_lies_with_the_slope(self):
+        class Slope:
+            def ground(self, x, y):
+                return .3 * x - .2 * y
+
+        normal = np.array([-.3, .2, 1]) / np.linalg.norm([-.3, .2, 1])
+        for yaw in range(0, 360, 15):
+            for over in (0, 24, -90, 100, 175):
+                for axis in ((1, 0, 0), (0, 1, 0)):
+                    turn = strewn.turned(*strewn.resting(Slope(), 0, 0, yaw, 200, axis, over))
+                    self.assertAlmostEqual(float(np.array(axis) @ turn @ normal), 0, places=6)                     # its length lies along the ground
+                    self.assertAlmostEqual(float(np.array((0, 0, 1)) @ turn @ normal), math.cos(math.radians(over)), places=6)
+        for yaw in range(0, 360, 15):
+            top = np.array((0, 0, 1)) @ strewn.turned(*strewn.resting(Slope(), 0, 0, yaw, 200, (1, 0, 0), -90))
+            self.assertGreater(top[:2] @ (math.sin(math.radians(yaw)), math.cos(math.radians(yaw))), .9)          # a mast falls the way it was blown
+
     def test_the_tube_stays_open_and_the_wall_has_a_hill(self):
         back, side = np.meshgrid(np.arange(-1000, 4000, 128.), np.arange(0, 1300, 128.), indexing='ij')
         hill = passes.height(back, side, 2300, np.zeros_like(back))
