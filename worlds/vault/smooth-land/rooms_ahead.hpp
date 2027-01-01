@@ -14,6 +14,7 @@
 namespace rooms {
 constexpr float Near = 2200;                  // about 31 metres, five seconds on foot
 constexpr size_t AtOnce = 6, Kept = 2;        // models asked for in one picture, and rooms held ready
+constexpr DWORD Watch = 3000;                 // for so long after the first one the longest picture is noted
 constexpr DWORD Settle = 15000;               // a room that is let go was asked for at least so long ago
 constexpr DWORDLONG Spare = 700ull<<20;       // free address space below which nothing is loaded ahead
 
@@ -43,12 +44,28 @@ class Ahead {
         DWORD asked;
         size_t next = 0;                      // of its things
         std::vector<std::string> models;
+        double longest = 0;                   // picture while they load, in ms
+        bool told = false;
     };
     Map map;
     std::thread reader;
     std::atomic<bool> ready{false};
     std::deque<Room> held;
     unsigned picture = 0;
+    LARGE_INTEGER rate{}, last{};
+
+    // Loading ahead must not cost what it saves, so each room says what the pictures took meanwhile.
+    void watch() {
+        LARGE_INTEGER now;
+        QueryPerformanceCounter(&now);
+        const double took = 1000.*double(now.QuadPart-last.QuadPart)/double(rate.QuadPart);
+        last = now;
+        if (held.empty() || held.back().told) return;
+        auto& room = held.back();
+        if (GetTickCount()-room.asked < Watch) { room.longest = std::max(room.longest, took); return; }
+        room.told = true;
+        note("room %08X ahead: %u models, longest picture %.1f ms\n", room.id, uint32_t(room.models.size()), room.longest);
+    }
 
     static void* form(uint32_t id) { return reinterpret_cast<void*(__cdecl*)(uint32_t)>(0x4839C0)(id); }
 
@@ -113,6 +130,7 @@ public:
     void start() {
         auto* handler = *reinterpret_cast<char**>(0x11C3F2C);
         if (!handler || reader.joinable()) return;
+        QueryPerformanceFrequency(&rate);
         std::vector<std::string> order;
         for (uint32_t i=0; i<std::min(at<uint32_t>(handler, 0x218), 255u); ++i)
             order.emplace_back(at<const char*>(handler, 0x21C+4*i)+0x20);
@@ -130,6 +148,7 @@ public:
     // Another game is loaded, and the game throws its models out itself. Holds on them stay until their rooms are let go.
     void nextPicture() {
         if (!ready || !Model::loader()) return;
+        watch();
         if (++picture%15 == 0) {
             const uint32_t room = nearby();
             const bool known = std::any_of(held.begin(), held.end(), [&](const Room& r) { return r.id == room; });
@@ -155,7 +174,6 @@ public:
             room.models.emplace_back(path);
             ++asked;
         }
-        if (room.next == things.size()) note("room %08X ahead: %u models, %.1f s\n", room.id, uint32_t(room.models.size()), (GetTickCount()-room.asked)/1000.);
     }
 };
 }
