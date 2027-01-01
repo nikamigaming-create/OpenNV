@@ -72,13 +72,14 @@ def patch(output, replace):
       m_openNvLight->shaded = false;
       m_openNvLight->draws = 0;
       m_openNvLight->world = nullptr;
-      m_openNvLight->most = m_openNvLight->widest = 0;
+      m_openNvLight->most = m_openNvLight->widest = m_openNvLight->votes = 0;
     }
 ''')
     before(device, '    // Need to update texture masks', '''
     if (m_openNvLight && m_state.renderTargets[0] != nullptr
         && m_state.renderStates[D3DRS_ZENABLE] && m_state.renderStates[D3DRS_ZWRITEENABLE])
-      m_openNvLight->drew(m_state.renderTargets[0].ptr(),m_state.renderTargets[0]->GetCommonTexture()->Desc()->Width);
+      m_openNvLight->drew(m_state.renderTargets[0].ptr(),m_state.renderTargets[0]->GetCommonTexture()->Desc()->Width,
+                          m_state.vsConsts->fConsts[14].data);
 ''')
     before(device, '    if (m_state.depthStencil == ds)', '''
     if (m_openNvLight && m_state.depthStencil != ds) m_openNvLight->draws = 0;''')
@@ -107,8 +108,8 @@ def patch(output, replace):
             const auto kind = m_openNvLight->choose();
             auto world = m_openNvLight->look(m_state.vertexBuffers[0].vertexBuffer.ptr(),m_state.indices.ptr(),
                                              &m_state.textures[0],16);
-            EmitCs([light=m_openNvLight, device=m_dxvkDevice, target, depth, kind, world] (DxvkContext* ctx) {
-              light->run(ctx,device,target,depth,kind,world);
+            EmitCs([light=m_openNvLight, device=m_dxvkDevice, target, depth, kind, world, fog=m_openNvLight->votes ? m_openNvLight->fog : flat_light::Fog{}] (DxvkContext* ctx) {
+              light->run(ctx,device,target,depth,kind,world,fog);
             });
           }
         }

@@ -48,6 +48,22 @@ vec3 facing(ivec2 p, vec3 place) {
     return dot(n,place) > 0. ? -n : n;
 }
 
+// The game's meshes have flat faces, which it lights as if they were round.
+// So does this: the sides seen close by on the same surface count as well.
+vec3 rounded(ivec2 p, vec3 place, vec3 n, float z, float turn) {
+    float pixels = clamp(30.*float(view.size.x)/(eye.width*z),2.,float(view.size.x)*.03);
+    vec3 sum = n;
+    for (int i=0; i<5; ++i) {
+        float angle = (float(i)+turn)*2.39996;
+        ivec2 k = p+ivec2(round(sqrt((float(i)+.5)/5.)*pixels*vec2(cos(angle),sin(angle))));
+        vec3 there = placeAt(k), to = there-place;
+        if (there == vec3(0) || dot(to,to) > 6400. || abs(dot(n,to)) > .5*length(to)+1.) continue;
+        vec3 side = facing(clamp(k,ivec2(0),view.size-1),there);
+        sum += side*smoothstep(.4,.7,dot(side,n));
+    }
+    return normalize(sum);
+}
+
 vec3 lampAt(uint i, vec3 from, vec3 n, out vec3 way, out float far) {
     way = eye.lamp[i].place-from;
     far = length(way);
@@ -56,6 +72,29 @@ vec3 lampAt(uint i, vec3 from, vec3 n, out vec3 way, out float far) {
     way /= far;
     float share = far/eye.lamp[i].radius;
     return eye.lamp[i].colour*(1.-share*share)*(turned/far);
+}
+
+const float Reach = 3.;     // in the lamp's own radius, for the lamps that reach furthest
+
+// The same lamp as a real one would shine: much stronger close by, and on past
+// the edge where the game cuts it off.
+vec3 lampGives(uint i, vec3 from, vec3 n, out vec3 way, out float far) {
+    way = eye.lamp[i].place-from;
+    far = length(way);
+    float turned = dot(n,way), share = far/eye.lamp[i].radius;
+    // A bed of glowing plants shines cold and from all over, so its light
+    // crosses a cave floor. A bulb or a flame is warm and small. The big cold
+    // lamps are the ones that only fill a hall.
+    vec3 colour = eye.lamp[i].colour;
+    float bed = smoothstep(1.1,1.5,max(colour.g,colour.b)/max(colour.r,1e-3))*(1.-smoothstep(330.,450.,eye.lamp[i].radius));
+    float end = share/mix(2.,Reach,bed);
+    if (end >= 1. || turned <= 0. || far < 1.) return vec3(0);
+    way /= far;
+    float fade = 1.-end*end*end*end;
+    // A bulb is wide and its glow comes from around it, so a floor that it only
+    // grazes still gets some, and a whole bed of mushrooms is wider still.
+    float turn = turned/far, wide = mix(.06,.4,bed);
+    return colour*(mix(3.,4.5,bed)*fade*fade/(1.+mix(7.,4.5,bed)*share*share))*((turn+wide*smoothstep(0.,.1,turn))/(1.+wide));
 }
 
 // The bulb sits inside its own fitting, which must not block it.

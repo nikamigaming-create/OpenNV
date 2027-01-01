@@ -565,7 +565,7 @@ struct Living {
   }
 
   uint32_t arrange(VkCommandBuffer cmd, const World& w, Turn& turn) const {
-    require(w.objects <= maxObjects && w.eye.lamps <= maxLamps,"invalid scene list");
+    require(w.objects <= maxObjects && w.eye.lamps <= maxLamps && w.eye.ghosts <= maxGhosts,"invalid scene list");
     auto* target = static_cast<VkAccelerationStructureInstanceKHR*>(turn.places.host);
     auto* holes = static_cast<Cut*>(turn.cuts.host);
     uint32_t count = 0;

@@ -11,7 +11,7 @@ inline void require(bool ok, const char* text) {
 
 constexpr auto gpuHandle = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT;
 constexpr auto fenceHandle = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_WIN32_BIT;
-constexpr uint32_t version = 9;
+constexpr uint32_t version = 10;
 constexpr uint32_t divide(uint32_t n, uint32_t d) { return (n+d-1)/d; }
 
 // The first two know only the depth picture. The others trace the game's own
@@ -41,7 +41,7 @@ struct View {
 
 // The world the rays see. Places are relative to the camera, along the game's
 // own axes. Both processes and the shaders share these layouts.
-constexpr uint32_t maxObjects = 24576, maxUploads = 128, maxPieces = 4096, maxRetired = 1024, maxLamps = 192, maxBones = 8192, Rigid = UINT32_MAX;
+constexpr uint32_t maxObjects = 24576, maxUploads = 128, maxPieces = 4096, maxRetired = 1024, maxLamps = 192, maxGhosts = 16, maxBones = 8192, Rigid = UINT32_MAX;
 constexpr uint32_t maxCards = 256, NoTone = 0xffffff;
 constexpr VkDeviceSize mailBytes = 16ull << 20;
 
@@ -59,6 +59,8 @@ struct Eye {
   uint32_t memory, where;       // how many looks a kept light is worth at most, and which room or land this is
   float torch[3];               // where the flashlight is; it points along the view
   uint32_t frame;
+  float ghost[maxGhosts][4];    // middle and reach of each creature that the game draws nearly unseen
+  uint32_t ghosts, spare[3];
 };
 
 struct Lamp {
@@ -98,7 +100,7 @@ struct World {
   Object object[maxObjects];
   float bone[maxBones][12];
 };
-static_assert(sizeof(Eye) == 160 && sizeof(Lamp) == 32 && sizeof(Upload) == 64 && sizeof(Object) == 64);
+static_assert(sizeof(Eye) == 432 && sizeof(Lamp) == 32 && sizeof(Upload) == 64 && sizeof(Object) == 64);
 
 struct alignas(8) Packet {
   uint32_t revision;

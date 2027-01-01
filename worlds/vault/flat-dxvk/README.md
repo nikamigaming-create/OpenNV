@@ -62,9 +62,9 @@ The game lights a place around the player when the Pip-Boy light is on. With vie
 
 Views 5 and 6 also light the air: haze in the beam, around lamps and before the sun, and a few drifting bits of dust that glint only inside the beam (`rays/haze.comp`, `rays/dust.comp`). `d3d9.openNvRayAir` says how much, 0 to 300 percent.
 
-The game floods every room with even light from nowhere. In views 5 and 6 about two thirds of that goes, and the room's own lamps give 1.4 times what they gave, so they stand out. Whatever is brighter than the light that falls on it glows by itself and is never dimmed (`rays/shade.frag`). The closest 192 lamps of a place take part.
+The game floods every room with even light from nowhere. In views 5 and 6 about two thirds of that goes, and its own lamps shine as real ones do: strong close by, soft further out, and on past the edge where the game cuts them off. Small lamps make bright pools, big ones stay calm, and cold glowing plants reach furthest (`lampGives` in `rays/light.glsl`). Each tile of the screen picks the lamps that reach it. The game's fog is taken out of the picture before the light is laid on and put back after, so no lamp lights the fog itself. Whatever is brighter than the light that falls on it glows by itself and is never dimmed (`rays/shade.frag`). The closest 192 lamps of a place take part.
 
-A cloaked creature is not in the copy, but the game still writes its depth. So its outline gets the light of its own surface over the background that shows through it, and it shows as a dark shape. This is not solved yet.
+A cloaked creature is not in the copy, but the game still writes its depth. Inside the ball around each such creature a ray asks for the surface behind it, and that surface's light is used, because that is what shows through.
 
 Rays go where they can be seen. A lamp gets four, two, one or none by its share of all the light at a point. Bounced light is worked out once and kept in cells that stand in the world, sixteen game units wide near the player, and each frame one point in sixteen asks again (`rays/bounce.comp`). The flashlight's own bounce moves with the hand, so it comes fresh each frame from sixteen lit spots (`rays/spots.comp`).
 

@@ -50,6 +50,22 @@ struct Stamp : RcObject {
   }
 };
 
+// The game's own fog: gone at far-span, full at far, in between by a power.
+struct Fog {
+  float end = 0, span = 0, power = 0;
+  float colour[3] = {};
+  bool operator==(const Fog& o) const { return !std::memcmp(this,&o,sizeof(o)); }
+
+  // The game's world shaders take far, span and power in their fifteenth
+  // constant and the colour in the next. Other shaders keep other things there.
+  static std::optional<Fog> from(const float* c) {
+    Fog fog{c[0],c[1],c[2],{c[4],c[5],c[6]}};
+    if (!(fog.end > 1 && fog.end < 1e7f && fog.span > 1 && fog.span < 1e7f && fog.power > .05f && fog.power < 20)) return std::nullopt;
+    for (float v : fog.colour) if (!(v >= 0 && v <= 4)) return std::nullopt;
+    return fog;
+  }
+};
+
 struct Scene : RcObject {
   Api vk;
   const View data;
@@ -222,7 +238,13 @@ struct Scene : RcObject {
     vk.fn->vkUpdateDescriptorSets(vk.dev,1,&picture,0,nullptr);
   }
 
-  struct Lens { View view; float nearest, farthest, torch; };
+  struct Lens {
+    View view;
+    float nearest, farthest, torch;
+    Fog fog;
+    float left, width, top, height;
+  };
+  static_assert(sizeof(Lens) == 84);
 
   struct Shader {
     const Api& vk;
@@ -369,7 +391,7 @@ struct Scene : RcObject {
   }
 
   void record(DxvkContext* ctx, const Rc<DxvkDevice>& device, const Rc<DxvkImageView>& target,
-              const Rc<DxvkImage>& surface, const Rc<Stamp>& timing, const WorldFrame* world) {
+              const Rc<DxvkImage>& surface, const Rc<Stamp>& timing, const WorldFrame* world, const Fog& fog) {
     peer.check();
     VkQueryPool timer = timing ? timing->pool : VK_NULL_HANDLE;
     auto list = ctx->beginExternalRendering();
@@ -477,7 +499,8 @@ struct Scene : RcObject {
       step(image(before,all,to,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,VK_ACCESS_2_SHADER_SAMPLED_READ_BIT));
       step(image(dst->handle(),colours,from,painted,colour,VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT|VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT));
     }
-    const Lens lens{data,world ? world->eye.nearest : 1.f,world ? world->eye.farthest : 1.f,torch ? 1.f : 0.f};
+    const Eye eye = world ? world->eye : Eye{};
+    const Lens lens{data,world ? eye.nearest : 1.f,world ? eye.farthest : 1.f,torch ? 1.f : 0.f,fog,eye.left,eye.width,eye.top,eye.height};
     f->vkCmdPushConstants(cmd,layout,stages,0,sizeof(lens),&lens);
     VkRenderingAttachmentInfo output = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     output.imageView = attachment;
@@ -566,7 +589,16 @@ struct Controller {
   // draws. What water mirrors is narrower, and its shimmer has fewer draws.
   const void* world = nullptr;
   uint32_t most = 0, widest = 0;
-  void drew(const void* target, uint32_t width) {
+  Fog fog;                 // what most draws of this picture say
+  uint32_t votes = 0;
+  void drew(const void* target, uint32_t width, const float* constants) {
+    if (mode >= Light && width >= widest) {
+      if (const auto said = Fog::from(constants)) {
+        if (fog == *said) ++votes;
+        else if (votes) --votes;
+        else { fog = *said; votes = 1; }
+      }
+    }
     if (++draws < WorldDraws || width < widest) return;
     if (width > widest) { widest = width; most = 0; world = nullptr; }
     if (draws <= most) return;
@@ -640,17 +672,18 @@ struct Controller {
         " skinned ", c.skinned, " distant ", c.distant, " blended ", c.blended, " tested ", c.tested, " cut ", c.cut, " effects ", c.effects,
         " unready ", c.unready, " foreign ", c.foreign, " hidden ", c.hidden, " refused ", mirror.refused,
         " waiting ", mirror.waiting, " meshes ", mirror.size(), " pictures ", mirror.pictures(), " lamps ", e.lamps, " look_ms ", lookMs, " worst ", worstLook));
-      Logger::info(str::format("d3d9.rays light indoors ", e.indoors, " flashlight ", e.flashlight, " at ", e.torch[0], " ", e.torch[1], " ", e.torch[2], " near ", nearest(*frame), " sun ", e.sun[0], " ", e.sun[1], " ", e.sun[2],
+      Logger::info(str::format("d3d9.rays light indoors ", e.indoors, " cloaked ", e.ghosts, " flashlight ", e.flashlight, " at ", e.torch[0], " ", e.torch[1], " ", e.torch[2], " near ", nearest(*frame), " sun ", e.sun[0], " ", e.sun[1], " ", e.sun[2],
         " colour ", e.sunColour[0], " ", e.sunColour[1], " ", e.sunColour[2],
         " ambient ", e.ambient[0], " ", e.ambient[1], " ", e.ambient[2],
-        " lens ", e.left, " ", e.width, " ", e.top, " ", e.height, " ", e.nearest, " ", e.farthest));
+        " lens ", e.left, " ", e.width, " ", e.top, " ", e.height, " ", e.nearest, " ", e.farthest,
+        " fog ", fog.end, " ", fog.span, " ", fog.power, " ", fog.colour[0], " ", fog.colour[1], " ", fog.colour[2], " votes ", votes));
       worstLook = 0;
     }
     return frame;
   }
 
   void run(DxvkContext* ctx, const Rc<DxvkDevice>& device, const Rc<DxvkImageView>& target,
-           const Rc<DxvkImage>& depth, int32_t kind, const std::shared_ptr<WorldFrame>& world) {
+           const Rc<DxvkImage>& depth, int32_t kind, const std::shared_ptr<WorldFrame>& world, const Fog& air) {
     if (disabled || kind == Off || (kind >= Shadows && !world)) return;
     try {
       const auto& z = depth->info();
@@ -692,7 +725,7 @@ struct Controller {
                                         " triangles ", p.triangles, " crooked ", scene->crooked);
         stamp = new Stamp(scene->vk,frames,std::move(notes));
       }
-      scene->record(ctx,device,target,depth,stamp,world.get());
+      scene->record(ctx,device,target,depth,stamp,world.get(),air);
       if (!frames++) Logger::info("d3d9.rays first hardware ray query pass recorded");
     } catch (const std::exception& e) {
       Logger::warn(str::format("d3d9.rays disabled: ",e.what()));

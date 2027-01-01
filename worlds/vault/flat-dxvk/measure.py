@@ -278,6 +278,8 @@ def trial(args):
         env['FC_RAY_CHECK'] = '1'
         env['DXVK_CONFIG'] += ('; d3d9.openNvRayQueries = True; d3d9.openNvRayTiming = True'
                               f'; d3d9.openNvRayStrength = {args.ray_queries}')
+    if args.light and args.mode == 'stereo':
+        env['FC_RAY'] = 'on'                                 # its rays against ours
     if args.light and args.mode == 'flat':
         env['DXVK_CONFIG'] += '; d3d9.openNvRayView = 2'
     if args.mode == 'reference':

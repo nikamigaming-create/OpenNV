@@ -129,6 +129,17 @@ int main() {
   reader.walk(&root,0);
   const auto& c = out.counts;
   check(c.nodes == 1 && c.shapes == 6 && c.blended == 1 && c.tested == 1 && c.cut == 1 && c.hidden == 1 && c.foreign == 1 && c.skinned == 1,"what is counted");
+
+  // A cloaked creature stays out of the copy, and the shader learns where it is. Plain glass is nobody.
+  Fake cloaked = body, bound;
+  const float ball[] = {110,200,300,40};
+  memcpy(bound.bytes,ball,sizeof(ball));
+  cloaked.put(0x9C,&blended);
+  cloaked.put(0x20,&bound);
+  const auto bodies = out.items.size();
+  reader.shape(&cloaked);
+  check(out.eye.ghosts == 1 && out.items.size() == bodies && close(out.eye.ghost[0][0],10)
+        && close(out.eye.ghost[0][3],54),"a cloaked creature");
   check(out.items.size() == 3 && out.items[0].place.move[2] == 330 && !out.items[0].bones && !out.items[0].mesh.cut,"the wall");
   check(out.items.size() == 3 && out.items[1].mesh.limit == 100 && static_cast<void*>(out.items[1].mesh.cut) == &texture
         && out.items[1].mesh.key != out.items[0].mesh.key,"the fence");

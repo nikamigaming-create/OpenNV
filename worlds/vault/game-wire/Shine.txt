@@ -1,6 +1,6 @@
 ; Swing the view slowly from side to side and a little up and down, as somebody shining a light around. For a film, never part of play.
+; Up and down go together with the sides, so that the simulated headset can do the same with one turn of the head (light_views.py).
 ; Each drawn picture is a sixtieth of a second further, so two films of one place show the same way at the same picture.
-; The simulated headset draws at its own pace. With *FCShineReal at 1 the swing follows the clock, and lands in the same place at the same moment.
 ; *FCShineAt: pictures so far, -1 to stand still. *FCShineYaw, *FCSweepYaw: middle and swing. *FCShineDown, *FCSweepDown: the same, up and down.
 float fTime
 float fTurn
@@ -10,14 +10,10 @@ begin function {}
     if fTime < 0
         return
     endif
-    if player.AuxVarGetFlt "*FCShineReal"
-        player.AuxVarSetFlt "*FCShineAt" (fTime + 60 * GetSecondsPassed)
-    else
-        player.AuxVarSetFlt "*FCShineAt" (fTime + 1)
-    endif
+    player.AuxVarSetFlt "*FCShineAt" (fTime + 1)
     let fTime := fTime / 60
     let fTurn := (player.AuxVarGetFlt "*FCShineYaw") + (player.AuxVarGetFlt "*FCSweepYaw") * (sin (fTime * 40))
-    let fDown := (player.AuxVarGetFlt "*FCShineDown") + (player.AuxVarGetFlt "*FCSweepDown") * (sin (fTime * 65))
+    let fDown := (player.AuxVarGetFlt "*FCShineDown") + (player.AuxVarGetFlt "*FCSweepDown") * (sin (fTime * 40))
     if fTurn < 0
         let fTurn := fTurn + 360
     elseif fTurn >= 360

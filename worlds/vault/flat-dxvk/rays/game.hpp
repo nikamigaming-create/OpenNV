@@ -156,6 +156,18 @@ struct Reader {
     return texture && at<void*>(texture,0) == textureClass ? static_cast<IDirect3DTexture9*>(texture) : nullptr;
   }
 
+  // A cloaked creature bends the picture behind it. The game draws its body
+  // as an effect, yet writes its depth, so the rays must look past it.
+  void ghost(void* object) {
+    const auto* bound = at<const float*>(object,0x20);
+    if (!bound || !at<void*>(object,0xBC) || out.eye.ghosts == maxGhosts) return;
+    float (&place)[4] = out.eye.ghost[out.eye.ghosts];
+    for (int i=0; i<3; ++i) place[i] = bound[i]-out.eye.origin[i];
+    place[3] = bound[3]*1.25f+4.f;
+    const float away = place[0]*place[0]+place[1]*place[1]+place[2]*place[2];
+    if (bound[3] > 0 && bound[3] < 2048 && away < 5000.f*5000.f) ++out.eye.ghosts;
+  }
+
   void shape(void* object) {
     ++out.counts.shapes;
     uint32_t limit = 0;
@@ -168,7 +180,7 @@ struct Reader {
       }
       // Glass and smoke have no holes to look for.
       if (flags & Blended) {
-        if (!limit) { ++out.counts.blended; return; }
+        if (!limit) { ++out.counts.blended; ghost(object); return; }
         limit = std::max(limit,128u);
       }
     }
@@ -178,7 +190,7 @@ struct Reader {
     const auto type = at<uint32_t>(shader,0x1C), first = at<uint32_t>(shader,0x20);
     // Ordinary lit surfaces only. Refraction and decals have no body.
     const bool solid = type == 1 || type == 8 || type == 9 || type == 0xA || type == 0xC;
-    if (!solid || (first & (0x8000u | 0x10000u | 0x4000000u | 0x8000000u))) { ++out.counts.effects; return; }
+    if (!solid || (first & (0x8000u | 0x10000u | 0x4000000u | 0x8000000u))) { ++out.counts.effects; ghost(object); return; }
     auto* paint = picture(shader,type);
     auto* cut = limit ? paint : nullptr;
     if (limit && !cut) { ++out.counts.tested; return; }

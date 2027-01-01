@@ -16,6 +16,8 @@ layout(push_constant) uniform View {
     float nearest;
     float farthest;
     float torch;        // is the flashlight on
+    float fogFar, fogSpan, fogPower, fogRed, fogGreen, fogBlue;
+    float left, width, top, height;
 } view;
 layout(set=0, binding=0, std430) readonly buffer Depth { uint depth[]; };
 layout(set=0, binding=3, std430) readonly buffer Shade { uint result[]; };   // depth, share, air, flashlight, light
@@ -28,6 +30,15 @@ float distanceAt(ivec2 p) {
     float raw = view.bits == 24 ? float(z & 0xffffffu)/16777215.0 : uintBitsToFloat(z);
     if (raw <= 0. || raw >= .9999999) return 0.;
     return view.nearest*view.farthest/(view.farthest-raw*(view.farthest-view.nearest));
+}
+
+// The fog that the game laid over this place. It hides the thing behind it,
+// and no lamp makes it brighter.
+float fogged(vec2 at, float z) {
+    if (view.fogSpan <= 0. || z >= 1e6) return 0.;
+    vec2 uv = at/vec2(view.size);
+    float away = z*length(vec3(1.,view.left+uv.x*view.width,view.top-uv.y*view.height));
+    return pow(clamp(1.-(view.fogFar-away)/view.fogSpan,0.,1.),view.fogPower);
 }
 
 float most(vec3 c) { return max(c.r,max(c.g,c.b)); }
@@ -69,15 +80,29 @@ void main() {
     }
     share = vec4(mix(vec3(1),left/total,min(1.,view.strength)),1);
     air = vec4(hung/total/256.,0);
-    vec3 drawn = view.mode >= 5 || view.torch > 0. ? max(texelFetch(picture,p,0).rgb,vec3(0)) : vec3(0);
+    vec3 drawn = view.mode >= 5 || view.torch > 0. ? max(texelFetch(picture,p,0).rgb,vec3(0)) : vec3(0), fog = vec3(0);
+    if (view.mode >= 5) {
+        float thick = fogged(gl_FragCoord.xy,z);
+        fog = min(drawn,vec3(view.fogRed,view.fogGreen,view.fogBlue)*thick);
+        drawn -= fog;
+        given *= 1.-.95*thick;
+    }
     // Nothing throws back more light than falls on it. What is brighter than
     // that glows by itself, a bulb or a sign, and no shadow dims it.
     float glows = smoothstep(.9,1.5,most(drawn/max(given/total,vec3(.04))))*smoothstep(.3,.6,most(drawn));
-    share.rgb = mix(share.rgb,max(share.rgb,vec3(1)),glows);
+    // Nor does a lamp next to it change its colour.
+    share.rgb = mix(share.rgb,view.mode >= 5 ? vec3(1.2) : max(share.rgb,vec3(1)),glows);
+    // What is already bright keeps its own colour and only gets lighter.
+    if (view.mode >= 5) share.rgb = mix(share.rgb,vec3(dot(share.rgb,vec3(.3333))),.85*smoothstep(.3,.7,most(drawn)));
+    // A lamp that shines harder must not burn its wall out to plain white.
+    if (view.mode >= 5) share.rgb /= 1.+.7*max(0.,most(drawn*share.rgb)-max(.5,most(drawn)));
     if (view.torch > 0.) air.rgb += torch(drawn,share.rgb,air.rgb,lit/total,given/total);
     // The checks show the share itself in place of the picture.
     if (view.mode == 3 || view.mode == 4 || view.mode == 6) {
         air = vec4(share.rgb+air.rgb,0);
+        share = vec4(0,0,0,1);
+    } else if (view.mode >= 5) {
+        air.rgb += drawn*share.rgb+fog;
         share = vec4(0,0,0,1);
     }
 }

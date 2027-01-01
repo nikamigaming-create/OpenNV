@@ -1,5 +1,6 @@
 """The same fixed views with rays off and on, in one session of a private game. Pictures stay in the ignored local folder."""
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -31,7 +32,8 @@ def views(text):
         if not row['go'].startswith(('coc ', 'cow ')) or not {'yaw'} <= set(row) or not set(row) <= {
                 'name', 'go', 'yaw', 'pitch', 'hour', 'at', 'lamp', 'head', 'film'}:
             raise ValueError(f'Unexpected view {row}')
-        if 'film' in row and not (set(row['film']) == {'seconds', 'swing', 'nod'} and 2 <= row['film']['seconds'] <= 20):
+        if 'film' in row and not (set(row['film']) - {'headset_rate'} == {'seconds', 'swing', 'nod'} and 2 <= row['film']['seconds'] <= 20
+                                  and row['film'].get('headset_rate', 60) in (30, 60)):
             raise ValueError(f'Unexpected film {row}')
     # The clock only goes forward, so the hours of one place have to rise.
     return rows
@@ -53,8 +55,6 @@ def look(row):
     if 'at' in row:
         lines = [f'player.SetPos {axis} {value}' for axis, value in zip('XYZ', row['at'])] + lines
     stream_wire.checked(*lines)
-    if stream_wire.RENDERER and wire.headset(f'head pose 0 1.55 0 0 {-row.get("pitch", 0)} 0') is not True:
-        raise RuntimeError('The headset does not turn')
 
 
 def renderer_log():
@@ -106,19 +106,58 @@ def turned(row, folder):
     return dict(result, lens=round(focal / pictures[0].shape[1], 2))
 
 
-def nodding(row, seconds):
-    """In the headset the head looks up and down, not the player: the same slow nod as in Shine.txt, from one end to the other."""
-    plan, half, side = row['film'], 180 / 65, 1
-    down, end = row.get('pitch', 0), time.monotonic() + seconds
-    lasts = half / 2
-    while (left := end - time.monotonic()) > 0:
-        if wire.headset(f'head to 0 1.55 0 0 {-(down + side * plan["nod"])} 0 {round(lasts * 1000)}') is not True:
-            raise RuntimeError('The headset does not nod')
-        time.sleep(max(0, min(left, lasts) - .03))
-        lasts, side = half, -side
+def head(yaw, down, over=50):
+    """Turn the simulated head within some milliseconds, in place of any turn that still runs. Its signs are the opposite of the game's."""
+    if wire.headset(f'head to 0 1.55 0 {-yaw:.3f} {-down:.3f} 0 {over}') is not True:
+        raise RuntimeError('The headset does not turn')
 
 
-def filmed(row, mode, folder, pid):
+def heading():
+    return float(wire.script('player.GetAngle Z'))
+
+
+def apart(a, b):
+    return (a - b + 180) % 360 - 180
+
+
+def face():
+    """Which way the headset looks when its head is straight. While the player may move, TTWVR turns the player with the head; an angle set by a script is undone."""
+    stream_wire.checked('EnablePlayerControls 1 1 1 1 1 1 1')
+    seen = []
+    for yaw in (0, 30, 0):
+        head(yaw, 0)
+        time.sleep(1)
+        seen.append(heading())
+    print('Headset straight, thirty to the right, straight:', *seen, flush=True)
+    if abs(apart(seen[1], seen[2]) - 30) > 2:
+        raise RuntimeError('The view does not follow the head')
+    return seen[2]
+
+
+SWEEP = 180 / 40                                         # seconds from one side to the other, as in Shine.txt
+
+
+def swinging(row, straight):
+    """The swing of Shine.txt with the head instead of the player. It starts at one side, half a sweep early, and returns as the middle passes."""
+    plan, middle, down = row['film'], apart(row['yaw'], straight), row.get('pitch', 0)
+    side = -1
+    head(middle - plan['swing'], down - plan['nod'])
+    time.sleep(.4)
+    for sweep in range(math.ceil(plan['seconds'] / SWEEP + .5)):
+        side = -side
+        if sweep:
+            time.sleep(max(0, due - time.perf_counter()))
+        else:
+            due = time.perf_counter()
+        head(middle + side * plan['swing'], down + side * plan['nod'], round(SWEEP * 1000))
+        due += SWEEP
+        if not sweep:
+            began = due - SWEEP / 2
+    time.sleep(max(0, began + plan['seconds'] - time.perf_counter()))
+    return began
+
+
+def filmed(row, mode, folder, pid, straight=0):
     """One film with the game's own sound, the view swinging the same way picture by picture. Says how long its pictures took."""
     show(mode, row.get('head', False))
     plan, clip = row['film'], folder / f'{row["name"]}-{NAMES[mode]}.mp4'
@@ -129,13 +168,13 @@ def filmed(row, mode, folder, pid):
         if ears.stdout.readline().strip() != b'ready':
             raise RuntimeError('Nothing listens to the game')
         time.sleep(.4)
-        camera = flight_film.EyeCamera(clip, LENS) if mode == HEADSET else flight_film.FlatCamera(clip)
+        camera = flight_film.EyeCamera(clip, LENS, ('libx264', '--threads', '8'), plan.get('headset_rate', flight_film.FPS)) if mode == HEADSET else flight_film.FlatCamera(clip)
         try:
             stream_wire.checked(*(f'player.AuxVarSetFlt "*FC{key}" {value}' for key, value in (
-                ('ShineYaw', row['yaw']), ('SweepYaw', plan['swing']), ('ShineDown', row.get('pitch', 0)), ('SweepDown', plan['nod']), ('ShineAt', 0))))
+                ('ShineYaw', row['yaw']), ('SweepYaw', plan['swing']), ('ShineDown', row.get('pitch', 0)), ('SweepDown', plan['nod']), ('ShineAt', -1 if mode == HEADSET else 0))))
             began = time.perf_counter()
             if mode == HEADSET:
-                nodding(row, plan['seconds'])
+                began = swinging(row, straight)
             else:
                 time.sleep(plan['seconds'])
         finally:
@@ -156,6 +195,20 @@ def filmed(row, mode, folder, pid):
     return dict(pictures=len(stamps), starts=round(began - stamps[0], 3), worst=round(max(took), 1), late=sum(t > 25 for t in took))
 
 
+def taken(row, mode, folder, pid, straight):
+    """The film, begun again when a busy computer lost pictures of it."""
+    for left in (2, 1, 0):
+        try:
+            return filmed(row, mode, folder, pid, straight)
+        except RuntimeError as reason:
+            if not left or not any(words in str(reason) for words in ('ring pictures', 'keep up')):
+                raise
+            print('Again, for pictures were lost:', row['name'], NAMES[mode], flush=True)
+            for spoilt in folder.glob(f'{row["name"]}-{NAMES[mode]}.*'):
+                spoilt.unlink()
+            look(row)
+
+
 def run(pid, trial):
     folder = Path(os.environ['FC_LIGHT_VIEWS']).resolve(strict=True)
     rows = views(Path(os.environ['FC_LIGHT_PLAN']).read_text(encoding='utf-8'))
@@ -169,7 +222,7 @@ def run(pid, trial):
     stream_wire.checked('SetInCharGen 0', 'player.SetGhost 1', 'if IsPC1stPerson == 0', 'ToggleFirstPerson 1', 'endif',
                         'DisablePlayerControls 1 1 1 1 1 1 1')
     if any('film' in row for row in rows):
-        stream_wire.checked('player.AuxVarSetFlt "*FCShineAt" -1', f'player.AuxVarSetFlt "*FCShineReal" {int(trial.RENDERER)}', 'let rShine := CompileScript "FCStream/Shine.txt"',
+        stream_wire.checked('player.AuxVarSetFlt "*FCShineAt" -1', 'let rShine := CompileScript "FCStream/Shine.txt"',
                             'SetGameMainLoopCallback rShine 1 1 1', refs='ref rShine\n')
     if any('film' in row for row in rows):
         wire.order('console', 'tm')                     # no help boxes over a film
@@ -194,9 +247,12 @@ def run(pid, trial):
         # The Pip-Boy light. With rays on it becomes a beam.
         stream_wire.checked(f'TogglePipBoyLight {int(row.get("lamp", False))}')
         look(row)
+        straight = face() if trial.RENDERER else 0
+        if trial.RENDERER:
+            head(apart(row['yaw'], straight), row.get('pitch', 0))
         for mode in modes:
             if 'film' in row:
-                trial.say('light film', row['name'], NAMES[mode], json.dumps(filmed(row, mode, folder, pid)))
+                trial.say('light film', row['name'], NAMES[mode], json.dumps(taken(row, mode, folder, pid, straight)))
                 look(row)
                 continue
             show(mode, row.get('head', False))

@@ -181,14 +181,14 @@ class FlatCamera(threading.Thread):
 
 class EyeCamera:
     """The kit's own recorder of the final right eye."""
-    def __init__(self, clip, view=('capture size 904 1104',)):                                                   # the shape of one eye
+    def __init__(self, clip, view=('capture size 904 1104',), encoder=('h264_nvenc',), rate=FPS):                # the shape of one eye
         import wire
         self.wire, self.clip, self.stop = wire, clip, clip.with_suffix('.stop')
         told = wire.headset('capture layers off', 'capture off', *view, 'video mono')
         if told is not True:
             raise RuntimeError(f'The headset refused the camera: {told}')
-        self.movie = subprocess.Popen([sys.executable, '-B', str(EYES), '--pid', wire.state()['process'], '--eye', 'right', '--out', str(clip), '--fps', str(FPS),
-                                       '--busy', '--encoder', 'h264_nvenc', '--max-kbps', '30000', '--seconds', '40', '--stop-file', str(self.stop)],
+        self.movie = subprocess.Popen([sys.executable, '-B', str(EYES), '--pid', wire.state()['process'], '--eye', 'right', '--out', str(clip), '--fps', str(rate),
+                                       '--busy', '--encoder', *encoder, '--max-kbps', '30000', '--seconds', '40', '--stop-file', str(self.stop)],
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, **QUIET)
         ready = clip.with_suffix('.ready.json')
         end = time.monotonic() + 15

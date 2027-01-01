@@ -131,7 +131,7 @@ vec3 lamps(vec3 from, vec3 n) {
         if (eye.lamp[i].own > 0.) continue;
         vec3 to;
         float far;
-        vec3 lamp = lampAt(i,from,n,to,far);
+        vec3 lamp = lampGives(i,from,n,to,far);
         float sum = dot(lamp,vec3(1));
         int slot = sum > power[0] ? 0 : sum > power[1] ? 1 : 2;
         if (slot == 2) continue;
@@ -163,7 +163,7 @@ vec3 look(vec3 from, vec3 towards) {
         light += eye.sunColour*sunny;
     // The game's even light stands for all that comes from around. The closer
     // the wall, the less of it gets in between.
-    float open = eye.indoors == 0 ? .15+.7*min(1.,t/400.) : .4*min(1.25,.35+t/220.);
+    float open = eye.indoors == 0 ? .15+.7*min(1.,t/400.) : .3*min(1.25,.35+t/220.);
     return eye.ambient*open+(eye.indoors == 0 ? 1.5 : 1.)*tint*light;
 }
 

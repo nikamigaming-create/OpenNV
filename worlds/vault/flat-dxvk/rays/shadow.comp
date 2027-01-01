@@ -1,6 +1,7 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_ray_query : require
+#extension GL_EXT_ray_tracing_position_fetch : require
 #extension GL_EXT_buffer_reference : require
 #extension GL_EXT_buffer_reference_uvec2 : require
 #include "eye.glsl"
@@ -17,6 +18,10 @@ layout(set=0, binding=7, std430) readonly buffer Haze { uvec4 haze[]; };
 layout(set=0, binding=6, std430) readonly buffer Glow { uvec2 glow[]; };
 layout(set=0, binding=4, std430) buffer Tally { uint seen; uint agreed; } tally;
 
+// Only few lamps reach one tile of the picture. They are found once for all of it.
+shared uint closest, farthest, few;
+shared uint chosen[192];
+
 // Where a ray through this pixel ends, or -1 when nothing stands there.
 float meet(ivec2 p) {
     vec3 ray = rayAt(p);
@@ -24,6 +29,30 @@ float meet(ivec2 p) {
     follow();
     return rayQueryGetIntersectionTypeEXT(q,true) == gl_RayQueryCommittedIntersectionNoneEXT ? -1.
         : rayQueryGetIntersectionTEXT(q,true);
+}
+
+// Does this place belong to a creature that the game draws nearly unseen?
+bool haunted(vec3 place) {
+    for (uint i=0; i<eye.ghosts; ++i) {
+        vec3 to = place-eye.ghost[i].xyz;
+        if (dot(to,to) < eye.ghost[i].w*eye.ghost[i].w) return true;
+    }
+    return false;
+}
+
+// What shows through such a creature: the surface behind it.
+bool behind(ivec2 p, inout float z, out vec3 n) {
+    float t = meet(p);
+    if (t < 0. || t < 1.+z*1.005) return false;
+    vec3 c[3];
+    rayQueryGetIntersectionTriangleVertexPositionsEXT(q,true,c);
+    mat4x3 to = rayQueryGetIntersectionObjectToWorldEXT(q,true);
+    n = cross(mat3(to)*(c[1]-c[0]),mat3(to)*(c[2]-c[0]));
+    if (dot(n,n) <= 0.) return false;
+    n = normalize(n);
+    if (dot(n,rayAt(p)) > 0.) n = -n;
+    z = t;
+    return true;
 }
 
 // The sixteen looks around this place that lie on the same surface.
@@ -108,13 +137,38 @@ float torch(vec3 from, vec3 n, float near, ivec2 block) {
     return power*seen;
 }
 
-vec3 light(ivec2 p, float z, ivec2 block, out float beam, out vec3 given) {
+// The side of what is lit here, and its distance.
+vec3 surface(ivec2 p, inout float z) {
+    vec3 place = rayAt(p)*z, n;
+    return haunted(place) && behind(p,z,n) ? n : facing(p,place);
+}
+
+// Which lamps can reach a place between the closest and the farthest one here?
+void choose(ivec2 tile) {
+    float a = uintBitsToFloat(closest), b = uintBitsToFloat(farthest);
+    if (a > b) return;
+    ivec2 corner = tile*8*view.downsample;
+    vec3 middle = rayAt(corner+4*view.downsample)*(a+b)*.5;
+    float wide = 0.;
+    for (int i=0; i<4; ++i) {
+        vec3 ray = rayAt(corner+ivec2(i&1,i>>1)*8*view.downsample);
+        wide = max(wide,max(distance(ray*a,middle),distance(ray*b,middle)));
+    }
+    for (uint i=gl_LocalInvocationIndex; i<eye.lamps; i+=64) {
+        vec3 to = eye.lamp[i].place-middle;
+        float reach = Reach*eye.lamp[i].radius+wide;
+        if (dot(to,to) < reach*reach) chosen[atomicAdd(few,1)] = i;
+    }
+}
+
+vec3 light(ivec2 p, float z, vec3 n, ivec2 block, out float beam, out vec3 given) {
     beam = 0.;
     given = eye.ambient+vec3(.02);
-    vec3 place = rayAt(p)*z, n = facing(p,place);
+    vec3 place = rayAt(p)*z;
     if (n == vec3(0)) return vec3(1);
     float bias = .4+z*.0015;
     vec3 from = place+n*bias;
+    if (view.mode >= 5) n = rounded(p,place,n,z,float((block.x&1)+2*(block.y&1))*.25);
     beam = torch(from,n,bias,block);
     vec3 left = given;
     // The game floods a room with even light from nowhere. With the lamps
@@ -128,38 +182,69 @@ vec3 light(ivec2 p, float z, ivec2 block, out float beam, out vec3 given) {
         // Rooms carry an even fill light from no lamp in particular.
         left += eye.indoors != 0 ? sun*(room ? .35 : 1.) : sun*sunSeen(from,bias,block);
     }
-    for (uint i=0; i<eye.lamps; ++i) {
+    bool real = view.mode >= 5;
+    vec3 could = left;
+    float small = 0., lamps = 1e-3;
+    for (uint k=0; k<few; ++k) {
+        uint i = chosen[k];
         vec3 to;
         float far;
         given += lampAt(i,from,n,to,far);
+        if (!real || eye.lamp[i].own > 0.) continue;
+        vec3 lamp = lampGives(i,from,n,to,far);
+        float power = dot(lamp,vec3(1));
+        could += lamp;
+        lamps += power;
+        small += power*(1.-smoothstep(300.,450.,eye.lamp[i].radius));
     }
-    // A lamp gets rays by its share of all the light here. One that gives a
-    // fortieth of it could not be missed, and is taken as seen.
-    float all = dot(given,vec3(1));
-    for (uint i=0; i<eye.lamps; ++i) {
+    // A lamp gets rays by its share of all the light here. One that gives next
+    // to nothing gets none: taken as seen when only shadows are laid on, and
+    // faded out when it reaches on through walls.
+    float all = dot(real ? could : given,vec3(1));
+    for (uint k=0; k<few; ++k) {
+        uint i = chosen[k];
         if (eye.lamp[i].own > 0.) continue;
         vec3 to;
         float far;
-        vec3 lamp = lampAt(i,from,n,to,far);
+        vec3 lamp = real ? lampGives(i,from,n,to,far) : lampAt(i,from,n,to,far);
         float part = dot(lamp,vec3(1))/all;
         if (part <= 0.) continue;
         int rays = part > .25 ? 4 : part > .08 ? 2 : part > .025 ? 1 : 0;
-        left += (rays == 0 ? lamp : lamp*lampSeen(from,to,bias,far,rays,block))*(room ? 1.4 : 1.);
+        left += rays > 0 ? lamp*lampSeen(from,to,bias,far,rays,block) : real ? lamp*smoothstep(.01,.025,part) : lamp;
     }
     float fade = eye.indoors == 0 && eye.flashlight <= 0. ? smoothstep(eye.reach*.45,eye.reach*.6,z) : 0.;
     vec3 part = left/given;
     // In a room, what gets less goes a bit darker and what gets more a bit
     // brighter still, so a lamp looks like the reason for the light.
-    if (room) part *= pow(max(dot(part,vec3(.3333)),1e-3),.5);
+    if (room) {
+        // What this place would get with nothing in the way. A small lamp,
+        // like a lantern, makes a bright pool. Big ones light the whole room
+        // already, so their sum stays near what the game gives it. The shadows keep their full depth.
+        float most = dot(could,vec3(.3333)), was = dot(given,vec3(.3333)), seen = dot(left,vec3(.3333))/max(most,1e-3);
+        float pool = 1.45*most/(1.+.3*most), calm = max(was,1.3*most/(1.+1.3*most));
+        // Where the game leaves it nearly dark, every bit of light counts.
+        part *= mix(calm,pool,max(small/lamps,.6*(1.-smoothstep(.2,.45,was))))/max(most,1e-3)*pow(clamp(seen,.01,1.),.3);
+    }
     return mix(part,vec3(1),fade);
 }
 
 void main() {
     ivec2 block = ivec2(gl_GlobalInvocationID.xy);
     ivec2 count = (view.size+view.downsample-1)/view.downsample;
-    if (any(greaterThanEqual(block,count))) return;
     ivec2 p = min(block*view.downsample+view.downsample/2,view.size-1);
-    float z = distanceAt(p);
+    bool inside = all(lessThan(block,count));
+    float z = inside ? distanceAt(p) : 0., there = z;
+    vec3 n = z > 0. ? surface(p,there) : vec3(0);
+    if (gl_LocalInvocationIndex == 0) { closest = floatBitsToUint(1e9); farthest = few = 0; }
+    barrier();
+    if (z > 0.) {
+        atomicMin(closest,floatBitsToUint(there));
+        atomicMax(farthest,floatBitsToUint(there));
+    }
+    barrier();
+    choose(ivec2(gl_WorkGroupID.xy));
+    barrier();
+    if (!inside) return;
     vec3 share = vec3(1);
     vec4 air = vec4(0);
     float beam = 0.;
@@ -175,7 +260,7 @@ void main() {
             }
             if (view.mode == 4) share = same ? vec3(.2,1,.2) : t < 0. ? vec3(1,.1,.1) : t < z ? vec3(.2,.3,1) : vec3(1,1,.1);
         }
-        if (view.mode != 4) share = light(p,z,block,beam,given);
+        if (view.mode != 4) share = light(p,there,n,block,beam,given);
     }
     if (z <= 0.) z = 1e6;
     if (view.mode >= 5) air = hanging(p,z);
