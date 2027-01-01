@@ -38,7 +38,7 @@ START_SECONDS = 150
 LENS = ('spectator off', 'capture layers off', 'capture size 1920 1440', 'capture lens 40 32.18', 'fov eye l -51 51 40 -40', 'fov eye r -51 51 40 -40')
 EYES = 1.65                                             # metres above the floor
 REST_L, REST_R = (-.20, 1.27, -.41, 10, 30, -14), (.20, 1.27, -.41, -10, 30, 14)      # hands of somebody who walks, high enough to be seen
-STREET, ALONG = (31136, -11360, 495), 160              # 55 clear metres down the middle of the block, past the truck
+STREET, ALONG = (31264, -11296, 495), 165              # 65 clear metres down the middle of the block, past the truck
 READY = 2.7                                             # he looks at his hands first, then he walks
 MACHINE, BEFORE = (27008, -13590, 507), (27008, -13890, 505)     # the front of the cigarette machine at the street, and four metres before it
 ARM = 50                                                # so far from its front he stops: an arm half stretched
@@ -155,20 +155,17 @@ def knock(target, seed=3):
 
 
 def wrist(seed=7):
-    """TTWVR's Wrist-Boy: he lifts his left wrist to his face, and the other hand turns to the map. The trigger held, the grip changes the page."""
+    """He lifts his left wrist to his face and reads TTWVR's Wrist-Boy. Then he taps the left trigger: the whole Pip-Boy opens on his map."""
     p = person(seed=seed)
     p.glance(.4, (6, -27, 0), .7)
     p.reach('l', .5, (.13, EYES - .07, -.37, -138, 20, -167), 1.0, arc=(0, .02, 0))
     p.glance(2.2, (9, -24, 2), .5)
-    p.reach('r', 2.7, (-.045, EYES - .15, -.28, 0, -15, 0), .7)
-    p.pull('r', 3.6, .99, .12).pull('r', 5.3, 0, .15)
-    for at in (4.0, 4.7, 6.1):                                                   # the things he has, the notes and maps, the map of the world
-        p.squeeze('r', at, .98, .08).squeeze('r', at + .2, 0, .1)
-    p.reach('r', 6.9, REST_R, .8)
-    p.glance(7.2, (5, -28, -1), .6, (0, 0, -.05))                                # where am I?
-    p.glance(9.2, (8, -25, 1), .6)
-    p.reach('l', 10.9, REST_L, .9)
-    return p.glance(11.0, (0, -5, 0), .7)
+    p.pull('l', 4.0, .99, .1).pull('l', 4.2, 0, .1)
+    p.glance(5.6, (4, -25, -1), .6, (0, 0, -.04))                                # where am I?
+    p.glance(7.6, (8, -21, 1), .7)
+    p.pull('l', 9.8, .99, .1).pull('l', 10.0, 0, .1)
+    p.reach('l', 11.4, REST_L, .9)
+    return p.glance(11.5, (0, -5, 0), .7)
 
 
 def film(name, seconds, motion):
@@ -232,16 +229,50 @@ def street():
     film('street', long, go)
 
 
+MAP_SHOWN = 'GetUIFloat "MapMenu/GLOW_BRANCH/MM_MainRect/MM_WorldMap_ClipWindow/visible"'
+
+
+def page():
+    return wire.script('GetActiveMenuMode').split('.')[0]
+
+
+def map_page():
+    """Leaves the Pip-Boy on the map of the world, which it remembers. The right trigger held, the right grip turns the page; alone, it turns the leaf."""
+    wire.script('TogglePipBoy 1002')
+    time.sleep(2.5)
+    for _ in range(4):
+        if page() in ('0', '1023'):
+            break
+        headset('trigger r .99')
+        time.sleep(.3)
+        headset('grip r 1')
+        time.sleep(.24)
+        headset('grip r 0')
+        time.sleep(.4)
+        headset('trigger r 0')
+        time.sleep(.8)
+    for _ in range(6):
+        if wire.script(MAP_SHOWN) in ('1', '1.0'):
+            break
+        headset('grip r 1')
+        time.sleep(.27)
+        headset('grip r 0')
+        time.sleep(.8)
+    say('map page', menu=page(), world_map=wire.script(MAP_SHOWN), came=wire.eyes(OUT / f'{NAME}-map.png'))
+    wire.script('TogglePipBoy 1002')
+    time.sleep(2)
+
+
 def wristboy():
     put(STREET)
     face(ALONG)
     time.sleep(2)
+    map_page()
 
     def go():
         act(wrist(), 'wrist', 1.2)
-        time.sleep(8.5)
-        say('wrist', menu=wire.script('GetActiveMenuMode'), world_map=wire.script('GetUIFloat "MapMenu/GLOW_BRANCH/MM_MainRect/MM_WorldMap_ClipWindow/visible"'))
-        wire.eyes(OUT / f'{NAME}-wrist.png')
+        time.sleep(7)
+        say('wrist', menu=page(), world_map=wire.script(MAP_SHOWN))
 
     film('wrist', 13, go)
 
