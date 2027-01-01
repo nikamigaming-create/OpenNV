@@ -28,15 +28,30 @@ The build also makes two kinds of files that nobody draws:
 | Truck 77's ice, silt and damage, and its key | They show what a load or a hit did to it. The truck itself is a vehicle of New Vegas Drivables. |
 | Scenes on the night road (crossing, last hill, other lands, birth road, live road, snare) | Pieces that move by script or change shape. Most of them are never seen outside their scene. |
 
+## The King Tide and bay 2
+
+Nothing here is ours but the way it is bolted together. The car, her supercharger, and all that the sheet adds come from the games: tyres of the tractor, the doors of Rivet
+City's ship as plate, the buffer stop of the metro as a ram, two miniguns with their drums, and two rockets from the front of REPCONN's
+headquarters. So do the machines, the bench, the board, the sheet, the lamps and the locker of the bay.
+
 ## King Tide
 
 From the games: the sheds, the docks and their piles, the steps, the street lamps, the bus, the Ferris wheel, the sunken boat, the fallen
 trees, the eggs, the fuel tank, the counters, the reception desk, its lamp, clock and bench, the doors. The whole garage: the tunnel, its
 big door, the lift, the wrecks, every tool of the speed shop, the board and the sheet on it, the valet, the ticket, the whine of the blower.
 
+The city round the town is all theirs. From Fallout 3: the art deco rows, the old town shops, the hotel, the hospital, the expressway with its
+slabs and pillars, the boats and wrecks, the billboards, the crane. From New Vegas: the row houses and flats of North Vegas, the houses of
+Primm and its roller coaster, REPCONN's offices, the palms, and as far towers the Tops, Gomorrah and the Ultra-Luxe. From Point Lookout: the
+lighthouse, the steamboat, the barge. From the Divide: the gutted and the fallen houses.
+
+The far tiles of Miami are photographs and outlines of those same houses. `land.py` makes them from the games on the player's own PC, so they
+are never in our files. `TTW_FILES` says where the games lie.
+
 Ours, and why:
 
-- **The drowned hotels, the skyline, the broken causeways, the wrack** that the water leaves behind. Neither game has Miami.
+- **The fourteen drowned hotels, the broken causeway, the wrack** that the water leaves behind. Neither game has Miami.
+- **The lit windows of the far towers.** A far tile of the game has nothing that shines.
 - **The alligator, the pelican, the flamingo**, and the plastic one on the lawn. Neither game has these animals.
 - **The airboat.** Neither game has one, and it has to drive.
 - **The green cypresses with moss.** The swamp trees of Point Lookout are bare and brown.

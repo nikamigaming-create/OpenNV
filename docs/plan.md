@@ -1319,8 +1319,17 @@ later games, from a cancelled sequel or from another mod about Miami. The target
 **The car so far.** Built from the show car, the recycler, the motorcycle and the sign letters of the player's own games, in
 `worlds/crosscountry/king_tide.py`, and registered with New Vegas Drivables. Every sheet on it is one the games ship. In the
 running game it stands on its wheels and reached 66 mph on its own gauge in 7 seconds of a straight pull; it has not been steered yet. The
-bay stands. Open: the place in Miami where it is found, the
-way to earn it, the bay that opens, its own upgrades.
+bay stands.
+
+**Her own garage.** Written and built, not yet seen in the running game. The first time she is driven into bay 2, its lamps go out and come back with
+more: current for the machines along the south wall, a locker that opens, and on the bare board the sheet from the hotel's speed shop. The sheet is the
+list of upgrades: a bigger blower, tractor tyres, doors of plate, a ram, two miniguns, a second blower on top of the first, and two of the
+rockets of REPCONN. Each costs things from the road and skill in Repair, shows on the car, and is a form of its own for New Vegas Drivables
+(`worlds/crosscountry/king_tide_works.py`, `drivable_king_tide.py`, `worlds/vault/map-world/bay.py`). The belts for the guns and the launchers between
+the rockets are fitted in the garage of Drivables, like the parts of any other car. Whoever comes home without her finds her towed home.
+
+To be proven in the running game: that she keeps her form, her fuel and her fitted parts through a job, a save and a change of land, that guns and
+launchers fire, that she drives into the bay at all (the stop is an inside place to the game), and how she handles at the speed of the last builds.
 
 **The opening, which is the first piece to build**
 

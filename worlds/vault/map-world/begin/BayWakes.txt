@@ -1,0 +1,57 @@
+; She is in. The lamps go out, and the bay finds the current for everything that had none since 2077: lathe, sheet, drill, then its own lamps.
+; At the end the locker is open and the radio plays. *FCBayBeat counts the beats. Nothing is saved before the last: a game that is closed in between begins again.
+int iBeat
+float fTime
+float fNext
+ref rThing
+ref rSound
+begin function {}
+    let iBeat := player.AuxVarGetFlt "*FCBayBeat"
+    let fTime := (player.AuxVarGetFlt "*FCBayTime") + 10 * GetSecondsPassed
+    player.AuxVarSetFlt "*FCBayTime" fTime
+    let fNext := 0.5 + 0.9 * iBeat
+    if fTime < fNext
+        return
+    endif
+    if iBeat == 1
+        let rSound := GetFormFromMod "FalloutNV.esm" "036C1A"
+        let rThing := GetFormFromMod "OpenNV.esp" "000ED0"
+        rThing.Disable 0
+        let rThing := GetFormFromMod "OpenNV.esp" "000ED1"
+        rThing.Disable 0
+    elseif iBeat == 2
+        ; A breath of dark, and something is on the board that was not there before.
+        let rThing := GetFormFromMod "OpenNV.esp" "001D20"
+        rThing.Enable 0
+    elseif iBeat < 6
+        let rSound := GetFormFromMod "FalloutNV.esm" "157C80"
+        let rThing := BuildRef (GetModIndex "OpenNV.esp") (7442 + iBeat)
+        rThing.Enable 0
+        if iBeat == 3
+            let rThing := GetFormFromMod "OpenNV.esp" "001D14"
+            rThing.Enable 0
+        endif
+    elseif iBeat == 6
+        let rSound := GetFormFromMod "FalloutNV.esm" "036C19"
+        let rThing := GetFormFromMod "OpenNV.esp" "000ED0"
+        rThing.Enable 0
+        let rThing := GetFormFromMod "OpenNV.esp" "000ED1"
+        rThing.Enable 0
+        let rThing := GetFormFromMod "OpenNV.esp" "001D13"
+        rThing.Enable 0
+    elseif iBeat == 7
+        let rSound := GetFormFromMod "FalloutNV.esm" "01E7FA"
+        let rThing := GetFormFromMod "OpenNV.esp" "001D12"
+        rThing.Unlock
+    else
+        player.AuxVarSetFlt "_FCBayOpen" 1
+        player.AuxVarErase "*FCBayBeat"
+        player.AuxVarErase "*FCBayTime"
+        MessageEx "Bay 2 was never empty. It was early. The locker has come open. There is a sheet on the board, and nobody saw who put it there."
+        return
+    endif
+    if eval IsFormValid rSound
+        player.PlaySound3D rSound
+    endif
+    player.AuxVarSetFlt "*FCBayBeat" (iBeat + 1)
+end

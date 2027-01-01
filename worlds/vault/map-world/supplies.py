@@ -5,13 +5,14 @@ first page, flat and in the headset. Whoever never uses it never hears of it aga
 """
 import struct
 from collections import namedtuple
-import gear, own, wear
+import bay, gear, own, wear
 from folk import DISH, MENU, OWN
 from wastes.crosscountry.records import rec, sub
 
 P, SLIP, OURS = struct.pack, 0xE3E, 'OpenNV.esp'
 SPEAKERS = object()
 Look = namedtuple('Look', 'place')                                         # how the player's own room looks: like that place
+KingTide = namedtuple('KingTide', 'what')                                  # what BayGift.txt does for the one car of bay 2
 low = lambda number: number & 0xFFFFFF
 clothes = lambda *keys: [(OURS, low(wear.NUMBER[key]), 1) for key in keys]
 BUTTERCUP, BOWS, TACK = 'Filthy Casual Buttercup.esp', 'FCArchery.esp', 'Filthy Casual Bighorner Tack.esp'
@@ -22,7 +23,8 @@ PAGES = {
     'start': ('LOST AND FOUND%rTake what you need. Nobody counts.', [('Driver clothes', 'driver'), ('What the others wear', 'others'), ('Food of the house', [(OURS, low(DISH + k), 2) for k in range(len(MENU))]), ('Things of our other mods', 'mods'), ('Take me somewhere', 'places'), ('My room', 'room'), ('Caps', [('FalloutNV.esm', 0xF, 500)])]),
     'driver': ('DRIVER CLOTHES', [('Work clothes, cap and shades', [(OURS, k, 1) for k in (gear.OUTFIT, gear.CAP, gear.SHADES)]), ('Road gear, cap and goggles', [(OURS, k + 3, 1) for k in (gear.OUTFIT, gear.CAP, gear.SHADES)]), ('The jacket', [(OURS, gear.JACKET, 1)]), ('Back', 'start')]),
     'others': ('WHAT THE OTHERS WEAR', [("Skillet's", clothes('cook', 'rag')), ("Mags's", clothes('shop')), ("Tully's", clothes('plaid', 'tullycap')), ("June's", clothes('dress')), ("Harlan's", clothes('suit')), ("Dot's", clothes('driver', 'dotcap')), ('Back', 'start')]),
-    'mods': ('THINGS OF OUR OTHER MODS', [("Buttercup's four parts", [(BUTTERCUP, k, 1) for k in range(0x803, 0x807)]), ('Bows and arrows', [(BOWS, k, 1) for k in range(0x800, 0x805)] + [(BOWS, k, 50) for k in range(0x810, 0x818)]), ("Kupo's book", [('Filthy Casual Controls Book.esp', 0x800, 1)]), ('Saddle and tack for a bighorner', [(TACK, k, 1) for k in range(0x800, 0x805)]), ('All four ring speakers', SPEAKERS), ('Back', 'start')]),
+    'mods': ('THINGS OF OUR OTHER MODS', [("Buttercup's four parts", [(BUTTERCUP, k, 1) for k in range(0x803, 0x807)]), ('Bows and arrows', [(BOWS, k, 1) for k in range(0x800, 0x805)] + [(BOWS, k, 50) for k in range(0x810, 0x818)]), ("Kupo's book", [('Filthy Casual Controls Book.esp', 0x800, 1)]), ('Saddle and tack for a bighorner', [(TACK, k, 1) for k in range(0x800, 0x805)]), ('All four ring speakers', SPEAKERS), ('The King Tide', 'kingtide'), ('Back', 'start')]),
+    'kingtide': ('THE KING TIDE%rShe lives in bay 2.', [('The car, before her bay', KingTide(1)), ('Everything her sheet asks for', bay.everything()), ('The whole sheet, crossed off', KingTide(2)), ('Back', 'start')]),
     'places': ('TAKE ME SOMEWHERE', [('The stop on the Long Haul', 0xD01), ('The vault under it', 0x801), ('My room', low(own.STAND)), ('The pumps in Goodsprings', 0xB24), ('Back', 'start')]),
     'room': ('MY ROOM%rHow is it to look? What lies in the boxes stays.', [(f'Like {name}', Look(k)) for k, name in own.NAMES.items()] + [('Back', 'start')])}
 ANSWERS = '', '%rIt is in your bag.', '%rThat mod is not switched on.'          # what a page says about the line pressed before
@@ -56,6 +58,7 @@ def pick():
         player.AuxVarSetFlt "*FCPageNext" {NUMBER[page]}
 '''
             elif isinstance(does, Look): text += f'\t\tlet rThing := CompileScript "FCVault/OwnRoom.txt"\n\t\tCall rThing {does.place}\n\t\tplayer.AuxVarSetFlt "*FCPageNext" {NUMBER[page]}\n'
+            elif isinstance(does, KingTide): text += f'\t\tlet rThing := CompileScript "FCVault/BayGift.txt"\n\t\tCall rThing {does.what}\n'
             elif isinstance(does, int):
                 if does == 0xB24: text += '\t\tif player.AuxVarGetFlt "_FCPlaces" == 0\n\t\t\tlet rThing := CompileScript "FCVault/Places.txt"\n\t\t\tCall rThing\n\t\tendif\n'
                 text += f'\t\tlet rThing := GetFormFromMod "{OURS}" "{does:06X}"\n\t\tplayer.MoveTo rThing\n'

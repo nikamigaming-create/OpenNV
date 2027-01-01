@@ -330,10 +330,11 @@ class Speedshop(gyro.Shed):
                 for part in (tub, wall):
                     self.rig.add(part, (X + side * (axle.track - axle.inside / 2 - 2), axle.y, axle.radius), origin=(0, 0, 0), turn=rotation('z', -90))
 
-    def wheels(self):
-        tire, rim = self.cut(TIRE, *TIRE_PIECE), self.stock.shape(*RIM)
+    def wheels(self, tire=None, axles=AXLES):
+        """``tire``: one that stands along y, if not the show car's own."""
+        tire, rim = tire or self.cut(TIRE, *TIRE_PIECE), self.stock.shape(*RIM)
         tread = np.linalg.norm((tire.v - tire.middle)[:, ::2], axis=1).max()
-        for end, axle in AXLES.items():
+        for end, axle in axles.items():
             hub = axle.track + 4
             self.tube((X - hub, axle.y, axle.radius), (X + hub, axle.y, axle.radius), 5)
             round_, wide = axle.radius / tread, axle.width / np.ptp(tire.v[:, 1])
@@ -374,12 +375,12 @@ class Speedshop(gyro.Shed):
                 self.bolt(letter, (X + side * (96 + thick / 2), y, 46), yaw=yaw, scale=scale)
 
 
-def supercharger(rig, stock, at, size=1.):
+def supercharger(rig, stock, at, size=1., name='Supercharger', trumpets=True):
     """The blower with its belt and trumpets, as one joint that can be taken off and put on any engine."""
     shop = Speedshop(stock)
     shop.rig = rig
     at = np.array(at, float)
-    joint = ('Supercharger', at)
+    joint = (name, at)
 
     def bolt(part, place, **how):
         shop.bolt(part, at + np.array(place) * size, scale=size, joint=joint, **how)
@@ -395,20 +396,26 @@ def supercharger(rig, stock, at, size=1.):
         bolt(gear, (0, 37, z), origin=(0, 0, 0), pitch=90)
     for face in shop.band():
         bolt(sized(face, .36, .36, .84), (0, 37.5, -4), origin=(0, 0, 0))
-    shade = sized(shop.stock.shape(*SHADE), .5, .5, .8)
-    for side in (-1, 1):
-        for y in (-26, -9, 8, 25):
-            bolt(shade, (side * 7.5, y, 28.5), pitch=180)
+    if trumpets:
+        shade = sized(shop.stock.shape(*SHADE), .5, .5, .8)
+        for side in (-1, 1):
+            for y in (-26, -9, 8, 25):
+                bolt(shade, (side * 7.5, y, 28.5), pitch=180)
 
 
-def assemble(stock):
-    shop = Speedshop(stock)
+def rolling(shop):
+    """Everything but the wheels and the blower: what the works in bay 2 leave alone."""
     shop.body()
     shop.cockpit()
     shop.engine()
     shop.tubs()
-    shop.wheels()
     shop.pipes()
     shop.name()
+
+
+def assemble(stock):
+    shop = Speedshop(stock)
+    rolling(shop)
+    shop.wheels()
     supercharger(shop.rig, stock, *MOUNTS['kingtide'])
     return shop.rig

@@ -10,7 +10,7 @@ import numpy as np
 import begins
 import build as b
 sys.path.append(str(Path(__file__).with_name('stage')))
-import folk, gear, own as room_of_ones_own, places, road, stand, stop, supplies, twice
+import bay, folk, gear, own as room_of_ones_own, places, road, stand, stop, supplies, twice
 import quarters
 import funhouse
 import license_card
@@ -245,6 +245,7 @@ if __name__ == '__main__':
     shutil.rmtree(out / 'sound', ignore_errors=True); shutil.copytree(Path(__file__).with_name('voices'), out / 'sound/voice' / b.PLUGIN, ignore=shutil.ignore_patterns('*.json'))
     (out / 'nvse/plugins/scripts/gr_FCVaultRides.txt').write_text(folk.rides()); (out / 'nvse/user_defined_functions/FCVault/ShopOpen.txt').write_text(folk.shops()); (out / 'nvse/user_defined_functions/FCVault/Places.txt').write_text(places.script()); (out / 'nvse/user_defined_functions/FCVault/OwnRoom.txt').write_text(room_of_ones_own.script())
     supplies.written(out / 'nvse/user_defined_functions/FCVault', out / 'nvse/plugins/scripts/gr_FCVaultRides.txt')
+    bay.written(out / 'nvse/user_defined_functions/FCVault')
     license_card.make_art(out)
     for key, root in [('waybill', 'Waybill'), ('key_envelope', 'Envelope'),
                       ('clinic_chart', 'Chart'), ('birth_record', 'Record'), ('rewarming', 'Record')]:

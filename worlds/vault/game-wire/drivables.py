@@ -31,11 +31,14 @@ def provide(root, target='ttw'):
         if name == 'NewVegasDrivables.ini':
             raw += (GARAGE / 'config/aircraft.ini').read_bytes()         # its add-on packs take no aircraft
         (settings / 'config' / name).write_bytes(raw)
+    parts = (FOLDER / 'config/NewVegasDrivablesKits.ini').read_bytes()
+    if (GARAGE / 'config/kits.ini').is_file():
+        parts += (GARAGE / 'config/kits.ini').read_bytes()           # nor do they take parts to fit
     if os.environ.get('FC_FREE_PARTS') == '1':                   # a show of every part, not a trial of earning them
         show = settings / 'NVSE/user_defined_functions/FCShow'
         show.mkdir(parents=True)
-        for eye in ('Orbit.txt', 'Beside.txt', 'Glide.txt'):
+        for eye in ('Orbit.txt', 'Beside.txt', 'Glide.txt', 'Drive.txt'):
             (show / eye).write_bytes(Path(__file__).with_name(eye).read_bytes())
-        raw = (FOLDER / 'config/NewVegasDrivablesKits.ini').read_bytes()
-        (settings / 'config/NewVegasDrivablesKits.ini').write_bytes(raw.replace(b'bFreeCustomisation=0', b'bFreeCustomisation=1'))
+        parts = parts.replace(b'bFreeCustomisation=0', b'bFreeCustomisation=1')
+    (settings / 'config/NewVegasDrivablesKits.ini').write_bytes(parts)
     return {'Quiet roads': settings, 'Salvage garage': GARAGE, 'New Vegas Drivables': FOLDER}      # the earlier one wins

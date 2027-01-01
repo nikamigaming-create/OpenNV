@@ -17,6 +17,9 @@ begin function {}
         endif
         let iPerson += 1
     loop
+    player.AuxVarErase "*FCBayAway"
+    player.AuxVarErase "*FCBayBeat"
+    player.AuxVarErase "*FCBayTime"
     player.AuxVarErase "*FCClockLeft"
     player.AuxVarErase "*FCChart"
     player.AuxVarErase "*FCChartPaint"
@@ -42,6 +45,7 @@ begin function {}
     player.AuxVarErase "*FCFirstTime"
     player.AuxVarErase "*FCFirstWarm"
     player.AuxVarErase "*FCHillHint"
+    player.AuxVarErase "*FCKingTide"
     player.AuxVarErase "*FCLNoCamera"
     player.AuxVarErase "*FCLRetake"
     player.AuxVarErase "*FCBirthUsed"

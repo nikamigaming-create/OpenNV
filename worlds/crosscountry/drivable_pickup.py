@@ -442,9 +442,11 @@ def build(folder, names, data=GAME, road=True):
             records += rec('CONT', own | local, sub('EDID', editor) + sub('OBND', P('<6h', *bounds)) + sub('FULL', title) +
                            sub('MODL', mesh) + sub('SCRI', 0x01000E40) + sub('DATA', bytes(5)))
             print(name, f'{local:06X}', *bounds, len(raw), 'bytes', flush=True)
+        forms = shop.map(drivable_king_tide.made, range(len(drivable_king_tide.IDS) if prize else 0))
         train = war_train.build(folder, train, own, data)
+        forms = list(forms)
     if prize:
-        record, lines = drivable_king_tide.build(folder, own)
+        record, lines = drivable_king_tide.build(folder, own, forms)
         records += record
         ini.append(lines)
     settings = (provider / 'config/NewVegasDrivables.ini').read_text(encoding='cp1252')

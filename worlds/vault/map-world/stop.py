@@ -8,7 +8,7 @@ from math import radians
 from pathlib import Path
 import numpy as np
 import build as b
-import folk, places, shapes, walk
+import bay, folk, gear, places, shapes, walk
 import funhouse, garage
 from worlds.classic import nif
 from wastes.crosscountry.records import group, rec, sub
@@ -52,7 +52,7 @@ GARAGE = (OWN | 0xD17, 600, -1300, -4, 270)
 ROOMS += [(BENCHWORK, -480, -990, 14, 0), (0x127B85, -330, -985, -1, 0), (0x127B85, -240, -988, -1, 4), (RACK, -130, -970, -1, 180), (RACK, -30, -970, -1, 180),
           (ENGINE, -235, -988, 74, 70), (ENGINE, -470, -1330, 27, 20), (TIRES, -590, -1560, -1, 0), (TIRES, -510, -1610, -1, 60), (TIRES2, -400, -1600, -1, 10), (TIRE, 250, -1590, -1, 30),
           (0x050E08, -610, -1180, -1, 0), (0x050E08, -625, -1240, -1, 50), (BUCKET, -300, -1200, -1, 0), (BUCKET, 330, -1010, -1, 0), (LAWN, 470, -1010, 29, 200), (RADIO, -330, -985, 48, 170)]
-# The empty bay beside it, kept ready for something. Everything in it is clean, turned on and unused, and nobody says what it waits for.
+# The empty bay beside it, kept ready for something. Everything in it is clean and unused, and nobody says what it waits for. What comes to life there later is in bay.py.
 BAY = (OWN | 0xD17, 600, -2140, -4, 270)
 POWER, SPOT, WIRED = 0x036D29, 0x165BE1, 0x0281A8
 ROOMS += [(POWER, -600, -2140, -1, 90), (WIRED, -600, -2040, 21, 90), (SPOT, -560, -1880, 5, 235), (SPOT, -560, -2400, 5, 305),
@@ -168,7 +168,7 @@ def furnished(): return [(*row, 1.) for row in ROOMS] + [(OWN | 0xD15, 0, 0, 0, 
 
 def walked():
     """The walking ground's points and triangles. Looking at every shape takes a quarter of a minute, so it is kept until something here moves."""
-    near = [row for row in rows() if WALK_LOW[0] - 200 < row[1] < WALK_HIGH[0] + 700 and WALK_LOW[1] - 300 < row[2] < WALK_HIGH[1] + 300] + [row for row in furnished() if row[0] < OWN]
+    near = [row for row in rows() if WALK_LOW[0] - 200 < row[1] < WALK_HIGH[0] + 700 and WALK_LOW[1] - 300 < row[2] < WALK_HIGH[1] + 300] + [row for row in furnished() if row[0] < OWN] + bay.placed()
     mark = hashlib.sha256(repr((near, GARAGE, BAY, WALK_LOW, WALK_HIGH, WALK_FROM)).encode() + Path(walk.__file__).read_bytes() + Path(garage.__file__).read_bytes()).hexdigest(); kept = Path(__file__).with_name('walked.npz')
     if kept.exists() and str((old := np.load(kept))['mark']) == mark: return old['points'], old['faces']
     points, faces = walk.net(walk.Ground(WALK_LOW, WALK_HIGH, height, [*shapes.placed(near), garage.placed(*GARAGE[1:]), garage.placed(*BAY[1:])]).tiles(WALK_FROM), WALK_LOW); np.savez(kept, mark=mark, points=points, faces=faces); return points, faces
@@ -224,12 +224,12 @@ def made(folder, hatch):
     stats += stat(0xD17, 'StopGarage', -430, -330, 0, 430, 1300, 460) + stat(0xD18, 'StopHatchPaint', -190, 110, 10, 10, 310, 30)
     stats += b''.join(rec('STAT', GOOD + k, sub('EDID', 'FCGood' + name) + sub('OBND', P('<6h', -8, -8, -16, 8, 8, 24)) + sub('MODL', f'Clutter\\{model}.NIF')) for k, (name, model, *_) in enumerate(GOODS))
     put = lambda first, things: b''.join(rec('REFR', first + k, sub('NAME', P('<I', base)) + (sub('XSCL', P('<f', size)) if size != 1 else b'') + sub('DATA', P('<6f', x, y, z, 0, 0, radians(turn)))) for k, (base, x, y, z, turn, size) in enumerate(things))
-    bulbs, shine, dusk = lamps(); points, faces = walked(); path, known = walk.made(WALK, CELL, points, faces, [(HATCH_HERE, GATE), (funhouse.HATCH, funhouse.OUTSIDE)]); root = folder.parents[1]
+    bulbs, shine, dusk = lamps(); works, called, still = bay.made(gear.letter); points, faces = walked(); path, known = walk.made(WALK, CELL, points, faces, [(HATCH_HERE, GATE), (funhouse.HATCH, funhouse.OUTSIDE)]); root = folder.parents[1]
     def write(path, raw): file = root / path.replace('\\', '/'); file.parent.mkdir(parents=True, exist_ok=True); file.write_bytes(raw)
     things, talk, quest, days, here, bag = folk.made(write)
-    things += funhouse.guests(write)
-    refs = put(FIRST, [(OWN | 0xD10, 0, 0, 0, 0, 1.), (OWN | 0xD11, *SIGN, 1.)] + rows()) + put(OWN | 0xF00, furnished()) + shine
+    things += funhouse.guests(write) + works
+    refs = put(FIRST, [(OWN | 0xD10, 0, 0, 0, 0, 1.), (OWN | 0xD11, *SIGN, 1.)] + rows()) + put(OWN | 0xF00, furnished()) + shine + still
     light = bytes((112, 105, 97, 0)) + bytes((255, 226, 178, 0)) + bytes((196, 178, 150, 0)) + P('<2f2i3f', 3000, 26000, 300, 45, 1., 26000, 1.)
     said = sub('EDID', 'FCStop') + sub('FULL', 'The Long Haul') + sub('DATA', DAY) + sub('XCLL', light) + sub('XCCM', P('<I', CLIMATE))
-    place = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (1500, -300, 20), name='FCStopStand', persist=True) + b.ref(OWN | 0x19B0, 0x34, (1280, -1300, -4), name='FCTruckYard', persist=True) + hatch + funhouse.entrance() + here + places.waiting() + dusk) + group(CELL, 9, path + refs))
+    place = rec('CELL', CELL, said) + group(CELL, 6, group(CELL, 8, b.ref(STAND, 0x34, (1500, -300, 20), name='FCStopStand', persist=True) + b.ref(OWN | 0x19B0, 0x34, (1280, -1300, -4), name='FCTruckYard', persist=True) + hatch + funhouse.entrance() + here + places.waiting() + dusk + called) + group(CELL, 9, path + refs))
     return stats, bulbs, known, (things, talk, quest, days), place, bag

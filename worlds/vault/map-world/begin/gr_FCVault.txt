@@ -121,3 +121,11 @@ let rPlace := GetFormFromMod "OpenNV.esp" "001F43"
 SetEventHandler "OnActivate" rChoose "first"::rPlace
 let rPlace := GetFormFromMod "OpenNV.esp" "0018A2"
 SetEventHandler "OnActivate" rChoose "first"::rPlace
+; Bay 2 and the King Tide: the sheet on the board, the bench beside it, and the car herself.
+let rEnter := CompileScript "FCVault/Bay.txt"
+SetGameMainLoopCallback rEnter 1 10 1
+let rChoose := CompileScript "FCVault/BayUsed.txt"
+let rPlace := GetFormFromMod "OpenNV.esp" "001D00"
+SetEventHandler "OnActivate" rChoose "first"::rPlace
+let rPlace := GetFormFromMod "OpenNV.esp" "001D01"
+SetEventHandler "OnActivate" rChoose "first"::rPlace

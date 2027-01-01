@@ -38,11 +38,20 @@ def where():
     return state.get('world'), state.get('cell')
 
 
+def words():
+    """What the open box tells the player."""
+    return wire.script('begin function {}\nSetFunctionValue (GetUIString "MessageMenu/NOGLOW_BRANCH/MM_MainRect/MM_MessageText/string")\nend')
+
+
 def until_world(wanted, seconds):
     """Waits for a place that passes the test and has done loading."""
     end = time.monotonic() + seconds
     while time.monotonic() < end:
-        if wire.alive() and wire.state().get('loading') == '0' and wanted(*where()):
+        state = wire.state() if wire.alive() else {}
+        if state.get('message') == '1':
+            trips.say('a box says', words())
+            trips.answered()                    # it may come at any time, and everything waits until somebody clicks
+        elif state.get('loading') == '0' and wanted(state.get('world'), state.get('cell')):
             return True
         time.sleep(.3)
     return False

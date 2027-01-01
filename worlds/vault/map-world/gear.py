@@ -66,7 +66,7 @@ Come home.
 
 Wren"""
 
-# On the workbench of the empty bay. K.T. is no person: it is the King Tide, the car in the drowned hotel's garage (worlds/docs/story.md, "Valet Parking").
+# On the workbench of bay 2, before anybody has come for it. K.T. is no person: it is the King Tide, the car in the drowned hotel's garage (worlds/docs/story.md, "Valet Parking").
 SLIP = """THE LONG HAUL
 BAY 2 - BOOKING
 
@@ -100,12 +100,15 @@ def quest():
                + stage(10, 0, 'My things were waiting at the door, with a note from somebody called Wren. I drive for the Long Haul, it says. I am to look for the station.')
                + stage(20, 1, 'This is the way to the road that Wren wrote about.') + sub('QOBJ', P('<i', 10)) + sub('NNAM', 'Get to the old gas station in Goodsprings.') + sub('QSTA', P('<II', OWN | MARK, 0)) + sub('QOBJ', P('<i', 11)) + sub('NNAM', 'Get to the road at Springvale.') + sub('QSTA', P('<II', OWN | MARK, 0)))
 
+def letter(own, name, text, title="Wren's Note", model=r'Clutter\Junk\Paper01.NIF'):
+    """A paper that the player can read and keep."""
+    return rec('NOTE', OWN | own, sub('EDID', name) + sub('OBND', bytes(12)) + sub('FULL', title) + sub('MODL', model) + sub('DATA', b'\1') + sub('TNAM', text.replace('\n', '\r\n')))
+
 def made(looks, bag):
     """``looks``: for each number of the kit without a model of its own here, the models and the picture. ``bag``: for each model with a shoulder bag, our patch on it. Gives the records by kind and the two things that stand in the vault until they are needed."""
     clothes = b''
     for own, (name, slots, models, *worth) in KIT.items(): clothes += armour(own, name, slots, models or looks[own][0], {CAP: 'apperal_baseball_cap.dds', CAP + 3: 'apperal_baseball_cap.dds', SHADES: 'apperal_shades.dds'}.get(own) or looks[own][1], *worth, bag)
     bag = rec('CONT', OWN | BAG, sub('EDID', 'FCLongHaulBag') + sub('OBND', P('<6h', -20, -10, 0, 20, 10, 16)) + sub('FULL', 'Your Bag') + sub('MODL', r'clutter\junk\dufflebag.NIF')
               + b''.join(sub('CNTO', P('<Ii', form, count)) for form, count in ((OWN | OUTFIT + 3, 1), (OWN | CAP + 3, 1), (OWN | SHADES + 3, 1), (OWN | JACKET, 1), (OWN | 0xE3E, 1), (0x015169, 2), (0x0151A3, 2))) + sub('DATA', bytes(5)) + sub('SNAM', P('<I', PUT)) + sub('QNAM', P('<I', TAKE)))
-    letter = lambda own, name, text, title="Wren's Note", model=r'Clutter\Junk\Paper01.NIF': rec('NOTE', OWN | own, sub('EDID', name) + sub('OBND', bytes(12)) + sub('FULL', title) + sub('MODL', model) + sub('DATA', b'\1') + sub('TNAM', text.replace('\n', '\r\n')))
     away = lambda own, base: rec('REFR', OWN | own, sub('NAME', P('<I', base)) + sub('DATA', P('<6f', 0, -1700, -900, 0, 0, 0)), 0x400)
     return group('ARMO', 0, clothes) + group('CONT', 0, bag) + group('NOTE', 0, letter(NOTE, 'FCWrenMojave', LETTER) + letter(NOTE2, 'FCWrenCapital', BORN) + letter(NOTE3, 'FCBayTwo', SLIP, 'Bay 2 Booking', r'Clutter\Office\Clipboard03.NIF')), quest(), away(BAG_HERE, OWN | BAG) + away(MARK, 0x3B)

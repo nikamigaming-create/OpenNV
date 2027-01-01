@@ -1,0 +1,52 @@
+; One line of the sheet: the eyes close for an afternoon, and when they open she is a different car. BayPick.txt has taken what it costs.
+; _FCBayWork: 1 it goes dark, 2 to 4 hammering, and she changes, 5 light. It is saved, so a game that is closed in the middle finishes the job.
+int iBeat
+int iJobs
+int iReady
+float fTime
+float fHour
+ref rCar
+ref rForm
+ref rCall
+begin function {rCar}
+    let iBeat := player.AuxVarGetFlt "_FCBayWork"
+    let iJobs := player.AuxVarGetFlt "_FCKTJobs"
+    let fTime := (player.AuxVarGetFlt "*FCBayTime") + 10 * GetSecondsPassed
+    player.AuxVarSetFlt "*FCBayTime" fTime
+    if iBeat == 1
+        DisablePlayerControls 1 1 1 0 0 0 0
+        let rForm := GetFormFromMod "FalloutNV.esm" "1299B4"
+        ApplyImageSpaceModifier rForm
+        let fHour := GameHour + 3
+        if fHour >= 24
+            let fHour := fHour - 24
+        endif
+        let rCall := CompileScript "FCVault/ClockTo.txt"
+        Call rCall fHour
+        player.AuxVarSetFlt "_FCKTJobs" (iJobs + 1)
+        player.AuxVarSetFlt "_FCBayWork" 2
+        return
+    endif
+    if iBeat < 5
+        if fTime > 1.1 * iBeat - 0.6
+            let rForm := GetFormFromMod "FalloutNV.esm" "16347C"
+            player.PlaySound3D rForm
+            player.AuxVarSetFlt "_FCBayWork" (iBeat + 1)
+        endif
+    endif
+    if fTime < 2.2
+        return
+    endif
+    let rForm := BuildRef (GetModIndex "FCRoadCars.esp") (2120 + iJobs)
+    let rCall := CompileScript "FCRoadCars/Rebuild.txt"
+    let iReady := Call rCall rCar rForm
+    ; If she cannot change now, she does it later: Bay.txt looks after that. Nobody is kept in the dark for it.
+    if iBeat < 5 || fTime < 6 || (iReady == 0 && fTime < 9)
+        return
+    endif
+    EnablePlayerControls 1 1 1 0 0 0 0
+    player.AuxVarErase "_FCBayWork"
+    player.AuxVarErase "*FCBayTime"
+    let rCall := CompileScript "FCVault/BayDone.txt"
+    Call rCall iJobs
+end
