@@ -64,6 +64,7 @@ def arguments(argv):
     parser.add_argument('--profile', choices=['OpenNV'], help='use this load order in a disposable profile')
     parser.add_argument('--ttw-only', action='store_true', help='retail New Vegas with TTW and its masters, without the hall or extra LOD')
     parser.add_argument('--headset-parts', type=Path, help='updated companion mod for both modes of the existing profile')
+    parser.add_argument('--keep-places', action='store_true', help='places that were left stay loaded, as the game does by itself (bPreemptivelyUnloadCells=0)')
     args = parser.parse_args(argv)
     if args.uhd and (args.record_to or args.mode not in ('windows', 'flat', 'reference')):
         parser.error('Use --uhd for a flat timing run without capture')
@@ -236,6 +237,8 @@ def trial(args):
         env.update(FC_FILM=str(args.reel_to.resolve(strict=True)), FC_UHD_REEL='1')
     if args.stock_game:
         env['FC_SMOOTH'] = '0'
+    if args.keep_places:
+        env['FC_DROP_PLACES'] = '0'
     if args.no_cell_index:
         env['FC_SKIP_CELL_INDEX'] = '1'
     if args.audit_cells:

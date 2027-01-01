@@ -3,7 +3,9 @@
 #include <cmath>
 #include <cstring>
 #include <unordered_map>
+#include <utility>
 #include <vector>
+#include <xmmintrin.h>
 
 // Read-only view of the running game's own scene: which meshes stand where,
 // the sun or moon, and the lamps. The class layouts and the three singletons
@@ -22,6 +24,7 @@ template<typename T> T at(const void* base, size_t offset) {
 
 constexpr uintptr_t Player = 0x11DEA3C, Tes = 0x11DEA10, WorldScene = 0x11DEB7C, ShadowScene = 0x11F91C8;
 constexpr uint32_t Hidden = 1, Blended = 1, Tested = 1 << 9;
+constexpr float Crowd = 5000;                // how far off people and creatures still throw shadows
 constexpr uint32_t Above = 4, AtLeast = 6;   // the two ways of testing that cut holes
 
 enum Surface : uint32_t { Lit = 1, Glass = 2 };   // glass is there to be lit, and stops no light
@@ -50,21 +53,83 @@ struct Item {
   Transform place;
   uint32_t flags;
   uint32_t firstBone, bones;
+  bool fresh;                   // read from the game in this very frame, so its pointers may be used
+  void* known;                  // the mirror's own note, and the frame it was good in
+  uint32_t knownAt;
 };
 
 struct Bone { float row[12]; };
 
 struct Counts {
   uint32_t nodes, shapes, hidden, blended, tested, skinned, distant, cut, effects, unready, foreign;
+
+  template<typename F> static Counts each(const Counts& a, const Counts& b, F f) {
+    return {f(a.nodes,b.nodes),f(a.shapes,b.shapes),f(a.hidden,b.hidden),f(a.blended,b.blended),f(a.tested,b.tested),f(a.skinned,b.skinned),
+            f(a.distant,b.distant),f(a.cut,b.cut),f(a.effects,b.effects),f(a.unready,b.unready),f(a.foreign,b.foreign)};
+  }
+  Counts operator-(const Counts& other) const { return each(*this,other,[](uint32_t a, uint32_t b) { return a-b; }); }
+  void operator+=(const Counts& other) { *this = each(*this,other,[](uint32_t a, uint32_t b) { return a+b; }); }
+};
+
+// What the walk found in the last frame. A big town has ten thousand meshes,
+// and nearly all of them stand still. So a house, a rock or a lamp post whose
+// root has not moved is taken over whole, without opening it. Every frame opens
+// an eighth of them anyway, and one with moving parts is opened every time.
+struct Trail {
+  struct Group {
+    const void* root, *children;
+    Transform place;
+    uint32_t first, count;      // its items
+    uint16_t size;
+    uint16_t alive;             // for how many more looks it is opened every time
+    Counts found;
+  };
+  static constexpr size_t Skip = 16, Turns = 8;
+  static constexpr uint16_t Lively = 64;
+  std::vector<Group> last, now;
+  std::vector<Item> items;      // of the last frame
+  size_t next = 0;
+  uint32_t turn = 0, opened = 0;
+  struct Class { const void* table; uint8_t kind; } classes[64] = {};
+
+  // Takes the items of the last frame and leaves an empty list with its room kept.
+  void begin(std::vector<Item>& found) {
+    std::swap(items,found);
+    found.clear();
+    std::swap(last,now);
+    now.clear();
+    next = opened = 0;
+    ++turn;
+  }
+
+  // Something may have gone or come since. Then the same order goes on a little later.
+  const Group* find(const void* root) {
+    for (size_t i=next; i<std::min(next+Skip,last.size()); ++i)
+      if (last[i].root == root) { next = i+1; return &last[i]; }
+    return nullptr;
+  }
+  bool due(const Group* group) const { return (size_t(group-last.data())+turn)%Turns == 0; }
 };
 
 struct Snapshot {
-  std::vector<Item> items;
+  std::vector<Item> items;      // everything that is not a body
+  std::vector<Item> bodies;
   std::vector<Lamp> lamps;
   std::vector<Bone> bones;
   Eye eye{};
   Counts counts{};
   bool indoors = false;
+
+  // Empty, but with its room kept: a new megabyte every frame costs time.
+  void begin(const Eye& from, Trail& trail) {
+    trail.begin(items);
+    bodies.clear();
+    lamps.clear();
+    bones.clear();
+    eye = from;
+    counts = {};
+    indoors = false;
+  }
 };
 
 inline bool supported() {
@@ -101,6 +166,11 @@ struct Reader {
   void* textureClass = nullptr;
   void* self[2] = {};           // the player's body and the hands in view
   bool head = false;            // the flashlight is on a strap around the head, not on the left glove
+  Trail* trail = nullptr;       // what the last frame found, if anybody keeps it
+
+  bool people = false;          // somebody was found since this was last cleared
+
+  enum Kind : uint8_t { Other, Node, Root, Shape };
 
   // The game's own type questions answer with the object itself or null.
   static void* ask(void* object, size_t slot) {
@@ -159,6 +229,7 @@ struct Reader {
   // A cloaked creature bends the picture behind it. The game draws its body
   // as an effect, yet writes its depth, so the rays must look past it.
   void ghost(void* object) {
+    people |= at<void*>(object,0xBC) != nullptr;
     const auto* bound = at<const float*>(object,0x20);
     if (!bound || !at<void*>(object,0xBC) || out.eye.ghosts == maxGhosts) return;
     float (&place)[4] = out.eye.ghost[out.eye.ghosts];
@@ -168,10 +239,32 @@ struct Reader {
     if (bound[3] > 0 && bound[3] < 2048 && away < 5000.f*5000.f) ++out.eye.ghosts;
   }
 
+  // All objects of one class answer alike, so each class is asked once.
+  Kind kind(void* object) const {
+    const void* table = at<const void*>(object,0);
+    auto* known = trail ? &trail->classes[(reinterpret_cast<uintptr_t>(table) >> 4)%std::size(trail->classes)] : nullptr;
+    if (known && known->table == table) return Kind(known->kind);
+    const Kind found = ask(object,0x0C) ? ask(object,0x10) ? Root : Node : ask(object,0x1C) && !ask(object,0x30) ? Shape : Other;
+    if (known) *known = {table,found};
+    return found;
+  }
+
+  void place(const Mesh& mesh, uint32_t surface, const void* object) {
+    Item& item = out.items.emplace_back();
+    item.fresh = true;
+    item.mesh = mesh;
+    item.place = at<Transform>(object,0x68);
+    item.flags = surface;
+  }
+
   void shape(void* object) {
     ++out.counts.shapes;
+    void* const alpha = at<void*>(object,0x9C);
+    void* const shader = at<void*>(object,0xA8);
+    void* const data = at<void*>(object,0xB8);
+    void* const skin = at<void*>(object,0xBC);
     uint32_t limit = 0, surface = Lit;
-    if (void* alpha = at<void*>(object,0x9C)) {
+    if (alpha) {
       const auto flags = at<uint16_t>(alpha,0x18);
       const uint32_t way = (flags >> 10) & 7;
       if (flags & Tested) {
@@ -182,15 +275,13 @@ struct Reader {
       if (flags & Blended) {
         if (!limit) {
           ++out.counts.blended;
-          if (at<void*>(object,0xBC)) { ghost(object); return; }
+          if (skin) { ghost(object); return; }
           surface = Glass;
         } else {
           limit = std::max(limit,128u);
         }
       }
     }
-    void* shader = at<void*>(object,0xA8);
-    void* data = at<void*>(object,0xB8);
     if (!shader || !data) { ++out.counts.effects; return; }
     const auto type = at<uint32_t>(shader,0x1C), first = at<uint32_t>(shader,0x20);
     // Ordinary lit surfaces only. Refraction and decals have no body.
@@ -200,14 +291,12 @@ struct Reader {
     auto* cut = limit ? paint : nullptr;
     if (limit && !cut) { ++out.counts.tested; return; }
     out.counts.cut += cut != nullptr;
-    if (void* skin = at<void*>(object,0xBC)) { body(object,data,skin,paint,limit); return; }
-    if (out.items.size() == maxObjects) return;
-    Item item{};
-    if (!describe(data,at<byte*>(data,0x34),item.mesh)) return;
-    dress(item.mesh,paint,limit);
-    item.place = at<Transform>(object,0x68);
-    item.flags = surface;
-    out.items.push_back(item);
+    if (skin) { body(object,data,skin,paint,limit); return; }
+    if (out.items.size()+out.bodies.size() >= maxObjects) return;
+    Mesh mesh{};
+    if (!describe(data,at<byte*>(data,0x34),mesh)) return;
+    dress(mesh,paint,limit);
+    place(mesh,surface,object);
   }
 
   // The same mesh may wear another picture elsewhere, with holes or without.
@@ -237,6 +326,13 @@ struct Reader {
   // People and creatures come in partitions, each with its own few bones.
   void body(void* object, void* data, void* skin, IDirect3DTexture9* paint, uint32_t limit) {
     ++out.counts.skinned;
+    people = true;
+    // Most people of a big town are far off. Their bones are not worth a look.
+    if (const auto* bound = at<const float*>(object,0x20); bound && bound[3] > 0) {
+      float away = 0;
+      for (int i=0; i<3; ++i) away += (bound[i]-out.eye.origin[i])*(bound[i]-out.eye.origin[i]);
+      if (away > (Crowd+bound[3])*(Crowd+bound[3])) { ++out.counts.distant; return; }
+    }
     const auto* rest = at<byte*>(skin,0x08);
     const auto* parts = at<byte*>(skin,0x0C);
     auto** nodes = at<byte**>(skin,0x14);
@@ -249,7 +345,7 @@ struct Reader {
     for (uint32_t p=0; p<count; ++p, part += 0x2C) {
       const auto* chosen = at<const uint16_t*>(part,0x04);
       const auto used = at<uint16_t>(part,0x20);
-      if (!chosen || !used || used > 256 || out.items.size() == maxObjects || out.bones.size()+used > maxBones) {
+      if (!chosen || !used || used > 256 || out.items.size()+out.bodies.size() >= maxObjects || out.bones.size()+used > maxBones) {
         ++out.counts.unready;
         continue;
       }
@@ -258,6 +354,7 @@ struct Reader {
       item.mesh.key = mix(item.mesh.key,reinterpret_cast<uintptr_t>(object));     // each person bends alone
       dress(item.mesh,paint,limit);
       item.flags = Lit;
+      item.fresh = true;
       item.firstBone = uint32_t(out.bones.size());
       item.bones = used;
       bool whole = true;
@@ -267,24 +364,80 @@ struct Reader {
       }
       const auto& first = out.bones.size() > item.firstBone ? out.bones[item.firstBone] : Bone{};
       const float away = first.row[3]*first.row[3]+first.row[7]*first.row[7]+first.row[11]*first.row[11];
-      if (!whole || away > 5000.f*5000.f) {
+      if (!whole || away > Crowd*Crowd) {
         out.bones.resize(item.firstBone);
         ++(whole ? out.counts.distant : out.counts.unready);
         continue;
       }
-      out.items.push_back(item);
+      out.bodies.push_back(item);
     }
   }
 
+  // Take over what the last frame found under this root, or open it.
+  void root(void* object, int depth) {
+    const auto* before = trail->find(object);
+    const auto* children = at<const void*>(object,0xA0);
+    const auto size = at<uint16_t>(object,0xA6);
+    const auto place = at<Transform>(object,0x68);
+    const bool still = before && before->children == children && before->size == size && !memcmp(&before->place,&place,sizeof(place));
+    const uint32_t first = uint32_t(out.items.size());
+    if (still && !before->alive && !trail->due(before) && first+before->count+out.bodies.size() <= maxObjects) {
+      const auto from = trail->items.begin()+before->first;
+      out.items.insert(out.items.end(),from,from+before->count);
+      for (uint32_t i=first; i<out.items.size(); ++i) out.items[i].fresh = false;
+      out.counts += before->found;
+      trail->now.push_back(*before);
+      trail->now.back().first = first;
+      return;
+    }
+    ++trail->opened;
+    const Counts sofar = out.counts;
+    const bool someone = std::exchange(people,false);
+    branch(object,depth);
+    const uint32_t count = uint32_t(out.items.size())-first;
+    bool moved = people;
+    if (still && !moved) {
+      moved = count != before->count;
+      for (uint32_t i=0; !moved && i<count; ++i) {
+        const auto& was = trail->items[before->first+i], & is = out.items[first+i];
+        moved = was.mesh.data != is.mesh.data || memcmp(&was.place,&is.place,sizeof(is.place));
+      }
+      // The mirror need not search again for what is the same mesh.
+      if (!moved) for (uint32_t i=0; i<count; ++i) {
+        const auto& was = trail->items[before->first+i];
+        auto& is = out.items[first+i];
+        if (was.mesh.key == is.mesh.key) { is.known = was.known; is.knownAt = was.knownAt; }
+      }
+    }
+    const uint16_t alive = moved ? Trail::Lively : before && before->alive ? uint16_t(before->alive-1) : uint16_t(0);
+    people |= someone;
+    trail->now.push_back({object,children,place,first,count,size,alive,out.counts-sofar});
+  }
+
+  static constexpr uint32_t Ahead = 4;
+  void branch(void* object, int depth) {
+    ++out.counts.nodes;
+    auto** children = at<void**>(object,0xA0);
+    const auto count = at<uint16_t>(object,0xA6);
+    if (children) for (uint32_t i=0; i<count; ++i) {
+      // Objects lie all over the memory. Call for the next ones before they are needed.
+      if (i+Ahead < count) if (const auto* soon = static_cast<const char*>(children[i+Ahead]))
+        for (size_t line : {0x00,0x40,0x80}) _mm_prefetch(soon+line,_MM_HINT_T0);
+      walk(children[i],depth+1);
+    }
+  }
+
+  bool inside = false;          // a root that is being opened. Roots within it belong to it
   void walk(void* object, int depth) {
     if (!object || depth > 64) return;
     if (at<uint32_t>(object,0x30) & Hidden) { ++out.counts.hidden; return; }
-    if (ask(object,0x0C)) {
-      ++out.counts.nodes;
-      auto** children = at<void**>(object,0xA0);
-      const auto count = at<uint16_t>(object,0xA6);
-      if (children) for (uint32_t i=0; i<count; ++i) walk(children[i],depth+1);
-    } else if (ask(object,0x1C) && !ask(object,0x30)) shape(object);
+    const Kind what = kind(object);
+    if (what == Shape) shape(object);
+    else if (what == Root && trail && !inside) {
+      inside = true;
+      root(object,depth);
+      inside = false;
+    } else if (what != Other) branch(object,depth);
   }
 
   static void colour(float (&target)[3], const void* light, size_t offset, float scale) {

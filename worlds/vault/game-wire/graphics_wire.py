@@ -120,10 +120,11 @@ if LIGHT_FILMS:                                                    # quiet, but 
 # actually accepted instead of inferring it from the edited file.
 LOADING = {}
 for variable, key in (('FC_CELL_BUFFER', 'uExterior Cell Buffer:General'),
-                      ('FC_BACKGROUND_IO', 'bUseBackgroundFileLoader:BackgroundLoad')):
+                      ('FC_BACKGROUND_IO', 'bUseBackgroundFileLoader:BackgroundLoad'),
+                      ('FC_DROP_PLACES', 'bPreemptivelyUnloadCells:General')):
     if variable in os.environ:
         value = int(os.environ[variable])
-        if value < 0 or (variable == 'FC_BACKGROUND_IO' and value > 1):
+        if value < 0 or (variable != 'FC_CELL_BUFFER' and value > 1):
             raise ValueError(variable)
         LOADING[key] = value
         WISHES = (*WISHES, (key.split(':')[0], value))

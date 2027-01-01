@@ -29,7 +29,7 @@ struct Fake {
   template<typename T> void put(size_t offset, T value) { memcpy(bytes+offset,&value,sizeof(T)); }
 };
 using Answer = void* (__fastcall*)(void*,void*);
-Answer nodeClass[64], shapeClass[64];
+Answer nodeClass[64], rootClass[64], shapeClass[64];
 void* vertexClass[1], * indexClass[1], * textureClass[1];
 
 Fake object(Answer* kind, float x, float y, float z) {
@@ -40,9 +40,17 @@ Fake object(Answer* kind, float x, float y, float z) {
 }
 }
 
+// Where somebody stands, and how large.
+Fake ball(float ahead) {
+  Fake bound;
+  const float place[] = {100+ahead,200,300,40};
+  memcpy(bound.bytes,place,sizeof(place));
+  return bound;
+}
+
 int main() {
-  for (int i=0; i<64; ++i) nodeClass[i] = shapeClass[i] = none;
-  nodeClass[0x0C/4] = self;
+  for (int i=0; i<64; ++i) nodeClass[i] = rootClass[i] = shapeClass[i] = none;
+  nodeClass[0x0C/4] = rootClass[0x0C/4] = rootClass[0x10/4] = self;
   shapeClass[0x1C/4] = self;
 
   Snapshot out;
@@ -130,21 +138,112 @@ int main() {
   const auto& c = out.counts;
   check(c.nodes == 1 && c.shapes == 6 && c.blended == 1 && c.tested == 1 && c.cut == 1 && c.hidden == 1 && c.foreign == 1 && c.skinned == 1,"what is counted");
 
+  // The same walk again and again. What stands still is taken over whole, what moves is seen.
+  {
+    Trail trail;
+    Snapshot kept;
+    Reader second{vertexClass,indexClass,kept,textureClass};
+    second.trail = &trail;
+    Fake houses[3], top = object(nodeClass,0,0,0);
+    void* rooms[] = {&wall,&glass,&fence,&gone}, * yard[] = {&bare,&strange,&wall}, * street[] = {&body};
+    void* all[] = {&houses[0],&houses[1],&houses[2]};
+    void** inside[] = {rooms,yard,street};
+    const uint16_t sizes[] = {4,3,1};
+    for (int i=0; i<3; ++i) {
+      houses[i] = object(rootClass,10.f*i,0,0);
+      houses[i].put(0xA0,inside[i]);
+      houses[i].put(0xA6,sizes[i]);
+    }
+    top.put(0xA0,all);
+    top.put(0xA6,uint16_t(3));
+    Snapshot plainly;
+    Reader open{vertexClass,indexClass,plainly,textureClass};
+    plainly.eye = out.eye;
+    open.walk(&top,0);
+    auto frame = [&] { kept.begin(out.eye,trail); second.walk(&top,0); };
+    auto same = [&] {
+      bool equal = kept.items.size() == plainly.items.size() && kept.bodies.size() == 1 && kept.bones.size() == 2;
+      for (size_t i=0; equal && i<kept.items.size(); ++i)
+        equal = kept.items[i].mesh.key == plainly.items[i].mesh.key && kept.items[i].mesh.cut == plainly.items[i].mesh.cut
+          && kept.items[i].flags == plainly.items[i].flags && !memcmp(&kept.items[i].place,&plainly.items[i].place,sizeof(Transform));
+      return equal && !memcmp(&kept.counts,&plainly.counts,sizeof(Counts));
+    };
+    frame();
+    check(same() && trail.now.size() == 3 && trail.opened == 3,"the first walk with a trail");
+    size_t opened = 0, fresh = 0;
+    for (int i=0; i<8; ++i) {
+      frame();
+      check(same(),"the next walks");
+      opened += trail.opened;
+      for (const auto& item : kept.items) fresh += item.fresh;
+    }
+    check(opened == 2+8 && fresh == kept.items.size(),"each house once in eight frames, somebody in all of them");
+
+    // A door opens: seen within eight frames, and from then on in each.
+    fence.put(0x68+36,500.f);
+    int late = 0;
+    do frame(); while (kept.items[2].place.move[0] != 500 && ++late < 9);
+    check(late < 8,"a door that opens");
+    for (int i=0; i<20; ++i) {
+      fence.put(0x68+36,501.f+i);
+      frame();
+      check(kept.items[2].place.move[0] == 501.f+i,"a door that moves");
+    }
+    fence.put(0x68+36,110.f);
+    for (int i=0; i<80; ++i) frame();
+    check(same(),"a door that stands still again");
+    frame(); frame();
+    check(trail.opened <= 2,"and is left alone");
+
+    // A house that moves, goes or comes back shows at once.
+    houses[0].put(0x68+36,7.f);
+    wall.put(0x68+36,111.f);
+    frame();
+    check(kept.items[0].place.move[0] == 111,"a house that moves");
+    houses[0].put(0x68+36,0.f);
+    wall.put(0x68+36,110.f);
+    for (int i=0; i<9; ++i) frame();
+    void* const house = std::exchange(all[0],nullptr);
+    frame();
+    check(kept.items.size() == plainly.items.size()-3,"a house that went");
+    all[0] = house;
+    frame();
+    check(same(),"a house that came back");
+    houses[1].put(0x30,uint32_t(Hidden));
+    frame();
+    check(kept.items.size() == 3 && kept.counts.hidden == 2,"a hidden house");
+    houses[1].put(0x30,uint32_t(0));
+    frame();
+    check(same(),"a house shown again");
+
+    // Another mesh behind the same pointers.
+    data.put(0x18,3.5f);
+    for (int i=0; i<8; ++i) frame();
+    check(kept.items[0].mesh.key != plainly.items[0].mesh.key,"a mesh that changed in place");
+    data.put(0x18,0.f);
+
+    Fake remote = ball(5200);
+    body.put(0x20,&remote);
+    frame();
+    check(kept.counts.distant == 1 && kept.bodies.empty() && kept.bones.empty(),"somebody far off");
+    body.put(0x20,nullptr);
+  }
+
   // A cloaked creature stays out of the copy, and the shader learns where it is. Plain glass is nobody, and light goes through it.
   Fake cloaked = body, bound;
-  const float ball[] = {110,200,300,40};
-  memcpy(bound.bytes,ball,sizeof(ball));
+  const float stands[] = {110,200,300,40};
+  memcpy(bound.bytes,stands,sizeof(stands));
   cloaked.put(0x9C,&blended);
   cloaked.put(0x20,&bound);
-  const auto bodies = out.items.size();
+  const auto bodies = out.bodies.size();
   reader.shape(&cloaked);
-  check(out.eye.ghosts == 1 && out.items.size() == bodies && close(out.eye.ghost[0][0],10)
+  check(out.eye.ghosts == 1 && out.bodies.size() == bodies && close(out.eye.ghost[0][0],10)
         && close(out.eye.ghost[0][3],54),"a cloaked creature");
-  check(out.items.size() == 4 && out.items[0].place.move[2] == 330 && !out.items[0].bones && !out.items[0].mesh.cut && out.items[0].flags == Lit,"the wall");
-  check(out.items.size() == 4 && out.items[1].flags == Glass && !out.items[1].mesh.cut,"the glass");
-  check(out.items.size() == 4 && out.items[2].mesh.limit == 100 && static_cast<void*>(out.items[2].mesh.cut) == &texture
+  check(out.items.size() == 3 && out.items[0].place.move[2] == 330 && !out.items[0].bones && !out.items[0].mesh.cut && out.items[0].flags == Lit,"the wall");
+  check(out.items.size() == 3 && out.items[1].flags == Glass && !out.items[1].mesh.cut,"the glass");
+  check(out.items.size() == 3 && out.items[2].mesh.limit == 100 && static_cast<void*>(out.items[2].mesh.cut) == &texture
         && out.items[2].mesh.key != out.items[0].mesh.key,"the fence");
-  check(out.items.size() == 4 && out.items[3].bones == 2 && out.bones.size() == 2 && out.items[3].mesh.key != out.items[0].mesh.key,"the body");
+  check(out.bodies.size() == 1 && out.bodies[0].bones == 2 && out.bones.size() == 2 && out.bodies[0].mesh.key != out.items[0].mesh.key,"the body");
   if (out.bones.size() == 2) {
     const auto& b = out.bones[0].row;         // the arm comes first in this partition
     check(close(b[0],0) && close(b[1],-1) && close(b[4],1) && close(b[11],10) && close(b[3],0),"the arm beside the camera");

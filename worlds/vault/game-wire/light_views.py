@@ -45,6 +45,9 @@ def views(text):
 LENS = 'capture size 1920 1080', 'fov eye l -56.5 56.5 37.5 -37.5', 'fov eye r -56.5 56.5 37.5 -37.5', 'capture lens 45.65 29.92'
 
 
+SLOWEST = 'slowest'                 # a yaw: look around first and keep the direction that takes longest
+
+
 def show(mode, head=False):
     if mode != HEADSET:
         (wire.WIRE.parent / 'game/rays.txt').write_text(f'{mode} {int(head)}')
@@ -59,6 +62,16 @@ def look(row):
             at = *at, float(wire.script('player.GetPos Z')) + 200
         lines = [f'player.SetPos {axis} {value}' for axis, value in zip('XYZ', at)] + lines
     stream_wire.checked(*lines)
+
+
+def slowest(row):
+    """The direction of eight in which the pictures take longest here."""
+    took = {}
+    for yaw in range(0, 360, 45):
+        look({**row, 'yaw': yaw})
+        time.sleep(.3)
+        took[yaw] = paced(.6)['p50']
+    return max(took, key=took.get), took
 
 
 def renderer_log():
@@ -253,6 +266,10 @@ def run(pid, trial):
         if 'hour' in row:
             stream_wire.clock_to(row['hour'])
             stream_wire.checked(f'ForceWeather {trial.CLEAR} 1')
+        if row['yaw'] == SLOWEST:
+            worst, took = slowest(row)
+            row = {**row, 'yaw': worst}
+            trial.say('light slowest', row['name'], json.dumps(took))
         # The Pip-Boy light. With rays on it becomes a beam.
         stream_wire.checked(f'TogglePipBoyLight {int(row.get("lamp", False))}')
         look(row)

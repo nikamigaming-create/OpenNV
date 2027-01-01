@@ -52,6 +52,7 @@ struct WorldFrame {
 class Mirror {
   static constexpr uint32_t Patience = 120;        // frames
   static constexpr uint32_t TrianglesAFrame = 200000;
+  static constexpr auto SendingAFrame = std::chrono::milliseconds(3);   // nobody may feel a new street arrive
   static constexpr uint32_t Unknown = UINT32_MAX;
   static constexpr uint32_t CardSize = 512;        // the holes need no finer picture
   struct Known { uint32_t slot, seen; bool refused; uint64_t picture, colour; uint32_t tone; };
@@ -226,8 +227,9 @@ class Mirror {
 public:
   uint32_t waiting = 0, refused = 0, crooked = 0;
 
-  void update(const game::Snapshot& scene, uint32_t now, WorldFrame& out) {
-    if (epoch != now) {
+  void update(game::Snapshot& scene, uint32_t now, WorldFrame& out) {
+    const bool started = epoch != now;
+    if (started) {
       meshes.clear();
       spare.clear();
       cards.clear();
@@ -242,28 +244,41 @@ public:
     out.eye = scene.eye;
     out.lamps = scene.lamps;
     out.bones = scene.bones;
-    out.objects.reserve(scene.items.size());
+    out.objects.reserve(scene.items.size()+scene.bodies.size());
     uint32_t budget = TrianglesAFrame;
+    const auto enough = high_resolution_clock::now()+SendingAFrame;
     bool full = false;
-    for (const auto& item : scene.items) {
-      auto found = meshes.find(item.mesh.key);
-      if (found == meshes.end()) {
-        if (full || busy(item.mesh)) { ++waiting; continue; }
+    // A note stays where it is for as long as its mesh is seen in every frame.
+    auto note = [&](const game::Item& item) -> Known* {
+      if (item.known && !started && item.knownAt+1 == frame) return static_cast<Known*>(item.known);
+      const auto found = meshes.find(item.mesh.key);
+      return found == meshes.end() ? nullptr : &found->second;
+    };
+    auto add = [&](game::Item& item) {
+      Known* found = note(item);
+      item.known = nullptr;
+      if (!found) {
+        // What was not read just now may be gone already. Its turn comes within eight frames.
+        if (!item.fresh) { ++waiting; return; }
+        full |= !out.uploads.empty() && high_resolution_clock::now() > enough;
+        if (full || busy(item.mesh)) { ++waiting; return; }
         const uint32_t slot = spare.empty() ? slots : spare.back();
         uint64_t picture = 0;
         const bool ok = send(item.mesh,item.bones != 0,slot,out,budget,full,picture);
-        if (full) { ++waiting; continue; }
+        if (full) { ++waiting; return; }
         if (ok) {
           if (spare.empty()) ++slots;
           else spare.pop_back();
         }
         if (ok && picture) ++cards.at(picture).uses;
-        found = meshes.emplace(item.mesh.key,Known{slot,frame,!ok,ok ? picture : 0,0,item.mesh.paint ? Unknown : NoTone}).first;
+        found = &meshes.emplace(item.mesh.key,Known{slot,frame,!ok,ok ? picture : 0,0,item.mesh.paint ? Unknown : NoTone}).first->second;
       }
-      found->second.seen = frame;
-      if (found->second.refused) { ++refused; continue; }
-      auto& known = found->second;
-      if (known.tone == Unknown && !full) {
+      auto& known = *found;
+      item.known = found;
+      item.knownAt = frame;
+      known.seen = frame;
+      if (known.refused) { ++refused; return; }
+      if (known.tone == Unknown && !full && item.fresh) {
         uint64_t colour = 0;
         bool later = false;
         if (!show(item.mesh.paint,false,out,later,colour)) known.tone = NoTone;
@@ -281,7 +296,9 @@ public:
         object.place[4*r+3] = item.place.move[r]-scene.eye.origin[r];
       }
       out.objects.push_back(object);
-    }
+    };
+    for (auto& item : scene.items) add(item);
+    for (auto& item : scene.bodies) add(item);
     out.eye.objects = uint32_t(out.objects.size());
     if (frame%16) return;
     for (auto it = meshes.begin(); it != meshes.end() && out.retired.size() < maxRetired;) {

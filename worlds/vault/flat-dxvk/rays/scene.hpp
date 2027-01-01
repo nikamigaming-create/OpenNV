@@ -542,11 +542,13 @@ struct Controller {
   // number tells the game's side to send everything again.
   std::atomic<uint32_t> epoch = 1;
   Mirror mirror;
+  game::Snapshot snapshot;
+  game::Trail trail;
   void* vertexClass = nullptr;
   void* indexClass = nullptr;
   void* textureClass = nullptr;
   uint32_t looks = 0;
-  float lookMs = 0, worstLook = 0;
+  float lookMs = 0, worstLook = 0, worstRead = 0;
 
   explicit Controller(const Config& config) {
     timers = config.getOption<bool>("d3d9.openNvRayTiming", false);
@@ -643,11 +645,11 @@ struct Controller {
     for (size_t i=0; i<count && !textureClass; ++i)
       if (textures[i] && textures[i]->GetType() == D3DRTYPE_TEXTURE) textureClass = game::at<void*>(textures[i],0);
     const auto began = high_resolution_clock::now();
-    game::Snapshot snapshot;
-    snapshot.items.reserve(8192);
-    snapshot.eye = *std::exchange(camera,std::nullopt);
+    const uint32_t worker = epoch;
+    snapshot.begin(*std::exchange(camera,std::nullopt),trail);
     game::Reader reader{vertexClass,indexClass,snapshot,textureClass};
     reader.head = head != 0;
+    reader.trail = &trail;
     const int found = game::guarded(&reader,&game::Reader::run);
     if (found < 0) {
       Logger::warn("d3d9.rays disabled: the game's scene could not be read");
@@ -655,7 +657,8 @@ struct Controller {
     }
     if (found <= 0) return nullptr;
     auto frame = std::make_shared<WorldFrame>();
-    mirror.update(snapshot,epoch,*frame);
+    const auto read = high_resolution_clock::now();
+    mirror.update(snapshot,worker,*frame);
     frame->eye.reach = 20000.f;
     frame->eye.air = air;
     frame->eye.memory = settled(frame->eye) ? 512 : 48;
@@ -663,19 +666,21 @@ struct Controller {
     frame->eye.seconds = float(GetTickCount64()%3600000)*.001f;
     lookMs = std::chrono::duration<float,std::milli>(high_resolution_clock::now()-began).count();
     worstLook = std::max(worstLook,lookMs);
+    const float readMs = std::chrono::duration<float,std::milli>(read-began).count();
+    worstRead = std::max(worstRead,readMs);
     if (timers && !(looks++%300)) {
       const auto& c = snapshot.counts;
       const auto& e = frame->eye;
       Logger::info(str::format("d3d9.rays scene nodes ", c.nodes, " shapes ", c.shapes, " placed ", frame->objects.size(),
         " skinned ", c.skinned, " distant ", c.distant, " blended ", c.blended, " tested ", c.tested, " cut ", c.cut, " effects ", c.effects,
         " unready ", c.unready, " foreign ", c.foreign, " hidden ", c.hidden, " refused ", mirror.refused, " crooked ", mirror.crooked,
-        " waiting ", mirror.waiting, " meshes ", mirror.size(), " pictures ", mirror.pictures(), " lamps ", e.lamps, " look_ms ", lookMs, " worst ", worstLook));
+        " waiting ", mirror.waiting, " meshes ", mirror.size(), " pictures ", mirror.pictures(), " lamps ", e.lamps, " roots ", trail.now.size(), " opened ", trail.opened, " read_ms ", readMs, " worst_read ", worstRead, " look_ms ", lookMs, " worst ", worstLook));
       Logger::info(str::format("d3d9.rays light indoors ", e.indoors, " cloaked ", e.ghosts, " flashlight ", e.flashlight, " at ", e.torch[0], " ", e.torch[1], " ", e.torch[2], " near ", nearest(*frame), " sun ", e.sun[0], " ", e.sun[1], " ", e.sun[2],
         " colour ", e.sunColour[0], " ", e.sunColour[1], " ", e.sunColour[2],
         " ambient ", e.ambient[0], " ", e.ambient[1], " ", e.ambient[2],
         " lens ", e.left, " ", e.width, " ", e.top, " ", e.height, " ", e.nearest, " ", e.farthest,
         " fog ", fog.end, " ", fog.span, " ", fog.power, " ", fog.colour[0], " ", fog.colour[1], " ", fog.colour[2], " votes ", votes));
-      worstLook = 0;
+      worstLook = worstRead = 0;
     }
     return frame;
   }
