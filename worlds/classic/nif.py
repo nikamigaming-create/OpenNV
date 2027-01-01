@@ -160,7 +160,8 @@ def dressed(f,s,shine):
         shine[key]=f.add('BSShaderTextureSet',P('<I',6)+b''.join(P('<I',len(x))+x.encode('cp1252') for x in textures))
     # Shapes may share textures, but the game keeps what it has to draw on the shader property: of two shapes that
     # share one property, it draws one.
-    flags=0x82000000|(1 if s.shine else 0);more=1|(0x20 if s.colours else 0)|(8 if s.blend and s.colours else 0)
+    # Whether the corners say how much of it shows stands among the first flags. Without it a soft edge is drawn as a hard one.
+    flags=0x82000000|(1 if s.shine else 0)|(8 if s.blend and s.colours else 0);more=1|(0x20 if s.colours else 0)
     look=f.add('BSShaderPPLightingProperty',P('<iIi',-1,0,-1)+P('<HIIIfIififf',1,1,flags,more,1.,3,shine[key],0.,0,4.,1.))
     stuff=f.add('NiMaterialProperty',P('<iIi',-1,0,-1)+P('<3f3f3f',*([s.shine]*3),*s.glow,s.gloss,1.,1.))
     props=[stuff,look]

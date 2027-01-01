@@ -25,15 +25,15 @@ class FarScenes(unittest.TestCase):
 
     def test_a_great_thing_is_drawn_from_afar_and_keeps_its_switch(self):
         fixed, loose = self.placed(GREAT, far=True)
-        self.assertEqual(loose, {})
-        flags = struct.unpack_from('<I', fixed, 8)[0]
-        self.assertEqual(flags, world.WHOLE_WAY | 0x400)
-        self.assertEqual(dict(fields(fixed[24:]))[b'XESP'], struct.pack('<II', 7, 0))
+        self.assertEqual((fixed, list(loose)), (b'', [(0, 0)]))         # the games keep such things in their own square too
+        self.assertEqual(struct.unpack_from('<I', loose[0, 0], 8)[0], world.WHOLE_WAY)
+        self.assertEqual(dict(fields(loose[0, 0][24:]))[b'XESP'], struct.pack('<II', 7, 0))
 
     def test_everything_else_stays_in_its_square(self):
         for base, scale, far in ((SMALL, 1, True), (GREAT, .5, True), (GREAT, 1, False)):
             fixed, loose = self.placed(base, scale, far=far)
             self.assertEqual((fixed, list(loose)), (b'', [(0, 0)]))
+            self.assertEqual(struct.unpack_from('<I', loose[0, 0], 8)[0], 0)
 
 
 if __name__ == '__main__':

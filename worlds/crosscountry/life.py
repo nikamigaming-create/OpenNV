@@ -20,7 +20,7 @@ import numpy as np
 from . import life_cast
 from .records import P, ref, sources, sub
 from .strewn import lay
-from .walkable import Ground, connected, models, near_road, nearest, shrunk
+from .walkable import ISLAND, Ground, connected, models, near_road, nearest, shrunk
 
 NUMBERS = range(0xe000, 0xf000)                 # of a stretch: markers, people, animals, seats and marks for idle hands
 GANGS = 0xf000                                  # the switch that takes away everybody who lies in wait, for those who chose a calm road
@@ -202,6 +202,9 @@ class Meeting:
         window = slice(top, j + VIEW + 1), slice(left, i + VIEW + 1)
         label = connected(ground.free()[window])
         good = (label > 0) & (np.bincount(label.ravel())[label] >= NOOK)
+        # One walks only round the meeting and along the road. A wreck can cut a spot off from both, though open country lies behind it.
+        here = connected((ground.free() & (ground.shoulders() | ground.round(self.x, self.y, self.roam)))[window])
+        good &= (here > 0) & (np.bincount(here.ravel())[here] >= ISLAND)
         rows, columns = np.nonzero(good if self.land is None else good & self.land[window])
         spots = [ground.middle(a + top, b + left) for a, b in zip(rows, columns) if max(abs(a + top - j), abs(b + left - i)) <= search]
         spots = [spot for spot in spots if self.to_road(*spot) > VERGE + 60]

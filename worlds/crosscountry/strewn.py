@@ -207,7 +207,16 @@ def reach(base, scale=1):
     return float(np.hypot(*np.maximum(np.abs(low[:2]), np.abs(high[:2])))) * scale
 
 
+UNDERSIDE = .2                                  # of what one sees from above. A heap that has less is open below
 ROUGH = re.compile('rock|rubble|debris|slab|chunk|boulder|brick|tire|barrel')          # lies any way at all
+
+
+@lru_cache(None)
+def heap(base):
+    """Whether a thing has nothing below, because the games press it into the ground. Tipped over, it would be an empty shell."""
+    corners = solid_corners(models()[base]).reshape(-1, 3, 3)
+    faces = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])[:, 2]
+    return bool(-faces[faces < 0].sum() < UNDERSIDE * faces[faces > 0].sum())
 
 
 class Thrower:
@@ -243,7 +252,7 @@ class Thrower:
         long = (1, 0, 0) if wide > deep else (0, 1, 0)
         way = rng.randrange(360) if away is None else (away + rng.uniform(-14, 14)) % 360
         over = rng.uniform(-3, 3)
-        if rng.random() < flat:
+        if rng.random() < flat and not heap(base):
             if tall > 1.4 * max(wide, deep):
                 # It fell over, with its top away from the blast.
                 long, over = (1, 0, 0), -rng.uniform(85, 90)

@@ -41,9 +41,8 @@ class Scene:
         if self.serial==0x8000:self.serial=MORE[0]          # the numbers between belong to rooms, letters and waysides
         self.put.append((x,y))
         assert self.serial<0x8000 or self.serial in MORE,(self.r.name,'has no numbers left')
-        if far and strewn.span(base)*size>=GREAT:
-            self.fixed+=ref(self.r.world+self.serial,base,(x,y,z),yaw,persist=True,flags=WHOLE_WAY,**kw)
-            return
+        # Like the towers of the games themselves, it is no permanent thing but belongs to its square: as a permanent one it stayed unseen.
+        if far and strewn.span(base)*size>=GREAT:kw['flags']=WHOLE_WAY
         self.loose[(math.floor(x/CELL),math.floor(y/CELL))].extend(
             ref(self.r.world+self.serial,base,(x,y,z),yaw,**kw))
     def pick(self,offset,base,stem,x,y,z,yaw=0,**kw):
