@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from .atlas import REGIONS
 from .records import *
 from .dialogue import assign
+from . import lining
 from .stories import JOBS
 
 @dataclass(frozen=True)
@@ -89,17 +90,20 @@ def posts(files):
     for n in range(1,11):
         name='FCWPush'+str(n)
         script+=rec('SCPT',SELF+0x900+n,sub('EDID',name)+assign('FCWAction',SELF+0x801,n,event=name))
+    def shown(model,own):
+        # They stand in the open, where one sees the back as well.
+        return lining.path(own.rstrip(b'\0').decode('cp1252')) if model in lining.LINED else own
     def switch(i,model,action,title):
         d=forms[model]
         return rec('ACTI',SELF+0xa00+i,sub('EDID','FCWPanel'+str(i))+sub('OBND',d[b'OBND'])+
-            sub('FULL',title)+sub('MODL',d[b'MODL'])+sub('SCRI',SELF+0x900+action))
+            sub('FULL',title)+sub('MODL',shown(model,d[b'MODL']))+sub('SCRI',SELF+0x900+action))
     for n,m,title in (
         (CAR,0x35ea,'Dispatch Terminal'),
         (HIRE,0x17f2d,'Rental Lockbox (75 Caps)'),
         (CACHE,0x9874e,'Wrecked Trunk'),
         (DEPOT,0x35ea,'Service Terminal'),
         (SUPPLY,0x1eff7,'Road Kit'),
-        (STASH,0x19fa2,'Freight Crate'),
+        (STASH,0x19fa2,'Freight Locker'),
         (REPORT,0xe7953,'Road Radio')):
         acts+=switch(n,m,n,title)
     for r,j in zip(REGIONS,JOBS):

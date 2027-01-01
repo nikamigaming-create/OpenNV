@@ -19,6 +19,7 @@ from room import do
 
 LANDS = {1: 'mojave', 2: 'capital', 3: 'vault13', 4: 'arroyo', 5: 'midwest', 7: 'florida'}
 HOME, SEATED_OUT = '000D00', 45
+NEVER = 0xF00000                                # far above any number that the game has come to
 EXTRA_MODS, WISHES, before_launch, prepare = land_wire.EXTRA_MODS, land_wire.WISHES, land_wire.before_launch, land_wire.prepare
 PLUGINS = (*trip_wire.PLUGINS, *land_wire.PLUGINS)
 
@@ -134,12 +135,23 @@ def walk():
     follow(steps[max(0, (part - 1) * size - 1):part * size], lands)
 
 
+def there(first, stop_at_first=False):
+    """The last number, or the first one, that the game has given to something it made itself, out of the thousand from ``first`` on. 0 for none."""
+    # BuildRef makes a reference out of any number. Only IsFormValid says whether something has it.
+    done = 'SetFunctionValue i\nreturn' if stop_at_first else 'let iLast := i'
+    return int(float(wire.script(f'int i\nint iLast\nref r\nbegin function {{}}\nlet i := {first}\nwhile i < {first + 1000}\nlet r := BuildRef 255 i\n'
+                                 f'if IsFormValid r\n{done}\nendif\nlet i += 1\nloop\nSetFunctionValue iLast\nend')))
+
+
 def newest():
-    """The last number that the game has given to something it made itself. Looks a thousand at a time: a played game has thousands."""
-    last = number = empty = 0
+    """The last number that the game has given to something it made itself."""
+    if there(NEVER):
+        raise RuntimeError('The game says that every number exists')
+    last = empty = 0
+    first = 1
     while empty < 4:
-        found = int(float(wire.script(f'int i\nint iLast\nbegin function {{}}\nlet i := {number + 1}\nwhile i <= {number + 1000}\nif BuildRef 255 i\nlet iLast := i\nendif\nlet i += 1\nloop\nSetFunctionValue iLast\nend')))
-        number += 1000
+        found = there(first)
+        first += 1000
         last, empty = (found, 0) if found else (last, empty + 1)
     return last
 
@@ -148,12 +160,7 @@ def made(since):
     """What the game has made new since a number of its own, counted by what it is. Says the last number too."""
     found, empty, last = collections.Counter(), 0, since
     while empty < 4000:
-        number = wire.script(f'int i\nbegin function {{}}\nlet i := {last + empty + 1}\nwhile i < {last + empty + 1001}\nif BuildRef 255 i\nSetFunctionValue i\nreturn\nendif\nlet i += 1\nloop\nSetFunctionValue 0\nend')
-        try:
-            number = int(float(number))
-        except ValueError:
-            trips.say('made', 'no answer after', last, number)
-            break
+        number = there(last + empty + 1, stop_at_first=True)
         if not number:
             empty += 1000
             continue
