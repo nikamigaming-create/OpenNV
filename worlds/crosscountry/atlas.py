@@ -388,7 +388,7 @@ class Surface:
             # A wall that is meant to be there begins a good way from the road, or there would be no room for its rocks.
             keep=countries.sheer(self,bed.shape)|gorge|range_
             for hole in self.blast:
-                keep|=(np.hypot(x-hole.x,y-hole.y)<.8*hole.wide)&(self.onroad>1900)
+                keep|=(np.hypot(x-hole.x,y-hole.y)<1.3*hole.wide)&(self.onroad>1050)
             landforms.settled(bed,(self.onroad>500)&(pad>200)&(self.lots>0),np.maximum(keep&(self.onroad>1050),ease((self.onroad-3800)/1400)))
         landforms.worn(bed,(self.onroad>700)&(pad>200)&(self.lots>200))
         if not through:countries.flood(self,bed)
