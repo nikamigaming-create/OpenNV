@@ -15,7 +15,7 @@ from worlds.boston import around, attached, bake, character, meld, meter, nv, ow
 from worlds.boston.attached import Thing
 from worlds.boston.certain import settled
 from worlds.boston.pex import Function, Name, Object, Property
-from worlds.boston.translate import Book, Context, translate
+from worlds.boston.translate import Book, Context, given, translate
 from worlds.cast import native, texture
 from worlds.plugin_records import fields
 
@@ -252,7 +252,37 @@ class Translating(unittest.TestCase):
         go = function('OnActivate', ('call', [N('GotoState'), N('self'), N('::nonevar'), ['Done']]))
         made = translated(script('Once', 'ObjectReference', states={'Done': {'onactivate': function('OnActivate')}}, onactivate=go))
         self.assertFalse(made.refused)
-        self.assertIn('AuxVarGetFlt "FCB_Once_state"', made.files[made.events['onactivate']])
+        self.assertIn('AuxVarGetFlt "fcb_once_state"', made.files[made.events['onactivate']])
+
+    def test_a_script_speaks_to_another_and_both_find_the_same_value(self):
+        raise_it = function('Raise', ('iadd', [N('::Alarm_var'), N('::Alarm_var'), N('much')]), takes=[('much', 'Int')])
+        boss = script('Boss', 'Quest', [('Alarm', 'Int')], **{'raise': raise_it})
+        use = function('OnActivate', ('call', [N('Raise'), N('::Chief_var'), N('::nonevar'), [-2]]), ('get', [N('Alarm'), N('::Chief_var'), N('now')]), local=[('now', 'Int')])
+        made = translated(script('Bell', 'ObjectReference', [('Chief', 'Boss')], onactivate=use), boss, values=dict(chief=Thing(5)))
+        self.assertFalse(made.refused)
+        whole = ''.join(made.files.values())
+        self.assertIn('Call rCode0 rForm0 (0 - 2)', whole)
+        self.assertIn('AuxVarSetFlt "fcb_boss_alarm_var"', whole)
+        self.assertIn('let iNow0 := (AuxVarGetFlt "fcb_boss_alarm_var" 0 rForm0)', whole)
+
+    def test_a_thing_without_the_script_is_nothing(self):
+        use = function('OnActivate', ('cast', [N('chief'), N('who')]), takes=[('who', 'objectreference')], local=[('chief', 'Boss')])
+        made = translated(script('Bell', 'ObjectReference', onactivate=use), script('Boss', 'ObjectReference'))
+        self.assertIn('if eval ((AuxVarGetFlt "fcb_is_boss" 0 rChief1) == 0)', ''.join(made.files.values()))
+
+    def test_a_clock_that_was_stopped_does_not_ring(self):
+        begin = function('OnInit', ('call', [N('StartTimer'), N('self'), N('::nonevar'), [3., 7]]), ('call', [N('CancelTimer'), N('self'), N('::nonevar'), [7]]))
+        made = translated(script('Clock', 'Quest', oninit=begin, ontimer=function('OnTimer', takes=[('which', 'Int')])))
+        ring = next(text for name, text in made.files.items() if '_ring_' in name)
+        self.assertIn('if eval ((AuxVarGetFlt "fcb_clock_seconds_7" 0 rMe) != iTurn)', ring)
+        self.assertEqual(''.join(made.files.values()).count('AuxVarSetFlt "fcb_clock_seconds_7"'), 2)
+
+    def test_what_the_editor_set_is_laid_on_the_thing(self):
+        bell = script('Bell', 'ObjectReference', [('Chief', 'quest'), ('Loud', 'Int'), ('Lost', 'quest')])
+        text = given(Context(Book({'bell': bell}.get), 'Bell', dict(chief=Thing(5), loud=3, lost=Thing(9)), me=Thing(6), place=lambda form: None if form == 9 else ('X.esp', form)))
+        self.assertIn('AuxVarSetFlt "fcb_bell_loud_var" (3) 0 rForm0', text)
+        self.assertIn('AuxVarSetRef "fcb_bell_chief_var" (rForm1) 0 rForm0', text)
+        self.assertNotIn('Lost', text)
 
 
 class Settling(unittest.TestCase):

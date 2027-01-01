@@ -1,14 +1,20 @@
 """Counts over every script of the player's own Fallout 4 what the translator can take and what it cannot, and why.
 
-python -m worlds.boston.count [numbers.json]
+python -m worlds.boston.count [numbers.json] [--write folder]
+
+With a folder it also writes a random part of the scripts that were taken, for New Vegas's own compiler to judge (compile.cmd).
 """
+import argparse
 import json
-import sys
+import random
 from collections import Counter
+from pathlib import Path
 
 from . import pex
 from .owned import Files
-from .translate import Book, Context, Refused, translate
+from .translate import Book, Context, Refused, translate_all
+
+SAMPLE = 4000                                        # all at once are more than a 32-bit game can hold
 
 
 def kind(name):
@@ -18,19 +24,27 @@ def kind(name):
     return 'default scripts' if parts[-1].startswith('default') else 'other scripts'
 
 
-def count(names, book):
-    told = {}
+def count(names, book, folder=None):
+    told, contexts, refused, texts = {}, [], {}, {}
+    for name in names:
+        try:
+            contexts.append((name, Context(book, name)))
+        except Refused as why:
+            refused[name] = why
+    for (name, _), made in zip(contexts, translate_all([c for _, c in contexts])):
+        refused[name] = made.refused
+        texts.update(made.files)
+    for file in random.Random(1).sample(sorted(texts), min(SAMPLE, len(texts))) if folder else ():
+        path = folder / 'NVSE/user_defined_functions' / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(texts[file], 'cp1252', 'replace')
     for name in names:
         rows = told.setdefault(kind(name), dict(scripts=0, whole=0, functions=0, taken=0, reasons=Counter(), whats=Counter(), waits=0, states=0))
-        script = book(name)
+        script, some = book(name), refused[name]
         own = [(s, f) for s, f in script.functions() if f.steps and f.name.lower() not in ('getstate', 'gotostate')]
         if not own:
             continue
-        try:
-            refused = translate(Context(book, name)).refused
-        except Refused as why:
-            refused = {f'{script.name}.{s}.{f.name}': why for s, f in own}
-        bad = [refused[key] for s, f in own if (key := f'{script.name}.{s}.{f.name}') in refused]
+        bad = [some] * len(own) if isinstance(some, Refused) else [some[key] for s, f in own if (key := f'{script.name}.{s}.{f.name}') in some]
         rows['scripts'] += 1
         rows['whole'] += not bad
         rows['functions'] += len(own)
@@ -42,6 +56,10 @@ def count(names, book):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('numbers', nargs='?', type=Path)
+    parser.add_argument('--write', type=Path)
+    asked = parser.parse_args()
     files = Files()
     names = [n.removeprefix('scripts\\').removesuffix('.pex') for n in files.names if n.startswith('scripts\\') and n.endswith('.pex')]
     known = set(names)
@@ -50,7 +68,7 @@ def main():
         name = name.replace(':', '\\')
         return pex.read(files.read(f'scripts\\{name}.pex')) if name in known else None
 
-    told = count(names, Book(fetch))
+    told = count(names, Book(fetch), asked.write)
     whole = dict(scripts=0, whole=0, functions=0, taken=0, states=0)
     reasons, whats = Counter(), Counter()
     for title, rows in sorted(told.items(), key=lambda row: -row[1]['functions']):
@@ -62,9 +80,8 @@ def main():
     print(json.dumps(whole))
     print('\n'.join(f'{n:6} {why}' for why, n in reasons.most_common()))
     print('\n'.join(f'{n:6} {what}' for what, n in whats.most_common(45)))
-    if len(sys.argv) > 1:
-        with open(sys.argv[1], 'w') as file:
-            json.dump(dict(whole=whole, reasons=reasons, whats=whats.most_common(200), kinds=told), file, indent=1)
+    if asked.numbers:
+        asked.numbers.write_text(json.dumps(dict(whole=whole, reasons=reasons, whats=whats.most_common(200), kinds=told), indent=1))
 
 
 if __name__ == '__main__':

@@ -20,7 +20,7 @@ from .attached import Thing
 from .bake import MASTER, NAME, OWN, WORLD
 from .block import form
 from .owned import Files, Master, text, words
-from .translate import EVENTS, Book, Context, translate
+from .translate import EVENTS, Book, Context, given, translate
 
 HUNT = 0x02BEED                                             # the quest in Fallout 4
 PLUGIN, MINE = 'FCBostonHunt.esp', 2 << 24
@@ -87,22 +87,24 @@ def scripts(quest, files):
         return Thing(here | (CAST.get(quest.places[thing.alias], (None,))[0] or 0))
 
     ways = dict(place=place, fill=fill, quest=Thing(quest.number))
-    made = translate(Context(book, quest.scripts.script.name, quest.scripts.script.values, me=Thing(quest.number), title='Hunt', **ways))
-    texts, refused, hooks = dict(made.files), {'the quest itself': made.refused}, []
+    whole = Context(book, quest.scripts.script.name, quest.scripts.script.values, me=Thing(quest.number), title='Hunt', **ways)
+    made = translate(whole)
+    texts, refused, hooks = {**made.files, 'FCBoston/Given_Hunt.txt': given(whole)}, {'the quest itself': made.refused}, []
     stages = {stage: f'FCBoston/Hunt_{name.lower()}.txt' for (stage, _), name in quest.scripts.fragments.items()}
     stages = {stage: name for stage, name in stages.items() if name in texts and stage not in NOT_TOLD}
     for number, some in quest.scripts.aliases.items():
         if CAST.get(quest.places[number], (None,))[0] is None:
             continue
         for script in some:
-            made = translate(Context(book, script.name, script.values, me=Thing(0, number), title=f'Hunt{number}{script.name}', **ways))
-            texts.update(made.files)
+            one = Context(book, script.name, script.values, me=Thing(0, number), title=f'Hunt{number}{script.name}', **ways)
+            made = translate(one)
+            texts.update({**made.files, f'FCBoston/Given_{one.name}.txt': given(one)})
             refused[f'{quest.places[number]}: {script.name}'] = made.refused
             hooks += [(event, CAST[quest.places[number]][0], file) for event, file in made.events.items()]
     return texts, refused, hooks, stages
 
 
-def begin(hooks, stages):
+def begin(hooks, stages, givens):
     """The script that New Vegas runs when a game is loaded, and the small ones that put an event's things in the order that Papyrus has them."""
     lines, texts = ['ref rCall', 'ref rThing', 'ref rQuest', f'let rQuest := GetFormFromMod "{PLUGIN}" "{QUEST & 0xffffff:06X}"'], {}
 
@@ -110,6 +112,8 @@ def begin(hooks, stages):
         plugin, own = owner(number)
         return f'let rThing := GetFormFromMod "{plugin}" "{own:06X}"'
 
+    for name in givens:
+        lines += [f'let rCall := CompileScript "{name}"', 'Call rCall']
     for n, (event, thing, file) in enumerate(hooks):
         name = f'FCBoston/On{n}{event}.txt'
         call = ['ref rCall', 'begin function {%s}', f'\tlet rCall := CompileScript "{file}"']
@@ -192,7 +196,7 @@ def build(baked, folder):
     files = Files()
     quest = Quest(files, HUNT)
     texts, refused, hooks, stages = scripts(quest, files)
-    first, more = begin(hooks, stages)
+    first, more = begin(hooks, stages, sorted(name for name in texts if name.startswith('FCBoston/Given_')))
     # Only what something calls comes along.
     texts.update(more)
     needed, ahead = set(), re.findall(r'CompileScript "([^"]+)"', first)

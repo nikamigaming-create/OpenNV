@@ -1,6 +1,10 @@
 """Turns compiled Papyrus into New Vegas script, one text file for each function, for xNVSE and JIP LN to compile while the game starts.
 
 It translates what New Vegas can do in the same moment, and refuses the rest with a reason: a function is either whole or not there.
+
+A script is written in one of two ways. Where the thing that it hangs on is known, what the editor set is filled in. Where another script speaks to
+it, the thing comes as the first argument (rMe). Either way what a script keeps lies on its thing, under the name of the script that declares it, so
+both find the same. ``given`` lays down there what the editor set.
 ``python -m worlds.boston.count`` runs it over every script of the player's own Fallout 4 and adds up both.
 """
 import re
@@ -9,7 +13,7 @@ from dataclasses import dataclass, field
 
 from .attached import Thing
 from .certain import UNKNOWN, settled, target as written
-from .pex import AUTO, NATIVE, Name
+from .pex import AUTO, NATIVE, Function, Name
 
 NOTHING = '::nonevar'
 SAVED = 'FCB'                                       # begins the name of every value that has to outlive its function
@@ -23,7 +27,7 @@ QUEST = {
     'setobjectivecompleted': 'SetObjectiveCompleted {0} {1} {2}', 'isobjectivedisplayed': '=GetObjectiveDisplayed {0} {1}',
     'isobjectivecompleted': '=GetObjectiveCompleted {0} {1}', 'completeallobjectives': 'CompleteAllObjectives {0}', 'completequest': 'CompleteQuest {0}',
     'start': 'StartQuest {0}', 'stop': 'StopQuest {0}', 'isrunning': '=GetQuestRunning {0}', 'iscompleted': '=GetQuestCompleted {0}',
-    'setobjectiveskipped': 'SetObjectiveDisplayed {0} {1} 0', 'setobjectivefailed': 'SetObjectiveDisplayed {0} {1} 0', 'setactive': 'ForceActiveQuest {0}'}
+    'setobjectiveskipped': 'SetObjectiveDisplayed {0} {1} 0', 'setobjectivefailed': 'SetObjectiveDisplayed {0} {1} 0', 'setactive': 'ForceActiveQuest {0}', 'failallobjectives': 'FailQuest {0}'}
 PLACED = {
     'enable': '{0}.Enable', 'disable': '{0}.Disable', 'enablenowait': '{0}.Enable', 'disablenowait': '{0}.Disable', 'isdisabled': '={0}.GetDisabled',
     'isenabled': '={0}.GetDisabled == 0', 'delete': '{0}.MarkForDelete', 'additem': '{0}.AddItem {1} {2} {3}', 'removeitem': '{0}.RemoveItem {1} {2} {3}',
@@ -33,7 +37,8 @@ PLACED = {
     'getpositionx': '={0}.GetPos X', 'getpositiony': '={0}.GetPos Y', 'getpositionz': '={0}.GetPos Z', 'getanglez': '={0}.GetAngle Z',
     'setposition': '{0}.SetPosEx {1} {2} {3}', 'setscale': '{0}.SetScale {1}', 'getscale': '={0}.GetScale', 'getlinkedref': '={0}.GetLinkedRef',
     'is3dloaded': '={0}.Is3DLoaded', 'blockactivation': '{0}.SetDestroyed {1}', 'setdestroyed': '{0}.SetDestroyed {1}', 'reset': '{0}.ResetReference',
-    'addtomap': 'ShowMap {0} 0', 'placeactoratme': '={0}.PlaceAtMe {1} 1', 'getactorowner': '={0}.GetOwner', 'isinlocation': None}
+    'addtomap': 'ShowMap {0} 0', 'placeactoratme': '={0}.PlaceAtMe {1} 1', 'getactorowner': '={0}.GetOwner', 'isinlocation': None,
+    'ismapmarkervisible': '=GetMapMarkerVisible {0}', 'damageobject': '{0}.DamageObject {1}'}
 ACTOR = {
     'kill': '{0}.KillActor {1}', 'killsilent': '{0}.KillActor', 'isdead': '={0}.GetDead', 'evaluatepackage': '{0}.EvaluatePackage', 'startcombat': '{0}.StartCombat {1}',
     'stopcombat': '{0}.StopCombat', 'isincombat': '={0}.IsInCombat', 'addtofaction': '{0}.AddToFaction {1} 0', 'removefromfaction': '{0}.RemoveFromFaction {1}',
@@ -42,20 +47,24 @@ ACTOR = {
     'hasperk': '={0}.HasPerk {1}', 'removeperk': '{0}.RemovePerk {1}', 'setghost': '{0}.SetGhost {1}', 'setrestrained': '{0}.SetRestrained {1}',
     'setunconscious': '{0}.SetUnconscious {1}', 'isunconscious': '={0}.GetUnconscious', 'getlevel': '={0}.GetLevel', 'resurrect': '{0}.ResurrectActor',
     'getcombattarget': '={0}.GetCombatTarget', 'issneaking': '={0}.IsSneaking', 'isweapondrawn': '={0}.IsWeaponOut', 'getactorbase': '={0}.GetBaseObject',
-    'getleveledactorbase': '={0}.GetBaseObject', 'getsitstate': '={0}.GetSitting', 'isinpowerarmor': '=0'}
+    'getleveledactorbase': '={0}.GetBaseObject', 'getsitstate': '={0}.GetSitting', 'isinpowerarmor': '=0', 'showbartermenu': '{0}.ShowBarterMenu', 'playidle': '{0}.PlayIdle {1}', 'getdialoguetarget': '={0}.GetDialogueTarget'}
 ALIAS = {'getreference': '={0}', 'getref': '={0}', 'getactorreference': '={0}', 'getactorref': '={0}', 'trytoenable': '{0}.Enable', 'trytodisable': '{0}.Disable',
          'trytoenablenowait': '{0}.Enable', 'trytodisablenowait': '{0}.Disable', 'trytokill': '{0}.KillActor', 'trytoevaluatepackage': '{0}.EvaluatePackage'}
 OTHERS = {
     'globalvariable': {}, 'message': {'show': 'ShowMessage {0}'}, 'sound': {'play': '{1}.PlaySound3D {0}'}, 'faction': {'setenemy': 'SetEnemy {0} {1} 0 0', 'setally': 'SetAlly {0} {1} 1 1'},
     'formlist': {'getsize': '=ListGetCount {0}', 'getat': '=ListGetNthForm {0} {1}', 'addform': 'ListAddForm {0} {1}', 'hasform': '=(ListGetFormIndex {0} {1}) >= 0'},
-    'cell': {'reset': 'ResetInterior {0}'}, 'weather': {'forceactive': 'ForceWeather {0} 1', 'setactive': 'SetWeather {0} 1'}}
+    'cell': {'reset': 'ResetInterior {0}'}, 'weather': {'forceactive': 'ForceWeather {0} 1', 'setactive': 'SetWeather {0} 1'},
+    'actorbase': {'setessential': 'SetEssential {0} {1}'}, 'musictype': {'add': 'PlayMusic {0}'}, 'spell': {'cast': '{1}.Cast {0} {2}'}}
 WHOLE = {                                          # said to nobody
     ('game', 'getplayer'): '=player', ('game', 'rewardplayerxp'): 'RewardXP {1}', ('game', 'getform'): None, ('game', 'disableplayercontrols'): 'DisablePlayerControls',
     ('game', 'enableplayercontrols'): 'EnablePlayerControls', ('game', 'showtutorialmessage'): None, ('utility', 'randomint'): '=GetRandomInRange {1} ({2} + 1)',
     ('utility', 'randomfloat'): '={1} + ({2} - {1}) * Rand 0 1', ('utility', 'getcurrentgametime'): '=GameDaysPassed', ('utility', 'getcurrentrealtime'): None,
     ('math', 'abs'): '=Abs {1}', ('math', 'floor'): '=Floor {1}', ('math', 'ceiling'): '=Ceil {1}', ('math', 'sqrt'): '=Sqrt {1}',
+    ('game', 'getcaps'): '=player.GetItemCount Caps001', ('game', 'giveplayercaps'): 'player.AddItem Caps001 {1}', ('game', 'removeplayercaps'): 'player.RemoveItem Caps001 {1}',
     ('debug', 'messagebox'): 'MessageBoxEx "%z" {1}', ('debug', 'notification'): 'MessageEx "%z" {1}'}
-SILENT = {('debug', 'trace'), ('debug', 'tracestack'), ('debug', 'traceandbox'), ('debug', 'openuserlog'), ('debug', 'traceuser')}
+# What New Vegas does by itself or has nothing for, and nobody misses in the story: cameras of a talk, moods, achievements.
+SILENT = {('game', 'startdialoguecameraorcenterontarget'), ('game', 'stopdialoguecamera'), ('game', 'addachievement'), ('debug', 'trace'), ('debug', 'tracestack'), ('debug', 'traceandbox'), ('debug', 'openuserlog'), ('debug', 'traceuser')}
+MOODS = {'changeanimarchetype', 'changeanimflavor', 'changeanimfacearchetype'}
 SPOKEN = {'saycustom', 'say', 'setvolume', 'forcestart', 'playsceneusingpackages'}
 
 # What New Vegas can tell a script of: name of the event for SetEventHandler, and which of its two things is the one that it happens to.
@@ -78,6 +87,29 @@ LISTENING = ('registerfor', 'unregisterfor', 'sendcustomevent', 'addinventoryeve
 WORKSHOP = 'workshop'
 
 
+NATIVE_KINDS = ('quest', 'actor', 'objectreference', 'referencealias', 'scene', 'locationalias', 'refcollectionalias', 'activemagiceffect', *OTHERS)
+BROUGHT = ('quest', 'objectreference', 'actor', 'referencealias', 'form', 'scriptobject', 'alias', 'scene', 'topicinfo', 'package', 'terminal', 'perk', 'activemagiceffect')
+RING = '''float fDue
+float fId
+int iTurn
+ref rAgain
+ref rCode
+ref rMe
+begin function {{rMe, iTurn, fId, fDue}}
+	if eval ((AuxVarGetFlt "{key}" 0 rMe) != iTurn)
+		return
+	endif
+	if GameDaysPassed < fDue
+		let rAgain := CompileScript "{own}"
+		CallAfterSeconds 2 rAgain 0 rMe iTurn fId fDue
+		return
+	endif
+	let rCode := CompileScript "{file}"
+	Call rCode {me}fId
+end
+'''                                                 # a clock that was set again or stopped has another turn by now, and stays still
+
+
 class Refused(Exception):
     def __init__(self, kind, what=''):
         super().__init__(f'{kind}: {what}')
@@ -98,7 +130,8 @@ class Book:
     """All scripts by name, so that a script can be read together with those that it grew out of."""
 
     def __init__(self, fetch):
-        self.fetch, self.kept = fetch, {}
+        self.fetch, self.kept, self.anyones = fetch, {}, {}
+        self.shared, self.without = {}, {}           # functions for whoever comes: file: (text, what it needs), and why one is not there
 
     def __call__(self, name):
         name = name.lower()
@@ -117,9 +150,20 @@ class Book:
     def family(self, kind):
         """Whether a type is a quest, something placed in the world, an alias, and so on."""
         for one in [kind.lower(), *(x.name.lower() for x in self.line(kind))]:
-            if one in ('quest', 'actor', 'objectreference', 'referencealias', 'scene', 'locationalias', 'refcollectionalias', 'activemagiceffect', *OTHERS):
+            if one in NATIVE_KINDS:
                 return one
         return kind.lower()
+
+    def own(self, kind):
+        """Whether a type is a script that somebody wrote, and not one that the game brings."""
+        return kind.lower() not in (*BROUGHT, *NATIVE_KINDS) and self(kind) is not None
+
+    def anyone(self, kind, like):
+        """A script for whatever thing it is called on."""
+        kind = kind.lower()
+        if kind not in self.anyones:
+            self.anyones[kind] = Context(self, kind, {} if like.values is not None else None, place=like.place, fill=like.fill, names=like.names, anyone=True)
+        return self.anyones[kind]
 
 
 def plain(name):
@@ -171,6 +215,25 @@ class Writer:
             raise Refused('a thing that was not brought along', f'{thing.form:06X}')
         return self.forms.setdefault(where, f'rForm{len(self.forms)}')
 
+    def whoever(self, name):
+        """The lines that find the thing of this script."""
+        said = self.me()
+        return [f'\tlet {n} := GetFormFromMod "{place[0]}" "{place[1]:06X}"'.replace(n, name) for place, n in self.forms.items()] or [f'\tlet {name} := {said}']
+
+    def me(self):
+        return 'rMe' if self.context.anyone else self.form(self.context.me)
+
+    def remembered(self, key, sort, whom):
+        """What lies on a thing under a name."""
+        if sort not in ('int', 'float', 'ref', 'string_var'):
+            raise Refused('kept texts and lists', key)
+        return f'(AuxVarGet{dict(ref="Ref", string_var="Str").get(sort, "Flt")} "{key}" 0 {whom})'
+
+    def remember(self, key, sort, whom, text):
+        if sort not in ('int', 'float', 'ref', 'string_var'):
+            raise Refused('kept texts and lists', key)
+        self.lines.append(f'AuxVarSet{dict(ref="Ref", string_var="Str").get(sort, "Flt")} "{key}" ({text}) 0 {whom}')
+
     def constant(self, value):
         if value is None:
             return '0'
@@ -193,18 +256,13 @@ class Writer:
             return self.constant(value)
         word = value.word.lower()
         if word == 'self':
-            return self.form(self.context.me)
+            return self.me()
         if word in self.kinds:
             return self.own(word)
         kind, what = self.context.find(word)
         if kind == 'constant':
             return self.constant(what)
-        sort = self.sort(self.context.kind(word))
-        if sort in ('int', 'float'):
-            return f'(player.AuxVarGetFlt "{what}")'
-        if sort == 'ref':
-            return f'(player.AuxVarGetRef "{what}")'
-        raise Refused('kept texts and lists', word)
+        return self.remembered(what, self.sort(self.context.kind(word)), self.me())
 
     def put(self, target, text):
         word = target.word.lower()
@@ -214,10 +272,9 @@ class Writer:
             self.lines.append(f'let {self.own(word)} := {text}')
         else:
             kind, what = self.context.find(word)
-            sort = self.sort(self.context.kind(word))
-            if kind == 'constant' or sort not in ('int', 'float', 'ref'):
+            if kind == 'constant':
                 raise Refused('kept texts and lists', word)
-            self.lines.append(f'player.AuxVarSet{"Ref" if sort == "ref" else "Flt"} "{what}" ({text})')
+            self.remember(what, self.sort(self.context.kind(word)), self.me(), text)
 
     # --- one step
 
@@ -240,6 +297,10 @@ class Writer:
             elif name == 'cast' and self.kind(values[0]).lower() == 'bool' and self.sort(source) == 'ref':
                 text = f'{text} != 0'
             self.put(values[0], text)
+            if name == 'cast':
+                self.check(values[0], source)
+        elif name == 'is' and self.context.book.own(values[2].word if isinstance(values[2], Name) else values[2]):
+            self.put(values[0], f'(AuxVarGetFlt "{hangs(values[2].word if isinstance(values[2], Name) else values[2])}" 0 {self.say(values[1])}) != 0')
         elif name == 'call':
             self.call(values[0], values[1], values[2], values[3])
         elif name == 'callstatic':
@@ -265,13 +326,71 @@ class Writer:
             self.lines.append(f'Ar_Append {self.say(values[0])} {self.say(values[1])}')
         elif name in ('get', 'set'):
             if self.kind(values[1]) != 'self':
-                raise Refused('values of another script', values[0].word)
+                return self.foreign(name, *values)
             word = Name(self.context.behind(values[0].word))
             self.put(values[2], self.say(word)) if name == 'get' else self.put(word, self.say(values[2]))
         elif name in ('struct', 'member', 'setmember', 'findstruct', 'rfindstruct'):
             raise Refused('structs', name)
         elif name != 'nop':
             raise Refused('steps on lists and types', name)
+
+    def check(self, target, source):
+        """Papyrus gives nothing if the thing does not carry the script that it is taken for."""
+        word = target.word.lower()
+        wanted = self.kinds.get(word, '')
+        known = [self.context.name_of_script] if source == 'self' else [source]
+        if not self.context.book.own(wanted) or source == 'none' or any(one.name.lower() == wanted.lower() for k in known for one in self.context.book.line(k)):
+            return
+        self.lines += [f'if eval ((AuxVarGetFlt "{hangs(wanted)}" 0 {self.own(word)}) == 0)', f'let {self.own(word)} := 0', 'endif']
+
+    def foreign(self, name, word, whom, other):
+        """A value of another script, which lies on its thing. """
+        kind, script = self.kind(whom), None
+        for script in self.context.book.line(kind):
+            prop = next((p for p in script.properties.values() if p.name.lower() == word.word.lower()), None)
+            if prop:
+                break
+        else:
+            raise Refused('values of another script', f'{kind}.{word}')
+        if not prop.flags & AUTO:
+            raise Refused('worked-out properties', word.word)
+        key, sort = kept(script.name, prop.behind), self.sort(prop.type)
+        if name == 'get':
+            self.put(other, self.remembered(key, sort, self.say(whom)))
+        else:
+            self.remember(key, sort, self.say(whom), self.say(other))
+
+    def elsewhere(self, kind, word, whom, target, values):
+        """A function of another script, or None. It is told whom it is for."""
+        if not self.context.book.own(kind):
+            return False
+        other = self.context.book.anyone(kind, self.context)
+        made = other.own(None, word)
+        if not made:
+            return False
+        takes = next(f[word] for f in made[0].states.values() if word in f).takes
+        self.context.others.add((other, word))
+        self.put(target, ' '.join([f'Call {self.file(other.file((None, None, word)))}', self.say(whom), *self.given(values, takes)]))
+        return True
+
+    def given(self, values, takes):
+        said = [self.say([] if v is None and kind.endswith('[]') else v) for v, (_, kind) in zip(values, takes)]
+        return [f'(0 - {v[1:]})' if v.startswith('-') else v for v in said]         # behind another number it would be taken away from it
+
+    def clock(self, word, values):
+        """Starts or stops a clock of this script. In the game's own hours it is looked at every two seconds."""
+        hours, number = word.endswith('gametime'), values[1] if word.startswith('start') and len(values) > 1 else values[0] if not word.startswith('start') and values else 0
+        answer = self.context.own(self.script, 'ontimergametime' if hours else 'ontimer')
+        if not answer:
+            return
+        title = ('hours' if hours else 'seconds') + (f'_{number}' if isinstance(number, int) else '')
+        key, me = self.context.kept(title), self.me()
+        self.lines.append(f'AuxVarSetFlt "{key}" ((AuxVarGetFlt "{key}" 0 {me}) + 1) 0 {me}')
+        if word.startswith('start'):
+            own, file = f'FCBoston/{self.context.name}_ring_{title}.txt', self.context.file(answer)
+            self.context.rings[own] = RING.format(key=key, own=own, file=file, me='rMe ' if self.context.anyone else ''), {file}
+            due = f'(GameDaysPassed + ({self.say(values[0])}) / 24)' if hours else '0'
+            self.lines.append(f'CallAfterSeconds {"2" if hours else self.say(values[0])} {self.file(own)} 0 {me} (AuxVarGetFlt "{key}" 0 {me}) {self.say(number)} {due}')
 
     def fill(self, pattern, target, whom, values):
         gives, pattern = pattern.startswith('='), pattern.removeprefix('=')
@@ -288,9 +407,8 @@ class Writer:
         takes = next(f[word] for f in script.states.values() if word in f).takes
         sure = {n: [] if v is None and kind.endswith('[]') else v for v, (n, kind) in zip(values, takes) if v is None or type(v) in (bool, list) or v == -1}
         made = self.context.fixed(made, sure)
-        said = [self.say([] if v is None and kind.endswith('[]') else v) for v, (_, kind) in zip(values, takes)]
-        said = [f'(0 - {v[1:]})' if v.startswith('-') else v for v in said]         # behind another number it would be taken away from it
-        self.put(target, ' '.join([f'Call {self.file(self.context.file(made))}', *said]))
+        me = ['rMe'] if self.context.anyone and not (made[1] or '').startswith('helper') else []
+        self.put(target, ' '.join([f'Call {self.file(self.context.file(made))}', *me, *self.given(values, takes)]))
 
     def file(self, name):
         return self.scripts.setdefault(name, f'rCode{len(self.scripts)}')
@@ -305,32 +423,34 @@ class Writer:
             raise Refused('listening to other things', word)
         if WORKSHOP in word or WORKSHOP in kind.lower():
             raise Refused('settlements', word)
+        if kind != 'self' and self.elsewhere(kind, word, whom, target, values):
+            return None
         family = self.context.family if kind == 'self' else self.context.book.family(kind)
         if kind == 'self' and (made := self.context.own(self.script, word)):
             return self.use(made, target, values)
         if kind == 'self' and word == 'gotostate':
-            self.lines.append(f'player.AuxVarSetFlt "{self.context.kept("state")}" {self.context.state(values[0])}')
+            self.lines.append(f'AuxVarSetFlt "{self.context.kept("state")}" {self.context.state(values[0])} 0 {self.me()}')
             return None
         if kind == 'self' and word == 'getstate':
             raise Refused('kept texts and lists', word)
-        if kind == 'self' and word == 'starttimer':
-            answer = self.context.own(self.script, 'ontimer')
-            if not answer:
-                return None
-            number = self.say(values[1]) if len(values) > 1 else '0'
-            self.lines.append(f'CallAfterSeconds {self.say(values[0])} {self.file(self.context.file(answer))} 0 {number}')
+        if kind == 'self' and word in ('starttimer', 'canceltimer', 'starttimergametime', 'canceltimergametime'):
+            self.clock(word, values)
+            return None
+        if word in MOODS:
             return None
         if word == 'getowningquest':
-            self.put(target, self.form(self.context.quest))
+            self.put(target, self.remembered(self.context.kept('quest'), 'ref', 'rMe') if self.context.anyone else self.form(self.context.quest))
             return None
         if family == 'scene' or word in SPOKEN:
             raise Refused('dialogue scenes', word)
-        if family == 'globalvariable' and word in ('getvalue', 'getvalueint', 'setvalue', 'setvalueint'):
+        if family == 'globalvariable' and word in ('getvalue', 'getvalueint', 'setvalue', 'setvalueint', 'mod'):
             called = self.context.called(whom.word.lower()) if whom.word.lower() not in self.kinds else None
             if called is None:
                 raise Refused('no such order in New Vegas', 'a global without its name')
             if word.startswith('set'):
                 self.lines.append(f'set {called} to {self.say(values[0])}')
+            elif word == 'mod':
+                self.lines.append(f'set {called} to {called} + ({self.say(values[0])})')
             else:
                 self.put(target, f'Floor {called}' if word == 'getvalueint' else called)
             return None
@@ -425,10 +545,11 @@ class Writer:
         return out
 
     def text(self):
-        takes = [self.own(name) for name, _ in self.function.takes]
+        me = ['rMe'] if self.context.anyone else []
+        takes = me + [self.own(name) for name, _ in self.function.takes]
         self.block(0, len(self.function.steps))
         kinds = {self.names[w]: self.sort(self.kinds[w]) for w in self.names}
-        head = [f'{kinds[n]} {n}' for n in self.names.values()] + [f'ref {n}' for n in (*self.forms.values(), *self.scripts.values())]
+        head = [f'{kinds[n]} {n}' for n in self.names.values()] + [f'ref {n}' for n in (*me, *self.forms.values(), *self.scripts.values())]
         body = [f'let {name} := GetFormFromMod "{place[0]}" "{place[1]:06X}"' for place, name in self.forms.items()]
         body += [f'let {name} := CompileScript "{file}"' for file, name in self.scripts.items()]
         deep, lines = 1, []
@@ -440,6 +561,16 @@ class Writer:
         return '\n'.join([*head, 'begin function {' + ', '.join(takes) + '}', *lines, 'end', ''])
 
 
+def kept(script, word):
+    """The name of a value on its thing. It names the script that declares the value, so whoever reads it finds the same."""
+    return f'{SAVED}_{plain(script)}_{plain(word)}'.lower()
+
+
+def hangs(script):
+    """The mark on a thing that says it carries a script."""
+    return f'{SAVED}_is_{plain(script)}'.lower()
+
+
 class Context:
     """One script on one thing: its own values, and what the others that it speaks of have become.
 
@@ -447,9 +578,11 @@ class Context:
     ``names`` what a global or a value of a person is called. Without them only the count is meant, and everything is taken to be there.
     """
 
-    def __init__(self, book, name, values=None, me=Thing(1), quest=Thing(1), title=None, place=None, fill=None, names=None):
+    def __init__(self, book, name, values=None, me=Thing(1), quest=Thing(1), title=None, place=None, fill=None, names=None, anyone=False):
         self.book, self.line = book, book.line(name)
-        self.name, self.me, self.quest = title or plain(name), me, quest
+        self.name, self.me, self.quest = title or ('Any_' if anyone else '') + plain(name), me, quest
+        self.anyone, self.name_of_script, self.others, self.rings = anyone, name, set(), {}
+        self.root = next((one.name for one in reversed(self.line) if one.name.lower() not in BROUGHT), name)       # a state and a clock belong to the whole line
         self.values = values
         self.place = place or (lambda form: ('X.esp', form & 0xffffff))
         self.fill = fill or (lambda alias: Thing(1))
@@ -459,9 +592,9 @@ class Context:
         for script in reversed(self.line):
             for prop in script.properties.values():
                 if prop.flags & AUTO:
-                    self.found[prop.behind.lower()] = prop.type, 'property', prop.name.lower(), script.variables.get(prop.behind, ('', None))[1]
+                    self.found[prop.behind.lower()] = prop.type, 'property', prop.name.lower(), script.variables.get(prop.behind, ('', None))[1], script.name
             for word, (kind, first) in script.variables.items():
-                self.found.setdefault(word.lower(), (kind, 'variable', word.lower(), first))
+                self.found.setdefault(word.lower(), (kind, 'variable', word.lower(), first, script.name))
             for _, function in script.functions():
                 for step, values_ in function.steps:
                     if into := written(step, values_):      # what a script writes to is no constant, however it was set in the editor
@@ -473,14 +606,14 @@ class Context:
         return self.found[word][0] if word in self.found else ''
 
     def kept(self, word):
-        return f'{SAVED}_{self.name}_{plain(word)}'
+        return kept(self.root, word)
 
     def find(self, word):
         if word not in self.found:
             raise Refused('unknown names', word)
-        kind, sort, name, first = self.found[word]
-        if word in self.changed:
-            return 'kept', self.kept(word)
+        kind, sort, name, first, script = self.found[word]
+        if word in self.changed or self.anyone and sort == 'property':
+            return 'kept', kept(script, word)
         value = [] if first is None and kind.endswith('[]') else first
         if sort == 'property' and self.values is not None and name in self.values:
             value = self.values[name]
@@ -512,9 +645,10 @@ class Context:
         return ['', *names]
 
     def state(self, value):
+        """A number for a state, the same in every script of the line. 0 is what nobody has set yet: the one that it begins in."""
         if isinstance(value, Name) or value.lower() not in self.states():
             raise Refused('unknown names', 'a state')
-        return self.states().index(value.lower())
+        return 1 + (zlib.crc32(value.lower().encode()) & 0xffff) if value else 1
 
     def own(self, script, word):
         """A function that this script or an older one brings itself: (script, state, name). None: the game brings it."""
@@ -535,7 +669,7 @@ class Context:
     def fixed(self, made, sure):
         """The version of a function for what is certain at this call. A function that depends on the state of its script has only one version."""
         script, state, word = made
-        if state != 'helper' and (state is not None or not sure or any(word in f for one in self.line for s, f in one.states.items() if s)):
+        if state != 'helper' and (self.anyone or state is not None or not sure or any(word in f for one in self.line for s, f in one.states.items() if s)):
             return made
         tag = zlib.crc32(repr(sorted(sure.items())).encode()) & 0xffff if sure else 0
         fresh = script, f'helper{tag:04x}' if state == 'helper' else f'sure{tag:04x}', word
@@ -544,7 +678,7 @@ class Context:
 
     def certain(self, word):
         """What a value of the script itself is on this thing, if nothing ever changes it."""
-        if self.values is None or word not in self.found or word in self.changed:
+        if self.values is None or word not in self.found or word in self.changed or self.anyone and self.found[word][1] == 'property':
             return UNKNOWN
         return self.find(word)[1]
 
@@ -562,11 +696,9 @@ class Context:
         return f'FCBoston/{self.name}_{plain(word)}' + ('' if state is None else f'_{self.line.index(script)}_{plain(state)}') + '.txt'
 
 
-BROUGHT = ('quest', 'objectreference', 'actor', 'referencealias', 'form', 'scriptobject', 'alias', 'scene', 'topicinfo', 'package', 'terminal', 'perk', 'activemagiceffect')
 
-
-def translate(context):
-    """Everything that a script does on its thing. A function that needs a refused one is refused with it."""
+def written_out(context):
+    """Everything that a script does on its thing, before it is known whether all that it needs is there."""
     made, needs, everywhere, owners, wanted = Made(context.name), {}, {}, {}, {}
 
     def write(script, state, word, function, whose, sure=None):
@@ -574,10 +706,15 @@ def translate(context):
         owners[file] = title
         try:
             writer = Writer(script, settled(function, sure or {}, whose.certain), whose)
-            made.files[file], needs[file] = writer.text(), set(writer.scripts)
-            wanted.update({name: (*want, whose) for name, want in whose.wanted.items()})
+            text = writer.text()
         except Refused as why:
             made.refused[title] = why
+            return
+        made.files[file], needs[file] = text, set(writer.scripts)
+        wanted.update({name: (*want, whose) for name, want in whose.wanted.items()})
+        context.others |= whose.others
+        for name, (ring, some) in whose.rings.items():
+            made.files[name], needs[name] = ring, some
 
     for script in context.line:
         if script.name.lower() in BROUGHT:
@@ -604,31 +741,94 @@ def translate(context):
             continue
         if word in EVENTS:
             made.events[word] = file
-    while lost := [file for file, some in needs.items() if file in made.files and not some <= made.files.keys()]:
-        for file in lost:
-            del made.files[file]
-            if file in owners:
-                missing = next(iter(needs[file] - made.files.keys() - {file}), '')
-                made.refused[owners[file]] = Refused('needs a refused function', owners.get(missing, missing.split('/')[-1]))
-    made.events = {word: file for word, file in made.events.items() if file in made.files}
-    return made
+    return made, needs, owners
+
+
+def given(context):
+    """Lays down on the thing, once in a game, which scripts it carries and what their values begin with."""
+    writer, done = Writer(None, Function('given', 'none', 0, [], [], []), context), kept(context.root, 'given')
+    me = writer.me()
+    writer.lines += [f'if eval (AuxVarGetFlt "{done}" 0 {me})', 'return', 'endif', f'AuxVarSetFlt "{done}" 1 0 {me}']
+    for script in context.line:
+        if script.name.lower() not in BROUGHT:
+            writer.remember(hangs(script.name), 'int', me, '1')
+    if context.quest.form:
+        writer.remember(context.kept('quest'), 'ref', me, writer.form(context.quest))
+    for word, (kind, sort, name, value, script) in context.found.items():
+        if sort == 'property' and name in (context.values or {}):
+            value = context.values[name]
+        if value in (None, 0, '', False) or isinstance(value, (list, dict)):
+            continue
+        try:
+            writer.remember(kept(script, word), writer.sort(kind), me, writer.constant(value))
+        except Refused:                             # the thing did not come along, and a script that asks for it finds nothing
+            continue
+    return writer.text()
+
+
+def translate_all(contexts):
+    """Scripts with all others that they speak to. A function that needs a refused one is refused with it."""
+    raw, ahead = {}, list(contexts)
+    while ahead:
+        context = ahead.pop()
+        if context.name not in raw:
+            raw[context.name] = written_out(context)
+            ahead += [other for other, _ in context.others]
+    files, needs, owners, users, lost = {}, {}, {}, {}, []
+    for made, some, whose in raw.values():
+        files.update(made.files)
+        needs.update(some)
+        owners.update({file: (made, title) for file, title in whose.items()})
+    for file, some in needs.items():
+        for other in some:
+            users.setdefault(other, []).append(file)
+        if missing := [other for other in some if other not in files]:
+            lost.append((file, missing[0]))
+    while lost:
+        file, missing = lost.pop()
+        if files.pop(file, None) is None:
+            continue
+        if file in owners:
+            made, title = owners[file]
+            made.refused[title] = Refused('needs a refused function', owners[missing][1] if missing in owners else missing.split('/')[-1])
+        lost += [(user, file) for user in users.get(file, ())]
+    for made, _, _ in raw.values():
+        made.files = {file: text for file, text in made.files.items() if file in files}
+        made.events = {word: file for word, file in made.events.items() if file in files}
+    shared = {name: made for name, (made, _, _) in raw.items()}
+    for context in contexts:
+        ahead, mine = list(shared[context.name].files), shared[context.name].files
+        while ahead:
+            for other in needs.get(ahead.pop(), ()):
+                if other not in mine:
+                    mine[other] = files[other]
+                    ahead.append(other)
+    return [shared[context.name] for context in contexts]
+
+
+def translate(context):
+    return translate_all([context])[0]
 
 
 def first(context, word, states):
     """What the outside calls: it asks for the state that the script is in and hands on to the function of that state."""
     takes = next(iter(states.values()))[3].takes
     kinds = [Writer(None, next(iter(states.values()))[3], context).sort(kind) for _, kind in takes]
+    me = ['rMe'] if context.anyone else []
     names = [f'{ {"ref": "r", "array_var": "a", "string_var": "s"}.get(k, "f")}Given{i}' for i, k in enumerate(kinds)]
     order = sorted(states.items(), key=lambda row: row[0] == '')
     files = [context.file(row[:3]) for _, row in order]
-    lines = [*(f'{k} {n}' for k, n in zip(kinds, names)), *(f'ref rCode{i}' for i in range(len(files))), 'int iState',
-             f'begin function {{{", ".join(names)}}}', *(f'\tlet rCode{i} := CompileScript "{file}"' for i, file in enumerate(files))]
-    calls = [f'SetFunctionValue ({" ".join(["Call", f"rCode{i}", *names])})' for i in range(len(files))]
+    lines = [*(f'ref {n}' for n in me), *(f'{k} {n}' for k, n in zip(kinds, names)), *(f'ref rCode{i}' for i in range(len(files))), 'int iState',
+             f'begin function {{{", ".join([*me, *names])}}}', *(f'\tlet rCode{i} := CompileScript "{file}"' for i, file in enumerate(files))]
+    calls = [f'SetFunctionValue ({" ".join(["Call", f"rCode{i}", *me, *names])})' for i in range(len(files))]
     if len(order) == 1 and order[0][0] == '':
         return '\n'.join([*lines, '\t' + calls[0], 'end', '']), set(files)
     begins = context.line[0].begins
     begin = context.state(begins) if begins else 0
-    lines += [f'\tlet iState := player.AuxVarGetFlt "{context.kept("state")}"']
+    whose = 'rMe' if context.anyone else 'rOwn'
+    if not context.anyone:
+        lines = ['ref rOwn', *lines, *Writer(None, next(iter(states.values()))[3], context).whoever('rOwn')]
+    lines += [f'\tlet iState := AuxVarGetFlt "{context.kept("state")}" 0 {whose}']
     for k, (state, _) in enumerate(order):
         if state == '':
             lines += ['\telse', '\t\t' + calls[k]]
