@@ -7,6 +7,7 @@ import json
 import math
 import os
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -57,9 +58,21 @@ def controls(root):
     return root / 'controls'
 
 
+BEGUN = time.time()
+
+
 def prepare(root):
     OUT.mkdir(parents=True, exist_ok=True)
     return {'Boston': Path(os.environ['FC_BOSTON']), **({'Hunt': Path(HUNT)} if HUNT else {}), **({'Folk': Path(FOLK)} if FOLK else {}), 'Controls': controls(root), **rt_trial.prepare(root)}
+
+
+def report_worker(_):
+    """The headset's simulator outlives the game, and its room grew to 38 GB in four hours. Only one that began with this run is stopped.
+    private_run.py calls this at the end, also after a failure, just before it closes the game."""
+    names = "Name='MetaXRSimulator.exe' or Name='synth_env_server.exe'"
+    since = f"([DateTimeOffset]$_.CreationDate).ToUnixTimeSeconds() -ge {int(BEGUN)}"
+    subprocess.run(['powershell', '-NoProfile', '-Command', f'Get-CimInstance Win32_Process -Filter "{names}" | Where-Object {{ {since} }} | '
+                    'ForEach-Object { Stop-Process -Id $_.ProcessId -Force }'], timeout=60, check=False)
 
 
 def say(what, **told):
