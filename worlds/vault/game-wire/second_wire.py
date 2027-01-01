@@ -58,10 +58,15 @@ def cut_short():
     cab()
     time.sleep(2)
     look('cab')
-    do('player.AuxVarSetFlt "_FCLiveRow" (player.AuxVarGetFlt "_FCLiveCount")', 'player.AuxVarSetFlt "_FCLiveLeft" 900')
+    # An encounter that has begun already would want its own end first.
+    say('road', *(f'{name} {desk.value(name)}' for name in ('_FCLiveStep', '_FCLiveRow', '_FCLiveCount', '_FCLiveLeft', '_FCLiveNext', '*FCRoadSpeed')))
+    do('player.AuxVarSetFlt "_FCLiveRow" (player.AuxVarGetFlt "_FCLiveCount")', 'player.AuxVarSetFlt "_FCLiveLeft" 900', 'player.AuxVarSetFlt "_FCLiveStep" 0')
     hill_wire.pedal(1)
-    end = time.monotonic() + 30
+    end = time.monotonic() + 60
     while time.monotonic() < end and ROAD in wire.state().get('cell', ''):
+        if wire.state().get('message') == '1':          # the add-ons speak up whenever they like, and the road waits for a click
+            answered()
+            hill_wire.pedal(1)
         time.sleep(.5)
     hill_wire.pedal(0)
     time.sleep(5)

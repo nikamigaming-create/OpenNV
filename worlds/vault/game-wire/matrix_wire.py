@@ -105,6 +105,7 @@ def go_and_return(land, boxed=False):
     trips.answered()                            # a land may say something of its own before the road begins, and the ride waits for it
     trips.cut_short()
     if not until_world(lambda world, cell: not at_home(world, cell) and trips.ROAD not in str(cell), SEATED_OUT):
+        trips.say('still on the road', *(f'{name} {desk.value(name)}' for name in ('_FCLiveOn', '_FCLiveStep', '_FCLiveRow', '_FCLiveCount', '_FCLiveLeft', '*FCRoadSpeed')), 'menu', wire.script('GetActiveMenuMode'))
         return 'never arrived'
     trips.answered()
     marks('at the other end')
