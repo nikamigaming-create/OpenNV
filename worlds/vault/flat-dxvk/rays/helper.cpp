@@ -20,6 +20,7 @@
 #include "opennv_bounce_spv.hpp"
 #include "opennv_haze_spv.hpp"
 #include "opennv_spots_spv.hpp"
+#include "opennv_settle_spv.hpp"
 #include "opennv_motes_spv.hpp"
 #include "opennv_strips_spv.hpp"
 #include "opennv_corner_spv.hpp"

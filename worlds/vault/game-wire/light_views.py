@@ -31,7 +31,7 @@ def views(text):
         raise ValueError('Expected up to 24 views, each with its own plain name')
     for row in rows:
         if not row['go'].startswith(('coc ', 'cow ')) or not {'yaw'} <= set(row) or not set(row) <= {
-                'name', 'go', 'yaw', 'pitch', 'hour', 'at', 'lamp', 'head', 'film'}:
+                'name', 'go', 'yaw', 'pitch', 'hour', 'at', 'lamp', 'head', 'film', 'who'}:
             raise ValueError(f'Unexpected view {row}')
         if 'film' in row and not (set(row['film']) - {'headset_rate'} == {'seconds', 'swing', 'nod'} and 2 <= row['film']['seconds'] <= 20
                                   and row['film'].get('headset_rate', 60) in (30, 60)):
@@ -62,6 +62,15 @@ def look(row):
             at = *at, float(wire.script('player.GetPos Z')) + 200
         lines = [f'player.SetPos {axis} {value}' for axis, value in zip('XYZ', at)] + lines
     stream_wire.checked(*lines)
+
+
+def company(row):
+    """Somebody of the game's own stands a few steps before the camera, half turned to it."""
+    placed = room.do(f'let rBase := GetFormFromMod "FalloutNV.esm" "{int(row["who"], 16):X}"', 'let rWho := player.PlaceAtMe rBase 1 170 0',
+                     f'rWho.SetAngle Z {(row["yaw"] + 130) % 360}', 'rWho.SetRestrained 1', refs='ref rBase\nref rWho\n')
+    if placed not in ('1', '1.0'):
+        raise RuntimeError(f'Nobody came: {placed}')
+    time.sleep(2)
 
 
 def slowest(row):
@@ -273,6 +282,8 @@ def run(pid, trial):
         # The Pip-Boy light. With rays on it becomes a beam.
         stream_wire.checked(f'TogglePipBoyLight {int(row.get("lamp", False))}')
         look(row)
+        if 'who' in row:
+            company(row)
         straight = face() if trial.RENDERER else 0
         if trial.RENDERER:
             head(apart(row['yaw'], straight), row.get('pitch', 0))

@@ -13,7 +13,7 @@
 // point asks at eight depths what reaches the dust there. The sixteen points
 // of a tile ask at different depths, and shadow.comp puts them together.
 layout(local_size_x=8, local_size_y=8) in;
-layout(set=0, binding=7, std430) writeonly buffer Haze { uvec4 haze[]; };   // depth, lamps and sun, flashlight
+layout(set=0, binding=7, std430) writeonly buffer Haze { uvec4 haze[]; };   // depth, lamps and sun, flashlight, what the air lets through
 
 const int Steps = 8;
 
@@ -35,6 +35,38 @@ float wisp(vec3 place) {
         sum += grain(c+o)*w.x*w.y*w.z;
     }
     return .8+.4*sum;
+}
+
+// Morning mist out of doors, per unit of the way. It lies low, and it is
+// thickest while the sun is low.
+float mist(vec3 place) {
+    float low = 1.-smoothstep(.08,.55,abs(eye.sun.z));
+    return eye.air*mix(.00001,.00009,low)*exp(-max(0.,place.z)/mix(3500.,1600.,low))*wisp(place);
+}
+
+// Mist throws most light onward, so it glows around the sun and is thin with
+// the sun behind you. Even light in all directions would give one.
+float onward(float turned) {
+    const float g = .6;
+    return .6+.4*(1.-g*g)/pow(1.+g*g-2.*g*turned,1.5);
+}
+
+// The open air: what the sun and the sky put into it on the way, and how much
+// it takes from what lies behind. It ends after 200 metres. The game's own sky
+// and fog already hold the air beyond.
+vec4 outside(vec3 sight, float stop, float start) {
+    float end = min(stop,14000.), through = 1.;
+    vec3 sum = vec3(0), sunny = eye.sunColour*onward(dot(sight,eye.sun)), sky = eye.ambient*.35;
+    bool day = dot(eye.sunColour,vec3(1)) > .01;
+    for (int i=0; i<Steps; ++i) {
+        float a = (float(i)+start)/float(Steps);
+        vec3 place = sight*(a*a*end);
+        float left = exp(-mist(place)*2.*a*end/float(Steps));
+        sum += through*(1.-left)*(sky+(day && !blocked(place,eye.sun,.1,eye.reach) ? sunny : vec3(0)));
+        through *= left;
+    }
+    // Close to the sun it stays a colour and does not burn out to white.
+    return vec4(sum/(1.+max(sum.r,max(sum.g,sum.b))),through);
 }
 
 // How much of the flashlight's own light hangs in this line of sight, as in
@@ -93,8 +125,9 @@ void main() {
     for (int i=0; i<Steps; ++i) {
         float a = (float(i)+start)/float(Steps), t = end*a*a;
         vec3 place = ray*t;
-        sum += inAir(place,sight)*wisp(place)*(2.*a*end/float(Steps));
+        sum += inAir(place)*wisp(place)*(2.*a*end/float(Steps));
     }
-    haze[block.y*count.x+block.x] = uvec4(floatBitsToUint(z > 0. ? z : 1e6),pack(sum*thick*stretch*256.),
-        floatBitsToUint(eye.flashlight > 0. ? shaft(sight,z > 0. ? z*stretch : 1e6,start) : 0.),0);
+    vec4 open = eye.indoors == 0 ? outside(sight,z > 0. ? z*stretch : 1e6,start) : vec4(0,0,0,1);
+    haze[block.y*count.x+block.x] = uvec4(floatBitsToUint(z > 0. ? z : 1e6),pack((sum*thick*stretch+open.rgb)*AirSteps),
+        floatBitsToUint(eye.flashlight > 0. ? shaft(sight,z > 0. ? z*stretch : 1e6,start) : 0.),floatBitsToUint(open.a));
 }

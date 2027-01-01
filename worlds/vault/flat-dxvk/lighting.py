@@ -10,7 +10,7 @@ EXTRA = ('src/dxvk/dxvk_cmdlist.h', 'src/dxvk/dxvk_fence.h', 'src/dxvk/dxvk_fenc
 SHADERS = (('mesh.comp', 'Mesh'), ('occlusion.comp', 'Query'),
            ('compose.vert', 'Triangle'), ('compose.frag', 'Compose'),
            ('shadow.comp', 'Shadow'), ('bounce.comp', 'Bounce'),
-           ('haze.comp', 'Haze'), ('spots.comp', 'Spots'), ('dust.comp', 'Motes'), ('dust.vert', 'Speck'), ('dust.frag', 'Dust'), ('strips.comp', 'Strips'), ('skin.comp', 'Skin'),
+           ('haze.comp', 'Haze'), ('spots.comp', 'Spots'), ('settle.comp', 'Settle'), ('dust.comp', 'Motes'), ('dust.vert', 'Speck'), ('dust.frag', 'Dust'), ('strips.comp', 'Strips'), ('skin.comp', 'Skin'),
            ('corner.comp', 'Corner'), ('shade.frag', 'Shade'))
 
 

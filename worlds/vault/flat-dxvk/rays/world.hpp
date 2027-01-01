@@ -80,7 +80,7 @@ static_assert(sizeof(Cut) == 48);
 
 struct Living {
   static constexpr uint32_t Frames = 3;
-  static constexpr VkDeviceSize CellBytes = (1ull << 19)*24;       // as in bounce.comp
+  static constexpr VkDeviceSize CellBytes = (1ull << 19)*32;       // as in cells.glsl
   bool blank = true;
   static constexpr VkDeviceSize ScratchBytes = 64ull << 20, OrderBytes = 32ull << 20,
     BodyBytes = 32ull << 20;
@@ -113,7 +113,7 @@ struct Living {
   VkPipelineLayout layout = VK_NULL_HANDLE, stripLayout = VK_NULL_HANDLE, skinLayout = VK_NULL_HANDLE;
   VkDescriptorPool pool = VK_NULL_HANDLE;
   VkDescriptorSet stripSet = VK_NULL_HANDLE;
-  VkPipeline trace = VK_NULL_HANDLE, bounce = VK_NULL_HANDLE, fog = VK_NULL_HANDLE, shine = VK_NULL_HANDLE, dust = VK_NULL_HANDLE, unroll = VK_NULL_HANDLE, note = VK_NULL_HANDLE, bend = VK_NULL_HANDLE;
+  VkPipeline trace = VK_NULL_HANDLE, bounce = VK_NULL_HANDLE, fog = VK_NULL_HANDLE, shine = VK_NULL_HANDLE, dust = VK_NULL_HANDLE, settle = VK_NULL_HANDLE, unroll = VK_NULL_HANDLE, note = VK_NULL_HANDLE, bend = VK_NULL_HANDLE;
 
   Living(const Api& api, const View& data, VkBuffer pictures, VkBuffer post)
   : vk(api), view(data), shared(pictures), mail(post) {}
@@ -192,6 +192,7 @@ struct Living {
       fog = pipeline(openNvHaze,layout);
       shine = pipeline(openNvSpots,layout);
       dust = pipeline(openNvMotes,layout);
+      settle = pipeline(openNvSettle,layout);
     }
     unroll = pipeline(openNvStrips,stripLayout);
     note = pipeline(openNvCorner,stripLayout);
@@ -642,7 +643,9 @@ struct Living {
       }
       vk.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,shine);
       vk.vkCmdDispatch(cmd,1,1,1);
-      barrier(cmd,Compute,VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,Compute,VK_ACCESS_2_SHADER_READ_BIT);
+      vk.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,settle);
+      vk.vkCmdDispatch(cmd,uint32_t(CellBytes/32/256),1,1);
+      barrier(cmd,Compute,VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,Compute,Touch);
       vk.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,bounce);
       vk.vkCmdDispatch(cmd,divide(divide(view.w,2*view.step),8),divide(divide(view.h,2*view.step),8),1);
       vk.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,fog);
@@ -669,7 +672,7 @@ struct Living {
     for (const auto& mesh : meshes) release(mesh);
     for (auto* s : {&shelf,&resting,&cutting}) for (auto& block : s->blocks) block.buffer.release(vk);
     if (scene) vk.destroy(vk.dev,scene,nullptr);
-    for (auto p : {trace,bounce,fog,shine,dust,unroll,note,bend}) if (p) vk.vkDestroyPipeline(vk.dev,p,nullptr);
+    for (auto p : {trace,bounce,fog,shine,dust,settle,unroll,note,bend}) if (p) vk.vkDestroyPipeline(vk.dev,p,nullptr);
     for (auto l : {layout,stripLayout,skinLayout}) if (l) vk.vkDestroyPipelineLayout(vk.dev,l,nullptr);
     if (pool) vk.vkDestroyDescriptorPool(vk.dev,pool,nullptr);
     for (auto b : {bindings,stripBindings,skinBindings}) if (b) vk.vkDestroyDescriptorSetLayout(vk.dev,b,nullptr);

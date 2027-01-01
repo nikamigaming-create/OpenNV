@@ -21,11 +21,9 @@ layout(local_size_x=8, local_size_y=8) in;
 layout(set=0, binding=6, std430) writeonly buffer Glow { uvec2 glow[]; };
 struct Spot { vec3 place; uint on; vec3 side; uint light; };
 layout(set=0, binding=9, std430) readonly buffer Spots { Spot spot[16]; };
-struct Cell { uint key, count, r, g, b, seen; };
-layout(set=0, binding=10, std430) buffer Cells { Cell cell[]; };
+#include "cells.glsl"
 
-const uint Looks = 4, New = 12, Total = 1 << 19, Tries = 6, Nowhere = ~0u;
-const float Fine = 256.;
+const uint Looks = 4, New = 12, Tries = 6, Nowhere = ~0u;
 
 vec3 way(uint i, vec3 n) {
     float a = fract(float(i & 0xffffu)*.61803399)*6.2831853, b = float(bitfieldReverse(i))/4294967296.;
@@ -69,7 +67,7 @@ uint claim(uvec2 which) {
     if (age < 120) return Nowhere;                       // all in use: this one is not kept
     uint held = cell[oldest].key;
     if (atomicCompSwap(cell[oldest].key,held,which.y) == held) {
-        cell[oldest].count = cell[oldest].r = cell[oldest].g = cell[oldest].b = 0;
+        cell[oldest].worth = cell[oldest].count = cell[oldest].r = cell[oldest].g = cell[oldest].b = 0;
         cell[oldest].seen = eye.frame;
         return oldest;
     }
@@ -81,12 +79,7 @@ void keep(uint at, vec3 light) {
     atomicAdd(cell[at].r,v.r);
     atomicAdd(cell[at].g,v.g);
     atomicAdd(cell[at].b,v.b);
-    uint now = atomicAdd(cell[at].count,1)+1;
-    if (now < eye.memory || atomicCompSwap(cell[at].count,now,now-now/2) != now) return;
-    // Older looks fade by halves, so a moved door shows after a moment.
-    atomicAdd(cell[at].r,-(cell[at].r/2));
-    atomicAdd(cell[at].g,-(cell[at].g/2));
-    atomicAdd(cell[at].b,-(cell[at].b/2));
+    atomicAdd(cell[at].count,1);
 }
 
 // The kept light of the eight cells around a place, blended.
@@ -101,10 +94,8 @@ vec4 kept(vec3 place, vec3 n, uint size) {
         if (weight < .01) continue;
         uint k = find(name(c+o,size,n));
         if (k == Nowhere) continue;
-        uint count = cell[k].count;
-        if (count == 0) continue;
-        weight *= min(1.,float(count)/float(New));
-        sum += weight*vec4(vec3(cell[k].r,cell[k].g,cell[k].b)/(Fine*float(count)),1);
+        weight *= min(1.,float(cell[k].worth)/float(New));
+        sum += weight*vec4(unpack(cell[k].shown),1);
     }
     return sum;
 }

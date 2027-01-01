@@ -27,7 +27,7 @@ struct View {
   float slope, strength;
   int32_t mode;   // see Mode
   VkDeviceSize pixels() const { return uint64_t(w)*h*4; }
-  VkDeviceSize probes() const { return uint64_t(divide(w,step))*divide(h,step)*(world() ? 20 : 8); }
+  VkDeviceSize probes() const { return uint64_t(divide(w,step))*divide(h,step)*(world() ? 24 : 8); }
   VkDeviceSize offset() const { return (pixels() + 4095) & ~4095ull; }
   VkDeviceSize dust() const { return (offset()+probes()+4095) & ~4095ull; }
   VkDeviceSize bytes() const { return mode >= Light ? dust()+maxSpecks*16ull : offset()+probes(); }

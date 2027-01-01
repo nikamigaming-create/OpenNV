@@ -20,7 +20,7 @@ layout(push_constant) uniform View {
     float left, width, top, height;
 } view;
 layout(set=0, binding=0, std430) readonly buffer Depth { uint depth[]; };
-layout(set=0, binding=3, std430) readonly buffer Shade { uint result[]; };   // depth, share, air, flashlight, light
+layout(set=0, binding=3, std430) readonly buffer Shade { uint result[]; };   // depth, share, air, flashlight, light, what the air lets through
 layout(set=0, binding=5) uniform texture2D picture;                             // before the rays, for the flashlight and what glows
 layout(location=0, index=0) out vec4 air;
 layout(location=0, index=1) out vec4 share;
@@ -63,13 +63,13 @@ void main() {
     ivec2 block = p/view.downsample;
     vec3 left = vec3(0), hung = vec3(0), given = vec3(0);
     vec2 lit = vec2(0);
-    float total = 0.;
+    float total = 0., through = 0.;
     // Only samples of this same surface, by distance and by nearness. The four
     // kinds of a two by two tile count nearly alike, so no pattern is left.
     for (int y=-1; y<=1; ++y) for (int x=-1; x<=1; ++x) {
         ivec2 k = block+ivec2(x,y);
         if (any(lessThan(k,ivec2(0))) || any(greaterThanEqual(k,count))) continue;
-        int at = 5*(k.y*count.x+k.x);
+        int at = 6*(k.y*count.x+k.x);
         vec2 delta = vec2(k*view.downsample+view.downsample/2-p)/float(view.downsample);
         float weight = exp2(-.9*dot(delta,delta)-60.*abs(uintBitsToFloat(result[at])-z)/z)+1e-7;
         total += weight;
@@ -77,9 +77,10 @@ void main() {
         hung += weight*unpack(result[at+2]);
         lit += weight*unpackHalf2x16(result[at+3]);
         given += weight*unpack(result[at+4]);
+        through += weight*uintBitsToFloat(result[at+5]);
     }
     share = vec4(mix(vec3(1),left/total,min(1.,view.strength)),1);
-    air = vec4(hung/total/256.,0);
+    air = vec4(hung/total/AirSteps,0);
     vec3 drawn = view.mode >= 5 || view.torch > 0. ? max(texelFetch(picture,p,0).rgb,vec3(0)) : vec3(0), fog = vec3(0);
     if (view.mode >= 5) {
         float thick = fogged(gl_FragCoord.xy,z);
@@ -97,12 +98,16 @@ void main() {
     // A lamp that shines harder must not burn its wall out to plain white.
     if (view.mode >= 5) share.rgb /= 1.+.7*max(0.,most(drawn*share.rgb)-max(.5,most(drawn)));
     if (view.torch > 0.) air.rgb += torch(drawn,share.rgb,air.rgb,lit/total,given/total);
+    // Mist hides the thing, its glow and the game's own fog alike. Otherwise
+    // far hills would shine brighter than the sky behind them.
+    through /= total;
+    share.rgb *= through;
     // The checks show the share itself in place of the picture.
     if (view.mode == 3 || view.mode == 4 || view.mode == 6) {
         air = vec4(share.rgb+air.rgb,0);
         share = vec4(0,0,0,1);
     } else if (view.mode >= 5) {
-        air.rgb += drawn*share.rgb+fog;
+        air.rgb += drawn*share.rgb+fog*through;
         share = vec4(0,0,0,1);
     }
 }

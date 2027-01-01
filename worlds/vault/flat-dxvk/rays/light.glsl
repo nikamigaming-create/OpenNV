@@ -116,9 +116,8 @@ vec3 flashlight(vec3 from, vec3 n, float near) {
     return power > .005 && !blocked(from,way,near,far-2.) ? Bulb*power : vec3(0);
 }
 
-// What reaches a bit of dust in the air, which has no side to face with. Dust
-// throws most light onward, so a sun behind it shows it best.
-vec3 inAir(vec3 from, vec3 sight) {
+// What the nearest lamp gives to a bit of dust in the air, which has no side to face with.
+vec3 inAir(vec3 from) {
     vec3 sum = vec3(0), best = vec3(0), to = vec3(0);
     float power = .02, reach = 0.;
     for (uint i=0; i<eye.lamps; ++i) {
@@ -132,9 +131,5 @@ vec3 inAir(vec3 from, vec3 sight) {
         if (all > power) { power = all; best = lamp; to = there; reach = away; }
     }
     if (reach > 0. && !blocked(from,to/max(reach,1e-3),.1,reach-min(32.,reach*.35))) sum += best;
-    if (eye.indoors == 0 && dot(eye.sunColour,vec3(1)) > .01) {
-        float onward = max(0.,dot(sight,eye.sun));
-        if (!blocked(from,eye.sun,.1,eye.reach)) sum += eye.sunColour*(.08+.6*onward*onward*onward*onward);
-    }
     return sum;
 }
