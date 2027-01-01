@@ -415,6 +415,16 @@ LONG CALLBACK fault(EXCEPTION_POINTERS* what) {
         if (where.empty() || !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(value - 6), before, 6, &got)) continue;
         if (before[1] == 0xE8 || before[4] == 0xFF || before[3] == 0xFF || before[0] == 0xFF) callers += "  " + where, ++found;
     }
+    // What lies on top of the stack, and what each of it points to: this names the thing that the game had in hand.
+    callers += "\r\n  stack";
+    for (int k = 0; k < 96; ++k) {
+        DWORD value, behind; SIZE_T got;
+        if (!ReadProcessMemory(GetCurrentProcess(), stack + k, &value, 4, &got)) break;
+        char word[24];
+        if (value > 0x10000 && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(value), &behind, 4, &got)) snprintf(word, sizeof word, " %lX>%lX", value, behind);
+        else snprintf(word, sizeof word, " %lX", value);
+        callers += word;
+    }
     callers += "\r\n";
     HANDLE file = CreateFileW((wire / "faults.txt").c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
     DWORD written;
