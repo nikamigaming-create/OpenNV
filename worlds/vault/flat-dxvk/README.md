@@ -32,7 +32,7 @@ Only for a profile that already contains these six libraries, use the matching l
 python -B D:\code\ttwvr-seated-controls\tests\check-headset-parts-flat.py
 python -B worlds/vault/game-wire/headset_parts.py D:\code\ttwvr-seated-controls\build\headset-parts local\dxvk\current\mods
 $parts = (Resolve-Path 'local\dxvk\current\mods\OpenNV Headset Compatibility').Path
-python -B worlds/vault/flat-dxvk/measure.py switch --profile OpenNV --headset-parts $parts --walk
+python -B worlds/vault/flat-dxvk/measure.py switch --profile OpenNV --headset-parts $parts --look quality --walk
 ```
 
 For a flight using the same profile, supply `--profile OpenNV --headset-parts $parts` to `measure.py` or `compare.py`. The check requires all six originals in the profile, rejects an overwrite conflict and verifies the actual loaded files. The build slot never includes the simulated headset host.
