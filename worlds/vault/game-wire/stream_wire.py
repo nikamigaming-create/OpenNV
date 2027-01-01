@@ -29,7 +29,7 @@ SECONDS = 9
 METRES = .0142875
 FLY = 'FCStream/Fly.txt'
 SCRIPT = Path(__file__).with_name('fly.txt')
-INSTRUMENT = 'timing'                       # or 'hitches', which also notes what the long frames were doing
+INSTRUMENT = 'timing'                       # or 'hitches', which also notes what the long frames were doing, or 'frames', which notes every frame
 COUNTS = '*FCFlyCount', '*FCFlySum', '*FCFlyWorst', '*FCFlyLate', '*FCFlyStuck'
 WALL_CLOCK = os.environ.get('FC_ROUTE_CLOCK') == '1'
 

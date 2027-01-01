@@ -3,6 +3,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import time
 
@@ -53,7 +54,10 @@ def show(mode, head=False):
 def look(row):
     lines = [f'player.SetAngle X {row.get("pitch", 0)}', f'player.SetAngle Z {row["yaw"]}']
     if 'at' in row:
-        lines = [f'player.SetPos {axis} {value}' for axis, value in zip('XYZ', row['at'])] + lines
+        at = row['at']
+        if len(at) == 2:                                 # no height given: from a little above where the player stands
+            at = *at, float(wire.script('player.GetPos Z')) + 200
+        lines = [f'player.SetPos {axis} {value}' for axis, value in zip('XYZ', at)] + lines
     stream_wire.checked(*lines)
 
 
@@ -266,6 +270,15 @@ def run(pid, trial):
             result.update(card(renderer_log()[seen:]))
             if int(wire.state()['process']) != pid:
                 raise RuntimeError('Lost the private game')
+            if os.environ.get('FC_LIGHT_WHY'):
+                stream_wire.INSTRUMENT = 'frames'               # after the measured seconds: it costs some speed
+                try:
+                    noted = paced()
+                finally:
+                    stream_wire.INSTRUMENT = 'timing'
+                # Private places in the running game. They stay in the ignored local folder until the cause is named.
+                shutil.copyfile(wire.WIRE / 'hitches.txt', Path(os.environ['FC_LIGHT_WHY'], f'{row["name"]}-{NAMES[mode]}.txt'))
+                trial.say('light why', row['name'], NAMES[mode], json.dumps(noted))
             target = folder / f'{row["name"]}-{NAMES[mode]}.png'
             if wire.sight(target) is not True:
                 raise RuntimeError('No picture of ' + row['name'])
@@ -273,6 +286,7 @@ def run(pid, trial):
         for mode in (SHARE, LIGHT_SHARE):
             if mode in modes:
                 trial.say('light turn', row['name'], NAMES[mode], json.dumps(turned(row, folder, mode)))
+        trial.measure(pid, row['name'])
         trial.say('stood', row['name'], wire.state().get('cell'), stream_wire.position(wire.state()))
     trial.check_shared(traversal=False)
     trial.say('complete')

@@ -1,4 +1,4 @@
-// What the game's main thread was doing in the frames that ran long.
+// What the game's main thread was doing in the frames that ran long, or in every frame when a whole place is slow.
 //
 // While it runs, a thread of our own stops the game's thread about a thousand times a second for a moment, notes where it stands and who
 // called it, and lets it go. If it waits for something, the busiest other threads are noted too: one of them holds what it waits for.
@@ -19,6 +19,7 @@ struct Hitches {
     std::atomic<bool> running = false;
     HANDLE thread = nullptr, watched = nullptr;
     size_t count = 0;
+    double threshold = LONG_FRAME;
     std::vector<Other> others;
     int chooseAfter = CHOOSE_AFTER;                       // none: the busiest since the game began, for a wait shorter than those two seconds
     DWORD waitsFrom = 0, waitsTo = 0;                     // ntdll, where every wait ends
@@ -102,9 +103,9 @@ struct Hitches {
         ++count;
     }
 
-    std::string start(HANDLE player, int choose = CHOOSE_AFTER) {
+    std::string start(HANDLE player, int choose = CHOOSE_AFTER, double longer = LONG_FRAME) {
         if (running) return "hitches already active";
-        chooseAfter = choose;
+        chooseAfter = choose, threshold = longer;
         notes.resize(90000), slow.clear(), count = 0, watched = player, running = true;
         thread = CreateThread(nullptr, 0, [](void* self) -> DWORD {
             timeBeginPeriod(1);
@@ -123,7 +124,7 @@ struct Hitches {
         return "timing";
     }
 
-    void frame(double from, double to) { if (running && to - from > LONG_FRAME) slow.push_back({from, to}); }
+    void frame(double from, double to) { if (running && to - from > threshold) slow.push_back({from, to}); }
 
     template <class Name> void finish(const fs::path& target, Name name) {
         if (!running) return;
