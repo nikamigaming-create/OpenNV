@@ -10,6 +10,11 @@ float fHeading
 float fTime
 float fX
 float fY
+float fOldX
+float fOldY
+ref rWalls
+int iHit
+int iBeside
 begin function { fPush, fSteer }
     let rBoat := player.AuxVarGetRef "*KTBoat"
     let fSeconds := GetSecondsPassed
@@ -31,8 +36,33 @@ begin function { fPush, fSteer }
     rBoat.AuxVarSetFlt "*KTSpeed" fSpeed
     rBoat.AuxVarSetFlt "*KTRudder" fRudder
     rBoat.AuxVarSetFlt "*KTTime" fTime
-    let fX := (rBoat.GetPos X) + fSpeed * fSeconds * (sin fHeading)
-    let fY := (rBoat.GetPos Y) + fSpeed * fSeconds * (cos fHeading)
+    let fOldX := rBoat.GetPos X
+    let fOldY := rBoat.GetPos Y
+    let fX := fOldX + fSpeed * fSeconds * (sin fHeading)
+    let fY := fOldY + fSpeed * fSeconds * (cos fHeading)
+    ; Houses, wrecks and the fallen road hold the boat. It slides along them, and a corner stops it. Whoever is inside of one already,
+    ; because the save is older than the wall, may leave.
+    let rWalls := CompileScript "KingTide/Walls.txt"
+    let iHit := Call rWalls fX fY
+    if iHit
+        let iHit := Call rWalls fOldX fOldY
+        if iHit == 0
+            let iHit := Call rWalls fX fOldY
+            let iBeside := Call rWalls fOldX fY
+            if iHit == 0
+                let fY := fOldY
+                let fSpeed := fSpeed * 0.97
+            elseif iBeside == 0
+                let fX := fOldX
+                let fSpeed := fSpeed * 0.97
+            else
+                let fX := fOldX
+                let fY := fOldY
+                let fSpeed := fSpeed * -0.25
+            endif
+            rBoat.AuxVarSetFlt "*KTSpeed" fSpeed
+        endif
+    endif
     rBoat.SetAngleEx (fSpeed * -0.004 + 0.6 * sin (fTime * 90)) (fRudder * fSpeed * 0.008) fHeading
     rBoat.SetPosEx fX fY (4 + 2 * sin (fTime * 70))
 end

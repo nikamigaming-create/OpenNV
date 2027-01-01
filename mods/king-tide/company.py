@@ -3,7 +3,7 @@ from kit.people import ASIAN, BLACK, FACTIONS, HISPANIC, SPELLS, STATS, WHITE, F
 from kit.records import OWN
 from kit.theirs import RAIDERS, WANDERS
 
-SQUAD, SKINNERS, SISTERS, CLERK = OWN | 0x1b10, OWN | 0x1b00, OWN | 0x1b08, OWN | 0x1b0a
+SQUAD, SKINNERS, SISTERS, CLERK, BOAT_PEOPLE = OWN | 0x1b10, OWN | 0x1b00, OWN | 0x1b08, OWN | 0x1b0a, OWN | 0x3600
 SETTLER = 0xb8977                          # somebody of Novac, whose strength the sisters have
 
 DARK_BROWN, HAZEL, BLUE, GREEN = 0x4256, 0x4255, 0x4253, 0x4252            # not 0x4254: its picture is missing from the game, and the eyes turn purple
@@ -46,7 +46,15 @@ THE_SISTERS = (
 # He has the night desk of the hotel, and it is always night there.
 THE_CLERK = Person('Mr. Ormond Pell', Face(WHITE, True, False, 3, 1.3, (10, 2, -6), ('spots_of_age', 'lines_of_age'), THINNING, (196, 192, 184), (), BLUE, 1.03), SOLDIERLY_MAN, (0xb1056,), ())
 
-EVERYBODY = {SQUAD + n: person for n, person in enumerate(THE_SQUAD)} | {SKINNERS + n: person for n, (_, person) in enumerate(THE_FAMILY)} | {SISTERS + n: person for n, person in enumerate(THE_SISTERS)} | {CLERK: THE_CLERK}
+# They live on the water of Miami. The first two trade from the steamboat, the third keeps the lamp of the lighthouse, the last two fish from a roof.
+THE_BOAT_PEOPLE = (
+    Person('Captain Delphine Oakes', Face(BLACK, True, True, 6, 1.3, (-38, -40, -42), ('spots_of_age', 'lines_of_age'), BEDRAGGLED, (170, 166, 158), (), HAZEL, .99), OLD_WOMAN, (0x340d1, 0xcd270), ((LEVER_SHOTGUN, 1), (SHELLS_20, 40))),
+    Person('Tobias Reck', Face(WHITE, False, False, 7, 1.3, (-10, -20, -26), ('sunburn', 'stubble'), THINNING, (120, 92, 62), (MUTTONCHOPS,), GREEN, 1.05), SOLDIERLY_MAN, (0x109a93,), ((VARMINT_RIFLE, 1), (ROUNDS_556, 60))),
+    Person('Lampkeeper Ines Varga', Face(HISPANIC, False, True, 8, 1.3, (-6, -12, -18), ('freckles', 'goggles'), SHAGGY, (52, 36, 30), (), DARK_BROWN, 1.01), YOUNG_WOMAN, (0x1ba00, 0x9b189), ((HUNTING_RIFLE, 1), (ROUNDS_308, 40))),
+    Person('Oriel Finch', Face(ASIAN, True, False, 2, 1.3, (-16, -22, -26), ('sunburn', 'lines_of_age'), THINNING, (150, 146, 140), (), DARK_BROWN, .97), SOLDIERLY_MAN, (0x109a93,), ((MACHETE, 1),)),
+    Person('Cass Finch', Face(ASIAN, False, True, 7, 1.3, (-4, -12, -20), ('freckles',), RIDGE, (34, 28, 26), (), HAZEL, .95), YOUNG_WOMAN, (0x340d1,), ((SINGLE_SHOTGUN, 1), (SHELLS_20, 20))))
+
+EVERYBODY = {SQUAD + n: person for n, person in enumerate(THE_SQUAD)} | {SKINNERS + n: person for n, (_, person) in enumerate(THE_FAMILY)} | {SISTERS + n: person for n, person in enumerate(THE_SISTERS)} | {CLERK: THE_CLERK} | {BOAT_PEOPLE + n: person for n, person in enumerate(THE_BOAT_PEOPLE)}
 
 
 def spoken_by(form):
@@ -59,5 +67,6 @@ def records(key):
     """The records of all of them. ``key`` begins the names under which the game's own editor lists them."""
     said = b''.join(human(SQUAD + n, f'{key}Squad{n + 1}', person, None, 0, level=8, health=130) for n, person in enumerate(THE_SQUAD))
     said += b''.join(human(SISTERS + n, f'{key}Sister{n + 1}', spoken_by(SISTERS + n), SETTLER, STATS, (WANDERS,)) for n in range(len(THE_SISTERS))) + human(CLERK, f'{key}Clerk', spoken_by(CLERK), SETTLER, STATS)
+    said += b''.join(human(BOAT_PEOPLE + n, f'{key}BoatPeople{n + 1}', spoken_by(BOAT_PEOPLE + n), SETTLER, STATS) for n in range(len(THE_BOAT_PEOPLE)))
     # They are enemies of the player as every raider is. Their mind is their own, or they would shoot at the gators the whole day.
     return said + b''.join(human(SKINNERS + n, f'{key}Skinner{n + 1}', person, RAIDERS[like], STATS | FACTIONS | SPELLS, (WANDERS,)) for n, (like, person) in enumerate(THE_FAMILY))

@@ -4,7 +4,7 @@ The sisters, the clerk and the valet answer when somebody speaks to them. The sq
 """
 from collections import namedtuple
 
-from company import CLERK, OLD_WOMAN, SISTERS, SOLDIERLY_MAN, SQUAD, YOUNG_WOMAN
+from company import BOAT_PEOPLE, CLERK, OLD_WOMAN, SISTERS, SOLDIERLY_MAN, SQUAD, YOUNG_WOMAN
 from kit.records import OWN, P, field, group, record
 from kit.scripts import CAPS, NOTHING, script
 from kit.theirs import borrowed
@@ -13,10 +13,10 @@ KEY = 'KingTideTa'                         # the game cuts the names of sound fi
 QUEST, ROW, BANTER = OWN | 0x2626, OWN | 0x2627, OWN | 0x2629     # the quest of the talk, the quest of the sisters, the squad's lines
 PARKING, VALET = OWN | 0x2794, OWN | 0x2795             # the quest of the car, and the robot that has kept it
 ROOM = 16                                               # everybody has room for so many lines
-# By speaker, in the order of SPEAKERS. The numbers after the first six were taken when the valet came.
-VOICES = *(OWN | 0x2620 + n for n in range(6)), OWN | 0x2796
-LINES = *(OWN | 0x2660 + n * ROOM for n in range(6)), OWN | 0x27c0
-TOPICS = *(OWN | 0x26c0 + n * ROOM for n in range(6)), OWN | 0x27d0
+# By speaker, in the order of SPEAKERS. The numbers after the first six were taken when the valet came, those after him with the boat people.
+VOICES = *(OWN | 0x2620 + n for n in range(6)), OWN | 0x2796, *(OWN | 0x3680 + n for n in range(5))
+LINES = *(OWN | 0x2660 + n * ROOM for n in range(6)), OWN | 0x27c0, *(OWN | 0x3800 + n * ROOM for n in range(5))
+TOPICS = *(OWN | 0x26c0 + n * ROOM for n in range(6)), OWN | 0x27d0, *(OWN | 0x3880 + n * ROOM for n in range(5))
 GREETING, GET_IS_ID, GET_STAGE, GET_ITEM_COUNT = 0xc8, 72, 58, 47
 IS, AT_LEAST, BELOW = 0, 0x60, 0x80
 WHO_SPEAKS, WHO_LISTENS = 0, 1
@@ -70,7 +70,29 @@ SPEAKERS = (
         Line('What is that whine?', "The blower. It is the last one there is, so it has nobody to be quiet for."),
         Line('How does one drive out of a drowned hotel?', "Up the ramp. That door has held for two hundred years, and behind it the hotel has its own road under the bay. It comes up on the mainland. The architect did not trust causeways. We used to smile about him."),
         Line('The name on the fender. King Tide?', "That is what she is called. Everybody upstairs believes it is the weather."),
-        Line('Here. For your trouble. [50 caps]', "Fifty. Nobody has ever... Excuse me. I have something in one of my eyes. It will be the damp.", (IS, 20), 25, TIP))), quest=PARKING))
+        Line('Here. For your trouble. [50 caps]', "Fifty. Nobody has ever... Excuse me. I have something in one of my eyes. It will be the damp.", (IS, 20), 25, TIP))), quest=PARKING),
+    # The boat people of the drowned city. They know the water and their neighbours, and nothing of why anybody was called here.
+    Speaker('Oakes', BOAT_PEOPLE, 1, 'A Black American woman of about seventy, captain of a paddle steamer that no longer moves. Broad, warm, slow, amused by everybody. Close microphone, no music.', tuple(line._replace(recorded=False) for line in (
+        Line('', "Wipe your feet. I know. Do it anyway."),
+        Line('Does this ship still sail?', "She hasn't moved in forty years. The city moved. We used to be tied up outside it."),
+        Line('What do you trade in?', "Anything that floats up. Chairs, mostly. Nobody down there is sitting on them."),
+        Line('How do I find my way through the houses?', "The boulevard runs under the palms. Stay between them and you'll only hit cars. The side canals go through, all but the ones that don't."),
+        Line('Can I get out past the expressway?', "Half of it stands, and the other half lies in front. Some have gone to look for a gap. They come back and trade me the boat.")))),
+    Speaker('Reck', BOAT_PEOPLE + 1, 0, 'A white American man of about forty, a deckhand and guard. Flat, patient, sunburnt, never in a hurry to finish a sentence. Close microphone, no music.', tuple(line._replace(recorded=False) for line in (
+        Line('', "Keep your hands where the gators can see them."),
+        Line('What are you guarding?', "The chairs."), Line('Has anybody ever stolen one?', "Once. He's still out there. So is the chair.")))),
+    Speaker('Varga', BOAT_PEOPLE + 2, 1, 'A Latin American woman of about thirty who lives alone in a lighthouse. Bright, quick, out of practice at talking, sometimes too loud. Close microphone, no music.', tuple(line._replace(recorded=False) for line in (
+        Line('', "You took the stairs! Everybody takes the stairs once."),
+        Line('Who is the light for?', "Whoever sees it. Nobody has come from that side in my time. But I'd feel stupid if it was tonight and I had gone to bed."),
+        Line('What can you see from up here?', "Thirty five piles, twelve of them lit. Past those the swell picks up, and small boats get smaller. On a clear night there are windows burning on the long island. I wave. You never know."),
+        Line('Who lights the lamps on the piles?', "I do. The pelicans put them out.")))),
+    Speaker('Oriel', BOAT_PEOPLE + 3, 0, 'An Asian American man of about seventy, a fisherman. Quiet, dry, contented, speaks as if he might wake the fish. Close microphone, no music.', tuple(line._replace(recorded=False) for line in (
+        Line('', "Shh. You're standing over the kitchen."),
+        Line('What do you catch here?', "Whatever lives on the third floor. The second floor catches us."), Line('Is this your house?', "It is now. We had the ground floor. We moved up.")))),
+    Speaker('Cass', BOAT_PEOPLE + 4, 1, 'An Asian American woman of about thirty, a fisherman\'s daughter. Brisk, teasing, practical. Close microphone, no music.', tuple(line._replace(recorded=False) for line in (
+        Line('', "If you've come about the noise, that's the stove."),
+        Line('Why do the flamingos stand on that roof?', "It's the last shallow place in town. They've been queueing for it since before I was born."),
+        Line('Are there many of you out here?', "You see the lights, over behind the road? Somebody's cooking under every one. We don't visit. It's four hours with a paddle, and then you have to be nice.")))))
 
 
 def spoken():

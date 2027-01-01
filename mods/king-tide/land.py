@@ -12,12 +12,14 @@ import numpy as np
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE / 'things'), str(HERE / 'animals'), str(HERE.parent / 'squad')]
 import airboat
+import city
 import company
 import deco
 import plastic
 import records as animals
 import street
 import doors
+import outskirts
 import row
 import squad
 import swampland
@@ -29,12 +31,13 @@ from kit.creature import family
 from kit.models import said, write
 from kit.painting import save
 from kit.people import write_skins
-from kit.records import OWN, P, field, flat_ground, group, placed, plugin, record, rim, world
+from kit.records import OWN, P, RIM, field, group, placed, plugin, record, world
 from kit.walkable import listing, meshes as walkable, slopes
 
 PLUGIN, KEY = 'KingTide.esp', 'KT'
 UNIT, REACH = 70, 3                       # units in a metre; cells from the middle to each side
-SEABED, SOIL = -984, 0x103ff7
+SEABED = -984
+HAZE = 92000.                             # units behind which the night hides everything: where the last towers stand
 SEA_LEVEL = 1.                            # the game draws no water in a cell that says 0, or that leaves it to its world
 WIDE = 2 * REACH
 
@@ -60,6 +63,15 @@ SIGN_AT = street.SIGN + np.array((0, 0, 0))
 def cell_number(cell): return (cell[1] + REACH) * WIDE + cell[0] + REACH
 def cell_form(cell): return CELLS + cell_number(cell)
 def mesh_form(cell): return MESHES + cell_number(cell)
+def squares(reach): return ((x, y) for y in range(-reach, reach) for x in range(-reach, reach))
+
+
+def known_forms(cell):
+    """The forms that a square and its ground had before the city grew: first the land of the story, then the open sea round it."""
+    if -REACH <= min(cell) and max(cell) < REACH: return cell_form(cell), GROUNDS + cell_number(cell)
+    wide = 2 * (REACH + RIM)
+    n = (cell[1] + REACH + RIM) * wide + cell[0] + REACH + RIM
+    return OPEN_SEA + n, OPEN_SEA + wide ** 2 + n
 
 
 # ---- the sign ----
@@ -272,17 +284,23 @@ def belongings():
 
 
 def town(out, still, lamp):
-    """The hotels, the causeway and what drifts. The game holds two cells round the player and drops the rest, and a tower that goes away
-    is seen from everywhere. So all of them belong to the cell in the middle, which is near enough wherever the player can go."""
-    forms, rows = {}, []
+    """The hotels, the causeway and what drifts, by square. Past the squares that the game holds their far models stand in for them."""
+    forms, rows = {}, {}
     for n, (name, make) in enumerate(deco.models().items()):
         forms[name] = TOWN + n
         still['STAT'] += said(KEY, name, 'STAT', forms[name], write(out, KEY, name, make(), solid=not name.startswith('Wrack'), skins=TOWN_GLOWS)) if make else theirs.worn(KEY, name, forms[name])
     def lay(form, base, at, way=0.):
-        rows.append(placed(form, base, tuple(float(v) * UNIT for v in at), way))
+        at = outskirts.units(at)
+        rows[outskirts.square(at)] = rows.get(outskirts.square(at), b'') + placed(form, base, at, way)
     for n, (name, at, way) in enumerate(deco.standing()): lay(STANDING + n, forms[name], at, -way)
     for n, at in enumerate(deco.LAMPS): lay(SHINING + n, lamp, at)
-    return {(0, 0): b''.join((*rows, *theirs.laid(street.street_lamps()[1:] + deco.lent(), LENT, UNIT, REACH).values()))}
+    return rows, theirs.laid(street.street_lamps()[1:] + deco.lent(), LENT, UNIT, REACH)
+
+
+def far_town():
+    """What of it the far tiles hold as well: (name, model, place in metres, turn). Hotel, house and walkway of the story are drawn round the middle of the land."""
+    model = lambda name: theirs.MODELS[name][0] if name in theirs.MODELS else f'KingTide\\{name}.nif'
+    return [(name, model(name), at, -way) for name, at, way in deco.standing()] + [(name, model(name), (0., 0., 0.), 0.) for name in ('Hotel', 'House', 'Bridge')]
 
 
 def linked(names):
@@ -294,17 +312,17 @@ def linked(names):
 def light(morning):
     """Tone, weathers, climate and water: the records that make the night of the story, or an early morning."""
     # The fog has the colour of the sky above the water. A darker one would cut the far towers out of the sky, and the game cuts through them.
-    dark = dict(high=(6, 11, 22), fog=(36, 52, 69), cloud=(44, 58, 78), shade=(58, 76, 106), light=(112, 140, 190), sun=(150, 170, 200), low=(38, 56, 74), horizon=(42, 61, 80), stars=(200, 210, 230), far=(19, 29, 41))
+    dark = dict(high=(9, 17, 33), fog=(50, 73, 92), cloud=(54, 72, 94), shade=(70, 92, 124), light=(146, 176, 222), sun=(176, 196, 224), low=(50, 73, 92), horizon=(50, 73, 92), stars=(214, 224, 240), far=(50, 73, 92))
     clouds = ('sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds', 'sky\\alpha.dds')
-    sky = nights.weather(WEATHER, KEY + 'Night', dark, 900., nights.HIDDEN, (*clouds[:3], 'sky\\wastelandcloudcloudyupper01.dds'), [(30, 39, 54)] * 4, rise=2.6)
+    sky = nights.weather(WEATHER, KEY + 'Night', dark, 600., HAZE, (*clouds[:3], 'sky\\wastelandcloudcloudyupper01.dds'), [(30, 39, 54)] * 4, rise=.62)
     dawn = dict(high=(56, 84, 132), fog=(186, 150, 142), cloud=(214, 160, 150), shade=(112, 112, 138), light=(255, 190, 140), sun=(255, 206, 160), low=(186, 150, 142), horizon=(186, 150, 142), far=(160, 146, 150))
-    sky += nights.weather(MORNING, KEY + 'Morning', dawn, 1500., nights.HIDDEN, (*clouds[:3], 'sky\\NVCloudlight.dds'), [(255, 210, 190)] * 4, rise=2.2)
+    sky += nights.weather(MORNING, KEY + 'Morning', dawn, 1500., HAZE, (*clouds[:3], 'sky\\NVCloudlight.dds'), [(255, 210, 190)] * 4, rise=.7)
     # The fog that the flamingos come out of. It takes the city away and keeps some of their pink.
     fog = dict(dark, high=(26, 24, 36), fog=(64, 46, 62), cloud=(52, 44, 60), low=(64, 46, 62), horizon=(64, 46, 62), far=(64, 46, 62))
     sky += nights.weather(FOGGY, KEY + 'Fog', fog, 120., 4300., (*clouds[:3], 'sky\\wastelandcloudcloudyupper01.dds'), [(52, 44, 60)] * 4, wind=4, rise=.8)
     tone = nights.tone(TONE, KEY + 'Tone', (1., .86, .76), .06, 1.05) if morning else nights.tone(TONE, KEY + 'Tone', (.55, .70, 1.), .12, 1.3)
-    sea = ((34, 58, 62), (8, 22, 30), (176, 158, 156)) if morning else ((10, 17, 20), (2, 4, 6), (22, 30, 38))
-    return {'IMGS': tone, 'WTHR': sky, 'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(MORNING if morning else WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', *sea, murk=320., chop=3.2)}
+    sea = ((34, 58, 62), (8, 22, 30), (176, 158, 156)) if morning else ((36, 70, 70), (9, 26, 32), (66, 90, 110))
+    return {'IMGS': tone, 'WTHR': sky, 'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(MORNING if morning else WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', *sea, murk=460., chop=4.2, fresnel=.6)}
 
 
 def build(out, morning=False):
@@ -334,17 +352,13 @@ def build(out, morning=False):
 
     floors, holes = street.ways()
     paths, listed = walkable(slopes([tuple(v * UNIT for v in f) for f in floors], [tuple(v * UNIT for v in h) for h in holes]), WORLD, cell_form, mesh_form)
-    cells = {}
-    for y in range(-REACH, REACH):
-        for x in range(-REACH, REACH):
-            cells[x, y] = cell_form((x, y)), record('LAND', GROUNDS + cell_number((x, y)), flat_ground(SEABED, SOIL), packed=True) + paths.get((x, y), b'')
-    for cell, rows in theirs.laid(belongings(), LYING, UNIT, REACH).items(): cells[cell] = cells[cell][0], cells[cell][1] + rows
-    cells.update(rim(REACH, OPEN_SEA, lambda cell: flat_ground(SEABED, SOIL)))
-    for cell, rows in town(out, still, LAMPS + 3).items(): cells[cell] = cells[cell][0], cells[cell][1] + rows
+    cells = outskirts.squares({cell: known_forms(cell) for cell in squares(REACH + RIM)})
+    for lot in (paths, theirs.laid(belongings(), LYING, UNIT, REACH), *town(out, still, LAMPS + 3), outskirts.things(KEY, still, out, ANIMALS)):
+        for cell, rows in lot.items(): cells[cell] = cells[cell][0], cells[cell][1] + rows
     spots = places(forms, lamps)
     following = linked([name for name, *_ in spots])
     stays = b''.join(placed(REFS + n, base, tuple(np.array(at) * UNIT), way, kind=kind, name=f'{KEY}{name}Place', persistent=True, flags=0x800 if away else 0, more=field('XLKR', REFS + following[n]) if n in following else b'') for n, (name, base, at, way, kind, away) in enumerate(spots)) + doors.at_the_hotel()
-    miami = world(WORLD, PERSISTENT, KEY + 'Miami', 'King Tide', (CLIMATE, WATER, TONE), (SEABED, SEA_LEVEL), REACH, cells, stays)
+    miami = world(WORLD, PERSISTENT, KEY + 'Miami', 'King Tide', (CLIMATE, WATER, TONE), (SEABED, SEA_LEVEL), city.CELLS - RIM, cells, stays, far_water=True)
     glades = swampland.build(out, still, SOUND['swamp'])
     looks, room, words = light(morning), doors.room(out, still, WATER), talk.records()
     garage, garage_ways = valet.cell(WATER, SOUND['boat_idle'])
@@ -353,13 +367,14 @@ def build(out, morning=False):
     words['PACK'] += swampland.packages()
 
     kin = b''.join(family(form, f'{KEY}{name.capitalize()}s') for name, form in FAMILIES.items())
-    data = group('FACT', 0, kin) + group('SOUN', 0, sounds + valet.whine()) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive + valet.robot()) + group('NPC_', 0, company.records(KEY)) + group('LIGH', 0, lights + glades.lights + doors.lights() + valet.lights()) + group('DOOR', 0, doors.records())
+    data = group('FACT', 0, kin) + group('SOUN', 0, sounds + valet.whine()) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive + valet.robot()) + group('NPC_', 0, company.records(KEY)) + group('LIGH', 0, lights + outskirts.lamps(KEY) + glades.lights + doors.lights() + valet.lights()) + group('DOOR', 0, doors.records())
     data += b''.join(group(kind, 0, rows) for kind, rows in {k: looks.get(k, b'') + glades.looks.get(k, b'') for k in (*looks, *glades.looks)}.items()) + group('CELL', 0, room + garage) + group('NAVI', 0, listing(listed, glades.listed, garage_ways)) + group('WRLD', 0, miami + glades.world)
     data += group('IDLE', 0, acts) + group('BPTD', 0, bodies) + b''.join(group(kind, 0, rows + (row.quest() + valet.quest() if kind == 'QUST' else b'')) for kind, rows in words.items()) + group('MISC', 0, row.page(out) + valet.ticket()) + group('NOTE', 0, valet.plan())
     write_skins(out, PLUGIN, company.EVERYBODY)
     shutil.copytree(HERE / 'data', out, dirs_exist_ok=True)
     squad.ship(out)
-    (out / PLUGIN).write_bytes(plugin(data, valet.NEXT, 'King Tide by Filthy Casuals'))
+    outskirts.horizon(out, KEY + 'Miami', far_town())
+    (out / PLUGIN).write_bytes(plugin(data, outskirts.NEXT, 'King Tide by Filthy Casuals'))
     print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths) + glades.paths + 1} walkable meshes')
 
 

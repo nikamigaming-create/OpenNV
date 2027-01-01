@@ -2,7 +2,8 @@
 # build.sh [part]...: makes King Tide out of its source, into the git-ignored folder local/king-tide.
 # Parts, in this order when none is named: gator flamingo pelican surfaces sounds land trials
 # written-gator and the like only write its model and movements again, moves-gator only its movements, bones-gator only its bones.
-# BLENDER names Blender if it is not at its usual place. Nothing in the results is taken from a game.
+# BLENDER names Blender if it is not at its usual place. Nothing in the results is taken from a game, except the far
+# tiles of Miami: land.py makes them out of the games in TTW_FILES, so they are made on the player's PC and never given away.
 set -eo pipefail
 cd "$(dirname "$0")/../.."
 export PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1

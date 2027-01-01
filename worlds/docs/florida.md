@@ -55,6 +55,21 @@ cab floats to the hotel and the squad finds you ([story](story.md), chapters 1 t
 | 12 | **Fourteen hotels** | The town round it | Each keeps the other thirteen for ruins | Lights in the windows | Falling between them | Room 1101 | outside **built**, inside drawn |
 | 13 | **Valet Parking** | The prize of Florida, and the reason to go that far | The hotel's garage held its door for two hundred years. Behind it stands the only supercar left, with the only supercharger in America. Your ticket is on the second hook of the night desk ([story](story.md)) | The valet, a robot, who expects a tip | The water, on the night the garage is pumped dry; the smugglers, who want the garage | The supercar; the supercharger, which fits truck 77 and everything else in the garage; and the speed shop, whose board of upgrades runs to the end of the game | **built**, not yet seen in the game; the night of the pumps and the smugglers drawn, the voices not recorded |
 
+### The city round the town
+
+The fourteen hotels stand in the middle of a city about 780 metres wide that one can steer through, and its towers go on to the horizon, 1.3 kilometres away.
+
+- **The boulevard** runs along the north under what is left of its palms. Four metres under the boat lie its cars and its street. **The avenue** and the side canals
+  lead into the old quarters in the west, **the drive by the beach** lies in the east. Roofs there can be stepped onto.
+- **The steamboat** is moored where the avenue meets the bay. Captain Delphine Oakes and Tobias Reck trade in whatever floats up, mostly chairs.
+- **The lighthouse** stands on the last reef. Lampkeeper Ines Varga keeps it for whoever sees it, and lights every third pile of the channel.
+- **The roof of the turquoise flats** is where Oriel and Cass Finch fish. **The roof that lies awash** belongs to the flamingos.
+- **Why one cannot go on.** In the north and the west the expressway runs round the city. Half of it stands, and the half that fell lies in front of it. In the south and
+  the east the piles of the channel end, and past them the tide carries every small boat back, the harder the further out it is.
+
+What a boat cannot go through is worked out from the houses themselves (`mods/king-tide/shoals.py`). Where everything stands is in `mods/king-tide/things/city.py`.
+The boat people have their lines, but not yet their voices, and one cannot yet buy from them.
+
 From 2 to 3 one goes by boat, a short way west along the channel. Squares 1 to 7 lie in one land of the game (`KTGlades`), 10 and 12 in another (`KTMiami`),
 11 in a room behind the rusty door on the hotel's roof. Nell's boat joins the two lands, there and back.
 
