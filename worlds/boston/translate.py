@@ -36,7 +36,7 @@ PLACED = {
     'moveto': '{0}.MoveTo {1} {2} {3} {4}', 'placeatme': '={0}.PlaceAtMe {1} {2}', 'getparentcell': '={0}.GetParentCell', 'getbaseobject': '={0}.GetBaseObject',
     'getpositionx': '={0}.GetPos X', 'getpositiony': '={0}.GetPos Y', 'getpositionz': '={0}.GetPos Z', 'getanglez': '={0}.GetAngle Z',
     'setposition': '{0}.SetPosEx {1} {2} {3}', 'setscale': '{0}.SetScale {1}', 'getscale': '={0}.GetScale', 'getlinkedref': '={0}.GetLinkedRef',
-    'is3dloaded': '={0}.Is3DLoaded', 'blockactivation': '{0}.SetDestroyed {1}', 'setdestroyed': '{0}.SetDestroyed {1}', 'reset': '{0}.ResetReference',
+    'is3dloaded': '={0}.HasLoaded3D', 'blockactivation': '{0}.SetDestroyed {1}', 'setdestroyed': '{0}.SetDestroyed {1}',
     'addtomap': 'ShowMap {0} 0', 'placeactoratme': '={0}.PlaceAtMe {1} 1', 'getactorowner': '={0}.GetOwner', 'isinlocation': None,
     'ismapmarkervisible': '={0}.GetMapMarkerVisible', 'damageobject': '{0}.DamageObject {1}'}
 ACTOR = {
@@ -131,6 +131,7 @@ class Book:
 
     def __init__(self, fetch):
         self.fetch, self.kept, self.anyones = fetch, {}, {}
+        self.stand_in = None                         # a global that New Vegas has, for a trial whether the scripts compile without Fallout 4's own
         self.shared, self.without = {}, {}           # functions for whoever comes: file: (text, what it needs), and why one is not there
 
     def __call__(self, name):
@@ -232,6 +233,9 @@ class Writer:
     def remember(self, key, sort, whom, text):
         if sort not in ('int', 'float', 'ref', 'string_var'):
             raise Refused('kept texts and lists', key)
+        if sort == 'ref' and text == '0':
+            self.lines.append(f'AuxVarErase "{key}" 0 {whom}')               # nobody, which is what an empty place reads as
+            return
         self.lines.append(f'AuxVarSet{dict(ref="Ref", string_var="Str").get(sort, "Flt")} "{key}" ({text}) 0 {whom}')
 
     def constant(self, value):
@@ -290,12 +294,16 @@ class Writer:
         elif name in ('assign', 'cast'):
             target = self.sort(self.kind(values[0])) if values[0].word.lower() != NOTHING else ''
             text, source = self.say(values[1]), self.kind(values[1])
+            if source.lower() == 'var' and target not in ('', 'ref'):
+                raise Refused('steps on lists and types', 'a number or text out of a value of any kind')
             if name == 'cast' and target == 'string_var' and self.sort(source) != 'string_var':
                 text = f'sv_Construct "%g" {text}' if source.lower() in ('int', 'float', 'bool') else f'sv_Construct "%n" {text}'
             elif name == 'cast' and self.kind(values[0]).lower() == 'int' and source.lower() == 'float':
                 text = f'Floor {text}'
             elif name == 'cast' and self.kind(values[0]).lower() == 'bool' and self.sort(source) == 'ref':
                 text = f'{text} != 0'
+            elif name == 'cast' and self.kind(values[0]).lower() == 'bool' and self.sort(source) == 'array_var':
+                text = f'Ar_Size {text} > 0'
             self.put(values[0], text)
             if name == 'cast':
                 self.check(values[0], source)
@@ -316,12 +324,12 @@ class Writer:
         elif name == 'length':
             self.put(values[0], f'Ar_Size {self.say(values[1])}')
         elif name == 'item':
-            self.put(values[0], f'{self.say(values[1])}[{self.say(values[2])}]')
+            self.put(values[0], f'{self.held(self.say(values[1]), "form[]")}[{self.say(values[2])}]')
         elif name == 'find':
             into = self.own(values[1].word)
             self.lines += [f'let {into} := Ar_Find {self.say(values[2])} {self.say(values[0])}', f'if eval ({into} < 0)', f'let {into} := -1', 'endif']
         elif name == 'setitem':
-            self.lines.append(f'let {self.say(values[0])}[{self.say(values[1])}] := {self.say(values[2])}')
+            self.lines.append(f'let {self.held(self.say(values[0]), "form[]")}[{self.say(values[1])}] := {self.say(values[2])}')
         elif name == 'add':
             self.lines.append(f'Ar_Append {self.say(values[0])} {self.say(values[1])}')
         elif name in ('get', 'set'):
@@ -392,10 +400,20 @@ class Writer:
             due = f'(GameDaysPassed + ({self.say(values[0])}) / 24)' if hours else '0'
             self.lines.append(f'CallAfterSeconds {"2" if hours else self.say(values[0])} {self.file(own)} 0 {me} (AuxVarGetFlt "{key}" 0 {me}) {self.say(number)} {due}')
 
+    def held(self, text, kind='form'):
+        """New Vegas takes an order only for a name, so what was looked up gets one first."""
+        if not text.startswith('('):
+            return text
+        word = f'::held{len(self.names)}'
+        self.kinds[word] = kind
+        self.lines.append(f'let {self.own(word)} := {text}')
+        return self.own(word)
+
     def fill(self, pattern, target, whom, values):
         gives, pattern = pattern.startswith('='), pattern.removeprefix('=')
         said = [whom, *(self.say(v) for v in values)]
         said += ['0'] * 8
+        said = [self.held(s) if f'{{{k}}}.' in pattern else s for k, s in enumerate(said)]
         text = pattern.format(*(f'({s})' if ' ' in s and not s.startswith(('(', '"')) else s for s in said))
         if gives and target.word.lower() == NOTHING:
             return
@@ -438,6 +456,8 @@ class Writer:
             return None
         if word in MOODS:
             return None
+        if word == 'kill' and values[:1] in ([], [None]):
+            word = 'killsilent'                                              # by nobody
         if word == 'getowningquest':
             self.put(target, self.remembered(self.context.kept('quest'), 'ref', 'rMe') if self.context.anyone else self.form(self.context.quest))
             return None
@@ -625,7 +645,7 @@ class Context:
         """The name of a global or of a value of a person."""
         kind, what = self.find(word)
         if self.names is None:                      # a property is nearly always named after what it holds
-            return self.found[word][2]
+            return self.book.stand_in if self.book.stand_in and self.kind(word).lower() == 'globalvariable' else self.found[word][2]
         return self.names(what.form) if kind == 'constant' and isinstance(what, Thing) else None
 
     def behind(self, name):

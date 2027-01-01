@@ -214,6 +214,15 @@ class Certain(unittest.TestCase):
 
 
 class Translating(unittest.TestCase):
+    def test_what_the_compiler_of_new_vegas_refused(self):
+        kept = script('Keeper', 'Quest', [('Friend', 'Actor')], Use=function(
+            'Use', ('call', [N('Kill'), N('::Friend_var'), N('::nonevar'), [None]]), ('assign', [N('::Friend_var'), None]), local=[('::temp0', 'actor')]))
+        text = '\n'.join(translated(kept).files.values())
+        self.assertRegex(text, r'let (r\w+) := \(AuxVarGetRef [^\n]*\n\s*\1\.KillActor\n')       # an order goes to a name, and a killer of nobody is left out
+        self.assertIn('AuxVarErase "fcb_keeper_friend_var"', text)                               # nobody cannot be kept as a thing
+        anything = script('Anything', 'Quest', Use=function('Use', ('cast', [N('number'), N('any')]), takes=[('any', 'var')], local=[('number', 'int')]))
+        self.assertEqual([why.kind for why in translated(anything).refused.values()], ['steps on lists and types'])
+
     STAGE = 'call', [N('SetStage'), N('::Hunt_var'), N('::nonevar'), [20]]
 
     def test_a_door_that_sets_a_stage(self):

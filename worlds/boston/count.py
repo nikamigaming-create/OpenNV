@@ -68,7 +68,9 @@ def main():
         name = name.replace(':', '\\')
         return pex.read(files.read(f'scripts\\{name}.pex')) if name in known else None
 
-    told = count(names, Book(fetch), asked.write)
+    book = Book(fetch)
+    book.stand_in = asked.write and 'GameHour'
+    told = count(names, book, asked.write)
     whole = dict(scripts=0, whole=0, functions=0, taken=0, states=0)
     reasons, whats = Counter(), Counter()
     for title, rows in sorted(told.items(), key=lambda row: -row[1]['functions']):
