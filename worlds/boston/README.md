@@ -27,6 +27,8 @@ Everything here reads the player's own Fallout 4 and writes only below `local/`,
 | Walk the melded version in VR | `worlds\boston\vr.cmd local\boston` | 3 minutes, after the queue |
 | Film it in VR, with both hands | `worlds\boston\vr.cmd local\boston film` | 4 minutes, after the queue |
 | Count the quests that touch settlements | `python -m worlds.boston.settled` | seconds |
+| Let New Vegas compile 4,000 translated scripts | `python -B -m worlds.boston.count --write local/boston/all`, then `worlds\boston\compile.cmd local\boston` | 2 and 3 minutes, after the queue |
+| Make a character and take it to Boston | `worlds\boston\self.cmd local\boston` | 3 minutes, after the queue |
 | Play the quest in the game | `worlds\boston\quest.cmd local\boston` | 3 minutes, after the queue |
 | Tests without owned files | `python -m unittest worlds.boston.test_boston` | a second |
 
@@ -88,11 +90,17 @@ Game runs start from a real terminal, because Steam is missing in other places. 
 One Papyrus function on one thing becomes one text file, which xNVSE and JIP LN compile while the game runs. A function is taken whole or refused with a reason. Whoever needs a refused function is refused too.
 
 - `certain.py` first fills in what is known: what the editor set, and what a call hands over. Most of a default script asks about lists that nobody filled. Those parts fall away, and often the only thing New Vegas cannot do lies there.
-- States become a number and one small file that asks for it. Timers become `CallAfterSeconds`. Values that last become JIP's kept values under `FCB_`.
+- What a script keeps lies on the thing that it hangs on, as JIP's kept values. The name is `fcb_<script that declares it>_<value>`. So another script finds it with nothing but the thing in hand. `given` lays down there, once in a game, what Fallout 4's editor had set.
+- A script that another one speaks to is written a second time, for whatever thing comes: its files begin with `Any_`, and the thing is their first argument.
+- Papyrus gives nothing if a thing does not carry the script that it is taken for. The mark `fcb_is_<script>` answers that.
+- States become a number, the same in every script of a line, and one small file that asks for it.
+- A timer becomes `CallAfterSeconds` with a turn number. A timer that was stopped or set again has another turn by then, and stays still.
 - A negative number among several arguments has to stand in brackets. Otherwise it is taken away from the one before it.
 - New Vegas has no event for reading a note, no picking of things while the game runs, and no stage that is set when a quest stops.
 
-It refuses waits, parallel calls, dialogue scenes, settlements, structs, and values or functions of other scripts.
+It refuses waits, parallel calls, dialogue scenes, settlements, and structs.
+
+`compile.cmd` lets New Vegas itself compile a random part of the result. That a script compiles says that the game understands it, not that it does the same as before.
 
 To translate another quest, give `quest.py` its number and fill in `CAST`: which New Vegas thing stands in each place of the quest.
 

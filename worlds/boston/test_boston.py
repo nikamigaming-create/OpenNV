@@ -281,7 +281,7 @@ class Translating(unittest.TestCase):
         bell = script('Bell', 'ObjectReference', [('Chief', 'quest'), ('Loud', 'Int'), ('Lost', 'quest')])
         text = given(Context(Book({'bell': bell}.get), 'Bell', dict(chief=Thing(5), loud=3, lost=Thing(9)), me=Thing(6), place=lambda form: None if form == 9 else ('X.esp', form)))
         self.assertIn('AuxVarSetFlt "fcb_bell_loud_var" (3) 0 rForm0', text)
-        self.assertIn('AuxVarSetRef "fcb_bell_chief_var" (rForm1) 0 rForm0', text)
+        self.assertIn('AuxVarSetRef "fcb_bell_chief_var" (rForm2) 0 rForm0', text)
         self.assertNotIn('Lost', text)
 
 
