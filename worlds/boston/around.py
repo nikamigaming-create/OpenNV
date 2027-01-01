@@ -124,27 +124,43 @@ def coarse(job):
     return cell.at, loaded, far, {k: wanted[k] for k in used if k in wanted}, before
 
 
-def watched(corners, hides, eyes, folder):
-    """Which triangles one of the ``eyes`` has a free line to, and with them all that lies close by and faces the same way."""
+def beyond(cells, eyes):
+    """For every cell the eyes that see its stand-in: those from where the game has not loaded the cell itself. As a list and where each cell's part starts and ends."""
+    lists = [np.flatnonzero(np.abs(eyes[:, :2] // CELL - at).max(1) > LANDS) for at in cells]
+    ends = np.cumsum([len(some) for some in lists])
+    return np.concatenate(lists), np.r_[0, ends[:-1]], ends
+
+
+def watched(corners, hides, eyes, folder, cells=None, whose=None):
+    """Which triangles one of the ``eyes`` has a free line to, and with them all that lies close by and faces the same way.
+    ``cells`` and ``whose``, the number of a triangle's cell: then only eyes count that are so far off that they see a stand-in."""
     hiding = np.flatnonzero(hides)
     rays = Rays(folder, corners[hiding].astype('f4'), np.zeros(len(hiding), 'i4'), np.zeros(len(hiding), 'u1'))
     way = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
-    _, group = np.unique(np.c_[np.floor(corners.mean(1) / CLUSTER).astype(int), way > 0], axis=0, return_inverse=True)
+    if cells is None:
+        cells, whose, allowed, first, end = np.zeros((1, 2)), np.zeros(len(corners), int), np.arange(len(eyes)), np.array([0]), np.array([len(eyes)])
+    else:
+        allowed, first, end = beyond(cells, eyes)
+    _, group = np.unique(np.c_[whose, np.floor(corners.mean(1) / CLUSTER).astype(int), way > 0], axis=0, return_inverse=True)
     group = group.ravel()
     found = np.zeros(group.max() + 1, bool)
+    may = np.zeros((len(cells), len(eyes)), bool)
+    may[np.repeat(np.arange(len(cells)), end - first), allowed] = True
     ways = sphere(LOOKS).astype('f4')
-    for some in np.array_split(eyes, max(1, len(eyes) * LOOKS // 2_000_000)):
-        _, hit, _ = rays.cast(np.repeat(some, len(ways), 0), np.tile(ways, (len(some), 1)), drawn=True)
-        found[group[hiding[np.unique(hit[hit >= 0])]]] = True
+    for some in np.array_split(np.arange(len(eyes)), max(1, len(eyes) * LOOKS // 2_000_000)):
+        _, hit, _ = rays.cast(np.repeat(eyes[some], len(ways), 0), np.tile(ways, (len(some), 1)), drawn=True)
+        on = hit >= 0
+        one = hiding[hit[on]]
+        found[group[one[may[whose[one], np.repeat(some, len(ways))[on]]]]] = True
     chance = np.random.default_rng(7)
     for _ in range(LINES):
-        asked = np.flatnonzero(~found[group])
+        asked = np.flatnonzero(~found[group] & (end > first)[whose])
         for one in np.array_split(asked, len(asked) // 2_000_000 + 1):
             if not len(one):
                 continue
             a, b = np.sort(chance.random((2, len(one))), axis=0)
             point = (corners[one] * np.c_[a, b - a, 1 - b][..., None]).sum(1)
-            line = point - eyes[chance.integers(0, len(eyes), len(one))]
+            line = point - eyes[allowed[chance.integers(first[whose[one]], end[whose[one]])]]
             far = np.maximum(np.linalg.norm(line, axis=1), 1)
             reach, _, _ = rays.cast(point - line, line / far[:, None], far=far, drawn=True)
             found[group[one[reach >= far - 12]]] = True
@@ -169,13 +185,17 @@ def spots(groups):
     return own, places
 
 
-def visible(rows, eyes, folder, told):
-    """Test one version at a time so that two versions of the same wall never hide each other."""
+def visible(rows, eyes, folder, told, afar=False):
+    """Test one version at a time so that two versions of the same wall never hide each other. ``afar``: these are stand-ins."""
     if not rows:
         return
     corners = np.concatenate([m.v[m.t] for _, _, m in rows]).astype(float)
     hides = np.concatenate([np.full(len(m.t), m.skin.alpha < 0 and not m.skin.blend) for _, _, m in rows])
-    keep = watched(corners, hides, eyes, folder.parent / 'rays') if hides.any() else np.ones(len(corners), bool)
+    of_cell = ()
+    if afar:
+        cells, whose = np.unique([at for at, _, _ in rows], axis=0, return_inverse=True)
+        of_cell = cells, np.repeat(whose.ravel(), [len(m.t) for _, _, m in rows])
+    keep = watched(corners, hides, eyes, folder.parent / 'rays', *of_cell) if hides.any() else np.ones(len(corners), bool)
     del corners
     base = 0
     for at, q, m in rows:
@@ -217,7 +237,7 @@ def surroundings(block, cells, refs, hands, places, drop, folder, loaded, cutout
                     near.append((at, q, m))
     _, one = np.unique(np.floor(places / (384, 384, 128)), axis=0, return_index=True)
     eyes = places[one] + (0, 0, meld.EYE)
-    for at, q, skin, row in visible(far, eyes, folder, told):
+    for at, q, skin, row in visible(far, eyes, folder, told, afar=True):
         stand[at].append((skin, row))
     del far
     files, sheets, numbers = distant.build(bake.WORLD, stand, wanted, cutouts)

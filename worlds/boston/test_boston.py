@@ -821,7 +821,16 @@ class Around(unittest.TestCase):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             meld.library(Path(folder))
             seen = around.watched(corners, np.ones(6, bool), np.array([[0., 0, 100], [40, 0, 100]]), Path(folder))
+            # Somebody stands right before the last wall. Its stand-in is for the other one only, over the top of the first.
+            eyes = np.array([[0., -12000, 100], [0, 5900, 100]])
+            afar = around.watched(corners, np.ones(6, bool), eyes, Path(folder), np.array([(0, 0), (0, 1)]), np.array([0, 0, 0, 0, 1, 1]))
         self.assertEqual(seen.tolist(), [True, True, False, False, True, True])
+        self.assertEqual(afar.tolist(), [True, True, False, False, True, True])
+
+    def test_a_stand_in_is_seen_only_from_where_its_cell_is_not_loaded(self):
+        eyes = np.array([[100., 100, 0], [4096 * 2 + 5, 0, 0], [4096 * 3 + 5, 0, 0], [0, -4096 * 3, 0]])
+        allowed, first, end = around.beyond(np.array([(0, 0), (6, 0)]), eyes)
+        self.assertEqual([allowed[a:b].tolist() for a, b in zip(first, end)], [[2, 3], [0, 1, 2, 3]])
 
 
 class Water(unittest.TestCase):
