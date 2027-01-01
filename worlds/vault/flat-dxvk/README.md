@@ -64,6 +64,8 @@ Views 5 and 6 also light the air: haze in the beam, around lamps and before the 
 
 The game floods every room with even light from nowhere. In views 5 and 6 about two thirds of that goes, and its own lamps shine as real ones do: strong close by, soft further out, and on past the edge where the game cuts them off. Small lamps make bright pools, big ones stay calm, and cold glowing plants reach furthest (`lampGives` in `rays/light.glsl`). Each tile of the screen picks the lamps that reach it. The game's fog is taken out of the picture before the light is laid on and put back after, so no lamp lights the fog itself. Whatever is brighter than the light that falls on it glows by itself and is never dimmed (`rays/shade.frag`). The closest 192 lamps of a place take part.
 
+Glass is in the copy but stops no light. The game keeps the depth of what is behind it, so where that is nearly dark and a pane stands in front, the pane is lit.
+
 A cloaked creature is not in the copy, but the game still writes its depth. Inside the ball around each such creature a ray asks for the surface behind it, and that surface's light is used, because that is what shows through.
 
 Rays go where they can be seen. A lamp gets four, two, one or none by its share of all the light at a point. Bounced light is worked out once and kept in cells that stand in the world, sixteen game units wide near the player, and each frame one point in sixteen asks again (`rays/bounce.comp`). The flashlight's own bounce moves with the hand, so it comes fresh each frame from sixteen lit spots (`rays/spots.comp`).

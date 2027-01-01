@@ -23,9 +23,9 @@ shared uint closest, farthest, few;
 shared uint chosen[192];
 
 // Where a ray through this pixel ends, or -1 when nothing stands there.
-float meet(ivec2 p) {
+float meet(ivec2 p, uint kinds) {
     vec3 ray = rayAt(p);
-    rayQueryInitializeEXT(q,scene,gl_RayFlagsNoneEXT,0xff,vec3(0),eye.nearest,ray,eye.farthest);
+    rayQueryInitializeEXT(q,scene,gl_RayFlagsNoneEXT,kinds,vec3(0),eye.nearest,ray,eye.farthest);
     follow();
     return rayQueryGetIntersectionTypeEXT(q,true) == gl_RayQueryCommittedIntersectionNoneEXT ? -1.
         : rayQueryGetIntersectionTEXT(q,true);
@@ -40,10 +40,8 @@ bool haunted(vec3 place) {
     return false;
 }
 
-// What shows through such a creature: the surface behind it.
-bool behind(ivec2 p, inout float z, out vec3 n) {
-    float t = meet(p);
-    if (t < 0. || t < 1.+z*1.005) return false;
+// The side of the surface just met that faces the camera.
+bool met(ivec2 p, out vec3 n) {
     vec3 c[3];
     rayQueryGetIntersectionTriangleVertexPositionsEXT(q,true,c);
     mat4x3 to = rayQueryGetIntersectionObjectToWorldEXT(q,true);
@@ -51,6 +49,13 @@ bool behind(ivec2 p, inout float z, out vec3 n) {
     if (dot(n,n) <= 0.) return false;
     n = normalize(n);
     if (dot(n,rayAt(p)) > 0.) n = -n;
+    return true;
+}
+
+// What shows through such a creature: the surface behind it.
+bool behind(ivec2 p, inout float z, out vec3 n) {
+    float t = meet(p,Solid);
+    if (t < 1.+z*1.005 || !met(p,n)) return false;
     z = t;
     return true;
 }
@@ -251,7 +256,7 @@ void main() {
     vec3 given = vec3(1);
     if (z > 0.) {
         if (view.mode == 4 || (block.x%8 == 0 && block.y%8 == 0)) {
-            float t = meet(p);
+            float t = meet(p,Solid);
             // Green is the surface that the game drew. Blue stands in front of it, yellow behind it, red is nothing.
             bool same = abs(t-z) < 1.+z*.005;
             if (block.x%8 == 0 && block.y%8 == 0) {
@@ -261,6 +266,16 @@ void main() {
             if (view.mode == 4) share = same ? vec3(.2,1,.2) : t < 0. ? vec3(1,.1,.1) : t < z ? vec3(.2,.3,1) : vec3(1,1,.1);
         }
         if (view.mode != 4) share = light(p,there,n,block,beam,given);
+        // The game keeps the depth behind a dirty window, where no lamp
+        // arrives. What shows is the pane in front, so that is what is lit.
+        if (view.mode >= 5 && max(share.r,max(share.g,share.b)) < .4) {
+            float t = meet(p,0xff), onPane;
+            vec3 side, toPane;
+            if (t > 0. && t < there*.995-1. && met(p,side)) {
+                vec3 pane = light(p,t,side,block,onPane,toPane);
+                if (dot(pane,vec3(1)) > dot(share,vec3(1))) { share = pane; given = toPane; beam = onPane; }
+            }
+        }
     }
     if (z <= 0.) z = 1e6;
     if (view.mode >= 5) air = hanging(p,z);

@@ -24,7 +24,7 @@ constexpr uintptr_t Player = 0x11DEA3C, Tes = 0x11DEA10, WorldScene = 0x11DEB7C,
 constexpr uint32_t Hidden = 1, Blended = 1, Tested = 1 << 9;
 constexpr uint32_t Above = 4, AtLeast = 6;   // the two ways of testing that cut holes
 
-enum Surface : uint32_t { Lit = 1, Unlit = 2 };
+enum Surface : uint32_t { Lit = 1, Glass = 2 };   // glass is there to be lit, and stops no light
 
 struct Transform { float rotate[9], move[3], scale; };
 
@@ -170,7 +170,7 @@ struct Reader {
 
   void shape(void* object) {
     ++out.counts.shapes;
-    uint32_t limit = 0;
+    uint32_t limit = 0, surface = Lit;
     if (void* alpha = at<void*>(object,0x9C)) {
       const auto flags = at<uint16_t>(alpha,0x18);
       const uint32_t way = (flags >> 10) & 7;
@@ -180,8 +180,13 @@ struct Reader {
       }
       // Glass and smoke have no holes to look for.
       if (flags & Blended) {
-        if (!limit) { ++out.counts.blended; ghost(object); return; }
-        limit = std::max(limit,128u);
+        if (!limit) {
+          ++out.counts.blended;
+          if (at<void*>(object,0xBC)) { ghost(object); return; }
+          surface = Glass;
+        } else {
+          limit = std::max(limit,128u);
+        }
       }
     }
     void* shader = at<void*>(object,0xA8);
@@ -201,7 +206,7 @@ struct Reader {
     if (!describe(data,at<byte*>(data,0x34),item.mesh)) return;
     dress(item.mesh,paint,limit);
     item.place = at<Transform>(object,0x68);
-    item.flags = Lit;
+    item.flags = surface;
     out.items.push_back(item);
   }
 

@@ -130,7 +130,7 @@ int main() {
   const auto& c = out.counts;
   check(c.nodes == 1 && c.shapes == 6 && c.blended == 1 && c.tested == 1 && c.cut == 1 && c.hidden == 1 && c.foreign == 1 && c.skinned == 1,"what is counted");
 
-  // A cloaked creature stays out of the copy, and the shader learns where it is. Plain glass is nobody.
+  // A cloaked creature stays out of the copy, and the shader learns where it is. Plain glass is nobody, and light goes through it.
   Fake cloaked = body, bound;
   const float ball[] = {110,200,300,40};
   memcpy(bound.bytes,ball,sizeof(ball));
@@ -140,10 +140,11 @@ int main() {
   reader.shape(&cloaked);
   check(out.eye.ghosts == 1 && out.items.size() == bodies && close(out.eye.ghost[0][0],10)
         && close(out.eye.ghost[0][3],54),"a cloaked creature");
-  check(out.items.size() == 3 && out.items[0].place.move[2] == 330 && !out.items[0].bones && !out.items[0].mesh.cut,"the wall");
-  check(out.items.size() == 3 && out.items[1].mesh.limit == 100 && static_cast<void*>(out.items[1].mesh.cut) == &texture
-        && out.items[1].mesh.key != out.items[0].mesh.key,"the fence");
-  check(out.items.size() == 3 && out.items[2].bones == 2 && out.bones.size() == 2 && out.items[2].mesh.key != out.items[0].mesh.key,"the body");
+  check(out.items.size() == 4 && out.items[0].place.move[2] == 330 && !out.items[0].bones && !out.items[0].mesh.cut && out.items[0].flags == Lit,"the wall");
+  check(out.items.size() == 4 && out.items[1].flags == Glass && !out.items[1].mesh.cut,"the glass");
+  check(out.items.size() == 4 && out.items[2].mesh.limit == 100 && static_cast<void*>(out.items[2].mesh.cut) == &texture
+        && out.items[2].mesh.key != out.items[0].mesh.key,"the fence");
+  check(out.items.size() == 4 && out.items[3].bones == 2 && out.bones.size() == 2 && out.items[3].mesh.key != out.items[0].mesh.key,"the body");
   if (out.bones.size() == 2) {
     const auto& b = out.bones[0].row;         // the arm comes first in this partition
     check(close(b[0],0) && close(b[1],-1) && close(b[4],1) && close(b[11],10) && close(b[3],0),"the arm beside the camera");
