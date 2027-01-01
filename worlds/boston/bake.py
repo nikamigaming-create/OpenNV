@@ -1,6 +1,6 @@
 """Makes a New Vegas mod out of a few cells of the player's own Fallout 4. The result may not be shared.
 
-python -m worlds.boston.bake pieces|merged|light|melded <x> <y> <x> <y> [--folder local/boston]
+python -m worlds.boston.bake pieces|merged|light|melded <x> <y> <x> <y> [--folder local/boston] [--around 4]
 
 pieces: every placed piece as its own reference, as Fallout 4 lists them. Triangles and pictures untouched.
 merged: the pieces Bethesda had merged stay merged: one shape for each surface in each quarter of a cell. Triangles and pictures untouched.
@@ -26,7 +26,7 @@ from PIL import Image, ImageOps
 from worlds.classic import archive
 from worlds.crosscountry.records import children, group, rec, sub
 
-from . import meld, nv, shapes, stuff
+from . import around, meld, nv, shapes, stuff
 from .block import CELL, COMMONWEALTH, Block, form
 from .owned import Files, Shared, number, text
 
@@ -36,7 +36,7 @@ OWN = 1 << 24
 MOST_SOLID = 30000                              # triangles in one collision body: their corners are counted with 16 bits
 QUARTER = 2048                                  # units along a quarter of a cell
 STOPS = {1, 2, 3, 4, 10, 13, 35}                # the layers of Fallout 4 that stop a walker
-READERS = max(2, (os.cpu_count() or 4) // 4)     # three versions can be made side by side
+READERS = max(2, (os.cpu_count() or 4) // 2)     # the other half stays free for a running game
 NEAR_ERROR, FAR_ERROR = 1.5, 14.                # how far, in units, a surface may move: 2 cm near by, 20 cm far off
 CHANGE = 4200                                   # units from which on a quarter shows its distant version: 60 m
 SMALL = 90                                      # what is less wide than this is not in the distant version
@@ -151,11 +151,11 @@ def tone(key):
     return ((a[..., :3] ** 2.2 * w).sum((0, 1)) / w.sum()) ** (1 / 2.2)
 
 
-def distant(parts, wanted, error=FAR_ERROR, share=OWN_PICTURE):
+def distant(parts, wanted, error=FAR_ERROR, share=OWN_PICTURE, small=SMALL):
     """What a quarter looks like from afar: large things only, coarse, and small surfaces in their middle colour on one shape."""
     rows = {}
     for look, some in parts.items():
-        kept = [r for r in some if np.ptp(r[0], axis=0).max() >= SMALL and not look.decal]
+        kept = [r for r in some if np.ptp(r[0], axis=0).max() >= small and not look.decal]
         if kept:
             rows[look] = nv.joined(kept)
     rows = lighter(rows, error)
@@ -351,10 +351,10 @@ class Numbers:
         return self.last
 
 
-def ground(block, new, drop, wanted):
+def ground(block, cells, new, drop, wanted):
     """The land's textures as New Vegas wants them, and the number that each of Fallout 4's gets."""
     files, _ = game()
-    used = {form(v[:4]) for c in block.cells for k, v in c.land or () if k in (b'BTXT', b'ATXT')} - {0}
+    used = {form(v[:4]) for c in cells for k, v in c.land or () if k in (b'BTXT', b'ATXT')} - {0}
     pictures, soils, numbers = b'', b'', {}
     for old in sorted(used):
         kind, said = block.grounds.get(old, (None, {}))
@@ -394,10 +394,14 @@ def land(rows, numbers):
     return out
 
 
-def bake(kind, corner, other, folder, places=None, lean=False):
+def bake(kind, corner, other, folder, places=None, lean=False, far=0):
     begun, light, drop = time.time(), kind == 'light', int(kind in ('light', 'melded')) + lean
     folder.mkdir(parents=True, exist_ok=True)
-    block, new = Block(corner, other), Numbers()
+    block, new = Block(np.array(corner) - far, np.array(other) + far), Numbers()
+    inside = lambda at, more=0: all(a - more <= b <= c + more for a, b, c in zip(corner, at, other))
+    beyond, scenery = [c for c in block.cells if not inside(c.at)], [r for r in block.refs if not inside(r.cell)]      # seen from the block, never walked to
+    block.cells, block.refs = [c for c in block.cells if inside(c.at)], [r for r in block.refs if inside(r.cell)]
+    cells = block.cells + [c for c in beyond if inside(c.at, around.LANDS)]
     print(f'{len(block.cells)} cells, {len(block.refs)} pieces, read in {time.time() - begun:.0f} s', flush=True)
     models, wanted, missing, statics, told = {}, {}, Counter(), {}, defaultdict(int)
     placed = defaultdict(list)                                                                              # cell: (model, place and turn, scale)
@@ -435,8 +439,15 @@ def bake(kind, corner, other, folder, places=None, lean=False):
                 for out, raw, middle, about in made:
                     models[out], statics[out] = raw, about
                     placed[c.at].append((out, (*middle, 0, 0, 0), 1.))
+        if beyond:
+            made, needs, said = around.surroundings(block, beyond, scenery, hands, np.load(places), drop, folder)
+            wanted.update(needs)
+            told.update(said)
+            for at, out, raw, hung, about in made:
+                models[out], statics[out] = raw, about
+                placed[at].append((out, (*hung, 0, 0, 0), 1.))
         print(f'{len(models)} models in {time.time() - begun:.0f} s', flush=True)
-        shots, soils, numbers = ground(block, new, drop, wanted)
+        shots, soils, numbers = ground(block, cells, new, drop, wanted)
         pictures = {**sheets, **dict(hands.map(picture, sorted(wanted.items()), chunksize=4))}
     pictures[FLAT] = levels(Image.new('RGBA', (8, 8), (128, 128, 255, 40)), 'DXT5')
     pictures[WHITE] = levels(Image.new('RGBA', (8, 8), (255, 255, 255, 255)), 'DXT1')
@@ -447,7 +458,7 @@ def bake(kind, corner, other, folder, places=None, lean=False):
         base[out] = new()
         stats += rec('STAT', base[out], sub('EDID', f'{NAME}{base[out] & 0xffffff:06X}') + sub('OBND', pack('<6h', *np.clip(said['box'], -32000, 32000))) + sub('MODL', out))
     world, root, blocks = new(), new(), defaultdict(lambda: defaultdict(bytes))
-    for c in block.cells:
+    for c in cells:
         inner = rec('LAND', new(), land(c.land, numbers), compress=True) if c.land else b''
         for out, place, scale in placed[c.at]:
             if out not in base:
@@ -461,7 +472,7 @@ def bake(kind, corner, other, folder, places=None, lean=False):
         cell = new()
         blocks[y // 32, x // 32][y // 8, x // 8] += rec('CELL', cell, sub('DATA', b'\0') + sub('XCLC', pack('<iiI', x, y, 0))) + children(cell, 9, inner)
     where, pictures['textures\\' + MAP] = chart(block.files, block.master)
-    low, high = np.array(corner) * CELL, (np.array(other) + 1) * CELL
+    low, high = np.min([c.at for c in cells], 0) * CELL, (np.max([c.at for c in cells], 0) + 1) * CELL
     head = sub('EDID', WORLD) + sub('FULL', 'Boston') + sub('CNAM', 0x8809b) + sub('DNAM', pack('<2f', 0, -30000)) + where + sub('INAM', 0x8809d)
     head += sub('DATA', b'\0') + sub('NAM0', pack('<2f', *low)) + sub('NAM9', pack('<2f', *high))
     cells = rec('CELL', root, sub('DATA', b'\0'), 0x400) + children(root, 8, b'')
@@ -487,7 +498,8 @@ if __name__ == '__main__':
     parser.add_argument('--folder', type=Path, default=Path('local/boston'))
     parser.add_argument('--places', type=Path, help='for melded: what route.py found')
     parser.add_argument('--lean', action='store_true', help='for melded: pictures and detail for a large area, where memory is the limit')
+    parser.add_argument('--around', type=int, default=0, metavar='CELLS', help='for melded: how far the city round the block goes on, as it looks from there')
     args = parser.parse_args()
     if args.kind == 'melded' and not args.places:
         parser.error('melded needs --places')
-    bake(args.kind, args.cells[:2], args.cells[2:], args.folder / args.kind, args.places, args.lean)
+    bake(args.kind, args.cells[:2], args.cells[2:], args.folder / args.kind, args.places, args.lean, args.around)

@@ -29,7 +29,8 @@ sys.path.append(str(KIT / 'tests'))
 OUT = Path(os.environ['FC_BOSTON_OUT'])
 FILM = os.environ.get('FC_BOSTON_FILM', '').split()                # which takes
 HUNT = os.environ.get('FC_BOSTON_QUEST')                  # the four cells have one, a larger area has none
-PLUGINS, EXTRA_MODS = ('FCBoston.esp', *(('FCBostonHunt.esp',) if HUNT else ())), ()
+FOLK = os.environ.get('FC_BOSTON_FOLK')                  # people.py's folder
+PLUGINS, EXTRA_MODS = ('FCBoston.esp', *(('FCBostonHunt.esp',) if HUNT else ()), *(('FCBostonFolk.esp',) if FOLK else ())), ()
 NAME = os.environ.get('FC_BOSTON_NAME', 'vr')
 RENDERER, DISPLAY = True, rt_trial.DISPLAY
 WISHES = (*rt_trial.renderer.WISHES, ('fDefaultMasterVolume', .5 if FILM else 0), ('fDefaultMusicVolume', 0), ('fMainMenuMusicVolume', 0))
@@ -39,6 +40,7 @@ LENS = ('spectator off', 'capture layers off', 'capture size 1920 1440', 'captur
 EYES = 1.65                                             # metres above the floor
 REST_L, REST_R = (-.20, 1.27, -.41, 10, 30, -14), (.20, 1.27, -.41, -10, 30, 14)      # hands of somebody who walks, high enough to be seen
 STREET, ALONG = (31264, -11296, 495), 165              # 39 clear metres down the middle of the block, past the truck
+SQUARE, TO_FIRE = (31650, -13420, 580), 339             # four metres from the fire, and towards it
 READY = 2.7                                             # he looks at his hands first, then he walks
 MACHINE, BEFORE = (27008, -13590, 507), (27008, -13890, 505)     # the front of the cigarette machine at the street, and four metres before it
 ARM = 72                                                # so far from its front he lets go of the stick, and comes to rest an arm's length away
@@ -55,7 +57,7 @@ def controls(root):
 
 def prepare(root):
     OUT.mkdir(parents=True, exist_ok=True)
-    return {'Boston': Path(os.environ['FC_BOSTON']), **({'Hunt': Path(HUNT)} if HUNT else {}), 'Controls': controls(root), **rt_trial.prepare(root)}
+    return {'Boston': Path(os.environ['FC_BOSTON']), **({'Hunt': Path(HUNT)} if HUNT else {}), **({'Folk': Path(FOLK)} if FOLK else {}), 'Controls': controls(root), **rt_trial.prepare(root)}
 
 
 def say(what, **told):
@@ -210,6 +212,63 @@ def measure():
         raise RuntimeError('The headset shows the same picture in two directions. These numbers do not count.')
 
 
+def people(rest=25):
+    """Where everybody is, and again a little later: who walks, who sits or leans, and whether anybody fell through the ground."""
+    who = json.loads((Path(FOLK) / 'about-folk.json').read_text())['who']
+
+    def asked(number):
+        told = wire.script('\n'.join(['ref rWho', 'begin function {}', f'let rWho := GetFormFromMod "FCBostonFolk.esp" "{number:06X}"',
+                                      'SetFunctionValue ($(rWho.GetPos X) + " " + $(rWho.GetPos Y) + " " + $(rWho.GetPos Z) + " " + $(rWho.GetSitting) + " " + $(rWho.GetDead) + " " + $(rWho.GetCurrentAIPackage))', 'end']))
+        return [float(v) for v in str(told).split()]
+
+    first = [asked(number) for number, *_ in who]
+    time.sleep(rest)
+    then = [asked(number) for number, *_ in who]
+    went = [math.dist(a[:3], b[:3]) for a, b in zip(first, then)]
+    kinds = {}
+    for (_, what, place), a, b, far in zip(who, first, then, went):
+        row = kinds.setdefault(what, [0, 0, 0, 0])
+        for k, yes in enumerate((True, far > 60, b[3] > 0, b[4] > 0 or abs(b[2] - place[2]) > 400)):
+            row[k] += yes
+    say('people', all=len(who), walked=sum(far > 60 for far in went), seated=sum(b[3] > 0 for b in then), lost=sum(row[3] for row in kinds.values()),
+        by_kind={what: dict(zip(('all', 'walked', 'seated', 'lost'), row)) for what, row in kinds.items()})
+
+
+def brightest(hours=(8, 10, 12, 14, 16, 18)):
+    """Sets the hour at which the sun reaches what he looks at."""
+    found = {}
+    for hour in hours:
+        do(f'set GameHour to {hour}')
+        time.sleep(2.5)
+        wire.eyes(OUT / f'{NAME}-hour.png')
+        seen = Image.open(OUT / f'{NAME}-hour-left.png').convert('L')
+        w, h = seen.size
+        found[hour] = ImageStat.Stat(seen.crop((w // 4, h // 3, w * 3 // 4, h))).mean[0]
+    best = max(found, key=found.get)
+    do(f'set GameHour to {best}')
+    say('light', hour=best, by_hour={k: round(v) for k, v in found.items()})
+    time.sleep(2)
+
+
+def square():
+    """He comes to the fire in the square and looks round at who is there."""
+    put(SQUARE)
+    face(TO_FIRE)
+    time.sleep(4)
+    p = person(seed=11)
+    for at, angles, take in ((.5, (10, -5, 1), .8), (2.4, (-22, -4, -1), .9), (4.6, (-46, -2, -2), 1.), (6.6, (-8, -6, 0), 1.), (8.6, (34, -3, 2), 1.1), (11.0, (52, -2, 1), .9), (13.0, (6, -6, 0), 1.1)):
+        p.glance(at, angles, take)
+    p.reach('r', 9.2, (.24, 1.36, -.42, -6, 30, 20), .8)
+
+    def go():
+        act(p, 'square')
+        headset('stick l 0 .32')
+        time.sleep(1.6)
+        headset('stick l 0 0')
+
+    film('square', 16, go)
+
+
 def street():
     """He looks at his hands and walks down the street."""
     long = 14
@@ -293,7 +352,7 @@ def machine():
     """He walks up to the cigarette machine and taps on it."""
     put(BEFORE)
     face(0)
-    time.sleep(3)
+    brightest()
 
     def go():
         act(approach(4), 'approach')
@@ -339,10 +398,12 @@ def run(profile):
     do('player.SetGhost 1', player.NO_FALLS, 'set GameHour to 13')
     headset(*LENS, f'head pose 0 {EYES} 0 0 -4 0')
     measure()
+    if FOLK:
+        people()
     try:
         for take in FILM:
             memory(f'before the take {take}')
-            {'street': street, 'wrist': wristboy, 'machine': machine}[take]()
+            {'street': street, 'square': square, 'wrist': wristboy, 'machine': machine}[take]()
     finally:
         wire.headset('act stop', 'input clear', 'spectator off')
     say('complete')

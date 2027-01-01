@@ -10,11 +10,12 @@ from pathlib import Path
 
 import numpy as np
 
-from worlds.boston import attached, bake, meld, meter, nv, owned, pex, settled as settlements, solid, stuff
+from worlds.boston import around, attached, bake, meld, meter, nv, owned, paths, people, pex, settled as settlements, solid, stuff
 from worlds.boston.attached import Thing
 from worlds.boston.certain import settled
 from worlds.boston.pex import Function, Name, Object, Property
 from worlds.boston.translate import Book, Context, translate
+from worlds.plugin_records import fields
 
 N = Name
 
@@ -349,6 +350,62 @@ class Measuring(unittest.TestCase):
         rows['ms'][7], rows['draws'][7] = 60, 900
         got = meter.summary(rows)
         self.assertEqual([got[k] for k in ('median', 'work', 'p99', 'worst', 'over25', 'over50', 'draws', 'most_draws')], [10, 4, 10, 60, 1, 1, 500, 900])
+
+
+
+def walkable(points, triangles, links=()):
+    """A mesh of walking paths as Fallout 4 writes it. ``triangles``: (corners, sides, marks)."""
+    raw = struct.pack('<IIIhhI', 15, 0, 0x3c, 0, 0, len(points)) + np.float32(points).tobytes() + struct.pack('<I', len(triangles))
+    raw += b''.join(struct.pack('<3H3hfBHH', *corners, *sides, 0., 0, marks, 0) for corners, sides, marks in triangles)
+    return raw + struct.pack('<I', len(links)) + b''.join(struct.pack('<IIHB', *link) for link in links)
+
+
+class Walking(unittest.TestCase):
+    def setUp(self):
+        square = [(0, 0, 0), (100, 0, 0), (100, 100, 0), (0, 100, 0)]
+        first = walkable(square, [((0, 1, 2), (-1, 0, 1), 0x802), ((2, 3, 0), (1, -1, 0), 0x801)], [(0, 9, 0, 2), (1, 9, 0, 0)])
+        second = walkable([(x + 100, y, 20) for x, y, _ in square], [((0, 1, 2), (-1, -1, -1), 0x840)])
+        self.meshes = {8: paths.read(first, (0, 0), 8), 9: paths.read(second, (1, 0), 9)}
+
+    def test_a_ledge_to_jump_over_is_an_edge_and_a_way_on_is_a_link(self):
+        self.assertEqual(paths.neighbours(self.meshes[8], 0, self.meshes), [None, (9, 0), (8, 1)])
+        self.assertEqual(paths.neighbours(self.meshes[8], 1, self.meshes), [None, None, (8, 0)])
+
+    def test_a_way_to_a_mesh_that_is_not_there_ends(self):
+        self.assertIsNone(paths.neighbours(self.meshes[8], 0, {8: self.meshes[8]})[1])
+
+    def test_new_vegas_gets_every_corner_triangle_and_link(self):
+        made, listing = paths.records(self.meshes, 5, {(0, 0): 6, (1, 0): 7}, {8: 108, 9: 109})
+        said = dict(fields(made[0, 0][24:]))
+        self.assertEqual(struct.unpack('<6I', said[b'DATA'])[:4], (6, 4, 2, 1))
+        self.assertEqual(struct.unpack_from('<6hI', said[b'NVTR']), (0, 1, 2, -1, 0, 1, 0x802))
+        self.assertEqual(struct.unpack('<IIH', said[b'NVEX']), (0, 109, 0))
+        self.assertEqual(listing[:4], b'NAVI')
+
+    def test_people_stand_on_the_path_and_not_beside_it(self):
+        ground = people.Ground(self.meshes)
+        self.assertAlmostEqual(ground.at(50, 20), 0)
+        self.assertAlmostEqual(ground.at(180, 20), 20)
+        self.assertIsNone(ground.at(500, 20))
+
+
+class Around(unittest.TestCase):
+    def test_what_is_far_off_is_coarser(self):
+        low, high = np.array((0, 0)), np.array((4096, 4096))
+        self.assertEqual(around.off(low, high, low, high), 0)
+        self.assertEqual(around.off(low + (7096, 0), high + (7096, 0), low, high), 3000)
+        self.assertEqual([around.by(around.LESS, d) for d in (0, 3000, 9000)], [0, 1, 2])
+
+    def test_a_house_behind_a_house_is_left_out(self):
+        def wall(y, wide, high):
+            a, b, c, d = (-wide, y, 0), (wide, y, 0), (wide, y, high), (-wide, y, high)
+            return [[a, b, c], [a, c, d]]
+
+        corners = np.array(wall(1000, 2000, 1000) + wall(3000, 300, 300) + wall(6000, 300, 9000), float)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            meld.library(Path(folder))
+            seen = around.watched(corners, np.ones(6, bool), np.array([[0., 0, 100], [40, 0, 100]]), Path(folder))
+        self.assertEqual(seen.tolist(), [True, True, False, False, True, True])
 
 
 if __name__ == '__main__':
