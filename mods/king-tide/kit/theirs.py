@@ -20,7 +20,12 @@ THINGS = {
     'deck': (0x45073, -7), 'piles': (0x4525f, -98), 'steps': (0xf1cd8, -46), 'shed': (0xf1cd7, 54),       # placed by what one walks on: boards, highest step, sill of the door
     'counter': (0x7df84, 0), 'counter end': (0x7dfed, 0), 'fuel tank': (0xf21b2, 0), 'storm lantern': (0x10b187, 8), 'lawn chair': (0xf203b, 32),
     'branches': (0x5de9e, 17), 'ribcage': (0x24449, 21), 'bench': (0xe8ec2, 0), 'clock': (0xe8ebf, 0), 'desk lamp': (0x8b5db, 0), 'key': (0x135036, 0), 'bare hook': (0x135037, 0),
-    'whiskey': (0x32c75, 0), 'beer': (0x15197, 9), 'nuka-cola': (0x1519e, 11), 'squirrel': (0x31949, 3), 'stimpak': (0x15169, 9), 'cigarettes': (0x34069, 6), 'radaway': (0x15167, 0)}
+    'whiskey': (0x32c75, 0), 'beer': (0x15197, 9), 'nuka-cola': (0x1519e, 11), 'squirrel': (0x31949, 3), 'stimpak': (0x15169, 9), 'cigarettes': (0x34069, 6), 'radaway': (0x15167, 0),
+    # The garage. Its layout says the height of each thing's middle itself.
+    'end wall': (0x139bac, 0), 'great door': (0xe2a90, 0), 'cage lamp': (0x228a3, 0), 'work lamp': (0x36c01, 0), 'water stain': (0x17699b, 0), 'exit sign': (0x68dc4, 0), 'dividers': (0x69fb6, 0),
+    'open gate': (0xbd847, 0), 'ticket machine': (0xbd7b3, 0), 'farm truck': (0xce9a6, 0), 'old sedan': (0x1cccb, 0), 'blue sedan': (0x15608, 0), 'black car': (0xd7c02, 0), 'golf cart': (0x10658b, 0),
+    'lift': (0xa9a30, 0), 'lathe': (0xcd52f, 0), 'drill press': (0xcd52e, 0), 'grinder': (0xcd530, 0), 'bench': (0x127b85, 0), 'engine': (0xcbc8e, 0), 'tool cart': (0x10466a, 0), 'tool locker': (0x167af5, 0),
+    'metal shelf': (0x1cc27, 0), 'bent shelf': (0x1cc94, 0), 'notices': (0x2555d, 0), 'oil drum': (0x1e009, 0), 'red drum': (0xf217b, 0), 'tyre pile': (0x40c41, 0), 'tyre stack': (0xb834d, 0), 'wheel': (0x14e7b, 0)}
 # Things of ours that wear a model of the game, because a script, a door or another record knows them by our number, or because they come from
 # a part of it that is not our master: (model, lowest corner, highest corner, in units).
 MODELS = {
@@ -34,7 +39,12 @@ MODELS = {
     'Eggs': ('DLC03\\Clutter\\BrahminEgg\\DLC03BrahminEggPile02.NIF', (-82, -71, 0), (82, 71, 35)),
     'Log': ('Landscape\\Trees\\TreeWastelandHardwoodLog01.NIF', (-379, -182, -83), (345, 56, 94)),
     'SunkBoat': ('Vehicles\\Boat03a.nif', (-61, -124, -27), (61, 124, 27)),
-    'Reception': ('NVDLC01\\dungeons\\casino\\Restaurant\\NVDLC01_SMRestaurant_ReceptionDeskShort.NIF', (-45, -89, 0), (36, 89, 79))}
+    'Reception': ('NVDLC01\\dungeons\\casino\\Restaurant\\NVDLC01_SMRestaurant_ReceptionDeskShort.NIF', (-45, -89, 0), (36, 89, 79)),
+    'Tunnel': ('Dungeons\\CarTunnel\\CarTunnelStr01.NIF', (-640, -1036, -25), (641, 939, 696)),
+    'TunnelNiche': ('Dungeons\\CarTunnel\\CarTunnelStr02.NIF', (-640, -944, -25), (641, 943, 703)),
+    'TunnelDoor': ('Dungeons\\CarTunnel\\CarTunnelStr01TransUtility.NIF', (-512, -883, -25), (640, 895, 968)),
+    'StrippedCar': ('Vehicles\\CarHulk02.nif', (-314, -113, -57), (201, 107, 75)),
+    'PlanBoard': ('DLCAnch\\Clutter\\Corkboards\\DLCAnchCorkboard02.NIF', (-77, -20, -106), (76, 29, 40))}
 DEAD = 0xa11f6                            # some traveller, dead
 RAIDERS = {'gun': 0x2961f, 'rifle': 0x7f4de, 'blade': 0x2961c}         # lists of people from which the game picks one
 WANDERS = 0x1fd89                         # a package: walk about near the place where it began
@@ -62,12 +72,13 @@ def borrowed(kind, number):
     raise ValueError(f'{kind} {number:x} is not in the game')
 
 
-def laid(rows, first, unit, reach):
+def laid(rows, first, unit, reach, worn=None):
     """Records for things that lie about, by the cell they lie in. ``rows``: (name in THINGS, place of its foot in metres, way it looks, and
-    its size if that is not 1)."""
+    its size if that is not 1). ``worn``: our own forms of things out of MODELS, by name."""
+    worn = worn or {}
     cells = {}
     for n, (name, at, way, *size) in enumerate(rows):
-        base, foot = THINGS[name]
+        base, foot = (worn[name], 0) if name in worn else THINGS[name]
         size = size[0] if size else 1.
         spot = tuple(np.round(np.array(at, float) * unit + (0, 0, foot * size), 2))      # the game keeps no more than that, and the edge of a cell lies there
         cell = tuple(int(np.clip(v // CELL, -reach, reach - 1)) for v in spot[:2])

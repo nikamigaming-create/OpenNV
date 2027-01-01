@@ -22,6 +22,7 @@ import row
 import squad
 import swampland
 import talk
+import valet
 from kit import nif, nights, theirs
 from kit.building import FOLDER, Build, turn
 from kit.creature import family
@@ -346,18 +347,20 @@ def build(out, morning=False):
     miami = world(WORLD, PERSISTENT, KEY + 'Miami', 'King Tide', (CLIMATE, WATER, TONE), (SEABED, SEA_LEVEL), REACH, cells, stays)
     glades = swampland.build(out, still, SOUND['swamp'])
     looks, room, words = light(morning), doors.room(out, still, WATER), talk.records()
+    garage, garage_ways = valet.cell(WATER, SOUND['boat_idle'])
+    still['STAT'] += valet.worn()
     for kind, rows in squad.records(ORDERS, KEY).items(): words[kind] = words.get(kind, b'') + rows
     words['PACK'] += swampland.packages()
 
     kin = b''.join(family(form, f'{KEY}{name.capitalize()}s') for name, form in FAMILIES.items())
-    data = group('FACT', 0, kin) + group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('NPC_', 0, company.records(KEY)) + group('LIGH', 0, lights + glades.lights + doors.lights()) + group('DOOR', 0, doors.records())
-    data += b''.join(group(kind, 0, rows) for kind, rows in {k: looks.get(k, b'') + glades.looks.get(k, b'') for k in (*looks, *glades.looks)}.items()) + group('CELL', 0, room) + group('NAVI', 0, listing(listed, glades.listed)) + group('WRLD', 0, miami + glades.world)
-    data += group('IDLE', 0, acts) + group('BPTD', 0, bodies) + b''.join(group(kind, 0, rows + (row.quest() if kind == 'QUST' else b'')) for kind, rows in words.items()) + group('MISC', 0, row.page(out))
+    data = group('FACT', 0, kin) + group('SOUN', 0, sounds + valet.whine()) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive + valet.robot()) + group('NPC_', 0, company.records(KEY)) + group('LIGH', 0, lights + glades.lights + doors.lights() + valet.lights()) + group('DOOR', 0, doors.records())
+    data += b''.join(group(kind, 0, rows) for kind, rows in {k: looks.get(k, b'') + glades.looks.get(k, b'') for k in (*looks, *glades.looks)}.items()) + group('CELL', 0, room + garage) + group('NAVI', 0, listing(listed, glades.listed, garage_ways)) + group('WRLD', 0, miami + glades.world)
+    data += group('IDLE', 0, acts) + group('BPTD', 0, bodies) + b''.join(group(kind, 0, rows + (row.quest() + valet.quest() if kind == 'QUST' else b'')) for kind, rows in words.items()) + group('MISC', 0, row.page(out) + valet.ticket()) + group('NOTE', 0, valet.plan())
     write_skins(out, PLUGIN, company.EVERYBODY)
     shutil.copytree(HERE / 'data', out, dirs_exist_ok=True)
     squad.ship(out)
-    (out / PLUGIN).write_bytes(plugin(data, doors.NEXT, 'King Tide by Filthy Casuals'))
-    print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths) + glades.paths} walkable meshes')
+    (out / PLUGIN).write_bytes(plugin(data, valet.NEXT, 'King Tide by Filthy Casuals'))
+    print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths) + glades.paths + 1} walkable meshes')
 
 
 if __name__ == '__main__': build(Path(sys.argv[1]), 'morning' in sys.argv[2:])

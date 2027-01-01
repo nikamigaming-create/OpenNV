@@ -1,6 +1,6 @@
 """Reads a finished mod folder as the game would and says what is wrong: forms used twice, things that lie nowhere, models and pictures
 that are missing, doors that do not lead back, goals that point nowhere, stages nobody can reach, things outside their square, and people
-without a recording.
+without a recording. Lines that are known to wait for theirs are only listed.
 
 python check.py <mod folder>
 """
@@ -14,9 +14,11 @@ from pathlib import Path
 sys.path[:0] = [str(Path(__file__).parent / 'things'), str(Path(__file__).parent / 'animals'), str(Path(__file__).parents[1] / 'squad')]
 from kit.people import fields
 from kit.records import OWN
-from row import GOALS, STAGES
-from talk import HAS_SCRIPT, file, spoken
+import row
+import valet
+from talk import HAS_SCRIPT, PARKING, ROW, file, spoken
 
+QUESTS = (ROW, row), (PARKING, valet)
 OWN_BYTE, PLACED = OWN >> 24, ('REFR', 'ACHR', 'ACRE')
 SQUARE, PERSISTENT, NO_FAST_TRAVEL = 4096, 0x400, 2
 
@@ -67,6 +69,20 @@ def installation(mod):
                 yield f'Stale script {relative}'
 
 
+def begun(quest):
+    """The stages of a quest that somebody brings about: an answer, or a script by the name rQuest and its number."""
+    stages = {line.goes_to for _, speaker, _, line in spoken() if speaker.quest == quest}
+    for path in (Path(__file__).parent / 'data').rglob('*.txt'):
+        text = path.read_text()
+        if f'let rQuest := GetFormFromMod "KingTide.esp" "{quest & 0xffffff:06X}"' in text: stages |= {int(stage) for stage in re.findall(r'SetStage rQuest (\d+)', text)}
+    return stages
+
+
+def waiting(mod):
+    """Lines that are written and not yet spoken."""
+    return [f'{speaker.name}: "{line.answer}"' for number, speaker, topic, line in spoken() if not line.recorded and not (mod / f'{file(number, speaker, topic)}.wav').exists()]
+
+
 def faults(mod):
     yield from installation(mod)
     rows = list(read((mod / 'KingTide.esp').read_bytes()))
@@ -91,14 +107,14 @@ def faults(mod):
             if not (mod / picture).exists(): yield f'{path.name} asks for {picture}, which is missing'
     astray = collections.Counter(world for world, *_ in outside((mod / 'KingTide.esp').read_bytes()) if world == 'KTGlades')
     yield from (f'{many} things in {world} lie outside the square they are filed under' for world, many in astray.items())
-    yield from (f'the goal "{words}" points at {who:x}, which is nowhere' for _, words, who in GOALS if who not in forms)
+    yield from (f'the goal "{words}" points at {who:x}, which is nowhere' for _, quest in QUESTS for _, words, who in quest.GOALS if who not in forms)
     yield from (f'answer {form:x} has a script that the game never looks for, or none and says it has' for kind, form, kept in rows if kind == 'INFO' and bool(kept.get('SCDA')) != bool(kept['FLAGS'] & HAS_SCRIPT))
-    begun = {line.goes_to for *_, line in spoken()}
-    yield from (f'nobody can bring about stage {stage}' for stage, *_ in STAGES if stage not in begun)
-    yield from (f'{speaker.name} has no recording of "{line.answer}"' for number, speaker, topic, line in spoken() if not (mod / f'{file(number, speaker, topic)}.wav').exists())
+    yield from (f'nobody can bring about stage {stage} of {form:x}' for form, quest in QUESTS for stage, *_ in quest.STAGES if stage not in begun(form))
+    yield from (f'{speaker.name} has no recording of "{line.answer}"' for number, speaker, topic, line in spoken() if line.recorded and not (mod / f'{file(number, speaker, topic)}.wav').exists())
 
 
 if __name__ == '__main__':
     found = list(faults(Path(sys.argv[1])))
     print('\n'.join(found) or 'nothing is wrong')
+    print(*(f'still to be spoken by {line}' for line in waiting(Path(sys.argv[1]))), sep='\n')
     sys.exit(bool(found))

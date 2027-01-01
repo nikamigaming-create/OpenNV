@@ -6,12 +6,13 @@ import doors
 import swampland
 from kit.building import Build
 from kit.models import write
+from kit.quests import ENDS, quest as quest_record
 from kit.records import OWN, P, field, record
-from kit.scripts import CAPS, script
+from kit.scripts import CAPS
 from talk import ROW
 
 PAGE, REWARD = OWN | 0x2628, 250
-QUEST_THING, ENDS = 0x400, 1
+QUEST_THING = 0x400
 ARDITH, NELL = swampland.ARDITH_AT, swampland.NELL_AT
 GOALS = ((10, "Take Nell's airboat to Miami and ask the night clerk who rang first.", doors.INSIDE), (20, 'Show Ardith the page from the guest book.', ARDITH), (30, 'Tell Nell what Ardith said.', NELL))
 # What happens at each stage, and whether the quest ends with it.
@@ -21,11 +22,7 @@ STAGES = ((10, 0, (('SetObjectiveDisplayed', ROW, 10, 1), ('ForceActiveQuest', R
           (40, ENDS, (('SetObjectiveCompleted', ROW, 30, 1), ('AddItem', CAPS, REWARD))))
 
 
-def quest():
-    said = field('EDID', 'KTRow') + field('FULL', 'Separate Rooms') + field('DATA', P('<BB2xf', 1, 55, 0))
-    for stage, ends, calls in STAGES: said += field('INDX', P('<H', stage)) + field('QSDT', bytes((ends,))) + script(*calls)
-    for goal, words, who in GOALS: said += field('QOBJ', P('<I', goal)) + field('NNAM', words) + field('QSTA', P('<II', who, 0))
-    return record('QUST', ROW, said)
+def quest(): return quest_record(ROW, 'KTRow', 'Separate Rooms', STAGES, GOALS)
 
 
 def page(out):

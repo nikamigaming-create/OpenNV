@@ -1,0 +1,71 @@
+; Valet Parking, twenty times a second: the ticket, the lift, and the car in its place. The valet's answers bring about stages 20 and 25.
+; _KTCar: the King Tide, made once in a game. _KTWayOut: how far the car and its driver are on the way out, see WayOut.txt.
+; _KTGarageFlooded: whether the garage is under water. High and Dry will decide that. Until it is built nobody sets this, and the garage is dry.
+ref rQuest
+ref rThing
+ref rCar
+ref rPlace
+ref rCall
+int iStage
+int iFlooded
+begin function {}
+    let rQuest := GetFormFromMod "KingTide.esp" "002794"
+    if (IsFormValid rQuest) == 0 || MenuMode
+        return
+    endif
+    let iStage := GetStage rQuest
+    if iStage >= 30
+        ; This mark is forgotten when the game is closed, so it is set again and again. The truck stop reads it.
+        player.AuxVarSetFlt "*FCKingTide" 1
+    elseif iStage < 10
+        let rThing := GetFormFromMod "KingTide.esp" "00279A"
+        if player.GetItemCount rThing
+            SetStage rQuest 10
+        endif
+    endif
+
+    if player.AuxVarGetFlt "_KTWayOut" == 0
+        let rThing := GetFormFromMod "KingTide.esp" "002608"
+        if eval (player.GetParentCell) == rThing
+            let iFlooded := player.AuxVarGetFlt "_KTGarageFlooded"
+            let rThing := GetFormFromMod "KingTide.esp" "002798"
+            if iFlooded != rThing.GetInteractionDisabled
+                rThing.SetInteractionDisabled iFlooded
+            endif
+            return
+        endif
+        let rThing := GetFormFromMod "KingTide.esp" "002790"
+        if eval (player.GetParentCell) != rThing
+            return
+        endif
+    endif
+    if (IsModLoaded "FCRoadCars.esp") == 0 || (IsModLoaded "New Vegas Drivables.esm") == 0
+        player.AuxVarErase "_KTWayOut"
+        return
+    endif
+
+    let rCar := player.AuxVarGetRef "_KTCar"
+    if eval !(IsReference rCar) && iStage < 30
+        let rThing := GetFormFromMod "FCRoadCars.esp" "000848"
+        if (IsFormValid rThing) == 0
+            return
+        endif
+        let rPlace := GetFormFromMod "KingTide.esp" "00279C"
+        let rCar := rPlace.PlaceAtMe rThing 1
+        rCar.SetPersistent 1
+        player.AuxVarSetRef "_KTCar" rCar
+        ; One hears her before one sees her.
+        let rThing := GetFormFromMod "KingTide.esp" "00279F"
+        rThing.Enable
+        let rThing := GetFormFromMod "KingTide.esp" "0027A0"
+        rThing.Enable
+        return
+    endif
+    if iStage == 10
+        SetStage rQuest 15
+    endif
+    let rCall := CompileScript "KingTide/WayOut.txt"
+    if eval IsFormValid rCall
+        Call rCall rCar
+    endif
+end

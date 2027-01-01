@@ -123,7 +123,8 @@ def places(forms, frogs):
         # For the truck of the other lands. New places go to the end, so that the numbers of the old ones stay.
         ('Wake', HEADING, tuple(station.spot(98, over=.1)), 194, 'REFR', 1.), ('TruckStand', HEADING, tuple(station.spot(108.5)), 198, 'REFR', 1.), ('RoadOut', HEADING, tuple(station.spot(114, over=.1)), 20, 'REFR', 1.),
         ('PartNest', HEADING, on(-4.6, 8.4, .1), 30, 'REFR', 1.), ('PartCamp', HEADING, on(30.6, -32.4, .1), 230, 'REFR', 1.),
-        ('MotherHome', HEADING, on(3.9, 9.6, .1), 200, 'REFR', 1.), ('MotherBath', HEADING, on(5., -9.5, .1), 180, 'REFR', 1.), ('Drag', forms.get('Drag', 0), (0, 0, 0), 0, 'REFR', 1.)]
+        ('MotherHome', HEADING, on(3.9, 9.6, .1), 200, 'REFR', 1.), ('MotherBath', HEADING, on(5., -9.5, .1), 180, 'REFR', 1.), ('Drag', forms.get('Drag', 0), (0, 0, 0), 0, 'REFR', 1.),
+        ('CarStand', HEADING, tuple(station.spot(99.5, over=.1)), 18, 'REFR', 1.)]          # where the hotel's own road comes up, behind the truck. New places go to the end
 
 
 def grounds():

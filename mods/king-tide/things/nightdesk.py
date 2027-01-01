@@ -12,8 +12,11 @@ WELL_AT = -.6, 1.55, 3.2, 2.85                                # the hole in the 
 WATER, DEEP = -.95, -4.2                                      # where the sea stands on the stairs, and as far down as they are built
 WAY_OUT, ARRIVAL, CLERK_AT = (EAST - .1, -1.5, 0), (2.5, -1.5, .05), (-2.75, -.7, .03)
 LAMP, WELL = (-1.75, .35, 1.62), (2.4, 2.2, -.6)
+LIFT, FROM_LIFT = (-1.85, NORTH - .22, 80 / 70), (-1.85, 2.1, .05)      # the service lift down to the garage: its door, whose middle is 80 units up, and where one steps out
 RECEPTION, TOP = (-1.72, -.68, 0), 1.13                       # the desk, and how high it is
 BOARD = WEST + .04, -1.75, 1.25                               # the board with the keys: its face, its south end, its foot
+SECOND_HOOK = BOARD[0] + .02, BOARD[1] + .283, BOARD[2] + .85 # where the ticket for the garage hangs
+TICKET_TURN = 0, -90, 0                                       # upright, its face into the room
 
 
 def words(b, text, size, at, material, thick, way=0):
@@ -57,9 +60,9 @@ def desk(b, chance):
 
 
 def keys():
-    """Forty four hooks with the keys of the game. Eleven oh one is out."""
+    """Forty four hooks with the keys of the game. Eleven oh one is out, and on the second hook hangs no key but the ticket for its car."""
     face, y0, z0 = BOARD
-    return [('key' if n else 'bare hook', (face, y0 + .1 + (n % 11) * .183, z0 + .93 - (n // 11) * .24), 0) for n in range(44)]
+    return [('key' if n > 1 else 'bare hook', (face, y0 + .1 + (n % 11) * .183, z0 + .93 - (n // 11) * .24), 0) for n in range(44)]
 
 
 def room():
@@ -73,6 +76,9 @@ def room():
     words(b, 'LOBBY', .34, (.5, NORTH - .035, 1.72), 'red', .026)      # the state of things: an arrow that points down the stairs
     for a in ((1.35, 1.95), (1.35, 1.95)): b.rod('red', [(a[0], NORTH - .04, 1.99), (2.05, NORTH - .04, 1.62)], .022, 7)
     b.rod('red', [(1.78, NORTH - .04, 1.62), (2.05, NORTH - .04, 1.62), (2.0, NORTH - .04, 1.86)], .022, 7)
+    x, front = LIFT[0], NORTH - .26
+    b.box('rubber', (x - .93, NORTH - .045, 0), (x + .93, NORTH, 2.52), .002, .3)      # the dark of the shaft, between the leaves of the door
+    for low, high in (((x - 1.05, 0), (x - .92, 2.56)), ((x + .92, 0), (x + 1.05, 2.56)), ((x - 1.05, 2.5), (x + 1.05, 2.64))): b.box('steel', (low[0], front, low[1]), (high[0], NORTH, high[1]), .008, .7)      # the lift
     for low, high in (((EAST - .2, SOUTH), (EAST, SOUTH + .2)), ((WEST, NORTH - .2), (WEST + .2, NORTH))): b.box('pink', (*low, 0), (*high, HIGH), .02, .85)
     b.turned('glass', [(0, -.12), (.10, -.10), (.16, -.03), (.17, 0)], (.4, 0, HIGH), sides=20), b.turned('yolk', [(.19, -.02), (.19, 0)], (.4, 0, HIGH), sides=20)
     return b

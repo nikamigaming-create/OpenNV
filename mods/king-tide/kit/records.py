@@ -35,9 +35,11 @@ def group(label, kind, data):
 
 
 def placed(form, base, at, turn=0., *, kind='REFR', name='', persistent=False, size=1., more=b'', flags=0):
+    """A thing in its place. ``turn``: the way it looks in degrees, or its turn round all three axes."""
     said = (field('EDID', name) if name else b'') + field('NAME', base) + more
     if size != 1: said += field('XSCL', P('<f', size))
-    said += field('DATA', P('<6f', *at, 0, 0, math.radians(turn)))
+    turns = turn if isinstance(turn, tuple) else (0, 0, turn)
+    said += field('DATA', P('<6f', *at, *map(math.radians, turns)))
     return record(kind, form, said, flags | (0x400 if persistent else 0))
 
 
