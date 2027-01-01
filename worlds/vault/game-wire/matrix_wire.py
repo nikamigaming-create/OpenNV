@@ -137,10 +137,10 @@ def walk():
 
 def there(first, stop_at_first=False):
     """The last number, or the first one, that the game has given to something it made itself, out of the thousand from ``first`` on. 0 for none."""
-    # BuildRef makes a reference out of any number. Only IsFormValid says whether something has it.
+    # BuildRef makes a reference out of any number. Only IsFormValid says whether something has it. The game takes no reference called r.
     done = 'SetFunctionValue i\nreturn' if stop_at_first else 'let iLast := i'
-    return int(float(wire.script(f'int i\nint iLast\nref r\nbegin function {{}}\nlet i := {first}\nwhile i < {first + 1000}\nlet r := BuildRef 255 i\n'
-                                 f'if IsFormValid r\n{done}\nendif\nlet i += 1\nloop\nSetFunctionValue iLast\nend')))
+    return int(float(wire.script(f'int i\nint iLast\nref rThing\nbegin function {{}}\nlet i := {first}\nwhile i < {first + 1000}\nlet rThing := BuildRef 255 i\n'
+                                 f'if IsFormValid rThing\n{done}\nendif\nlet i += 1\nloop\nSetFunctionValue iLast\nend')))
 
 
 def newest():
@@ -165,7 +165,7 @@ def made(since):
             empty += 1000
             continue
         last, empty = number, 0
-        thing = f'ref r\nbegin function {{}}\nlet r := BuildRef 255 {number}\nif IsReference r\nlet r := r.GetBaseForm\nendif\nSetFunctionValue r\nend'
+        thing = f'ref rThing\nbegin function {{}}\nlet rThing := BuildRef 255 {number}\nif IsReference rThing\nlet rThing := rThing.GetBaseForm\nendif\nSetFunctionValue rThing\nend'
         found[wire.script(thing)] += 1
     return last, found
 
