@@ -60,8 +60,10 @@ def drive_in(back, side, top, rough):
     # Over the arch it is no higher than the wall, or one would see its edge. One step behind that it closes over the tube.
     lift = np.minimum(lift, 745 + .9 * np.hypot(np.maximum(0, side - SPREAD), np.maximum(0, back - tunnels.BEGINS)))
     behind = back - tunnels.BEGINS
-    crest = np.where(behind > 0, OVER + (.35 + .2 * rough) * behind, CROWN)
-    broad = crest - np.maximum(0, side - tunnels.WIDE) * (.42 + .25 * rough)        # as a ridge, not as a ramp on top of the hill
+    # A ridge with a round back that runs out into the hills on both sides, and not a ramp on top of them.
+    crest = OVER + (.27 + .24 * rough) * np.maximum(0, behind) - .3 * side * fade((behind - 600) / 3000)
+    crest = np.where(behind > 0, np.maximum(crest, OVER), CROWN)
+    broad = crest - np.maximum(0, side - tunnels.WIDE) * (.27 + .2 * rough)
     lift = np.where((behind >= 0) & ((side < tunnels.WIDE) | (behind > 0)), np.maximum(lift, broad), lift)
     flat = fade((back - LEVEL_AT) / 300) * (back <= WALL_AT) * fade((SPREAD - side) / (SPREAD - MOUTH))
     return lift, flat

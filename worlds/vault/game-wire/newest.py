@@ -5,6 +5,7 @@ private_run.py hands every flat trial to ``use``. FC_LIGHT=100 traces the light 
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
@@ -45,7 +46,9 @@ def select_graphics(profile, resources):
                          READY / 'OpenNV/Graphics' if LIGHT else None)
     if drawn != 'flat':
         raise RuntimeError(f'Expected the flat renderer, got {drawn}')
-    print('Graphics build', sound()[:12], 'traced light', LIGHT, flush=True)
+    said = f'Graphics build {sound()[:12]}, traced light {LIGHT}'
+    (REPO / 'local/newest-run.txt').write_text(f'{time.strftime("%F %T")} {said}\n')
+    print(said, flush=True)
 
 
 def use(trial):

@@ -381,8 +381,10 @@ class Country:
         self.shape = surface.heights.shape
         self.high = surface.heights.astype('f4') * 8
         self.weights = weights(surface, self.shape)
-        self.wild = fade((surface.onroad - 290) / 130) * fade(surface.parcel / 370) * fade(surface.lots / 370)
-        self.beside = fade((1500 - surface.onroad) / 800)
+        # Behind the arch the road is inside the mountain, and nothing of it shows in what lies on top.
+        off = surface.onroad + 4000 * fade((np.abs(surface.axis)[:, None] - surface.r.mouths - 1900) / 400)
+        self.wild = fade((off - 290) / 130) * fade(surface.parcel / 370) * fade(surface.lots / 370)
+        self.beside = fade((1500 - off) / 800)
 
     def where(self, kind, share, seed):
         """A mask over the stretch that takes about so much of the ground, in the shape that belongs to the kind."""
