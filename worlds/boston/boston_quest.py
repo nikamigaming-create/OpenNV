@@ -65,7 +65,7 @@ def standing():
                 shown=ask(f'GetObjectiveDisplayed rQuest {GOAL}', rQuest=QUEST), done=ask(f'GetObjectiveCompleted rQuest {GOAL}', rQuest=QUEST),
                 has_note=ask('player.GetHasNote rNote', rNote=NOTE), read=ask('GetNoteRead rNote', rNote=NOTE),
                 in_case=ask(f'rBox.GetItemCount ({RIFLE})', rBox=BOX), rifles=ask(f'player.GetItemCount ({RIFLE})'), body_dead=ask('rBody.GetDead', rBody=BODY),
-                marker=[ask(said, rMark=MARK) for said in ('GetMapMarkerVisible rMark', 'rMark.GetMapMarkerVisible')])
+                marker=ask('rMark.GetMapMarkerVisible', rMark=MARK))
 
 
 def tell(what, picture=True):
@@ -84,6 +84,36 @@ def until(what, test, seconds=8):
         time.sleep(.15)
     tell(f'failed {what}')
     raise RuntimeError(f'Not after {seconds} s: {what}')
+
+
+def understood():
+    """Whether the game takes every script of the quest, and the script that starts them. That one is a single piece: one bad line and nothing begins."""
+    home = Path(os.environ['FC_BOSTON_QUEST']) / 'NVSE'
+    files = sorted(p.relative_to(home / 'user_defined_functions').as_posix() for p in home.rglob('FCBoston/*.txt'))
+    bad = [name for name in files if ask(f'IsFormValid (CompileScript "{name}")') != 1]
+    lines = (home / 'plugins/scripts/ln_FCBoston.txt').read_text('cp1252').splitlines()
+    names, steps = [x for x in lines if x.startswith('ref ')], [x for x in lines if x and not x.startswith('ref ')]
+
+    def taken(some):
+        """Compiled and never run."""
+        return wire.script('\n'.join([*names, 'begin function {}', 'if 0', *some, 'endif', 'SetFunctionValue 1', 'end'])) in ('1', '1.0')
+    say('understood', files=len(files), not_taken=bad, lines_not_taken=sorted({x for x in steps if not taken([x])}), whole=taken(steps))
+
+
+def questions(minutes=5):
+    """Keeps the failed game open for questions: one script in ask.txt at a time, its answer in told.txt."""
+    asked, end = OUT / 'ask.txt', time.monotonic() + 60 * minutes
+    asked.unlink(missing_ok=True)
+    say('open for questions', minutes=minutes)
+    while time.monotonic() < end:
+        if asked.exists():
+            time.sleep(.1)
+            text = asked.read_text()
+            asked.unlink()
+            if text.strip() == 'end':
+                return
+            (OUT / 'told.txt').write_text(str(wire.script(text)))
+        time.sleep(.1)
 
 
 def menu(number):
@@ -158,6 +188,16 @@ def read_note():
 
 
 def run(profile):
+    try:
+        play()
+    except Exception as why:
+        say('failed', why=str(why))
+        if os.environ.get('FC_BOSTON_ASK'):
+            questions()
+        raise
+
+
+def play():
     room.enter('FCVault')
     do('SetInCharGen 0', 'ToggleFirstPerson 1', 'set GameHour to 13', person.NO_FALLS)
     wire.order('console', f'save {SAVE}')                            # the mod begins with a loaded game, as it does for a player
@@ -166,6 +206,7 @@ def run(profile):
     time.sleep(5)
     settled()
     do(person.NO_FALLS)
+    understood()
     before = tell('before', False)
     x, y = (int(a // 4096) for a in ROUTE[0][:2])
     wire.order('console', f'cow FCBostonBlock {x} {y}')              # the only step that a player would do on the map

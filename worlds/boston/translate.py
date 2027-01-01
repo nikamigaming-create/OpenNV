@@ -38,7 +38,7 @@ PLACED = {
     'setposition': '{0}.SetPosEx {1} {2} {3}', 'setscale': '{0}.SetScale {1}', 'getscale': '={0}.GetScale', 'getlinkedref': '={0}.GetLinkedRef',
     'is3dloaded': '={0}.Is3DLoaded', 'blockactivation': '{0}.SetDestroyed {1}', 'setdestroyed': '{0}.SetDestroyed {1}', 'reset': '{0}.ResetReference',
     'addtomap': 'ShowMap {0} 0', 'placeactoratme': '={0}.PlaceAtMe {1} 1', 'getactorowner': '={0}.GetOwner', 'isinlocation': None,
-    'ismapmarkervisible': '=GetMapMarkerVisible {0}', 'damageobject': '{0}.DamageObject {1}'}
+    'ismapmarkervisible': '={0}.GetMapMarkerVisible', 'damageobject': '{0}.DamageObject {1}'}
 ACTOR = {
     'kill': '{0}.KillActor {1}', 'killsilent': '{0}.KillActor', 'isdead': '={0}.GetDead', 'evaluatepackage': '{0}.EvaluatePackage', 'startcombat': '{0}.StartCombat {1}',
     'stopcombat': '{0}.StopCombat', 'isincombat': '={0}.IsInCombat', 'addtofaction': '{0}.AddToFaction {1} 0', 'removefromfaction': '{0}.RemoveFromFaction {1}',

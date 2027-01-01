@@ -123,8 +123,9 @@ def begin(hooks, stages, givens):
                                      '\t\tCall rCall', '\telse', f'\t\tlet rCall := CompileScript "{name}"', f'\t\tCallAfterSeconds {TICK} rCall', '\tendif', 'end', ''])
             lines.append(f'CallAfterSeconds {TICK} rCall')
         elif event == 'oncontainerchanged':                  # a note goes into the Pip-Boy, not into the bag
-            texts[name] = '\n'.join(['ref rNote', *(x.replace('%s', 'rNote') for x in call), '\tCall rCall player 0', 'end', ''])
-            lines.append('SetOnNoteAddedEventHandler rCall 1 rThing')
+            texts[name] = '\n'.join(['ref rNote', *(x.replace('%s', 'rNote') for x in call), f'\tif rNote == GetFormFromMod "{PLUGIN}" "{NOTE & 0xffffff:06X}"',
+                                     '\t\tCall rCall player 0', '\tendif', 'end', ''])
+            lines.append('SetOnNoteAddedEventHandler rCall 1')        # it tells of every note and takes no filter
         else:
             title, own = EVENTS[event]
             texts[name] = '\n'.join(['ref rFirst', 'ref rSecond', *(x.replace('%s', 'rFirst, rSecond') for x in call),

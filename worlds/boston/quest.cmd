@@ -9,6 +9,7 @@ set FC_BOSTON=%BAKED%\melded
 set FC_BOSTON_QUEST=%BAKED%\hunt
 set FC_BOSTON_ROUTE=%BAKED%\route.json
 set FC_BOSTON_OUT=%BAKED%\walks
+rem FC_BOSTON_ASK=1 keeps a failed game open for five minutes: see questions() in boston_quest.py.
 set PYTHONIOENCODING=utf-8
 set WIRE=%OPENNV%\local\boston-wire
 if not exist "%FC_BOSTON_OUT%" mkdir "%FC_BOSTON_OUT%"
