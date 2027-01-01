@@ -111,7 +111,16 @@ class SecondTrip(unittest.TestCase):
 
     def test_whoever_loses_her_gets_a_list(self):
         self.assertLess(SCRIPTS['LiveEnd'].index('LandCome'), SCRIPTS['LiveEnd'].index('player.MoveTo rThere'))
+        self.assertIn('SetFunctionValue iLand', SCRIPTS['LandCome'])
         self.assertIn('Call rCall iLand 1', SCRIPTS['LandCome'])
+
+    def test_the_driver_never_follows_a_thing_that_is_late(self):
+        """A message at the wrong moment left the marker in Vault 13, and the driver to the Mojave with it."""
+        for name in ('LiveEnd', 'Travel'):
+            text = SCRIPTS[name]
+            self.assertRegex(text, r'if eval \(Call \w+ iLand 4 player\) == 0\s+player.MoveTo rThere')
+            self.assertRegex(text, r'if iLand == 0\s+player.MoveTo rThere')
+        self.assertIn('Call rCall iDest 0 rAnchor', SCRIPTS['LandTruck'])
 
     def test_every_thing_has_its_own_place(self):
         for land in lands.LANDS.values():

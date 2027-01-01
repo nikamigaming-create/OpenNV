@@ -1,6 +1,7 @@
 ; The ride itself. The road has its own say on the way, see LiveStart.txt. If it cannot, one gets out at the other end some hours later.
 ; *FCRide: 1 home, 2 Goodsprings with somebody else, more than 10 to a land one knows, in one's own truck.
 int iRide
+int iLand
 ref rThere
 ref rRoad
 ref rClock
@@ -23,9 +24,14 @@ begin function {}
 	let rRoad := CompileScript "FCVault/LiveStart.txt"
 	if eval (Call rRoad rThere) == 0
 		let rRoad := CompileScript "FCVault/LandCome.txt"
-		Call rRoad 1
+		let iLand := Call rRoad 1
 		let rClock := CompileScript "FCVault/ClockTo.txt"
 		Call rClock (GameHour + 3)
-		player.MoveTo rThere
+		let rRoad := CompileScript "FCVault/LandSpot.txt"
+		if iLand == 0
+			player.MoveTo rThere
+		elseif eval (Call rRoad iLand 4 player) == 0
+			player.MoveTo rThere
+		endif
 	endif
 end

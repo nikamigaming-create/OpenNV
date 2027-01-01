@@ -7,6 +7,7 @@ int iPart
 int iMissing
 int iUsed
 int iList
+int iLate
 float fX
 float fY
 float fYaw
@@ -43,7 +44,17 @@ begin function {}
     endif
 
     let rAnchor := BuildRef iPkg 7718
-    if eval player.IsInInterior || !(IsReference rAnchor) || (player.GetParentWorldspace) != (rAnchor.GetParentWorldspace)
+    if eval player.IsInInterior || !(IsReference rAnchor)
+        return
+    endif
+    if eval (player.GetParentWorldspace) != (rAnchor.GetParentWorldspace)
+        ; The game moves a thing into another world late, and forgets it over a message. Two seconds on, her place is set once more.
+        let iLate := 1 + player.AuxVarGetFlt "*FCLandLate"
+        player.AuxVarSetFlt "*FCLandLate" iLate
+        if iLate == 12
+            let rCall := CompileScript "FCVault/LandSpot.txt"
+            Call rCall iDest 0 rAnchor
+        endif
         return
     endif
     if player.GetDistance rAnchor > 6000

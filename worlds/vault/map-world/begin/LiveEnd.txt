@@ -2,6 +2,7 @@
 ; _FCLiveResult keeps it for whoever asks: the job, the map, and the list of what has to be found again.
 int iHow
 int iCaps
+int iLand
 ref rCall
 ref rCoin
 ref rThere
@@ -14,7 +15,7 @@ begin function {iHow}
     player.AuxVarSetFlt "*FCRoadLoop" 0
     player.AuxVarSetFlt "*FCRoadSpeed" 0
     let rCall := CompileScript "FCVault/LandCome.txt"
-    Call rCall iHow
+    let iLand := Call rCall iHow
     let rThere := player.AuxVarGetRef "_FCLiveTo"
     let rClock := CompileScript "FCVault/ClockTo.txt"
     Call rClock ((player.AuxVarGetFlt "_FCLiveHour") + 3)
@@ -33,7 +34,13 @@ begin function {iHow}
         Call rClock ((player.AuxVarGetFlt "_FCLiveHour") + 9)
     endif
     EnablePlayerControls 1 1 1 1 1 1 1
-    player.MoveTo rThere
+    ; A thing changes worlds late, and later still while a message waits for a click. So the driver goes by what stands in the land itself.
+    let rCall := CompileScript "FCVault/LandSpot.txt"
+    if iLand == 0
+        player.MoveTo rThere
+    elseif eval (Call rCall iLand 4 player) == 0
+        player.MoveTo rThere
+    endif
     player.AuxVarSetFlt "_FCLiveOn" 0
     let rCall := CompileScript "FCVault/Arrived.txt"
     CallAfterSeconds 4 rCall

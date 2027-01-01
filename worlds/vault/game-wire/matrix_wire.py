@@ -2,7 +2,8 @@
 
     python private_run.py matrix_wire --target ttw --hall <hall>          run by local/bench/lane.sh
 
-FC_MATRIX: "chain" goes through all pairs of lands in one walk, FC_PART "1/2" only its first half. "fresh" is the other half of the question: somebody
+FC_MATRIX: "chain" goes through all pairs of lands in one walk, FC_PART "1/2" only its first half. "route:131" goes there by plate,
+"boxed:131" does it with a message popping up in the cab, as the add-ons send them. "fresh" is the other half of the question: somebody
 who began in one land comes into another for the first time. The drives are cut short, as in second_wire. Everything after them is the mod's own.
 """
 import os
@@ -60,14 +61,25 @@ def until_world(wanted, seconds):
 def at_home(_, cell): return HOME in str(cell)
 
 
-def go_and_return(land):
+def marks(when):
+    """In which world the truck and the place to get out at are. The game can be late with a thing that changes worlds."""
+    trips.say('marks', when, *(f'{name} {trips.query(number, "rThing.GetParentWorldspace")} {trips.query(number, "rThing.GetPos X")}'
+                               for name, number in (('truck', trips.ANCHOR), ('out', trips.THERE))))
+
+
+def go_and_return(land, boxed=False):
     """There and back. Gives what went wrong, or nothing."""
     trips.pick(land)
+    if boxed:
+        do('MessageBoxEx "A new radio broadcast has been heard."')
+        time.sleep(4)
+    marks('after the plate')
     trips.answered()                            # a land may say something of its own before the road begins, and the ride waits for it
     trips.cut_short()
     if not until_world(lambda world, cell: not at_home(world, cell) and trips.ROAD not in str(cell), SEATED_OUT):
         return 'never arrived'
     trips.answered()
+    marks('at the other end')
     mark = trips.query(trips.ANCHOR, 'rThing.GetDistance player')
     there = where()
     if float(mark) > 6000:
@@ -87,12 +99,15 @@ def walk():
     steps = chain(lands)
     part, parts = map(int, os.environ.get('FC_PART', '1/1').split('/'))
     size = -(-len(steps) // parts)
-    steps = steps[max(0, (part - 1) * size - 1):part * size]
+    follow(steps[max(0, (part - 1) * size - 1):part * size], lands)
+
+
+def follow(steps, lands, boxed=False):
     trips.been(steps[0], *lands)
     wrong = []
     for before, land in zip([None, *steps], steps):
         pair = f'{LANDS.get(before, "home")} > {LANDS[land]}'
-        fault = go_and_return(land)
+        fault = go_and_return(land, boxed)
         trips.say('PAIR', pair, fault or 'good')
         if fault:
             wrong.append((pair, fault))
@@ -116,4 +131,7 @@ def fresh():
 def run(profile):
     trip_wire.verify_issued(profile)
     for name in os.environ.get('FC_MATRIX', 'chain').split():
-        {'chain': walk, 'fresh': fresh}[name]()
+        if name.startswith(('route:', 'boxed:')):
+            follow([int(plate) for plate in name[6:]], list(LANDS), name.startswith('boxed'))
+        else:
+            {'chain': walk, 'fresh': fresh}[name]()
