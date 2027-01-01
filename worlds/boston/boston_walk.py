@@ -1,8 +1,10 @@
 """Walks one version of the Boston block in a private New Vegas and measures it. private_run.py starts it.
 
 FC_BOSTON names the folder of the baked version, FC_BOSTON_ROUTE the way, FC_BOSTON_DRAWS the built draw counter, FC_BOSTON_OUT a folder for
-the numbers and a few pictures, FC_BOSTON_FOLK the people who live there, if any. The walker's own forward key moves him. The test only turns his head, where a player has the mouse.
+the numbers and a few pictures, FC_BOSTON_FOLK the people who live there, if any. FC_BOSTON_GRAPHICS names a folder with a graphics layer of our own
+(OpenNV/Graphics/d3d9.dll); without it the game draws through Windows. The walker's own forward key moves him. The test only turns his head, where a player has the mouse.
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -26,6 +28,8 @@ from worlds.boston.meter import Meter, summary
 from worlds.boston.person import do, follow, here, put, settled, toward
 
 BUILD = Path(os.environ['FC_BOSTON'])
+GRAPHICS = os.environ.get('FC_BOSTON_GRAPHICS')
+NAME = BUILD.name + '-layer' * bool(GRAPHICS)                         # the same version over Windows and over our layer: kept apart
 ROUTE = json.loads(Path(os.environ['FC_BOSTON_ROUTE']).read_text())
 OUT = Path(os.environ['FC_BOSTON_OUT'])
 LAYER = Path(__file__).resolve().parents[2] / 'local/flat-capture/build/d3d9.dll'     # tools/OpenNV.FlatCapture/build.cmd makes it
@@ -49,12 +53,18 @@ def prepare(root):
     os.environ['FC_UNPACED'] = '1'                                    # the private display otherwise hands out 60 pictures a second at most
     shutil.copyfile(LAYER, root / 'game/d3d9.dll')
     OUT.mkdir(parents=True, exist_ok=True)
+    os.environ.pop('FC_DIRECT3D', None)
+    if GRAPHICS:
+        layer = root / 'game/FCGraphics.dll'
+        shutil.copyfile(Path(GRAPHICS) / 'OpenNV/Graphics/d3d9.dll', layer)
+        os.environ['FC_DIRECT3D'] = str(layer)                        # the private display hands the game's calls on to it
+        say('layer', sha256=hashlib.sha256(layer.read_bytes()).hexdigest())
     people = {'Folk': Path(FOLK)} if FOLK else {}
     return {'Boston': BUILD, **people, 'Draws': Path(os.environ['FC_BOSTON_DRAWS']), 'Test keyboard': private_keys.adapter()}
 
 
 def say(what, **told):
-    person.write(OUT / f'{BUILD.name}.txt', what, told)
+    person.write(OUT / f'{NAME}.txt', what, told)
 
 
 def memory(what):
@@ -102,7 +112,7 @@ def feel(what, drop=0):
     walked = round(((after[0] - down[0]) ** 2 + (after[1] - down[1]) ** 2) ** .5)
     say('feet', where=what, lifted=drop, stands=round(down[2] - at[2]), walked=walked, menu=wire.script('GetActiveMenuMode'))
     if walked < 30:
-        wire.sight(OUT / f'{BUILD.name}-feet.png')
+        wire.sight(OUT / f'{NAME}-feet.png')
         say('stands still', loading=wire.script('MenuMode 1007'), paused=wire.script('MenuMode 1013'), any=wire.script('MenuMode'),
             controls=wire.script('GetPlayerControlsDisabled'), moving=wire.script('player.IsMoving'), state=wire.state())
         raise RuntimeError(f'He does not walk in the {what}')
@@ -151,28 +161,28 @@ def run(profile):
     x, y = (int(a // 4096) for a in ROUTE[0][:2])
     wire.order('console', f'cow {WORLD} {x} {y}')
     settled(ROUTE[0])
-    say('load', kind=BUILD.name, seconds=round(time.monotonic() - begun, 2))
+    say('load', kind=NAME, seconds=round(time.monotonic() - begun, 2))
     put(ROUTE[0])
     time.sleep(4)
     memory('memory there')
     feel('block', 200)
     put(ROUTE[0])
-    say('walk', kind=BUILD.name, lap='first', **walk(meter, ROUTE))
-    say('walk', kind=BUILD.name, lap='back', **walk(meter, ROUTE[::-1]))
+    say('walk', kind=NAME, lap='first', **walk(meter, ROUTE))
+    say('walk', kind=NAME, lap='back', **walk(meter, ROUTE[::-1]))
     memory('memory after')
     for k, (a, b) in enumerate(crossings(ROUTE)[:BORDERS]):
-        border(f'{BUILD.name}-border{k}', a, b)
-        border(f'{BUILD.name}-border{k}-back', b, a)
+        border(f'{NAME}-border{k}', a, b)
+        border(f'{NAME}-border{k}-back', b, a)
     for crowd in CROWDS:
         thinned(crowd)
         say('crowd', people=crowd)
-        say('walk', kind=BUILD.name, lap='first', **walk(meter, ROUTE))
-        say('walk', kind=BUILD.name, lap='back', **walk(meter, ROUTE[::-1]))
+        say('walk', kind=NAME, lap='first', **walk(meter, ROUTE))
+        say('walk', kind=NAME, lap='back', **walk(meter, ROUTE[::-1]))
     for k in range(4):
         place = ROUTE[(len(ROUTE) - 1) * k // 3]
         put(place)
         time.sleep(1.5)
-        looks(meter, f'{BUILD.name}-{k}', (0, 3, 6))
+        looks(meter, f'{NAME}-{k}', (0, 3, 6))
     if os.environ.get('FC_BOSTON_REFERENCE') == '1':
         for name, line in REFERENCE:
             wire.order('console', line)
@@ -181,4 +191,4 @@ def run(profile):
             room.quiet()
             time.sleep(4)
             looks(meter, name, (0,))
-    say('complete', kind=BUILD.name)
+    say('complete', kind=NAME)
