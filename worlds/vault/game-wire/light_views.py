@@ -135,6 +135,7 @@ def face():
 
 
 SWEEP = 180 / 40                                         # seconds from one side to the other, as in Shine.txt
+PAUSE = 150               # milliseconds that spoil a film
 
 
 def swinging(row, straight):
@@ -196,17 +197,21 @@ def filmed(row, mode, folder, pid, straight=0):
 
 
 def taken(row, mode, folder, pid, straight):
-    """The film, begun again when a busy computer lost pictures of it."""
+    """The film, begun again when a busy computer lost pictures of it or held it up. Every spoilt one is told."""
     for left in (2, 1, 0):
         try:
-            return filmed(row, mode, folder, pid, straight)
-        except RuntimeError as reason:
-            if not left or not any(words in str(reason) for words in ('ring pictures', 'keep up')):
+            result = filmed(row, mode, folder, pid, straight)
+            if not left or result['worst'] < PAUSE or mode == HEADSET:
+                return result
+            reason = f'a pause of {result["worst"]} ms'
+        except RuntimeError as problem:
+            if not left or not any(words in str(problem) for words in ('ring pictures', 'keep up')):
                 raise
-            print('Again, for pictures were lost:', row['name'], NAMES[mode], flush=True)
-            for spoilt in folder.glob(f'{row["name"]}-{NAMES[mode]}.*'):
-                spoilt.unlink()
-            look(row)
+            reason = str(problem)
+        print('Film again', row['name'], NAMES[mode], reason, flush=True)
+        for spoilt in folder.glob(f'{row["name"]}-{NAMES[mode]}.*'):
+            spoilt.unlink()
+        look(row)
 
 
 def run(pid, trial):
