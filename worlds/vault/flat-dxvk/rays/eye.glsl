@@ -16,7 +16,7 @@ layout(set=0, binding=1, std430) readonly buffer Scene {
     float seconds; float air; uint memory; uint where;
     vec3 torch; uint frame;
     vec4 ghost[16];
-    uint ghosts; uint spare[3];
+    uint ghosts; uint spare; vec2 aside;
     Lamp lamp[192];
 } eye;
 layout(push_constant) uniform View {

@@ -4,7 +4,7 @@ layout(buffer_reference, std430, buffer_reference_align=8) readonly buffer Corne
 layout(buffer_reference, std430, buffer_reference_align=4) readonly buffer Blocks { uint word[]; };
 struct Cut {
     uvec2 corners, blocks, tone;
-    uint wide, tall, kind, limit, toneKind, spare;
+    uint wide, tall, kind, limit, toneKind, step;     // step: 1 + where shadow.comp finds its last place, 0 when it stands still
 };
 layout(set=0, binding=5, std430) readonly buffer Cuts { Cut cut[]; };
 

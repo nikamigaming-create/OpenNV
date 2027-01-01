@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 INSTALLED = HERE.name == 'launcher'
 SMOOTH = 'OpenNV Smooth Land'
 MANIFEST = 'opennv-player.json'
+SETTINGS = Path('NVSE/Plugins/OpenNVSmoothLand.ini')
 ENTRY = 'Play TTW 4K.cmd'
 RAY_ENTRY = 'Play TTW 4K - Ray tracing.cmd'
 ORDERS = ('plugins.txt', 'loadorder.txt')
@@ -99,7 +100,7 @@ def scripts(destination):
 
 
 def replace_folder(target, files):
-    """Put a complete new folder in place of the old one. A copy that fails half way changes nothing."""
+    """Put a complete new folder in place of the old one. Whatever fails on the way, the old one stays or comes back."""
     with tempfile.TemporaryDirectory(dir=target.parent, prefix='install-') as staging:
         new, old = Path(staging) / 'new', Path(staging) / 'old'
         for name, file in files.items():
@@ -107,7 +108,30 @@ def replace_folder(target, files):
             shutil.copyfile(file, new / name)
         if target.exists():
             target.rename(old)
-        new.rename(target)
+        try:
+            new.rename(target)
+        except OSError:
+            if old.exists():
+                old.rename(target)
+            raise
+
+
+def mod_files(player, mod):
+    """The files of the new mod, but the settings that the player has changed since the last install."""
+    files = {file.relative_to(mod): file for file in mod.rglob('*') if file.is_file()}
+    theirs = player / 'mods' / SMOOTH / SETTINGS
+    shipped = json.loads((player / MANIFEST).read_text(encoding='utf-8')).get('settings')
+    if shipped and theirs.is_file() and graphics.digest(theirs) != shipped:
+        files[SETTINGS] = theirs
+        print('Kept the changed settings in', theirs.name, flush=True)
+    return files
+
+
+def note_settings(player, mod):
+    """Remember how the settings came, to know later whether the player changed them."""
+    receipt = json.loads((player / MANIFEST).read_text(encoding='utf-8'))
+    receipt['settings'] = graphics.digest(mod / SETTINGS)
+    (player / MANIFEST).write_text(json.dumps(receipt, indent=2), encoding='utf-8')
 
 
 def install_lighting(player, source, mod=None):
@@ -119,14 +143,23 @@ def install_lighting(player, source, mod=None):
     if mod is not None:
         expect(graphics.package(lambda name: mod / name if (mod / name).is_file() else None) is not None,
                'Incomplete renderer')
-        replace_folder(checked(player, player / 'mods' / SMOOTH),
-                       {file.relative_to(mod): file for file in mod.rglob('*') if file.is_file()})
+        replace_folder(checked(player, player / 'mods' / SMOOTH), mod_files(player, mod))
+        note_settings(player, mod)
     scripts(player)
 
 
-def install(player, mod, parts, flat, slot, source, companion):
+def install(player, *parts):
+    """Build the whole player beside its place and move it there when it is complete, so a broken install can be repeated."""
     expect(not INSTALLED, 'Use the source tree for installation')
     expect(not os.path.lexists(player), 'An existing playtest is preserved. Use --check to verify it.')
+    unfinished = player.with_name(player.name + '-unfinished')
+    if unfinished.exists():
+        shutil.rmtree(unfinished)       # the game files in it are links, so the game itself stays
+    fill(unfinished, *parts)
+    unfinished.rename(player)
+
+
+def fill(player, mod, parts, flat, slot, source, companion):
     title = source.PROFILE
     files = check_orders(title, flat.MASTERS['ttw'])
     names = source.active(rows(title / 'modlist.txt'))
@@ -171,6 +204,7 @@ def install(player, mod, parts, flat, slot, source, companion):
     receipt = dict(version=1, files=files, mods=selected, companion=signature,
                    game={name: graphics.digest(game / name) for name in slot.required if '/' not in name})
     (player / MANIFEST).write_text(json.dumps(receipt, indent=2), encoding='utf-8')
+    note_settings(player, mod)
 
 
 def verify(player, flat, slot, source, companion, light=False):

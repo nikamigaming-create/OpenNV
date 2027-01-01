@@ -71,22 +71,37 @@ struct Mesh {
   Upload shape{};
   VkDeviceSize room = 0;
   uint64_t bent = 0;            // the turn that last built this body
+  VkDeviceAddress flesh = 0, before = 0;      // its corners of that turn, and of the one before if it was there
   bool body() const { return rest.block != UINT32_MAX; }
 };
 
 // The holes and the colour of one surface in this frame, as holes.glsl reads them.
-struct Cut { VkDeviceAddress corners, blocks, tone; uint32_t wide, tall, kind, limit, toneKind, spare; };
+struct Cut { VkDeviceAddress corners, blocks, tone; uint32_t wide, tall, kind, limit, toneKind, step; };
 static_assert(sizeof(Cut) == 48);
 
+// Where something that moves was in the last picture, beside the camera of that time, as shadow.comp reads it.
+// A body bends, so its corners of that time are kept. Anything else only needs its old place.
+struct Step {
+  float place[12];
+  VkDeviceAddress flesh = 0, corners = 0;
+  uint32_t wide = 0, spare[3] = {};      // bytes of one corner's number
+};
+struct Steps {
+  static constexpr uint32_t Most = 4096;
+  float across[4], down[4], away[4];     // from a place to where the last picture showed it; the last number says how many steps follow
+  Step step[Most];
+};
+static_assert(sizeof(Step) == 80 && sizeof(Steps) == 48+80*Steps::Most);
+
 struct Living {
-  static constexpr uint32_t Frames = 3;
+  static constexpr uint32_t Frames = 3, Moving = 4;    // the last beside the kinds of surface in game.hpp
   static constexpr VkDeviceSize CellBytes = (1ull << 19)*32;       // as in cells.glsl
   bool blank = true;
   static constexpr VkDeviceSize ScratchBytes = 64ull << 20, OrderBytes = 32ull << 20,
     BodyBytes = 32ull << 20;
   static constexpr VkShaderStageFlags stage = VK_SHADER_STAGE_COMPUTE_BIT;
   struct Turn {
-    Buffer places, eye, tally, bones, cuts;
+    Buffer places, eye, tally, bones, cuts, steps;
     VkDescriptorSet set = VK_NULL_HANDLE;
     std::vector<VkDescriptorSet> skins;   // one for each block of resting bodies
     std::vector<Mesh> gone;       // freed once this turn comes round again
@@ -107,6 +122,9 @@ struct Living {
   Shelf cutting{VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT};
   struct Held { Shelf::Place place; Card card; };
   std::vector<Held> cards;
+  struct Stood { uint32_t who; float place[12]; };
+  std::vector<Stood> stood, stands;      // all rigid things of the last picture, and of this one
+  Eye last{};
   uint32_t standing = 0;
   uint64_t triangles = 0, now = 0;
   VkDescriptorSetLayout bindings = VK_NULL_HANDLE, stripBindings = VK_NULL_HANDLE, skinBindings = VK_NULL_HANDLE;
@@ -163,7 +181,7 @@ struct Living {
     constexpr auto storage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
     letters.allocate(vk,mailBytes,input | storage | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
     order.allocate(vk,OrderBytes,input | storage | VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
-    bodies.allocate(vk,BodyBytes,input | storage);
+    bodies.allocate(vk,2*BodyBytes,input | storage);
     cuts.allocate(vk,maxObjects*sizeof(Cut),storage | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
     haze.allocate(vk,uint64_t(divide(view.w,2*view.step))*divide(view.h,2*view.step)*16,storage);
     spots.allocate(vk,16*32,storage);
@@ -177,6 +195,7 @@ struct Living {
       turn.tally.allocate(vk,8,storage,true);
       turn.bones.allocate(vk,maxBones*48,storage,true);
       turn.cuts.allocate(vk,cuts.bytes,VK_BUFFER_USAGE_TRANSFER_SRC_BIT,true);
+      turn.steps.allocate(vk,sizeof(Steps),storage,true);
       memset(turn.tally.host,0,8);
     }
     const auto geometry = instances(turns[0].places.address);
@@ -200,7 +219,7 @@ struct Living {
   }
 
   void prepareLayout(uint32_t count, bool scenes, uint32_t constants, VkDescriptorSetLayout& set, VkPipelineLayout& out) {
-    VkDescriptorSetLayoutBinding entries[11] = {};
+    VkDescriptorSetLayoutBinding entries[12] = {};
     for (uint32_t i=0; i<count; ++i)
       entries[i] = {i,scenes && i == 2 ? VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,1,stage,nullptr};
     VkDescriptorSetLayoutCreateInfo desc = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
@@ -217,10 +236,10 @@ struct Living {
   }
 
   void prepareDescriptors() {
-    prepareLayout(11,true,sizeof(View),bindings,layout);
+    prepareLayout(12,true,sizeof(View),bindings,layout);
     prepareLayout(2,false,32,stripBindings,stripLayout);
     prepareLayout(3,false,36,skinBindings,skinLayout);
-    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,10*Frames+2+3*Frames*uint32_t(Shelf::Most)},
+    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,11*Frames+2+3*Frames*uint32_t(Shelf::Most)},
                                     {VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,Frames}};
     VkDescriptorPoolCreateInfo bank = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     bank.maxSets = Frames+1+Frames*uint32_t(Shelf::Most);
@@ -238,6 +257,7 @@ struct Living {
       write(turn.set,7,haze.handle,0,haze.bytes);
       write(turn.set,9,spots.handle,0,spots.bytes);
       write(turn.set,10,cells.handle,0,cells.bytes);
+      write(turn.set,11,turn.steps.handle,0,turn.steps.bytes);
       if (view.mode >= Light) write(turn.set,8,shared,view.dust(),maxSpecks*16ull);
       VkWriteDescriptorSetAccelerationStructureKHR item = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR};
       item.accelerationStructureCount = 1;
@@ -424,6 +444,8 @@ struct Living {
     std::vector<VkAccelerationStructureBuildRangeInfoKHR> ranges;
     std::vector<const VkAccelerationStructureBuildRangeInfoKHR*> list;
     geometry.reserve(w.objects);
+    // The bodies of the last picture stay in the other half.
+    const VkDeviceSize half = now%2 ? BodyBytes : 0;
     VkDeviceSize used = 0, room = 0;
     for (uint32_t i=0; i<w.objects; ++i) {
       const auto& item = w.object[i];
@@ -440,16 +462,18 @@ struct Living {
       const auto from = skins(turn,mesh.rest.block);
       vk.vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,skinLayout,0,1,&from,0,nullptr);
       const uint32_t piece[] = {uint32_t(mesh.rest.offset/4),shape.stride/4,shape.weights/4,shape.palette/4,
-                                shape.shares,item.firstBone,item.bones,shape.vertices,uint32_t(used/4)};
+                                shape.shares,item.firstBone,item.bones,shape.vertices,uint32_t((half+used)/4)};
       vk.vkCmdPushConstants(cmd,skinLayout,stage,0,sizeof(piece),piece);
       vk.vkCmdDispatch(cmd,divide(shape.vertices,64),1,1);
-      geometry.push_back(triangle(shape,bodies.address+used,12,
+      geometry.push_back(triangle(shape,bodies.address+half+used,12,
         resting.blocks[mesh.rest.block].buffer.address+mesh.rest.offset+VkDeviceSize(shape.vertices)*shape.stride));
       auto info = plan(VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,&geometry.back(),false);
       info.dstAccelerationStructure = mesh.handle;
       info.scratchData.deviceAddress = scratchAt+room;
       builds.push_back(info);
       ranges.push_back({shape.triangles,0,0,0});
+      mesh.before = mesh.bent+1 == now ? mesh.flesh : 0;
+      mesh.flesh = bodies.address+half+used;
       mesh.bent = now;
       used += size;
       room += mesh.room;
@@ -567,25 +591,82 @@ struct Living {
     return true;
   }
 
-  uint32_t arrange(VkCommandBuffer cmd, const World& w, Turn& turn) const {
+  // Where the last picture had a place. Its camera is taken without the shift that it was drawn with.
+  void look(Steps& steps) const {
+    const float pixel = last.width/float(view.w), corner = last.left+last.aside[0]*pixel, upper = last.top-last.aside[1]*pixel;
+    for (int i=0; i<3; ++i) {
+      steps.across[i] = (last.right[i]-corner*last.forward[i])/last.width;
+      steps.down[i] = (upper*last.forward[i]-last.up[i])/last.height;
+      steps.away[i] = last.forward[i];
+    }
+  }
+
+  // Did this thing move since the last picture? The list keeps its order but for a few that came or went.
+  bool stepped(const Object& item, const Eye& eye, size_t& next, Step& step) const {
+    constexpr size_t Skip = 16;
+    for (size_t i=next; i<std::min(next+Skip,stood.size()); ++i) {
+      if (stood[i].who != item.firstBone) continue;
+      next = i+1;
+      const auto& was = stood[i].place;
+      float turned = 0, gone = 0;
+      for (int k=0; k<12; ++k) {
+        const float change = std::abs(item.place[k]-was[k]+(k%4 == 3 ? eye.origin[k/4]-last.origin[k/4] : 0.f));
+        (k%4 == 3 ? gone : turned) += change;
+      }
+      // Far from the middle of the map a place is only good to a hundredth.
+      if (gone < .06f && turned < .0003f) return false;
+      memcpy(step.place,was,sizeof(was));
+      return true;
+    }
+    return false;
+  }
+
+  uint32_t arrange(VkCommandBuffer cmd, const World& w, Turn& turn) {
     require(w.objects <= maxObjects && w.eye.lamps <= maxLamps && w.eye.ghosts <= maxGhosts,"invalid scene list");
     auto* target = static_cast<VkAccelerationStructureInstanceKHR*>(turn.places.host);
     auto* holes = static_cast<Cut*>(turn.cuts.host);
-    uint32_t count = 0;
+    auto& steps = *static_cast<Steps*>(turn.steps.host);
+    const bool follows = now > 1 && last.where == w.eye.where;
+    if (follows) look(steps);
+    uint32_t count = 0, moving = 0;
+    size_t next = 0;
+    stands.clear();
     for (uint32_t i=0; i<w.objects; ++i) {
       const auto& item = w.object[i];
+      Step step{{1,0,0,0, 0,1,0,0, 0,0,1,0}};
+      bool moves = false;
+      if (!item.bones) {
+        moves = follows && stepped(item,w.eye,next,step);
+        Stood& here = stands.emplace_back();
+        here.who = item.firstBone;
+        memcpy(here.place,item.place,sizeof(here.place));
+      }
       if (item.slot >= meshes.size() || !meshes[item.slot].address) continue;
       // A body that found no room this time would stand where it stood before.
       if (meshes[item.slot].body() && meshes[item.slot].bent != now) continue;
       VkAccelerationStructureInstanceKHR entry = {};
       memcpy(&entry.transform,item.place,sizeof(item.place));
       if (!dress(meshes[item.slot],item.flags >> 8,holes[count])) continue;
+      if (const auto& mesh = meshes[item.slot]; follows && mesh.body() && mesh.before) {
+        moves = true;
+        step.flesh = mesh.before;
+        step.corners = resting.blocks[mesh.rest.block].buffer.address+mesh.rest.offset+VkDeviceSize(mesh.shape.vertices)*mesh.shape.stride;
+        step.wide = mesh.shape.pieces ? 4 : 2;
+      }
+      moves = moves && moving < Steps::Most;
+      if (moves) {
+        steps.step[moving] = step;
+        holes[count].step = ++moving;
+      }
       entry.instanceCustomIndex = count;
-      entry.mask = item.flags & 0xff;
+      entry.mask = (item.flags & 0xff) | (moves ? Moving : 0);
       entry.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
       entry.accelerationStructureReference = meshes[item.slot].address;
       target[count++] = entry;
     }
+    steps.away[3] = float(moving);
+    std::swap(stood,stands);
+    last = w.eye;
     memcpy(turn.eye.host,&w.eye,sizeof(Eye));
     memcpy(static_cast<uint8_t*>(turn.eye.host)+sizeof(Eye),w.lamp,sizeof(w.lamp));
     if (count) {
@@ -670,6 +751,7 @@ struct Living {
       turn.tally.release(vk);
       turn.bones.release(vk);
       turn.cuts.release(vk);
+      turn.steps.release(vk);
     }
     for (const auto& mesh : meshes) release(mesh);
     for (auto* s : {&shelf,&resting,&cutting}) for (auto& block : s->blocks) block.buffer.release(vk);
