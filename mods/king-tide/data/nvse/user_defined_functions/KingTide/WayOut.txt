@@ -67,7 +67,14 @@ begin function {rCar}
         let iLeg := 3
     elseif iLeg == 3
         ; Her wheels need the ground before anybody sits down in her.
-        if eval iWait < 50 || (!(rCar.HasLoaded3D) && iWait <= 500)
+        if eval !(rCar.HasLoaded3D)
+            ; The game can keep a thing out of sight that it moved too early. She is put down again, and nobody is told that she is out before she is.
+            if eval iWait > 500 && (player.GetDistance rStand) < 3000
+                rCar.MoveTo player 0 0 30
+                player.AuxVarSetFlt "*KTWait" 0
+            endif
+            return
+        elseif iWait < 50
             return
         endif
         DrvMount rCar

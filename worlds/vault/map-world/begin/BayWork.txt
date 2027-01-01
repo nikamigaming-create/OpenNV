@@ -4,7 +4,6 @@ int iBeat
 int iJobs
 int iReady
 float fTime
-float fHour
 ref rCar
 ref rForm
 ref rCall
@@ -17,12 +16,9 @@ begin function {rCar}
         DisablePlayerControls 1 1 1 0 0 0 0
         let rForm := GetFormFromMod "FalloutNV.esm" "1299B4"
         ApplyImageSpaceModifier rForm
-        let fHour := GameHour + 3
-        if fHour >= 24
-            let fHour := fHour - 24
-        endif
-        let rCall := CompileScript "FCVault/ClockTo.txt"
-        Call rCall fHour
+        player.AuxVarSetFlt "_FCBayHoursLeft" 3
+        let rCall := CompileScript "FCVault/ClockTick.txt"
+        SetGameMainLoopCallback rCall 1 1 3
         player.AuxVarSetFlt "_FCKTJobs" (iJobs + 1)
         player.AuxVarSetFlt "_FCBayWork" 2
         return
@@ -41,7 +37,7 @@ begin function {rCar}
     let rCall := CompileScript "FCRoadCars/Rebuild.txt"
     let iReady := Call rCall rCar rForm
     ; If she cannot change now, she does it later: Bay.txt looks after that. Nobody is kept in the dark for it.
-    if iBeat < 5 || fTime < 6 || (iReady == 0 && fTime < 9)
+    if iBeat < 5 || fTime < 6 || (iReady == 0 && fTime < 9) || (player.AuxVarGetFlt "_FCBayHoursLeft") > 0
         return
     endif
     EnablePlayerControls 1 1 1 0 0 0 0

@@ -25,6 +25,9 @@ class Thing:
     def __init__(self, number):
         self.number, self.at, self.disabled, self.dead, self.health, self.fights, self.held, self.turn = number, [0, 0, 0], False, 0, 1., 0, 0, 0
         self.goods, self.aux = {}, {}
+        self.target = None
+        self.persistent = False
+        self.disabled_at = None
 
 
 class Road:
@@ -36,6 +39,9 @@ class Road:
         self.hour, self.step, self.keys, self.look, self.moved, self.said, self.later, self.placed, self.shots = 8., 1 / 60, set(), 0, [], [], [], 0, 0
         self.push = self.steer = 0
         self.saves = 0
+        self.frame = 0
+        self.actors = []
+        self.deleting = set()
         self.addons = {}
         self.there = self.thing(0x109040, 0)
 
@@ -79,6 +85,7 @@ class Road:
 
     def frames(self, seconds, until=None):
         for _ in range(round(seconds / self.step)):
+            self.frame += 1
             self.call('LiveRoad', self.push, self.steer)
             if until and until():
                 return True
@@ -225,7 +232,9 @@ class Frame:
             return isinstance(given[0], Thing)
         if command == 'PlaceAtMe':
             road.placed += 1
-            return Thing(('placed', given[0].number))
+            actor = Thing(('placed', given[0].number))
+            road.actors.append(actor)
+            return actor
         return {'GetDisabled': lambda: int(who.disabled), 'GetDead': lambda: who.dead, 'GetHealthPercentage': lambda: who.health, 'IsInCombat': lambda: who.fights,
                 'IsWeaponOut': lambda: 1, 'GetHeadingAngle': lambda: 0, 'GetEquippedObject': lambda: road.thing(0xE3778, 0),
                 'GetDistance': lambda: hypot(*(a - b for a, b in zip(who.at, (0, 0, 45)))), 'GetItemCount': lambda: who.goods.get(given[0].number & 0xffffff, 0),
@@ -265,18 +274,40 @@ class Frame:
                 assert given[2] <= len(held)
                 held[given[2]:given[2] + 1] = [given[1]]
         elif command == 'AuxVarErase':
-            road.aux.pop(given[0], None)
+            (road.aux if who is road.player else who.aux).pop(given[0], None)
         elif command == 'SetPosEx':
             who.at = given
         elif command == 'SetAngle':
             who.turn = given[1]
         elif command in ('Enable', 'Disable'):
+            if who in road.actors:
+                assert not who.fights and not who.target, 'combat still active'
+                who.disabled_at = road.frame if command == 'Disable' else None
             who.disabled = command == 'Disable'
+        elif command == 'SetPersistent':
+            who.persistent = bool(given[0])
+        elif command == 'MarkForDelete':
+            assert who.disabled and who.disabled_at < road.frame, 'deleted in the frame of Disable'
+            for key, value in road.aux.items():
+                assert who not in (value if isinstance(value, list) else [value]), key
+            assert not any(actor.target is who for actor in road.actors + [road.player])
+            road.deleting.add(who)
+        elif command == 'Resurrect':
+            assert who.dead
+            who.dead, who.health = 0, 1.
+            who.goods.clear()
+        elif command == 'ResetHealth':
+            who.health = 1.
+        elif command == 'ResetInventory':
+            who.goods.clear()
         elif command == 'SetRestrained':
             who.held = given[0]
         elif command == 'StartCombat':
-            assert not who.held and not who.dead
+            assert not who.held and not who.dead and not who.disabled
             who.fights = 1
+            who.target = given[0]
+        elif command == 'StopCombat':
+            who.fights, who.target = 0, None
         elif command == 'MoveTo':
             road.moved.append(given[0])
         elif command == 'AddItem':
@@ -293,18 +324,88 @@ class Frame:
         elif command == 'MessageEx':
             road.said.append(given[0])
         elif command == 'CallAfterSeconds':
-            assert given[0] == 4
+            assert given == [4, 'Arrived']
             road.later.append(given[1])
         elif command == 'AutoSave':
+            assert not road.deleting, 'save during deletion'
+            assert not road.people()
+            assert all(a.disabled and a.persistent and not a.target for a in road.actors)
             road.saves += 1
         else:
-            assert command in ('SetAngleEx', 'PlayGroup', 'MarkForDelete', 'EquipItem', 'RestoreAV', 'ToggleFirstPerson', 'EnablePlayerControls', 'DisablePlayerControls'), word
+            assert command in ('SetAngleEx', 'PlayGroup', 'EquipItem', 'RestoreAV', 'ToggleFirstPerson', 'EnablePlayerControls', 'DisablePlayerControls'), word
 
 
 HIJACK, BLOCK, SCHOOL = 1, 2, 3
 
 
 class Arrival(unittest.TestCase):
+    def test_last_encounter_clears_and_saves_on_the_same_drive(self):
+        road = Road().begin(SCHOOL)
+        road.aux.update(_FCLiveStep=4, _FCLiveDist=-2700, _FCLiveLeft=1)
+        road.frames(road.step)
+        self.assertEqual(road.placed, 1)
+        self.assertEqual(road.aux['_FCLiveResult'], 1)
+        self.assertNotIn('_FCLiveWho', road.aux)
+        road.frames(4)
+        road.call(road.later.pop())
+        self.assertEqual(road.saves, 1)
+
+    def test_fighting_on_the_last_frame_and_driving_again(self):
+        road = Road()
+        cast = {}
+        for kind, bases in [(BLOCK, [1440051, 1440053, 1440055]), (SCHOOL, [1219977]),
+                            (HIJACK, [1440051, 1477024])] * 2:
+            road.begin(kind)
+            road.aux['_FCLiveStep'] = 1
+            road.frames(road.step)
+            people = road.people()
+            self.assertEqual([a.number[1] for a in people], bases)
+            for base, actor in zip(bases, people):
+                self.assertIs(actor, cast.setdefault(base, actor))
+                self.assertFalse(actor.disabled or actor.dead or actor.fights)
+                self.assertEqual(actor.health, 1.)
+                self.assertFalse(actor.aux.get('*FCLiveBlow') or actor.aux.get('*FCLiveNext'))
+            people[0].health = .4
+            people[0].aux.update({'*FCLiveNext': 2, '*FCLiveBlow': 1})
+            road.aux.update(_FCLiveMad=1, _FCLiveHurt=3)
+            road.frames(road.step)
+            self.assertEqual(road.aux['_FCLiveResult'], 2)
+            self.assertTrue(all(a.disabled and not a.held and not a.fights for a in people))
+            self.assertNotIn('_FCLiveWho', road.aux)
+            road.frames(4)
+            road.call(road.later.pop())
+        self.assertEqual((road.placed, road.saves), (5, 6))
+
+    def test_dead_until_the_next_encounter(self):
+        road = Road().begin(BLOCK)
+        road.aux['_FCLiveStep'] = 1
+        road.frames(road.step)
+        actor = road.people()[0]
+        actor.dead, actor.health = 1, 0
+        road.frames(road.step)
+        self.assertTrue(actor.dead)
+        road.call('LiveClear')
+        road.frames(road.step)
+        self.assertIs(road.people()[0], actor)
+        self.assertFalse(actor.dead or actor.disabled)
+        self.assertEqual(actor.health, 1.)
+
+    def test_resume_an_older_drive_and_reuse_a_missing_cast_slot(self):
+        road = Road()
+        actor = Thing(('placed', 1219977))
+        actor.health = .6
+        road.actors.append(actor)
+        road.aux['_FCLiveWho'] = [actor]
+        self.assertIs(road.call('LiveWho', 0, 1219977), actor)
+        self.assertEqual(actor.health, .6)
+        road.call('LiveClear')
+        self.assertTrue(actor.persistent and actor.disabled)
+        self.assertEqual(road.aux['_FCLiveCast'], [actor])
+        road.aux['_FCLiveCast'][0] = 0
+        other = road.call('LiveWho', 0, 1219977)
+        self.assertIsNot(actor, other)
+        self.assertEqual(road.aux['_FCLiveCast'], [other])
+
     def test_clean_build_includes_callbacks(self):
         import hall
         with tempfile.TemporaryDirectory() as folder:

@@ -1,4 +1,4 @@
-"""The live road in the private flat game. FC_LIVE says what is driven: hijack, block-pay, block-ram, block-shoot, block-die, school, school-ram, whole.
+"""The live road in the private flat game. FC_LIVE says what is driven: hijack, block-pay, block-ram, block-shoot, block-die, school, school-ram, whole, over-20 (the end of a drive twenty times).
 
 The wheel is held by the trial mark of Driver.txt, never by the desktop. A set-up encounter is a diagnostic, not ordinary play.
 """
@@ -196,6 +196,23 @@ def school(way):
     until(lambda r: r['step'] == 0, 25)
 
 
+def over(times):
+    """Only the end of a drive, many times: an encounter makes its people, the real LiveEnd clears them and lets the driver out, and the game saves."""
+    for turn in range(int(times)):
+        begin(1 + turn % len(KINDS))
+        hold(.7)
+        time.sleep(3 + turn % 4)
+        people = desk.value('_FCLiveStep'), wire.script('player.AuxVarSize "_FCLiveWho"')
+        do('let rCall := CompileScript "FCVault/LiveEnd.txt"', 'Call rCall 1', refs='ref rCall\n')
+        end = time.time() + 30
+        while time.time() < end and '000A00' in wire.state().get('cell', ''):
+            time.sleep(.2)
+        time.sleep(5.5)                                   # the save comes four seconds after the end
+        if not wire.alive():
+            raise RuntimeError(f'The game is gone after end {turn + 1}')
+        say('over', turn + 1, 'step and people', *people, wire.state().get('cell'), 'on', desk.value('_FCLiveOn'))
+
+
 def whole(way):
     """The drive as it is drawn, straight on, to wherever it ends."""
     say('start', do('let rCall := CompileScript "FCVault/LiveStart.txt"', 'let rThere := GetFormFromMod "FalloutNV.esm" "109040"', 'Call rCall rThere',
@@ -218,6 +235,8 @@ def run(profile):
             globals()[kind](way)
         except Exception as error:                 # the next one is still worth driving
             say('failed', name, error, wire.state())
+            if not wire.alive():
+                raise
         hold(0)
         do('let rCall := CompileScript "FCVault/LiveEnd.txt"', 'if player.AuxVarGetFlt "_FCLiveOn"', 'Call rCall 1', 'endif', refs='ref rCall\n')
         time.sleep(4)

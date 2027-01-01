@@ -18,7 +18,13 @@ begin function {}
         if eval (player.GetParentWorldspace) != (fcDest.GetParentWorldspace)
             player.MoveTo fcDest
         endif
-        MessageEx "You came across. Your vehicle did not follow. Look for it where you left it."
+        if eval !(IsReference fcCar)
+            MessageEx "You came across, but dispatch could not find your vehicle."
+        elseif eval (fcCar.GetParentWorldspace) == (fcDest.GetParentWorldspace)
+            MessageEx "Your vehicle came across. Look for it on this side."
+        else
+            MessageEx "You came across. Your vehicle did not follow. Look for it where you left it."
+        endif
         Call (CompileScript "FCTheLongHaul/Settle.txt")
         return
     endif

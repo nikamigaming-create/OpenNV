@@ -42,6 +42,17 @@ class Clock(unittest.TestCase):
         for past in (0, 0.01, 2.9):
             self.assertEqual(run(12.5 + past, 12.5), [12.5 + past])
 
+    def test_vault_13_reveal_waits_for_both_clock_and_blackout(self):
+        door = (BEGIN / 'LandDoor.txt').read_text()
+        for beat, minimum, start, hour in ((3, 0.5, 20.5, 12.5), (6, 0.6, 12.5, 19.2)):
+            with self.subTest(beat=beat):
+                blackout = door.split(f'elseif iBeat == {beat}\n', 1)[1].split('    elseif', 1)[0]
+                self.assertRegex(blackout, rf'Call rClock {re.escape(str(hour))}'
+                                 rf'(?s:.*?)if fTime > {re.escape(str(minimum))}'
+                                 rf' && \(player.AuxVarGetFlt "\*FCClockLeft"\) <= 0'
+                                 rf'\s+let iNext := {beat + 1}')
+                self.assertGreater(len(run(start, hour)) - 1, minimum * 60)
+
     def test_nothing_jumps_the_clock(self):
         for script in BEGIN.glob('*.txt'):
             if script.name != 'ClockTick.txt':

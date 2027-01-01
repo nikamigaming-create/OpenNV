@@ -38,8 +38,9 @@ begin function {}
     if fStep > 0.1
         let fStep := 0.1
     endif
+    ; Old saves have no actual speed and start from zero.
     let fAt := player.AuxVarGetFlt "_FCTrainAt"
-    let fSpeed := player.AuxVarGetFlt "*FCTrainSpeed"
+    let fSpeed := player.AuxVarGetFlt "_FCTrainSpeed"
     let fWant := player.AuxVarGetFlt "_FCTrainWant"
     let iLast := player.AuxVarGetFlt "*FCRailPoints"
     if fAt > 256 * (iLast - 12)
@@ -55,7 +56,7 @@ begin function {}
     endif
     let fAt += fSpeed * fStep
     player.AuxVarSetFlt "_FCTrainAt" fAt
-    player.AuxVarSetFlt "*FCTrainSpeed" fSpeed
+    player.AuxVarSetFlt "_FCTrainSpeed" fSpeed
     let iRiders := player.AuxVarGetFlt "*FCTrainRiders"
     let iRider := 0
     while iRider < iRiders
