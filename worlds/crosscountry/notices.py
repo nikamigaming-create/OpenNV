@@ -172,8 +172,12 @@ def generate():
 
 
 def definitions():
+    from .signs import TEX
     signs = paints = b''
     for number, name, kind, _ in catalog():
+        picture = TEX / f'FCW{name}.dds'
+        if not picture.is_file():
+            raise FileNotFoundError(f'{picture} is missing; run python -m worlds.crosscountry.build --signs')
         sign, paint = records(number, number + PAINT, 'FCW' + name, kind, FOLDER)
         signs, paints = signs + sign, paints + paint
     return signs, paints

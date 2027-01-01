@@ -13,7 +13,8 @@ from kit.records import CELL, OWN, P, flat_ground, hilly_ground, placed, record
 UNIT, SPACING, POINTS = city.UNIT, 128, 33
 WIDE = 2 * city.CELLS
 # Forms. The first free one after the garage is 0x2880, and all of these lie past it. Whoever adds something adds it at the end of its list.
-SQUARES, GROUNDS, PIECES, GLOWS, WINDOWS, LIVING, LYING, STANDS, SHINES, NEXT = (OWN | n for n in (0x3000, 0x3200, 0x3400, 0x3500, 0x3520, 0x3640, 0x3700, 0x4000, 0x5000, 0x6000))      # people themselves: company.BOAT_PEOPLE, 0x3600
+SQUARES, GROUNDS, PIECES, GLOWS, WINDOWS, LIVING, LYING, STANDS, SHINES = (OWN | n for n in (0x3000, 0x3200, 0x3400, 0x3500, 0x3520, 0x3640, 0x3700, 0x4000, 0x5000))      # people themselves: company.BOAT_PEOPLE, 0x3600
+NEXT = 0x6000
 SAND, ASPHALT = 0x103ff7, 0x1f95c                            # kinds of ground of the game
 STREETS = ('across', 216., 15.), ('across', 299., 8.), ('along', -215., 11.), ('along', -131., 7.), ('along', -44., 8.), ('along', 42., 7.), ('along', 121., 8.), ('along', 249., 12.)      # which way, where, and half as wide as it is
 LAMPS = {'Pile': ((255, 74, 48), 460, True), 'Market': ((255, 168, 84), 900, True), 'Lantern': ((255, 176, 96), 620, True), 'Beacon': ((255, 226, 170), 2600, False)}        # colour, how far it reaches, does it flicker

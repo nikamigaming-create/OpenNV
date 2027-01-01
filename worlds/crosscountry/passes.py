@@ -56,15 +56,17 @@ def drive_in(back, side, top, rough):
     behind = 745 * fade(slope / 260) + .8 * np.maximum(0, slope - 200)
     beside = .8 * np.maximum(0, slope) * fade(slope / 300 + .35)
     lift = np.where(side < SPREAD, behind, np.maximum(beside, 745 * fade(slope / 1100) * fade((SPREAD + 1400 - side) / 1400)))
+    # Keep the shape at the wings, then let the same slope run across the roof and into the flanks.
+    depth = back - tunnels.BEGINS
+    hillside = .8 * np.maximum(0, back - np.minimum(arms, -400))
+    into = np.clip(depth / 1600, 0, 1)
+    join = into * (2 - into) * fade((4200 - side) / 1800)
+    lift += join * (hillside - lift)
     lift = np.maximum(0, top * (1 + .3 * rough) * (1 - np.exp(-lift * (1 + .22 * rough) / top)))
     # Over the arch it is no higher than the wall, or one would see its edge. One step behind that it closes over the tube.
-    lift = np.minimum(lift, 745 + .9 * np.hypot(np.maximum(0, side - SPREAD), np.maximum(0, back - tunnels.BEGINS)))
-    behind = back - tunnels.BEGINS
-    # A ridge with a round back that runs out into the hills on both sides, and not a ramp on top of them.
-    crest = OVER + (.27 + .24 * rough) * np.maximum(0, behind) - .3 * side * fade((behind - 600) / 3000)
-    crest = np.where(behind > 0, np.maximum(crest, OVER), CROWN)
-    broad = crest - np.maximum(0, side - tunnels.WIDE) * (.27 + .2 * rough)
-    lift = np.where((behind >= 0) & ((side < tunnels.WIDE) | (behind > 0)), np.maximum(lift, broad), lift)
+    lift = np.minimum(lift, 745 + np.hypot(.9 * np.maximum(0, side - SPREAD), .7 * np.maximum(0, depth)))
+    roof = (CROWN + (OVER - CROWN) * fade(depth / 128)) * fade((SPREAD - side) / (SPREAD - tunnels.WIDE))
+    lift = np.where(depth >= 0, np.maximum(lift, roof), lift)
     flat = fade((back - LEVEL_AT) / 300) * (back <= WALL_AT) * fade((SPREAD - side) / (SPREAD - MOUTH))
     return lift, flat
 

@@ -3,6 +3,8 @@ import struct
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -44,6 +46,22 @@ class Signs(unittest.TestCase):
         self.assertEqual(len(rows), 47)
         numbers = [number for number, _ in rows] + [number + notices.PAINT for number, _ in rows]
         self.assertEqual(len(set(numbers)), 94)
+
+    def test_every_notice_texture_is_required(self):
+        with TemporaryDirectory(dir=ROOT / 'worlds/tests') as folder, patch.object(signs, 'TEX', Path(folder)):
+            pictures = [signs.TEX / f'FCW{name}.dds' for _, name, *_ in notices.catalog()]
+            for picture in pictures:
+                picture.touch()
+            _, paints = notices.definitions()
+            self.assertTrue(paints)
+            for picture in pictures:
+                with self.subTest(picture=picture.name):
+                    picture.unlink()
+                    with self.assertRaises(FileNotFoundError) as error:
+                        notices.definitions()
+                    self.assertIn(str(picture), str(error.exception))
+                    self.assertIn('python -m worlds.crosscountry.build --signs', str(error.exception))
+                    picture.touch()
 
     @unittest.skipUnless(GAME.is_dir(), 'needs the game')
     def test_nothing_of_the_old_words_is_left_on_a_house_sign(self):

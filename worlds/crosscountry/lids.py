@@ -98,16 +98,18 @@ def build(scene):
         scene.stat(number(r, n), x0, (south + north) / 2, 0, inside=True)
 
 
-def definitions():
+def definitions(only=()):
     from .atlas import REGIONS
     return b''.join(rec('STAT', number(r, n), sub('EDID', f'FCWLid{r.number}{ACROSS[n]}') +
                         sub('OBND', P('<6h', -WIDE, (BEGINS - ENDS) // 2, 0, WIDE, (ENDS - BEGINS) // 2, 4000)) + sub('MODL', path(r, n)))
-                    for r in REGIONS for n, *_ in places(r))
+                    for r in REGIONS if not only or r.number in only for n, *_ in places(r))
 
 
-def write(data):
+def write(data, only=()):
     from .atlas import REGIONS
     for r in REGIONS:
+        if only and r.number not in only:
+            continue
         for n, *_ in places(r):
             file = Path(data) / 'meshes' / path(r, n).replace('\\', '/')
             file.parent.mkdir(parents=True, exist_ok=True)

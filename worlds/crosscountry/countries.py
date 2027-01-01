@@ -13,6 +13,7 @@ import numpy as np
 
 from .landforms import bands, fade
 from .records import SELF, rec, sub
+from .tunnels import overhead
 
 # Whether the engine grows grass by itself on the ground that a land names for it. Off: bare ground between the plants.
 GRASS = True
@@ -382,7 +383,7 @@ class Country:
         self.high = surface.heights.astype('f4') * 8
         self.weights = weights(surface, self.shape)
         # Behind the arch the road is inside the mountain, and nothing of it shows in what lies on top.
-        off = surface.onroad + 4000 * fade((np.abs(surface.axis)[:, None] - surface.r.mouths - 1900) / 400)
+        off = surface.onroad + 1500 * overhead(surface.r, surface.axis[:, None])
         self.wild = fade((off - 290) / 130) * fade(surface.parcel / 370) * fade(surface.lots / 370)
         self.beside = fade((1500 - off) / 800)
 

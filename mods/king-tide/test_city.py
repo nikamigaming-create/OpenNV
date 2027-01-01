@@ -7,7 +7,10 @@ import struct
 import sys
 import unittest
 from collections import Counter
+from contextlib import contextmanager
 from pathlib import Path
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from unittest.mock import patch
 
 import numpy as np
 
@@ -43,6 +46,52 @@ def obeyed(script):
     space = {}
     exec('\n'.join((*lines, '    return found')), space)
     return space['hit']
+
+
+class Plugin(unittest.TestCase):
+    def test_a_short_write_leaves_the_existing_plugin_whole(self):
+        with TemporaryDirectory(dir=HERE) as folder:
+            out = Path(folder)
+            dest = out / land.PLUGIN
+            dest.write_bytes(b'last good plugin')
+            @contextmanager
+            def disk_full(**kwargs):
+                with NamedTemporaryFile(**kwargs) as stream:
+                    append = stream.write
+
+                    def write(raw):
+                        append(raw[:4])
+                        raise OSError('disk full')
+
+                    with patch.object(stream, 'write', write):
+                        yield stream
+
+            with patch.object(land, 'NamedTemporaryFile', disk_full), self.assertRaisesRegex(OSError, 'disk full'):
+                land.write_plugin(out, b'')
+            self.assertEqual(dest.read_bytes(), b'last good plugin')
+            self.assertEqual(list(out.iterdir()), [dest])
+
+    def test_the_header_uses_a_local_object_number(self):
+        with TemporaryDirectory(dir=HERE) as folder:
+            out = Path(folder)
+            land.write_plugin(out, b'')
+            _, _, header = next(check.read((out / land.PLUGIN).read_bytes()))
+            self.assertEqual(struct.unpack_from('<I', header['HEDR'], 8)[0], 0x6000)
+
+    def test_the_checker_rejects_indexed_and_occupied_counters(self):
+        with TemporaryDirectory(dir=HERE) as folder:
+            out = Path(folder)
+            data = land.record('STAT', land.OWN | 0x5fff, b'')
+            for counter, expected in ((land.OWN | 0x6000, '24-bit'),
+                                      (0x5fff, 'lies past the next free one'),
+                                      (0x6000, None)):
+                with self.subTest(counter=counter):
+                    (out / land.PLUGIN).write_bytes(land.plugin(data, counter, 'test'))
+                    messages = list(check.faults(out))
+                    faults = [message for message in messages if 'next free' in message or '24-bit' in message]
+                    self.assertEqual(len(faults), int(expected is not None))
+                    if expected:
+                        self.assertIn(expected, faults[0])
 
 
 class City(unittest.TestCase):

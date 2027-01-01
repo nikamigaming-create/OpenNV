@@ -455,15 +455,16 @@ class Surface:
         self.dirt=np.maximum(1-ease((self.dvalley-262+patch*115)/198),(.37+patch)*yard)
         self.asphalt=1-ease((self.drive-238+patch*76)/134)
         self.asphalt=np.maximum(self.asphalt,.73*(1-ease((np.hypot(x-r.end_x,y-r.town_y)-760)/330)))
+        roof=0 if through else tunnels.overhead(r,y)
         shade=.77+.3*a+grain
-        shade-=.16*ease(self.shoulder/2300)+.05*ease((self.droad-175)/130)
+        shade-=.16*np.maximum(ease(self.shoulder/2300),roof)+.05*np.maximum(ease((self.droad-175)/130),roof)
         rut=(1-ease(np.abs(self.dvalley-126)/132))*(1-ease((np.abs(y)-r.mouths-900)/500))
         # Narrow areas of worn gravel on the active frontages, burnt into
         # the actual soil. Keep the centre dark enough to guide at dusk.
         border=ease((self.street-277)/130)*(1-ease((self.street-830+142*patch)/391))
         walk=ease((self.street-355)/139)*(1-ease((self.street-475)/146))
         self.dirt=np.maximum(self.dirt,border*(.84+.25*patch))
-        shade-=.12*rut+.09*self.asphalt+.036*yard
+        shade-=.12*rut+.09*self.asphalt*(1-roof)+.036*yard
         shade+=border*(.14+.12*patch)+walk*.11
         shade=blasts.scorch(self,x,y,shade)
         if through:

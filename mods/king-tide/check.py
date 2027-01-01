@@ -100,8 +100,11 @@ def faults(mod):
     rows = list(read((mod / 'KingTide.esp').read_bytes()))
     forms = collections.Counter(form for _, form, _ in rows)
     yield from (f'form {form:x} is used {many} times' for form, many in forms.items() if many > 1)
-    whole, = struct.unpack_from('<I', next(kept['HEDR'] for kind, _, kept in rows if kind == 'TES4'), 8)
-    yield from (f'form {form:x} lies past the next free one' for form in forms if form >> 24 == OWN_BYTE and form & 0xffffff >= whole)
+    next_id, = struct.unpack_from('<I', next(kept['HEDR'] for kind, _, kept in rows if kind == 'TES4'), 8)
+    if next_id > 0xffffff:
+        yield f'next free object ID {next_id:x} is outside the 24-bit local range'
+    else:
+        yield from (f'form {form:x} lies past the next free one' for form in forms if form >> 24 == OWN_BYTE and form & 0xffffff >= next_id)
     doors = {}
     for kind, form, kept in rows:
         if kind in PLACED:

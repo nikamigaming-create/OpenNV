@@ -1,6 +1,7 @@
 """Compile the optional Filthy Casuals TTW road expansion from local inputs."""
 import json
 import argparse
+import os
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from .records import *
@@ -133,13 +134,21 @@ def audit(raw):
     if counts['LAND']<3800 or counts['INFO']!=sum(1 for _ in lines()) or counts['NAVM']<80:raise ValueError(counts)
     return counts
 
-def main():
+def arguments(argv=None):
     ap=argparse.ArgumentParser()
     ap.add_argument('--signs',action='store_true')
     ap.add_argument('--reuse-land',action='store_true',help='For dialogue or script iteration on an unchanged atlas')
     ap.add_argument('--only',type=int,nargs='+',default=(),help='Some stretches only, to look at them while working on them. Never to be played')
     ap.add_argument('--near',action='store_true',help='Leave the far land as it is, for a quick look at something near')
-    args=ap.parse_args()
+    args=ap.parse_args(argv)
+    if args.only and not (os.environ.get('FC_ROAD_BUILD') and os.environ.get('FC_ROAD_WORK')):
+        ap.error('--only would write over the road that is played: name other folders in FC_ROAD_BUILD and FC_ROAD_WORK')
+    if args.only and args.reuse_land:
+        ap.error('--only makes its own land, so it cannot be used with --reuse-land')
+    return args
+
+def main():
+    args=arguments()
     files=tuple(sources())
     DATA.mkdir(parents=True,exist_ok=True)
     WORK.mkdir(parents=True,exist_ok=True)
@@ -147,6 +156,7 @@ def main():
     if args.signs:
         signs.generate()
         notices.generate()
+    boards,paints=(a+b for a,b in zip(signs.definitions(),notices.definitions(),strict=True))      # a missing picture stops the build here
     terrain=WORK/'terrain.dat'
     geography=WORK/'roads.json'
     if not args.reuse_land:
@@ -176,9 +186,8 @@ def main():
     add('ACTI',actions+items)
     from .headlamps import lamps
     add('LIGH',lamps())
-    boards,paints=(a+b for a,b in zip(signs.definitions(),notices.definitions(),strict=True))
     add('TXST',paints)
-    add('STAT',boards+details+strewn.definitions()+lining.definitions()+tunnels.definitions()+lids.definitions())
+    add('STAT',boards+details+strewn.definitions()+lining.definitions()+tunnels.definitions()+lids.definitions(args.only))
     letters,lockers=interiors.objects()
     post,street=stalls.definitions(files)
     from . import effects
@@ -204,7 +213,7 @@ def main():
     tmp.write_bytes(raw)
     tmp.replace(dest)
     print(dest,len(raw),dict(counts))
-    lining.write(DATA);tunnels.write(DATA);lids.write(DATA)
+    lining.write(DATA);tunnels.write(DATA);lids.write(DATA,args.only)
     if not (args.reuse_land or args.near):
         with ProcessPoolExecutor(FAR_AT_ONCE) as makers:        # without it the land ends in haze two squares from the player
             list(makers.map(far_land,[r.key for r in REGIONS if not args.only or r.number in args.only]))

@@ -10,6 +10,7 @@ import math
 
 import numpy as np
 
+from .landforms import fade
 from .records import SELF
 
 SCALE = 1.4
@@ -41,6 +42,11 @@ ENDS = 7168 + 128 * len(STEPS)
 def beside(r, x, y):
     """How far behind the mouth and how far beside the middle of the nearer tunnel a spot is."""
     return np.abs(y) - r.mouths, np.minimum(np.abs(x), np.abs(x - r.lane))
+
+
+def overhead(r, y):
+    """Fade out the road's effect on the hillside by the start of the lid."""
+    return fade((np.abs(y) - r.mouths - BEGINS + 400) / 400)
 
 
 def gone(r, x, y):

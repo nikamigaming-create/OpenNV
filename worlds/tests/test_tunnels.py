@@ -4,7 +4,8 @@ import unittest
 
 import numpy as np
 
-from worlds.crosscountry import passes, tunnels
+from worlds.crosscountry import countries, passes, tunnels
+from worlds.crosscountry.atlas import Surface
 
 ROADS = types.SimpleNamespace(mouths=84992, lane=11264)
 LEVEL = 100                                     # the ground under the road, in steps of 8 units
@@ -31,6 +32,7 @@ class Trench(unittest.TestCase):
     def test_the_game_can_keep_every_step(self):
         for way in (0, 1):
             self.assertLessEqual(np.abs(np.diff(self.land, axis=way)).max(), 127)
+            self.assertLessEqual(np.abs(np.diff(self.mountain, axis=way)).max(), 127)
 
     def test_beside_the_trench_it_is_the_mountain(self):
         beside = ~((self.back >= tunnels.BEGINS) & (self.back < tunnels.ENDS) & (self.side < tunnels.WIDE))
@@ -54,6 +56,45 @@ class Trench(unittest.TestCase):
         self.assertTrue((surface.color[~inside] == 200).all())
         self.assertTrue((surface.mountain_color == 200).all(), 'the lid over it looks like the mountain')
         self.assertAlmostEqual(float(surface.mountain_shares[grass].min()), .4, places=6)
+
+
+class Hillside(unittest.TestCase):
+    def test_the_roof_blends_into_both_flanks(self):
+        r = types.SimpleNamespace(**vars(ROADS), number=1, seed=17, end_x=21504, town_y=0)
+        x = np.arange(-6144, 6145, 128.)[None, :]
+        y = -r.mouths - np.arange(1024, 9217, 128.)[:, None]
+        back, side = tunnels.beside(r, x, y)
+        side = np.broadcast_to(side, (len(y), x.size))
+        # On a low range the roof must level off with the flanks.
+        lift, flat = passes.drive_in(back, side, 1700, np.full_like(side, .55))
+        ground = np.rint(LEVEL + lift / 8)
+        far = np.full_like(ground, 20000)
+        surface = types.SimpleNamespace(r=r, axis=y[:, 0], heights=ground, onroad=side, droad=side, drive=side,
+                                        shoulder=side - 840, dvalley=far, parcel=far, lots=far, street=far,
+                                        blast=(), grass=np.zeros_like(ground))
+        Surface.paint(surface, x, y, np.full_like(ground, .5), False)
+        tunnels.floor(surface, x, y)
+
+        centre = x.size // 2
+        flanks = (np.abs(x[0]) >= 2000) & (np.abs(x[0]) <= 4000)
+        near = (back[:, 0] >= 2304) & (back[:, 0] <= 3328)
+        deep = (back[:, 0] >= 5376) & (back[:, 0] < tunnels.DEEP)
+        tint = surface.mountain_color
+        rock = surface.mountain_shares[countries.TWIN[countries.RED_ROCK]]
+        with self.subTest('colour near the wall'):
+            np.testing.assert_allclose(tint[near, centre].mean(0), tint[np.ix_(near, flanks)].mean((0, 1)), atol=16)
+        with self.subTest('rock share over the tube'):
+            self.assertAlmostEqual(rock[deep, centre].mean(), rock[np.ix_(deep, flanks)].mean(), delta=.25)
+        with self.subTest('height over the tube'):
+            np.testing.assert_allclose(8 * ground[deep, centre], 8 * ground[np.ix_(deep, flanks)].mean(1), atol=128)
+
+        crown = (back == tunnels.BEGINS) & (side <= tunnels.TRENCH)
+        roof = (back > tunnels.BEGINS) & (back < tunnels.DEEP) & (side <= tunnels.TRENCH)
+        approach = (back >= passes.LEVEL_AT + 300) & (back < tunnels.BEGINS) & (side <= passes.MOUTH)
+        np.testing.assert_array_equal(lift[crown], passes.CROWN)
+        self.assertGreaterEqual(lift[roof].min(), passes.OVER)
+        np.testing.assert_array_equal(flat[approach], 1)
+        np.testing.assert_array_equal(lift[approach], 0)
 
 
 if __name__ == '__main__':

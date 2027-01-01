@@ -6,6 +6,7 @@ Animals are written into the same folder by animals/write.py, sounds by kit/soun
 import shutil
 import sys
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import numpy as np
 
@@ -325,6 +326,19 @@ def light(morning):
     return {'IMGS': tone, 'WTHR': sky, 'CLMT': nights.climate(CLIMATE, KEY + 'Climate', [(MORNING if morning else WEATHER, 100)]), 'WATR': nights.water(WATER, KEY + 'Water', *sea, murk=460., chop=4.2, fresnel=.6)}
 
 
+def write_plugin(out, data):
+    raw = plugin(data, outskirts.NEXT, 'King Tide by Filthy Casuals')
+    temp = None
+    try:
+        with NamedTemporaryFile(dir=out, suffix='.part', delete=False) as stream:
+            temp = Path(stream.name)
+            stream.write(raw)
+        temp.replace(out / PLUGIN)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+
 def build(out, morning=False):
     pictures(out)
     forms, still = {}, {'STAT': b'', 'ACTI': b''}
@@ -374,7 +388,7 @@ def build(out, morning=False):
     shutil.copytree(HERE / 'data', out, dirs_exist_ok=True)
     squad.ship(out)
     outskirts.horizon(out, KEY + 'Miami', far_town())
-    (out / PLUGIN).write_bytes(plugin(data, outskirts.NEXT, 'King Tide by Filthy Casuals'))
+    write_plugin(out, data)
     print(f'{PLUGIN}: {len(data) >> 10} KB, {len(paths) + glades.paths + 1} walkable meshes')
 
 
