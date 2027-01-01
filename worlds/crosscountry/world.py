@@ -5,7 +5,9 @@ from .records import *
 from .atlas import Surface,CELL,M,REGIONS,WHOLE,PATCHED
 from .gates import GATES,fixtures
 
-from . import blasts,tunnels
+from . import blasts,strewn,tunnels
+WHOLE_WAY=0x10000                       # the game draws it as it is from any distance, and its switch still counts
+GREAT=600                               # units. What is smaller is not missed beyond the loaded land
 MORE=range(0xd000,0xe000)               # further numbers for things, once a stretch has used up its first ones
 class Scene:
     def __init__(self,r):
@@ -24,7 +26,8 @@ class Scene:
         self.meshes=[]
         self.landmarks=[]
         self.navs=[]
-    def stat(self,base,x,y,z=None,yaw=0,*,dz=0,inside=False,**kw):
+    def stat(self,base,x,y,z=None,yaw=0,*,dz=0,inside=False,far=False,**kw):
+        """With ``far`` a great thing can be seen from any distance. For what a trip switches, as the far copies cannot follow."""
         if not inside and tunnels.gone(self.r,x,y):return          # nothing stands where the land is a trench
         if z is None:z=self.terrain.ground(x,y)
         from . import whole
@@ -38,6 +41,9 @@ class Scene:
         if self.serial==0x8000:self.serial=MORE[0]          # the numbers between belong to rooms, letters and waysides
         self.put.append((x,y))
         assert self.serial<0x8000 or self.serial in MORE,(self.r.name,'has no numbers left')
+        if far and strewn.span(base)*size>=GREAT:
+            self.fixed+=ref(self.r.world+self.serial,base,(x,y,z),yaw,persist=True,flags=WHOLE_WAY,**kw)
+            return
         self.loose[(math.floor(x/CELL),math.floor(y/CELL))].extend(
             ref(self.r.world+self.serial,base,(x,y,z),yaw,**kw))
     def pick(self,offset,base,stem,x,y,z,yaw=0,**kw):

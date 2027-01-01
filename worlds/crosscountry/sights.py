@@ -189,7 +189,7 @@ def build(scene):
             when=sub('XESP',P('<II',switch(r,site,deal),0));q=random.Random(r.seed*31+site*7+deal);make=KINDS.get(name) or WET[name]
             for base,u,v,lift,turn,*more in make(q):
                 scale,pitch,roll=(*more,*(1,0,0)[len(more):])
-                scene.stat(base,*at(u,v),yaw=(face+turn)%360,dz=lift*(scale if lift>0 else 1),scale=scale,pitch=pitch,roll=roll,extra=when)
+                scene.stat(base,*at(u,v),yaw=(face+turn)%360,dz=lift*(scale if lift>0 else 1),scale=scale,pitch=pitch,roll=roll,extra=when,far=True)
             u,v=(q.choice((-1,1))*q.randint(330,620),q.randint(960,1120));scene.stat(q.choice(STASH),*at(u,v),yaw=face+180,dz=0,extra=when)
             scene.sights.append(dict(site=site,deal=deal,name=name,point=[round(x),round(y)],face=round(face)))
         # Nothing that is planted later may grow through any of the four.

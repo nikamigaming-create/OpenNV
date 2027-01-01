@@ -140,6 +140,13 @@ def solid_corners(file):
 
 
 @lru_cache(None)
+def span(base):
+    """From one corner of a thing to the far one. 0 for what is not solid, as smoke."""
+    points = solid_corners(models()[base])
+    return float(np.linalg.norm(np.ptp(points, axis=0))) if len(points) else 0.
+
+
+@lru_cache(None)
 def outline(base):
     """The points of a thing that stick out furthest, all round: whichever way it is turned, one of them is its lowest."""
     points = solid_corners(models()[base])
