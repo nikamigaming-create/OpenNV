@@ -107,7 +107,8 @@ def follow(way, near=NEAR, helped=True):
 
 
 def asked_about(play, folder, minutes=5):
-    """Plays. With FC_BOSTON_ASK a failed game stays open for questions: one script in ask.txt at a time, its answer in told.txt, and `end` to stop."""
+    """Plays. With FC_BOSTON_ASK a failed game stays open for questions: one script in ask.txt at a time, its answer in told.txt.
+    `picture <name>` takes one, and `end` stops."""
     try:
         return play()
     except Exception as why:
@@ -124,5 +125,7 @@ def asked_about(play, folder, minutes=5):
                 asked.unlink()
                 if text.strip() == 'end':
                     break
-                (folder / 'told.txt').write_text(str(wire.script(text)))
+                word, _, name = text.strip().partition(' ')
+                said = wire.sight(folder / f'{name}.png') if word == 'picture' else wire.script(text)
+                (folder / 'told.txt').write_text(str(said))
         raise

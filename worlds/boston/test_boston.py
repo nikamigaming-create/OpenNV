@@ -220,6 +220,9 @@ class Translating(unittest.TestCase):
         text = '\n'.join(translated(kept).files.values())
         self.assertRegex(text, r'let (r\w+) := \(AuxVarGetRef [^\n]*\n\s*\1\.KillActor\n')       # an order goes to a name, and a killer of nobody is left out
         self.assertIn('AuxVarErase "fcb_keeper_friend_var"', text)                               # nobody cannot be kept as a thing
+        empty = script('Empty', 'Quest', Use=function('Use', ('assign', [N('rows'), None]), ('cast', [N('some'), N('rows')]), local=[('rows', 'int[]'), ('some', 'bool')]))
+        text = '\n'.join(translated(empty).files.values())
+        self.assertRegex(text, r'let (a\w+) := Ar_Construct "array"\n\s*let i\w+ := \(Ar_Size \1\) > 0')
         anything = script('Anything', 'Quest', Use=function('Use', ('cast', [N('number'), N('any')]), takes=[('any', 'var')], local=[('number', 'int')]))
         self.assertEqual([why.kind for why in translated(anything).refused.values()], ['steps on lists and types'])
 

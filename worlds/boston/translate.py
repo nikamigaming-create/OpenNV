@@ -303,7 +303,9 @@ class Writer:
             elif name == 'cast' and self.kind(values[0]).lower() == 'bool' and self.sort(source) == 'ref':
                 text = f'{text} != 0'
             elif name == 'cast' and self.kind(values[0]).lower() == 'bool' and self.sort(source) == 'array_var':
-                text = f'Ar_Size {text} > 0'
+                text = f'(Ar_Size {text}) > 0'
+            elif target == 'array_var' and text == '0':
+                text = 'Ar_Construct "array"'
             self.put(values[0], text)
             if name == 'cast':
                 self.check(values[0], source)
@@ -483,6 +485,8 @@ class Writer:
             return None
         tables = {'quest': [QUEST], 'actor': [ACTOR, PLACED], 'objectreference': [PLACED], 'referencealias': [ALIAS]}.get(family, [OTHERS.get(family, {})])
         pattern = next((t[word] for t in tables if t.get(word)), None)
+        if family == 'spell' and word == 'cast' and values[1:2] in ([], [None]):
+            pattern = '{1}.CastImmediateOnSelf {0}'                          # at nobody else
         if pattern is None:
             if any(word in f and not f[word].flags & NATIVE for one in self.context.book.line(kind) for f in one.states.values()):
                 raise Refused('functions of another script', f'{kind}.{word}')
