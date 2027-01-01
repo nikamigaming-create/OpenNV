@@ -16,7 +16,7 @@ layout(local_size_x=8, local_size_y=8) in;
 layout(set=0, binding=7, std430) writeonly buffer Haze { uvec4 haze[]; };   // depth, lamps and sun, flashlight, what the air lets through
 
 const int Steps = 8;
-const float Calm = .3, Room = .15;                    // the glow of the open air is left alone up to the first and never adds more than both
+const float Calm = .24, Room = .11;                    // the glow of the open air is left alone up to the first and never adds more than both
 
 float grain(ivec3 c) {
     uvec3 v = uvec3(c)*uvec3(1597334677u,3812015801u,2798796415u);
@@ -42,7 +42,7 @@ float wisp(vec3 place) {
 // thickest while the sun is low.
 float mist(vec3 place) {
     float low = 1.-smoothstep(.08,.55,abs(eye.sun.z));
-    return eye.air*mix(.00001,.00009,low)*exp(-max(0.,place.z)/mix(3500.,1600.,low))*wisp(place);
+    return eye.air*mix(.00001,.00009,low*(1.-.7*night()))*exp(-max(0.,place.z)/mix(3500.,1600.,low))*wisp(place);
 }
 
 // Mist throws most light onward, so it glows around the sun and is thin with
@@ -58,6 +58,10 @@ float onward(float turned) {
 vec4 outside(vec3 sight, float stop, float start) {
     float end = min(stop,14000.), through = 1.;
     vec3 sum = vec3(0), sunny = eye.sunColour*onward(dot(sight,eye.sun)), sky = eye.ambient*.35;
+    // A night sky stays black. Mist that the moon lights would lay a grey sheet over it.
+    float dark = 1.-.92*night();
+    sunny *= dark;
+    sky *= dark;
     bool day = dot(eye.sunColour,vec3(1)) > .01;
     for (int i=0; i<Steps; ++i) {
         float a = (float(i)+start)/float(Steps);

@@ -17,7 +17,7 @@ INSTALLED = HERE.name == 'launcher'
 SMOOTH = 'OpenNV Smooth Land'
 MANIFEST = 'opennv-player.json'
 ENTRY = 'Play TTW 4K.cmd'
-RAY_ENTRY = 'Play TTW 4K - Ray light.cmd'
+RAY_ENTRY = 'Play TTW 4K - Ray tracing.cmd'
 ORDERS = ('plugins.txt', 'loadorder.txt')
 
 

@@ -65,7 +65,7 @@ struct Eye {
 
 struct Lamp {
   float place[3], radius;
-  float colour[3], own;         // own: the glow around the player
+  float colour[3], own;         // own: 1 is the glow around the player, -1 a lamp of a glowing bed
 };
 
 // Offsets are bytes into this frame's mail. Without pieces the indices are a

@@ -118,12 +118,12 @@ float edge(vec3 place, vec3 n) {
 }
 
 float sunSeen(vec3 from, float near, ivec2 block) {
-    vec3 a, b;
-    frame(eye.sun,a,b);
+    vec3 a, b, sky = skyward();
+    frame(sky,a,b);
     float seen = 0.;
     for (int i=0; i<4; ++i) {
         vec2 s = spot(i,block)*.012;
-        if (!blocked(from,normalize(eye.sun+a*s.x+b*s.y),near,eye.reach)) seen += .25;
+        if (!blocked(from,normalize(sky+a*s.x+b*s.y),near,eye.reach)) seen += .25;
     }
     return seen;
 }
@@ -190,12 +190,15 @@ vec3 light(ivec2 p, float z, vec3 n, ivec2 block, out float beam, out vec3 given
     // traced, most of that goes, and the lamps themselves give more.
     bool room = view.mode >= 5 && eye.indoors != 0;
     if (view.mode >= 5) left = mix(around(p,place,n,z),eye.ambient,room ? .06 : .25)+vec3(room ? .01 : .02);
+    // Darker dark and a brighter moon keep a night from looking flat.
+    float late = view.mode >= 5 ? night() : 0.;
+    left *= 1.-.2*late;
     float sunny = dot(n,eye.sun);
     if (sunny > 0. && dot(eye.sunColour,vec3(1)) > .01) {
         vec3 sun = eye.sunColour*sunny;
         given += sun;
         // Rooms carry an even fill light from no lamp in particular.
-        left += eye.indoors != 0 ? sun*(room ? .35 : 1.) : (sun+(view.mode >= 5 ? eye.sunColour*edge(place,n) : vec3(0)))*sunSeen(from,bias,block);
+        left += eye.indoors != 0 ? sun*(room ? .35 : 1.) : (sun+(view.mode >= 5 ? eye.sunColour*edge(place,n) : vec3(0)))*(1.+.2*late)*sunSeen(from,bias,block);
     }
     bool real = view.mode >= 5;
     vec3 could = left;

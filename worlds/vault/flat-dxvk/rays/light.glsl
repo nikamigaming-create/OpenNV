@@ -74,6 +74,17 @@ vec3 lampAt(uint i, vec3 from, vec3 n, out vec3 way, out float far) {
     return eye.lamp[i].colour*(1.-share*share)*(turned/far);
 }
 
+// The moon is the only light of the sky that is bluer than it is red.
+float night() {
+    return eye.indoors == 0 ? smoothstep(1.05,1.2,eye.sunColour.b/max(eye.sunColour.r,1e-3)) : 0.;
+}
+
+// Where the light of the sky comes from. The game keeps its moon just above the
+// hills, and nearly everything would stand in shadow. Ours looks down from higher up.
+vec3 skyward() {
+    return normalize(vec3(eye.sun.xy,max(eye.sun.z,.75*night())));
+}
+
 const float Reach = 3.;     // in the lamp's own radius, for the lamps that reach furthest
 
 // The same lamp as a real one would shine: much stronger close by, and on past
@@ -84,9 +95,10 @@ vec3 lampGives(uint i, vec3 from, vec3 n, out vec3 way, out float far) {
     float turned = dot(n,way), share = far/eye.lamp[i].radius;
     // A bed of glowing plants shines cold and from all over, so its light
     // crosses a cave floor. A bulb or a flame is warm and small. The big cold
-    // lamps are the ones that only fill a hall.
+    // lamps are the ones that only fill a hall. One that stands alone is a
+    // jukebox or a sign, and shines like any bulb.
     vec3 colour = eye.lamp[i].colour;
-    float bed = smoothstep(1.1,1.5,max(colour.g,colour.b)/max(colour.r,1e-3))*(1.-smoothstep(330.,450.,eye.lamp[i].radius));
+    float bed = eye.lamp[i].own < 0. ? smoothstep(1.1,1.5,max(colour.g,colour.b)/max(colour.r,1e-3))*(1.-smoothstep(330.,450.,eye.lamp[i].radius)) : 0.;
     float end = share/mix(2.,Reach,bed);
     if (end >= 1. || turned <= 0. || far < 1.) return vec3(0);
     way /= far;
@@ -94,7 +106,8 @@ vec3 lampGives(uint i, vec3 from, vec3 n, out vec3 way, out float far) {
     // A bulb is wide and its glow comes from around it, so a floor that it only
     // grazes still gets some, and a whole bed of mushrooms is wider still.
     float turn = turned/far, wide = mix(.06,.4,bed);
-    return colour*(mix(3.,4.5,bed)*fade*fade/(1.+mix(7.,4.5,bed)*share*share))*((turn+wide*smoothstep(0.,.1,turn))/(1.+wide));
+    // In the open at night a lamp or a fire is the brightest thing around.
+    return colour*(1.+.9*night())*(mix(3.,4.5,bed)*fade*fade/(1.+mix(7.,4.5,bed)*share*share))*((turn+wide*smoothstep(0.,.1,turn))/(1.+wide));
 }
 
 // The bulb sits inside its own fitting, which must not block it.
@@ -130,6 +143,6 @@ vec3 inAir(vec3 from) {
         float all = dot(lamp,vec3(1));
         if (all > power) { power = all; best = lamp; to = there; reach = away; }
     }
-    if (reach > 0. && !blocked(from,to/max(reach,1e-3),.1,reach-min(32.,reach*.35))) sum += best;
+    if (reach > 0. && !blocked(from,to/max(reach,1e-3),.1,reach-min(32.,reach*.35))) sum += best*(1.+night());
     return sum;
 }
