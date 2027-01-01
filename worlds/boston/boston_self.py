@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import time
 
+from boxes import buttons, press
 import machine_wire as desk
 import room
 import wire
@@ -76,8 +77,14 @@ def made():
         wire.sight(OUT / f'self-page-{page}.png')
         wire.script(NEXT)
         time.sleep(1)
-    desk.require(wire.wait('message', '1', 6) and desk.press('Yes') is True, True, 'this is me')
-    desk.require(wire.wait('race_menu', '0', 10), True, 'the face maker closes')
+    for _ in range(12):                                              # the game may ask more than once before it lets him go
+        if wire.state().get('race_menu') == '0':
+            return
+        if wire.state().get('message') == '1':
+            say('asked', buttons=buttons(), pressed=press('Yes'))
+        time.sleep(1)
+    wire.sight(OUT / 'self-stuck.png')
+    raise RuntimeError('The face maker does not close')
 
 
 def same(where, character):
