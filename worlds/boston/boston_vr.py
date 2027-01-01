@@ -27,7 +27,7 @@ from worlds.boston.person import do, here, put, settled
 KIT = Path(os.environ.get('FC_VR_KIT', 'D:/code/ttwvr-seated-controls'))
 sys.path.append(str(KIT / 'tests'))
 OUT = Path(os.environ['FC_BOSTON_OUT'])
-FILM = os.environ.get('FC_BOSTON_FILM') == '1'
+FILM = os.environ.get('FC_BOSTON_FILM', '').split()                # which takes
 HUNT = os.environ.get('FC_BOSTON_QUEST')                  # the four cells have one, a larger area has none
 PLUGINS, EXTRA_MODS = ('FCBoston.esp', *(('FCBostonHunt.esp',) if HUNT else ())), ()
 NAME = os.environ.get('FC_BOSTON_NAME', 'vr')
@@ -37,9 +37,11 @@ launch_environment, report_worker = rt_trial.launch_environment, rt_trial.report
 START_SECONDS = 150
 LENS = ('spectator off', 'capture layers off', 'capture size 1920 1440', 'capture lens 40 32.18', 'fov eye l -51 51 40 -40', 'fov eye r -51 51 40 -40')
 EYES = 1.65                                             # metres above the floor
-REST_L, REST_R = (-.24, 1.02, -.22, 14, 38, -18), (.24, 1.02, -.22, -14, 38, 18)      # hands of somebody who walks
-STREET, NORTH = (24776, -12984, 540), 0                 # a straight stretch with the wrecks and the arch ahead
-SUITCASE, BESIDE = (28245, -11491, 588), (28256, -11552, 580)
+REST_L, REST_R = (-.20, 1.27, -.41, 10, 30, -14), (.20, 1.27, -.41, -10, 30, 14)      # hands of somebody who walks, high enough to be seen
+STREET, ALONG = (31136, -11360, 495), 160              # 55 clear metres down the middle of the block, past the truck
+READY = 2.7                                             # he looks at his hands first, then he walks
+MACHINE, BEFORE = (27008, -13590, 507), (27008, -13890, 505)     # the front of the cigarette machine at the street, and four metres before it
+ARM = 50                                                # so far from its front he stops: an arm half stretched
 UNIT = 70                                               # units in a metre
 
 
@@ -67,7 +69,16 @@ def headset(*lines):
 
 
 def face(heading):
-    do(f'player.SetAngle Z {heading}', 'player.SetAngle X 0')
+    """Turns him with the right stick, as a player does. The game does not turn a player who wears a headset."""
+    for _ in range(12):
+        off = (heading - float(wire.script('player.GetAngle Z')) + 180) % 360 - 180
+        if abs(off) < 4:
+            return
+        headset(f'stick r {math.copysign(1, off):.0f} 0')
+        time.sleep(max(.046, (abs(off) - 3) / 120))
+        headset('stick r 0 0')
+        time.sleep(.4)
+    say('turn', wanted=heading, left=round(off, 1))
 
 
 def memory(what):
@@ -95,33 +106,51 @@ def person(head=(0, EYES, 0, 0, -4, 0), left=REST_L, right=REST_R, seed=1):
 def stroll(seconds, seed=1):
     """Walking and looking about: the arms swing against the steps, the eyes wander from one thing to the next."""
     p = person(seed=seed)
-    step, t = .56, .2
+    for side, way in (('l', -1), ('r', 1)):                                      # his own two hands, one side and then the other
+        p.reach(side, .35, (way * .14, 1.40, -.40, -way * 12, 34, way * 30), .7)
+        p.reach(side, 1.25, (way * .15, 1.41, -.39, -way * 16, 30, way * 118), .6)
+    p.glance(.3, (0, -26, 0), .5)
+    p.glance(2.0, (0, -4, 0), .5)
+    step, t = .56, 2.1
     while t < seconds:
         for side, rest, way in (('l', REST_L, 1), ('r', REST_R, -1)):
             fore = way * (.075 if int(t / step) % 2 else -.075)
             p.reach(side, t, (rest[0], rest[1] + abs(fore) * .25, rest[2] - fore, rest[3], rest[4] + fore * 60, rest[5]), step * 1.1, lean=0.)
         t += step
-    for at, angles, take in ((.9, (24, 3, 1), .7), (2.6, (-6, -9, 0), .6), (4.1, (-31, 12, -2), .8), (6.0, (3, -3, 0), .7), (7.6, (14, 20, 2), .9), (9.6, (0, -5, 0), .7)):
+    for at, angles, take in ((3.6, (24, 3, 1), .7), (5.2, (-6, -9, 0), .6), (6.7, (-31, 12, -2), .8), (8.6, (3, -3, 0), .7), (10.2, (14, 20, 2), .9), (12.2, (0, -5, 0), .7)):
         if at + take < seconds:
             p.glance(at, angles, take)
     return p
 
 
-def tap(target, seed=3):
-    """Bends down to a thing on the ground, knocks on it twice with a finger, waits a moment, and rests the hand on it. ``target`` in metres."""
+def approach(seconds, seed=5):
+    """The last steps up to something that caught his eye."""
+    p = person(seed=seed)
+    step, t = .58, .15
+    while t < seconds - .5:
+        for side, rest, way in (('l', REST_L, 1), ('r', REST_R, -1)):
+            fore = way * (.06 if int(t / step) % 2 else -.06)
+            p.reach(side, t, (rest[0], rest[1] + abs(fore) * .25, rest[2] - fore, rest[3], rest[4] + fore * 60, rest[5]), step * 1.1, lean=0.)
+        t += step
+    return p.glance(.6, (7, -9, 1), .7).glance(1.9, (-4, -14, 0), .8)
+
+
+def knock(target, seed=3):
+    """Two taps with a finger on something in front of him, a moment to listen, and then the flat hand on it. ``target`` in metres."""
     x, y, z = target
     p = person(seed=seed)
-    side = -math.degrees(math.atan2(x, -z))
-    p.glance(.3, (side, -38, 0), .55)
-    p.look(1.2, (x * .35, 1.08, -.27, side, -44, 2), 1.1)                     # down on one knee
-    p.reach('l', 1.3, (-.22, .72, -.34, 10, 42, -20), 1.0)
-    p.reach('r', 1.7, (x + .03, y + .16, z + .16, side, -28, 4), .75, arc=(.03, .05, 0))
-    p.touch('r', 2.2, 5.6, 'secondary', 'stick').squeeze('r', 2.0, .75, .25)        # a pointing finger: the others are closed
-    for at in (2.75, 3.15):
-        p.reach('r', at, (x, y + .04, z + .10, side, -38, 4), .13, lean=.6)
-        p.reach('r', at + .16, (x + .02, y + .11, z + .13, side, -30, 4), .20)
-    p.glance(3.7, (side + 9, -30, 3), .45)                                       # did that sound hollow?
-    p.reach('r', 4.3, (x, y + .05, z + .10, side, -40, 2), .5)
+    p.glance(.3, (2, 6, 0), .6)                                                  # looks it up and down first
+    p.glance(1.2, (3, -17, 1), .6)
+    p.reach('r', 1.5, (x + .05, y - .02, z + .27, -4, 4, 20), .75, arc=(.03, .03, 0))
+    p.touch('r', 1.6, 4.0, 'secondary', 'stick').squeeze('r', 1.6, .75, .25)     # a pointing finger: the others are closed
+    for at in (2.4, 2.78):
+        p.reach('r', at, (x, y, z + .15, -3, 1, 14), .12, lean=.5)
+        p.reach('r', at + .15, (x + .02, y + .01, z + .23, -4, 5, 18), .2)
+    p.glance(3.2, (-9, -9, 7), .5)                                               # did that sound hollow?
+    p.squeeze('r', 3.9, 0, .3)
+    p.reach('r', 4.0, (x + .02, y + .03, z + .13, -6, 42, 6), .6)                # the flat hand stays on it
+    p.reach('l', 4.1, (x - .24, y - .10, z + .24, 8, 30, -10), .8)
+    p.glance(4.2, (1, -14, 0), .5)
     return p
 
 
@@ -139,7 +168,7 @@ def film(name, seconds, motion):
 
 def measure():
     put(STREET)
-    face(NORTH)
+    face(ALONG)
     time.sleep(5)
     memory('vr there')
     looks = []
@@ -148,7 +177,7 @@ def measure():
         time.sleep(1)
         looks.append(frames())
     say('vr looks', drawn=[a for a, _ in looks], headset=[b for _, b in looks])
-    face(NORTH)
+    face(ALONG)
     a = here()
     headset('stick l 0 1')
     walked = frames(8)
@@ -168,42 +197,51 @@ def measure():
         raise RuntimeError('The headset shows the same picture in two directions. These numbers do not count.')
 
 
-def takes():
-    long = 11
+def street():
+    """He looks at his hands and walks down the street."""
+    long = 14
     walk = stroll(long)
-    say('acted', **{k: float(v) for k, v in walk.check(.4).items()})
     put(STREET)
-    face(NORTH)
+    face(ALONG)
     time.sleep(3)
 
     def go():
         act(walk, 'stroll')
-        time.sleep(.5)
-        headset('stick l 0 .55')
-        time.sleep(long - 2.2)
+        time.sleep(READY)
+        headset('stick l 0 .5')
+        time.sleep(long - READY - 1.6)
         headset('stick l 0 0')
 
-    try:
-        film('street', long, go)
-        put(BESIDE)
-        face(math.degrees(math.atan2(SUITCASE[0] - BESIDE[0], SUITCASE[1] - BESIDE[1])))
-        time.sleep(3)
-        x, y, z = here()
-        far = math.hypot(SUITCASE[0] - x, SUITCASE[1] - y) / UNIT
-        hand = tap((0, max(.12, (SUITCASE[2] - z) / UNIT + .1), -far))
-        say('suitcase', metres=round(far, 2), above_the_floor=round((SUITCASE[2] - z) / UNIT, 2))
+    film('street', long, go)
 
-        def knock():
-            act(hand, 'tap')
-            time.sleep(5.)
-            say('seen by the hand', ref=wire.script('GetCrosshairRef'))
-            headset('btn a press 160')
-            time.sleep(1.2)
-            say('opened', menu=wire.script('GetActiveMenuMode'))
 
-        film('suitcase', 9, knock)
-    finally:
-        wire.headset('act stop', 'input clear', 'spectator off')
+def machine():
+    """He walks up to the cigarette machine, taps on it, and opens it."""
+    put(BEFORE)
+    face(0)
+    time.sleep(3)
+
+    def go():
+        act(approach(4), 'approach')
+        time.sleep(.4)
+        headset('stick l 0 .42')
+        until = time.monotonic() + 5
+        while MACHINE[1] - here()[1] > ARM and time.monotonic() < until:
+            time.sleep(.02)
+        headset('stick l 0 0')
+        time.sleep(.5)
+        x, y, _ = here()
+        turned = math.radians(float(wire.script('player.GetAngle Z')))
+        aside, ahead = (MACHINE[0] - x) / UNIT, (MACHINE[1] - y) / UNIT
+        say('at the machine', metres=round(ahead, 2), aside=round(aside, 2))
+        act(knock((aside * math.cos(turned) - ahead * math.sin(turned) + .1, 1.27, -ahead)), 'knock', 4)
+        time.sleep(4.9)
+        say('seen by the hand', ref=wire.script('GetCrosshairRef'))
+        headset('btn a press 160')
+        time.sleep(1.5)
+        say('opened', menu=wire.script('GetActiveMenuMode'))
+
+    film('machine', 14, go)
 
 
 def run(profile):
@@ -230,6 +268,9 @@ def run(profile):
     do('player.SetGhost 1', player.NO_FALLS, 'set GameHour to 13')
     headset(*LENS, f'head pose 0 {EYES} 0 0 -4 0')
     measure()
-    if FILM:
-        takes()
+    try:
+        for take in FILM:
+            {'street': street, 'machine': machine}[take]()
+    finally:
+        wire.headset('act stop', 'input clear', 'spectator off')
     say('complete')
