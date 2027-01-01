@@ -131,8 +131,10 @@ def begin(hooks, stages, givens):
             texts[name] = '\n'.join(['ref rFirst', 'ref rSecond', *(x.replace('%s', 'rFirst, rSecond') for x in call),
                                      f'\tCall rCall {"rSecond" if own == 0 else "rFirst"}', 'end', ''])
             lines.append(f'SetEventHandler "{title}" rCall "{"first" if own == 0 else "second"}"::rThing')
-    for stage, file in sorted(stages.items()):
-        lines += [f'let rCall := CompileScript "{file}"', f'SetOnQuestStageEventHandler rCall 1 rQuest {stage} 1']
+    # New Vegas tells a listener the quest and the stage. One that does not take both is never called.
+    told = [x for stage, file in sorted(stages.items()) for x in (f'\tif iStage == {stage}', f'\t\tlet rCall := CompileScript "{file}"', '\t\tCall rCall', '\tendif')]
+    texts['FCBoston/OnStage.txt'] = '\n'.join(['ref rQuest', 'int iStage', 'ref rCall', 'begin function {rQuest, iStage}', *told, 'end', ''])
+    lines += ['let rCall := CompileScript "FCBoston/OnStage.txt"', *(f'SetOnQuestStageEventHandler rCall 1 rQuest {stage} 1' for stage in sorted(stages))]
     # What Fallout 4's own places do while a quest begins: the note goes to its holder, and he lies dead.
     # New Vegas has nobody who watches for passers-by, so this one looks once a second whether the player has come near.
     texts['FCBoston/HuntBegin.txt'] = '\n'.join([

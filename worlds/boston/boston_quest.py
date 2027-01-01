@@ -1,7 +1,7 @@
 """Plays the treasure hunt in the baked block from start to finish. private_run.py starts it, quest.cmd starts that.
 
-Keys do everything a player does: walk, use, take, open the Pip-Boy, turn its pages, read, use again. The trial turns the head and points at a
-row of the Pip-Boy, where a player has the mouse. It looks at stages and goals, and never sets one.
+Keys walk, use, open and close, as a player's do. What a player does with the mouse the trial does by order: it turns the head, puts the cursor on a
+line and clicks on buttons of a menu. It looks at stages and goals, and never sets one.
 """
 import json
 import math
@@ -12,6 +12,7 @@ import sys
 import time
 
 import private_keys
+import report_reader as reader
 import room
 import wire
 from stream_wire import WIRE_MOD                                     # noqa: F401  (private_run reads it)
@@ -31,10 +32,8 @@ PLUGIN = 'FCBostonHunt.esp'
 QUEST, NOTE, BODY, BOX, MARK = '000800', '000801', '000803', '000804', '000805'
 RIFLE = 'GetFormFromMod "FalloutNV.esm" "08F21A"'
 USE, PIPBOY = 5, 14                                                    # the game's own numbers of its controls
-TAKE_ALL, ENTER, DOWN, RIGHT, F3 = 30, 28, 208, 205, 61              # keys: A, Enter, the arrows, F3 for the page Data
+F3 = 61                                                               # the key that opens the page Data
 CONTAINER, DATA = '1008', '1023'
-TABS = 'MapMenu/GLOW_BRANCH/MM_Tabline/_CurrentTab'
-NOTES_TAB = 3
 SAVE = 'FCBostonHunt'
 STAGES, GOAL = (10, 20, 30, 40, 50), 40
 
@@ -142,44 +141,45 @@ def use(number):
     until('a container opens', menu(CONTAINER))
 
 
+def click(path):
+    """What the left mouse button does on a part of a menu. The letters beside a menu's buttons come from Windows, which this private keyboard is not."""
+    if wire.script(f'ClickMenuButton "{path}"') not in ('1', '1.0'):
+        raise RuntimeError(f'Nothing to click: {path}')
+    time.sleep(.6)
+
+
 def take_all():
     wire.sight(OUT / f'quest-container-{int(time.time()) % 1000}.png')
-    private_keys.press(TAKE_ALL, .15)
+    click('ContainerMenu#10')
     if menu(CONTAINER)():                                       # it closes by itself when nothing is left
         private_keys.press(private_keys.binding(USE), .15)
     until('the container closes', lambda: wire.state().get('any_menu') == '0')
 
 
+def on_screen(part):
+    """Where the middle of a part of the page Data is in the picture. The page hangs on the Pip-Boy, so it is smaller than the picture."""
+    trait = lambda path, name: ask(f'GetUIFloat "{path}/{name}"')
+    x = trait(reader.MAIN, 'x') + trait(reader.NOTES, 'x') + trait(part, 'width') / 2
+    y = trait(reader.MAIN, 'y') + trait(reader.NOTES, 'y') + trait(part, 'y') + trait(part, 'height') / 2
+    larger = DISPLAY[1] / 720
+    return (x * reader.SCREEN_SCALE + reader.SCREEN_LEFT) * larger, (y * reader.SCREEN_SCALE + reader.SCREEN_TOP) * larger
+
+
 def read_note():
-    """Data, then the page Notes, then down the list to the note, and Enter. Says which of it went by keys."""
+    """Data, the page with the notes, the cursor on the note, a click. The game has to light up the note itself before the click."""
     private_keys.press(F3, .15)
-    if not menu(DATA)():
-        private_keys.press(private_keys.binding(PIPBOY), .15)
-        time.sleep(1.5)
-        private_keys.press(F3, .15)
     until('the page Data opens', menu(DATA))
     time.sleep(1)
-    by_keys = True
-    tab = lambda: ask(f'GetUIFloat "{TABS}"')
-    say('data', tab=tab())
-    for _ in range(6):
-        if tab() == NOTES_TAB:
+    for k in range(6):
+        if ask(f'GetUIFloat "{reader.TABS}/_CurrentTab"') == float(reader.NOTES_TAB):
             break
-        private_keys.press(RIGHT, .1)
-    if tab() != NOTES_TAB:
-        by_keys = False
-        for k in range(6):
-            wire.script(f'ClickMenuButton "MapMenu/GLOW_BRANCH/MM_Tabline/*:{k}"')
-            time.sleep(.5)
-            if tab() == NOTES_TAB:
-                break
+        click(f'{reader.TABS}/*:{k}')
+    row = f'{reader.NOTES}/*:0'
+    x, y = on_screen(row)
+    wire.script(f'begin function {{}}\nSetCursorPos {x:.0f} {y:.0f}\nSetFunctionValue 1\nend')
+    until('the note lights up', lambda: wire.script('GetSelectedItemRef') == wire.script(f'GetFormFromMod "{PLUGIN}" "{NOTE}"'))
     wire.sight(OUT / 'quest-notes.png')
-    say('notes', tab=tab(), by_keys=by_keys)
-    for _ in range(40):
-        private_keys.press(DOWN, .08)
-        if wire.script('GetSelectedItemRef') == wire.script(f'GetFormFromMod "{PLUGIN}" "{NOTE}"'):
-            private_keys.press(ENTER, .1)
-            break
+    click(row)
     until('the note is read', lambda: ask('GetNoteRead rNote', rNote=NOTE) == 1)
     time.sleep(1.5)
     wire.sight(OUT / 'quest-note-read.png')
