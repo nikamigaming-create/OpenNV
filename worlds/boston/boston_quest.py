@@ -35,6 +35,7 @@ TAKE_ALL, ENTER, DOWN, RIGHT, F3 = 30, 28, 208, 205, 61              # keys: A, 
 CONTAINER, DATA = '1008', '1023'
 TABS = 'MapMenu/GLOW_BRANCH/MM_Tabline/_CurrentTab'
 NOTES_TAB = 3
+SAVE = 'FCBostonHunt'
 STAGES, GOAL = (10, 20, 30, 40, 50), 40
 
 
@@ -62,9 +63,9 @@ def ask(line, **things):
 def standing():
     return dict(running=ask('GetQuestRunning rQuest', rQuest=QUEST), stages=[s for s in STAGES if ask(f'GetStageDone rQuest {s}', rQuest=QUEST) == 1],
                 shown=ask(f'GetObjectiveDisplayed rQuest {GOAL}', rQuest=QUEST), done=ask(f'GetObjectiveCompleted rQuest {GOAL}', rQuest=QUEST),
-                has_note=ask('player.HasNote rNote', rNote=NOTE), read=ask('GetNoteRead rNote', rNote=NOTE),
+                has_note=ask('player.GetHasNote rNote', rNote=NOTE), read=ask('GetNoteRead rNote', rNote=NOTE),
                 in_case=ask(f'rBox.GetItemCount ({RIFLE})', rBox=BOX), rifles=ask(f'player.GetItemCount ({RIFLE})'), body_dead=ask('rBody.GetDead', rBody=BODY),
-                marker=ask('GetMapMarkerVisible rMark', rMark=MARK))
+                marker=[ask(said, rMark=MARK) for said in ('GetMapMarkerVisible rMark', 'rMark.GetMapMarkerVisible')])
 
 
 def tell(what, picture=True):
@@ -159,6 +160,12 @@ def read_note():
 def run(profile):
     room.enter('FCVault')
     do('SetInCharGen 0', 'ToggleFirstPerson 1', 'set GameHour to 13', person.NO_FALLS)
+    wire.order('console', f'save {SAVE}')                            # the mod begins with a loaded game, as it does for a player
+    time.sleep(4)
+    wire.order('console', f'load {SAVE}', 15)
+    time.sleep(5)
+    settled()
+    do(person.NO_FALLS)
     before = tell('before', False)
     x, y = (int(a // 4096) for a in ROUTE[0][:2])
     wire.order('console', f'cow FCBostonBlock {x} {y}')              # the only step that a player would do on the map

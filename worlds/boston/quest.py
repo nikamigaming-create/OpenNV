@@ -209,7 +209,7 @@ def build(baked, folder):
         path = folder / 'NVSE/user_defined_functions' / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(texts[name], 'cp1252')
-    start = folder / 'NVSE/plugins/scripts/gr_FCBoston.txt'
+    start = folder / 'NVSE/plugins/scripts/ln_FCBoston.txt'             # at every loaded game: a world that loads drops the clocks that were set before it
     start.parent.mkdir(parents=True, exist_ok=True)
     start.write_text(first, 'cp1252')
     (folder / PLUGIN).write_bytes(plugin(quest, baked / f'{NAME}.esp'))
