@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import os
+import struct
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
@@ -20,13 +21,13 @@ from pathlib import Path
 from struct import pack
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 from worlds.classic import archive
 from worlds.crosscountry.records import children, group, rec, sub
 
 from . import meld, nv, shapes, stuff
-from .block import CELL, Block, form
+from .block import CELL, COMMONWEALTH, Block, form
 from .owned import Files, Shared, number, text
 
 NAME, WORLD = 'FCBoston', 'FCBostonBlock'
@@ -40,6 +41,8 @@ NEAR_ERROR, FAR_ERROR = 1.5, 14.                # how far, in units, a surface m
 CHANGE = 4200                                   # units from which on a quarter shows its distant version: 60 m
 SMALL = 90                                      # what is less wide than this is not in the distant version
 OWN_PICTURE = .02                               # a surface with at least this part of a distant quarter keeps its picture
+MAP = 'interface\\worldmap\\fcboston.dds'
+MAP_BORDER = 104 / 1024                         # New Vegas leaves so much of a map's picture free on every side
 FLAT, WHITE = 'textures\\boston\\flat_n.dds', 'textures\\boston\\white.dds'
 
 
@@ -282,6 +285,30 @@ def header(width, height, count, kind):
             + pack('<5I', 0x401008, 0, 0, 0, 0))
 
 
+def fitted(image, edges):
+    """Fallout 4's cells fill its map from edge to edge. New Vegas leaves a border, so fewer cells are named and the picture is cut to fit."""
+    west, north, east, south = edges                                                     # the first and the last cell, from the north-west
+    cells, whole = east - west + 1, image.width
+    kept = round(cells * (1 - 2 * MAP_BORDER))
+    skip = (cells - kept) // 2
+    west, north = west + skip, north - skip
+    grain, wide = whole / cells, kept / (1 - 2 * MAP_BORDER)                             # dots in a cell, and cells that the new picture shows
+    pad = math.ceil((abs(skip - MAP_BORDER * wide) + abs(wide - cells)) * grain) + 1
+    first = pad + (skip - MAP_BORDER * wide) * grain
+    last = first + wide * grain
+    image = Image.fromarray(np.pad(np.asarray(image), pad, mode='edge'))
+    return (west, north, west + kept - 1, north - kept + 1), image.resize((whole, whole), Image.Resampling.LANCZOS, (first, first, last, last))
+
+
+def chart(files, master, world=COMMONWEALTH):
+    """Fallout 4's own map of its world, for the Pip-Boy: what the world's record says about it, and the picture. The game puts the player on it."""
+    said = next(dict(r.fields()) for r in master.rows((b'WRLD',), (b'WRLD',)) if r.form == world)
+    row, raw = files.picture(stuff.path(text(said[b'ICON']), 'textures'))
+    edges, image = fitted(ImageOps.autocontrast(stuff.pixels(row, raw).convert('L'), cutoff=1), struct.unpack('<4h', said[b'MNAM'][8:16]))
+    where = sub('MNAM', pack('<2I4h', *image.size, *edges))
+    return sub('ICON', MAP) + where + sub('ONAM', pack('<3f', 1, 0, 0)), levels(image.convert('RGBA'), 'DXT1')
+
+
 def picture(job):
     """One picture. A plain colour picture keeps its bytes. Only what New Vegas cannot read is made anew."""
     name, key = job
@@ -433,8 +460,9 @@ def bake(kind, corner, other, folder, places=None, lean=False):
         x, y = c.at
         cell = new()
         blocks[y // 32, x // 32][y // 8, x // 8] += rec('CELL', cell, sub('DATA', b'\0') + sub('XCLC', pack('<iiI', x, y, 0))) + children(cell, 9, inner)
+    where, pictures['textures\\' + MAP] = chart(block.files, block.master)
     low, high = np.array(corner) * CELL, (np.array(other) + 1) * CELL
-    head = sub('EDID', WORLD) + sub('FULL', 'Boston, one block') + sub('CNAM', 0x8809b) + sub('DNAM', pack('<2f', 0, -30000)) + sub('INAM', 0x8809d)
+    head = sub('EDID', WORLD) + sub('FULL', 'Boston, one block') + sub('CNAM', 0x8809b) + sub('DNAM', pack('<2f', 0, -30000)) + where + sub('INAM', 0x8809d)
     head += sub('DATA', b'\0') + sub('NAM0', pack('<2f', *low)) + sub('NAM9', pack('<2f', *high))
     cells = rec('CELL', root, sub('DATA', b'\0'), 0x400) + children(root, 8, b'')
     for at, parts in sorted(blocks.items()):

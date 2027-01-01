@@ -154,6 +154,23 @@ def knock(target, seed=3):
     return p
 
 
+def wrist(seed=7):
+    """TTWVR's Wrist-Boy: he lifts his left wrist to his face, and the other hand turns to the map. The trigger held, the grip changes the page."""
+    p = person(seed=seed)
+    p.glance(.4, (6, -27, 0), .7)
+    p.reach('l', .5, (.13, EYES - .07, -.37, -138, 20, -167), 1.0, arc=(0, .02, 0))
+    p.glance(2.2, (9, -24, 2), .5)
+    p.reach('r', 2.7, (-.045, EYES - .15, -.28, 0, -15, 0), .7)
+    p.pull('r', 3.6, .99, .12).pull('r', 5.3, 0, .15)
+    for at in (4.0, 4.7, 6.1):                                                   # the things he has, the notes and maps, the map of the world
+        p.squeeze('r', at, .98, .08).squeeze('r', at + .2, 0, .1)
+    p.reach('r', 6.9, REST_R, .8)
+    p.glance(7.2, (5, -28, -1), .6, (0, 0, -.05))                                # where am I?
+    p.glance(9.2, (8, -25, 1), .6)
+    p.reach('l', 10.9, REST_L, .9)
+    return p.glance(11.0, (0, -5, 0), .7)
+
+
 def film(name, seconds, motion):
     """One take of the right eye by the test kit's own recorder, with the game's sound."""
     import waste_film
@@ -215,6 +232,20 @@ def street():
     film('street', long, go)
 
 
+def wristboy():
+    put(STREET)
+    face(ALONG)
+    time.sleep(2)
+
+    def go():
+        act(wrist(), 'wrist', 1.2)
+        time.sleep(8.5)
+        say('wrist', menu=wire.script('GetActiveMenuMode'), world_map=wire.script('GetUIFloat "MapMenu/GLOW_BRANCH/MM_MainRect/MM_WorldMap_ClipWindow/visible"'))
+        wire.eyes(OUT / f'{NAME}-wrist.png')
+
+    film('wrist', 13, go)
+
+
 def machine():
     """He walks up to the cigarette machine, taps on it, and opens it."""
     put(BEFORE)
@@ -270,7 +301,7 @@ def run(profile):
     measure()
     try:
         for take in FILM:
-            {'street': street, 'machine': machine}[take]()
+            {'street': street, 'wrist': wristboy, 'machine': machine}[take]()
     finally:
         wire.headset('act stop', 'input clear', 'spectator off')
     say('complete')

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from worlds.boston import attached, bake, meld, meter, nv, owned, pex, solid, stuff
+from worlds.boston import attached, bake, meld, meter, nv, owned, pex, settled as settlements, solid, stuff
 from worlds.boston.attached import Thing
 from worlds.boston.certain import settled
 from worlds.boston.pex import Function, Name, Object, Property
@@ -250,6 +250,25 @@ class Translating(unittest.TestCase):
         made = translated(script('Once', 'ObjectReference', states={'Done': {'onactivate': function('OnActivate')}}, onactivate=go))
         self.assertFalse(made.refused)
         self.assertIn('AuxVarGetFlt "FCB_Once_state"', made.files[made.events['onactivate']])
+
+
+class Settling(unittest.TestCase):
+    def test_finds_the_stages_that_touch_settlements(self):
+        made = script('Steps', properties=[('Parent', 'workshopparentscript')],
+                      one=function('One', ('call', (Name('Go'), Name('::Parent_var'), Name('::n'), []))), two=function('Two', ('return', (1,))))
+        self.assertEqual(settlements.stages(made, {(10, 0): 'One', (20, 0): 'Two', (30, 0): 'Gone'}), (2, [10]))
+
+    def test_the_map_keeps_its_places(self):
+        """A place has to lie on the same spot of the picture before and after the border of New Vegas."""
+        edges = -33, 25, 28, -36
+        whole = np.tile(np.linspace(0, 255, 248).astype('u1'), (248, 1))
+        where, drawn = bake.fitted(bake.Image.fromarray(whole), edges)
+        west, north, east, south = where
+        self.assertEqual(east - west, north - south)
+        for cell in (-20, 0, 7.6, 15):
+            at = bake.MAP_BORDER + (1 - 2 * bake.MAP_BORDER) * (cell - west) / (east - west + 1)
+            before = (cell + 33) / 62 * 255
+            self.assertAlmostEqual(float(np.asarray(drawn)[124, int(at * 248)]), before, delta=3)
 
 
 def wall(width, height, finish_repeats=1.):

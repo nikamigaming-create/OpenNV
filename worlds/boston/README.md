@@ -21,6 +21,9 @@ Everything here reads the player's own Fallout 4 and writes only below `local/`,
 | Walk the versions in the game | `worlds\boston\walk.cmd local\boston melded light merged pieces` | 4 minutes each, after the queue |
 | Count what the translator takes | `python -B -m worlds.boston.count local/boston/count.json` | seconds |
 | Build the quest | `python -B -m worlds.boston.quest local/boston/melded local/boston/hunt` | seconds |
+| Walk the melded version in VR | `worlds\boston\vr.cmd local\boston` | 3 minutes, after the queue |
+| Film it in VR, with both hands | `worlds\boston\vr.cmd local\boston film` | 4 minutes, after the queue |
+| Count the quests that touch settlements | `python -m worlds.boston.settled` | seconds |
 | Play the quest in the game | `worlds\boston\quest.cmd local\boston` | 3 minutes, after the queue |
 | Tests without owned files | `python -m unittest worlds.boston.test_boston` | a second |
 
@@ -76,6 +79,22 @@ To translate another quest, give `quest.py` its number and fill in `CAST`: which
 ## The private game's display
 
 The private display hands out 60 pictures a second at most, unless `FC_UNPACED` is set and the display is newer than 31 December 2026. A copy that was built earlier does not know the switch. A median of 17 ms in every view is the sign for it. The trials copy the fresh build into their own game.
+
+## The VR edition
+
+`boston_vr.py` runs the block in TTWVR with a simulated headset and ray tracing. Everything lies in a throwaway folder, and the renderer
+comes out of the player's own archive. The installed VR edition is not touched. Five things had to be learned:
+
+- **Arrive first, then save and load.** The headset shows only the world that a save was loaded in.
+- **The picture can stand still while every counter runs on.** TTWVR's finished picture does not reach the simulated headset more than once.
+  Our own controls module copies each one. The trial turns the player round and refuses its own numbers if both pictures look the same.
+- **The headset turns the player.** The game's own order to turn him does nothing in VR. The trial uses the right stick, as a player does.
+- **The map comes along.** Fallout 4 keeps its map the same way as New Vegas, only without a border. `bake.chart` cuts it to fit, and the game
+  puts the player on it.
+- **Hands that move like a person's** come from the VR test kit's `human.py`. It refuses a motion that is too fast, too far or too stiff.
+
+The ray tracing has room for a fixed number of triangles. In this block its log says that it left meshes out, so some things cast no traced
+shadow. The distance at which that shows is not measured.
 
 ## Whose shoulders this stands on
 
