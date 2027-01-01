@@ -50,7 +50,7 @@ SPEAKERS = (
         Line('Where are the other guests?', "Below. We have had no complaints since the water reached the complaints desk."),
         Line('How long have you worked nights?', "It has been one night so far. A long one. I am told there is a day shift."),
         Line('Two sisters named Hobbs rang here once.', "They did. In the same minute, on two lines. Each of them took one room, for the other. I offered both of them a double. Both said the other one snores. Here is the page.", (IS, 10), 20),
-        Line('What is that on the second hook?', "A ticket for the garage. It goes with the other name, so I may not offer it to you. I can, however, look at the bell for a moment. The service lift is on my left.", recorded=False))),
+        Line('What is that on the second hook?', "A ticket for the garage. It goes with the other name, so I may not offer it to you. I can, however, look at the bell for a moment. The service lift is on my left."))),
     # The squad, three lines each: in the boat, on the way to the landing, and when the night is over.
     Speaker('Brill', SQUAD, 1, 'A Black American woman of about sixty, an army sergeant. Deep, level, worn, used to being obeyed and never loud. Dry humour with a straight face. Close microphone, no music.', (
         Line('', "Eyes on the water. If it blinks, it's not a log."), Line('', "That sign had no power this morning. Somebody would like us to come closer."), Line('', "Count yourselves. Good. Same number as breakfast.")), (OLD_WOMAN, 'FemaleOld01')),
@@ -59,7 +59,7 @@ SPEAKERS = (
     Speaker('Sato', SQUAD + 2, 1, 'A young Japanese American woman, about twenty two, a private and a marksman. Clear, light, precise, hiding that she is afraid of deep water. Close microphone, no music.', (
         Line('', "How deep is it here? I'm only asking for the report."), Line('', "I can hit a bird at three hundred metres. I'd just rather do it from something that doesn't move."), Line('', "The roof is good. I like roofs. We could stay on the roof.")), (YOUNG_WOMAN, 'FemaleAdult01Default')),
     # A Mister Handy. Without the car's own mod stage 15 never comes, and then the ticket gets the answer for an empty space.
-    Speaker('Valet', VALET, 0, 'A robot butler with an old fashioned British stage voice, heard through a small metal speaker. Immaculate, patient, faintly hurt, every consonant polished. Dry, never cheerful. Close microphone, no music.', tuple(line._replace(recorded=False) for line in (
+    Speaker('Valet', VALET, 0, 'A robot butler with an old fashioned British stage voice, heard through a small metal speaker. Immaculate, patient, faintly hurt, every consonant polished. Dry, never cheerful. Close microphone, no music.', (
         Line('', "Good evening. You are standing in the exit. May I see your ticket?", (BELOW, 20)),
         Line('', "She is yours. I am merely standing here. With my claw out. For the air.", (IS, 20)),
         Line('', "Mind the kerb on the way up. And thank you. I shall be insufferable about it to the lift.", (IS, 25)),
@@ -70,29 +70,29 @@ SPEAKERS = (
         Line('What is that whine?', "The blower. It is the last one there is, so it has nobody to be quiet for."),
         Line('How does one drive out of a drowned hotel?', "Up the ramp. That door has held for two hundred years, and behind it the hotel has its own road under the bay. It comes up on the mainland. The architect did not trust causeways. We used to smile about him."),
         Line('The name on the fender. King Tide?', "That is what she is called. Everybody upstairs believes it is the weather."),
-        Line('Here. For your trouble. [50 caps]', "Fifty. Nobody has ever... Excuse me. I have something in one of my eyes. It will be the damp.", (IS, 20), 25, TIP))), quest=PARKING),
+        Line('Here. For your trouble. [50 caps]', "Fifty. Nobody has ever... Excuse me. I have something in one of my eyes. It will be the damp.", (IS, 20), 25, TIP)), quest=PARKING),
     # The boat people of the drowned city. They know the water and their neighbours, and nothing of why anybody was called here.
-    Speaker('Oakes', BOAT_PEOPLE, 1, 'A Black American woman of about seventy, captain of a paddle steamer that no longer moves. Broad, warm, slow, amused by everybody. Close microphone, no music.', tuple(line._replace(recorded=False) for line in (
+    Speaker('Oakes', BOAT_PEOPLE, 1, 'A Black American woman of about seventy, captain of a paddle steamer that no longer moves. Broad, warm, slow, amused by everybody. Close microphone, no music.', (
         Line('', "Wipe your feet. I know. Do it anyway."),
         Line('Does this ship still sail?', "She hasn't moved in forty years. The city moved. We used to be tied up outside it."),
         Line('What do you trade in?', "Anything that floats up. Chairs, mostly. Nobody down there is sitting on them."),
         Line('How do I find my way through the houses?', "The boulevard runs under the palms. Stay between them and you'll only hit cars. The side canals go through, all but the ones that don't."),
-        Line('Can I get out past the expressway?', "Half of it stands, and the other half lies in front. Some have gone to look for a gap. They come back and trade me the boat.")))),
-    Speaker('Reck', BOAT_PEOPLE + 1, 0, 'A white American man of about forty, a deckhand and guard. Flat, patient, sunburnt, never in a hurry to finish a sentence. Close microphone, no music.', tuple(line._replace(recorded=False) for line in (
+        Line('Can I get out past the expressway?', "Half of it stands, and the other half lies in front. Some have gone to look for a gap. They come back and trade me the boat."))),
+    Speaker('Reck', BOAT_PEOPLE + 1, 0, 'A white American man of about forty, a deckhand and guard. Flat, patient, sunburnt, never in a hurry to finish a sentence. Close microphone, no music.', (
         Line('', "Keep your hands where the gators can see them."),
-        Line('What are you guarding?', "The chairs."), Line('Has anybody ever stolen one?', "Once. He's still out there. So is the chair.")))),
-    Speaker('Varga', BOAT_PEOPLE + 2, 1, 'A Latin American woman of about thirty who lives alone in a lighthouse. Bright, quick, out of practice at talking, sometimes too loud. Close microphone, no music.', tuple(line._replace(recorded=False) for line in (
+        Line('What are you guarding?', "The chairs."), Line('Has anybody ever stolen one?', "Once. He's still out there. So is the chair."))),
+    Speaker('Varga', BOAT_PEOPLE + 2, 1, 'A Latin American woman of about thirty who lives alone in a lighthouse. Bright, quick, out of practice at talking, sometimes too loud. Close microphone, no music.', (
         Line('', "You took the stairs! Everybody takes the stairs once."),
         Line('Who is the light for?', "Whoever sees it. Nobody has come from that side in my time. But I'd feel stupid if it was tonight and I had gone to bed."),
         Line('What can you see from up here?', "Thirty five piles, twelve of them lit. Past those the swell picks up, and small boats get smaller. On a clear night there are windows burning on the long island. I wave. You never know."),
-        Line('Who lights the lamps on the piles?', "I do. The pelicans put them out.")))),
-    Speaker('Oriel', BOAT_PEOPLE + 3, 0, 'An Asian American man of about seventy, a fisherman. Quiet, dry, contented, speaks as if he might wake the fish. Close microphone, no music.', tuple(line._replace(recorded=False) for line in (
+        Line('Who lights the lamps on the piles?', "I do. The pelicans put them out."))),
+    Speaker('Oriel', BOAT_PEOPLE + 3, 0, 'An Asian American man of about seventy, a fisherman. Quiet, dry, contented, speaks as if he might wake the fish. Close microphone, no music.', (
         Line('', "Shh. You're standing over the kitchen."),
-        Line('What do you catch here?', "Whatever lives on the third floor. The second floor catches us."), Line('Is this your house?', "It is now. We had the ground floor. We moved up.")))),
-    Speaker('Cass', BOAT_PEOPLE + 4, 1, 'An Asian American woman of about thirty, a fisherman\'s daughter. Brisk, teasing, practical. Close microphone, no music.', tuple(line._replace(recorded=False) for line in (
+        Line('What do you catch here?', "Whatever lives on the third floor. The second floor catches us."), Line('Is this your house?', "It is now. We had the ground floor. We moved up."))),
+    Speaker('Cass', BOAT_PEOPLE + 4, 1, 'An Asian American woman of about thirty, a fisherman\'s daughter. Brisk, teasing, practical. Close microphone, no music.', (
         Line('', "If you've come about the noise, that's the stove."),
         Line('Why do the flamingos stand on that roof?', "It's the last shallow place in town. They've been queueing for it since before I was born."),
-        Line('Are there many of you out here?', "You see the lights, over behind the road? Somebody's cooking under every one. We don't visit. It's four hours with a paddle, and then you have to be nice.")))))
+        Line('Are there many of you out here?', "You see the lights, over behind the road? Somebody's cooking under every one. We don't visit. It's four hours with a paddle, and then you have to be nice."))))
 
 
 def spoken():
