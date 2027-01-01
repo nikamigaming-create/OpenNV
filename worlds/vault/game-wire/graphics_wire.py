@@ -496,7 +496,7 @@ def check_shared(*, traversal=True):
         raise RuntimeError('A Smooth Land hook is inactive')
     settings = configparser.ConfigParser(interpolation=None)
     settings.read_string((SMOOTH / 'NVSE/Plugins/OpenNVSmoothLand.ini').read_text(encoding='utf-8-sig'))
-    pages = ('off in the settings' if not settings.getboolean('Smooth Land', 'bFastPages', fallback=True)
+    pages = ('off in the settings' if not settings.getboolean('Smooth Land', 'bFastPages', fallback=False)
              else 'off, TTWVR keeps its own memory' if RENDERER else 'on')
     if f'fast pages: {pages}' not in notes:
         raise RuntimeError(f'The search for free pages should be {pages}')

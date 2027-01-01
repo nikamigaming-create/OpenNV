@@ -24,6 +24,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <intrin.h>
 #include "../map-world/stage/nvse_api.hpp"
 #include "../game-wire/flight_trace.hpp"
@@ -322,9 +323,21 @@ HRESULT WINAPI make(IDirect3DDevice9* device, const void* file, UINT size, IDire
 
 bool same(DWORD address, const BYTE* known, size_t size) { return !std::memcmp(reinterpret_cast<void*>(address), known, size); }
 
+constexpr const char* Locked = "off, the game's code cannot be changed";
+
+// Asked for all places of a change before the first is written, so that none is ever half made.
+bool open(std::initializer_list<DWORD> places) {
+    for (const DWORD place : places) {
+        DWORD before;
+        if (!VirtualProtect(reinterpret_cast<void*>(place), 16, PAGE_EXECUTE_READWRITE, &before)) return false;
+        VirtualProtect(reinterpret_cast<void*>(place), 16, before, &before);
+    }
+    return true;
+}
+
 void put(DWORD address, const BYTE* code, size_t size) {
     DWORD before;
-    VirtualProtect(reinterpret_cast<void*>(address), size, PAGE_EXECUTE_READWRITE, &before);
+    if (!VirtualProtect(reinterpret_cast<void*>(address), size, PAGE_EXECUTE_READWRITE, &before)) return;
     std::memcpy(reinterpret_cast<void*>(address), code, size);
     VirtualProtect(reinterpret_cast<void*>(address), size, before, &before);
     FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void*>(address), size);
@@ -340,11 +353,12 @@ void lead(DWORD address, BYTE how, const void* ours, size_t size) {
     put(address, code, size);
 }
 
-bool wanted(const char* key) { return GetPrivateProfileIntA("Smooth Land", key, 1, Settings) != 0; }
+bool wanted(const char* key, int otherwise = 1) { return GetPrivateProfileIntA("Smooth Land", key, otherwise, Settings) != 0; }
 
 const char* crossings() {
     if (!wanted("bShortNaps")) return "off in the settings";
     if (!same(crossing::Nap, crossing::Known, sizeof crossing::Known) || !same(crossing::Crossing, crossing::KnownCall, 5)) return "left to another mod";
+    if (!open({crossing::Nap, crossing::Crossing})) return Locked;
     timeBeginPeriod(1);                                   // or a nap of one takes up to sixteen
     lead(crossing::Nap, 0xE8, crossing::nap, sizeof crossing::Known);
     lead(crossing::Crossing, 0xE8, crossing::wait, 5);
@@ -354,6 +368,7 @@ const char* crossings() {
 const char* readyTextures() {
     if (!wanted("bReadyTextures")) return "off in the settings";
     if (!same(textures::Prepare, textures::Known, 5) || !same(textures::Precache, textures::Known, 5)) return "left to another mod";
+    if (!open({textures::Prepare, textures::Precache})) return Locked;
     lead(textures::Prepare, 0xE9, textures::prepare, 5);
     lead(textures::Precache, 0xE9, textures::precache, 5);
     return "on";
@@ -365,6 +380,7 @@ const char* loadingPictures() {
     copies::exactly = library ? reinterpret_cast<copies::Exactly>(GetProcAddress(library, "D3DXCreateTextureFromFileInMemoryEx")) : nullptr;
     if (!copies::exactly) return "off, no picture library";
     if (!same(copies::Make, copies::Known, sizeof copies::Known)) return "left to another mod";
+    if (!open({copies::Make})) return Locked;
     lead(copies::Make, 0xE8, copies::make, sizeof copies::Known);
     return "on";
 }
@@ -372,6 +388,7 @@ const char* loadingPictures() {
 const char* exactClock() {
     if (!wanted("bExactClock")) return "off in the settings";
     if (!same(timing::Read, timing::KnownRead, 5) || !same(timing::Nap, timing::KnownNap, sizeof timing::KnownNap)) return "left to another mod";
+    if (!open({timing::Read, timing::Nap})) return Locked;
     QueryPerformanceFrequency(&timing::rate);
     QueryPerformanceCounter(&timing::start);
     timing::startTicks = GetTickCount();
@@ -393,9 +410,10 @@ uint32_t __fastcall search(const Pool* pool) { return pages::firstFree(pool->use
 
 // Asked once all plugins are in, so that TTWVR and other memory mods have shown themselves.
 const char* fastPages() {
-    if (!wanted("bFastPages")) return "off in the settings";
+    if (!wanted("bFastPages", 0)) return "off in the settings";
     if (GetModuleHandleA("TTWVR.dll")) return "off, TTWVR keeps its own memory";
     if (pages::mark(reinterpret_cast<const void*>(freePages::Search), freePages::Length) != freePages::Known) return "left to another mod";
+    if (!open({freePages::Search})) return Locked;
     lead(freePages::Search, 0xE9, freePages::search, 5);
     return "on";
 }
@@ -418,6 +436,7 @@ const char* farBlocks(bool pictures) {
     LARGE_INTEGER frequency;
     if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart <= 0) return "off, no clock";
     blocks::budget = (frequency.QuadPart + 499) / 500;
+    if (!open({blocks::Attach})) return Locked;
     lead(blocks::Attach, 0xE9, blocks::take, sizeof blocks::Known);
     return "on";
 }
@@ -427,6 +446,7 @@ const char* landSwaps(bool pictures) {
     if (!pictures) return "off, missing main loop events";
     if (!same(swaps::ToFiner, swaps::KnownFiner, 5) || !same(swaps::ToCoarser, swaps::KnownCoarser, 5) ||
         !same(swaps::HideCoarse, swaps::KnownHide, 5) || !same(swaps::AfterReflections, swaps::KnownAfter, 5)) return "left to another mod";
+    if (!open({swaps::ToFiner, swaps::AfterReflections, swaps::HideCoarse, swaps::ToCoarser})) return Locked;
     swaps::enabled = true;
     lead(swaps::ToFiner, 0xE8, swaps::finer, 5);
     lead(swaps::AfterReflections, 0xE8, swaps::largestMayGo, 5);
