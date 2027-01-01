@@ -226,6 +226,15 @@ int main() {
     body.put(0x20,&remote);
     frame();
     check(kept.counts.distant == 1 && kept.bodies.empty() && kept.bones.empty(),"somebody far off");
+    for (opened=0, late=0; late<8; ++late) frame(), opened += trail.opened;
+    check(opened <= 2+8 && kept.counts.distant == 1,"and is opened less often");
+    for (int i=0; i<80; ++i) frame();
+    for (opened=0, late=0; late<8; ++late) street[0] = &body, houses[2].put(0x68+36,20.f+late), frame(), opened += trail.opened;
+    check(opened == 3 && kept.counts.distant == 1,"also when walking");
+    body.put(0x20,nullptr);
+    for (late=0; late<8 && kept.bodies.empty(); ++late) frame();
+    check(kept.bodies.size() == 1,"and is seen again when near");
+    houses[2].put(0x68+36,20.f);
     body.put(0x20,nullptr);
   }
 

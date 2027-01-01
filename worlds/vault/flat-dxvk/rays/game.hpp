@@ -379,9 +379,12 @@ struct Reader {
     const auto* children = at<const void*>(object,0xA0);
     const auto size = at<uint16_t>(object,0xA6);
     const auto place = at<Transform>(object,0x68);
-    const bool still = before && before->children == children && before->size == size && !memcmp(&before->place,&place,sizeof(place));
+    const bool same = before && before->children == children && before->size == size;
+    const bool still = same && !memcmp(&before->place,&place,sizeof(place));
+    // Whoever is too far off to throw a shadow may walk. What they carry then stands up to eight frames behind them.
+    const bool farOff = same && before->found.skinned && before->found.distant == before->found.skinned;
     const uint32_t first = uint32_t(out.items.size());
-    if (still && !before->alive && !trail->due(before) && first+before->count+out.bodies.size() <= maxObjects) {
+    if ((farOff || (still && !before->alive)) && !trail->due(before) && first+before->count+out.bodies.size() <= maxObjects) {
       const auto from = trail->items.begin()+before->first;
       out.items.insert(out.items.end(),from,from+before->count);
       for (uint32_t i=first; i<out.items.size(); ++i) out.items[i].fresh = false;
