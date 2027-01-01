@@ -18,7 +18,7 @@ class Mouths(unittest.TestCase):
     def test_both_roads_differ(self):
         for r in REGIONS:
             for end in (1,-1):
-                seen=[{p[3] for p in mouths.pieces(r) if p[0]==end and p[1]==low and not p[2]} for low in (False,True)]
+                seen=[{p[2] for p in mouths.pieces(r) if p[0]==end and p[1]==low} for low in (False,True)]
                 self.assertNotEqual(*seen)
     def test_a_truck_fits(self):
         try:

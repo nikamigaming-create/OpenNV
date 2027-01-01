@@ -38,8 +38,8 @@ def ways(scene):
     """Each way a road can lie, and what it takes for a thing to be there on a trip along it."""
     r = scene.r
     never = lambda alternate: {parent(r, half, not alternate) for half in (0, 1)}
-    yield Way(scene, 'main', r.mouths - 600), never(False)
-    yield Way(scene, 'main, its other way', r.mouths - 600, alt=True), never(True)
+    yield Way(scene, 'main', r.mouths + 2400), never(False)
+    yield Way(scene, 'main, its other way', r.mouths + 2400, alt=True), never(True)
     yield Way(scene, 'low', r.fork - 2400, branch=True), {parent(r, wash, here) for wash in (2, 3) for here in (False, True)}
 
 

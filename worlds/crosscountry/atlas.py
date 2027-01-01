@@ -12,7 +12,7 @@ from functools import cached_property
 import numpy as np
 
 from .records import SELF
-from . import routes,spurs,landforms
+from . import routes,spurs,landforms,tunnels
 
 M=1024
 CELL=4096
@@ -386,15 +386,26 @@ class Surface:
         self.blast=blasts.press(self,x,y,bed)
         if not through:
             # A wall that is meant to be there begins a good way from the road, or there would be no room for its rocks.
-            keep=countries.sheer(self,bed.shape)|gorge|range_
+            keep=countries.sheer(self,bed.shape)|range_
+            far=np.maximum(keep&(self.onroad>1050),ease((self.onroad-3800)/1400))
+            steepest=landforms.STEEP+(landforms.CLIFF-landforms.STEEP)*far
+            steepest[(self.lots<900)&(self.onroad>700)]=landforms.CARRIES   # or the hill would slide away from under a yard
+            steepest[np.broadcast_to(gorge,bed.shape)]=landforms.WALL
+            loose=(self.onroad>500)&(pad>200)&(self.lots>0)&~passes.held(r,x,y)
+            bowls,great=np.zeros(bed.shape,bool),np.zeros(bed.shape,bool)
             for hole in self.blast:
-                keep|=(np.hypot(x-hole.x,y-hole.y)<1.3*hole.wide)&(self.onroad>1050)
-            landforms.settled(bed,(self.onroad>500)&(pad>200)&(self.lots>0),np.maximum(keep&(self.onroad>1050),ease((self.onroad-3800)/1400)))
-        landforms.worn(bed,(self.onroad>700)&(pad>200)&(self.lots>200))
+                off=np.hypot(x-hole.x,y-hole.y)/hole.wide
+                bowls|=off<1.25
+                if hole.wide>1300:great|=(off<1.25)&(off>.6)    # a small one has steep sides all round, and nobody takes it for a wall
+            landforms.settled(bed,loose&~bowls,steepest)        # what slid into a crater would fill it
+            landforms.settled(bed,loose&great,np.maximum(steepest,landforms.RIM))
+        landforms.worn(bed,(self.onroad>700)&(pad>200)&(self.lots>200)&~passes.held(r,x,y))
         if not through:countries.flood(self,bed)
         self.heights=np.rint(bed/8).astype('int16')
-        self.normals=self.make_normals()
+        self.normals=self.make_normals()                    # of the mountain, also where the trench of a tunnel goes through it
         self.paint(x,y,ridges,through)
+        self.mountain=self.heights
+        if not through:self.heights=tunnels.trench(r,x,y,self.heights,self.level[:,None]//8-2).astype('int16')
 
     def slant(self,line):
         """How much longer a step along a road is than a step due north, row by row."""

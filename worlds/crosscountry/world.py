@@ -5,7 +5,7 @@ from .records import *
 from .atlas import Surface,CELL,M,REGIONS,WHOLE,PATCHED
 from .gates import GATES,fixtures
 
-from . import blasts
+from . import blasts,tunnels
 MORE=range(0xd000,0xe000)               # further numbers for things, once a stretch has used up its first ones
 class Scene:
     def __init__(self,r):
@@ -24,12 +24,14 @@ class Scene:
         self.meshes=[]
         self.landmarks=[]
         self.navs=[]
-    def stat(self,base,x,y,z=None,yaw=0,*,dz=0,**kw):
+    def stat(self,base,x,y,z=None,yaw=0,*,dz=0,inside=False,**kw):
+        if not inside and tunnels.gone(self.r,x,y):return          # nothing stands where the land is a trench
         if z is None:z=self.terrain.ground(x,y)
         from . import whole
-        base,z,size=whole.seat(self.terrain,base,x,y,z+dz,yaw,kw.get('pitch',0),kw.get('roll',0),kw.get('scale',1))
+        z,yaw,kw['pitch'],kw['roll']=whole.upright(self.terrain,base,x,y,z+dz,yaw,kw.get('pitch',0),kw.get('roll',0),kw.get('scale',1))
+        base,z,size=whole.seat(self.terrain,base,x,y,z,yaw,kw['pitch'],kw['roll'],kw.get('scale',1))
         kw['scale']=size
-        placed=base,x,y,z,(yaw,kw.get('pitch',0),kw.get('roll',0)),size
+        placed=base,x,y,z,(yaw,kw['pitch'],kw['roll']),size
         self.standing.append(placed)
         self.standing_when.append((placed,kw.get('extra',b'')))
         self.serial+=1

@@ -89,7 +89,7 @@ def main():
     for key in said.worlds:
         land = survey.read(raw, key)
         country = ground.Country(land, leans.beyond.get(key, ground.mountains))
-        land.things += country.crags(looks)
+        land.things += [*country.crags(looks), *survey.either_way(land.switched, looks)]
         far = models.models({looks[base][1] for base, *_ in land.things if base in looks}, shelf, target.CACHE / f'far-{key}.pickle', WORKERS)
         faults, off, bare = check(country, looks, far, said.far or said.folder)
         print(key, 'units between the things and the drawn ground:', off)

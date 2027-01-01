@@ -97,15 +97,18 @@ def worn(land,free):
 
 
 STEEP=.85                                      # a slope along one of the two ways of the grid: 40 degrees, and 50 across it
-WALL=6.5                                        # and a wall. The game keeps a step of at most 1016 between two points of the land
+CLIFF=1.05                                      # a mountain or a canyon side: steeper than that the ground shows its picture drawn out
+RIM=1.45                                        # the side of a crater, which is fresh
+CARRIES=4                                       # the cliff under a yard
+WALL=6.5                                        # and a gorge. The game keeps a step of at most 1016 between two points of the land
 
-def settled(land,free,sheer):
-    """Lets every steep slope slide down until it lies, as far as it is not ``sheer`` (0 to 1). What is taken off above comes to rest at its foot.
+def settled(land,free,steepest):
+    """Lets every slope slide down until it is no steeper than it may be there. What is taken off above comes to rest at its foot.
 
     The engine draws the picture of the ground out from top to bottom on a wall. Where one is wanted, rock stands before it (cliffs.py).
     """
     gives=free.astype('f4')
-    most=128*(STEEP+(WALL-STEEP)*sheer.astype('f4'))
+    most=128*steepest.astype('f4')
     pairs=[(upper,lower,np.maximum(most[upper],most[lower])) for upper,lower in ((np.s_[:-1],np.s_[1:]),(np.s_[:,:-1],np.s_[:,1:]))]
     lies=land.astype('f4')
     for _ in range(260):

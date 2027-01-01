@@ -4,6 +4,7 @@ import random
 from .atlas import CELL,M,WHOLE,PATCHED
 from .gates import STASH
 from .records import *
+from .strewn import PARKED
 from .towns import KIT
 
 TRACK,RAILHEAD=0x6253c,38                # the game's railway track, sunk until its rail heads meet the wheels
@@ -103,7 +104,7 @@ def checkpoint(scene,idx,p):
               (0xceaa3,0xceaa5,0xceaa6,0xceaa7,0xceaa8,0xceaa9)[(i+r.number)%6])
         scene.pick(key+12+i,base,label+'Gun'+str(i),*point(dx,dy,16),
                    90*direction if dx<0 else -90*direction,kind='ACHR',flags=0x800)
-    scene.pick(key+19,0x225e8,label+'Block',*point(-267,1650,53),88*direction,flags=0x800)
+    scene.pick(key+19,min(PARKED),label+'Block',*point(-267,1650,53),88*direction,flags=0x800)
     scene.pick(key+20,0x171b60,label+'Flame',*point(-295,1600,98),12,flags=0x800)
     scene.pick(key+21,0x71fed,label+'Smoke',*point(-295,1600,193),90,flags=0x800)
 

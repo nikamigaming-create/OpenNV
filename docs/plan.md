@@ -76,16 +76,27 @@ The owner watched stretches 1 to 4 and named six faults. What was done about eac
 | Fault | Cause | Now |
 | --- | --- | --- |
 | Empty hulls along the road | 1,886 cars were the game's burnt-out shells | `whole.py` puts a whole vehicle in the place of each. Half a bus is refused |
-| Too famous | A dinosaur, casino signs, statues | Plain things of the road stand there. The crashed saucer is still to go |
+| Too famous | A dinosaur, casino signs, statues | Plain things of the road stand there. An army field dish replaced the crashed saucer |
 | Hollow rock | Many rocks have no underside, cliffs have no back, black rock reads as a hole | Openings go into the ground, backless cliffs stay only against a hill, black became dark red |
 | Empty last parts | 52 to 100 things round the driver in stretches 7 and 8, 120 to 230 in 4 to 6 | 21 lands have more growth |
 | Colours | Each sky was chosen for itself | The tint goes from the Mojave's to the Capital's in eight steps |
 | Pop-in in the middle distance | Far plants got three times the sunlight of the real ones and had no gaps, so they changed when they loaded | Same light, same gaps |
 
+After the whole film the owner named more. These are built and pass the road check of all eight stretches. None of them is proven in the game yet:
+
+| Fault | Cause | Now |
+| --- | --- | --- |
+| Entrances that run into a wall | An arch stood before solid ground | A lit tunnel that one drives into. The land has a trench behind the arch, a lid of the same land closes over the tube (`lids.py`), and the land changes in the dark (`tunnels.py`). Cutting the ground out with the game's own switch was tried first: what it hides still stops people and trucks |
+| Things that lean, hang or stick out | Scenes were tipped by hand, and wrecks lay at any angle | What was built stands straight on its feet, wheels follow the slope, wrecks lie on a side or the roof (`whole.py`) |
+| Signs that pop in | Things that a trip switches had no far copy | Where the same sign stands either way, one far copy shows. Great switched things are marked to show from any distance |
+| Smeared dirt walls | Slopes steeper than the ground's picture can bear | Mountains, canyons and crater sides slide down to what it can bear. Gorges keep their walls |
+| Backs and fronts that are missing | Many models are open behind | Our own lined copies, made on the player's PC (`lining.py`) |
+| The same order every time | The eight lands were chained for good | Neighbours 2 and 3, 4 and 5, 6 and 7 change places by the trip's own dice: eight orders (`gates.py`) |
+
 The next steps, in order:
 
-1. **See the six mended faults in the game.** They are proven by tests and by the road check of the build, not yet on a film.
-2. **Three rounds of grading** from north, south, east, west and all round on the ground. Some steep walls still lack rock: 2, 8 and 3 most.
+1. **See all of this in the game** in a few stills. One film comes at the very end.
+2. **Three rounds of grading** from north, south, east, west and all round on the ground.
 3. **Ease New Reno.** It is the one slow town: 25 to 42 pictures a second. San Francisco, the Den, the Hub, the Boneyard and the three Tactics lands run at 45 to 59, with single views at 34. All of them leave only 350 to 490 MB of address space in one piece.
 4. **Finish the trips.** 31 of 36 pairs of lands are proven for one driver. Open: the last five, and a crash on coming home, seen three times. The last one happened while the game saved a reference that it had already freed.
 5. **The new film** without the car, its name or the plot. Then all tests, the pull request and `main`.

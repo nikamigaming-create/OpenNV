@@ -43,7 +43,8 @@ def animals():
 
 def foot(base):
     """How high above the ground the middle of a thing is when it stands there."""
-    low = models()[base].low if base in models() else 0
+    from .strewn import models as shapes, outline
+    low = outline(base)[:, 2].min() if base in shapes() else models()[base].low if base in models() else 0     # a record's own box can be far off
     return -low if low < -8 else 0
 
 

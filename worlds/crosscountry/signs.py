@@ -53,8 +53,7 @@ def catalog():
             yield n+i,'BYPASS',r.town,r.low,'mile',r.side*d
             yield n+2+i,'DEAD END',r.end,'NO OUTLET','spur',r.side*d
             name='WESTBOUND' if d==1 else 'EASTBOUND'
-            if 1<=r.number-d<=8:dest=REGIONS[r.number-d-1].name
-            else:dest='Mojave' if d==1 else 'D.C.'
+            dest='Mojave' if d==1 else 'D.C.'          # which land is next changes from trip to trip
             yield n+4+i,name,dest,'THRU TRAFFIC','west',2
         yield n+6,serial,r.name,r.high,'mile',0
         yield n+7,'POP. ---',r.town,'LOCAL TRAFFIC','quiet',0

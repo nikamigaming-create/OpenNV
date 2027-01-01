@@ -24,6 +24,8 @@ class Gate:
     @property
     def flank(self):return 1 if self.idx%2==0 else -1
 
+DARK=5900                                       # behind the mouth, well inside the tunnel: there the land changes, where nobody sees it
+
 def gates():
     # Unlike the regional exits the four main-map sensors are inert unless
     # the driver has explicitly checked in at this exact dispatch.
@@ -38,12 +40,31 @@ def gates():
             x=r.lane if j%2 else 0
             n=r.number*4+j
             link=(j if r.number==1 else n-2) if hi else (j if r.number==8 else n+2)
-            title=REGIONS[r.number-2 if hi else r.number].name if link>=4 else ('Goodsprings','Jean','Springvale','Fairfax')[link]
-            yield Gate(n,r.number,title,(x,r.mouths*side,40),0 if hi else 180,
-                       (x,(r.mouths-1560)*side,56),(x+side*461,(r.mouths-444)*side,0),link)
+            title=('West' if hi else 'East') if link>=4 else ('Goodsprings','Jean','Springvale','Fairfax')[link]
+            yield Gate(n,r.number,title,(x,(r.mouths+DARK)*side,40),0 if hi else 180,
+                       (x,(r.mouths+DARK-1500)*side,56),(x+side*461,(r.mouths-444)*side,0),link)
 
 GATES=tuple(gates())
 assert all(g.idx==n and GATES[g.link].link==n for n,g in enumerate(GATES))
+
+# No trip meets the lands in quite the same order. Only neighbours change places, so the colours still go from the Mojave
+# to the Capital, and the first and the last land stay where they are.
+SWAPS=((2,3),(4,5),(6,7))
+ORDERS=range(1<<len(SWAPS))
+def order(trip):
+    """The eight lands from west to east on a trip with this number."""
+    lands=[r.number for r in REGIONS]
+    for n,(a,b) in enumerate(SWAPS):
+        if trip>>n&1:lands[a-1],lands[b-1]=b,a
+    return lands
+def beyond(gate,trip):
+    """The gate that one comes out of. Whoever turns back comes out of the one that they went in by."""
+    if gate.link<4 or gate.border:return GATES[gate.link]
+    lands=order(trip)
+    west=gate.idx%4<2
+    there=lands[lands.index(gate.area)+(-1 if west else 1)]
+    return GATES[there*4+gate.idx%4+(2 if west else -2)]
+assert all(beyond(beyond(g,trip),trip) is g for g in GATES for trip in ORDERS)
 
 # Number = value left in the action mailbox by a native OnActivate script.
 FOOT=1

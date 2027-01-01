@@ -6,7 +6,7 @@ reunion, a roller coaster that stopped at the top, and an hotel that is coming d
 """
 import math
 
-from ..strewn import fallen, resting
+from ..strewn import fallen
 from . import Spot
 from .footing import bones, down, row, toward
 
@@ -34,8 +34,7 @@ def lodge(stage):
     terrain = stage.terrain
     main = terrain.ground(*stage.at(-500, 0))
     stage.put(0x144c26, -500, 0, -10, level=main)
-    pitch, roll = fallen(stage.turn + 90, 24)
-    stage.put(0x144c24, 2950, 250, -160, 90, pitch=pitch, roll=roll)
+    stage.put(0x144c24, 2950, 250, -10, 90, level=main)
     for right, ahead, base, turn in ((3900, -500, BATH, 30), (4050, 420, BED, 70), (4300, 60, BATH, 160), (3700, 1150, COUCH, 20), (4500, 700, BED, 130),
                                      (2250, -1000, CAR, 20), (3650, -950, 0x39d0, 65), (4420, -560, CHAIR, 200)):
         down(stage, base, right, ahead, turn, slope=128, sunk=.1)
@@ -79,8 +78,7 @@ TRACK = 3752, 2872                              # where a car stands on its high
 def campers(stage):
     """Camp for boys, on the west rim. Parents were to fetch them on Sunday. They are still there, and have boys of their own."""
     rim = stage.terrain.ground(stage.x, stage.y)
-    pitch, roll = fallen(stage.turn + 90, 9)
-    stage.put(BUS, 930, -650, -45, 90, level=rim, pitch=pitch, roll=roll)
+    down(stage, BUS, 930, -650, 90)
     down(stage, SHACK, -350, 650, 90, sunk=.1)
     down(stage, SHACK, 250, 1100, 90, sunk=.1)
     down(stage, BUS, -150, -900, 15)
@@ -130,12 +128,9 @@ def girls(stage):
 def taken_bridge(stage):
     """It was the prettiest bridge in the county, and it went down the river with nine people on its roof. They had brought paint."""
     bed = stage.terrain.ground(stage.x, stage.y)
-    pitch, roll = fallen(stage.turn + 104, 14)
-    stage.put(0xa00b041, 0, 0, 250, 14, level=bed, pitch=pitch, roll=roll)
-    for along, turn in ((330, 40), (-360, 200)):        # two of them, on its ridge
-        yaw, pitch, roll = resting(stage.terrain, stage.x, stage.y, turn, 128, (1, 0, 0), 88)
-        right, ahead = along * math.sin(math.radians(14)) + 64, along * math.cos(math.radians(14)) - 16
-        stage.put(0x16192c, right, ahead, 250 + 280, yaw, level=bed, pitch=pitch, roll=roll)
+    down(stage, 0xa00b041, 0, 0, 14, sunk=.15)          # set down whole, and a good way into the mud
+    for right, ahead, turn in ((470, 330, 40), (-480, -360, 200)):
+        bones(stage, right, ahead, turn)
     for right, ahead, turn, over in ((-620, 240, 40, 0), (560, -500, 130, 90), (-350, 980, 12, 180)):
         down(stage, CAR if over else CAR2, right, ahead, turn, over=over, sunk=.2, slope=128)
     for right, ahead, turn in ((-430, -560, 75), (420, 640, 110), (-720, -150, 30), (700, 200, 160)):

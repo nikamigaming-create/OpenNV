@@ -3,7 +3,6 @@
 West to east: a stone arch over the road, a family at the lookout, the dam with its broken tooth, the bus that missed the bridge, a shop
 for stones, a train on its way down, a harbour without water, a town that hangs over the road, and another one that went under.
 """
-import math
 
 from . import Spot
 from .bones import MAN, RAGS, WOMAN, standing
@@ -63,9 +62,7 @@ def broken_dam(stage):
     parts = ((0x1344a8, -6652, -3082), (0x1344aa, -2852, 0), (0x1344ae, 6655, -3125))
     for base, right, ahead in parts:
         stage.put(base, right, ahead, 0, level=middle)
-    stage.put(0x1344ac, 2600, -2300, -760, 24, level=middle, pitch=38, roll=-14)          # the part that gave
-    for right, ahead, turn, base in ((-2706, 135, 340, 0x13492e), (-6278, -2484, 308, 0x13492e), (6278, -2484, 53, 0x137fb6)):
-        stage.put(base, right, ahead, 814, turn, level=middle)
+    down(stage, 0x1344ac, 2600, -2300, 24, over=-88, axis=(1, 0, 0), sunk=.3)             # the part that gave lies below it
     for right, ahead, size in ((900, -900, 1.9), (3600, -300, 2.3), (1700, -4300, 1.8), (4300, -3600, 2.1), (400, -3000, 1.8)):
         down(stage, 0x41384, right, ahead, 90 * size, scale=size * 1.75, sunk=.1)
     stage.put(RED_CLIFF, -8250, -6100, 80 - 1457 * 1.25, 82, 1.25, level=crest)          # the rock that it was built into
@@ -75,14 +72,11 @@ def broken_dam(stage):
 
 
 def missed_the_bridge(stage):
-    """Three of them took the bridge at once. The last one came to rest on the other two, and looks in over the rail."""
+    """Three of them took the bridge at once, and it is as wide as two."""
     pile = 860                                  # right of the road, clear of the bridge
-    west = stage.turn + 270
-    _, _, bed = stage.put(BUS, pile, 0, 262, 12, roll=180)
-    pitch, roll = fallen(west, 6)
-    stage.put(LORRY, pile - 10, 60, 262, 75, level=bed, pitch=pitch, roll=roll)
-    pitch, roll = fallen(west, -75)
-    stage.put(BUS, pile - 140, 0, 790, 90, level=bed, pitch=pitch, roll=roll)
+    down(stage, BUS, pile, 0, 12, over=180, sunk=.12)
+    down(stage, LORRY, pile + 60, 900, 75, over=90, sunk=.1)
+    down(stage, BUS, pile + 120, -1000, 100, over=90, sunk=.12)
     down(stage, CAR2, pile + 430, 330, 100, sunk=.1)
     down(stage, SUITCASE, pile + 330, -200, 20)
 
@@ -115,10 +109,9 @@ def last_train(stage):
         stage.put(PIER, right, 0, -880 - 690, 90, 1.5, level=rails)   # its top carries the column, its foot is in the bed
     for right in (-2330, -1150, 30):
         stage.put(BOXCAR, right, 0, 6, 90, level=rails)
-    pitch, roll = fallen(east, 31)
-    stage.put(BOXCAR, 1290, 0, -30, 90, level=rails, pitch=pitch, roll=roll)              # this one cannot make up its mind
+    down(stage, BOXCAR, 2700, 620, 140, over=90, sunk=.12)
     down(stage, ENGINE, 1960, -30, 270, lean=fallen(east, 97), sunk=.1)
-    stage.put(VIADUCT, 5500, 260, 800, 101, level=bed, roll=11)                            # the span that is missing
+    down(stage, VIADUCT, 5500, 260, 101, sunk=.9)                                          # the span that is missing, up to its rails in the bed
 
 
 def dry_harbour(stage):

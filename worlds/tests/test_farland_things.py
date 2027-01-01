@@ -40,6 +40,17 @@ LOOKS = {1: ('STAT', 'house'), 2: ('STAT', 'mug'), 3: ('STAT', 'post')}
 MODELS = {'house': models.Model((wall(800, 400, 3),)), 'mug': models.Model((wall(10, 10),)), 'post': models.Model((wall(100, 200),))}
 
 
+class Switched(unittest.TestCase):
+    def test_only_what_stands_there_either_way_shows_from_far(self):
+        looks = {1: ('STAT', 'sign'), 2: ('STAT', 'sign'), 3: ('STAT', 'wreck')}
+        at, upright = (100., 200., 10.), (0., 0., 1.)
+        post = lambda base, x=0.: (base, at[0] + x, *at[1:], upright, 1.)
+        self.assertEqual(survey.either_way([(7, 0, post(1)), (7, 1, post(2))], looks), [post(2)])
+        self.assertEqual(survey.either_way([(7, 0, post(1)), (8, 1, post(2))], looks), [], 'two switches may both be off')
+        self.assertEqual(survey.either_way([(7, 0, post(1)), (7, 1, post(2, 400.))], looks), [], 'not the same spot')
+        self.assertEqual(survey.either_way([(7, 0, post(1)), (7, 1, post(3))], looks), [], 'not the same thing')
+
+
 class Files(unittest.TestCase):
     def written(self, rows):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -157,6 +168,15 @@ class Far(unittest.TestCase):
         tinted, = models._tinted([stand_in], [wall(800, 400)], paint.get)
         np.testing.assert_allclose(tinted.colours[:, :3] * bright, [dark] * 4, atol=.5)
         np.testing.assert_array_equal(tinted.colours[:, 3], 1)
+
+    def test_a_wall_with_dark_corners_is_as_bright_from_afar(self):
+        points = np.array([(0, 0, 0), (100, 0, 0), (100, 0, 100), (0, 0, 100), (50, 0, 50)], 'f4')
+        paint = np.ones((5, 4), 'f4')
+        paint[:4, :3] = .3
+        row = lambda p, c, t: models.Part(p, np.tile((0., -1, 0), (len(p), 1)).astype('f4'), p[:, ::2] / 100, c, np.array(t, 'i4'), 'wall.dds', False)
+        real = row(points, paint, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)])
+        few = row(points[:4], paint[:4], [(0, 1, 2), (0, 2, 3)])
+        np.testing.assert_allclose(models._painted(models._as_bright(few, real)), models._painted(real), rtol=.01)
 
     def test_a_far_model_of_the_game_steps_in_only_where_it_saves_a_lot(self):
         row = [models.Part(wall(400, 200).points + np.array((0, side * 60, 0), 'f4'), *wall(400, 200).rows()[1:], 'wall.dds', False) for side in range(2000)]

@@ -11,6 +11,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from . import lining
 from .records import P, rec, sub
 
 FACE = 'C:/Windows/Fonts/bahnschrift.ttf'                # the road lettering that comes with Windows
@@ -173,9 +174,9 @@ def board(seed, tag, name, line, sort, arrow):
 
 
 def records(form, skin, name, kind, folder):
-    """The game's own model under our name, and the paint it wears. The model stays where the game has it."""
+    """The game's own model under our name, and the paint it wears. What stands by a road gets a back of bare metal."""
     model, part, bounds = MODELS[kind]
     dress = P('<I', 1) + P('<I', len(part)) + part + P('<II', skin, 0)
     wear = rec('TXST', skin, sub('EDID', name + 'Paint') + sub('OBND', bytes(12)) + sub('TX00', f'{folder}\\{name}.dds') +
                sub('TX01', SHEETS[kind].removeprefix('textures\\') + '_n.dds') + sub('DNAM', bytes(2)))
-    return rec('STAT', form, sub('EDID', name) + sub('OBND', P('<6h', *bounds)) + sub('MODL', model) + sub('MODS', dress)), wear
+    return rec('STAT', form, sub('EDID', name) + sub('OBND', P('<6h', *bounds)) + sub('MODL', model if kind == PLATE else lining.path(model)) + sub('MODS', dress)), wear

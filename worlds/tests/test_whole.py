@@ -28,13 +28,22 @@ class Seat(unittest.TestCase):
                 self.assertAlmostEqual(*low, delta=6, msg=f'{shell:x} {base:x}')
 
     def test_the_open_side_of_a_rock_lies_in_the_ground(self):
-        for rock in (0x120f34, 0x11987b, 0x200a542, 0x70019c8):
-            for lift in (0, 60):
-                top = -outline(rock)[:, 2].min() * .9
-                base, z, size = whole.seat(Flat(), rock, 0, 0, top + lift, 40)
-                edge, tall, _, _ = whole.opening(base)
-                over = z + (edge @ turned(40, 0, 0))[:, 2].max() * size
-                self.assertLessEqual(over, max(0, top + lift + edge[:, 2].max() + whole.HIDDEN - whole.DEEPEST * tall), f'{rock:x}')
+        """Also on a hillside, also when it was put down far too high, and also at the largest size."""
+        class Slope(Flat):
+            def __init__(self, rise):
+                self.rise = rise
+
+            def ground(self, x, y):
+                return self.rise * x
+        for rock in (0x120f34, 0x11987b, 0x200a542, 0x200a53d, 0x12fc55, 0x70019c8, 0x11988b):
+            for rise in (0, .25, .5):
+                for lift in (0, 60, 400):
+                    for size in (1, 2.6):
+                        with self.subTest(rock=hex(rock), rise=rise, lift=lift, size=size):
+                            land = Slope(rise)
+                            base, z, scale = whole.seat(land, rock, 0, 0, lift - outline(rock)[:, 2].min() * size, 40, scale=size)
+                            edge = whole.opening(base)[0] @ turned(40, 0, 0) * scale
+                            self.assertLessEqual(max(z + dz - land.ground(dx, dy) for dx, dy, dz in edge), 0)
 
     def test_no_black_rock_is_left(self):
         for rock in (0x120f34, 0x120f36, 0x120f3b, 0x120f42, 0x120f3f, 0x120f46):

@@ -19,7 +19,6 @@ AROUND=(0,1),(0,-1),(1,0),(-1,0)
 TREE=240                                        # what is taller has a trunk
 THIN=.8                                         # how much of the trees and rocks is left out far from the roads
 LANE=300                                        # from the middle of a road to the near end of a log
-LOW=2400                                        # and from here on nobody makes out a low plant at all
 
 class Shoulder:
     def __init__(self,s):
@@ -62,7 +61,8 @@ class Shoulder:
     def fell(self,n,x,y,size,bearing):
         """Lays a tree down with its top towards the bearing."""
         bearing+=self.rng.uniform(-13,13)
-        lay_beside(self.s,n,x,y,self.rng.randrange(360),*fallen(bearing,along_slope(self.t,x,y,bearing)),scale=size,sunk=.16)
+        down=along_slope(self.t,x,y,bearing)
+        if down is not None:lay_beside(self.s,n,x,y,self.rng.randrange(360),*fallen(bearing,down),scale=size,sunk=.16)
 
     def boulder(self,n,x,y,size):
         """Sets a rock down to the lowest ground round it, or a large one would hang out over air on a slope."""
@@ -156,7 +156,7 @@ class Shoulder:
     def lands(self):
         """Every land with everything that stands in it."""
         for n,(land,weight) in enumerate(zip(self.t.country.lands,self.t.country.weights)):
-            for k,growth in enumerate(land.plants):
+            for k,growth in enumerate((*land.plants,land.fringe)):
                 for x,y in self.places(growth,weight,1000*n+100+10*k):
                     self.sow(growth,x,y,land.flood>0)
 
@@ -169,7 +169,7 @@ class Shoulder:
             # What is far from both roads is seen from far away, where a few of them are as good as many.
             chance=chance*(1-THIN*np.clip((t.onroad-1800)/3000,0,1))*~self.shut
         else:
-            chance=chance*(1-np.clip((t.onroad-1100)/LOW,0,1))
+            chance=chance*(1-np.clip((t.onroad-growth.far)/growth.thins,0,1))
         (west,east),_=r.bounds
         xs,ys=np.meshgrid(np.arange(west*CELL+400,east*CELL-400,growth.row or growth.apart),np.arange(-r.mouths+2200,r.mouths-2200,growth.apart))
         loose=(.05*growth.apart,.12*growth.apart) if growth.row else (.45*growth.apart,.45*growth.apart)

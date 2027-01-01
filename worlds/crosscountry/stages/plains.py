@@ -2,7 +2,7 @@
 
 West to east: ten cars that were planted like trees, a line of wind pumps and the herd that walked it, the path of a storm straight
 across the road, a field with its keeper, the grain that is still waiting to be weighed, a yard of aeroplanes with one place empty,
-a water tower that leans on purpose, and an hotel built at the edge of the plains to look out over nothing.
+a water tower where everybody still stops, and an hotel built at the edge of the plains to look out over nothing.
 """
 import math
 
@@ -161,12 +161,9 @@ def boneyard(stage):
     down(stage, STASH, 1620, -1100, 210)
 
 
-def leaning_tower(stage):
-    """It was put up crooked so that people would stop and look. They still stop. One of them trusts it."""
-    scale = 1.25
-    pitch, roll = fallen(stage.turn + 60, 13)
-    x, y = stage.at(0, 0)
-    stage.scene.stat(0x154b5, x, y, stage.terrain.ground(x, y) + 760 * scale, 0, pitch=pitch, roll=roll, scale=scale)
+def water_stop(stage):
+    """The last water before the line. People still stop, out of habit."""
+    down(stage, 0x154b5, 0, 0, 0, scale=1.25, sunk=.02)
     down(stage, 0x1384b4, 620, 360, 60, sunk=.02)
     down(stage, CHAIR, 520, 180, 120)
     down(stage, 0x2009946, 660, 140)
@@ -209,6 +206,6 @@ SPOTS = (
     Spot('The keeper', keeper, 9, -1500, 720, 'level'),
     Spot('The elevator', elevator, -14.5, 3072, 2350, 'level'),
     Spot('The boneyard', boneyard, -36, 3072, 2400, 'level'),
-    Spot('The leaning tower', leaning_tower, -57, -3900, 1050),
+    Spot('The water stop', water_stop, -57, -3900, 1050),
     Spot('The hotel', hotel, -76, 8700, 1600, 'level'),
 )

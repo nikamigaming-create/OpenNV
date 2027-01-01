@@ -3,6 +3,7 @@
 The far land is made from nothing else. What a traveller sees in the distance is then what they find on arrival, whichever
 builder wrote the land.
 """
+import math
 import struct
 from dataclasses import dataclass, field
 
@@ -28,6 +29,7 @@ class Survey:
     tint: np.ndarray                            # the colour that the builder gave each point
     water: dict                                 # the level of the water by square
     things: list = field(default_factory=list)  # (base, x, y, z, turn in radians, scale)
+    switched: list = field(default_factory=list)        # (switch, whether it shows while that is off, thing) for what comes and goes
 
     @property
     def east(self):
@@ -51,7 +53,7 @@ def text(raw):
 def read(plugin, key):
     """The land called ``key`` out of the bytes of a plugin."""
     found = None
-    squares, things, here = {}, [], None
+    squares, things, switched, here = {}, [], [], None
     for tag, number, flags, at, size, parents in records(plugin, tops=(b'WRLD',)):
         if tag == b'WRLD':
             if text(dict(fields(body(plugin, flags, at, size)))[b'EDID']) == key:
@@ -68,12 +70,18 @@ def read(plugin, key):
         elif tag == b'LAND':
             squares[here][1] = list(fields(body(plugin, flags, at, size)))
         elif tag == b'REFR' and not flags & OFF:
-            thing = _thing(dict(fields(body(plugin, flags, at, size))))
-            if thing:
+            said = dict(fields(body(plugin, flags, at, size)))
+            thing = _thing(said)
+            if thing and b'XESP' in said:
+                switch, way = struct.unpack_from('<IB', said[b'XESP'])
+                switched.append((switch, way & 1, thing))
+            elif thing:
                 things.append(thing)
     if found is None:
         raise ValueError(f'No land called {key} in this plugin')
-    return _joined(key, squares, things)
+    land = _joined(key, squares, things)
+    land.switched = switched
+    return land
 
 
 def _usual_water(said):
@@ -89,13 +97,33 @@ def _water(said, usual):
 
 
 def _thing(said):
-    """Something that always stands there. What scripts switch on and off has a parent and shows only when one is near."""
+    """(base, x, y, z, turn, scale), or None for a mark that nobody sees."""
     base = struct.unpack('<I', said[b'NAME'])[0]
-    if base < MARKERS or b'XESP' in said:
+    if base < MARKERS:
         return None
     x, y, z, *turn = struct.unpack_from('<6f', said[b'DATA'])
     scale = struct.unpack('<f', said[b'XSCL'])[0] if b'XSCL' in said else 1.
     return base, x, y, z, tuple(turn), scale
+
+
+SAME_SPOT = 64                                  # units
+
+
+def either_way(switched, looks):
+    """What can be seen from far away of the things that scripts switch: those whose model stands there whichever way the switch is set.
+
+    Two signs with different words share a post, and only one of them is there at a time. Everything else shows only from near.
+    """
+    on, off = {}, []
+    for switch, way, thing in switched:
+        if thing[0] not in looks:
+            continue
+        if way:
+            off.append((switch, thing))
+        else:
+            on.setdefault((switch, looks[thing[0]][1]), []).append(thing)
+    return [thing for switch, thing in off
+            if any(math.dist(thing[1:4], other[1:4]) < SAME_SPOT and math.dist(thing[4], other[4]) < .05 for other in on.get((switch, looks[thing[0]][1]), ()))]
 
 
 def _joined(key, squares, things):

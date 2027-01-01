@@ -126,6 +126,22 @@ def _tinted(parts, like, picture_of):
     return [replace(part, colours=part.colours * np.append(share, 1).astype('f4')) for part in parts]
 
 
+def _painted(part):
+    """The colour that is painted onto a part itself, on average over its surface."""
+    size = area(part)
+    return size @ part.colours[part.triangles, :3].mean(1) / max(size.sum(), 1e-6)
+
+
+def _as_bright(few, real):
+    """Corners are painted darker than walls, and with few triangles nearly every point is a corner. Left like that, a wall
+    jumps from dark to light where the real one takes over."""
+    wanted_paint = _painted(real)
+    for _ in range(4):                          # what is white already cannot take its share, and the others take it over
+        share = np.append(wanted_paint / np.maximum(_painted(few), .01), 1)
+        few = replace(few, colours=np.clip(few.colours * share, 0, 1).astype('f4'))
+    return few
+
+
 def far_model(name, parts, picture_of, instead=()):
     """The far look of a model out of all its solid parts. ``picture_of`` opens a picture by its name.
 
@@ -140,7 +156,7 @@ def far_model(name, parts, picture_of, instead=()):
     if upright and leafy(parts, want, picture_of):
         return plant(name, parts, picture_of)
     few = thin([part.rows() for part in parts], want, 2., float(np.clip(size * .04, 8, 90)))
-    kept = [Part(*row, part.picture, part.cut, part.relief) for part, row in zip(parts, few) if row is not None]
+    kept = [_as_bright(Part(*row, part.picture, part.cut, part.relief), part) for part, row in zip(parts, few) if row is not None]
     if not kept:
         return Model(())
     most = int(2.5 * want)
@@ -284,12 +300,15 @@ def _far(name):
 
 
 def models(names, shelf, keep, workers):
-    """The far look of every model in ``names``. ``keep`` is a file that holds them until this code or an archive changes."""
+    """The far look of every model in ``names``. ``keep`` is a file that holds them until this code or an archive changes.
+
+    What lies loose in the folder of the land is its own and made anew with it, so it is looked at every time.
+    """
     stamp = MAKER, tuple((archive.path.name, archive.path.stat().st_size) for archive in shelf.archives)
     known = {}
     if keep.is_file():
         old, kept = pickle.loads(keep.read_bytes())
-        known = kept if old == stamp else {}
+        known = {name: far for name, far in kept.items() if not (shelf.data / 'meshes' / name).is_file()} if old == stamp else {}
     missing = sorted(set(names) - set(known))
     if missing:
         with ProcessPoolExecutor(workers, initializer=_open_shelf, initargs=(shelf,)) as pool:

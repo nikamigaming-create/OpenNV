@@ -68,10 +68,10 @@ def trailers(q):
     for u,v,a in ((-1050,100,8),(-120,280,-6),(1000,140,94)):yield 0x928f3,u,v,0,a
     yield 0x2a44d,300,900,1,70
     yield CAR,-760,820,54,96
-def saucer(q):
-    yield 0x6089b6e,0,-200,-18,q.randrange(360),1.15
+def field_dish(q):
+    yield 0xe6644,0,-200,-12,q.randrange(360)
     for n in range(7):
-        a=n*.9;yield 0x6056c18,(800+60*n)*math.cos(a),-200+(700+50*n)*math.sin(a),16,n*51
+        a=n*.9;yield 0x137bd9,(800+60*n)*math.cos(a),-200+(700+50*n)*math.sin(a),55,n*51
     yield 0x47137,0,-200,240,0,1.6
     yield ARMY,-1080,860,24,60
     yield ARMY,1120,820,24,-58
@@ -148,7 +148,7 @@ def trestle(q):
     yield 0x7d323,980,420,-8,100,1,0,6
     for n in range(4):yield RUBBLE,200+260*n,-480,-40,80*n
 
-KINDS=dict(bomber=bomber,fair=fair,chapel=chapel,monorail=monorail,relay=relay,dish=dish,farm=farm,trailers=trailers,saucer=saucer,burned=burned,derailed=derailed,
+KINDS=dict(bomber=bomber,fair=fair,chapel=chapel,monorail=monorail,relay=relay,dish=dish,farm=farm,trailers=trailers,field_dish=field_dish,burned=burned,derailed=derailed,
     pileup=pileup,convoy=convoy,drivein=drivein,rocket=rocket,memorial=memorial,crane=crane,vertibird=vertibird,airliner=airliner,crater=crater,trestle=trestle)
 WET=dict(riverboat=riverboat,submarine=submarine,boats=boats)
 

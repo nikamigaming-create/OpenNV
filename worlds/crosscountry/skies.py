@@ -12,24 +12,25 @@ from .atlas import REGIONS
 FRONTS=(
  (0x1237d7,0x100a4e,24600,11800,27), # sand and haze
  (0x176575,0x2010c78,20600,12400,21), # Colorado runoff
- (0x4002ce5,0x400cf3c,26600,11500,28), # bleached: the white sky of the Divide
+ (0x200f329,0x400cf3c,26600,11500,28), # the deep blue over the canyons, with white at its foot
  (0x64609,0x17906,30300,18400,37), # long prairie horizon
  (0x200e718,0x200ede8,19500,9200,36), # green light of Zion, and rain in the timber
  (0xa004234,0x2010c78,16800,9980,43), # the blue mist of Point Lookout's marsh
  (0x27df3,0x400cf3c,19400,9600,47), # deep valley
- (0x92bc2,0x154e5,17100,12100,39), # smoke over Washington, as brown as the Pitt's
+ (0x3d43b,0x154e5,17100,12100,39), # the cold grey green of the Capital
 )
 # Two more that only a new crossing brings: something you can hardly see through, and something heavy that you can. With their visibility.
 # The dust storm of Helios and the fog of the Villa look right for these, but both are black at noon: made for one dark place each.
 VISITS=((0x400cf3c,5200,0x4007daf,11000),(0x400cf3c,6100,0x4007daf,9000),(0x4007daf,5600,0x200ede8,10400),(0x400cf3c,6600,0x200ede8,12500),
         (0x4007daf,5200,0x2010c78,9800),(0x2010c78,5600,0x4007daf,9200),(0x4007daf,5400,0x200ede8,9400),(0x100e3dc,5600,0x4007daf,9800))
 # How much brighter the day falls on the ground of a stretch than under the sky it borrows. Behind a windscreen a grey noon reads as dusk.
-GROUND={2:1.25,3:1.1,4:1.55,5:1.5,6:1.8,7:1.5,8:2}
+GROUND={2:1.25,3:1.1,4:1.55,5:1.5,6:1.8,7:1.5,8:1.35}
 AMBIENT,SUNLIGHT,LOWER,HORIZON=3,4,7,8;DAYLIGHT=(0,1,2,4)      # rows of the colour table, and its times: sunrise, day, sunset, noon
 # The Mojave is warm and yellow, the Capital cold and green. The road goes from one to the other, a little further with each stretch:
 # every colour keeps how bright it is, and takes on more than half of the tint that it would have at that place between the two.
 MOJAVE,CAPITAL,TINTED,MUCH=0x1237d7,0x64609,(0,1,3,4,7,8),.6
-LENS={1:MOJAVE,2:MOJAVE,7:CAPITAL,8:CAPITAL}                          # whose image spaces a stretch is seen through, if not its own
+NORTH=0x27df3                                                           # the Capital as one remembers it. TTW's view of its clear sky is yellow
+LENS={1:MOJAVE,2:MOJAVE,8:NORTH}                                        # whose image spaces a stretch is seen through, if not its own
 def between(colours,ends,number):
     """The colour table of a weather, tinted for its place on the way from the Mojave to the Capital."""
     table=bytearray(colours);way=(number-1)/7
@@ -54,7 +55,7 @@ def weather(r,i):return r.world+0x621+i
 
 def definitions(files):
     skies={}
-    wanted={v for pair in FRONTS for v in pair[:2]}|{v for pair in VISITS for v in pair[::2]}|{MOJAVE,CAPITAL}
+    wanted={v for pair in FRONTS for v in pair[:2]}|{v for pair in VISITS for v in pair[::2]}|{MOJAVE,CAPITAL,NORTH}
     for src in files:
         for i,row in src.named(b'WTHR'):
             if i in wanted:skies[i]=src,row

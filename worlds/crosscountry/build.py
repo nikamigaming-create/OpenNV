@@ -14,7 +14,7 @@ from .stories import JOBS
 from .survey import world_parents,parent
 from .gates import GATES,posts,fixtures
 from .world import Scene
-from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights,mouths,strewn,occluders,stages,clearway,life,life_cast
+from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights,mouths,tunnels,lids,strewn,occluders,stages,clearway,life,life_cast,lining
 from .survey_streets import footprints
 
 FAR_AT_ONCE=4                                   # each holds the lists of all archives three times
@@ -178,7 +178,7 @@ def main():
     add('LIGH',lamps())
     boards,paints=(a+b for a,b in zip(signs.definitions(),notices.definitions(),strict=True))
     add('TXST',paints)
-    add('STAT',boards+details+strewn.definitions())
+    add('STAT',boards+details+strewn.definitions()+lining.definitions()+tunnels.definitions()+lids.definitions())
     letters,lockers=interiors.objects()
     post,street=stalls.definitions(files)
     from . import effects
@@ -204,6 +204,7 @@ def main():
     tmp.write_bytes(raw)
     tmp.replace(dest)
     print(dest,len(raw),dict(counts))
+    lining.write(DATA);tunnels.write(DATA);lids.write(DATA)
     if not (args.reuse_land or args.near):
         with ProcessPoolExecutor(FAR_AT_ONCE) as makers:        # without it the land ends in haze two squares from the player
             list(makers.map(far_land,[r.key for r in REGIONS if not args.only or r.number in args.only]))

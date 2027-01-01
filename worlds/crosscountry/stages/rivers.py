@@ -124,10 +124,9 @@ def wall(stage):
             stage.put(0x800a701, side * 486, 0, lift, 90 * side, scale=.44, level=level)
         for right, ahead, turn in ((620, 300, 70), (640, 560, 95), (760, 130, 20)):
             down(stage, SANDBAGS, side * right, ahead, turn * side)
-    pitch, roll = fallen(stage.turn + 180, 7)
-    stage.put(TRAWLER, -2050, 60, 800, 12, level=level, pitch=pitch, roll=roll)
+    down(stage, TRAWLER, -2050, 60, 12, sunk=.12)
     down(stage, LAUNCH, 1750, -900, 130, over=160, sunk=.15)
-    down(stage, HOUSE_BROKEN, 2900, 1150, 75, lean=(6, 9), sunk=.25)
+    down(stage, HOUSE_BROKEN, 2900, 1150, 75, sunk=.25)
     down(stage, SHELL, -3300, -1100, 20, sunk=.55)
     for right, ahead, turn in ((-1250, -560, 40), (2350, 620, 100), (-2700, 700, 10)):
         down(stage, LOG, right, ahead, turn, slope=200, sunk=.2)
@@ -161,8 +160,7 @@ def gin(stage):
 def angler(stage):
     """The water left in a hurry, and left him up there. He had just had a bite."""
     down(stage, 0xa003da3, 0, 0, 35, sunk=.05, scale=2.5)
-    pitch, roll = fallen(stage.turn + 100, 14)
-    stage.put(DINGHY, 20, 10, 560, 70, scale=1.5, pitch=pitch, roll=roll)
+    stage.put(DINGHY, 20, 10, 560, 70, scale=1.5)
     yaw, pitch, roll = resting(stage.terrain, stage.x, stage.y, stage.turn + 70, 128, (1, 0, 0), 55)
     stage.put(0x16192c, 0, 10, 565, yaw, pitch=pitch, roll=roll)
     stage.put(0xa00cf14, 110, 40, 640, 80)

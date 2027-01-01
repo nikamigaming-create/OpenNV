@@ -99,7 +99,7 @@ def press(surface, x, y, bed):
         aim = level + (min(level, tall - 24) - level) * near
         clear = fade((surface.onroad[part] - 300) / 600)                    # nothing of it reaches the bed of a road
         land = land + (aim - land) * fade((1.9 + 1.7 * near - off) / .8) * clear
-        bowl = -blast.deep * np.clip(1 - off ** 2.2, 0, 1)
+        bowl = -1.1 * blast.deep * np.clip(1 - off ** 2.2, 0, 1)
         crest = .2 * blast.deep * np.exp(-((off - 1.08) / np.where(off < 1.08, .16, .42)) ** 2) * (1 - .92 * near + 1.9 * fade(-toward / .8) * (blast.kind not in ('air', 'dud', 'pond', 'sink')))
         bed[part] = land + bowl + clear * (crest + 34 * rough[part] * fade((2.4 - off) / 1.2) * (blast.kind != 'air'))
     # No step between two posts of the land may be more than the game can keep.

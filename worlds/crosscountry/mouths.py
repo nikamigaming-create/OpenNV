@@ -4,6 +4,7 @@ Every district has two such scenes and four mouths. A mouth never shows what the
 no two districts share a scene. One large thing says where this is before any sign does; the small things round it
 say who was here last. All of it is out of the game itself.
 """
+from . import tunnels,lids
 from .strewn import hang,lay
 
 RUBBLE,SAND,LOG,PINE,FIR,BARE=0x41384,0x11673d,0x5cba9,0x7df7a,0x7df7b,0x155a9
@@ -13,7 +14,7 @@ SILO,SILO_OPEN,PIT_SILO,MILL=0x8f248,0x90a27,0x400461c,0x10515e
 WATER_TOWER,DISH,MAST,ARCHES,FREEWAY=0x154b5,0xe5b7e,0x15795,0x40036e0,0x1343ee
 STEAMER,BARGE,WRECK,DINGHY,PIER=0xa00ac49,0xf2041,0xf2042,0x453bc,0x45073
 TRACKS,DRAGLINE,SHOVEL_TRACKS,SHOVEL,CONVEYOR,LEG=0xe5a5a,0xe5a5b,0xe67be,0xe67c7,0xe78f5,0xe5941
-SPIRE,LOOKOUT,CABIN,BOOTH,PYLON=0x200940d,0xad6c9,0x2009844,0x2009843,0x1758ce
+STONE,LOOKOUT,CABIN,BOOTH,PYLON=0x200a53d,0xad6c9,0x2009844,0x2009843,0x1758ce
 TOWER,BLOCK,TENEMENT,CORNER=0x4004627,0x400363b,0x400363a,0x665a8
 TUNNEL,FALLEN=0x55c1d,0x3154c
 
@@ -47,9 +48,9 @@ def arches():
     yield CHAIR,1660,750,214,90
 
 def intake():
-    """An intake tower as tall as the water used to be deep."""
-    yield 0x13492e,3700,1500,1180,30,1.15
-    yield 0x137fb6,3000,-2300,320,75,1,83,0
+    """The town had two water towers. Neither has held a drop since the lake went."""
+    yield 0x154b5,3700,1500,716,30
+    yield 0x154b5,3000,-2300,560,75,1,83,0
     for n in range(4):yield DINGHY,1500+640*n,(-880,870)[n%2],-10,40+77*n,1,0,(18,-14)[n%2]
     yield BARGE,2050,1530,40,150,1,5,-19
 
@@ -67,9 +68,9 @@ def listening():
 
 def spires():
     """The road goes between two stones that were here before anybody had a road."""
-    yield SPIRE,3100,-1350,-40,20,.52
-    yield SPIRE,3700,1900,120,140,.6,82,0
-    yield SPIRE,5000,-2300,-60,250,.42
+    yield STONE,2900,-1500,330,20,2.9
+    yield STONE,3300,1900,360,140,3.3
+    yield STONE,4900,-2300,260,250,2.3
     yield CAR,2700,-640,54,30,1,0,6
     for n in range(3):yield RUBBLE,2700+330*n,(-820,860,-900)[n],-30,80*n,1.3
 
@@ -161,7 +162,7 @@ def tenements():
 SCENES=((dry_tower,drowned_street),(arches,intake),(listening,spires),(elevators,becalmed),
         (woods,blowdown),(steamer,barges),(dragline,tipple),(evacuation,tenements))
 def tunnel():
-    """Where the road comes from: a wall with an arch, and the tube behind it, fallen in. The mountain over it is the land: see passes.py."""
+    """Where a side street ends: a wall with an arch, and the tube behind it, fallen in. Those of the roads are open: see tunnels.py."""
     yield TUNNEL,-1000,0,-20,90,1.3
     yield FALLEN,-2118,0,-20,90,1.3
 
@@ -171,14 +172,14 @@ def frame(r,end,low):
     return lambda u,v,turn:(x0+u*s+v*c,y0+u*c-v*s,(heading+turn)%360)
 
 def pieces(r):
-    """Everything at the four mouths, as (end, low road, model, place, heading, lift, scale, pitch, roll)."""
+    """The scene at each of the four mouths, as (end, low road, model, place, heading, lift, scale, pitch, roll)."""
     for end in (1,-1):
         for low in (False,True):
             # The back road's ends get what was thrown there from far away: see strewn.back_ways.
             at=frame(r,end,low);scene=SCENES[r.number-1][end==-1] if not low else tuple;outer=-1 if (end==1)==(r.side==1) else 1
-            for part in [(p,False) for p in scene()]+[(p,True) for p in tunnel()]:
-                (base,u,v,lift,turn,*more),pass_=part;scale,pitch,roll=(*more,*(1,0,0)[len(more):]);x,y,yaw=at(u,v,turn)
-                yield end,low,pass_,base,x,y,yaw,lift,scale,pitch,roll
+            for base,u,v,lift,turn,*more in scene():
+                scale,pitch,roll=(*more,*(1,0,0)[len(more):]);x,y,yaw=at(u,v,turn)
+                yield end,low,base,x,y,yaw,lift,scale,pitch,roll
 
 FLAG,WATCH,STACK,STACK_TOP,SIGN_IN=0x13764f,0xad6c9,0x7004061,0x70040b8,0xb9351
 def south_road():
@@ -202,13 +203,12 @@ def turnoffs(scene):
             scene.stat(part[0],x,y,(scene.terrain.ground(x,y) if base is None else base)+lift,(way+turn)%360,scale=scale,pitch=pitch,roll=roll)
 
 def build(scene):
-    r,t=scene.r,scene.terrain;gone=[];turnoffs(scene)
-    for end,low,pass_,base,x,y,yaw,lift,scale,pitch,roll in pieces(r):
-        # The tunnels stand at the height of the road, whatever the hill behind them does.
-        z=t.route(end*(r.mouths-64),low)[1] if pass_ else t.ground(x,y)
-        if not pass_ and abs(x-(r.lane if low else 0))>560 and t.property(x,y,120):gone.append(hex(base));continue
-        if not pass_ and max(abs(pitch),abs(roll))>60 and base not in ON_SOMETHING:lay(scene,base,x,y,yaw,pitch,roll,scale=scale,sunk=.75 if base==DISH else .2);continue
+    r,t=scene.r,scene.terrain;gone=[];turnoffs(scene);tunnels.build(scene);lids.build(scene)
+    for end,low,base,x,y,yaw,lift,scale,pitch,roll in pieces(r):
+        z=t.ground(x,y)
+        if abs(x-(r.lane if low else 0))>560 and t.property(x,y,120):gone.append(hex(base));continue
+        if max(abs(pitch),abs(roll))>60 and base not in ON_SOMETHING:lay(scene,base,x,y,yaw,pitch,roll,scale=scale,sunk=.75 if base==DISH else .2);continue
         # On a slope a thing stands as deep as its lowest corner needs. What stands on a pier or a mast keeps its height.
-        if not pass_ and lift<120:z-=min(hang(t,base,x,y,yaw,pitch,roll,scale),260)
+        if lift<120:z-=min(hang(t,base,x,y,yaw,pitch,roll,scale),260)
         scene.stat(base,x,y,z+lift,yaw,scale=scale,pitch=pitch,roll=roll)
     if gone:print('Mouths',r.key,'left out where somebody lives',gone,flush=True)

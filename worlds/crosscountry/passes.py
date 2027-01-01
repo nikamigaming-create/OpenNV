@@ -1,11 +1,12 @@
 """The mountains that the tunnels go into: one range across each end of a stretch.
 
-A tunnel of the game is a wall with an arch and a short tube behind it. It needs a hill round and over it. The hill is
-the land itself: it comes up beside the wings of the wall, stands behind it higher than it is, and closes over the tube
-where the driver no longer sees the ground.
+A tunnel of the game is a wall with an arch and a tube behind it. It needs a hill round and over it. The hill is the land
+itself: it comes up beside the wings of the wall and stands behind it higher than it is. ``height`` is for the two ends of a side
+street, where the tube has fallen in and the hill closes over it. ``drive_in`` is for the roads, which go on inside: tunnels.py.
 """
 import numpy as np
 
+from . import tunnels
 from .landforms import bands, fade
 
 ARCH_AT, WINGS_AT = 1120, 420                   # from the mouth back to behind the arch, and to where its wings end nearest to the driver
@@ -41,6 +42,35 @@ def height(back, side, top, rough, wide=1e9):
     return lift * over * fade((wide + 2400 - side) / 2400)
 
 
+# Where one really drives in (tunnels.py), the wall stands further back.
+MOUTH, SPREAD = 860, 1290                       # half the width of its arch wall, and of the whole with its wings
+WALL_AT, ENDS_AT = 2100, 1450                   # behind the mouth: its wall, and where its wings end nearest to the driver
+LEVEL_AT = 900                                  # the ground is as flat as the road from here on to the wall
+CROWN, OVER = 752, 800                          # the land right behind the wall and over the tube, which are 771 high
+
+
+def drive_in(back, side, top, rough):
+    """The range over a tunnel that one drives into. Gives how high it is, and how level the ground before the wall has to be."""
+    arms = np.maximum(ENDS_AT - .8 * (side - SPREAD), -700) + .3 * np.maximum(0, side - 2 * ARMS) + 260 * rough * fade((side - SPREAD) / 900)
+    slope = back - np.where(side < SPREAD, np.interp(side, (MOUTH, SPREAD), (WALL_AT, ENDS_AT)), arms)
+    behind = 745 * fade(slope / 260) + .8 * np.maximum(0, slope - 200)
+    beside = .8 * np.maximum(0, slope) * fade(slope / 300 + .35)
+    lift = np.where(side < SPREAD, behind, np.maximum(beside, 745 * fade(slope / 1100) * fade((SPREAD + 1400 - side) / 1400)))
+    lift = np.maximum(0, top * (1 + .3 * rough) * (1 - np.exp(-lift * (1 + .22 * rough) / top)))
+    # Over the arch it is no higher than the wall, or one would see its edge. One step behind that it closes over the tube.
+    lift = np.minimum(lift, 745 + .9 * np.hypot(np.maximum(0, side - SPREAD), np.maximum(0, back - tunnels.BEGINS)))
+    over = np.where(back > tunnels.BEGINS, OVER + .35 * (back - tunnels.BEGINS), CROWN)
+    lift = np.where((back >= tunnels.BEGINS) & (side < tunnels.WIDE), np.maximum(lift, over), lift)
+    flat = fade((back - LEVEL_AT) / 300) * (back <= WALL_AT) * fade((SPREAD - side) / (SPREAD - MOUTH))
+    return lift, flat
+
+
+def held(r, x, y):
+    """Round a tunnel the slopes stay as they are. What slides down there ends up in the arch."""
+    back, side = np.abs(y) - r.mouths, np.minimum(np.abs(x), np.abs(x - r.lane))
+    return (back > 600) & (side < 2048 + 900)
+
+
 def rise(surface, x, y, bed):
     """Puts the mountains on the land."""
     r = surface.r
@@ -51,9 +81,11 @@ def rise(surface, x, y, bed):
         rows = np.flatnonzero((back > -1100) & (back < (np.inf if wide > 1e6 else 5200)))
         side = np.min([np.abs(x - x0) for x0 in places], 0)
         level = surface.route(y0 - end * 64)[1] if level is None else level
-        lift = height(back[rows][:, None], side, TOPS[r.number - 1], rough[rows], wide)
         if wide < 1e6:
-            lift *= fade((5200 - back[rows][:, None]) / 2200)
+            lift = height(back[rows][:, None], side, TOPS[r.number - 1], rough[rows], wide) * fade((5200 - back[rows][:, None]) / 2200)
+        else:
+            lift, flat = drive_in(back[rows][:, None], side, TOPS[r.number - 1], rough[rows])
+            bed[rows] += flat * (level - 16 - bed[rows])
         # The game keeps a step of at most 1016 between two points of the land.
         for _ in range(3):
             for here, there in ((np.s_[1:], np.s_[:-1]), (np.s_[:-1], np.s_[1:]), (np.s_[:, 1:], np.s_[:, :-1]), (np.s_[:, :-1], np.s_[:, 1:])):

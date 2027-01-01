@@ -9,7 +9,7 @@ import random
 import numpy as np
 
 from .countries import blurred
-from .passes import WING, portals
+from .passes import ENDS_AT, SPREAD, WING, portals
 from .strewn import outline, turned
 
 SHEER = 1.3                                     # a slope from here on, 52 degrees, shows its picture drawn out
@@ -36,7 +36,10 @@ def walls(surface):
         back = end * (y - mouth)
         beside = np.min([np.abs(x - place) for place in places], 0)
         # The wall of a tunnel hides what is steep behind it and its wings, and nobody ever sees the far side of the range.
-        wanted &= ~((back > -200) & (back < 5000) & (beside < WING + 2600)) & ~((back > 2300) & (beside < wide))
+        if wide > 1e6:
+            wanted &= ~((back > ENDS_AT - 100) & (beside < SPREAD + 100)) & ~(back > 3600)
+        else:
+            wanted &= ~((back > -200) & (back < 5000) & (beside < WING + 2600)) & ~((back > 2300) & (beside < wide))
     found = np.stack([field[wanted] for field in (x, y, high, down_x, down_y, steep)], 1)
     found[:, 3:5] /= np.hypot(found[:, 3], found[:, 4])[:, None]
     return found[np.argsort(found[:, 2], kind='stable')]
@@ -76,7 +79,7 @@ class Mason:
             edge = [(cx + a, cy + b) for a, b, _ in np.array([(half * share, -face, 0) for share in (-.7, -.35, 0, .35, .7)]) @ turn]
             # Its face bends back under it, so the foot goes well into the ground.
             z = min(self.terrain.ground(a, b) for a, b in edge) - (.42 if piece in self.small else .34) * (top - foot) - foot
-            if z + top > ground + SHOWS:
+            if z + top > ground + min(SHOWS, .45 * (top - foot)):
                 return cx, cy, z, yaw, turn, half, z + foot, z + top
         return None
 
@@ -95,7 +98,7 @@ class Mason:
             rise = near[:, 2].max() - ground
             large = self.rng.choice(pieces[:-1])
             # As large as the wall asks for, and smaller where there is no room for that.
-            tries = [(large, self.rng.uniform(1.5, 2.)), (large, self.rng.uniform(.8, 1.)), (pieces[-1], self.rng.uniform(.9, 1.5))]
+            tries = [(large, self.rng.uniform(1.5, 2.)), (large, self.rng.uniform(.8, 1.)), (pieces[-1], self.rng.uniform(.9, 1.5)), (pieces[-1], .6), (pieces[-1], .4)]
             for piece, size in tries[0 if rise > 1000 else 1 if rise > 450 else 2:]:
                 lies = self.lean(x, y, ground, down, steep, piece, size)
                 if lies:

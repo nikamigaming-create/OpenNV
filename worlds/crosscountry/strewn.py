@@ -7,10 +7,12 @@ lies as things lie that were thrown, and nothing lies on a road, a yard or anoth
 import hashlib
 import math
 import random
+import re
 from functools import lru_cache
 
 import numpy as np
 
+from . import lining
 from .records import P, SELF, rec, sources, sub
 
 BOMB = SELF + 0x1160                            # Megaton's bomb, only to look at: the game's own has a script of its town
@@ -121,6 +123,7 @@ def models():
                 if b'MODL' in dict(fields):
                     found[form] = dict(fields)[b'MODL'].split(b'\0')[0].decode('cp1252')
     found.update((form, found[twin]) for form, twin in PARKED.items())
+    found.update((form, found[base]) for base, form in lining.LINED.items())        # the same shape, with backs
     return found
 
 
@@ -178,16 +181,26 @@ def hang(terrain, base, x, y, yaw=0, pitch=0, roll=0, scale=1):
     return max(0., here - min(terrain.ground(x + dx, y + dy) for dx, dy, _ in foot))
 
 
-def along_slope(terrain, x, y, bearing, long=560):
-    """How far from upright a trunk leans that lies flat on the ground there, with its top towards the bearing."""
+HANGS = 110                                     # units: how far the ground may fall away under something that lies on it
+
+
+def along_slope(terrain, x, y, bearing, long=900):
+    """How far from upright a trunk leans that lies flat on the ground there, with its top towards the bearing. None: most of it would hang in the air."""
     turn = math.radians(bearing)
-    rise = terrain.ground(x + long * math.sin(turn), y + long * math.cos(turn)) - terrain.ground(x, y)
-    return 88 - math.degrees(math.atan2(rise, long))
+    here = terrain.ground(x, y)
+    rises = [(far, terrain.ground(x + far * math.sin(turn), y + far * math.cos(turn)) - here) for far in np.linspace(long / 6, long, 6)]
+    slope = max(rise / far for far, rise in rises)                      # it rests on whatever reaches highest under it
+    if max(slope * far - rise for far, rise in rises) > HANGS:
+        return None
+    return 88 - math.degrees(math.atan(slope))
 
 
 def reach(base, scale=1):
     low, high = bounds()[base]
     return float(np.hypot(*np.maximum(np.abs(low[:2]), np.abs(high[:2])))) * scale
+
+
+ROUGH = re.compile('rock|rubble|debris|slab|chunk|boulder|brick|tire|barrel')          # lies any way at all
 
 
 class Thrower:
@@ -222,17 +235,22 @@ class Thrower:
         wide, deep = high[0] - low[0], high[1] - low[1]
         long = (1, 0, 0) if wide > deep else (0, 1, 0)
         way = rng.randrange(360) if away is None else (away + rng.uniform(-14, 14)) % 360
-        over = rng.uniform(-9, 9)
+        over = rng.uniform(-3, 3)
         if rng.random() < flat:
             if tall > 1.4 * max(wide, deep):
                 # It fell over, with its top away from the blast.
-                long, over = (1, 0, 0), -rng.uniform(76, 88)
+                long, over = (1, 0, 0), -rng.uniform(85, 90)
             elif max(wide, deep) > 1.4 * min(wide, deep):
-                # A wreck rolls over its length, and comes to rest on a side or on its roof. It does not stand on its nose.
-                over = rng.choice((-1, 1)) * rng.choice((rng.uniform(78, 100), rng.uniform(78, 100), rng.uniform(166, 180), rng.uniform(18, 40)))
+                # A wreck rolls over its length, and comes to rest on a side or on its roof. It stands on no edge and not on its nose.
+                over = rng.choice((-1, 1)) * rng.choice((rng.uniform(85, 95), rng.uniform(85, 95), rng.uniform(175, 180)))
             else:
-                over = rng.choice((-1, 1)) * rng.uniform(24, 95)
+                over = rng.choice((-1, 1)) * (rng.uniform(24, 95) if ROUGH.search(models()[base].lower()) else rng.uniform(85, 95))
         yaw, pitch, roll = resting(self.terrain, x, y, way, max(128, .5 * max(wide, deep) * scale), long, over)
+        # Over a crest or a ditch one end of it would hang in the air.
+        t, half = self.terrain, .45 * max(wide, deep) * scale
+        ends = [t.ground(x + half * math.sin(a), y + half * math.cos(a)) + t.ground(x - half * math.sin(a), y - half * math.cos(a)) for a in np.arange(0, math.pi, math.pi / 4)]
+        if max(abs(both / 2 - t.ground(x, y)) for both in ends) > HANGS:
+            return False
         if not lay_beside(self.scene, base, x, y, yaw % 360, pitch, roll, scale=scale, sunk=rng.uniform(.08, .24)):
             return False
         self.take(x, y, .8 * min(reach(base, scale), 1100))
@@ -259,6 +277,8 @@ def craters(thrower):
             if thrower.free(x, y, 120):
                 bearing = math.degrees(turn) + rng.uniform(-9, 9)
                 down = along_slope(t, x, y, bearing)
+                if down is None:
+                    continue
                 if lean and off > .68 * far * blast.wide:
                     down *= rng.uniform(.25, .6)
                 lay_beside(scene, rng.choice(bases), x, y, rng.randrange(360), *fallen(bearing, down + rng.uniform(-4, 1)), scale=rng.uniform(*scale), sunk=.16)
@@ -425,7 +445,7 @@ def build(scene):
     thrower = Thrower(scene)
     # The great things at the tunnels need their whole width, not only the spot that they stand on.
     from .mouths import pieces
-    for _, _, _, base, x, y, _, _, size, _, _ in pieces(scene.r):
+    for _, _, base, x, y, _, _, size, _, _ in pieces(scene.r):
         thrower.take(x, y, .8 * size * min(float(np.hypot(*outline(base)[:, :2].T).max()), 1400))
     dam(thrower)
     craters(thrower)

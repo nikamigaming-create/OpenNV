@@ -32,7 +32,8 @@ ASH, GREY_ASH, FROST = 0x143ac4, 0x143ac0, 0x143ac1
 GRAVEL, WET_SAND, GREY_SAND, YELLOW = 0x103ff4, 0x103ff7, 0xa003763, 0x200b8a9
 RED_ROCK, RED_EARTH, BRICK, MUCK, OCHRE, RUST = 0x200b8a7, 0x1356b2, 0x9565c, 0x34133, 0x15456, 0x357bc
 WASTE, STRAW, SCRUB, ROOTS, LOOSE, LITTER = 0x357ba, 0x357be, 0x2fae3, 0x357b4, 0x357b6, 0x15457
-MUD, DARK_MUD, BLACK, PEAT, CINDER, TAR = 0x1545f, 0x34156, 0x11673b, 0xa0028da, 0x38a26, 0x922e4
+# The games have darker ones, but a hillside of those reads as a hole. These are the darkest that still show what they are.
+MUD, DARK_MUD, BLACK, PEAT, CINDER, TAR = 0x1545f, 0x357b6, 0x38a26, 0x34133, 0x1545f, 0x171ce6
 RUBBLE, BLUE_CLAY, SLIME, MOSS = 0x171ce6, 0x3a764, 0x3412d, 0x103ff9
 
 # --- the grass that the engine would grow there ---
@@ -88,6 +89,8 @@ class Growth(NamedTuple):
     fallen: float | None = None                 # lies with its top towards this bearing
     rock: bool = False
     low: bool = False                           # hides nothing from somebody in a truck
+    far: float = 1100                           # as far from a road it stands as thick as beside it
+    thins: float = 2400                         # and so much further out nobody makes out a low plant at all
 
 
 def wood(trees, apart, share, size=(.9, 1.3), **more): return Growth(trees, apart, share, size, **more)
@@ -116,6 +119,11 @@ class Land(NamedTuple):
     def scrub(self):
         """What grows beside a house or along a yard here."""
         return [model for growth in self.plants if growth.low for model in growth.models]
+
+    @property
+    def fringe(self):
+        """Small growth right beside the road, where the rain runs off it."""
+        return brush(tuple(dict.fromkeys(self.scrub)) or TUMBLEWEED, 235, .42, (.45, .95), near=400)._replace(far=800, thins=420)
 
 
 LANDS = (
@@ -151,11 +159,11 @@ LANDS = (
         Land('the juniper rim', -42, RED_EARTH, (BRICK, 'steep', .4), (ROOTS, 'clumps', .4), (240, 176, 160), (230, 162, 150),
              (wood(JUNIPER, 520, .58, (.6, 1.1)), brush(SAGE, 320, .16), rocks(RED_STONE, 860, .24)), SPARSE, crag=CANYON_CLIFF),
         Land('the sage table', -63, BLUE_CLAY, (DIRT, 'patches', .35), (SCRUB, 'clumps', .4), (230, 234, 210), (226, 224, 202),
-             (brush(SAGE, 255, .42, (.9, 1.5)), brush(CREOSOTE, 420, .16), wood(LOW_JUNIPER, 620, .08)), PALE_GRASS),
+             (brush(SAGE, 255, .39, (.9, 1.5)), brush(CREOSOTE, 420, .16), wood(LOW_JUNIPER, 620, .08)), PALE_GRASS),
     ), (  # 3 The High Desert
         Land('the grey sage', 96, DIRT, (BLUE_CLAY, 'patches', .3), (SCRUB, 'clumps', .4), (216, 218, 194), (216, 226, 206),
-             (brush(SAGE, 245, .42, (.9, 1.5)), wood(LOW_JUNIPER, 560, .16), rocks(GREY_ROCK, 1000, .12)), PALE_GRASS),
-        Land('the white dunes', 77, GYPSUM, (FROST, 'streaks', .3), (GREY_ASH, 'hollows', .08), (255, 252, 246), (250, 248, 246),
+             (brush(SAGE, 245, .39, (.9, 1.5)), wood(LOW_JUNIPER, 560, .16), rocks(GREY_ROCK, 1000, .12)), PALE_GRASS),
+        Land('the white dunes', 77, GYPSUM, (FROST, 'streaks', .3), (GREY_ASH, 'hollows', .08), (200, 197, 190), (196, 194, 192),
              (brush(YUCCA, 420, .07, (.8, 1.2)), wood(DRIFT, 900, .16, (.8, 1.8)))),
         Land('the painted desert', 50, LIME, (RED_ROCK, 'beds', .5), (GREY_ASH, 'hollows', .15), (240, 196, 180),
              ((240, 166, 150), (206, 198, 206), (246, 214, 196), (200, 142, 140)),
@@ -373,7 +381,8 @@ class Country:
         self.shape = surface.heights.shape
         self.high = surface.heights.astype('f4') * 8
         self.weights = weights(surface, self.shape)
-        self.wild = fade((surface.onroad - 420) / 180) * fade(surface.parcel / 370) * fade(surface.lots / 370)
+        self.wild = fade((surface.onroad - 290) / 130) * fade(surface.parcel / 370) * fade(surface.lots / 370)
+        self.beside = fade((1500 - surface.onroad) / 800)
 
     def where(self, kind, share, seed):
         """A mask over the stretch that takes about so much of the ground, in the shape that belongs to the kind."""
@@ -404,7 +413,7 @@ class Country:
         else:
             raise ValueError(kind)
         edge = np.quantile(field[::3, ::3], 1 - share)
-        return fade((field - edge) / (1. if kind in HARD else 2.3) + .5).astype('f4')
+        return fade((field - edge) / (1.5 if kind in HARD else 2.3) + .5).astype('f4')
 
     def paint(self, shade, paved, burnt):
         """The share of every texture, and the colour over them all. What is ``paved`` keeps the colour of the stretch."""
@@ -413,7 +422,10 @@ class Country:
         for n, (land, weight) in enumerate(zip(self.lands, self.weights)):
             seed = 1000 * n
             second = self.where(land.second[1], land.second[2], seed + 10)
-            cover = self.where(land.cover[1], land.cover[2], seed + 20) * (1 - burnt)
+            cover = self.where(land.cover[1], land.cover[2], seed + 20)
+            if land.grass:                      # water runs off a road, so its two sides are the greenest of the land
+                cover = np.maximum(cover, self.beside * fade(.75 + .5 * cloud(self.t.r, self.shape, seed + 40, (1, 620, 900), (.5, 260, 300))))
+            cover = cover * (1 - burnt)
             growing = cover * self.wild if GRASS and land.grass else 0 * cover
             for number, share in ((TWIN[land.soil], (1 - second) * (1 - cover)), (TWIN[land.second[0]], second * (1 - cover)),
                                   (TWIN[land.cover[0]], cover - growing), (MEADOW.get((land.cover[0], land.grass)), growing)):
