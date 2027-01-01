@@ -12,7 +12,8 @@
 // game has already lit the picture as if nothing stood in the way, so the
 // answer is the share that is left, per colour.
 layout(local_size_x=8, local_size_y=8) in;
-layout(set=0, binding=3, std430) writeonly buffer Shade { uvec2 result[]; };
+layout(set=0, binding=3, std430) writeonly buffer Shade { uint result[]; };   // depth, share, air, flashlight, light
+layout(set=0, binding=7, std430) readonly buffer Haze { uvec4 haze[]; };
 layout(set=0, binding=6, std430) readonly buffer Glow { uvec2 glow[]; };
 layout(set=0, binding=4, std430) buffer Tally { uint seen; uint agreed; } tally;
 
@@ -43,29 +44,105 @@ vec3 around(ivec2 p, vec3 place, vec3 n, float z) {
     return total > 0. ? sum/total : eye.ambient;
 }
 
-vec3 light(ivec2 p, float z) {
+// The sixteen depths of the air before this place.
+vec4 hanging(ivec2 p, float z) {
+    int step = view.downsample*2;
+    ivec2 count = (view.size+step-1)/step, first = ivec2(floor(vec2(p)/float(step)-1.5));
+    vec4 sum = vec4(0);
+    float total = 0.;
+    for (int y=0; y<4; ++y) for (int x=0; x<4; ++x) {
+        ivec2 k = first+ivec2(x,y);
+        if (any(lessThan(k,ivec2(0))) || any(greaterThanEqual(k,count))) continue;
+        uvec4 v = haze[k.y*count.x+k.x];
+        float weight = exp2(-12.*abs(uintBitsToFloat(v.x)-z)/z)+1e-4;
+        sum += weight*vec4(unpack(v.y),uintBitsToFloat(v.z));
+        total += weight;
+    }
+    return total > 0. ? sum/total : vec4(0);
+}
+
+// A light has a size, so a shadow is sharp where it begins and soft farther
+// on. Four rays go to four spots on it, and other ones for each neighbour.
+vec2 spot(int i, ivec2 block) {
+    float k = float(4*i+(block.x&1)+2*(block.y&1));
+    return sqrt((k+.5)/16.)*vec2(cos(k*2.39996),sin(k*2.39996));
+}
+
+void frame(vec3 n, out vec3 a, out vec3 b) {
+    a = normalize(abs(n.z) < .9 ? cross(n,vec3(0,0,1)) : cross(n,vec3(1,0,0)));
+    b = cross(n,a);
+}
+
+float sunSeen(vec3 from, float near, ivec2 block) {
+    vec3 a, b;
+    frame(eye.sun,a,b);
+    float seen = 0.;
+    for (int i=0; i<4; ++i) {
+        vec2 s = spot(i,block)*.012;
+        if (!blocked(from,normalize(eye.sun+a*s.x+b*s.y),near,eye.reach)) seen += .25;
+    }
+    return seen;
+}
+
+float lampSeen(vec3 from, vec3 way, float near, float far, int rays, ivec2 block) {
+    vec3 a, b;
+    frame(way,a,b);
+    float size = min(9.,far*.1), seen = 0.;
+    for (int i=0; i<rays; ++i) {
+        vec2 s = spot(i,block)*size;
+        if (!lampBlocked(from,normalize(way*far+a*s.x+b*s.y),near,far)) seen += 1.;
+    }
+    return seen/float(rays);
+}
+
+// How much of the flashlight arrives. Its glass is as wide as a coin.
+float torch(vec3 from, vec3 n, float near, ivec2 block) {
+    vec3 way, a, b;
+    float far, power = beamAt(from,way,far)*smoothstep(0.,.05,dot(n,way)), seen = 0.;
+    if (power < .002) return 0.;
+    frame(way,a,b);
+    for (int i=0; i<4; ++i) {
+        vec2 s = spot(i,block)*1.5;
+        if (!blocked(from,normalize(way*far+a*s.x+b*s.y),near,far-2.)) seen += .25;
+    }
+    return power*seen;
+}
+
+vec3 light(ivec2 p, float z, ivec2 block, out float beam, out vec3 given) {
+    beam = 0.;
+    given = eye.ambient+vec3(.02);
     vec3 place = rayAt(p)*z, n = facing(p,place);
     if (n == vec3(0)) return vec3(1);
     float bias = .4+z*.0015;
     vec3 from = place+n*bias;
-    vec3 given = eye.ambient+vec3(.02), left = given;
-    if (view.mode >= 5) left = around(p,place,n,z)+vec3(.02);
+    beam = torch(from,n,bias,block);
+    vec3 left = given;
+    if (view.mode >= 5) left = mix(around(p,place,n,z),eye.ambient,.25)+vec3(.02);
     float sunny = dot(n,eye.sun);
     if (sunny > 0. && dot(eye.sunColour,vec3(1)) > .01) {
         vec3 sun = eye.sunColour*sunny;
         given += sun;
         // Rooms carry an even fill light from no lamp in particular.
-        if (eye.indoors != 0 || !blocked(from,eye.sun,bias,eye.reach)) left += sun;
+        left += eye.indoors != 0 ? sun : sun*sunSeen(from,bias,block);
     }
     for (uint i=0; i<eye.lamps; ++i) {
         vec3 to;
         float far;
-        vec3 lamp = lampAt(i,from,n,to,far);
-        if (dot(lamp,vec3(1)) < .015) continue;
-        given += lamp;
-        if (eye.lamp[i].own <= 0. && !lampBlocked(from,to,bias,far)) left += lamp;
+        given += lampAt(i,from,n,to,far);
     }
-    left += flashlight(from,n,bias);
+    // A lamp gets rays by its share of all the light here. One that gives a
+    // fortieth of it could not be missed, and is taken as seen.
+    float all = dot(given,vec3(1));
+    for (uint i=0; i<eye.lamps; ++i) {
+        if (eye.lamp[i].own > 0.) continue;
+        vec3 to;
+        float far;
+        vec3 lamp = lampAt(i,from,n,to,far);
+        float part = dot(lamp,vec3(1))/all;
+        if (part <= 0.) continue;
+        int rays = part > .25 ? 4 : part > .08 ? 2 : part > .025 ? 1 : 0;
+        left += rays == 0 ? lamp : lamp*lampSeen(from,to,bias,far,rays,block);
+    }
     float fade = eye.indoors == 0 && eye.flashlight <= 0. ? smoothstep(eye.reach*.45,eye.reach*.6,z) : 0.;
     return mix(left/given,vec3(1),fade);
 }
@@ -77,6 +154,9 @@ void main() {
     ivec2 p = min(block*view.downsample+view.downsample/2,view.size-1);
     float z = distanceAt(p);
     vec3 share = vec3(1);
+    vec4 air = vec4(0);
+    float beam = 0.;
+    vec3 given = vec3(1);
     if (z > 0.) {
         if (view.mode == 4 || (block.x%8 == 0 && block.y%8 == 0)) {
             float t = meet(p);
@@ -88,7 +168,14 @@ void main() {
             }
             if (view.mode == 4) share = same ? vec3(.2,1,.2) : t < 0. ? vec3(1,.1,.1) : t < z ? vec3(.2,.3,1) : vec3(1,1,.1);
         }
-        if (view.mode != 4) share = light(p,z);
+        if (view.mode != 4) share = light(p,z,block,beam,given);
     }
-    result[block.y*count.x+block.x] = uvec2(floatBitsToUint(z),pack(share));
+    if (z <= 0.) z = 1e6;
+    if (view.mode >= 5) air = hanging(p,z);
+    int at = 5*(block.y*count.x+block.x);
+    result[at] = floatBitsToUint(z);
+    result[at+1] = pack(share);
+    result[at+2] = pack(air.rgb);                            // times 256: small numbers keep their steps this way
+    result[at+3] = packHalf2x16(vec2(beam,air.a));
+    result[at+4] = pack(given);                              // what the game lit this place with
 }

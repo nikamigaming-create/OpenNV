@@ -80,6 +80,8 @@ static_assert(sizeof(Cut) == 48);
 
 struct Living {
   static constexpr uint32_t Frames = 3;
+  static constexpr VkDeviceSize CellBytes = (1ull << 19)*24;       // as in bounce.comp
+  bool blank = true;
   static constexpr VkDeviceSize ScratchBytes = 64ull << 20, OrderBytes = 32ull << 20,
     BodyBytes = 32ull << 20;
   static constexpr VkShaderStageFlags stage = VK_SHADER_STAGE_COMPUTE_BIT;
@@ -94,7 +96,7 @@ struct Living {
   const Api& vk;
   const View view;
   const VkBuffer shared, mail;
-  Buffer letters, order, scratch, top, bodies, cuts, glow;
+  Buffer letters, order, scratch, top, bodies, cuts, glow, haze, spots, cells;
   VkDeviceAddress scratchAt = 0;
   VkAccelerationStructureKHR scene = VK_NULL_HANDLE;
   std::array<Turn,Frames> turns;
@@ -111,7 +113,7 @@ struct Living {
   VkPipelineLayout layout = VK_NULL_HANDLE, stripLayout = VK_NULL_HANDLE, skinLayout = VK_NULL_HANDLE;
   VkDescriptorPool pool = VK_NULL_HANDLE;
   VkDescriptorSet stripSet = VK_NULL_HANDLE;
-  VkPipeline trace = VK_NULL_HANDLE, bounce = VK_NULL_HANDLE, unroll = VK_NULL_HANDLE, note = VK_NULL_HANDLE, bend = VK_NULL_HANDLE;
+  VkPipeline trace = VK_NULL_HANDLE, bounce = VK_NULL_HANDLE, fog = VK_NULL_HANDLE, shine = VK_NULL_HANDLE, dust = VK_NULL_HANDLE, unroll = VK_NULL_HANDLE, note = VK_NULL_HANDLE, bend = VK_NULL_HANDLE;
 
   Living(const Api& api, const View& data, VkBuffer pictures, VkBuffer post)
   : vk(api), view(data), shared(pictures), mail(post) {}
@@ -163,6 +165,9 @@ struct Living {
     order.allocate(vk,OrderBytes,input | storage | VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
     bodies.allocate(vk,BodyBytes,input | storage);
     cuts.allocate(vk,maxObjects*sizeof(Cut),storage | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    haze.allocate(vk,uint64_t(divide(view.w,2*view.step))*divide(view.h,2*view.step)*16,storage);
+    spots.allocate(vk,16*32,storage);
+    cells.allocate(vk,CellBytes,storage | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
     glow.allocate(vk,uint64_t(divide(view.w,2*view.step))*divide(view.h,2*view.step)*8,storage);
     scratch.allocate(vk,ScratchBytes,storage);
     scratchAt = (scratch.address+vk.alignment-1)&~VkDeviceAddress(vk.alignment-1);
@@ -182,14 +187,19 @@ struct Living {
     scene = create(top.handle,0,bytes,VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR);
     prepareDescriptors();
     trace = pipeline(openNvShadow,layout);
-    if (view.mode >= Light) bounce = pipeline(openNvBounce,layout);
+    if (view.mode >= Light) {
+      bounce = pipeline(openNvBounce,layout);
+      fog = pipeline(openNvHaze,layout);
+      shine = pipeline(openNvSpots,layout);
+      dust = pipeline(openNvMotes,layout);
+    }
     unroll = pipeline(openNvStrips,stripLayout);
     note = pipeline(openNvCorner,stripLayout);
     bend = pipeline(openNvSkin,skinLayout);
   }
 
   void prepareLayout(uint32_t count, bool scenes, uint32_t constants, VkDescriptorSetLayout& set, VkPipelineLayout& out) {
-    VkDescriptorSetLayoutBinding entries[7] = {};
+    VkDescriptorSetLayoutBinding entries[11] = {};
     for (uint32_t i=0; i<count; ++i)
       entries[i] = {i,scenes && i == 2 ? VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,1,stage,nullptr};
     VkDescriptorSetLayoutCreateInfo desc = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
@@ -206,10 +216,10 @@ struct Living {
   }
 
   void prepareDescriptors() {
-    prepareLayout(7,true,sizeof(View),bindings,layout);
+    prepareLayout(11,true,sizeof(View),bindings,layout);
     prepareLayout(2,false,32,stripBindings,stripLayout);
     prepareLayout(3,false,36,skinBindings,skinLayout);
-    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,6*Frames+2+3*Frames*uint32_t(Shelf::Most)},
+    VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,10*Frames+2+3*Frames*uint32_t(Shelf::Most)},
                                     {VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,Frames}};
     VkDescriptorPoolCreateInfo bank = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     bank.maxSets = Frames+1+Frames*uint32_t(Shelf::Most);
@@ -224,6 +234,10 @@ struct Living {
       write(turn.set,4,turn.tally.handle,0,8);
       write(turn.set,5,cuts.handle,0,cuts.bytes);
       write(turn.set,6,glow.handle,0,glow.bytes);
+      write(turn.set,7,haze.handle,0,haze.bytes);
+      write(turn.set,9,spots.handle,0,spots.bytes);
+      write(turn.set,10,cells.handle,0,cells.bytes);
+      if (view.mode >= Light) write(turn.set,8,shared,view.dust(),maxSpecks*16ull);
       VkWriteDescriptorSetAccelerationStructureKHR item = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR};
       item.accelerationStructureCount = 1;
       item.pAccelerationStructures = &scene;
@@ -622,8 +636,19 @@ struct Living {
     vk.vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,layout,0,1,&turn.set,0,nullptr);
     vk.vkCmdPushConstants(cmd,layout,stage,0,sizeof(view),&view);
     if (bounce) {
+      if (std::exchange(blank,false)) {
+        vk.vkCmdFillBuffer(cmd,cells.handle,0,cells.bytes,0);
+        barrier(cmd,VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,VK_ACCESS_2_TRANSFER_WRITE_BIT,Compute,Touch);
+      }
+      vk.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,shine);
+      vk.vkCmdDispatch(cmd,1,1,1);
+      barrier(cmd,Compute,VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,Compute,VK_ACCESS_2_SHADER_READ_BIT);
       vk.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,bounce);
       vk.vkCmdDispatch(cmd,divide(divide(view.w,2*view.step),8),divide(divide(view.h,2*view.step),8),1);
+      vk.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,fog);
+      vk.vkCmdDispatch(cmd,divide(divide(view.w,2*view.step),8),divide(divide(view.h,2*view.step),8),1);
+      vk.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,dust);
+      vk.vkCmdDispatch(cmd,maxSpecks/64,1,1);
       barrier(cmd,Compute,VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,Compute,VK_ACCESS_2_SHADER_READ_BIT);
     }
     vk.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,trace);
@@ -644,11 +669,11 @@ struct Living {
     for (const auto& mesh : meshes) release(mesh);
     for (auto* s : {&shelf,&resting,&cutting}) for (auto& block : s->blocks) block.buffer.release(vk);
     if (scene) vk.destroy(vk.dev,scene,nullptr);
-    for (auto p : {trace,bounce,unroll,note,bend}) if (p) vk.vkDestroyPipeline(vk.dev,p,nullptr);
+    for (auto p : {trace,bounce,fog,shine,dust,unroll,note,bend}) if (p) vk.vkDestroyPipeline(vk.dev,p,nullptr);
     for (auto l : {layout,stripLayout,skinLayout}) if (l) vk.vkDestroyPipelineLayout(vk.dev,l,nullptr);
     if (pool) vk.vkDestroyDescriptorPool(vk.dev,pool,nullptr);
     for (auto b : {bindings,stripBindings,skinBindings}) if (b) vk.vkDestroyDescriptorSetLayout(vk.dev,b,nullptr);
-    for (auto* b : {&letters,&order,&scratch,&top,&bodies,&cuts,&glow}) b->release(vk);
+    for (auto* b : {&letters,&order,&scratch,&top,&bodies,&cuts,&glow,&haze,&spots,&cells}) b->release(vk);
   }
 };
 } // namespace opennv_light

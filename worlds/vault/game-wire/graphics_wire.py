@@ -44,7 +44,10 @@ PRIVATE_CONTROLS = os.environ.get('FC_TURN_TEST') == '1'
 DOORS = os.environ.get('FC_DOOR_TEST') == '1'
 TITLE = os.environ.get('FC_PLAYER_OPENING') == '1'
 UHD_REEL = os.environ.get('FC_UHD_REEL') == '1'
-NATIVE_SOUND = TITLE
+LIGHT_FILMS = os.environ.get('FC_LIGHT_FILMS') == '1'
+NATIVE_SOUND = TITLE or LIGHT_FILMS
+if LIGHT_FILMS:                                                    # quiet, but there to be recorded
+    WISHES = (*(wish for wish in WISHES if wish[0] != 'fDefaultMasterVolume'), ('fDefaultMasterVolume', .12))
 TURNS = PRIVATE_CONTROLS and not TITLE and not os.environ.get('FC_ROUND_TRIP')
 if PRIVATE_CONTROLS:
     driver = 'reel' if UHD_REEL else 'doors' if DOORS else 'turns'

@@ -41,6 +41,8 @@ def arguments(argv):
     parser.add_argument('--ray-queries', type=int, metavar='STRENGTH', help='measure experimental contact shading from 1 to 150 percent')
     parser.add_argument('--light', type=Path, help='fixed views with the game\'s own meshes traced, off and on, in an empty private folder')
     parser.add_argument('--light-plan', type=Path, help='which views, a JSON list. Default light_views.json')
+    parser.add_argument('--hall', type=Path, help='with --light: views of our own rooms, from this build of them')
+    parser.add_argument('--light-films', action='store_true', help='the plan holds films, taken in the ordinary window size')
     parser.add_argument('--light-modes', type=int, nargs='+', choices=(-1, 0, 2, 3, 4, 5, 6), default=[-1, 2, 3, 4],
                         help='off, contact shade, shadows, their share alone, where rays and picture agree, shadows with bounced light, and its share')
     parser.add_argument('--turns', action='store_true', help='one grounded flat course with the private mouse and movement bindings')
@@ -64,6 +66,8 @@ def arguments(argv):
     args = parser.parse_args(argv)
     if args.uhd and (args.record_to or args.mode not in ('windows', 'flat', 'reference')):
         parser.error('Use --uhd for a flat timing run without capture')
+    if args.hall and (not args.light or args.profile):
+        parser.error('Our own rooms are not in the player profile, and only --light looks at them')
     if args.look and (not args.uhd or not args.profile):
         parser.error('Use --look with --uhd and a copy of the player profile')
     if args.ray_queries is not None and (args.mode != 'flat' or not 1 <= args.ray_queries <= 150
@@ -72,9 +76,9 @@ def arguments(argv):
         parser.error('Use a direct ray-query build with --totals or --trace, separate from the Windows comparison')
     if args.light:
         views = args.light.resolve(strict=True)
-        if (not args.ray_queries or not args.uhd or not args.totals or args.doors or args.turns or args.corner
+        if (not args.ray_queries or args.uhd == args.light_films or not args.totals or args.doors or args.turns or args.corner
                 or views.parent != LOCAL / 'dxvk' or not views.name.startswith('views-') or any(views.iterdir())):
-            parser.error('Use --light with --ray-queries, --uhd and --totals, and an empty local dxvk/views-* folder')
+            parser.error('Use --light with --ray-queries, --totals and one of --uhd and --light-films, and an empty local dxvk/views-* folder')
     if args.opening and (not args.look or args.turns or args.corner or args.ground or args.doors
                          or args.mode not in ('windows', 'flat') or not args.totals or not args.headset_parts
                          or (args.mode == 'windows' and not args.system_pair)):
@@ -267,6 +271,7 @@ def trial(args):
         env['DXVK_CONFIG'] += '; d3d9.openNvTexturePacking = False'
     if args.light:
         env['FC_LIGHT_VIEWS'] = str(args.light.resolve(strict=True))
+        env['FC_LIGHT_FILMS'] = str(int(args.light_films))
         env['FC_LIGHT_MODES'] = ' '.join(map(str, args.light_modes))
         env['FC_LIGHT_PLAN'] = str((args.light_plan or HERE / 'light_views.json').resolve(strict=True))
     if args.ray_queries is not None:
@@ -290,7 +295,8 @@ def trial(args):
     if args.audit_cells:
         minutes += 2
     minutes = min(minutes, LONGEST)
-    return [*app, WIRE / 'private_run.py', 'graphics_wire', '--target', 'ttw'], env, minutes
+    rooms = ['--hall', args.hall.resolve(strict=True)] if args.hall else []
+    return [*app, WIRE / 'private_run.py', 'graphics_wire', '--target', 'ttw', *rooms], env, minutes
 
 
 def preflight(environment):

@@ -2,10 +2,12 @@
 import json
 import os
 from pathlib import Path
+import subprocess
 import time
 
 import cv2
 
+import flight_film
 import room
 import steady
 import stream_wire
@@ -15,6 +17,7 @@ OFF, CONTACT, SHADOWS, SHARE, AGREEMENT, LIGHT, LIGHT_SHARE = -1, 0, 2, 3, 4, 5,
 NAMES = {OFF: 'off', CONTACT: 'contact', SHADOWS: 'on', SHARE: 'share', AGREEMENT: 'found',
          LIGHT: 'full', LIGHT_SHARE: 'full-share'}
 SETTLE = 3.
+SOUND = flight_film.EYES and flight_film.EYES.parents[1] / 'build/game-audio.exe'      # our recorder of one program's own sound
 TURNS, TURN = 5, .2                                      # pictures, degrees between them
 
 
@@ -25,14 +28,16 @@ def views(text):
         raise ValueError('Expected up to 24 views, each with its own plain name')
     for row in rows:
         if not row['go'].startswith(('coc ', 'cow ')) or not {'yaw'} <= set(row) or not set(row) <= {
-                'name', 'go', 'yaw', 'pitch', 'hour', 'at', 'lamp'}:
+                'name', 'go', 'yaw', 'pitch', 'hour', 'at', 'lamp', 'head', 'film'}:
             raise ValueError(f'Unexpected view {row}')
+        if 'film' in row and not (set(row['film']) == {'seconds', 'swing', 'nod'} and 2 <= row['film']['seconds'] <= 20):
+            raise ValueError(f'Unexpected film {row}')
     # The clock only goes forward, so the hours of one place have to rise.
     return rows
 
 
-def show(mode):
-    (wire.WIRE.parent / 'game/rays.txt').write_text(str(mode))
+def show(mode, head=False):
+    (wire.WIRE.parent / 'game/rays.txt').write_text(f'{mode} {int(head)}')
     time.sleep(SETTLE)
 
 
@@ -92,12 +97,50 @@ def turned(row, folder):
     return dict(result, lens=round(focal / pictures[0].shape[1], 2))
 
 
+def filmed(row, mode, folder, pid):
+    """One film with the game's own sound, the view swinging the same way picture by picture. Says how long its pictures took."""
+    show(mode, row.get('head', False))
+    plan, clip = row['film'], folder / f'{row["name"]}-{NAMES[mode]}.mp4'
+    over, packets = clip.with_suffix('.over'), clip.with_suffix('.packets')
+    ears = subprocess.Popen([str(SOUND), str(pid), str(packets), str(plan['seconds'] + 9), str(over)], stdout=subprocess.PIPE,
+                            env=dict(os.environ, FC_AUDIO_FLOAT='1'), **flight_film.QUIET)
+    try:
+        if ears.stdout.readline().strip() != b'ready':
+            raise RuntimeError('Nothing listens to the game')
+        time.sleep(.4)
+        camera = flight_film.FlatCamera(clip)
+        try:
+            stream_wire.checked(*(f'player.AuxVarSetFlt "*FC{key}" {value}' for key, value in (
+                ('ShineYaw', row['yaw']), ('SweepYaw', plan['swing']), ('ShineDown', row.get('pitch', 0)), ('SweepDown', plan['nod']), ('ShineAt', 0))))
+            began = time.perf_counter()
+            time.sleep(plan['seconds'])
+        finally:
+            stamps = camera.end()
+            stream_wire.checked('player.AuxVarSetFlt "*FCShineAt" -1')
+    finally:
+        over.touch()
+        ears.wait(20)
+        over.unlink(missing_ok=True)
+    from game_sound import mux
+    try:
+        mux(clip, dict(fps=flight_film.FPS, encodedFrames=len(stamps),
+                       frames=[dict(sourceQpc=at, qpcFrequency=1, frame=i) for i, at in enumerate(stamps)]))
+    except RuntimeError as reason:
+        packets.unlink()
+        print('A silent film:', reason, flush=True)
+    took = [(b - a) * 1000 for a, b in zip(stamps, stamps[1:])]
+    return dict(pictures=len(stamps), starts=round(began - stamps[0], 3), worst=round(max(took), 1), late=sum(t > 25 for t in took))
+
+
 def run(pid, trial):
     folder = Path(os.environ['FC_LIGHT_VIEWS']).resolve(strict=True)
     rows = views(Path(os.environ['FC_LIGHT_PLAN']).read_text(encoding='utf-8'))
     modes = [int(m) for m in os.environ.get('FC_LIGHT_MODES', '-1 2 3 4').split()]
     stream_wire.checked('SetInCharGen 0', 'player.SetGhost 1', 'if IsPC1stPerson == 0', 'ToggleFirstPerson 1', 'endif',
                         'DisablePlayerControls 1 1 1 1 1 1 1')
+    if any('film' in row for row in rows):
+        stream_wire.checked('player.AuxVarSetFlt "*FCShineAt" -1', 'let rShine := CompileScript "FCStream/Shine.txt"',
+                            'SetGameMainLoopCallback rShine 1 1 1', refs='ref rShine\n')
     here = None
     for row in rows:
         if row['go'] != here:
@@ -119,7 +162,11 @@ def run(pid, trial):
         stream_wire.checked(f'TogglePipBoyLight {int(row.get("lamp", False))}')
         look(row)
         for mode in modes:
-            show(mode)
+            if 'film' in row:
+                trial.say('light film', row['name'], NAMES[mode], json.dumps(filmed(row, mode, folder, pid)))
+                look(row)
+                continue
+            show(mode, row.get('head', False))
             seen = len(renderer_log())
             result = paced()
             result.update(card(renderer_log()[seen:]))

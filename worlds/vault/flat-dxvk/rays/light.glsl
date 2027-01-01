@@ -4,17 +4,24 @@ layout(set=0, binding=2) uniform accelerationStructureEXT scene;
 
 const uint Solid = 1;
 
-// The flashlight sits below the right eye, so what it meets throws a shadow
-// that can be seen. It takes the place of the glow that the game puts around
-// the player when the Pip-Boy light is on.
-const vec3 Bulb = vec3(2.6,2.4,2.0);
-const float Reach = 500.;
+#include "beam.glsl"
 
 rayQueryEXT q;
 
-// Whole surfaces stop a ray at once. Only those with holes are asked about.
+// Light in the air and light off the walls pass a leaf or a wire by.
+#ifndef Passing
+#define Passing gl_RayFlagsNoneEXT
+#endif
+
+// Whole surfaces stop a ray at once. Only those with holes are asked about,
+// and a ray that has met so many leaves will not come through the bush.
 void follow() {
-    while (rayQueryProceedEXT(q)) {
+    for (int asked=0; rayQueryProceedEXT(q); ++asked) {
+        if (asked == 24) {
+            rayQueryConfirmIntersectionEXT(q);
+            rayQueryTerminateEXT(q);
+            return;
+        }
         if (rayQueryGetIntersectionTypeEXT(q,false) == gl_RayQueryCandidateIntersectionTriangleEXT
             && covered(cut[rayQueryGetIntersectionInstanceCustomIndexEXT(q,false)],
                        rayQueryGetIntersectionPrimitiveIndexEXT(q,false),rayQueryGetIntersectionBarycentricsEXT(q,false)))
@@ -23,7 +30,7 @@ void follow() {
 }
 
 bool blocked(vec3 from, vec3 towards, float near, float far) {
-    rayQueryInitializeEXT(q,scene,gl_RayFlagsTerminateOnFirstHitEXT,Solid,from,near,towards,far);
+    rayQueryInitializeEXT(q,scene,gl_RayFlagsTerminateOnFirstHitEXT|Passing,Solid,from,near,towards,far);
     follow();
     return rayQueryGetIntersectionTypeEXT(q,true) != gl_RayQueryCommittedIntersectionNoneEXT;
 }
@@ -56,10 +63,39 @@ bool lampBlocked(vec3 from, vec3 way, float near, float far) {
     return blocked(from,way,near,far-min(32.,far*.35));
 }
 
+// The beam at a place, before anything stands in its way.
+float beamAt(vec3 from, out vec3 way, out float far) {
+    way = eye.torch-from;
+    far = max(length(way),1e-3);
+    way /= far;
+    return eye.flashlight > 0. ? beam(-dot(way,eye.forward),far) : 0.;
+}
+
 vec3 flashlight(vec3 from, vec3 n, float near) {
-    if (eye.flashlight <= 0.) return vec3(0);
-    vec3 to = eye.right*14.-eye.up*10.-from;
-    float far = length(to), cone = smoothstep(.9,.975,-dot(to,eye.forward)/far);
-    vec3 beam = Bulb*cone*max(0.,dot(n,to)/far)/(1.+far*far/(Reach*Reach));
-    return dot(beam,vec3(1)) > .01 && !blocked(from,to/far,near,far-2.) ? beam : vec3(0);
+    vec3 way;
+    float far, power = beamAt(from,way,far)*max(0.,dot(n,way));
+    return power > .005 && !blocked(from,way,near,far-2.) ? Bulb*power : vec3(0);
+}
+
+// What reaches a bit of dust in the air, which has no side to face with. Dust
+// throws most light onward, so a sun behind it shows it best.
+vec3 inAir(vec3 from, vec3 sight) {
+    vec3 sum = vec3(0), best = vec3(0), to = vec3(0);
+    float power = .02, reach = 0.;
+    for (uint i=0; i<eye.lamps; ++i) {
+        if (eye.lamp[i].own > 0.) continue;
+        vec3 there = eye.lamp[i].place-from;
+        float away = length(there), share = away/eye.lamp[i].radius;
+        if (share >= 1.) continue;
+        float fade = 1.-share*share;
+        vec3 lamp = eye.lamp[i].colour*fade*fade;
+        float all = dot(lamp,vec3(1));
+        if (all > power) { power = all; best = lamp; to = there; reach = away; }
+    }
+    if (reach > 0. && !blocked(from,to/max(reach,1e-3),.1,reach-min(32.,reach*.35))) sum += best;
+    if (eye.indoors == 0 && dot(eye.sunColour,vec3(1)) > .01) {
+        float onward = max(0.,dot(sight,eye.sun));
+        if (!blocked(from,eye.sun,.1,eye.reach)) sum += eye.sunColour*(.08+.6*onward*onward*onward*onward);
+    }
+    return sum;
 }

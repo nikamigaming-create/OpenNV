@@ -11,7 +11,7 @@ inline void require(bool ok, const char* text) {
 
 constexpr auto gpuHandle = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT;
 constexpr auto fenceHandle = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_WIN32_BIT;
-constexpr uint32_t version = 4;
+constexpr uint32_t version = 8;
 constexpr uint32_t divide(uint32_t n, uint32_t d) { return (n+d-1)/d; }
 
 // The first two know only the depth picture. The others trace the game's own
@@ -19,14 +19,18 @@ constexpr uint32_t divide(uint32_t n, uint32_t d) { return (n+d-1)/d; }
 // Light adds what other surfaces cast back.
 enum Mode : int32_t { Off = -1, Contact, ContactView, Shadows, ShadowView, Agreement, Light, LightView };
 
+// Bits of dust that can be in view at once: 32 by 32 by 16 around the camera.
+constexpr uint32_t maxSpecks = 16384;
+
 struct View {
   int32_t w, h, spacing, step, bits;
   float slope, strength;
   int32_t mode;   // see Mode
   VkDeviceSize pixels() const { return uint64_t(w)*h*4; }
-  VkDeviceSize probes() const { return uint64_t(divide(w,step))*divide(h,step)*8; }
+  VkDeviceSize probes() const { return uint64_t(divide(w,step))*divide(h,step)*(world() ? 20 : 8); }
   VkDeviceSize offset() const { return (pixels() + 4095) & ~4095ull; }
-  VkDeviceSize bytes() const { return offset() + probes(); }
+  VkDeviceSize dust() const { return (offset()+probes()+4095) & ~4095ull; }
+  VkDeviceSize bytes() const { return mode >= Light ? dust()+maxSpecks*16ull : offset()+probes(); }
   bool world() const { return mode >= Shadows; }
   bool valid() const {
     return w >= 320 && h >= 180 && w <= 4096 && h <= 4096 && int64_t(w)*h <= 4096*2304
@@ -51,6 +55,10 @@ struct Eye {
   float sun[3];        float height;
   uint32_t lamps, objects;
   float reach, flashlight;
+  float seconds, air;           // for the drift of the dust, and how much of it there is
+  uint32_t memory, where;       // how many looks a kept light is worth at most, and which room or land this is
+  float torch[3];               // where the flashlight is; it points along the view
+  uint32_t frame;
 };
 
 struct Lamp {
@@ -90,7 +98,7 @@ struct World {
   Object object[maxObjects];
   float bone[maxBones][12];
 };
-static_assert(sizeof(Eye) == 128 && sizeof(Lamp) == 32 && sizeof(Upload) == 64 && sizeof(Object) == 64);
+static_assert(sizeof(Eye) == 160 && sizeof(Lamp) == 32 && sizeof(Upload) == 64 && sizeof(Object) == 64);
 
 struct alignas(8) Packet {
   uint32_t revision;

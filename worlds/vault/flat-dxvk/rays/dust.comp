@@ -1,0 +1,60 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_ray_query : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+#include "eye.glsl"
+#include "share.glsl"
+#include "holes.glsl"
+#include "light.glsl"
+
+// Bits of dust in the air. Space is cut into small boxes, and each box holds
+// one bit at a place of its own that never depends on the camera. It drifts a
+// little, and it is drawn only while some light really reaches it.
+layout(local_size_x=64) in;
+struct Speck { vec2 place; float size; uint colour; };
+layout(set=0, binding=8, std430) writeonly buffer Dust { Speck speck[]; };
+
+const float Box = 18.;
+const ivec3 Boxes = ivec3(32,32,16);
+
+vec3 lot(ivec3 c, uint salt) {
+    uvec3 v = uvec3(c)*uvec3(1597334677u,3812015801u,2798796415u)+salt*uvec3(2654435761u,1103515245u,3266489917u);
+    uint h = v.x^v.y^v.z;
+    v = uvec3(h*1597334677u,h*3812015801u,h*2798796415u);
+    v = (v^(v >> 15))*2246822519u;
+    return vec3(v >> 8)/16777216.;
+}
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    speck[i] = Speck(vec2(0),0.,0);
+    vec3 middle = eye.origin+eye.forward*Box*9.;
+    ivec3 c = ivec3(floor(middle/Box))-Boxes/2+ivec3(i%32,(i/32)%32,i/1024);
+    vec3 seat = lot(c,1), own = lot(c,2);
+    if (own.x > eye.air*(eye.indoors == 0 ? .12 : .25)) return;
+    // Each floats round its own slow loop.
+    vec3 turn = eye.seconds*(.1+.25*seat)+own*6.2831853;
+    vec3 place = (vec3(c)+seat)*Box-eye.origin+4.*vec3(sin(turn.x),cos(turn.y),.7*sin(turn.z));
+    float z = dot(place,eye.forward);
+    if (z < 10. || z > 420.) return;
+    vec2 uv = vec2((dot(place,eye.right)/z-eye.left)/eye.width,(eye.top-dot(place,eye.up)/z)/eye.height);
+    if (any(lessThan(uv,vec2(0))) || any(greaterThan(uv,vec2(1)))) return;
+    float behind = distanceAt(ivec2(uv*vec2(view.size)));
+    if (behind > 0. && behind < z) return;
+    // Only in a beam. A room full of lit specks looks like dirt on the glass.
+    vec3 way;
+    float far, power = beamAt(place,way,far);
+    if (power < .05 || blocked(place,way,.1,far-2.)) return;
+    vec3 light = Bulb*power;
+    // A flake turns over as it floats and flashes when it lies right.
+    float glint = .1+2.2*pow(.5+.5*sin(eye.seconds*(.6+2.*own.y)+own.z*40.),6.);
+    float across = .02+.03*own.y*own.y;                        // in the world, a third of a millimetre or so
+    float pixels = across/z/eye.width*float(view.size.x), blur = max(0.,30./z-.5)*2.5;
+    float size = max(1.1,pixels+blur)*float(view.size.x)/3840.*1.25;
+    // A bit smaller than a pixel, or out of focus, spreads what it has.
+    float strength = clamp(pixels*pixels/(size*size)*6.,.05,1.)*smoothstep(10.,24.,z)*(1.-smoothstep(260.,420.,z));
+    light *= glint*strength*.55;
+    if (dot(light,vec3(1)) < .004) return;
+    speck[i] = Speck(uv*2.-1.,size,pack(light));
+}

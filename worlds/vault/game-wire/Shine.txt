@@ -1,0 +1,23 @@
+; Swing the view slowly from side to side and a little up and down, as somebody shining a light around. For a film, never part of play.
+; Each drawn picture is a sixtieth of a second further, so two films of one place show the same way at the same picture.
+; *FCShineAt: pictures so far, -1 to stand still. *FCShineYaw, *FCSweepYaw: middle and swing. *FCShineDown, *FCSweepDown: the same, up and down.
+float fTime
+float fTurn
+float fDown
+begin function {}
+    let fTime := player.AuxVarGetFlt "*FCShineAt"
+    if fTime < 0
+        return
+    endif
+    player.AuxVarSetFlt "*FCShineAt" (fTime + 1)
+    let fTime := fTime / 60
+    let fTurn := (player.AuxVarGetFlt "*FCShineYaw") + (player.AuxVarGetFlt "*FCSweepYaw") * (sin (fTime * 40))
+    let fDown := (player.AuxVarGetFlt "*FCShineDown") + (player.AuxVarGetFlt "*FCSweepDown") * (sin (fTime * 65))
+    if fTurn < 0
+        let fTurn := fTurn + 360
+    elseif fTurn >= 360
+        let fTurn := fTurn - 360
+    endif
+    player.SetAngle Z fTurn
+    player.SetAngle X fDown
+end

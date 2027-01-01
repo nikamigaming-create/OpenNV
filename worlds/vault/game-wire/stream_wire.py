@@ -67,6 +67,8 @@ def prepare(root):
     target = mod / 'NVSE/user_defined_functions' / FLY
     target.parent.mkdir(parents=True)
     target.write_text(SCRIPT.read_text('ascii'), encoding='ascii')
+    shine = Path(__file__).with_name('Shine.txt')
+    (target.parent / shine.name).write_bytes(shine.read_bytes())
     mods = {'Stream': mod}
     if RENDERER:
         if rt_trial.PHASE != 'probe' or rt_trial.RECORD:

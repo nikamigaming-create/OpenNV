@@ -7,23 +7,120 @@
 #include "eye.glsl"
 #include "share.glsl"
 #include "holes.glsl"
+#define Passing gl_RayFlagsCullNoOpaqueEXT
 #include "light.glsl"
 
-// Light that comes off other things. Each point looks around in a few fixed
-// directions. The sixteen points of a four by four tile look different ways,
-// and shadow.comp puts any sixteen neighbours together again. Nothing here is
-// drawn by lot, so a still picture stays still.
+// Light that comes off other things. It hardly changes from one picture to
+// the next, so it is worked out once and kept: the world is cut into small
+// cells, and every cell remembers the light that its surfaces get. Each frame
+// one point in sixteen looks around again and adds what it finds. A new cell
+// is asked from all its points at once. After a change of light the cells
+// forget sooner. The flashlight's own bounce moves with the hand and is
+// never kept: see spots.comp.
 layout(local_size_x=8, local_size_y=8) in;
 layout(set=0, binding=6, std430) writeonly buffer Glow { uvec2 glow[]; };
+struct Spot { vec3 place; uint on; vec3 side; uint light; };
+layout(set=0, binding=9, std430) readonly buffer Spots { Spot spot[16]; };
+struct Cell { uint key, count, r, g, b, seen; };
+layout(set=0, binding=10, std430) buffer Cells { Cell cell[]; };
 
-const uint Looks = 6, Ways = 16*Looks;
+const uint Looks = 4, New = 12, Total = 1 << 19, Tries = 6, Nowhere = ~0u;
+const float Fine = 256.;
 
 vec3 way(uint i, vec3 n) {
-    float a = (float(i)+.5)/float(Ways)*6.2831853, b = float(bitfieldReverse(i))/4294967296.;
+    float a = fract(float(i & 0xffffu)*.61803399)*6.2831853, b = float(bitfieldReverse(i))/4294967296.;
     float side = n.z >= 0. ? 1. : -1., k = -1./(side+n.z), m = n.x*n.y*k;
     vec3 t = vec3(1.+side*n.x*n.x*k,side*m,-side*n.x), u = vec3(m,side+n.y*n.y*k,-n.y);
     float r = sqrt(b);
     return normalize(t*(r*cos(a))+u*(r*sin(a))+n*sqrt(max(.0004,1.-b)));
+}
+
+uint scramble(uint h) {
+    h = (h^(h >> 16))*2246822519u;
+    h = (h^(h >> 13))*3266489917u;
+    return h^(h >> 16);
+}
+
+// Which cell, by place, by size and by the side its surface shows.
+uvec2 name(ivec3 c, uint size, vec3 n) {
+    vec3 a = abs(n);
+    uint side = a.x > a.y && a.x > a.z ? 0 : a.y > a.z ? 2 : 4;
+    side += (side == 0 ? n.x : side == 2 ? n.y : n.z) < 0. ? 1 : 0;
+    uint h = scramble(uint(c.x)+scramble(uint(c.y)+scramble(uint(c.z)+scramble(side+8*size+eye.where))));
+    return uvec2(h%Total,scramble(h^0x9e3779b9u) | 1u);
+}
+
+uint find(uvec2 which) {
+    for (uint i=0; i<Tries; ++i) {
+        uint at = (which.x+i)%Total;
+        if (cell[at].key == which.y) return at;
+        if (cell[at].key == 0) return Nowhere;
+    }
+    return Nowhere;
+}
+
+uint claim(uvec2 which) {
+    uint oldest = which.x, age = 0;
+    for (uint i=0; i<Tries; ++i) {
+        uint at = (which.x+i)%Total, held = atomicCompSwap(cell[at].key,0,which.y);
+        if (held == 0 || held == which.y) return at;
+        if (eye.frame-cell[at].seen > age) { age = eye.frame-cell[at].seen; oldest = at; }
+    }
+    if (age < 120) return Nowhere;                       // all in use: this one is not kept
+    uint held = cell[oldest].key;
+    if (atomicCompSwap(cell[oldest].key,held,which.y) == held) {
+        cell[oldest].count = cell[oldest].r = cell[oldest].g = cell[oldest].b = 0;
+        cell[oldest].seen = eye.frame;
+        return oldest;
+    }
+    return Nowhere;
+}
+
+void keep(uint at, vec3 light) {
+    uvec3 v = uvec3(min(light,vec3(16.))*Fine+.5);
+    atomicAdd(cell[at].r,v.r);
+    atomicAdd(cell[at].g,v.g);
+    atomicAdd(cell[at].b,v.b);
+    uint now = atomicAdd(cell[at].count,1)+1;
+    if (now < eye.memory || atomicCompSwap(cell[at].count,now,now-now/2) != now) return;
+    // Older looks fade by halves, so a moved door shows after a moment.
+    atomicAdd(cell[at].r,-(cell[at].r/2));
+    atomicAdd(cell[at].g,-(cell[at].g/2));
+    atomicAdd(cell[at].b,-(cell[at].b/2));
+}
+
+// The kept light of the eight cells around a place, blended.
+vec4 kept(vec3 place, vec3 n, uint size) {
+    vec3 at = place/(16.*float(1 << size))-.5, f = fract(at);
+    ivec3 c = ivec3(floor(at));
+    vec4 sum = vec4(0);
+    for (int i=0; i<8; ++i) {
+        ivec3 o = ivec3(i&1,(i>>1)&1,i>>2);
+        vec3 w = mix(1.-f,f,vec3(o));
+        float weight = w.x*w.y*w.z;
+        if (weight < .01) continue;
+        uint k = find(name(c+o,size,n));
+        if (k == Nowhere) continue;
+        uint count = cell[k].count;
+        if (count == 0) continue;
+        weight *= min(1.,float(count)/float(New));
+        sum += weight*vec4(vec3(cell[k].r,cell[k].g,cell[k].b)/(Fine*float(count)),1);
+    }
+    return sum;
+}
+
+// What the lit spots of the flashlight throw back. The sixteen points of a
+// tile ask one spot each, and shadow.comp puts them together.
+vec3 strayed(vec3 from, vec3 n, uint which) {
+    Spot s = spot[which];
+    if (eye.flashlight <= 0. || s.on == 0) return vec3(0);
+    vec3 to = s.place-from;
+    float square = max(dot(to,to),1.), far = sqrt(square);
+    to /= far;
+    float turned = dot(n,to)*dot(s.side,-to);
+    if (dot(n,to) <= 0. || dot(s.side,-to) <= 0.) return vec3(0);
+    vec3 light = unpack(s.light)*(256.*16.*turned/(3.1416*max(square,900.)));
+    return dot(light,vec3(1)) > .002 && !blocked(from,to,.5,far-1.) ? light : vec3(0);
 }
 
 // The two strongest lamps of a place, each asked whether it can see it.
@@ -48,9 +145,9 @@ vec3 lamps(vec3 from, vec3 n) {
 
 vec3 look(vec3 from, vec3 towards) {
     float far = eye.indoors == 0 ? 4000. : 2000.;
-    rayQueryInitializeEXT(q,scene,gl_RayFlagsNoneEXT,Solid,from,.5,towards,far);
+    rayQueryInitializeEXT(q,scene,Passing,Solid,from,.5,towards,far);
     follow();
-    if (rayQueryGetIntersectionTypeEXT(q,true) == gl_RayQueryCommittedIntersectionNoneEXT) return eye.ambient;
+    if (rayQueryGetIntersectionTypeEXT(q,true) == gl_RayQueryCommittedIntersectionNoneEXT) return eye.ambient*1.2;
     float t = rayQueryGetIntersectionTEXT(q,true);
     vec3 p[3];
     rayQueryGetIntersectionTriangleVertexPositionsEXT(q,true,p);
@@ -59,15 +156,15 @@ vec3 look(vec3 from, vec3 towards) {
     vec3 n = cross(mat3(to)*(p[1]-p[0]),mat3(to)*(p[2]-p[0]));
     n = dot(n,n) > 0. ? normalize(n) : -towards;
     if (dot(n,towards) > 0.) n = -n;
-    vec3 place = from+towards*t+n*.5, light = lamps(place,n)+flashlight(place,n,.5);
+    vec3 place = from+towards*t+n*.5, light = lamps(place,n);
     float sunny = dot(n,eye.sun);
     // In a room the game's sun is only a fill light, which no wall casts back.
     if (eye.indoors == 0 && sunny > 0. && dot(eye.sunColour,vec3(1)) > .01 && !blocked(place,eye.sun,.5,eye.reach))
         light += eye.sunColour*sunny;
     // The game's even light stands for all that comes from around. The closer
     // the wall, the less of it gets in between.
-    float open = eye.indoors == 0 ? .4*min(1.,t/600.) : min(1.,.25+t/260.);
-    return eye.ambient*open+tint*light;
+    float open = eye.indoors == 0 ? .15+.7*min(1.,t/400.) : min(1.25,.35+t/220.);
+    return eye.ambient*open+1.5*tint*light;
 }
 
 void main() {
@@ -80,11 +177,23 @@ void main() {
     vec3 sum = eye.ambient;
     vec3 place = rayAt(p)*z, n = z > 0. ? facing(p,place) : vec3(0);
     if (n != vec3(0)) {
-        sum = vec3(0);
-        vec3 from = place+n*(.4+z*.0015);
-        uint turn = uint((block.x&3)+4*(block.y&3));
-        for (uint i=0; i<Looks; ++i) sum += look(from,way(turn+16*i,n));
-        sum /= float(Looks);
+        vec3 from = place+n*(.4+z*.0015), stands = eye.origin+place;
+        uint turn = uint((block.x&3)+4*(block.y&3)), size = uint(clamp(ceil(log2(z/500.)),0.,8.));
+        uint mine = claim(name(ivec3(floor(stands/(16.*float(1 << size)))),size,n));
+        vec3 found = vec3(0);
+        bool asks = mine == Nowhere || cell[mine].count < New || (5*turn+eye.frame)%16 == 0;
+        if (asks) {
+            uint first = Looks*(turn+16*(mine == Nowhere ? 0 : cell[mine].count));
+            for (uint i=0; i<Looks; ++i) found += look(from,way(first+i,n));
+            found /= float(Looks);
+        }
+        if (mine != Nowhere) {
+            if (asks) keep(mine,found);
+            cell[mine].seen = eye.frame;
+        }
+        vec4 known = kept(stands,n,size);
+        sum = known.w > .05 ? known.rgb/known.w : asks ? found : eye.ambient;
+        sum += strayed(from,n,turn);
     }
     glow[block.y*count.x+block.x] = uvec2(floatBitsToUint(z),pack(sum));
 }

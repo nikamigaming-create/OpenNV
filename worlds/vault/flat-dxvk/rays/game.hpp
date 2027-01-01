@@ -1,5 +1,6 @@
 #pragma once
 #include <cmath>
+#include <cstring>
 #include <unordered_map>
 #include <vector>
 
@@ -98,6 +99,7 @@ struct Reader {
   Snapshot& out;
   void* textureClass = nullptr;
   void* self[2] = {};           // the player's body and the hands in view
+  bool head = false;            // the flashlight is on a strap around the head, not on the left glove
 
   // The game's own type questions answer with the object itself or null.
   static void* ask(void* object, size_t slot) {
@@ -305,6 +307,40 @@ struct Reader {
     }
   }
 
+  static void* named(void* object, const char* name, int depth) {
+    if (!object || depth > 32) return nullptr;
+    const char* own = at<const char*>(object,0x08);
+    if (own && !std::strcmp(own,name)) return object;
+    if (!ask(object,0x0C)) return nullptr;
+    auto** children = at<void**>(object,0xA0);
+    const auto count = at<uint16_t>(object,0xA6);
+    if (children) for (uint32_t i=0; i<count; ++i) if (void* found = named(children[i],name,depth+1)) return found;
+    return nullptr;
+  }
+
+  // The flashlight has the two places of our headset version: the left hand's
+  // knuckles, or the brow. In flat both point where the player looks.
+  void torch() {
+    auto& eye = out.eye;
+    float ahead = 3, above = 5, aside = -2.5f;
+    if (!head) {
+      ahead = 10; above = -12; aside = -14;               // about where a hand is, while none can be found
+      for (void* skeleton : {self[1],self[0]}) if (void* hand = named(skeleton,"Bip01 L Hand",0)) {
+        const auto place = at<Transform>(hand,0x68);
+        float way[3] = {}, apart = 0;
+        for (int i=0; i<3; ++i) {
+          const float d = place.move[i]-eye.origin[i];
+          way[0] += d*eye.forward[i]; way[1] += d*eye.up[i]; way[2] += d*eye.right[i];
+          apart += d*d;
+        }
+        if (apart > 80*80) continue;
+        ahead = way[0]+4; above = way[1]+4.1f; aside = way[2];
+        break;
+      }
+    }
+    for (int i=0; i<3; ++i) eye.torch[i] = eye.forward[i]*ahead+eye.up[i]*above+eye.right[i]*aside;
+  }
+
   bool camera(void* world) {
     void* view = at<void*>(world,0xAC);
     if (!view) return false;
@@ -336,12 +372,14 @@ struct Reader {
     if (!tes || !scene || !vertexClass || !indexClass) return false;
     out.indoors = at<void*>(tes,0x34) != nullptr;
     out.eye.indoors = out.indoors;
+    out.eye.where = uint32_t(reinterpret_cast<uintptr_t>(at<void*>(tes,0x34)));
     if (void* player = *reinterpret_cast<void**>(Player)) {
       void* drawn = at<void*>(player,0x64);
       self[0] = drawn ? at<void*>(drawn,0x14) : nullptr;
       self[1] = at<void*>(player,0x694);
     }
     light(scene,tes);
+    if (out.eye.flashlight > 0) torch();
     walk(at<void*>(tes,0x0C),0);
     out.eye.lamps = uint32_t(out.lamps.size());
     return true;

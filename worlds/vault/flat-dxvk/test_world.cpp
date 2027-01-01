@@ -166,6 +166,20 @@ int main() {
   Reader again{vertexClass,indexClass,lit,textureClass,{nullptr,&hand}};
   again.light(&scene,&tes);
   check(lit.eye.flashlight == 1 && lit.lamps.size() == 1 && lit.lamps[0].own == 1,"the Pip-Boy light");
+  // The flashlight sits on the left hand where there is one, and else on the brow or about where a hand is.
+  lit.eye = out.eye;
+  again.torch();
+  check(close(lit.eye.torch[0],10) && close(lit.eye.torch[1],-12),"no hand to hold it");
+  Fake glove = object(nodeClass,110,190,280);
+  void* limbs[] = {nullptr,&glove};
+  hand.put(0xA0,&limbs[0]);
+  hand.put<uint16_t>(0xA6,2);
+  glove.put(0x08,"Bip01 L Hand");
+  again.torch();
+  check(close(lit.eye.torch[0],14) && close(lit.eye.torch[1],-5.9f) && close(lit.eye.torch[2],-20),"the hand that holds it");
+  again.head = true;
+  again.torch();
+  check(close(lit.eye.torch[0],3) && close(lit.eye.torch[1],5),"the head strap");
   check(close(out.eye.sun[2],1) && close(out.eye.ambient[1],.4f) && close(out.eye.sunColour[2],1.4f),"the sun");
   check(out.lamps.size() == 1 && out.lamps[0].place[0] == 10 && out.lamps[0].radius == 512 && close(out.lamps[0].colour[0],.8f),"the lamps");
 

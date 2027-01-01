@@ -6,6 +6,8 @@
 #include "opennv_request.hpp"
 #include "opennv_compose_spv.hpp"
 #include "opennv_shade_spv.hpp"
+#include "opennv_dust_spv.hpp"
+#include "opennv_speck_spv.hpp"
 #include "opennv_mirror.hpp"
 #include "opennv_triangle_spv.hpp"
 
@@ -62,8 +64,11 @@ struct Scene : RcObject {
   VkPipelineLayout layout = VK_NULL_HANDLE;
   VkDescriptorPool pool = VK_NULL_HANDLE;
   VkDescriptorSet set = VK_NULL_HANDLE;
-  VkPipeline compose = VK_NULL_HANDLE;
-  static constexpr VkShaderStageFlags stages = VK_SHADER_STAGE_FRAGMENT_BIT;
+  VkImage before = VK_NULL_HANDLE;          // the picture as the game left it, for the flashlight
+  VkDeviceMemory store = VK_NULL_HANDLE;
+  VkImageView beforeView = VK_NULL_HANDLE;
+  VkPipeline compose = VK_NULL_HANDLE, dust = VK_NULL_HANDLE;
+  static constexpr VkShaderStageFlags stages = VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_VERTEX_BIT;
 
   Scene(const Rc<DxvkDevice>& device, const View& view, VkFormat colour)
   : vk(device), data(view), width(view.w), height(view.h), format(colour) {}
@@ -96,6 +101,7 @@ struct Scene : RcObject {
     sync = device->createFence(semaphore);
     opennv_light::Handle timeline(sync->sharedHandle());
     require(timeline.valid(),"shared timeline export");
+    if (data.world()) keepPicture(adapter);
     prepareDescriptors();
     preparePipelines();
     peer.launch(gpu.value,post.value,timeline.value);
@@ -135,13 +141,42 @@ struct Scene : RcObject {
             handle.valid(), "GPU allocation export");
   }
 
+  template<typename Adapter>
+  void keepPicture(const Adapter& adapter) {
+    VkImageCreateInfo desc = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    desc.imageType = VK_IMAGE_TYPE_2D;
+    desc.format = format;
+    desc.extent = {width,height,1};
+    desc.mipLevels = desc.arrayLayers = 1;
+    desc.samples = VK_SAMPLE_COUNT_1_BIT;
+    desc.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    require(vk.fn->vkCreateImage(vk.dev,&desc,nullptr,&before) == VK_SUCCESS,"picture copy");
+    VkMemoryRequirements req;
+    vk.fn->vkGetImageMemoryRequirements(vk.dev,before,&req);
+    const auto& memory = adapter->memoryProperties();
+    VkMemoryAllocateInfo alloc = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    alloc.allocationSize = req.size;
+    while (alloc.memoryTypeIndex < memory.memoryTypeCount && !((req.memoryTypeBits & (1u<<alloc.memoryTypeIndex)) &&
+           (memory.memoryTypes[alloc.memoryTypeIndex].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))) ++alloc.memoryTypeIndex;
+    require(alloc.memoryTypeIndex < memory.memoryTypeCount
+            && vk.fn->vkAllocateMemory(vk.dev,&alloc,nullptr,&store) == VK_SUCCESS
+            && vk.fn->vkBindImageMemory(vk.dev,before,store,0) == VK_SUCCESS,"picture copy memory");
+    VkImageViewCreateInfo view = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+    view.image = before;
+    view.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    view.format = format;
+    view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+    require(vk.fn->vkCreateImageView(vk.dev,&view,nullptr,&beforeView) == VK_SUCCESS,"picture copy view");
+  }
+
   void prepareDescriptors() {
     constexpr auto storage = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     VkDescriptorSetLayoutBinding entries[] = {
-      { 0,storage,1,stages,nullptr }, { 3,storage,1,stages,nullptr }
+      { 0,storage,1,stages,nullptr }, { 3,storage,1,stages,nullptr }, { 4,storage,1,stages,nullptr },
+      { 5,VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,1,stages,nullptr }
     };
     VkDescriptorSetLayoutCreateInfo desc = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-    desc.bindingCount = 2;
+    desc.bindingCount = 4;
     desc.pBindings = entries;
     require(vk.fn->vkCreateDescriptorSetLayout(vk.dev,&desc,nullptr,&bindings) == VK_SUCCESS, "descriptor layout");
     VkPushConstantRange range = { stages,0,sizeof(Lens) };
@@ -151,10 +186,10 @@ struct Scene : RcObject {
     pipeline.pushConstantRangeCount = 1;
     pipeline.pPushConstantRanges = &range;
     require(vk.fn->vkCreatePipelineLayout(vk.dev,&pipeline,nullptr,&layout) == VK_SUCCESS, "pipeline layout");
-    VkDescriptorPoolSize sizes[] = {{storage,2}};
+    VkDescriptorPoolSize sizes[] = {{storage,3},{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,1}};
     VkDescriptorPoolCreateInfo bank = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     bank.maxSets = 1;
-    bank.poolSizeCount = 1;
+    bank.poolSizeCount = 2;
     bank.pPoolSizes = sizes;
     require(vk.fn->vkCreateDescriptorPool(vk.dev,&bank,nullptr,&pool) == VK_SUCCESS, "descriptors");
     VkDescriptorSetAllocateInfo allocation = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
@@ -163,10 +198,11 @@ struct Scene : RcObject {
     allocation.pSetLayouts = &bindings;
     require(vk.fn->vkAllocateDescriptorSets(vk.dev,&allocation,&set) == VK_SUCCESS, "set allocation");
     VkDescriptorBufferInfo buffers[] = {
-      {shared,0,data.pixels()}, {shared,data.offset(),data.probes()}
+      {shared,0,data.pixels()}, {shared,data.offset(),data.probes()}, {shared,data.dust(),maxSpecks*16ull}
     };
-    VkWriteDescriptorSet writes[2] = {};
-    for (uint32_t i = 0; i < 2; ++i) {
+    VkWriteDescriptorSet writes[3] = {};
+    const uint32_t count = data.mode >= Light ? 3 : 2;
+    for (uint32_t i = 0; i < count; ++i) {
       writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
       writes[i].dstSet = set;
       writes[i].dstBinding = entries[i].binding;
@@ -174,10 +210,19 @@ struct Scene : RcObject {
       writes[i].descriptorCount = 1;
       writes[i].pBufferInfo = buffers+i;
     }
-    vk.fn->vkUpdateDescriptorSets(vk.dev,2,writes,0,nullptr);
+    vk.fn->vkUpdateDescriptorSets(vk.dev,count,writes,0,nullptr);
+    if (!beforeView) return;
+    VkDescriptorImageInfo kept = {VK_NULL_HANDLE,beforeView,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkWriteDescriptorSet picture = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    picture.dstSet = set;
+    picture.dstBinding = 5;
+    picture.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+    picture.descriptorCount = 1;
+    picture.pImageInfo = &kept;
+    vk.fn->vkUpdateDescriptorSets(vk.dev,1,&picture,0,nullptr);
   }
 
-  struct Lens { View view; float nearest, farthest; };
+  struct Lens { View view; float nearest, farthest, torch; };
 
   struct Shader {
     const Api& vk;
@@ -222,10 +267,7 @@ struct Scene : RcObject {
     blend.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT;
     blend.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
     blend.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-    if (data.mode == Shadows || data.mode == Light) {
-      blend.srcColorBlendFactor = VK_BLEND_FACTOR_ZERO;
-      blend.dstColorBlendFactor = VK_BLEND_FACTOR_SRC_COLOR;
-    } else if (data.world()) blend.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO;
+    if (data.world()) blend.dstColorBlendFactor = VK_BLEND_FACTOR_SRC1_COLOR;
     blend.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
     VkPipelineColorBlendStateCreateInfo colour = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
     colour.attachmentCount = 1;
@@ -243,13 +285,24 @@ struct Scene : RcObject {
     info.layout = layout;
     require(vk.fn->vkCreateGraphicsPipelines(vk.dev,VK_NULL_HANDLE,1,&info,nullptr,&compose) == VK_SUCCESS,
             "lighting blend pipeline");
+    if (data.mode < Light) return;
+    // Bits of dust are small bright spots on top of the finished picture.
+    Shader corners(vk,VK_SHADER_STAGE_VERTEX_BIT,openNvSpeck), spot(vk,VK_SHADER_STAGE_FRAGMENT_BIT,openNvDust);
+    VkPipelineShaderStageCreateInfo specks[] = {corners.stage,spot.stage};
+    info.pStages = specks;
+    blend.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
+    require(vk.fn->vkCreateGraphicsPipelines(vk.dev,VK_NULL_HANDLE,1,&info,nullptr,&dust) == VK_SUCCESS,
+            "dust pipeline");
   }
 
   ~Scene() {
-    if (compose) vk.fn->vkDestroyPipeline(vk.dev, compose, nullptr);
+    for (auto p : {compose,dust}) if (p) vk.fn->vkDestroyPipeline(vk.dev,p,nullptr);
     if (pool) vk.fn->vkDestroyDescriptorPool(vk.dev, pool, nullptr);
     if (layout) vk.fn->vkDestroyPipelineLayout(vk.dev, layout, nullptr);
     if (bindings) vk.fn->vkDestroyDescriptorSetLayout(vk.dev, bindings, nullptr);
+    if (beforeView) vk.fn->vkDestroyImageView(vk.dev,beforeView,nullptr);
+    if (before) vk.fn->vkDestroyImage(vk.dev,before,nullptr);
+    if (store) vk.fn->vkFreeMemory(vk.dev,store,nullptr);
     for (auto buffer : {shared,mail}) if (buffer) vk.fn->vkDestroyBuffer(vk.dev,buffer,nullptr);
     for (auto memory : {allocation,mailbox}) if (memory) vk.fn->vkFreeMemory(vk.dev,memory,nullptr);
   }
@@ -404,7 +457,27 @@ struct Scene : RcObject {
     cmd = list->openNvGraphicsCommands();
     stamp(2);
     handoff(write,false,true);
-    const Lens lens{data,world ? world->eye.nearest : 1.f,world ? world->eye.farthest : 1.f};
+    const bool torch = world && world->eye.flashlight > 0;
+    if (torch) {
+      auto step = [&](VkImageMemoryBarrier2 b) {
+        VkDependencyInfo dep = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+        dep.imageMemoryBarrierCount = 1;
+        dep.pImageMemoryBarriers = &b;
+        f->vkCmdPipelineBarrier2(cmd,&dep);
+      };
+      const VkImageSubresourceRange all = {VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+      constexpr auto painted = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, from = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+      step(image(dst->handle(),colours,painted,from,copy,VK_ACCESS_2_TRANSFER_READ_BIT));
+      step(image(before,all,VK_IMAGE_LAYOUT_UNDEFINED,to,copy,VK_ACCESS_2_TRANSFER_WRITE_BIT));
+      VkImageCopy whole = {};
+      whole.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT,0,colours.baseArrayLayer,1};
+      whole.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};
+      whole.extent = {width,height,1};
+      f->vkCmdCopyImage(cmd,dst->handle(),from,before,to,1,&whole);
+      step(image(before,all,to,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,VK_ACCESS_2_SHADER_SAMPLED_READ_BIT));
+      step(image(dst->handle(),colours,from,painted,colour,VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT|VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT));
+    }
+    const Lens lens{data,world ? world->eye.nearest : 1.f,world ? world->eye.farthest : 1.f,torch ? 1.f : 0.f};
     f->vkCmdPushConstants(cmd,layout,stages,0,sizeof(lens),&lens);
     VkRenderingAttachmentInfo output = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     output.imageView = attachment;
@@ -420,6 +493,10 @@ struct Scene : RcObject {
     f->vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,compose);
     f->vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&set,0,nullptr);
     f->vkCmdDraw(cmd,3,1,0,0);
+    if (dust) {
+      f->vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,dust);
+      f->vkCmdDraw(cmd,6*maxSpecks,1,0,0);
+    }
     f->vkCmdEndRendering(cmd);
     handoff(write,true,false);
     stamp(3);
@@ -436,8 +513,9 @@ struct Controller {
   uint32_t frames = 0;
   std::atomic<bool> disabled = false;
   bool timers = false;
-  float strength = 0.75f;
+  float strength = 0.75f, air = 1.f;
   int32_t mode = Contact;
+  int32_t head = 0;      // where the flashlight sits: 0 the left glove, 1 the brow
   std::string control;   // beside a timed private game only
   // The game's side of the world pass. Every new worker starts empty, so its
   // number tells the game's side to send everything again.
@@ -452,6 +530,8 @@ struct Controller {
   explicit Controller(const Config& config) {
     timers = config.getOption<bool>("d3d9.openNvRayTiming", false);
     strength = .01f * float(std::clamp(config.getOption<int32_t>("d3d9.openNvRayStrength", 75), 0, 150));
+    air = .01f * float(std::clamp(config.getOption<int32_t>("d3d9.openNvRayAir", 100), 0, 300));
+    head = config.getOption<int32_t>("d3d9.openNvRayHeadMount", 0) != 0;
     mode = std::clamp(config.getOption<int32_t>("d3d9.openNvRayView", 0), int32_t(Contact), int32_t(LightView));
     Logger::info(str::format("d3d9.rays requested, strength ", strength, " mode ", mode));
     if (timers) {
@@ -469,9 +549,9 @@ struct Controller {
   int32_t choose() {
     if (control.empty() || (asked++)%16) return mode;
     if (FILE* file = std::fopen(control.c_str(),"r")) {
-      int wanted = mode;
-      if (std::fscanf(file,"%d",&wanted) == 1 && wanted >= Off && wanted <= LightView
-          && (wanted < Shadows || game::supported())) mode = wanted;
+      int wanted = mode, mount = head;
+      if (std::fscanf(file,"%d %d",&wanted,&mount) >= 1 && wanted >= Off && wanted <= LightView
+          && (wanted < Shadows || game::supported())) { mode = wanted; head = mount != 0; }
       std::fclose(file);
     }
     return mode;
@@ -489,6 +569,23 @@ struct Controller {
     camera.reset();
     if (game::guarded(&reader,&game::Reader::glimpse) > 0) camera = glance.eye;
   }
+
+  // Has the light of the place stood still for the last two seconds? The
+  // clock moves it too slowly to count. Kept light forgets sooner after a door.
+  bool settled(const Eye& eye) {
+    float now[10] = {float(eye.lamps)};
+    for (int i=0; i<3; ++i) { now[1+i] = eye.ambient[i]*4; now[4+i] = eye.sunColour[i]*4; now[7+i] = eye.sun[i]*4; }
+    float change = eye.where == where ? 0.f : 1.f;
+    for (size_t i=0; i<std::size(now); ++i) change = std::max(change,std::fabs(now[i]-lightOf[i]));
+    if (change > .1f) {
+      std::copy(std::begin(now),std::end(now),lightOf);
+      where = eye.where;
+      changed = pictures;
+    }
+    return pictures-changed > 120;
+  }
+  float lightOf[10] = {};
+  uint32_t where = 0, changed = 0, pictures = 0;
 
   // The closest lamp, for the log.
   static std::string nearest(const WorldFrame& frame) {
@@ -511,6 +608,7 @@ struct Controller {
     snapshot.items.reserve(8192);
     snapshot.eye = *std::exchange(camera,std::nullopt);
     game::Reader reader{vertexClass,indexClass,snapshot,textureClass};
+    reader.head = head != 0;
     const int found = game::guarded(&reader,&game::Reader::run);
     if (found < 0) {
       Logger::warn("d3d9.rays disabled: the game's scene could not be read");
@@ -520,6 +618,10 @@ struct Controller {
     auto frame = std::make_shared<WorldFrame>();
     mirror.update(snapshot,epoch,*frame);
     frame->eye.reach = 20000.f;
+    frame->eye.air = air;
+    frame->eye.memory = settled(frame->eye) ? 512 : 48;
+    frame->eye.frame = ++pictures;
+    frame->eye.seconds = float(GetTickCount64()%3600000)*.001f;
     lookMs = std::chrono::duration<float,std::milli>(high_resolution_clock::now()-began).count();
     worstLook = std::max(worstLook,lookMs);
     if (timers && !(looks++%300)) {
@@ -529,7 +631,7 @@ struct Controller {
         " skinned ", c.skinned, " distant ", c.distant, " blended ", c.blended, " tested ", c.tested, " cut ", c.cut, " effects ", c.effects,
         " unready ", c.unready, " foreign ", c.foreign, " hidden ", c.hidden, " refused ", mirror.refused,
         " waiting ", mirror.waiting, " meshes ", mirror.size(), " pictures ", mirror.pictures(), " lamps ", e.lamps, " look_ms ", lookMs, " worst ", worstLook));
-      Logger::info(str::format("d3d9.rays light indoors ", e.indoors, " flashlight ", e.flashlight, " near ", nearest(*frame), " sun ", e.sun[0], " ", e.sun[1], " ", e.sun[2],
+      Logger::info(str::format("d3d9.rays light indoors ", e.indoors, " flashlight ", e.flashlight, " at ", e.torch[0], " ", e.torch[1], " ", e.torch[2], " near ", nearest(*frame), " sun ", e.sun[0], " ", e.sun[1], " ", e.sun[2],
         " colour ", e.sunColour[0], " ", e.sunColour[1], " ", e.sunColour[2],
         " ambient ", e.ambient[0], " ", e.ambient[1], " ", e.ambient[2],
         " lens ", e.left, " ", e.width, " ", e.top, " ", e.height, " ", e.nearest, " ", e.farthest));
@@ -553,6 +655,7 @@ struct Controller {
       require(w >= 320 && h >= 180 && w <= 4096 && h <= 4096 && uint64_t(w)*h <= 4096ull*2304
         && rt.extent.width == w && rt.extent.height == h && bits
         && (z.usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) && (rt.usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)
+        && (kind < Shadows || (rt.usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT))
         && z.sampleCount == VK_SAMPLE_COUNT_1_BIT && rt.sampleCount == VK_SAMPLE_COUNT_1_BIT
         && z.mipLevels == 1 && z.numLayers == 1 && target->subresources().layerCount == 1
         && target->subresources().baseMipLevel == 0 && target->subresources().levelCount == 1,

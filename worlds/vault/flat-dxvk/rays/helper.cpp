@@ -18,6 +18,9 @@
 #include "opennv_query_spv.hpp"
 #include "opennv_shadow_spv.hpp"
 #include "opennv_bounce_spv.hpp"
+#include "opennv_haze_spv.hpp"
+#include "opennv_spots_spv.hpp"
+#include "opennv_motes_spv.hpp"
 #include "opennv_strips_spv.hpp"
 #include "opennv_corner_spv.hpp"
 #include "opennv_skin_spv.hpp"
@@ -47,6 +50,7 @@ struct Api {
   PFN_vkBindBufferMemory vkBindBufferMemory = nullptr;
   PFN_vkMapMemory vkMapMemory = nullptr;
   PFN_vkCmdCopyBuffer vkCmdCopyBuffer = nullptr;
+  PFN_vkCmdFillBuffer vkCmdFillBuffer = nullptr;
   PFN_vkCmdBindDescriptorSets vkCmdBindDescriptorSets = nullptr;
   PFN_vkCmdBindPipeline vkCmdBindPipeline = nullptr;
   PFN_vkCmdDispatch vkCmdDispatch = nullptr;
@@ -196,6 +200,7 @@ struct Api {
     DEVICE(vkBindBufferMemory, vkBindBufferMemory);
     DEVICE(vkMapMemory, vkMapMemory);
     DEVICE(vkCmdCopyBuffer, vkCmdCopyBuffer);
+    DEVICE(vkCmdFillBuffer, vkCmdFillBuffer);
     DEVICE(vkCmdBindDescriptorSets, vkCmdBindDescriptorSets);
     DEVICE(vkCmdBindPipeline, vkCmdBindPipeline);
     DEVICE(vkCmdDispatch, vkCmdDispatch);

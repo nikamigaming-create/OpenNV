@@ -13,6 +13,8 @@ layout(set=0, binding=1, std430) readonly buffer Scene {
     vec3 sunColour; float top;
     vec3 sun; float height;
     uint lamps; uint objects; float reach; float flashlight;
+    float seconds; float air; uint memory; uint where;
+    vec3 torch; uint frame;
     Lamp lamp[64];
 } eye;
 layout(push_constant) uniform View {
