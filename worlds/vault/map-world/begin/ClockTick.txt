@@ -1,12 +1,13 @@
-; One step of the clock at each frame, until *FCClockLeft hours are gone.
+; One step of the clock at each frame, until *FCClockLeft hours are gone. After a visit to another land, twenty hours in steps of 0.1 or 0.2
+; filled half and more of the room the game has for those who catch up, and steps of 0.5 once filled all of it. With 0.05 it is a sixth.
 float fLeft
 float fStep
 ref rTick
 begin function {}
     let fLeft := player.AuxVarGetFlt "*FCClockLeft"
     let fStep := fLeft
-    if fStep > 0.5
-        let fStep := 0.5
+    if fStep > 0.05
+        let fStep := 0.05
     endif
     set GameHour to GameHour + fStep
     let fLeft := fLeft - fStep

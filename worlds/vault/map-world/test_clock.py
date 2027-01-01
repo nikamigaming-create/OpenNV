@@ -16,7 +16,7 @@ def run(now, to):
         step = min(STEP, left)
         now, left = now + step, left - step
         seen.append(now)
-        assert len(seen) < 200
+        assert len(seen) < 600                     # ten seconds for a whole day, behind a dark screen
     return seen
 
 

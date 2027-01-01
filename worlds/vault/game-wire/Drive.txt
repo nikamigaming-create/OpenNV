@@ -1,27 +1,27 @@
 ; Carry the eye along a road as a driver would go, for a film of it. Never part of play.
 ; *FCGlideX, Y, Z and Turn by step, *FCGlideSteps: the last one, *FCGlideEach: how many sixtieths of a second a step takes,
-; *FCGlideGo: 1 while it moves, *FCGlideAt: where it is, in steps.
+; *FCGlideGo: how many sixtieths one drawn picture lasts, 0 to stand, *FCGlideAt: where it is, in steps.
 int iStep
 int iBefore
 int iLast
+int iNext
 int iAfter
 float fAt
 float fPart
-float fA
-float fB
-float fC
-float fD
+float fOne
+float fTwo
+float fThree
+float fFour
 float fX
 float fY
 float fZ
+float fTurn
 begin function {}
     let iLast := player.AuxVarGetFlt "*FCGlideSteps"
     let fAt := player.AuxVarGetFlt "*FCGlideAt"
-    if player.AuxVarGetFlt "*FCGlideGo"
-        let fAt += GetSecondsPassed * 60 / (player.AuxVarGetFlt "*FCGlideEach")
-    endif
-    if fAt > iLast - .01
-        let fAt := iLast - .01
+    let fAt += (player.AuxVarGetFlt "*FCGlideGo") / (player.AuxVarGetFlt "*FCGlideEach")
+    if fAt > iLast - 0.01
+        let fAt := iLast - 0.01
     endif
     player.AuxVarSetFlt "*FCGlideAt" fAt
     let iStep := floor fAt
@@ -30,19 +30,25 @@ begin function {}
     if iBefore < 0
         let iBefore := 0
     endif
+    let iNext := iStep + 1
     let iAfter := iStep + 2
     if iAfter > iLast
         let iAfter := iLast
     endif
     ; A curve through four points, so that no step is felt.
-    let fA := 0 - .5 * fPart + fPart * fPart - .5 * fPart * fPart * fPart
-    let fB := 1 - 2.5 * fPart * fPart + 1.5 * fPart * fPart * fPart
-    let fC := .5 * fPart + 2 * fPart * fPart - 1.5 * fPart * fPart * fPart
-    let fD := 1 - fA - fB - fC
-    let fX := fA * (player.AuxVarGetFlt "*FCGlideX" iBefore) + fB * (player.AuxVarGetFlt "*FCGlideX" iStep) + fC * (player.AuxVarGetFlt "*FCGlideX" (iStep + 1)) + fD * (player.AuxVarGetFlt "*FCGlideX" iAfter)
-    let fY := fA * (player.AuxVarGetFlt "*FCGlideY" iBefore) + fB * (player.AuxVarGetFlt "*FCGlideY" iStep) + fC * (player.AuxVarGetFlt "*FCGlideY" (iStep + 1)) + fD * (player.AuxVarGetFlt "*FCGlideY" iAfter)
-    let fZ := fA * (player.AuxVarGetFlt "*FCGlideZ" iBefore) + fB * (player.AuxVarGetFlt "*FCGlideZ" iStep) + fC * (player.AuxVarGetFlt "*FCGlideZ" (iStep + 1)) + fD * (player.AuxVarGetFlt "*FCGlideZ" iAfter)
+    let fOne := 0 - 0.5 * fPart + fPart * fPart - 0.5 * fPart * fPart * fPart
+    let fTwo := 1 - 2.5 * fPart * fPart + 1.5 * fPart * fPart * fPart
+    let fThree := 0.5 * fPart + 2 * fPart * fPart - 1.5 * fPart * fPart * fPart
+    let fFour := 1 - fOne - fTwo - fThree
+    let fX := fOne * (player.AuxVarGetFlt "*FCGlideX" iBefore) + fTwo * (player.AuxVarGetFlt "*FCGlideX" iStep)
+    let fX := fX + fThree * (player.AuxVarGetFlt "*FCGlideX" iNext) + fFour * (player.AuxVarGetFlt "*FCGlideX" iAfter)
+    let fY := fOne * (player.AuxVarGetFlt "*FCGlideY" iBefore) + fTwo * (player.AuxVarGetFlt "*FCGlideY" iStep)
+    let fY := fY + fThree * (player.AuxVarGetFlt "*FCGlideY" iNext) + fFour * (player.AuxVarGetFlt "*FCGlideY" iAfter)
+    let fZ := fOne * (player.AuxVarGetFlt "*FCGlideZ" iBefore) + fTwo * (player.AuxVarGetFlt "*FCGlideZ" iStep)
+    let fZ := fZ + fThree * (player.AuxVarGetFlt "*FCGlideZ" iNext) + fFour * (player.AuxVarGetFlt "*FCGlideZ" iAfter)
+    let fTurn := fOne * (player.AuxVarGetFlt "*FCGlideTurn" iBefore) + fTwo * (player.AuxVarGetFlt "*FCGlideTurn" iStep)
+    let fTurn := fTurn + fThree * (player.AuxVarGetFlt "*FCGlideTurn" iNext) + fFour * (player.AuxVarGetFlt "*FCGlideTurn" iAfter)
     player.SetPosEx fX fY fZ
-    player.SetAngle Z (fA * (player.AuxVarGetFlt "*FCGlideTurn" iBefore) + fB * (player.AuxVarGetFlt "*FCGlideTurn" iStep) + fC * (player.AuxVarGetFlt "*FCGlideTurn" (iStep + 1)) + fD * (player.AuxVarGetFlt "*FCGlideTurn" iAfter))
+    player.SetAngle Z fTurn
     player.SetAngle X 1
 end
