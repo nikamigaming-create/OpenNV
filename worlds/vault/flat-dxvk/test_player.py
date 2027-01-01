@@ -39,7 +39,9 @@ class PlayerTests(unittest.TestCase):
         self.assertIn('d3d9.openNvRayView = 5', lit.renderer()['DXVK_CONFIG'])
         self.assertIn('d3d9.openNvRayQueries = True', lit.renderer()['DXVK_CONFIG'])
         self.assertNotIn('RayTiming', lit.renderer()['DXVK_CONFIG'])
-        self.assertEqual(lit.display(), self.options.display())
+        # Traced light brings its own shadows, so only those of the game go.
+        changed = dict(set(lit.display()) - set(self.options.display()))
+        self.assertEqual(changed, {'bDrawShadows': 0, 'iActorShadowCountInt': 0, 'iActorShadowCountExt': 0})
         self.config.write_text(old.replace('Look=quality', 'Look=profile') + '\nLight=75\n')
         with self.assertRaises(ValueError):
             flat_options.Options.load(self.config)
@@ -71,6 +73,19 @@ class PlayerTests(unittest.TestCase):
         playtest.install_lighting(self.folder, source)
         self.assertEqual((self.folder / 'lighting/OpenNVRay.exe').read_bytes(), b'different')
         self.assertEqual((saves / 'example').read_bytes(), b'test')
+
+    def test_only_own_leftovers_are_removed(self):
+        game, lighting = self.folder / 'game', self.folder / 'lighting'
+        game.mkdir(exist_ok=True)
+        lighting.mkdir()
+        (lighting / 'd3d9.dll').write_bytes(b'ours')
+        (game / 'd3d9.dll').hardlink_to(lighting / 'd3d9.dll')
+        playtest.tidy(self.folder)
+        self.assertFalse((game / 'd3d9.dll').exists())
+        self.assertEqual((lighting / 'd3d9.dll').read_bytes(), b'ours')
+        (game / 'd3d9.dll').write_bytes(b'ours')                # the same bytes, but somebody else's file
+        playtest.tidy(self.folder)
+        self.assertTrue((game / 'd3d9.dll').exists())
 
     def test_ini_preserves_custom_values_and_save_isolation(self):
         for name in ('profile', 'initial'):

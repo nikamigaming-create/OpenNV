@@ -110,9 +110,11 @@ def stage(root, hall, mods, trial):
         import sys
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'flat-dxvk'))
         import flat_options
+        modes = [mode for mode in os.environ.get('FC_LIGHT_MODES', '').split() if os.environ.get('FC_LIGHT_VIEWS')]
+        traced = bool(modes) and all(mode.lstrip('-').isdigit() and int(mode) >= 2 for mode in modes)       # as the player's ray light entry
         for file in flat.SETTINGS[:3]:
             ini = profile / file
-            ini.write_text(flat_options.edit(ini.read_text(encoding='cp1252'), flat_options.wishes(look)),
+            ini.write_text(flat_options.edit(ini.read_text(encoding='cp1252'), flat_options.wishes(look, traced)),
                            encoding='cp1252')
         print('Fly picture preset', look, flush=True)
     print('Fly loadout OpenNV', len(names), 'enabled mods plus diagnostic hooks and renderer',

@@ -173,7 +173,7 @@ def install(player, mod, parts, flat, slot, source, companion):
     (player / MANIFEST).write_text(json.dumps(receipt, indent=2), encoding='utf-8')
 
 
-def verify(player, flat, slot, source, companion):
+def verify(player, flat, slot, source, companion, light=False):
     receipt = json.loads(checked(player, player / MANIFEST).read_text(encoding='utf-8'))
     game, profile = player / 'game', player / 'profile'
     for item in ('profile/saves', 'app', 'native', 'overwrite', 'game/Data'):
@@ -217,11 +217,23 @@ def verify(player, flat, slot, source, companion):
     expect((mods[0] / graphics.LAND).with_suffix('.ini').samefile(resolve(str(Path(graphics.LAND).with_suffix('.ini')))),
            'Unexpected Smooth Land settings')
     options = Options.load(checked(player, player / 'Flat.ini'))
+    if light:
+        options = options.with_light(options.light or 100)
     configure(player, options, flat.SETTINGS[:3])
     print(f'OpenNV flat playtest | {len(receipt["files"])} files | {len(names)} mods | '
           f'{SIZES[options.resolution]} | {options.look} | {options.fps} FPS', flush=True)
     print('Saves', profile / 'saves', flush=True)
     return mods[::-1], resolve, options
+
+
+def tidy(player):
+    """A launcher that was closed before its game leaves its links behind. Only links to our own files go."""
+    for name in {'d3d9.dll', *graphics.RAY_FILES}:
+        left = player / 'game' / name
+        ours = (player / 'lighting' / name, player / 'mods' / SMOOTH / 'OpenNV/Graphics' / name)
+        if left.is_file() and any(own.is_file() and left.samefile(own) for own in ours):
+            left.unlink()
+            print('Removed what the last session left behind:', name, flush=True)
 
 
 def main(argv=None):
@@ -249,6 +261,8 @@ def main(argv=None):
     import profile_trial
     import headset_parts
     import player_overlay
+    if not flat.games(anyone=True):
+        tidy(player)
     expect(not os.path.lexists(player / 'game/d3d9.dll'), 'Player already active or an existing d3d9.dll was found')
     if args.play:
         expect(not flat.games(anyone=True), 'Another game is active. Please let it finish.')
@@ -258,9 +272,8 @@ def main(argv=None):
                 flat, slot, profile_trial, headset_parts)
     if args.install_lighting:
         install_lighting(player, args.install_lighting.resolve(strict=True), args.mod)
-    mods, resolve, options = verify(player, flat, slot, profile_trial, headset_parts)
-    if args.light or args.install_lighting:
-        options = options.with_light(options.light or 100)
+    mods, resolve, options = verify(player, flat, slot, profile_trial, headset_parts,
+                                    light=args.light or bool(args.install_lighting))
     lighting = None
     if options.light:
         lighting = checked(player, player / 'lighting')

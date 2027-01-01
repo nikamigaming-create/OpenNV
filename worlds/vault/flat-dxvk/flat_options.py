@@ -9,18 +9,20 @@ SIZES = {'2160p': (3840, 2160), '1440p': (2560, 1440), '1080p': (1920, 1080)}
 LOOKS = ('profile', 'quality', 'performance')
 
 
-def wishes(look):
+def wishes(look, light=0):
     if look not in LOOKS:
         raise ValueError(f'Unknown picture preset {look}')
     common = (('iPresentInterval', 0), ('uGridsToLoad', 5), ('uExterior Cell Buffer', 36))
     if look == 'profile':
         return common
     high = look == 'quality'
+    # With traced light everybody throws real shadows. The game's own would lie beside them.
+    own = 0 if light else 5 if high else 2
     return (*common, ('iMultiSample', 0), ('bTransparencyMultisampling', 0), ('iTexMipMapSkip', 0),
             ('bDoHighDynamicRange', 1), ('bUseBlurShader', 0), ('iMaxAnisotropy', 16),
             ('iShadowMapResolution', 2048 if high else 1024), ('iShadowFilter', 2),
-            ('bDrawShadows', 1), ('iActorShadowCountInt', 5 if high else 2),
-            ('iActorShadowCountExt', 5 if high else 2), ('bUseWaterShader', 1),
+            ('bDrawShadows', int(not light)), ('iActorShadowCountInt', own),
+            ('iActorShadowCountExt', own), ('bUseWaterShader', 1),
             ('bUseWaterReflections', int(high)), ('bUseWaterRefractions', 1),
             ('bUseWaterDepth', int(high)), ('bUseWaterHiRes', int(high)),
             ('bUseWaterDisplacements', int(high)))
@@ -66,7 +68,7 @@ class Options:
 
     def display(self):
         width, height = SIZES[self.resolution]
-        return (*wishes(self.look), ('iSize W', width), ('iSize H', height),
+        return (*wishes(self.look, self.light), ('iSize W', width), ('iSize H', height),
                 ('bFull Screen', int(self.fullscreen)), ('iPresentInterval', int(self.vsync)),
                 ('SLocalSavePath', '__MO_Saves\\'), ('bAlwaysActive', 0),
                 ('bBackground Keyboard', 0), ('bBackground Mouse', 0))

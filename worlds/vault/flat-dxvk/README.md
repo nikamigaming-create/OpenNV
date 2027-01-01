@@ -68,13 +68,15 @@ The game floods every room with even light from nowhere. In views 5 and 6 about 
 
 Glass is in the copy but stops no light. The game keeps the depth of what is behind it, so where that is nearly dark and a pane stands in front, the pane is lit.
 
+The game draws soft shadows of its own under people. Beside the traced ones everybody had two, so the player's ray light entry turns `bDrawShadows` off and the plain entry turns it back on (`flat_options.py`).
+
 A cloaked creature is not in the copy, but the game still writes its depth. Inside the ball around each such creature a ray asks for the surface behind it, and that surface's light is used, because that is what shows through.
 
 Rays go where they can be seen. A lamp gets four, two, one or none by its share of all the light at a point. Bounced light is worked out once and kept in cells that stand in the world, sixteen game units wide near the player, and each frame one point in sixteen asks again (`rays/bounce.comp`). What a cell shows changes only between two pictures (`rays/settle.comp`). Read while others were adding to it, its red, green and blue did not belong together, and the ground was full of coloured spots. The flashlight's own bounce moves with the hand, so it comes fresh each frame from sixteen lit spots (`rays/spots.comp`).
 
 Run `ray_check.py` with the lighting DLL for view 0 on a made-up scene. The build itself runs `test_world.cpp`, which checks the scene reader on made-up objects. In the private game, `measure.py flat --ray-queries 100 --light <empty folder> --uhd --totals` visits the places in `light_views.json`, takes a picture with rays off and on, and notes the longest frame, the cost on the graphics card and how still the shade stays during a slow turn.
 
-For films, give the plan's places a `film` (seconds, swing, nod) and put `--light-films` in place of `--uhd`. The same plan with `measure.py stereo --light <empty folder> --light-plan <plan> --light-films --totals` films those places in the simulated headset, from the right eye, with the same lens and the same swing, so both films can lie over each other. That half shows the ray tracing of TTWVR; ours does not load there.
+For films, give the plan's places a `film` (seconds, swing, nod) and put `--light-films` in place of `--uhd`. With `hours` in it the sun moves on that far during the film. `cast` sends people of the game's own on a walk through the picture: who, from where and to where, counted to the right of the camera and ahead of it. Leave `cast` out for now: runs with added people have closed the game. The same plan with `measure.py stereo --light <empty folder> --light-plan <plan> --light-films --totals` films those places in the simulated headset, from the right eye, with the same lens and the same swing, so both films can lie over each other. That half shows the ray tracing of TTWVR; ours does not load there. The run stops if TTWVR's own log says that it lost its rays. Its files come from `local/ttwvr-1.3.1`, outside Git, and are checked before every run.
 
 ## Graphics changes
 
