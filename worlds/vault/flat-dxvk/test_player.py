@@ -2,6 +2,7 @@ import json
 import tempfile
 from pathlib import Path
 import unittest
+from unittest import mock
 
 import flat_options
 import measure
@@ -73,6 +74,51 @@ class PlayerTests(unittest.TestCase):
         playtest.install_lighting(self.folder, source)
         self.assertEqual((self.folder / 'lighting/OpenNVRay.exe').read_bytes(), b'different')
         self.assertEqual((saves / 'example').read_bytes(), b'test')
+
+    def test_a_failed_swap_brings_the_old_folder_back(self):
+        target, file = self.folder / 'lighting', self.folder / 'new.txt'
+        file.write_text('new')
+        target.mkdir()
+        (target / 'old.txt').write_text('old')
+        rename = Path.rename
+        with mock.patch.object(Path, 'rename', lambda path, to: rename(path, to) if path.name != 'new' else self.refuse()):
+            with self.assertRaises(PermissionError):
+                playtest.replace_folder(target, {'new.txt': file})
+        self.assertEqual([path.name for path in target.iterdir()], ['old.txt'])
+        playtest.replace_folder(target, {'new.txt': file})
+        self.assertEqual([path.name for path in target.iterdir()], ['new.txt'])
+
+    def refuse(self):
+        raise PermissionError('in use')
+
+    def test_changed_settings_outlive_an_update(self):
+        mod, player = self.folder / 'mod', self.folder / 'player'
+        ours, theirs = mod / playtest.SETTINGS, player / 'mods' / playtest.SMOOTH / playtest.SETTINGS
+        for path in (ours, theirs):
+            path.parent.mkdir(parents=True)
+            path.write_text('bFastPages=1')
+        (player / playtest.MANIFEST).write_text('{}')
+        playtest.note_settings(player, mod)
+        ours.write_text('bFastPages=0')
+        self.assertEqual(playtest.mod_files(player, mod)[playtest.SETTINGS], ours)
+        theirs.write_text('bShortNaps=0')
+        self.assertEqual(playtest.mod_files(player, mod)[playtest.SETTINGS], theirs)
+
+    def test_a_broken_install_can_be_repeated(self):
+        player, tries = self.folder / 'player', []
+
+        def fill(folder):
+            folder.mkdir()
+            tries.append(folder)
+            if len(tries) == 1:
+                raise OSError('the power went out')
+
+        with mock.patch.object(playtest, 'fill', fill):
+            with self.assertRaises(OSError):
+                playtest.install(player)
+            self.assertFalse(player.exists())
+            playtest.install(player)
+        self.assertTrue(player.is_dir() and not tries[1].exists())
 
     def test_only_own_leftovers_are_removed(self):
         game, lighting = self.folder / 'game', self.folder / 'lighting'

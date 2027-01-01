@@ -11,7 +11,7 @@ inline void require(bool ok, const char* text) {
 
 constexpr auto gpuHandle = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT;
 constexpr auto fenceHandle = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_WIN32_BIT;
-constexpr uint32_t version = 10;
+constexpr uint32_t version = 11;
 constexpr uint32_t divide(uint32_t n, uint32_t d) { return (n+d-1)/d; }
 
 // The first two know only the depth picture. The others trace the game's own
@@ -27,7 +27,7 @@ struct View {
   float slope, strength;
   int32_t mode;   // see Mode
   VkDeviceSize pixels() const { return uint64_t(w)*h*4; }
-  VkDeviceSize probes() const { return uint64_t(divide(w,step))*divide(h,step)*(world() ? 24 : 8); }
+  VkDeviceSize probes() const { return uint64_t(divide(w,step))*divide(h,step)*(world() ? 28 : 8); }
   VkDeviceSize offset() const { return (pixels() + 4095) & ~4095ull; }
   VkDeviceSize dust() const { return (offset()+probes()+4095) & ~4095ull; }
   VkDeviceSize bytes() const { return mode >= Light ? dust()+maxSpecks*16ull : offset()+probes(); }
@@ -60,7 +60,8 @@ struct Eye {
   float torch[3];               // where the flashlight is; it points along the view
   uint32_t frame;
   float ghost[maxGhosts][4];    // middle and reach of each creature that the game draws nearly unseen
-  uint32_t ghosts, spare[3];
+  uint32_t ghosts, spare;
+  float aside[2];               // how far this picture was drawn aside, in pixels
 };
 
 struct Lamp {
@@ -85,7 +86,7 @@ struct Piece { uint32_t first, count; };
 
 struct Object {
   uint32_t slot, flags;        // kind of surface, and above it the slot of its colour
-  uint32_t firstBone, bones;   // a body stands where its bones do
+  uint32_t firstBone, bones;   // a body stands where its bones do. Without bones the first number says which thing this is
   float place[12];
 };
 

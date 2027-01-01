@@ -119,7 +119,10 @@ class LightViews(unittest.TestCase):
     def test_a_bad_plan_is_refused(self):
         good = {'name': 'saloon', 'go': 'coc GSProspectorSaloonInterior', 'yaw': 0}
         self.assertEqual(light_views.views(json.dumps([good])), [good])
-        for bad in ([], [good, good], [{**good, 'name': '../saloon'}], [{**good, 'go': 'quit'}],
+        film = dict(seconds=10, swing=0, nod=0)
+        ride = {**good, 'film': {**film, 'ride': 1100}}
+        self.assertEqual(light_views.views(json.dumps([ride])), [ride])
+        for bad in ([], [good, good], [{**good, 'film': {**film, 'ride': -1}}], [{**good, 'film': {**film, 'ride': 9000}}], [{**good, 'name': '../saloon'}], [{**good, 'go': 'quit'}],
                     [{**good, 'colour': 3}], [{**good, 'cast': [dict(who='103DFD', **{'from': [0, 1], 'to': [1, 1]})]}], [{**good, 'door': ['FalloutNV.esm', '146BB8']}], [{'name': 'a', 'go': 'coc A'}], [good] * 25):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 light_views.views(json.dumps(bad))

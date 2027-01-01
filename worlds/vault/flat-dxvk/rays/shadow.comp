@@ -13,10 +13,20 @@
 // game has already lit the picture as if nothing stood in the way, so the
 // answer is the share that is left, per colour.
 layout(local_size_x=8, local_size_y=8) in;
-layout(set=0, binding=3, std430) writeonly buffer Shade { uint result[]; };   // depth, share, air, flashlight, light, what the air lets through
+layout(set=0, binding=3, std430) writeonly buffer Shade { uint result[]; };   // depth, share, air, flashlight, light, what the air lets through, movement
 layout(set=0, binding=7, std430) readonly buffer Haze { uvec4 haze[]; };
 layout(set=0, binding=6, std430) readonly buffer Glow { uvec2 glow[]; };
 layout(set=0, binding=4, std430) buffer Tally { uint seen; uint agreed; } tally;
+
+// Where the things that move were in the last picture. The same layouts as in world.hpp.
+struct Step {
+    vec4 place[3];
+    uvec2 flesh, corners;
+    uint wide, spare[3];
+};
+layout(set=0, binding=11, std430) readonly buffer Steps { vec4 across, down, away; Step step[]; } last;
+layout(buffer_reference, std430, buffer_reference_align=4) readonly buffer Flesh { float at[]; };
+const uint Moving = 4;
 
 // Only few lamps reach one tile of the picture. They are found once for all of it.
 shared uint closest, farthest, few;
@@ -29,6 +39,31 @@ float meet(ivec2 p, uint kinds) {
     follow();
     return rayQueryGetIntersectionTypeEXT(q,true) == gl_RayQueryCommittedIntersectionNoneEXT ? -1.
         : rayQueryGetIntersectionTEXT(q,true);
+}
+
+vec3 corner(Step s, uint i) {
+    uint n = s.wide == 4 ? Blocks(s.corners).word[i] : (Blocks(s.corners).word[i/2] >> (16*(i%2))) & 0xffffu;
+    Flesh f = Flesh(s.flesh);
+    return vec3(f.at[3*n],f.at[3*n+1],f.at[3*n+2]);
+}
+
+// How far the last picture had this spot of a person, a door or a car from here, in pixels. Zero is what stands still.
+uint moved(ivec2 p, float z) {
+    if (last.away.w < 1.) return 0;
+    rayQueryInitializeEXT(q,scene,gl_RayFlagsNoneEXT,Moving,vec3(0),eye.nearest,rayAt(p),z*1.005+1.);
+    follow();
+    if (rayQueryGetIntersectionTypeEXT(q,true) == gl_RayQueryCommittedIntersectionNoneEXT || rayQueryGetIntersectionTEXT(q,true) < z*.995-1.) return 0;
+    Step s = last.step[cut[rayQueryGetIntersectionInstanceCustomIndexEXT(q,true)].step-1];
+    vec3 c[3];
+    if (s.wide == 0) rayQueryGetIntersectionTriangleVertexPositionsEXT(q,true,c);
+    else for (uint k=0, first=3*rayQueryGetIntersectionPrimitiveIndexEXT(q,true); k<3; ++k) c[k] = corner(s,first+k);
+    vec2 share = rayQueryGetIntersectionBarycentricsEXT(q,true);
+    vec4 spot = vec4(c[0]*(1.-share.x-share.y)+c[1]*share.x+c[2]*share.y,1);
+    vec3 was = vec3(dot(s.place[0],spot),dot(s.place[1],spot),dot(s.place[2],spot));
+    float away = dot(last.away.xyz,was);
+    if (away < eye.nearest) return 0;
+    vec2 shift = vec2(dot(last.across.xyz,was),dot(last.down.xyz,was))/away*vec2(view.size)-(vec2(p)+.5-eye.aside);
+    return any(greaterThan(abs(shift),vec2(view.size))) ? 0 : max(packHalf2x16(shift),1u);
 }
 
 // Does this place belong to a creature that the game draws nearly unseen?
@@ -273,7 +308,9 @@ void main() {
     vec4 air = vec4(0);
     float beam = 0.;
     vec3 given = vec3(1);
+    uint movement = 0;
     if (z > 0.) {
+        if (view.mode >= 5) movement = moved(p,z);
         if (view.mode == 4 || (block.x%8 == 0 && block.y%8 == 0)) {
             float t = meet(p,Solid);
             // Green is the surface that the game drew. Blue stands in front of it, yellow behind it, red is nothing.
@@ -299,11 +336,12 @@ void main() {
     if (z <= 0.) z = 1e6;
     float through = 1.;
     if (view.mode >= 5) air = hanging(p,z,through);
-    int at = 6*(block.y*count.x+block.x);
+    int at = 7*(block.y*count.x+block.x);
     result[at] = floatBitsToUint(z);
     result[at+1] = pack(share);
     result[at+2] = pack(air.rgb);
     result[at+3] = packHalf2x16(vec2(beam,air.a));
     result[at+4] = pack(given);                              // what the game lit this place with
     result[at+5] = floatBitsToUint(through);
+    result[at+6] = movement;
 }

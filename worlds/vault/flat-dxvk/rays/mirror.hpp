@@ -44,6 +44,7 @@ struct PendingPictures {
 
 #ifndef OPENNV_MIRROR_TEST
 #include <memory>
+#include "opennv_steady.hpp"
 #include "opennv_game.hpp"
 
 // Keeps the worker's copy of the scene in step with the game's. A mesh is sent
@@ -74,6 +75,26 @@ struct WorldFrame {
   std::vector<Object> objects;
   std::vector<game::Bone> bones;
   VkDeviceSize mail = 0;
+  bool steady = false;
+  Nudge aside;                           // how far this picture was drawn aside, in pixels
+  float left = 0, top = 0;               // the lens without that
+
+  // The light must fall where the picture was drawn.
+  void lean(Nudge by, float wide) {
+    aside = by;
+    left = eye.left;
+    top = eye.top;
+    const float pixel = eye.width/wide;
+    eye.left -= by.x*pixel;
+    eye.top += by.y*pixel;
+    eye.aside[0] = by.x;
+    eye.aside[1] = by.y;
+  }
+  Eye straight() const {
+    Eye plain = eye;
+    if (aside.x != 0 || aside.y != 0) { plain.left = left; plain.top = top; }
+    return plain;
+  }
 
   void write(World& w) const {
     w.eye = eye;
@@ -336,7 +357,8 @@ public:
           known.tone = held.slot;
         }
       }
-      Object object{known.slot,item.flags | std::min(known.tone,NoTone) << 8,item.firstBone,item.bones,{}};
+      Object object{known.slot,item.flags | std::min(known.tone,NoTone) << 8,
+        item.bones ? item.firstBone : uint32_t(reinterpret_cast<uintptr_t>(item.self)),item.bones,{}};
       if (item.bones) for (int r=0; r<3; ++r) object.place[5*r] = 1;
       else for (int r=0; r<3; ++r) {
         for (int c=0; c<3; ++c) object.place[4*r+c] = item.place.rotate[3*r+c]*item.place.scale;
