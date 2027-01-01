@@ -7,6 +7,7 @@ It asks the solid shapes, as New Vegas will: a floor under the feet, room round 
 import argparse
 import heapq
 import json
+import struct
 import sys
 from pathlib import Path
 
@@ -17,9 +18,11 @@ import scene as scenes
 from rays import GROUND, SOLID
 
 from .bake import NAME, WORLD
+from .block import CELL, Master, level
 
 STEP, CLIMB, ROOM = 64, 26, 44                  # units between two places, the highest step, and free space round the walker
 KNEE, HEAD = 34, 105
+DEEP = 60                                       # so far under water he swims
 DOWN = (0., 0., -1.)
 ROUND = np.array([(np.sin(a), np.cos(a), 0.) for a in np.arange(12) * np.pi / 6])
 
@@ -42,6 +45,23 @@ def floors(rays, low, high):
         eyes = np.repeat(np.c_[at[:, :2], floor + up], len(ROUND), 0)
         fits &= (solid(rays, eyes, np.tile(ROUND, (len(at), 1)), ROOM) >= ROOM).reshape(len(at), -1).all(1)
     return np.where(fits, floor, np.nan).reshape(x.shape)
+
+
+def dry(floor, low, waters):
+    """The same floor without the places where a walker would swim. ``waters``: how high the water of a cell stands."""
+    i, j = np.indices(floor.shape)
+    x, y = ((low[axis] + k * STEP) // CELL for axis, k in ((0, i), (1, j)))
+    out = floor.copy()
+    for (column, row), high in waters.items():
+        out[(x == column) & (y == row) & (floor < high - DEEP)] = np.nan
+    return out
+
+
+def waters_of(plugin):
+    """{cell: height} of a baked world."""
+    cells = (dict(r.fields()) for r in Master(plugin).rows((b'WRLD',), (b'CELL',)))
+    found = {struct.unpack_from('<2i', said[b'XCLC']): level(said, 0.) for said in cells if b'XCLC' in said}
+    return {at: high for at, high in found.items() if high is not None}
 
 
 def everywhere(rays, low, high, starts, layers=12):
@@ -133,7 +153,7 @@ def main():
     args = parser.parse_args()
     scene = scenes.load(scenes.Book(args.folder / f'{NAME}.esp', [], games=[]), WORLD, args.route.parent / 'rays')
     low, high = np.array(args.within[:2]) + 200, np.array(args.within[2:]) - 200
-    floor = floors(scene.rays, low, high)
+    floor = dry(floors(scene.rays, low, high), low, waters_of(args.folder / f'{NAME}.esp'))
     way, reached = longest(floor)
     points = [[float(low[0] + i * STEP), float(low[1] + j * STEP), round(float(floor[i, j]), 1)] for i, j in way]
     corners = [points[0], *points[2:-1:2], points[-1]]

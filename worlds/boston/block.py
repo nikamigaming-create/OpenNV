@@ -14,15 +14,24 @@ THINGS = tuple(t.encode() for t in 'STAT SCOL MSTT ACTI DOOR FURN CONT TREE FLOR
 GROUND = (b'LTEX', b'TXST', b'MSWP')
 BARE = (b'BNDS', b'LIGH', b'SOUN', b'IDLM')     # nothing here draws these
 DELETED, OFF, OPPOSITE = 0x20, 0x800, 1
+WET = 2                                         # the flag of a cell that has water, in both games
 UNSEEN = ('markers\\', 'editormarker', 'marker_', 'effects\\fx')
 
 Base = namedtuple('Base', 'tag name model swap row')
 Ref = namedtuple('Ref', 'form base place scale swap merged cell')
-Cell = namedtuple('Cell', 'at form name meshes merged land')
+Cell = namedtuple('Cell', 'at form name meshes merged land water')         # water: how high it stands, None without any
 
 
 def form(raw):
     return struct.unpack('<I', raw)[0]
+
+
+def level(said, sea):
+    """How high the water of a cell stands. Most cells say only that they have some, and mean the sea of their world."""
+    if not said.get(b'DATA', b'\0')[0] & WET:
+        return None
+    own = struct.unpack('<f', said[b'XCLW'])[0] if b'XCLW' in said else sea
+    return own if abs(own) < 1e6 else sea
 
 
 class Block:
@@ -41,6 +50,8 @@ class Block:
 
     def _read(self, world):
         states, raw, cell, land = {}, [], None, {}
+        said = next(dict(r.fields()) for r in self.master.rows((b'WRLD',), (b'WRLD',)) if r.form == world)
+        self.sea, = struct.unpack_from('<f', said[b'DNAM'], 4)
         for r in self.master.rows((b'WRLD',), (b'CELL', b'REFR', b'LAND')):
             if not any(kind == 1 and form(label) == world for kind, label in r.parents):
                 continue
@@ -64,7 +75,7 @@ class Block:
                     meshes, pairs = numbers[:many[0]], numbers[many[0]:]
                     # A few references name a mesh that the cell does not have. Those stand alone.
                     merged = {f: h for f, h in zip(pairs[::2], pairs[1::2]) if h in set(meshes)}
-                    self.cells.append(Cell(at, r.form, text(said.get(b'EDID', b'')), meshes, merged, None))
+                    self.cells.append(Cell(at, r.form, text(said.get(b'EDID', b'')), meshes, merged, None, level(said, self.sea)))
             elif cell and cell != 'persistent':
                 land[cell] = list(r.fields())
         self.cells = [c._replace(land=land.get(c.at)) for c in self.cells]

@@ -19,6 +19,7 @@ LINES, CLUSTER, LOOKS = 40, 256, 4000           # free lines tried for each tria
 TOGETHER = (0, 1), (4096, 2)                    # quarters of a cell to a side in one model
 CUTS = 3, 300                                    # with so many times the triangles, and so many more, a repeated picture stays by itself
 
+WATER = .13, .16, .14, 1                         # the sea from afar
 EARTH = nv.Finish('textures\\boston\\white.dds', 'textures\\boston\\flat_n.dds', both=True, shiny=False)      # no other surface is plain and has two sides
 
 
@@ -67,6 +68,13 @@ def soil(cell, grounds):
     return points.astype('f4'), normals.astype('f4'), np.zeros((len(points), 2), 'f4'), colour.astype('f4'), faces
 
 
+def sea(cell):
+    """The water of a whole cell as one flat surface. The land that rises out of it hides the rest."""
+    corners = np.float32([(0, 0), (1, 0), (1, 1), (0, 1)])
+    points = np.c_[(corners + cell.at) * CELL, np.full(4, cell.water)].astype('f4')
+    return points, np.float32([(0, 0, 1)] * 4), np.zeros((4, 2), 'f4'), np.float32([WATER] * 4), np.array([(0, 1, 2), (0, 2, 3)])
+
+
 def coarse(job):
     """Read the cell once. Only the loaded fringe needs a second level of detail."""
     from . import bake
@@ -109,6 +117,8 @@ def coarse(job):
             loaded[q] = detail(parts, off(start, start + bake.QUARTER, corner, other))
     earth = soil(cell, grounds)
     if earth is not None:
+        if cell.water is not None and earth[0][:, 2].min() < cell.water:
+            earth = nv.joined([earth, sea(cell)])
         far.setdefault(tuple((np.array(cell.at) * 2).tolist()), []).append(nv.mesh(EARTH, earth))
     used = {p for made in (loaded, far) for meshes in made.values() for m in meshes for p in (m.skin.diffuse, m.skin.normal)}
     return cell.at, loaded, far, {k: wanted[k] for k in used if k in wanted}, before

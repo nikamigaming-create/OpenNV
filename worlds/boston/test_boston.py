@@ -15,7 +15,7 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from worlds.boston import around, attached, bake, character, distant, journey, meld, meter, nv, owned, paths, people, pex, settled as settlements, shapes, solid, stuff
+from worlds.boston import around, attached, bake, block, character, distant, journey, meld, meter, nv, owned, paths, people, pex, route, settled as settlements, shapes, solid, stuff
 from worlds.boston.attached import Thing
 from worlds.boston.certain import settled
 from worlds.boston.pex import Function, Name, Object, Property
@@ -761,7 +761,7 @@ class Distance(unittest.TestCase):
 
     def test_walking_across_four_cells_retires_only_the_owners_segment(self):
         # Each house starts just west of a border and extends well into its neighbour.
-        cells = [SimpleNamespace(at=(x, y), land=[(b'VHGT', bytes(1093))]) for x in range(-3, 7) for y in (0, 1)]
+        cells = [SimpleNamespace(at=(x, y), land=[(b'VHGT', bytes(1093))], water=None) for x in range(-3, 7) for y in (0, 1)]
         inside = [c for c in cells if 0 <= c.at[0] < 4]
         fringe = [c for c in cells if c not in inside]
         refs = [SimpleNamespace(cell=c.at, place=(4096 * (c.at[0] + 1) - 100, 4096 * c.at[1] + 100, 0, 0, 0, 0), scale=1., merged=None) for c in cells]
@@ -822,6 +822,25 @@ class Around(unittest.TestCase):
             meld.library(Path(folder))
             seen = around.watched(corners, np.ones(6, bool), np.array([[0., 0, 100], [40, 0, 100]]), Path(folder))
         self.assertEqual(seen.tolist(), [True, True, False, False, True, True])
+
+
+class Water(unittest.TestCase):
+    def test_a_cell_has_its_own_water_or_that_of_the_sea_or_none(self):
+        high = lambda flags, *own: block.level({b'DATA': bytes([flags, 0]), **{b'XCLW': struct.pack('<f', v) for v in own}}, 450.)
+        self.assertEqual([high(0), high(0, 20), high(2), high(2, 3.4028234663852886e38), high(2, -100)], [None, None, 450, 450, -100])
+
+    def test_the_sea_from_afar_covers_one_cell(self):
+        v, n, _, c, t = around.sea(SimpleNamespace(at=(-1, 2), water=450.))
+        self.assertEqual([v.min(0).tolist(), v.max(0).tolist()], [[-4096, 8192, 450], [0, 12288, 450]])
+        up = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+        self.assertEqual(up[:, 2].tolist(), [4096. ** 2] * 2)
+
+    def test_the_way_keeps_out_of_deep_water(self):
+        floor = np.array([[400., 380.], [100., 500.]])
+        far = 4096 // route.STEP
+        wide = np.repeat(floor, far, 0)
+        kept = np.isfinite(route.dry(wide, (0, 0), {(0, 0): 450.}))
+        self.assertEqual([kept[0].tolist(), kept[-1].tolist()], [[True, False], [True, True]])
 
 
 

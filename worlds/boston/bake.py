@@ -27,11 +27,12 @@ from worlds.classic import archive
 from worlds.crosscountry.records import children, group, rec, sub
 
 from . import around, distant as lod, meld, nv, shapes, stuff
-from .block import CELL, COMMONWEALTH, Block, form
+from .block import CELL, COMMONWEALTH, WET, Block, form
 from .owned import Files, Shared, number, text
 
 NAME, WORLD = 'FCBoston', 'FCBostonBlock'
 MASTER = 'FalloutNV.esm'
+SEA = 0x30009                                   # the water of the Potomac and of Lake Mead
 OWN = 1 << 24
 MOST_SOLID = 30000                              # triangles in one collision body: their corners are counted with 16 bits
 QUARTER = 2048                                  # units along a quarter of a cell
@@ -477,11 +478,12 @@ def bake(kind, corner, other, folder, places=None, lean=False, far=0, cutouts=Tr
             size = b'' if scale == 1 else sub('XSCL', pack('<f', scale))
             inner += rec('REFR', new(), sub('NAME', base[out]) + size + sub('DATA', pack('<6f', *place)))
         x, y = c.at
-        cell = new()
-        blocks[y // 32, x // 32][y // 8, x // 8] += rec('CELL', cell, sub('DATA', b'\0') + sub('XCLC', pack('<iiI', x, y, 0))) + children(cell, 9, inner)
+        cell, wet = new(), c.water is not None
+        level = sub('XCLW', pack('<f', c.water)) if wet else b''
+        blocks[y // 32, x // 32][y // 8, x // 8] += rec('CELL', cell, sub('DATA', bytes([WET * wet])) + sub('XCLC', pack('<iiI', x, y, 0)) + level) + children(cell, 9, inner)
     where, pictures['textures\\' + MAP] = chart(block.files, block.master)
     low, high = np.min(city, 0) * CELL, (np.max(city, 0) + 1) * CELL
-    head = sub('EDID', WORLD) + sub('FULL', 'Boston') + sub('CNAM', 0x8809b) + sub('DNAM', pack('<2f', 0, -30000)) + where + sub('INAM', 0x8809d)
+    head = sub('EDID', WORLD) + sub('FULL', 'Boston') + sub('CNAM', 0x8809b) + sub('NAM2', SEA) + sub('NAM3', SEA) + sub('NAM4', pack('<f', block.sea)) + sub('DNAM', pack('<2f', 0, block.sea)) + where + sub('INAM', 0x8809d)
     head += sub('DATA', b'\0') + sub('NAM0', pack('<2f', *low)) + sub('NAM9', pack('<2f', *high))
     cells = rec('CELL', root, sub('DATA', b'\0'), 0x400) + children(root, 8, b'')
     for at, parts in sorted(blocks.items()):
