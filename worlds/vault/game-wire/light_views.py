@@ -83,10 +83,10 @@ def paced(seconds=4.):
     return stream_wire.summary(stream_wire.intervals(stream_wire.timing('end')))
 
 
-def turned(row, folder):
+def turned(row, folder, shade):
     """A slow turn on the spot, a fifth of a degree at a time: the shade alone, and the picture without rays to compare."""
     result = {}
-    for mode in (OFF, SHARE):
+    for mode in (OFF, shade):
         show(mode)
         pictures = []
         for step in range(TURNS):
@@ -270,8 +270,9 @@ def run(pid, trial):
             if wire.sight(target) is not True:
                 raise RuntimeError('No picture of ' + row['name'])
             trial.say('light view', row['name'], NAMES[mode], json.dumps(result))
-        if SHARE in modes:
-            trial.say('light turn', row['name'], json.dumps(turned(row, folder)))
+        for mode in (SHARE, LIGHT_SHARE):
+            if mode in modes:
+                trial.say('light turn', row['name'], NAMES[mode], json.dumps(turned(row, folder, mode)))
         trial.say('stood', row['name'], wire.state().get('cell'), stream_wire.position(wire.state()))
     trial.check_shared(traversal=False)
     trial.say('complete')
