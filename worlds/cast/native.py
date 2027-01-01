@@ -80,8 +80,9 @@ def shape(file, name, points, piece, properties, skin=-1, at=(0, 0, 0), turn=STI
 
 
 def bound(points, weights, names, at):
-    """What each bone holds, seen from that bone while everybody stands."""
-    out = P('<13fIB', *STILL.ravel(), 0, 0, 0, 1, len(names), 1)
+    """What each bone holds, seen from that bone while everybody stands. First of all comes the way back to the shape's own place:
+    the game needs it once it moves a face by itself, which it does near the player."""
+    out = P('<13fIB', *STILL.ravel(), *(0. - np.asarray(at, float)), 1, len(names), 1)
     for k, name in enumerate(names):
         back = np.linalg.inv(bones()[name])
         held = np.flatnonzero(weights[:, k] > 0)
@@ -227,8 +228,7 @@ def small(moves):
 def movements(piece):
     """The .tri of a part, and how many points it counts. Speech and moods are moves; lids and glances are places.
 
-    A part that speaks names every mood and glance, also those that leave it as it is, as the game's own faces do: near the player
-    the game asks for the neutral mood, and a face without it vanishes."""
+    A part that speaks names every mood and glance, also those that leave it as it is, as the game's own faces do."""
     points = (piece.points * UNIT - head_place()).astype('<f4')
     seen = {k: v for k, v in piece.moves.items() if np.abs(v).max() > 1e-6}
     if any(k in seen for k in SPOKEN):

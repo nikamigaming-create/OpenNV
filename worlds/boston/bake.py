@@ -440,7 +440,8 @@ def bake(kind, corner, other, folder, places=None, lean=False, far=0):
                     models[out], statics[out] = raw, about
                     placed[c.at].append((out, (*middle, 0, 0, 0), 1.))
         if beyond:
-            made, needs, said = around.surroundings(block, beyond, scenery, hands, np.load(places), drop, folder)
+            made, more, needs, said = around.surroundings(block, beyond, scenery, hands, np.load(places), drop, folder)
+            sheets.update(more)
             wanted.update(needs)
             told.update(said)
             for at, out, raw, hung, about in made:

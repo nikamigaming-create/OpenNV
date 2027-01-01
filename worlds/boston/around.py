@@ -22,6 +22,7 @@ SIZES = (0, 30), (2048, 90), (8192, 200), (16384, 400)              # and how wi
 LESS = (0, 0), (2048, 1), (8192, 2)             # and how many times its pictures are halved once more
 LINES, CLUSTER, LOOKS = 40, 256, 4000           # free lines tried for each triangle, what is seen or not seen together, and ways to look
 TOGETHER = (0, 1), (4096, 2), (12288, 4)        # and how many quarters of a cell to a side make one model
+CUTS = 3, 300                                    # with so many times the triangles, and so many more, a repeated picture stays by itself
 
 EARTH = nv.Finish('textures\\boston\\white.dds', 'textures\\boston\\flat_n.dds', both=True, shiny=False)      # no other surface is plain and has two sides
 
@@ -136,8 +137,26 @@ def watched(corners, hides, eyes, folder):
     return found[group]
 
 
+def spots(groups):
+    """Which surfaces of a model keep their own picture, and where all others get their place on a sheet. The nearest model that shows a picture
+    decides how wide its place is."""
+    own, places, count = {}, {}, Counter()
+    for key, parts in sorted(groups.items()):
+        own[key] = {k for k, r in parts.items() if 'white' in k.diffuse or k.opacity < 1 or meld.pieces(r) > CUTS[0] * len(r[4]) + CUTS[1]}
+        grain = 'plain' if key[0] == 1 else 'small'
+        a = meld.SHEET // meld.TILE[grain]
+        for k in sorted(parts.keys() - own[key]):
+            entry = meld.entry_of(k)
+            if entry not in places:
+                title = f'city-{"whole" if entry[2] == "whole" else "holes"}_{grain}'
+                n = count[title]
+                count[title] += 1
+                places[entry] = f'{title}_{n // (a * a)}', n % a, n // a % a
+    return own, places
+
+
 def surroundings(block, cells, refs, hands, places, drop, folder):
-    """All of it: ([(cell to hang it up in, model, bytes, place, numbers)], pictures needed, numbers). ``cells`` and ``refs`` lie round the block."""
+    """All of it: ([(cell to hang it up in, model, bytes, place, numbers)], sheets of pictures, other pictures needed, numbers). ``cells`` and ``refs`` lie round the block."""
     from . import bake
     meld.library(folder.parent / 'rays')
     inner = np.array([c.at for c in block.cells])
@@ -168,12 +187,14 @@ def surroundings(block, cells, refs, hands, places, drop, folder):
         wide = by(TOGETHER, off(low, low + bake.QUARTER, corner, other))
         colour = np.ones((len(m.v), 4), 'f4') if m.c is None else m.c
         groups[wide, q[0] // wide, q[1] // wide][m.skin].append(meld.picked((m.v, m.n, m.uv, colour), kept))
+    groups = {key: {k: nv.joined(some) for k, some in parts.items()} for key, parts in groups.items()}
+    lone, places = spots(groups)
     out = []
     for (wide, x, y), parts in sorted(groups.items()):
-        points = np.concatenate([r[0] for some in parts.values() for r in some])
+        points = np.concatenate([r[0] for r in parts.values()])
         middle = (points.min(0) + points.max(0)) / 2
         hung = np.r_[np.clip(middle[:2], corner + 64, other - 64), np.clip(middle[2], 0, 2000)].round()
-        meshes = [nv.mesh(k, nv.joined(some, hung)) for k, some in parts.items()]
+        meshes = meld.laid({k: (r[0] - hung.astype('f4'), *r[1:]) for k, r in parts.items()}, lone[wide, x, y], places)
         lo, hi = points.min(0) - hung, points.max(0) - hung
         name = f'boston\\a\\{wide}_{x}_{y}'.replace('-', 'm')
         said = dict(triangles=sum(len(m.t) for m in meshes), shapes=sum(-(-len(m.t) // nv.TRIANGLES) for m in meshes), solid=0,
@@ -181,6 +202,10 @@ def surroundings(block, cells, refs, hands, places, drop, folder):
         told['around_triangles'] += said['triangles']
         told['around_shapes'] += said['shapes']
         out.append((tuple((hung[:2] // CELL).astype(int).tolist()), name + '.nif', nv.model(name, meshes), hung.tolist(), said))
-    told['around_hidden'] = int((~keep).sum())
-    used = {p for parts in groups.values() for k in parts for p in (k.diffuse, k.normal)}
-    return out, {k: wanted[k] for k in used if k in wanted}, dict(told)
+    pages = defaultdict(list)
+    for entry, (name, column, row) in places.items():
+        pages[name].append((entry, column, row, wanted.get(entry[0]), wanted.get(entry[1])))
+    sheets = {title: raw for some in hands.map(meld.sheet, sorted(pages.items())) for title, raw in some.items()}
+    told.update(around_hidden=int((~keep).sum()), around_sheets=len(pages), around_on_sheets=len(places))
+    used = {p for some in lone.values() for k in some for p in (k.diffuse, k.normal)}
+    return out, sheets, {k: wanted[k] for k in used if k in wanted}, dict(told)

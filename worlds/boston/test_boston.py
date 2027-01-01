@@ -346,6 +346,13 @@ class Melding(unittest.TestCase):
         self.assertEqual(len(meshes), 3)
         self.assertEqual(sum(len(m.t) for m in meshes), 560)
 
+    def test_the_city_shares_its_pictures_too(self):
+        near, far, endless, plain = (nv.Finish(f'{n}.dds', f'{n}_n.dds') for n in ('near', 'far', 'endless', 'textures\\boston\\white'))
+        own, places = around.spots({(1, 0, 0): {near: wall(10, 10), plain: wall(10, 10)}, (4, 5, 5): {near: wall(10, 10), far: wall(10, 10), endless: wall(10, 10, 9000)}})
+        self.assertEqual((own[1, 0, 0], own[4, 5, 5]), ({plain}, {endless}))
+        self.assertEqual([places[meld.entry_of(k)][0] for k in (near, far)], ['city-whole_plain_0', 'city-whole_small_0'])
+        self.assertEqual(len(meld.laid({near: wall(10, 10), far: wall(10, 10), endless: wall(10, 10)}, own[4, 5, 5], places)), 3)
+
     def test_a_small_surface_that_repeats_endlessly_is_not_cut(self):
         endless, plain = nv.Finish('a.dds', 'a_n.dds'), nv.Finish('b.dds', 'b_n.dds')
         self.assertGreater(meld.pieces(wall(10, 10, 9000)), meld.CUTS[1])
@@ -548,6 +555,10 @@ class People(unittest.TestCase):
         share = (dots[..., 3] > .27).mean()
         small = texture.as_full(Image.fromarray((dots * 255).astype('u1')).resize((16, 16), Image.BOX), dots[..., 3], .27)
         self.assertGreaterEqual((np.asarray(small)[..., 3] > .27 * 255).mean(), share)
+
+    def test_a_head_knows_the_way_back_to_its_own_place(self):
+        raw = native.bound(np.zeros((1, 3)), np.ones((1, 1)), ['Bip01 Head'], (0., .4, 112.8))
+        np.testing.assert_allclose(struct.unpack_from('<3f', raw, 36), (0, -.4, -112.8), rtol=1e-5)
 
     def test_a_face_that_speaks_names_every_mood_and_glance(self):
         where = np.array([[0, 0, 1.6], [.1, 0, 1.6], [0, 0, 1.7]])

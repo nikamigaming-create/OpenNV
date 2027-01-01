@@ -66,7 +66,7 @@ Game runs start from a real terminal, because Steam is missing in other places. 
 - It lays small pictures on shared sheets of 4,096 pixels. A sheet cannot repeat a picture, so triangles are cut along the repeats. A surface that covers much of a quarter, or that would fall into too many triangles, keeps its own picture.
 - Doors, containers, furniture, loose things and switches stay things of their own, in full detail.
 
-**The city round the block.** Nobody can go there, so it is only what can be seen from the block. Houses get coarser with the distance, small surfaces become plain colours, and every triangle without a free line to some walkable place is left out: 2.3 of 3.6 million in four rings of cells. It hangs in the block's own cells, so it never loads while playing.
+**The city round the block.** Nobody can go there, so it is only what can be seen from the block. Its small pictures lie on shared sheets like those of the block: 999 of them on five sheets took its shapes from 4,462 to 1,455. Houses get coarser with the distance, small surfaces become plain colours, and every triangle without a free line to some walkable place is left out: 2.3 of 3.6 million in four rings of cells. It hangs in the block's own cells, so it never loads while playing.
 
 **Walking paths.** Fallout 4 keeps them like New Vegas does, one mesh a cell, with its own numbers for the links. Ledges that only Fallout 4's people can jump become edges. `paths.parts` says which triangles can be reached from each other. Place people only on the largest part.
 
@@ -75,7 +75,8 @@ Game runs start from a real terminal, because Steam is missing in other places. 
 **Fallout 4's own characters.** Nothing is modelled. What the files give:
 - Everybody with a name has a finished face below `facegendata`, with hair, eyes, mouth and beard as shapes of their own. Each shape has the name of its head part's record, and that says what it is.
 - The movements of a face are the same kind of file in both games (`FRTRI003`). Fallout 4 has about fifty small ones, such as an open jaw or one raised brow. New Vegas wants sounds and moods. `SPEAKS` in `character.py` mixes the one out of the other.
-- New Vegas wants all 38 moods and sounds and all 8 glances named in that file, also the ones that move nothing. Without them Piper's face was there at four metres and gone at two, in the headset. That is the likely reason; `face.cmd` and the guest film look at it.
+- New Vegas moves a face only when the player is within about three metres, and then it uses a part of the skin's data that it ignores before: the way back to the head's own place. With zeros there, the face was right at four metres and gone at two. Look at a converted person up close (`face.cmd`), never only from afar.
+- The game's own faces name all 38 moods and sounds and all 8 glances in the file that moves them, also those that move nothing. Ours do the same.
 - A finished face sometimes has a few points more than the file that moves it. They are matched by their place in the picture.
 - The two skeletons are nearly the same size. Each bone has a partner, and every point goes along with the bones that hold it. Soles stay level. Cloth that swings in Fallout 4 follows the hips and legs.
 - Most shapes are measured from the head, some hats from the floor. The bones of the shape tell which.

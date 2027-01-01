@@ -30,7 +30,7 @@ LEAN_BANDS = (0, .5), (250, 1.5), (600, 3.), (1300, 6.), (2800, 12.)     # the s
 CLUSTER, GUESSES = 48, 40                       # triangles this close together that face one way are seen or not seen together
 BANDS = (0, .3), (250, .8), (600, 1.6), (1300, 3.5), (2800, 7.)     # from this distance to the nearest walker on: how far, in units, a surface may move
 SHEET, EDGE = 4096, 8                            # a sheet of pictures, and the border round a place on it that repeats the other side
-TILE = {'fine': 512, 'plain': 256}               # how wide a place is
+TILE = {'fine': 512, 'plain': 256, 'small': 128}               # how wide a place is
 CLOSE = 420                                     # fine is for what comes nearer than this: the widest pictures, as many as fit on one sheet
 OWN_SHARE, REPEATS = .05, 3.                    # a picture with this part of a quarter's surface, or repeated so often, stays by itself
 CUTS = 4, 1500                                  # with so many times the triangles, and so many more, cutting it along its repeats costs more than drawing it by itself
@@ -259,7 +259,7 @@ def sheet(job):
                 small[..., 3] = 255 if mode == 'whole' else small[..., 3] if mode == 'mixed' else as_open(np.asarray(image)[..., 3], small[..., 3], mode)
             onto[row * tile:(row + 1) * tile, column * tile:(column + 1) * tile] = np.pad(small, ((EDGE, EDGE), (EDGE, EDGE), (0, 0)), 'wrap')
     title = f'textures\\boston\\sheet_{name}'
-    return {title + '.dds': bake.levels(Image.fromarray(day), 'DXT1' if name.startswith('whole') else 'DXT5'), title + '_n.dds': bake.levels(Image.fromarray(bump), 'DXT5')}
+    return {title + '.dds': bake.levels(Image.fromarray(day), 'DXT1' if 'whole' in name else 'DXT5'), title + '_n.dds': bake.levels(Image.fromarray(bump), 'DXT5')}
 
 
 def cut(row, tile):
