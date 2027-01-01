@@ -7,15 +7,11 @@ import math
 import random
 from .atlas import REGIONS
 from .records import SELF
-from .roadside import STYLE,TRACK,RAILHEAD
+from .roadside import TRACK,RAILHEAD
 
 def yards(scene):
     r=scene.r
     rng=random.Random(r.seed*4727+48)
-    grass,cactus,tree=0xf9dc1,0xec015,STYLE[r.number-1][0]
-    plants=((0xec014,0xec019,cactus,0xe8b32,0x11650c) if r.number<4 else
-            (0x11650c,0x155ad,0xec8d3,0x11650c) if r.number==4 else
-            (0x155ad,0xec8d3,grass,grass,0xec8d2))
     grade=scene.terrain.ground
     zones=list(scene.sites)+getattr(scene,'landings',[])
     def free(x,y,size):
@@ -28,6 +24,7 @@ def yards(scene):
         ox=r.end_x if end else r.lane
         oy=r.town_y
         height=3220 if end else 4350
+        plants=scene.terrain.country.at(ox,oy).scrub
         def local(u,v):return ox+r.side*u,oy+v
         def outside(x,y):
             u,v=(x-ox)*r.side,y-oy
@@ -46,7 +43,7 @@ def yards(scene):
             x,y=local(u,v)
             if not outside(x,y) or not free(x,y,228):continue
             if end and u<0 and abs(v)<765:continue
-            n=rng.choice(tree)
+            n=rng.choice(plants)
             sc=rng.uniform(.68,1.4)
             pos(n,x,y,-12 if n<0xe0000 else -5,sc)
             reserve(x,y,87)
@@ -70,7 +67,7 @@ def yards(scene):
             pos(n,x,y,-2,rng.uniform(.38,.93))
             reserve(x,y,32)
             if rng.random()<.59:
-                pos(grass if r.number>=4 else rng.choice((0xec019,0x11650c)),x-49,y+38,-2,rng.uniform(.35,.68))
+                pos(rng.choice(plants),x-49,y+38,-2,rng.uniform(.35,.68))
         # Soft stains and broken concrete on the edges of the actual lanes.
         for _ in range(138):
             u=rng.choice((-1,1))*rng.uniform(313,715)

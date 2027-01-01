@@ -372,19 +372,29 @@ class Surface:
             cut=ease((2432+900*far*wander(1500,1700)-np.abs(channel))/(1420+500*far*wander(2300,1100)))*ease((6800+1500*wander(900,1100)-relx)/(2300+1300*wander(1300,700)))
             floor=r.water-270 if r.water>-4096 else r.ridge-830
             bed=bed*(1-cut)+(floor+64*np.sin(y/256+x/520))*cut
+            gorge=cut>.02
+        else:gorge=False
         flyovers.finish(self,bed,x,y)
         from . import mainstreet
         mainstreet.seat(self,bed,segment)
-        from . import blasts,passes,stages
+        from . import blasts,countries,passes,stages
+        before=bed.copy()
         passes.rise(self,x,y,bed)
-        stages.claim(self,x,y)
+        range_=bed!=before
+        stages.claim(self,x,y,() if through else stages.spots(r))          # the scenes belong to the road with its bends
         stages.shape(self,x,y,bed)
         self.blast=blasts.press(self,x,y,bed)
+        if not through:
+            # A wall that is meant to be there begins a good way from the road, or there would be no room for its rocks.
+            keep=countries.sheer(self,bed.shape)|gorge|range_
+            for hole in self.blast:
+                keep|=(np.hypot(x-hole.x,y-hole.y)<.8*hole.wide)&(self.onroad>1900)
+            landforms.settled(bed,(self.onroad>500)&(pad>200)&(self.lots>0),np.maximum(keep&(self.onroad>1050),ease((self.onroad-3800)/1400)))
+        landforms.worn(bed,(self.onroad>700)&(pad>200)&(self.lots>200))
+        if not through:countries.flood(self,bed)
         self.heights=np.rint(bed/8).astype('int16')
         self.normals=self.make_normals()
-        self.stone=landforms.stony(r,self.heights.shape)
-        self.growth=landforms.thick(r,self.heights.shape)
-        self.paint(x,y,ridges)
+        self.paint(x,y,ridges,through)
 
     def slant(self,line):
         """How much longer a step along a road is than a step due north, row by row."""
@@ -423,8 +433,8 @@ class Surface:
         k=127/np.sqrt(nx**2+ny**2+1)
         return np.rint(np.stack((k*nx,k*ny,k),axis=2)).astype('i1')
 
-    def paint(self,x,y,a):
-        from . import blasts
+    def paint(self,x,y,a,through):
+        from . import blasts,countries
         r=self.r
         patch,grain=landforms.mottling(r,self.heights.shape)
         self.hills=np.clip(ease(self.shoulder/2500)*.62+patch,0,1)
@@ -434,7 +444,7 @@ class Surface:
         self.asphalt=np.maximum(self.asphalt,.73*(1-ease((np.hypot(x-r.end_x,y-r.town_y)-760)/330)))
         shade=.77+.3*a+grain
         shade-=.16*ease(self.shoulder/2300)+.05*ease((self.droad-175)/130)
-        rut=1-ease(np.abs(self.dvalley-126)/132)
+        rut=(1-ease(np.abs(self.dvalley-126)/132))*(1-ease((np.abs(y)-r.mouths-900)/500))
         # Narrow areas of worn gravel on the active frontages, burnt into
         # the actual soil. Keep the centre dark enough to guide at dusk.
         border=ease((self.street-277)/130)*(1-ease((self.street-830+142*patch)/391))
@@ -442,10 +452,17 @@ class Surface:
         self.dirt=np.maximum(self.dirt,border*(.84+.25*patch))
         shade-=.12*rut+.09*self.asphalt+.036*yard
         shade+=border*(.14+.12*patch)+walk*.11
-        tint=np.array([(251,236,212),(247,218,201),(248,234,215),(241,233,209),
-                       (214,231,223),(224,230,229),(215,223,233),(228,223,216)])[r.number-1]
         shade=blasts.scorch(self,x,y,shade)
-        self.color=np.rint(np.clip(shade[:,:,None]*tint,46,255)).astype('u1')
+        if through:
+            self.color=np.rint(np.clip(shade[:,:,None]*countries.ROAD[r.number-1],46,255)).astype('u1')
+            return
+        # Behind a tunnel the road goes on inside the hill, and nothing of it shows on top.
+        above=ease((np.abs(y)-r.mouths-900)/500)
+        self.dirt*=1-above
+        self.asphalt*=1-above
+        self.country=countries.Country(self)
+        paved=np.maximum(ease(self.dirt/.6),self.asphalt)
+        self.color=np.rint(self.country.paint(shade,paved,blasts.burnt(self,x,y))).astype('u1')
 
     def route(self,y,branch=False,alt=False):
         axes=(self.detour if alt else self.branch,self.low) if branch else (self.alt if alt else self.main,self.level)
@@ -458,12 +475,6 @@ class Surface:
         if i<0 or j<0 or i>=self.onroad.shape[1] or j>=self.onroad.shape[0]:return True
         return min(self.parcel[j,i],self.lots[j,i])<pad+92
 
-    def stony(self,x,y):
-        """How rocky the ground is here: 0 for open ground, up to 1 in the middle of a field of rocks."""
-        return min(1.,max(0.,2.4*self.at(self.stone,x,y)))
-    def thicket(self,x,y):
-        """How close plants stand here, from 0 to 1."""
-        return self.at(self.growth,x,y)
     def at(self,field,x,y):
         rows,cols=field.shape
         v,u=round((y-self.y0)/128)+1,round((x-self.x0)/128)+1
@@ -510,8 +521,8 @@ class Surface:
         return low
 
     def cell(self,x,y,*,brush=None):
+        """The LAND record of a cell. ``brush`` is the one plant cover where there are no lands: along the road in one piece, its airfield and its coast."""
         r=self.r
-        if brush is None:brush=landforms.BRUSH[r.number-1]
         from .records import sub,P
         x0,y0=(x*CELL-self.x0)//128,(y*CELL-self.y0)//128
         z=np.s_[y0+1:y0+34,x0+1:x0+34]
@@ -525,14 +536,19 @@ class Surface:
         raw=sub('DATA',P('<I',31))+sub('VNML',self.normals[y0:y0+33,x0:x0+33].tobytes())
         raw+=sub('VHGT',P('<f',float(h[0,0]))+diff.astype('i1').tobytes()+bytes(3))
         raw+=sub('VCLR',self.color[z].tobytes())
-        for q in range(4):
-            raw+=sub('BTXT',P('<IBBH',r.soil,q,0,0xffff))
+        skins=[]
         for q in range(4):
             a=y0+1+16*(q//2)
             b=x0+1+16*(q%2)
-            for l,(form,v) in enumerate(((r.hill,self.hills),(brush,self.grass),
-                                         (r.trail,self.dirt),(0x1f95c,self.asphalt))):
-                block=v[a:a+17,b:b+17].ravel()
+            window=np.s_[a:a+17,b:b+17]
+            roads=[(form,v[window]) for form,v in ((r.trail,self.dirt),(0x1f95c,self.asphalt)) if v[window].max()>.019]
+            if hasattr(self,'country'):(base,_),*ground=self.country.quarter(window,len(roads))
+            else:base,ground=r.soil,[(r.hill,self.hills[window]),(brush or landforms.BRUSH[r.number-1],self.grass[window])]
+            raw+=sub('BTXT',P('<IBBH',base,q,0,0xffff))
+            skins.append(ground+roads)
+        for q,layers in enumerate(skins):
+            for l,(form,v) in enumerate(layers):
+                block=v.ravel()
                 ids=np.nonzero(block>.019)[0]
                 if not len(ids):continue
                 pairs=np.empty(len(ids),dtype=[('i','<u4'),('v','<f4')])

@@ -43,6 +43,7 @@ GIANTS = ((0x142547, 0x601e0db), (0x177f96, 0x6042842), (0x60c0a2f, 0x17b7a2), (
           (0x8008681, 0xf53b1), (0x90a26, 0x7f8d0), (0x60193ca, 0x60c09ff), (0xe8d0e, 0x10515f))
 TIPPED = 0x9002d28, 0x8008681, 0x177f96         # those that stand on a pole or a foot: thrown, they lie
 CLEAR = 430                                     # from the middle of a road to the nearest edge of a thing
+VERGE = 180                                     # and to whatever a thing that has fallen over stretches out
 
 
 @lru_cache(None)
@@ -145,6 +146,16 @@ def lay(scene, base, x, y, yaw=0, pitch=0, roll=0, *, scale=1, sunk=.12):
     scene.stat(base, x, y, z - sunk * min(height, 420), yaw, scale=scale, pitch=pitch, roll=roll)
 
 
+def lay_beside(scene, base, x, y, yaw=0, pitch=0, roll=0, *, scale=1, sunk=.12):
+    """The same for a thing that was thrown, which must not reach into a road: a mast is long, and falls where it likes."""
+    t = scene.terrain
+    points = outline(base) @ turned(yaw, pitch, roll) * scale
+    if min(t.clearance(x + dx, y + dy) for dx, dy, _ in points) < VERGE:
+        return False
+    lay(scene, base, x, y, yaw, pitch, roll, scale=scale, sunk=sunk)
+    return True
+
+
 def hang(terrain, base, x, y, yaw=0, pitch=0, roll=0, scale=1):
     """How far the ground falls away under the foot of a standing thing: so much deeper it has to stand for no corner to hang."""
     points = outline(base) @ turned(yaw, pitch, roll) * scale
@@ -172,7 +183,8 @@ class Thrower:
         self.scene, self.terrain = scene, scene.terrain
         self.rng = random.Random(scene.r.seed * 7919 + scene.r.number)
         # One has to be able to read a sign, so nothing lands in front of it.
-        self.taken = np.array([(x, y, 90) for x, y in scene.put] + [(x, y, 420) for x, y in scene.signs] or [(1e9, 1e9, 0)], float)
+        self.taken = np.array([(x, y, 90) for x, y in scene.put] + [(x, y, 420) for x, y in scene.signs] +
+                              [(x, y, .8 * half) for x, y, half in scene.cliffs] or [(1e9, 1e9, 0)], float)
 
     def free(self, x, y, room):
         t = self.terrain
@@ -207,7 +219,8 @@ class Thrower:
             else:
                 over = rng.choice((-1, 1)) * rng.uniform(24, 95)
         yaw, pitch, roll = resting(self.terrain, x, y, way, max(128, .5 * max(wide, deep) * scale), long, over)
-        lay(self.scene, base, x, y, yaw % 360, pitch, roll, scale=scale, sunk=rng.uniform(.08, .24))
+        if not lay_beside(self.scene, base, x, y, yaw % 360, pitch, roll, scale=scale, sunk=rng.uniform(.08, .24)):
+            return False
         self.take(x, y, .8 * min(reach(base, scale), 1100))
         return True
 
@@ -234,7 +247,7 @@ def craters(thrower):
                 down = along_slope(t, x, y, bearing)
                 if lean and off > .68 * far * blast.wide:
                     down *= rng.uniform(.25, .6)
-                lay(scene, rng.choice(bases), x, y, rng.randrange(360), *fallen(bearing, down + rng.uniform(-4, 1)), scale=rng.uniform(*scale), sunk=.16)
+                lay_beside(scene, rng.choice(bases), x, y, rng.randrange(360), *fallen(bearing, down + rng.uniform(-4, 1)), scale=rng.uniform(*scale), sunk=.16)
                 thrower.take(x, y, 60)
 
     for blast in t.blast:
@@ -274,7 +287,7 @@ def craters(thrower):
                 turn = 2 * math.pi * (n + rng.random()) / 16
                 x, y = blast.x + (off := wide * rng.uniform(.8, 1.35)) * math.sin(turn), blast.y + off * math.cos(turn)
                 if thrower.free(x, y, 90):
-                    lay(scene, rng.choice(DEAD_TREES), x, y, rng.randrange(360), *fallen(math.degrees(turn) + 180, rng.uniform(18, 62)), scale=rng.uniform(.9, 1.4), sunk=.2)
+                    lay_beside(scene, rng.choice(DEAD_TREES), x, y, rng.randrange(360), *fallen(math.degrees(turn) + 180, rng.uniform(18, 62)), scale=rng.uniform(.9, 1.4), sunk=.2)
                     thrower.take(x, y, 60)
         elif blast.kind == 'silo':
             ring(blast, 5, 1.1, 1.7, (WARHEAD, DRUM, TOXIC), flat=.8)
@@ -293,7 +306,7 @@ def craters(thrower):
             x, y = blast.x + rng.uniform(.95, 1.25) * wide * math.sin(turn), blast.y + rng.uniform(.95, 1.25) * wide * math.cos(turn)
             stone = dict(base=rng.choice((STONES, STONES, CRATER_RUBBLE)), x=x, y=y, yaw=rng.randrange(360), scale=rng.uniform(.5, 1.3) * small, sunk=.35)
             if scene.legible(x, y, 480):
-                lay(scene, **stone)
+                lay_beside(scene, **stone)
         warned(thrower, blast)
 
 

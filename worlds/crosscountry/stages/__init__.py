@@ -69,11 +69,11 @@ def spots(r):
         return ()
 
 
-def claim(surface, x, y):
-    """Finds every scene its ground, keeps it, and shapes it. To be asked before anything else takes free ground."""
+def claim(surface, x, y, wanted):
+    """Finds every one of the ``wanted`` scenes its ground, keeps it, and shapes it. To be asked before anything else takes free ground."""
     surface.stages = []
     free = np.minimum(np.minimum(surface.onroad, surface.parcel), surface.lots)
-    for spot in spots(surface.r):
+    for spot in wanted:
         turn = surface.heading(spot.along * UNIT, spot.low)
         for further in range(0, GIVE, 128):
             off = spot.off + math.copysign(further, spot.off) if spot.off else 0

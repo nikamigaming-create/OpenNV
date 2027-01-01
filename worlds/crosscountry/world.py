@@ -17,9 +17,10 @@ class Scene:
         self.sites=[]
         self.put=[]
         self.signs=[]
-        self.distant=[]
         self.standing=[]                # everything that somebody could walk into, also what stands here only on some trips
+        self.standing_when=[]           # the same with its condition: most things are always here, some only with one way of a road
         self.haunts=[]                  # where somebody lives: (x, y, how far round it they roam)
+        self.quarters=[]                # what stays clear of plants for them: (x, y, radius)
         self.meshes=[]
         self.landmarks=[]
         self.navs=[]
@@ -27,7 +28,7 @@ class Scene:
         if z is None:z=self.terrain.ground(x,y)
         placed=base,x,y,z+dz,(yaw,kw.get('pitch',0),kw.get('roll',0)),kw.get('scale',1)
         self.standing.append(placed)
-        if not kw.get('extra'):self.distant.append(placed)
+        self.standing_when.append((placed,kw.get('extra',b'')))
         self.serial+=1
         if self.serial==0x8000:self.serial=MORE[0]          # the numbers between belong to rooms, letters and waysides
         self.put.append((x,y))
@@ -106,8 +107,6 @@ class Scene:
         from .navigation import append_patches
         r=self.r
         t=self.terrain
-        self.pavement()
-        self.lanes()
         if getattr(self,'ports',()):
             from .navigation import bake
             from .interiors import outside

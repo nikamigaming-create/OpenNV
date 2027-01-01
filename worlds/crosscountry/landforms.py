@@ -4,13 +4,17 @@ The fields stay fixed for a district. The surveyor blends them into road
 shoulders before the cell compiler quantizes the result to LAND heights.
 """
 import numpy as np
-from .records import rec,sub,SELF
 from PIL import Image
 
-# The engine caches grass by XY between worldspaces. Our LTEX records use
-# the local soil material but no automatic GNAM. Keep roads and porches
-# clear. Native plants are placed on the finished LAND in verges.py.
+# The engine keeps its grass by x and y. Who goes straight from one outdoor world to the same place of another one still sees the
+# grass of the first there; after a room inside it is gone. Our tunnels come out far from where they went in, so the lands may
+# have grass of their own (countries.py). A new door from outdoors to outdoors has to lead at least 20,000 units away.
+
+# The plant cover of each stretch of the long road in one piece. The stretches themselves have lands (countries.py).
 FOLIAGE=(0xa795a,0x61eae,0x63a8d,0x357be,0x1695b7,0x103ffa,0x4316d,0x112815)
+BRUSH=FOLIAGE
+
+TOOTH=96                                        # a point of the land that stands so far over all its neighbours is no hill
 
 def fade(s):
     s=np.clip(s,0.,1.)
@@ -79,20 +83,47 @@ def rained(r,land,shoulder):
     fine=(cut[v][:,u]*(1-p)+cut[v][:,u+1]*p)*(1-q)+(cut[v+1][:,u]*(1-p)+cut[v+1][:,u+1]*p)*q
     return fine*fade((shoulder-250)/1700)
 
-def thick(r,shape):
-    """Where plants stand close together: 1 inside a thicket, 0 on the open ground between."""
-    cloud=bands(shape,523*r.seed+19)
-    return np.clip(.3+2.3*cloud(3300,3900)+1.2*cloud(1250,1400),0,1)
+def worn(land,free):
+    """Where two steep walls meet, single points are left standing like teeth. Takes them down, and fills the single holes.
+
+    Only what differs from most of what lies round it is touched, so the edge of a cliff stays as sharp as it is.
+    """
+    round_it=[(a,b) for a in (-1,0,1) for b in (-1,0,1) if a or b]
+    for _ in range(6):
+        middle=np.median(np.stack([np.roll(land,step,(0,1)) for step in round_it]),0)
+        tooth=(np.abs(land-middle)>TOOTH)&free
+        tooth[[0,-1]]=tooth[:,[0,-1]]=False
+        land[tooth]=(.25*land+.75*middle)[tooth]
+
+
+STEEP=.85                                      # a slope along one of the two ways of the grid: 40 degrees, and 50 across it
+WALL=6.5                                        # and a wall. The game keeps a step of at most 1016 between two points of the land
+
+def settled(land,free,sheer):
+    """Lets every steep slope slide down until it lies, as far as it is not ``sheer`` (0 to 1). What is taken off above comes to rest at its foot.
+
+    The engine draws the picture of the ground out from top to bottom on a wall. Where one is wanted, rock stands before it (cliffs.py).
+    """
+    gives=free.astype('f4')
+    most=128*(STEEP+(WALL-STEEP)*sheer.astype('f4'))
+    pairs=[(upper,lower,np.maximum(most[upper],most[lower])) for upper,lower in ((np.s_[:-1],np.s_[1:]),(np.s_[:,:-1],np.s_[:,1:]))]
+    lies=land.astype('f4')
+    for _ in range(260):
+        for upper,lower,limit in pairs:
+            fall=lies[upper]-lies[lower]
+            slides=.25*(fall-np.clip(fall,-limit,limit))
+            # What may not move takes nothing off, but something can come to rest at it.
+            down=np.maximum(slides,0)*gives[upper]
+            up=np.maximum(-slides,0)*gives[lower]
+            lies[upper]+=(up-down)*gives[upper]
+            lies[lower]+=(down-up)*gives[lower]
+    land+=np.where(free,lies-land,0)
+
 
 def swell(r,shape,shoulder):
     """Long low waves of the ground, that lead no straight line along with the road."""
     cloud=bands(shape,151*r.seed+31)
     return (90,60,60,330,60,250,60,230)[r.number-1]*(cloud(6300,5200)+.4*cloud(2300,2600))*fade((shoulder-250)/2400)
-
-def stony(r,shape):
-    """Where rock comes to the surface: in fields, with open ground between them. Above 0 there is some."""
-    cloud=bands(shape,389*r.seed+61)
-    return 1.5*cloud(7400,9100)+1.1*cloud(2300,2700)-(.34,.26,.2,.75,.5,.6,.3,.55)[r.number-1]
 
 # What the land does beside the road: (where its foot is, how far it takes to rise, how high it gets against the peaks of the
 # stretch). A fall goes down instead: the road runs along an edge, and one looks out over what lies below.
@@ -217,13 +248,6 @@ def escarpment(r,x,y,shoulder,main,alt,low):
     green=fringe*patches
     return height,erosion,green
 
-BRUSH=tuple(SELF+0x1700+i for i in range(8))
-
 def soils(files):
-    found={i:(src,dict(fields)) for src in files for i,fields in src.named(b'LTEX') if i in FOLIAGE}
-    data=bytearray()
-    for n,(old,new) in enumerate(zip(FOLIAGE,BRUSH,strict=True),1):
-        src,d=found[old]
-        body=sub('EDID',f'FCWGround{n}')+sub('TNAM',src.form(d[b'TNAM']))
-        data+=rec('LTEX',new,body+sub('HNAM',d[b'HNAM'])+sub('SNAM',d[b'SNAM']))
-    return bytes(data)
+    from .countries import soils as ground
+    return ground(files)

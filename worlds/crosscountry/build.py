@@ -5,6 +5,7 @@ from collections import Counter
 from .records import *
 from .. import options
 from ..names import ROAD
+from ..farland.make import make
 from .dialogue import conversations,cast,journals,subject,state
 from .identity import GLOBALS,OPTIONS,g
 from .atlas import REGIONS
@@ -12,11 +13,11 @@ from .stories import JOBS
 from .survey import world_parents,parent
 from .gates import GATES,posts,fixtures
 from .world import Scene
-from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights,mouths,strewn,occluders,stages
+from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights,mouths,strewn,occluders,stages,clearway,life,life_cast
 from .survey_streets import footprints
 
 def compile_land(files,only=()):
-    """All stretches, or ``only`` some of them to look at, which then have no far land."""
+    """All stretches, or ``only`` some of them to look at."""
     from .witnesses import populate
     from .provisions import garden,sounds
     db=world_parents(files)
@@ -54,6 +55,7 @@ def compile_land(files,only=()):
         populate(s)
         garden(s)
         sounds(s)
+        life.reserve(s)
         weathering.yards(s)
         verges.build(s)
         strewn.build(s)
@@ -62,7 +64,12 @@ def compile_land(files,only=()):
         if issues:raise ValueError(issues)
         from .cartography import generate
         generate(s.terrain)
+        s.pavement()
+        s.lanes()
+        life.build(s)                                      # last, for they have to go round all the rest
+        clearway.check(s)
         roads+=s.write()
+        life.settled(s)
         home=interiors.base(r)
         chambers[home]=interiors.room_body(s)
         for door,(mesh,triangle) in s.door_triangles.items():
@@ -74,11 +81,6 @@ def compile_land(files,only=()):
             chambers[i]=waysides.room(s,entry,SidePlan(r,entry['index']))
             doors[i+3]=[i+2]
         grid+=s.meshes
-        from .skyline import cook
-        from .horizon import prepare
-        if not only:
-            cook(s)
-            prepare(s.terrain)                             # without it the land ends in haze two squares from the driver
         info['roads'].append(dict(id=r.number,region=r.name,world=r.key,
           stalls=s.stalls,shops=s.shops,people=s.bystanders,
           crops=s.garden,workshops=s.workshops,
@@ -117,6 +119,7 @@ def main():
     ap.add_argument('--signs',action='store_true')
     ap.add_argument('--reuse-land',action='store_true',help='For dialogue or script iteration on an unchanged atlas')
     ap.add_argument('--only',type=int,nargs='+',default=(),help='Some stretches only, to look at them while working on them. Never to be played')
+    ap.add_argument('--near',action='store_true',help='Leave the far land as it is, for a quick look at something near')
     args=ap.parse_args()
     files=tuple(sources())
     DATA.mkdir(parents=True,exist_ok=True)
@@ -165,7 +168,9 @@ def main():
     add('KEYM',keys)
     add('NOTE',letters+post+memos)
     actors,people=cast(files)
-    add('NPC_',actors+towns.workers(people)+episodes.guests(people)+witnesses.actors(people))
+    travellers,animals=life_cast.records()
+    add('NPC_',actors+towns.workers(people)+episodes.guests(people)+witnesses.actors(people)+travellers)
+    add('CREA',animals)
     from .skies import definitions
     weather,climate=definitions(files)
     add('WTHR',weather)
@@ -180,6 +185,8 @@ def main():
     tmp.write_bytes(raw)
     tmp.replace(dest)
     print(dest,len(raw),dict(counts))
+    if not (args.reuse_land or args.near):
+        make(DATA,ESP,[r.key for r in REGIONS if not args.only or r.number in args.only])       # without it the land ends in haze two squares from the driver
     # The plugin and the scripts that switch its pieces belong together. Old scripts leave new pieces switched off for good.
     if not args.only:
         from .runtime import generate

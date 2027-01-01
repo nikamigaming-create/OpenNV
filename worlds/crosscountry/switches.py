@@ -11,7 +11,7 @@ import numpy as np
 from .records import SELF,sub,P,marker
 from .atlas import REGIONS,M,crossover
 from .routes import section
-from .roadside import STYLE,NAMES,tolls
+from .roadside import NAMES,tolls
 
 CHOICES=('NorthBend','SouthBend','NorthWash','SouthWash')
 def key(r,index):return r.world+0x500+index
@@ -149,7 +149,7 @@ def landmarks(scene,n):
             if gap>1140 and rng.random()<.37:
                 scene.stat(0x11987b,xx,yy,dz=-48,yaw=rng.randrange(360),scale=1.18,extra=condition)
             else:
-                scene.stat(rng.choice(STYLE[r.number-1][0]),xx,yy,dz=-9,yaw=rng.randrange(360),extra=condition)
+                scene.stat(rng.choice(t.country.at(xx,yy).scrub),xx,yy,dz=-9,yaw=rng.randrange(360),extra=condition)
         # Somebody lit fires where the two branches part, so that a driver sees which one is open. Further on
         # there is only one now and then.
         apart=sorted(yy for gap,yy in wide if gap>=100)
