@@ -100,6 +100,15 @@ One Papyrus function on one thing becomes one text file, which xNVSE and JIP LN 
 
 It refuses waits, parallel calls, dialogue scenes, settlements, and structs.
 
+The first runs in the game taught four things that no test outside it shows:
+
+- A script in `NVSE/plugins/scripts` is one piece. One order that the game does not know, and nothing in it runs, without a word. The trial now asks the game about each line first.
+- `SetOnNoteAddedEventHandler` takes a script and 1 or 0, and no note. The script gets every note and has to look itself.
+- `SetOnQuestStageEventHandler` only calls a script that takes the quest and the stage.
+- What is set at the main menu is gone once a game begins. So the start script is an `ln_` file, which runs at every loaded game.
+
+`set FC_BOSTON_ASK=1` before `quest.cmd` keeps a game open for five minutes after a failure. A script in `walks/ask.txt` is answered in `walks/told.txt`.
+
 `compile.cmd` lets New Vegas itself compile a random part of the result. That a script compiles says that the game understands it, not that it does the same as before.
 
 To translate another quest, give `quest.py` its number and fill in `CAST`: which New Vegas thing stands in each place of the quest.

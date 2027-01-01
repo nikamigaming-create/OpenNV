@@ -104,6 +104,17 @@ The owner's decisions of 31 December 2026: the goal is the whole of Fallout 4, n
 
 People and the city, decided the same day: every Fallout 4 character becomes a real New Vegas and TTW character, with its own face, body and clothes on New Vegas's skeleton, and with its animations, AI and factions. `character.py` converts one by name in about 15 seconds, and seven very different ones came out right in a drawing: Piper, Nick Valentine, Hancock, Deacon, MacCready, Preston Garvey and Mama Murphy. Fallout 4 has 491 named people with a finished face. A random 60 of them convert without an error: 48 at the first try, the other 12 after three faults were found and repaired. Those 60 were not looked at one by one. Boston has 49 New Vegas people on Fallout 4's own walking paths who walk, sit, talk, work and stand guard. The city does not end at the block: `bake.py --around` adds the city round it as it looks from the block, without what no place in it can see. Four rings of cells make the block 3,051,683 triangles and 5,428 shapes. Boston is not split into districts with loading doors unless this fails to fit in memory.
 
+The quest, played on 31 December 2026: Fallout 4's treasure hunt "RETreasureHuntSC03" runs in the melded block from start to finish in flat New Vegas. In one private run he walked to the dead mercenary, took the note, read it in the Pip-Boy, got the goal and the map marker, walked to the suitcase, took the rifle, and the quest ended. Keys walked, used and closed. The trial did by order what a player does with the mouse: turn the head, point at a line, click on a button. No stage was set by the trial.
+
+| Part of the quest | Done by |
+| --- | --- |
+| 22 files of script for its steps, and 5 that lay down what the editor had set | The translator |
+| Six small scripts: when the hunt begins, four that pass on an event, one that passes on a stage | Written by hand, the same kind for every quest |
+| The body, its place, the suitcase, the rifle, the marker and the name of the place | Chosen by hand, because Fallout 4 picks them while playing |
+| Stages 10 and 1000, the shared script for chance meetings, two ghouls at the suitcase | Left out |
+
+`python -m worlds.boston.count` reads all 9,571 scripts of Fallout 4 and its add-ons. The translator takes 12,761 of 27,538 functions, 46%, and 5,065 scripts whole. The largest reasons for the rest: orders that New Vegas does not have (3,527), dialogue scenes (1,575), listening to other things (993), settlements, which are left out on purpose (900), Fallout 4's own values (636), and waits (598). Another 5,504 only need one of those. So a small quest works now, and a story quest does not until dialogue scenes are converted.
+
 **How they stay together.** One private New Vegas at a time, through `local/bench/lane.sh`, the two lines taking turns. Building and checking files goes on beside a running game. A change to shared harness files under `worlds/vault/game-wire` runs both lines' tests before it is committed. Films for the Long Haul use the flat graphics layer once it has passed its own checks, so each film also tests it.
 
 **TTWVR stays in charge in VR. This is a hard rule.**
