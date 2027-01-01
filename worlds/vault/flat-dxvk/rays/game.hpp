@@ -488,6 +488,30 @@ struct Reader {
                        [&](const Lamp& a, const Lamp& b) { return gap(a) < gap(b); });
       out.lamps.resize(maxLamps);
     }
+    findBeds(out.lamps);
+  }
+
+  // Glowing plants stand in beds, each with small, deep green or blue lamps of
+  // one kind. A jukebox shines just as cold, but alone, and the cold lamps of a
+  // bunker are larger and paler.
+  static void findBeds(std::vector<Lamp>& lamps) {
+    auto cold = [](const Lamp& l) {
+      return l.radius < 150 && std::max(l.colour[1],l.colour[2]) > 1.6f*l.colour[0];
+    };
+    for (Lamp& lamp : lamps) {
+      if (lamp.own > 0 || !cold(lamp)) continue;
+      int alike = 0;
+      for (const Lamp& other : lamps) {
+        if (&other == &lamp || other.own > 0 || std::abs(other.radius-lamp.radius) > .25f*lamp.radius) continue;
+        float gap = 0, tint = 0;
+        for (int i=0; i<3; ++i) {
+          gap += (other.place[i]-lamp.place[i])*(other.place[i]-lamp.place[i]);
+          tint += std::abs(other.colour[i]-lamp.colour[i]);
+        }
+        alike += gap < 700.f*700.f && tint < .4f*(lamp.colour[0]+lamp.colour[1]+lamp.colour[2]);
+      }
+      if (alike >= 2) lamp.own = -1;
+    }
   }
 
   static void* named(void* object, const char* name, int depth) {

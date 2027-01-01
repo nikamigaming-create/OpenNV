@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo TTW   /   OpenNV flat playtest   /   Ray-traced light
+echo TTW   /   OpenNV flat playtest   /   Ray tracing
 echo Start Steam first. Keep this window open while playing.
 if not exist "lighting\ray.json" (
   echo Use the local playtest folder with the lighting build installed.

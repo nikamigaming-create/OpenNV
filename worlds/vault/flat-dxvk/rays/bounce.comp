@@ -173,7 +173,7 @@ vec3 look(vec3 from, vec3 towards, uint lookIndex) {
     vec3 place = from+towards*t+n*.5, light = lamps(place,n,lookIndex);
     float sunny = dot(n,eye.sun);
     // In a room the game's sun is only a fill light, which no wall casts back.
-    if (eye.indoors == 0 && sunny > 0. && dot(eye.sunColour,vec3(1)) > .01 && !blocked(place,eye.sun,.5,eye.reach))
+    if (eye.indoors == 0 && sunny > 0. && dot(eye.sunColour,vec3(1)) > .01 && !blocked(place,skyward(),.5,eye.reach))
         light += eye.sunColour*sunny;
     // The game's even light stands for all that comes from around. The closer
     // the wall, the less of it gets in between.

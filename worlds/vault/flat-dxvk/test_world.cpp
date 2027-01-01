@@ -286,6 +286,15 @@ int main() {
   Reader again{vertexClass,indexClass,lit,textureClass,{nullptr,&hand}};
   again.light(&scene,&tes);
   check(lit.eye.flashlight == 1 && lit.lamps.size() == 1 && lit.lamps[0].own == 1,"the Pip-Boy light");
+  // Three cold lamps close together are a bed of glowing plants. One alone, or a warm one among them, is not.
+  auto shines = [](float x, float red, float green) { Lamp l{}; l.place[0] = x; l.radius = 128; l.colour[0] = red; l.colour[1] = green; l.colour[2] = .1f; return l; };
+  std::vector<Lamp> glow{shines(0,.2f,.5f),shines(200,.2f,.5f),shines(400,.2f,.5f),shines(300,.9f,.5f),shines(3000,.2f,.5f)};
+  Reader::findBeds(glow);
+  check(glow[0].own == -1 && glow[1].own == -1 && glow[2].own == -1,"a bed of glowing plants");
+  check(glow[3].own == 0 && glow[4].own == 0,"a warm lamp and a lonely cold one");
+  std::vector<Lamp> bunker{shines(0,.4f,.5f),shines(200,.4f,.5f),shines(400,.4f,.5f)};
+  Reader::findBeds(bunker);
+  check(bunker[0].own == 0 && bunker[1].own == 0 && bunker[2].own == 0,"the pale lamps of a bunker");
   // The flashlight sits on the left hand where there is one, and else on the brow or about where a hand is.
   lit.eye = out.eye;
   again.torch();

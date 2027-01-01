@@ -46,6 +46,7 @@ def arguments(argv):
     parser.add_argument('--light-films', action='store_true', help='the plan holds films, taken in the ordinary window size, or in stereo from the right eye of the simulated headset')
     parser.add_argument('--light-modes', type=int, nargs='+', choices=(-1, 0, 2, 3, 4, 5, 6), default=[-1, 2, 3, 4],
                         help='off, contact shade, shadows, their share alone, where rays and picture agree, shadows with bounced light, and its share')
+    parser.add_argument('--cast-trial', choices=('markers', 'still', 'away'), help='look for the crash with added people: only markers, nobody walks, or all gone before the next place')
     parser.add_argument('--turns', action='store_true', help='one grounded flat course with the private mouse and movement bindings')
     parser.add_argument('--turn-cell', nargs=2, type=int, metavar=('X', 'Y'), help='start a turn test in this Mojave cell')
     parser.add_argument('--corner', nargs=6, type=int, action='append',
@@ -278,7 +279,7 @@ def trial(args):
     if args.light:
         env['FC_LIGHT_VIEWS'] = str(args.light.resolve(strict=True))
         env['FC_LIGHT_FILMS'] = str(int(args.light_films))
-        env['FC_LIGHT_MODES'] = ' '.join(map(str, args.light_modes))
+        env.update(FC_LIGHT_MODES=' '.join(map(str, args.light_modes)), FC_CAST_TRIAL=args.cast_trial or '')
         if args.why:
             env['FC_LIGHT_WHY'] = str(args.why.resolve(strict=True))
         env['FC_LIGHT_PLAN'] = str((args.light_plan or HERE / 'light_views.json').resolve(strict=True))
