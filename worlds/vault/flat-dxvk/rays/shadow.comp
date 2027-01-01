@@ -239,6 +239,9 @@ vec3 light(ivec2 p, float z, vec3 n, ivec2 block, out float beam, out vec3 given
         float pool = 1.45*most/(1.+.3*most), calm = max(was,1.3*most/(1.+1.3*most));
         // Where the game leaves it nearly dark, every bit of light counts.
         part *= mix(calm,pool,max(small/lamps,.6*(1.-smoothstep(.2,.45,was))))/max(most,1e-3)*pow(clamp(seen,.01,1.),.3);
+        // No lamp comes near a side room. There the game's even light is all
+        // there is, and half of it stays, or the room turns black.
+        part = max(part,vec3(.5*(1.-smoothstep(.01,.12,lamps))));
     }
     return mix(part,vec3(1),fade);
 }

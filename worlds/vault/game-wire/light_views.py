@@ -79,6 +79,9 @@ def company(row):
 
 
 MARKER, TRAVEL = '34', '17BA1E'                           # the game's own invisible marker, and its errand: walk to your marker
+CAST_TRIAL = os.environ.get('FC_CAST_TRIAL', '')
+if CAST_TRIAL not in ('', 'markers', 'still', 'away'):
+    raise ValueError(f'Unknown FC_CAST_TRIAL: {CAST_TRIAL!r}')
 
 
 def enter(row):
@@ -97,6 +100,8 @@ def enter(row):
                       f'player.AuxVarSetRef "*FCCast" rOne {k}']
         stream_wire.checked(*lines, refs='ref rBase\nref rOne\n')
         time.sleep(.1)
+        if CAST_TRIAL == 'markers':
+            continue
         stream_wire.checked(f'let rGoal := player.AuxVarGetRef "*FCCast" {2 * i + 1}', f'let rFrom := player.AuxVarGetRef "*FCCast" {2 * i}',
                             f'let rBase := GetFormFromMod "FalloutNV.esm" "{int(one["who"], 16):X}"', 'let rWho := rFrom.PlaceAtMe rBase 1 0 0',
                             f'rWho.SetAngle Z {facing % 360:.1f}', 'rWho.SetGhost 1', 'rWho.SetRestrained 1', 'rWho.SetLinkedReference rGoal',
@@ -109,10 +114,18 @@ def enter(row):
 
 def walk(row):
     """Everybody sets off at once, when the camera runs."""
-    lines = [f'let rPack := GetFormFromMod "FalloutNV.esm" "{TRAVEL}"']
+    if CAST_TRIAL == 'markers':
+        return
+    lines = []
+    refs = 'ref rWho\n'
+    if CAST_TRIAL != 'still':
+        lines.append(f'let rPack := GetFormFromMod "FalloutNV.esm" "{TRAVEL}"')
+        refs += 'ref rPack\n'
     for i in range(len(row['cast'])):
-        lines += [f'let rWho := player.AuxVarGetRef "*FCCast" {2 * i}', 'rWho.SetRestrained 0', 'rWho.AddScriptPackage rPack', 'rWho.EvaluatePackage']
-    stream_wire.checked(*lines, refs='ref rWho\nref rPack\n')
+        lines += [f'let rWho := player.AuxVarGetRef "*FCCast" {2 * i}', 'rWho.SetRestrained 0']
+        if CAST_TRIAL != 'still':
+            lines += ['rWho.AddScriptPackage rPack', 'rWho.EvaluatePackage']
+    stream_wire.checked(*lines, refs=refs)
 
 
 def door(row, wide):
@@ -133,6 +146,8 @@ def action(row):
 def leave(row):
     """Out of sight for the next film of the same place. Before another place they just stay: the game puts away whoever it leaves behind,
     and somebody switched off right before a door has closed it."""
+    if CAST_TRIAL == 'markers':
+        return
     for i in range(len(row['cast'])):
         stream_wire.checked(f'let rOne := player.AuxVarGetRef "*FCCast" {2 * i}', 'if rOne', 'rOne.Disable', 'endif', refs='ref rOne\n')
 
@@ -309,7 +324,7 @@ def taken(row, mode, folder, pid, straight, stay=False):
                 result = filmed(row, mode, folder, pid, straight)
             finally:
                 stream_wire.checked('set TimeScale to 30')
-                if 'cast' in row:
+                if 'cast' in row and CAST_TRIAL != 'markers':
                     say = [wire.script(f'(player.AuxVarGetRef "*FCCast" {2 * i}).GetDistance (player.AuxVarGetRef "*FCCast" {2 * i + 1})') for i in range(len(row['cast']))]
                     print('Left to walk', row['name'], *say, flush=True)
             if not left or result['worst'] < PAUSE or mode == HEADSET:
@@ -339,6 +354,7 @@ def traced():
 
 
 def run(pid, trial):
+    trial.say('FC_CAST_TRIAL', repr(CAST_TRIAL))
     folder = Path(os.environ['FC_LIGHT_VIEWS']).resolve(strict=True)
     rows = views(Path(os.environ['FC_LIGHT_PLAN']).read_text(encoding='utf-8'))
     modes = [int(m) for m in os.environ.get('FC_LIGHT_MODES', '-1 2 3 4').split()]
@@ -425,5 +441,8 @@ def run(pid, trial):
                 trial.say('light turn', row['name'], NAMES[mode], json.dumps(turned(row, folder, mode)))
         trial.measure(pid, row['name'])
         trial.say('stood', row['name'], wire.state().get('cell'), stream_wire.position(wire.state()))
+        if CAST_TRIAL == 'away' and modes and row.get('cast') and last and index + 1 < len(rows):
+            leave(row)
+            time.sleep(1.5)                              # let several pictures pass before the door
     trial.check_shared(traversal=False)
     trial.say('complete')
