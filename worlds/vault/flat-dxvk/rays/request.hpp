@@ -1,4 +1,46 @@
 #pragma once
+#include <cstdint>
+
+namespace opennv_light {
+// Leave room below each worker signal for a single emergency signal.
+// The game waits for either. Only the worker can mark a turn complete.
+constexpr uint64_t complete(uint64_t turn) { return 4*turn; }
+constexpr uint64_t postedValue(uint64_t turn) { return complete(turn)-3; }
+constexpr uint64_t resumeValue(uint64_t turn) { return complete(turn)-2; }
+constexpr uint32_t turnProtocol = 0x10000;
+
+// After the worker exits, drain queued turns one by one. Never jump
+// over the game's own signal, including one still waiting for submission.
+constexpr uint64_t rescue(uint64_t current, uint64_t armed) {
+  return current%4 == 1 && current < complete(armed) ? current+1 : 0;
+}
+
+// A frame behind a heavy door can take the graphics card very long, and the
+// light must not go out for that. Only a worker that hangs is stopped.
+struct Deadline {
+  static constexpr uint64_t patience = 3000;
+  uint64_t waiting = 0, since = 0;
+  bool expired(uint64_t current, uint64_t armed, uint64_t now) {
+    const auto value = rescue(current,armed);
+    if (waiting != value) {
+      waiting = value;
+      since = now;
+    }
+    return value && now-since >= patience;
+  }
+};
+
+template<typename Wait>
+bool drained(uint64_t last, Wait wait) noexcept {
+  if (!last) return true;
+  try { return wait(last); }
+  catch (...) { return false; }
+}
+}
+
+#ifndef OPENNV_TURNS_ONLY
+#include <atomic>
+#include <thread>
 #include <vector>
 #include <string>
 #include "opennv_exchange.hpp"
@@ -11,11 +53,16 @@ using namespace opennv_light;
 struct Peer {
   Packet* packet = nullptr;
   Handle child;
+  Handle stop;
+  std::thread watch;
+  std::atomic<uint32_t> armed{0};
+  std::atomic<bool> failed{false};
   Handle mapping, posted, taken;
   Peer() = default;
   Peer(const Peer&) = delete;
   Peer& operator=(const Peer&) = delete;
   ~Peer() {
+    join();
     if (packet) {
       InterlockedExchange(&packet->finished,1);
       if (posted.valid()) SetEvent(posted.value);
@@ -28,10 +75,53 @@ struct Peer {
     require(mapping.valid(),"metadata mapping");
     packet = static_cast<Packet*>(MapViewOfFile(mapping.value,FILE_MAP_ALL_ACCESS,0,0,sizeof(Packet)));
     require(packet != nullptr, "metadata view");
-    packet->revision = version;
+    packet->revision = version | turnProtocol;
+    stop.value = CreateEventW(nullptr,TRUE,FALSE,nullptr);
+    require(stop.valid(),"lighting watchdog event");
     posted.value = CreateEventW(nullptr,FALSE,FALSE,nullptr);
     taken.value = CreateEventW(nullptr,FALSE,FALSE,nullptr);
     require(posted.valid() && taken.valid(),"lighting events");
+  }
+
+  void join() {
+    if (!watch.joinable()) return;
+    SetEvent(stop.value);
+    watch.join();
+  }
+
+  // Check for progress occasionally, even when the game is stuck in Present.
+  // Never signal alongside a live worker. A timeout alone proves nothing.
+  template<typename Read, typename Release>
+  void monitor(Read read, Release release) {
+    watch = std::thread([this,read,release] {
+      const HANDLE events[] = {stop.value,child.value};
+      Deadline deadline;
+      uint64_t released = 0;
+      for (;;) {
+        const DWORD woke = WaitForMultipleObjects(2,events,FALSE,50);
+        if (woke == WAIT_OBJECT_0) return;
+        const auto last = armed.load();
+        uint64_t current = 0;
+        if (!read(current)) {
+          failed = true;
+          if (WaitForSingleObject(stop.value,10) != WAIT_TIMEOUT) return;
+          continue;
+        }
+        if (woke == WAIT_TIMEOUT) {
+          if (!deadline.expired(current,last,GetTickCount64())) continue;
+          failed = true;
+          TerminateProcess(child.value,7);
+          continue;
+        }
+        failed = true;
+        if (woke != WAIT_OBJECT_0+1) return;
+        // The process handle was signalled before this counter read.
+        // A late real completion needs no signal and no change to its draw.
+        const auto value = rescue(current,last);
+        if (value > released && release(value)) released = value;
+        if (WaitForSingleObject(stop.value,value ? 1 : 10) != WAIT_TIMEOUT) return;
+      }
+    });
   }
 
   void launch(HANDLE gpu, HANDLE mail, HANDLE fence) {
@@ -112,9 +202,11 @@ struct Peer {
   }
 
   void check() const {
+    require(!failed,"lighting worker stopped or stalled");
     if (InterlockedCompareExchange(&packet->ready,0,0) != 1)
       throw std::runtime_error(std::string(packet->status,strnlen(packet->status,sizeof(packet->status))));
     require(WaitForSingleObject(child.value,0) == WAIT_TIMEOUT, "lighting worker exited");
   }
 };
 } // namespace dxvk::flat_light
+#endif

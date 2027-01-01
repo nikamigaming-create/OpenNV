@@ -1,5 +1,6 @@
 """Opt-in ray queries. Keep this experimental build separate from the regular renderer."""
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -42,6 +43,13 @@ def patch(output, replace):
     # This timeline belongs to two Vulkan queues. No KMT wrapper consumes
     # the first NT handle before the child can import its duplicate.
     before('dxvk/dxvk_fence.h', '    uint64_t        initialValue;', '    bool openNvPeer = false;')
+    # Use the exporting semaphore itself. No second import or KMT handle.
+    fence = 'dxvk/dxvk_fence.h'
+    (field, member), = re.findall(r'(?m)^([ \t]*VkSemaphore[ \t]+(m_\w+)[ \t]*(?:=[^;\n]+)?;)',
+                                 output['src/' + fence])
+    before(fence, field, f'''  public:
+    VkSemaphore openNvTimeline() const {{ return {member}; }}
+  private:''')
     change('dxvk/dxvk_fence.cpp',
            'if (m_info.sharedType != VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_FLAG_BITS_MAX_ENUM)\n      initKmtHandles();',
            'if (m_info.sharedType != VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_FLAG_BITS_MAX_ENUM\n'
@@ -52,8 +60,8 @@ def patch(output, replace):
       return getCmdBuffer(DxvkCmdBuffer::ExecBuffer);
     }
 
-    // A host wait protects the game if the peer stops answering. Still
-    // submit an explicit GPU dependency for the queue-family handoff.
+    // The worker normally signals above this value. After worker exit
+    // the watchdog can signal exactly this value with the draws disabled.
     void openNvWait(Rc<DxvkFence> peer, uint64_t value) {
       m_waitSemaphores.emplace_back(std::move(peer), value);
     }

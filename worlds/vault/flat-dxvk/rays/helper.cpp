@@ -14,6 +14,9 @@
 #include <string>
 #include <vector>
 #include "exchange.hpp"
+#define OPENNV_TURNS_ONLY
+#include "request.hpp"
+#undef OPENNV_TURNS_ONLY
 #include "opennv_mesh_spv.hpp"
 #include "opennv_query_spv.hpp"
 #include "opennv_shadow_spv.hpp"
@@ -87,6 +90,7 @@ struct Api {
   PFN_vkGetQueryPoolResults vkGetQueryPoolResults = nullptr;
   PFN_vkImportSemaphoreWin32HandleKHR vkImportSemaphoreWin32HandleKHR = nullptr;
   PFN_vkQueueSubmit vkQueueSubmit = nullptr;
+  PFN_vkQueueWaitIdle vkQueueWaitIdle = nullptr;
   PFN_vkUpdateDescriptorSets vkUpdateDescriptorSets = nullptr;
   PFN_vkWaitSemaphores vkWaitSemaphores = nullptr;
   PFN_vkCreateAccelerationStructureKHR create = nullptr;
@@ -237,6 +241,7 @@ struct Api {
     DEVICE(vkGetQueryPoolResults, vkGetQueryPoolResults);
     DEVICE(vkImportSemaphoreWin32HandleKHR, vkImportSemaphoreWin32HandleKHR);
     DEVICE(vkQueueSubmit, vkQueueSubmit);
+    DEVICE(vkQueueWaitIdle, vkQueueWaitIdle);
     DEVICE(vkUpdateDescriptorSets, vkUpdateDescriptorSets);
     DEVICE(vkWaitSemaphores, vkWaitSemaphores);
     DEVICE(create, vkCreateAccelerationStructureKHR);
@@ -355,8 +360,8 @@ struct Worker {
 
   // Queue the rays behind the picture they need. The graphics card, not a
   // processor, waits for that picture.
-  void submit(VkCommandBuffer list, uint64_t odd) const {
-    const uint64_t even = odd+1;
+  void submit(VkCommandBuffer list, uint64_t turn) const {
+    const uint64_t odd = postedValue(turn), even = complete(turn);
     VkTimelineSemaphoreSubmitInfo counts = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO};
     counts.waitSemaphoreValueCount = counts.signalSemaphoreValueCount = 1;
     counts.pWaitSemaphoreValues = &odd;
@@ -394,11 +399,17 @@ struct Worker {
     }
     InterlockedExchange(&data.ready,1);
     const HANDLE events[] = {posted,parent};
-    // Every way out leaves the graphics card idle before anything is freed.
+    // If the parent died before its signal, this queue may never drain.
+    // In that case let Windows reclaim the process. Do not run Vulkan destructors.
     struct Finish {
       const Worker& task;
       uint64_t last = 0;
-      ~Finish() { if (last) try { task.reached(last,2000000000ull); } catch (const std::exception&) {} }
+      ~Finish() {
+        if (!drained(last,[this](uint64_t value) {
+          return task.reached(value,2000000000ull) &&
+                 task.vk.vkQueueWaitIdle(task.vk.queue) == VK_SUCCESS;
+        })) std::_Exit(6);
+      }
     } finish{*this};
     for (LONG turn=1;; ++turn) {
       while (InterlockedCompareExchange(&data.posted,0,0) < turn) {
@@ -407,7 +418,7 @@ struct Worker {
       }
       const uint32_t which = uint32_t(turn)%Frames;
       if (turn > LONG(Frames)) {
-        const uint64_t before = 2ull*(turn-Frames);
+        const uint64_t before = complete(turn-Frames);
         while (!reached(before,100000000ull))
           if (data.finished || WaitForSingleObject(parent,0) != WAIT_TIMEOUT) return;
         times(data,which,turn-LONG(Frames));
@@ -417,8 +428,8 @@ struct Worker {
         if (living) living->record(list,timer,which,data.world);
         else visible->record(list,timer,which);
       });
-      submit(cmd[which],2ull*turn-1);
-      finish.last = 2ull*turn;
+      submit(cmd[which],turn);
+      finish.last = complete(turn);
       InterlockedExchange(&data.taken,turn);
       SetEvent(taken);
     }
@@ -451,7 +462,7 @@ int wmain(int argc, wchar_t** argv) {
   if (!data) return 4;
   int result = 0;
   try {
-    require(data->revision == version && data->view.valid() && data->timing <= 1, "invalid worker protocol");
+    require(data->revision == (version | turnProtocol) && data->view.valid() && data->timing <= 1, "invalid worker protocol");
     Api vk;
     vk.init(*data);
     Worker task(vk);

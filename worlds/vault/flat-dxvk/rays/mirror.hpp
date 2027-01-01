@@ -1,4 +1,48 @@
 #pragma once
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <unordered_map>
+
+namespace dxvk::flat_light {
+// The game's array may have gone away since the scene was read.
+template<std::size_t N>
+bool copyStrips(uint16_t (&copy)[N], const uint16_t* lengths, uint32_t count) {
+  if (count > N || !lengths) return false;
+#ifdef _MSC_VER
+  __try {
+#endif
+    std::memcpy(copy,lengths,count*sizeof(*lengths));
+    return true;
+#ifdef _MSC_VER
+  } __except (1) { return false; }
+#endif
+}
+
+// Only the command stream touches this list. A new owner of a slot
+// always wins, even if its own picture is not ready yet.
+template<typename CardInfo, typename Image>
+struct PendingPictures {
+  struct Pending { CardInfo card; Image image; };
+  std::unordered_map<uint32_t,Pending> waiting;
+
+  template<typename Cards, typename Send>
+  void retry(const Cards& newer, Send send) {
+    if (waiting.empty()) return;
+    for (const auto& card : newer) waiting.erase(card.slot);
+    for (auto it = waiting.begin(); it != waiting.end();) {
+      if (send(it->second.card,it->second.image)) it = waiting.erase(it);
+      else ++it;
+    }
+  }
+
+  void failed(const CardInfo& card, const Image& image) {
+    waiting.insert_or_assign(card.slot,Pending{card,image});
+  }
+};
+}
+
+#ifndef OPENNV_MIRROR_TEST
 #include <memory>
 #include "opennv_game.hpp"
 
@@ -24,6 +68,7 @@ struct WorldFrame {
   std::vector<Copy> vertices, indices;   // one of each per upload
   std::vector<Card> cards;
   std::vector<Picture> pictures;         // one for each card
+  std::vector<uint32_t> forgotten;       // stop retrying unused pictures
   std::vector<Piece> pieces;
   std::vector<uint32_t> retired;
   std::vector<Object> objects;
@@ -63,6 +108,7 @@ class Mirror {
   std::unordered_map<uint64_t,Known> meshes;
   std::vector<uint32_t> spare;
   uint32_t slots = 0, epoch = 0, frame = 0;
+  uint16_t lengths[maxPieces];
 
   // Position is the only thing a shadow needs. It must be three floats.
   static int position(const game::Mesh& mesh) {
@@ -170,6 +216,8 @@ class Mirror {
   }
 
   bool send(const game::Mesh& mesh, bool body, uint32_t slot, WorldFrame& out, uint32_t& budget, bool& full, uint64_t& picture) {
+    const uint32_t strips = mesh.strip ? std::max(1u,mesh.strips) : 0;
+    if (strips > 1 && !copyStrips(lengths,mesh.stripLengths,strips)) return false;
     const int start = position(mesh);
     auto* vertices = static_cast<D3D9VertexBuffer*>(mesh.vertices)->GetCommonBuffer();
     auto* indices = static_cast<D3D9IndexBuffer*>(mesh.indices)->GetCommonBuffer();
@@ -180,16 +228,15 @@ class Mirror {
       if (corner(mesh) < 0 || !show(mesh.cut,true,out,full,picture)) return false;
       if (full) return true;
     }
-    const uint32_t strips = mesh.strip ? std::max(1u,mesh.strips) : 0;
     uint32_t count = mesh.triangles*3;
     if (mesh.strip) {
       count = 0;
-      if (mesh.strips > 1) for (uint32_t i=0; i<strips; ++i) count += mesh.stripLengths[i];
+      if (strips > 1) for (uint32_t i=0; i<strips; ++i) count += lengths[i];
       else count = mesh.triangles+2;
     }
     const VkDeviceSize from = VkDeviceSize(mesh.base)*mesh.stride;
     const VkDeviceSize bytes = VkDeviceSize(mesh.vertexCount)*mesh.stride, order = count*2ull;
-    if (from+bytes > vertices->Desc()->Size || order > indices->Desc()->Size || strips > maxPieces
+    if (from+bytes > vertices->Desc()->Size || order > indices->Desc()->Size
         || bytes+order+8 > mailBytes) return false;
     const VkDeviceSize first = (out.mail+3)&~3ull, second = (first+bytes+3)&~3ull;
     full = out.uploads.size() == maxUploads || second+order > mailBytes || out.pieces.size()+strips > maxPieces
@@ -209,7 +256,7 @@ class Mirror {
       uint32_t at = 0;
       item.triangles = 0;
       for (uint32_t i=0; i<strips; ++i) {
-        const uint32_t n = mesh.strips > 1 ? mesh.stripLengths[i] : count;
+        const uint32_t n = strips > 1 ? lengths[i] : count;
         out.pieces.push_back({at,n});
         item.triangles += n > 2 ? n-2 : 0;
         at += n;
@@ -315,6 +362,7 @@ public:
     }
     for (auto it = cards.begin(); it != cards.end();) {
       if (it->second.uses || frame-it->second.seen < Patience) { ++it; continue; }
+      out.forgotten.push_back(it->second.slot);
       spareCards.push_back(it->second.slot);
       it = cards.erase(it);
     }
@@ -324,3 +372,4 @@ public:
   size_t pictures() const { return cards.size(); }
 };
 } // namespace dxvk::flat_light
+#endif

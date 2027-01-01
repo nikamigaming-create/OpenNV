@@ -73,7 +73,11 @@ struct Scene : RcObject {
   const VkFormat format;
   uint64_t turn = 0;
   Peer peer;
+  PendingPictures<Card,Picture> pending;
   Rc<DxvkFence> sync;
+  VkBuffer draws = VK_NULL_HANDLE;
+  VkDeviceMemory drawMemory = VK_NULL_HANDLE;
+  void* drawData = nullptr;
   VkBuffer shared = VK_NULL_HANDLE, mail = VK_NULL_HANDLE;
   VkDeviceMemory allocation = VK_NULL_HANDLE, mailbox = VK_NULL_HANDLE;
   VkDescriptorSetLayout bindings = VK_NULL_HANDLE;
@@ -117,10 +121,46 @@ struct Scene : RcObject {
     sync = device->createFence(semaphore);
     opennv_light::Handle timeline(sync->sharedHandle());
     require(timeline.valid(),"shared timeline export");
+    prepareDraws(adapter);
     if (data.world()) keepPicture(adapter);
     prepareDescriptors();
     preparePipelines();
     peer.launch(gpu.value,post.value,timeline.value);
+    const auto semaphoreHandle = sync->openNvTimeline();
+    peer.monitor([this,semaphoreHandle](uint64_t& value) {
+      return vk.fn->vkGetSemaphoreCounterValue(vk.dev,semaphoreHandle,&value) == VK_SUCCESS;
+    },[this,semaphoreHandle](uint64_t value) {
+      // The game's signal covers all earlier draws. Later ones are still
+      // behind this wait. No shader may read a missing or partial picture.
+      std::memset(drawData,0,2*sizeof(VkDrawIndirectCommand));
+      VkSemaphoreSignalInfo signal = {VK_STRUCTURE_TYPE_SEMAPHORE_SIGNAL_INFO};
+      signal.semaphore = semaphoreHandle;
+      signal.value = value;
+      return vk.fn->vkSignalSemaphore(vk.dev,&signal) == VK_SUCCESS;
+    });
+  }
+
+  template<typename Adapter>
+  void prepareDraws(const Adapter& adapter) {
+    const VkDrawIndirectCommand commands[] = {{3,1,0,0},{6*maxSpecks,1,0,0}};
+    VkBufferCreateInfo info = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    info.size = sizeof(commands);
+    info.usage = VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
+    require(vk.fn->vkCreateBuffer(vk.dev,&info,nullptr,&draws) == VK_SUCCESS,"lighting draw buffer");
+    VkMemoryRequirements req;
+    vk.fn->vkGetBufferMemoryRequirements(vk.dev,draws,&req);
+    const auto& memory = adapter->memoryProperties();
+    constexpr auto flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    VkMemoryAllocateInfo alloc = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    alloc.allocationSize = req.size;
+    while (alloc.memoryTypeIndex < memory.memoryTypeCount &&
+           (!(req.memoryTypeBits & (1u<<alloc.memoryTypeIndex)) ||
+           (memory.memoryTypes[alloc.memoryTypeIndex].propertyFlags & flags) != flags)) ++alloc.memoryTypeIndex;
+    require(alloc.memoryTypeIndex < memory.memoryTypeCount &&
+            vk.fn->vkAllocateMemory(vk.dev,&alloc,nullptr,&drawMemory) == VK_SUCCESS &&
+            vk.fn->vkBindBufferMemory(vk.dev,draws,drawMemory,0) == VK_SUCCESS &&
+            vk.fn->vkMapMemory(vk.dev,drawMemory,0,VK_WHOLE_SIZE,0,&drawData) == VK_SUCCESS,"lighting draw memory");
+    std::memcpy(drawData,commands,sizeof(commands));
   }
 
   // Memory on the card that the 64-bit worker can open as well.
@@ -318,6 +358,10 @@ struct Scene : RcObject {
   }
 
   ~Scene() {
+    peer.join();
+    if (drawData) vk.fn->vkUnmapMemory(vk.dev,drawMemory);
+    if (draws) vk.fn->vkDestroyBuffer(vk.dev,draws,nullptr);
+    if (drawMemory) vk.fn->vkFreeMemory(vk.dev,drawMemory,nullptr);
     for (auto p : {compose,dust}) if (p) vk.fn->vkDestroyPipeline(vk.dev,p,nullptr);
     if (pool) vk.fn->vkDestroyDescriptorPool(vk.dev, pool, nullptr);
     if (layout) vk.fn->vkDestroyPipelineLayout(vk.dev, layout, nullptr);
@@ -333,7 +377,23 @@ struct Scene : RcObject {
   void deliver(VkCommandBuffer cmd, const Rc<DxvkCommandList>& list, const WorldFrame& frame) {
     auto& world = peer.packet->world;
     frame.write(world);
-    for (size_t i=0; i<frame.cards.size(); ++i) deliver(cmd,list,frame.pictures[i],world.card[i]);
+    for (auto slot : frame.forgotten) pending.waiting.erase(slot);
+    pending.retry(frame.cards,[&](Card card, const Picture& image) {
+      card.offset = (world.mail+15)&~15u;
+      if (world.cards == maxCards || card.offset+card.bytes > mailBytes) return false;
+      if (!deliver(cmd,list,image,card)) return false;
+      world.card[world.cards++] = card;
+      world.mail = card.offset+card.bytes;
+      return true;
+    });
+    for (size_t i=0; i<frame.cards.size(); ++i) {
+      const auto& card = frame.cards[i];
+      const auto& image = frame.pictures[i];
+      if (!deliver(cmd,list,image,card)) {
+        pending.failed(card,image);
+        world.card[i].bytes = 0;
+      }
+    }
     // A mesh may have been copied to the card only now, and may be written again later.
     auto edge = [&](VkPipelineStageFlags2 before, VkAccessFlags2 wrote, VkPipelineStageFlags2 after, VkAccessFlags2 reads) {
       VkMemoryBarrier2 b = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,nullptr,before,wrote,after,reads};
@@ -356,11 +416,11 @@ struct Scene : RcObject {
   }
 
   // The blocks of a compressed picture go over as they are.
-  void deliver(VkCommandBuffer cmd, const Rc<DxvkCommandList>& list, const Picture& picture, Card& card) {
+  bool deliver(VkCommandBuffer cmd, const Rc<DxvkCommandList>& list, const Picture& picture, const Card& card) {
     const auto& image = picture.image;
     const auto whole = image->getAvailableSubresources();
     const auto layout = image->queryLayout(whole);
-    if (layout == VK_IMAGE_LAYOUT_UNDEFINED) { card.bytes = 0; return; }
+    if (layout == VK_IMAGE_LAYOUT_UNDEFINED) return false;
     VkImageMemoryBarrier2 b = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
     b.image = image->handle();
     b.subresourceRange = whole;
@@ -386,6 +446,7 @@ struct Scene : RcObject {
     b.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT;
     vk.fn->vkCmdPipelineBarrier2(cmd,&dep);
     list->track(image,DxvkAccess::Read);
+    return true;
   }
 
   void record(DxvkContext* ctx, const Rc<DxvkDevice>& device, const Rc<DxvkImageView>& target,
@@ -429,8 +490,15 @@ struct Scene : RcObject {
       dep.imageMemoryBarrierCount = 1;
       dep.pImageMemoryBarriers = &b;
       VkBufferMemoryBarrier2 edges[] = {transfer(shared,vk.family,back),transfer(mail,vk.family,back)};
+      VkMemoryBarrier2 indirect = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,nullptr,
+        VK_PIPELINE_STAGE_2_HOST_BIT,VK_ACCESS_2_HOST_WRITE_BIT,
+        VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT,VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT};
       auto& edge = edges[0];
       if (share) {
+        if (!back) {
+          dep.memoryBarrierCount = 1;
+          dep.pMemoryBarriers = &indirect;
+        }
         dep.bufferMemoryBarrierCount = 2;
         dep.pBufferMemoryBarriers = edges;
       } else if (!back && turn != 0) {
@@ -466,11 +534,12 @@ struct Scene : RcObject {
     if (world) deliver(cmd,list,*world);
     handoff(read,true,true);
     stamp(1);
-    list->signalFence(sync,++turn*2-1);
+    list->signalFence(sync,postedValue(++turn));
     ctx->flushCommandList(nullptr,0);
     peer.post(LONG(turn));
     list = ctx->beginExternalRendering();
-    list->openNvWait(sync,turn*2);
+    peer.armed = uint32_t(turn);
+    list->openNvWait(sync,resumeValue(turn));
     list->track(Rc<Scene>(this));
     list->track(dst,DxvkAccess::Write);
     if (timing) list->track(timing);
@@ -513,10 +582,10 @@ struct Scene : RcObject {
     f->vkCmdBeginRendering(cmd,&rendering);
     f->vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,compose);
     f->vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&set,0,nullptr);
-    f->vkCmdDraw(cmd,3,1,0,0);
+    f->vkCmdDrawIndirect(cmd,draws,0,1,sizeof(VkDrawIndirectCommand));
     if (dust) {
       f->vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,dust);
-      f->vkCmdDraw(cmd,6*maxSpecks,1,0,0);
+      f->vkCmdDrawIndirect(cmd,draws,sizeof(VkDrawIndirectCommand),1,sizeof(VkDrawIndirectCommand));
     }
     f->vkCmdEndRendering(cmd);
     handoff(write,true,false);

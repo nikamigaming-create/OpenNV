@@ -357,13 +357,15 @@ struct Living {
     require(w.cards <= maxCards,"invalid picture list");
     for (uint32_t i=0; i<w.cards; ++i) {
       const auto& card = w.card[i];
-      if (!card.bytes) continue;
-      require(card.slot < maxObjects && card.kind >= 1 && card.kind <= 3 && card.wide && card.tall
-              && card.wide <= 8192 && card.tall <= 8192 && card.offset%4 == 0 && uint64_t(card.offset)+card.bytes <= w.mail
-              && card.bytes == divide(card.wide,4)*divide(card.tall,4)*(card.kind == 1 ? 8 : 16),"invalid picture");
+      require(card.slot < maxObjects,"invalid picture slot");
       if (card.slot >= cards.size()) cards.resize(card.slot+1);
       auto& held = cards[card.slot];
-      turn.goneCards.push_back(held.place);
+      if (held.place.block != UINT32_MAX) turn.goneCards.push_back(held.place);
+      held = {};
+      if (!card.bytes) continue;
+      require(card.kind >= 1 && card.kind <= 3 && card.wide && card.tall
+              && card.wide <= 8192 && card.tall <= 8192 && card.offset%4 == 0 && uint64_t(card.offset)+card.bytes <= w.mail
+              && card.bytes == divide(card.wide,4)*divide(card.tall,4)*(card.kind == 1 ? 8 : 16),"invalid picture");
       held = {cutting.take(vk,card.bytes),card};
       const VkBufferCopy region = {card.offset,held.place.offset,card.bytes};
       vk.vkCmdCopyBuffer(cmd,letters.handle,cutting.blocks[held.place.block].buffer.handle,1,&region);

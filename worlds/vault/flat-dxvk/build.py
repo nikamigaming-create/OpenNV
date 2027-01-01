@@ -230,6 +230,14 @@ def check_world(src, obj):
     subprocess.run([test], check=True, timeout=30)
 
 
+def check_delivery(obj):
+    # Who wakes the game when the light's helper dies or hangs, and that a late picture or strip never reads past its end.
+    test = obj / 'test_ray_delivery.exe'
+    subprocess.run(['cl', '/nologo', '/EHsc', '/std:c++17', '/O2', '/MT', '/W4', '/WX',
+                    HERE / 'test_ray_delivery.cpp', f'/Fo{test.with_suffix(".obj")}', f'/Fe{test}'], check=True)
+    subprocess.run([test], check=True, timeout=30)
+
+
 def build(work, jobs, rays=False):
     if os.environ.get('VSCMD_ARG_TGT_ARCH') != 'x86':
         raise ValueError('Use build.cmd with the x86 Visual C++ tools')
@@ -255,6 +263,7 @@ def build(work, jobs, rays=False):
     check_pool(src, obj)
     if rays:
         check_world(src, obj)
+        check_delivery(obj)
     out = work / 'current'
     out.mkdir(exist_ok=True)
     if rays:

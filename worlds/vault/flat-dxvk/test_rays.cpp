@@ -58,6 +58,57 @@ bool check(IDirect3DDevice9* dev, IDirect3DSurface9* target, UINT w, UINT h, boo
     return ok && !outside && (enabled ? edge > h && minimum < 0x3bf0 : !changed);
 }
 
+// Draws for a while at 4K as fast as it can, so that the helper always has
+// work in flight. Somebody else stops the helper meanwhile. The pictures have
+// to go on, and in the end they have to be the plain ones.
+int outlive(HWND window) {
+    constexpr UINT w = 3840, h = 2160;
+    constexpr DWORD lasts = 12000;
+    ComPtr<IDirect3D9> api;
+    api.Attach(Direct3DCreate9(D3D_SDK_VERSION));
+    if (!api) return 2;
+    D3DPRESENT_PARAMETERS pp{};
+    pp.BackBufferWidth = w;
+    pp.BackBufferHeight = h;
+    pp.BackBufferFormat = D3DFMT_X8R8G8B8;
+    pp.BackBufferCount = 1;
+    pp.Windowed = TRUE;
+    pp.hDeviceWindow = window;
+    pp.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
+    pp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+    ComPtr<IDirect3DDevice9> dev;
+    if (FAILED(api->CreateDevice(0, D3DDEVTYPE_HAL, window, D3DCREATE_HARDWARE_VERTEXPROCESSING,
+            &pp, dev.GetAddressOf()))) return 3;
+    ComPtr<IDirect3DSurface9> hdr, depth, original;
+    if (FAILED(dev->GetRenderTarget(0, original.GetAddressOf())) ||
+        FAILED(dev->CreateRenderTarget(w,h,D3DFMT_A16B16G16R16F,D3DMULTISAMPLE_NONE,0,FALSE,hdr.GetAddressOf(),nullptr)) ||
+        FAILED(dev->CreateDepthStencilSurface(w,h,D3DFMT_D24S8,D3DMULTISAMPLE_NONE,0,FALSE,depth.GetAddressOf(),nullptr)) ||
+        FAILED(dev->SetRenderState(D3DRS_LIGHTING,FALSE)) ||
+        FAILED(dev->SetRenderState(D3DRS_CULLMODE,D3DCULL_NONE)) ||
+        FAILED(dev->SetRenderState(D3DRS_ZENABLE,D3DZB_TRUE)) ||
+        FAILED(dev->SetFVF(D3DFVF_XYZRHW|D3DFVF_DIFFUSE))) return 5;
+    const ULONGLONG began = GetTickCount64();
+    ULONGLONG last = began, longest = 0;
+    unsigned frames = 0;
+    for (bool end = false; !end; ++frames) {
+        end = GetTickCount64()-began > lasts;
+        if (FAILED(dev->SetRenderTarget(0,hdr.Get())) || FAILED(dev->SetDepthStencilSurface(depth.Get())) ||
+            FAILED(dev->BeginScene()) || FAILED(dev->Clear(0,nullptr,7,0,1,0))) return 7;
+        for (int i = 0; i != 25; ++i) if (!plane(dev.Get(),w,h,.95f)) return 8;
+        if (!plane(dev.Get(),w/2,h,.94f) || FAILED(dev->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)) ||
+            FAILED(dev->EndScene()) || FAILED(dev->SetDepthStencilSurface(nullptr)) ||
+            FAILED(dev->SetRenderTarget(0,original.Get()))) return 9;
+        if (!frames && !check(dev.Get(),hdr.Get(),w,h,true)) return 10;
+        if (end && !check(dev.Get(),hdr.Get(),w,h,false)) return 12;
+        if (FAILED(dev->Present(nullptr,nullptr,nullptr,nullptr))) return 11;
+        const ULONGLONG now = GetTickCount64();
+        if (frames > 2) longest = std::max(longest,now-last);
+        last = now;
+    }
+    std::printf("outlived the helper, %u frames, longest %llu ms\n",frames,longest);
+    return 0;
+}
+
 int exercise(HWND window, bool enabled) {
     ComPtr<IDirect3D9> api;
     api.Attach(Direct3DCreate9(D3D_SDK_VERSION));
@@ -109,11 +160,11 @@ int exercise(HWND window, bool enabled) {
 int main(int argc, char** argv) {
     std::wstring desktop;
     if (!projection::privateDesktop(desktop) || argc != 2 ||
-        (std::strcmp(argv[1],"on") && std::strcmp(argv[1],"off"))) return 1;
+        (std::strcmp(argv[1],"on") && std::strcmp(argv[1],"off") && std::strcmp(argv[1],"lost"))) return 1;
     HWND window = CreateWindowW(L"STATIC", L"Private lighting check", WS_POPUP|WS_VISIBLE,
         0,0,960,540,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
     if (!window) return 1;
-    const int result = exercise(window,!std::strcmp(argv[1],"on"));
+    const int result = std::strcmp(argv[1],"lost") ? exercise(window,!std::strcmp(argv[1],"on")) : outlive(window);
     DestroyWindow(window);
     return result;
 }
