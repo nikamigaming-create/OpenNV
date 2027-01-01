@@ -285,6 +285,12 @@ def spoken(known, count):
     return {name: sum((known[k] * share for k, share in SPEAKS.get(name, {}).items() if k in known), still) / native.UNIT for name in (*SPOKEN, *LIDS)}
 
 
+def ramped(grey, ramp, row):
+    """A grey picture takes its colours from one row of another picture, whatever size that has."""
+    last = len(ramp) - 1
+    return np.dstack([ramp[min(last, int(row * len(ramp)))][(grey[..., 1] * last).astype(int)], grey[..., 3]])
+
+
 class Pictures:
     """Fallout 4's pictures as rows of numbers between 0 and 1."""
 
@@ -370,7 +376,8 @@ class Character:
     def clothes(self):
         """Every shape that the person wears, and the skin that is left bare. Some coats take the hands and draw none."""
         taken_now, hands = set(), False
-        for garment in self.outfit(form(dict(self.rows[self.number])[b'DOFT'])):
+        clothes = dict(self.rows[self.number]).get(b'DOFT')               # who is only a voice, or a corpse, has none
+        for garment in self.outfit(form(clothes)) if clothes else ():
             self.covered |= taken(dict(self.rows[garment]))
             for slots, mesh in self.parts_of(garment):
                 taken_now |= slots
@@ -397,9 +404,7 @@ class Character:
         return np.dstack([np.clip(colour[..., :3] * much, 0, 1), colour[..., 3:]])
 
     def ramped(self, grey, ramp, row):
-        """A grey picture takes its colours from one row of another picture."""
-        ramp = self.pictures.read(ramp, 'RGB', 512)
-        return np.dstack([ramp[min(511, int(row * 512))][(grey[..., 1] * 511).astype(int)], grey[..., 3]])
+        return ramped(grey, self.pictures.read(ramp, 'RGB', 512), row)
 
     def worn(self, shape):
         """One shape of the clothes with its pictures."""
@@ -453,6 +458,7 @@ class Character:
                 keep = np.unique(shape.t)
                 shape.t = np.searchsorted(keep, shape.t)
                 shape.v, shape.n, shape.uv, shape.hold = shape.v[keep], shape.n[keep], shape.uv[keep], shape.hold[keep]
+                known = {name: way[keep] for name, way in known.items()}
             if kind == FACE:
                 plain = r'textures\actors\character\basehuman{0}male\base{0}malehead_n.dds'.format('fe' if self.woman else '')
                 bones, piece = self.piece(shape, known)

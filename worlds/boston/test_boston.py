@@ -514,6 +514,13 @@ class People(unittest.TestCase):
         way = np.array([(1, 0, 0), (2, 0, 0), (3, 0, 0)], float)
         self.assertEqual(character.followed(face, plain, plain.v, {'JawOpen': way})['JawOpen'][:, 0].tolist(), [3, 1, 2, 3])
 
+    def test_a_small_picture_of_colours_reaches_as_far_as_a_large_one(self):
+        grey = np.ones((1, 1, 4))
+        for side in (4, 512):
+            ramp = np.zeros((side, side, 3))
+            ramp[-1, -1] = 1, .5, .25
+            self.assertEqual(character.ramped(grey, ramp, 1.)[0, 0].tolist(), [1, .5, .25, 1])
+
     def test_a_batch_never_has_more_bones_than_the_game_takes(self):
         faces = np.arange(90).reshape(-1, 3)
         weights = np.eye(30)[np.arange(90) // 3]
