@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve()
 REPO = HERE.parents[3] if HERE.parents[1].name == 'vault' else HERE.parents[2]
 READY = Path(os.environ.get('FC_GRAPHICS_MOD') or REPO / 'local/dxvk/ready')
 LIGHT = int(os.environ.get('FC_LIGHT', '0'))
+ONE_SHADOW = ('bDrawShadows', 0), ('iActorShadowCountInt', 0), ('iActorShadowCountExt', 0)     # or the light and the game each give everybody one
 
 sys.path.insert(0, str(REPO / 'worlds/vault/flat-dxvk'))
 import OpenNVGraphics  # noqa: E402
@@ -62,4 +63,6 @@ def use(trial):
         return {**(mods if isinstance(mods, dict) else {'Trial': mods}), **provide()}
 
     trial.PLUGINS = getattr(trial, 'PLUGINS', ())
+    if LIGHT:
+        trial.WISHES = (*getattr(trial, 'WISHES', ()), *ONE_SHADOW)
     trial.DIRECT, trial.select_graphics, trial.prepare = True, select_graphics, prepare     # nothing in between the game and the build

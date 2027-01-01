@@ -17,6 +17,14 @@ class Newest(unittest.TestCase):
             self.assertTrue(trial.DIRECT)
             self.assertEqual(trial.prepare(None), {'Keys': Path('keys'), 'Smooth Land': newest.READY})
 
+    def test_nobody_has_two_shadows(self):
+        for light, wanted in ((0, (('a', 1),)), (100, (('a', 1), *newest.ONE_SHADOW))):
+            trial = types.SimpleNamespace(WISHES=(('a', 1),))
+            with mock.patch.dict(os.environ), mock.patch.object(newest, 'LIGHT', light):
+                os.environ.pop('FC_PLAIN', None)
+                newest.use(trial)
+            self.assertEqual(trial.WISHES, wanted)
+
     def test_the_headset_and_a_trial_with_its_own_renderer_are_left_alone(self):
         for trial in (types.SimpleNamespace(RENDERER=True), types.SimpleNamespace(DIRECT=False)):
             before = dict(vars(trial))
