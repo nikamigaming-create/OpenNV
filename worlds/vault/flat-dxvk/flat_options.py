@@ -18,7 +18,9 @@ def wishes(look, light=0):
     high = look == 'quality'
     # With traced light everybody throws real shadows. The game's own would lie beside them.
     own = 0 if light else 5 if high else 2
-    return (*common, ('iMultiSample', 0), ('bTransparencyMultisampling', 0), ('iTexMipMapSkip', 0),
+    # The game sows one tuft on each square of this size. Its own 80 leaves much of the ground bare.
+    tufts = 50 if high else 80
+    return (*common, ('iMinGrassSize', tufts), ('iMultiSample', 0), ('bTransparencyMultisampling', 0), ('iTexMipMapSkip', 0),
             ('bDoHighDynamicRange', 1), ('bUseBlurShader', 0), ('iMaxAnisotropy', 16),
             ('iShadowMapResolution', 2048 if high else 1024), ('iShadowFilter', 2),
             ('bDrawShadows', int(not light)), ('iActorShadowCountInt', own),
