@@ -159,7 +159,7 @@ def rolling_parts(rig, key):
     _, parts = rig.joints[key]
     fitted = [(r, m) for i, (r, m) in enumerate(zip(records, parts, strict=True))
               if f'{key}:{i}' not in rig.unfitted]
-    if (len(fitted) not in (2, 3) or fitted[0][0]['shape'] not in ('Tire03:0', 'Tire04:0')
+    if (len(fitted) not in (2, 3) or fitted[0][0]['shape'] not in ('Tire03:0', 'Tire04:0', 'Object08:2')
             or fitted[1][0]['shape'] != 'AutoWheel01:7'):
         raise ValueError(f'Expected one tire and rim at {key}')
     if len(fitted) == 3:
