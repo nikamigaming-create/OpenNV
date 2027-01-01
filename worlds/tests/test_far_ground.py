@@ -16,6 +16,16 @@ class FarGround(unittest.TestCase):
         missing = [path.name for region in REGIONS for path in horizon.paths(region) if not path.is_file()]
         self.assertEqual(missing, [])
 
+    def test_no_tile_lacks_a_brother(self):
+        """Where one of four is missing, the game draws the coarse tile above them as well, and it comes through the near ground."""
+        have = set(horizon.tiles(REGIONS[0]))
+        for level, x, y in have:
+            if level < 16:
+                corner = (x // (2 * level) * 2 * level, y // (2 * level) * 2 * level)
+                family = {(level, corner[0] + i * level, corner[1] + j * level) for i in (0, 1) for j in (0, 1)}
+                self.assertLessEqual(family, have)
+                self.assertIn((2 * level, *corner), have)
+
     def test_the_far_ground_stays_under_the_real_ground(self):
         for region in (REGIONS[1], REGIONS[3]):
             t = Surface(region)

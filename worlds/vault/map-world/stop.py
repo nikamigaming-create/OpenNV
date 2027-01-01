@@ -56,7 +56,7 @@ ROOMS += [(BENCHWORK, -480, -990, 14, 0), (0x127B85, -330, -985, -1, 0), (0x127B
 BAY = (OWN | 0xD17, 600, -2140, -4, 270)
 POWER, SPOT, WIRED = 0x036D29, 0x165BE1, 0x0281A8
 ROOMS += [(POWER, -600, -2140, -1, 90), (WIRED, -600, -2040, 21, 90), (SPOT, -560, -1880, 5, 235), (SPOT, -560, -2400, 5, 305),
-          (0x050E08, -330, -1822, -1, 0), (RACK, -200, -1812, -1, 180), (RACK, -100, -1812, -1, 180), (0x127B85, 40, -1828, -1, 0), (OWN | 0xE50, 52, -1832, 48, 12), (LAWN, 470, -1850, 29, 215)]          # 0xE50: the booking slip (gear.py)
+          (0x050E08, -330, -1822, -1, 0), (RACK, -200, -1812, -1, 180), (RACK, -100, -1812, -1, 180), (0x127B85, 40, -1828, -1, 0), (OWN | 0xE50, 52, -1832, 47, 12), (LAWN, 470, -1850, 29, 215)]          # 0xE50: the booking slip (gear.py)
 # The way to the vault is meant to be found: a shelter sign over the garage door of the station, a second one over the hatch.
 ROOMS += [(0x015476, 560, 470, 0, 270)]
 # On the shelves, as New Vegas models them: the file, how far its middle is over its foot, and how wide it is.

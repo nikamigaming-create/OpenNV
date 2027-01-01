@@ -25,7 +25,9 @@ NEAR=64
 
 def settings(r):return DATA/'LODSettings'/(r.key+'.DLODSettings')
 def tiles(r):
-    for level,hx,hy in ((4,12,28),(8,16,32),(16,32,32)):
+    # Always whole families of four. Where one of the four is missing the game goes on drawing the coarse tile above them,
+    # through the near ground as well.
+    for level,hx,hy in ((4,16,32),(8,32,32),(16,32,32)):
         for y in range(-hy,hy,level):
             for x in range(-hx,hx,level):yield level,x,y
 

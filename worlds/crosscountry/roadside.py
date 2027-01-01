@@ -166,8 +166,8 @@ def scenery(scene):
             if not low and abs(t.route(y,False,True)[0]-x)>100:continue
             side=r.side if low else -r.side
             if t.property(x,y,880):continue
-            n=rng.choice((0x22608,0x22609,0x2260a,0x2260b))
-            scene.stat(n,x+side*560,y,yaw=0,roll=rng.uniform(-7,7),dz=-8)
+            n=rng.choice((0x22608,0x22609,0x2260a,0x2260b))      # further out than the road signs, which nobody could read behind a pole
+            scene.stat(n,x+side*730,y,yaw=0,roll=rng.uniform(-7,7),dz=-8)
             # Wrecks come in bunches, where people tried to get past each other, and hardly any between.
             jam=math.sin(y/6100+r.seed+1.7*low)+.5*math.sin(y/2300-r.seed)
             if rng.random() < (.9 if jam>.55 else .16):

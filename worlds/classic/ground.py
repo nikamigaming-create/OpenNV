@@ -209,6 +209,8 @@ def distant(g,data,around=None):
     class Region:key=g.key;peak=2600;seed=5
     class Tile:r=Region;x0=g.x0;y0=g.y0;heights=g.heights
     around=around or TILES;level,edge,_=around[-1]
+    # Whole families of four: with one missing the game also draws the coarse tile above them, through the near ground.
+    around=[(k,*(min(edge,-(-n//(2*k))*2*k) for n in reach)) for k,*reach in around]
     # The game lays the far land out from the south-west corner. The third number is how far it goes: all the way across.
     conf=horizon.settings(Region);conf.parent.mkdir(parents=True,exist_ok=True);conf.write_bytes(P('<3I4hI',around[0][0],level,2*edge,-edge,-edge,edge-1,edge-1,around[0][0]))
     rgb=g.albedo();n=0

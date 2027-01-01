@@ -415,12 +415,13 @@ def coupled(car):
 
 def build(folder, names, data=GAME, road=True):
     """Without the ``road`` the garage stands alone: no parked cars, and no need of the highway's plugin."""
-    from . import drivable_gyro, gyro, war_train
-    if not names or len(names) != len(set(names)) or set(names) - CARS.keys() - gyro.RECIPES.keys():
+    from . import drivable_gyro, drivable_king_tide, gyro, war_train
+    if not names or len(names) != len(set(names)) or set(names) - CARS.keys() - gyro.RECIPES.keys() - {drivable_king_tide.NAME}:
         raise ValueError('Select each crew once')
     provider = require_private(folder)
     own = SELF if road else 2 << 24
     flying = [name for name in names if name in gyro.RECIPES]
+    prize = drivable_king_tide.NAME in names
     names = [name for name in names if name in CARS]
     seat = seat_pack(provider)
     configs = folder / 'config/NewVegasDrivables/addons' / ADDON
@@ -442,6 +443,10 @@ def build(folder, names, data=GAME, road=True):
                            sub('MODL', mesh) + sub('SCRI', 0x01000E40) + sub('DATA', bytes(5)))
             print(name, f'{local:06X}', *bounds, len(raw), 'bytes', flush=True)
         train = war_train.build(folder, train, own, data)
+    if prize:
+        record, lines = drivable_king_tide.build(folder, own)
+        records += record
+        ini.append(lines)
     settings = (provider / 'config/NewVegasDrivables.ini').read_text(encoding='cp1252')
     (folder / 'config/aircraft.ini').write_text(drivable_gyro.vehicles(settings, PLUGIN, flying), encoding='ascii')
     (configs / 'pack.ini').write_text(
@@ -472,5 +477,5 @@ if __name__ == '__main__':
     if args.scripts_only:
         scripts(args.folder)
     else:
-        from . import gyro
-        build(args.folder, args.crews or [*CARS, *gyro.RECIPES], road=not args.no_road)
+        from . import drivable_king_tide, gyro
+        build(args.folder, args.crews or [*CARS, *gyro.RECIPES, drivable_king_tide.NAME], road=not args.no_road)

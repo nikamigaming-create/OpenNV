@@ -216,7 +216,7 @@ class District:
         scene.fixed+=ref(lead(r),actor(r),self.pt(-478,597*s,14),sign,
                          kind='ACHR',name=r.key+'Contact',persist=True)
         self.kit('canopy' if r.number in (2,5,7) else 'booth',-548,619*s,-90)
-        scene.sign(0x1106,*self.pt(-745,928*s)[:2],-sign)
+        scene.sign(0x1106,*self.pt(-745,1190*s)[:2],-sign)           # beside the locker and the radio, not behind them
         scene.sites.append((self.x-102-665*r.side,self.x+102-665*r.side,
                             self.y+965*s-140,self.y+965*s+140))
         for i,(u,v) in enumerate(((470,-1270),(-462,-1920),(478,1900))):

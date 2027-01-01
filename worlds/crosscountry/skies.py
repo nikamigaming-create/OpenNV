@@ -19,10 +19,9 @@ FRONTS=(
  (0x5a728,0x154e5,17100,12100,39), # Capital smoke
 )
 # Two more that only a new crossing brings: something you can hardly see through, and something heavy that you can. With their visibility.
-VISITS=((0xe3792,5200,0x4007daf,11000),(0xe3792,6100,0x1003d6f,9000),(0xe3792,5600,0x4007daf,10400),(0xe3792,6600,0x200ede8,12500),
-        (0x1003d6f,5200,0x2010c78,9800),(0x2010c78,5600,0x4007daf,9200),(0x4007daf,5400,0x200ede8,9400),(0x100e3dc,5600,0x4007daf,9800))
-# The game made these for one dark place each: no sun in the dust, hardly any in the fog. By day on a road they take the colours of another weather.
-COLOURS={0xe3792:0x400cf3c,0x1003d6f:0x4007daf}
+# The dust storm of Helios and the fog of the Villa look right for these, but both are black at noon: made for one dark place each.
+VISITS=((0x400cf3c,5200,0x4007daf,11000),(0x400cf3c,6100,0x4007daf,9000),(0x4007daf,5600,0x200ede8,10400),(0x400cf3c,6600,0x200ede8,12500),
+        (0x4007daf,5200,0x2010c78,9800),(0x2010c78,5600,0x4007daf,9200),(0x4007daf,5400,0x200ede8,9400),(0x100e3dc,5600,0x4007daf,9800))
 # How much brighter the day falls on the ground of a stretch than under the sky it borrows. Behind a windscreen a grey noon reads as dusk.
 GROUND={2:1.25,3:1.2,5:1.4,6:1.5,7:1.5,8:1.2}
 AMBIENT,SUNLIGHT,LOWER,HORIZON=3,4,7,8;DAYLIGHT=(0,1,2,4)      # rows of the colour table, and its times: sunrise, day, sunset, noon
@@ -38,7 +37,7 @@ def weather(r,i):return r.world+0x621+i
 
 def definitions(files):
     skies={}
-    wanted={v for pair in FRONTS for v in pair[:2]}|{v for pair in VISITS for v in pair[::2]}|set(COLOURS.values())
+    wanted={v for pair in FRONTS for v in pair[:2]}|{v for pair in VISITS for v in pair[::2]}
     for src in files:
         for i,row in src.named(b'WTHR'):
             if i in wanted:skies[i]=src,row
@@ -55,9 +54,7 @@ def definitions(files):
                 if attr==b'EDID':value=r.key+('Sky','Front','Storm','Heavy')[j]
                 elif attr==b'FNAM':value=fog
                 elif attr[1:]==b'IAD':value=src.form(value)
-                elif attr==b'NAM0':
-                    if base in COLOURS:value=dict(skies[COLOURS[base]][1])[b'NAM0']
-                    value=daylight(value,r.number)
+                elif attr==b'NAM0':value=daylight(value,r.number)
                 elif attr==b'SNAM':value=u(src.form(value[:4]))+value[4:]
                 elif attr not in (b'DNAM',b'CNAM',b'ANAM',b'BNAM',b'LNAM',b'ONAM',b'PNAM',b'NAM0',b'DATA',b'INAM'):
                     raise ValueError((src.name,base,attr))
