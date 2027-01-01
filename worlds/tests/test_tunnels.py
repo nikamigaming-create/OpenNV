@@ -97,5 +97,23 @@ class Hillside(unittest.TestCase):
         np.testing.assert_array_equal(lift[approach], 0)
 
 
+class Bank(unittest.TestCase):
+    """Beside the wall the ground rises as a slope, or its picture is drawn out into streaks."""
+
+    def test_no_cliff_stands_beside_the_wall(self):
+        from worlds.crosscountry import passes
+        side, back = np.arange(1280, 2689, 128.)[None, :], np.arange(896, 2177, 128.)[:, None]
+        lift, _ = passes.drive_in(back, side, min(passes.TOPS), 0)
+        self.assertLess(max(np.abs(np.diff(lift, axis=way)).max() for way in (0, 1)) / 128, 1.6)
+
+    def test_the_land_covers_the_tube_and_leaves_the_road_free(self):
+        from worlds.crosscountry import passes
+        side, back = np.arange(0, 2689, 128.)[None, :], np.arange(0, 4097, 128.)[:, None]
+        lift, _ = passes.drive_in(back, side, min(passes.TOPS), 0)
+        over = (back >= tunnels.BEGINS) & (side <= tunnels.WIDE)
+        self.assertGreaterEqual(lift[over].min(), passes.CROWN - 1)
+        self.assertEqual(lift[(back < tunnels.BEGINS) & (side < passes.MOUTH)].max(), 0)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -24,6 +24,7 @@ from worlds.inspector_files import read
 # The most things that stood in any 5 x 5 cells of each stretch before it had lands. The game drew those at 51 pictures a second.
 BEFORE = 1982, 2026, 1857, 2116, 2131, 2170, 1994, 2116        # the same as verges.MOST, which the planter keeps to
 APART = 26                                      # how far the colours of two neighbours are apart at least, of 255
+SEAM = .06                                      # and how much of the soil may change from one quarter cell to the next on their border
 PLANTED = b'STAT', b'MSTT', b'TREE'
 
 
@@ -95,6 +96,31 @@ class Lands(unittest.TestCase):
                         if tag == b'ATXT':
                             layers[data[4]] += 1
                     self.assertLessEqual(max(layers.values(), default=0), countries.MOST, (r.name, x, y))
+
+    def test_soils_run_on_from_one_quarter_cell_into_the_next(self):
+        """A quarter cell that leaves out a soil which its neighbour lays ends in a straight line."""
+        for r in REGIONS:
+            t = surface(r.number)
+            soils = sorted(t.country.shares)
+            rows, columns = ((size - 3) // 16 for size in t.heights.shape)
+
+            def seen(row, column):
+                """How much of each spot of a quarter cell each soil has in the end."""
+                window = np.s_[1 + 16 * row:18 + 16 * row, 1 + 16 * column:18 + 16 * column]
+                share = np.zeros((len(soils), 17, 17))
+                for layer, (soil, cover) in enumerate(t.country.quarter(window, len(t.roads(window)))):
+                    cover = cover if layer else np.ones((17, 17))
+                    share *= 1 - cover
+                    share[soils.index(soil)] += cover
+                return share
+
+            before = None
+            for row in range(rows):
+                line = np.stack([seen(row, column) for column in range(columns)])
+                self.assertLess(abs(line[:-1, :, :, -1] - line[1:, :, :, 0]).sum(1).max() / 2, SEAM, (r.name, row))
+                if before is not None:
+                    self.assertLess(abs(before[:, :, -1] - line[:, :, 0]).sum(1).max() / 2, SEAM, (r.name, row))
+                before = line
 
     def test_the_lands_share_every_point_between_them(self):
         for r in REGIONS:

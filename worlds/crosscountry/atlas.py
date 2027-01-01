@@ -408,6 +408,7 @@ class Surface:
         if not through:
             self.heights=tunnels.trench(r,x,y,self.heights,self.level[:,None]//8-2).astype('int16')
             tunnels.floor(self,x,y)
+            self.country.settle(lambda window:len(self.roads(window)),self.mountain_shares)
 
     def slant(self,line):
         """How much longer a step along a road is than a step due north, row by row."""
@@ -534,6 +535,10 @@ class Surface:
         if not math.isfinite(low):raise ValueError((x,y,'outside LAND'))
         return low
 
+    def roads(self,window):
+        """(texture, how far it covers the soil) for every kind of road in a quarter cell."""
+        return [(form,v[window]) for form,v in ((self.r.trail,self.dirt),(0x1f95c,self.asphalt)) if v[window].max()>.019]
+
     def cell(self,x,y,*,brush=None):
         """The LAND record of a cell. ``brush`` is the one plant cover where there are no lands: along the road in one piece, its airfield and its coast."""
         r=self.r
@@ -555,7 +560,7 @@ class Surface:
             a=y0+1+16*(q//2)
             b=x0+1+16*(q%2)
             window=np.s_[a:a+17,b:b+17]
-            roads=[(form,v[window]) for form,v in ((r.trail,self.dirt),(0x1f95c,self.asphalt)) if v[window].max()>.019]
+            roads=self.roads(window)
             if hasattr(self,'country'):(base,_),*ground=self.country.quarter(window,len(roads))
             else:base,ground=r.soil,[(r.hill,self.hills[window]),(brush or landforms.BRUSH[r.number-1],self.grass[window])]
             raw+=sub('BTXT',P('<IBBH',base,q,0,0xffff))

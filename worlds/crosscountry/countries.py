@@ -22,6 +22,7 @@ MOST = 6                                        # layers over the base of a quar
 HARD = 'steep', 'beds'                          # bare rock ends at an edge. Everything else runs out into the ground round it
 BANK, SHALLOW = 1700, 78                        # how long the bank of a flood is, and how deep the water on it stands at most
 FAINT = .02                                     # a texture that covers less than this does not show
+PASSES = 6                                      # a soil that comes up in the next quarter may be one too many there; the road's lands settle within three
 # The skies of the east give little light. The open ground there has to make up for it.
 LIGHT = 1.2, 1.2, 1.2, 1.2, 1.4, 1.4, 1.4, 1.4
 EDGE = 2200, 3600                               # how long it takes for one land to turn into the next
@@ -449,15 +450,47 @@ class Country:
         mix = fade((level - below - .62) / .38)[..., None]
         return colours[below % len(colours)] * (1 - mix) + colours[(below + 1) % len(colours)] * mix
 
+    def too_many(self, window, paved):
+        """The soils of a quarter cell beyond what the game can lay there, those with least of it."""
+        here = {number: share[window].max() for number, share in self.shares.items()}
+        seen = sorted((most, number) for number, most in here.items() if most > FAINT)
+        return [number for _, number in seen[:max(0, len(seen) - (MOST + 1 - paved))]]
+
+    def settle(self, paved, *others):
+        """Takes the soils that are too many out of each quarter cell, on its rim too, so that its neighbours run out of them there.
+
+        What lies there instead is the soil that has most of the spot, or else of the quarter. ``others`` are more shares, which change alike.
+        ``paved`` says how many kinds of road a window of the land has.
+        """
+        rows, columns = ((size - 3) // 16 for size in next(iter(self.shares.values())).shape)
+        windows = [np.s_[1 + 16 * j:18 + 16 * j, 1 + 16 * i:18 + 16 * i] for j in range(rows) for i in range(columns)]
+        roads = [paved(window) for window in windows]
+        for _ in range(PASSES):
+            changed = False
+            for window, lanes in zip(windows, roads):
+                for number in self.too_many(window, lanes):
+                    changed = True
+                    for shares in (self.shares, *others):
+                        kept = [one for one in sorted(shares) if one != number and shares[one][window].max() > FAINT]
+                        if not kept or number not in shares:
+                            continue
+                        stand = np.stack([shares[one][window] + 1e-3 * shares[one][window].mean() for one in kept])
+                        heir, left = stand.argmax(0), shares[number][window].copy()
+                        shares[number][window] = 0
+                        for n, one in enumerate(kept):
+                            shares[one][window] += left * (heir == n)
+            if not changed:
+                return
+        raise ValueError('The soils of the land do not settle')
+
     def quarter(self, window, paved):
         """(texture, how far it covers what lies under it) for a quarter cell, from the bottom up.
 
-        The textures lie in the same order everywhere. So the two sides of a seam come out alike, whatever each of them leaves out.
+        The textures lie in the same order everywhere. So the two sides of a seam come out alike.
         """
-        here = [(number, share[window]) for number, share in sorted(self.shares.items())]
-        here = [(number, share) for number, share in here if share.max() > FAINT]
-        while len(here) > MOST + 1 - paved:
-            here.remove(min(here, key=lambda one: one[1].max()))
+        here = [(number, share[window]) for number, share in sorted(self.shares.items()) if share[window].max() > FAINT]
+        if self.too_many(window, paved):
+            raise ValueError('More soils than the game can lay in a quarter cell')
         total, layers = 0, []
         for number, share in here:
             total = total + share
