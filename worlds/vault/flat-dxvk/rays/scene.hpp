@@ -691,20 +691,22 @@ struct Controller {
     try {
       const auto& z = depth->info();
       const auto& rt = target->image()->info();
-      const auto w = z.extent.width, h = z.extent.height;
+      // The depth may be larger than the picture: below 2048 lines the game shares it with its shadow maps.
+      const auto w = rt.extent.width, h = rt.extent.height;
       int32_t bits = 0;
       if (z.format == VK_FORMAT_D24_UNORM_S8_UINT || z.format == VK_FORMAT_X8_D24_UNORM_PACK32)
         bits = 24;
       if (z.format == VK_FORMAT_D32_SFLOAT || z.format == VK_FORMAT_D32_SFLOAT_S8_UINT)
         bits = 32;
-      require(w >= 320 && h >= 180 && w <= 4096 && h <= 4096 && uint64_t(w)*h <= 4096ull*2304
-        && rt.extent.width == w && rt.extent.height == h && bits
+      if (!(w >= 320 && h >= 180 && w <= 4096 && h <= 4096 && uint64_t(w)*h <= 4096ull*2304
+        && z.extent.width >= w && z.extent.height >= h && bits
         && (z.usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) && (rt.usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)
         && (kind < Shadows || (rt.usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT))
         && z.sampleCount == VK_SAMPLE_COUNT_1_BIT && rt.sampleCount == VK_SAMPLE_COUNT_1_BIT
         && z.mipLevels == 1 && z.numLayers == 1 && target->subresources().layerCount == 1
-        && target->subresources().baseMipLevel == 0 && target->subresources().levelCount == 1,
-        "unsupported lighting attachments");
+        && target->subresources().baseMipLevel == 0 && target->subresources().levelCount == 1))
+        throw std::runtime_error(str::format("unsupported lighting attachments, picture ", w, "x", h, " of ", uint32_t(rt.sampleCount), " depth ",
+          z.extent.width, "x", z.extent.height, " of ", uint32_t(z.sampleCount), " format ", uint32_t(z.format)));
       const auto format = target->info().format;
       require(format == VK_FORMAT_R16G16B16A16_SFLOAT,"expected Gamebryo HDR target");
       View view{int32_t(w),int32_t(h),6,kind >= Shadows ? 2 : 4,bits,.575f,strength,kind};

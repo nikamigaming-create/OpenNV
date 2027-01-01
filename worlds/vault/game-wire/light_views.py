@@ -31,11 +31,14 @@ def views(text):
         raise ValueError('Expected up to 24 views, each with its own plain name')
     for row in rows:
         if not row['go'].startswith(('coc ', 'cow ')) or not {'yaw'} <= set(row) or not set(row) <= {
-                'name', 'go', 'yaw', 'pitch', 'hour', 'at', 'lamp', 'head', 'film', 'who'}:
+                'name', 'go', 'yaw', 'pitch', 'hour', 'at', 'lamp', 'head', 'film', 'who', 'cast'}:
             raise ValueError(f'Unexpected view {row}')
-        if 'film' in row and not (set(row['film']) - {'headset_rate'} == {'seconds', 'swing', 'nod'} and 2 <= row['film']['seconds'] <= 20
+        if 'film' in row and not (set(row['film']) - {'headset_rate', 'hours'} == {'seconds', 'swing', 'nod'} and 2 <= row['film']['seconds'] <= 20
                                   and row['film'].get('headset_rate', 60) in (30, 60)):
             raise ValueError(f'Unexpected film {row}')
+        for one in row.get('cast', ()):
+            if 'film' not in row or set(one) != {'who', 'from', 'to'} or any(len(one[key]) != 2 for key in ('from', 'to')) or len(row['cast']) > 8:
+                raise ValueError(f'Unexpected walker {one}')
     # The clock only goes forward, so the hours of one place have to rise.
     return rows
 
@@ -71,6 +74,63 @@ def company(row):
     if placed not in ('1', '1.0'):
         raise RuntimeError(f'Nobody came: {placed}')
     time.sleep(2)
+
+
+MARKER, TRAVEL = '34', '17BA1E'                           # the game's own invisible marker, and its errand: walk to your marker
+
+
+def enter(row):
+    """People of the game's own walk across the film. Their places count in steps to the right of the camera and ahead of it."""
+    here = [float(wire.script(f'player.GetPos {axis}')) for axis in 'XYZ']
+    turn = math.radians(row['yaw'])
+    def spot(right, ahead):
+        return (here[0] + right * math.cos(turn) + ahead * math.sin(turn), here[1] - right * math.sin(turn) + ahead * math.cos(turn), here[2] + 60)
+    print('Camera', *(round(v) for v in here), flush=True)
+    for i, one in enumerate(row['cast']):
+        facing = math.degrees(math.atan2(one['to'][0] - one['from'][0], one['to'][1] - one['from'][1])) + row['yaw']
+        # Only the markers are moved, and a picture before anybody steps out of one. Somebody moved while their body still loads can close the game.
+        lines = [f'let rBase := GetFormFromMod "FalloutNV.esm" "{MARKER}"']
+        for k, name in ((2 * i, 'from'), (2 * i + 1, 'to')):          # such a list only grows by its next place
+            lines += ['let rOne := player.PlaceAtMe rBase 1 0 0', *(f'rOne.SetPos {axis} {value:.1f}' for axis, value in zip('XYZ', spot(*one[name]))),
+                      f'player.AuxVarSetRef "*FCCast" rOne {k}']
+        stream_wire.checked(*lines, refs='ref rBase\nref rOne\n')
+        time.sleep(.1)
+        stream_wire.checked(f'let rGoal := player.AuxVarGetRef "*FCCast" {2 * i + 1}', f'let rFrom := player.AuxVarGetRef "*FCCast" {2 * i}',
+                            f'let rBase := GetFormFromMod "FalloutNV.esm" "{int(one["who"], 16):X}"', 'let rWho := rFrom.PlaceAtMe rBase 1 0 0',
+                            f'rWho.SetAngle Z {facing % 360:.1f}', 'rWho.SetGhost 1', 'rWho.SetRestrained 1', 'rWho.SetLinkedReference rGoal',
+                            f'player.AuxVarSetRef "*FCCast" rWho {2 * i}', refs='ref rBase\nref rGoal\nref rFrom\nref rWho\n')
+        stands = [float(wire.script(f'(player.AuxVarGetRef "*FCCast" {2 * i}).GetPos {axis}')) for axis in 'XYZ']
+        print('Walker', *map(round, stands), 'wants', *map(round, spot(*one['from'])), flush=True)
+        if math.dist(stands[:2], spot(*one['from'])[:2]) > 60:
+            raise RuntimeError(f'Somebody in {row["name"]} stands in the wrong place')
+
+
+def walk(row):
+    """Everybody sets off at once, when the camera runs."""
+    lines = [f'let rPack := GetFormFromMod "FalloutNV.esm" "{TRAVEL}"']
+    for i in range(len(row['cast'])):
+        lines += [f'let rWho := player.AuxVarGetRef "*FCCast" {2 * i}', 'rWho.SetRestrained 0', 'rWho.AddScriptPackage rPack', 'rWho.EvaluatePackage']
+    stream_wire.checked(*lines, refs='ref rWho\nref rPack\n')
+
+
+def action(row):
+    """The sun and the people set off together as the film begins, in flat and in the headset."""
+    stream_wire.checked(f'set TimeScale to {pace(row):.1f}')
+    if 'cast' in row:
+        walk(row)
+
+
+def leave(row):
+    """Out of sight for the next film of the same place. Before another place they just stay: the game puts away whoever it leaves behind,
+    and somebody switched off right before a door has closed it."""
+    for i in range(len(row['cast'])):
+        stream_wire.checked(f'let rOne := player.AuxVarGetRef "*FCCast" {2 * i}', 'if rOne', 'rOne.Disable', 'endif', refs='ref rOne\n')
+
+
+def pace(row):
+    """How fast the sun goes over the sky in a film. Play has 30."""
+    plan = row.get('film', {})
+    return plan['hours'] * 3600 / plan['seconds'] if 'hours' in plan else 30
 
 
 def slowest(row):
@@ -165,7 +225,7 @@ PAUSE = 150               # milliseconds that spoil a film
 
 
 def swinging(row, straight):
-    """The swing of Shine.txt with the head instead of the player. It starts at one side, half a sweep early, and returns as the middle passes."""
+    """The swing of Shine.txt with the head instead of the player. It starts at one side, half a sweep early. The film begins as the middle passes."""
     plan, middle, down = row['film'], apart(row['yaw'], straight), row.get('pitch', 0)
     side = -1
     head(middle - plan['swing'], down - plan['nod'])
@@ -180,6 +240,8 @@ def swinging(row, straight):
         due += SWEEP
         if not sweep:
             began = due - SWEEP / 2
+            time.sleep(max(0, began - time.perf_counter()))
+            action(row)
     time.sleep(max(0, began + plan['seconds'] - time.perf_counter()))
     return began
 
@@ -199,11 +261,12 @@ def filmed(row, mode, folder, pid, straight=0):
         try:
             stream_wire.checked(*(f'player.AuxVarSetFlt "*FC{key}" {value}' for key, value in (
                 ('ShineYaw', row['yaw']), ('SweepYaw', plan['swing']), ('ShineDown', row.get('pitch', 0)), ('SweepDown', plan['nod']), ('ShineAt', -1 if mode == HEADSET else 0))))
-            began = time.perf_counter()
             if mode == HEADSET:
                 began = swinging(row, straight)
             else:
-                time.sleep(plan['seconds'])
+                began = time.perf_counter()
+                action(row)
+                time.sleep(max(0, began + plan['seconds'] - time.perf_counter()))
         finally:
             stamps = camera.end()
             stream_wire.checked('player.AuxVarSetFlt "*FCShineAt" -1')
@@ -222,12 +285,23 @@ def filmed(row, mode, folder, pid, straight=0):
     return dict(pictures=len(stamps), starts=round(began - stamps[0], 3), worst=round(max(took), 1), late=sum(t > 25 for t in took))
 
 
-def taken(row, mode, folder, pid, straight):
+def taken(row, mode, folder, pid, straight, stay=False):
     """The film, begun again when a busy computer lost pictures of it or held it up. Every spoilt one is told."""
     for left in (2, 1, 0):
         try:
-            result = filmed(row, mode, folder, pid, straight)
+            if 'cast' in row:
+                enter(row)
+                time.sleep(1)                           # they land on their feet before anybody looks
+            try:
+                result = filmed(row, mode, folder, pid, straight)
+            finally:
+                stream_wire.checked('set TimeScale to 30')
+                if 'cast' in row:
+                    say = [wire.script(f'(player.AuxVarGetRef "*FCCast" {2 * i}).GetDistance (player.AuxVarGetRef "*FCCast" {2 * i + 1})') for i in range(len(row['cast']))]
+                    print('Left to walk', row['name'], *say, flush=True)
             if not left or result['worst'] < PAUSE or mode == HEADSET:
+                if 'cast' in row and not stay:
+                    leave(row)
                 return result
             reason = f'a pause of {result["worst"]} ms'
         except RuntimeError as problem:
@@ -235,9 +309,20 @@ def taken(row, mode, folder, pid, straight):
                 raise
             reason = str(problem)
         print('Film again', row['name'], NAMES[mode], reason, flush=True)
+        if 'cast' in row:
+            leave(row)
         for spoilt in folder.glob(f'{row["name"]}-{NAMES[mode]}.*'):
             spoilt.unlink()
         look(row)
+
+
+def traced():
+    """TTWVR may lose its rays at any moment and go on without them, with one line in its log. A film of that is no film of its light."""
+    import rt_trial
+    from check_take import check_lighting
+    root = wire.WIRE.parent
+    check_lighting((root / 'renderer' / rt_trial.renderer.INI).read_text(encoding='cp1252'),
+                   (root / 'organizer/native/FalloutNV/TTWVR.log').read_text(errors='replace'))
 
 
 def run(pid, trial):
@@ -250,6 +335,8 @@ def run(pid, trial):
         modes = [HEADSET]
         if wire.headset(*LENS) is not True:
             raise RuntimeError('The headset refused the lens')
+        time.sleep(6)                                   # a new size of the picture is when they get lost
+        traced()
     stream_wire.checked('SetInCharGen 0', 'player.SetGhost 1', 'if IsPC1stPerson == 0', 'ToggleFirstPerson 1', 'endif',
                         'DisablePlayerControls 1 1 1 1 1 1 1')
     if any('film' in row for row in rows):
@@ -259,7 +346,8 @@ def run(pid, trial):
         wire.order('console', 'tm')                     # no help boxes over a film
     wire.order('console', 'tcai')                       # a cave's own creatures may walk by, but nobody fights
     here = None
-    for row in rows:
+    for index, row in enumerate(rows):
+        last = index+1 == len(rows) or rows[index+1]['go'] != row['go']
         if row['go'] != here:
             before = wire.state().get('cell')
             trial.say('go', row['name'], wire.order('console', row['go'], 60))
@@ -289,7 +377,9 @@ def run(pid, trial):
             head(apart(row['yaw'], straight), row.get('pitch', 0))
         for mode in modes:
             if 'film' in row:
-                trial.say('light film', row['name'], NAMES[mode], json.dumps(taken(row, mode, folder, pid, straight)))
+                trial.say('light film', row['name'], NAMES[mode], json.dumps(taken(row, mode, folder, pid, straight, last and mode == modes[-1])))
+                if mode == HEADSET:
+                    traced()
                 look(row)
                 continue
             show(mode, row.get('head', False))

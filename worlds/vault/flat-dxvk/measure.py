@@ -70,8 +70,8 @@ def arguments(argv):
         parser.error('Use --uhd for a flat timing run without capture')
     if args.hall and (not args.light or args.profile):
         parser.error('Our own rooms are not in the player profile, and only --light looks at them')
-    if args.look and (not args.uhd or not args.profile):
-        parser.error('Use --look with --uhd and a copy of the player profile')
+    if args.look and (not (args.uhd or args.light_films) or not args.profile):
+        parser.error('Use --look with --uhd or --light-films and a copy of the player profile')
     if args.ray_queries is not None and (args.mode != 'flat' or not 1 <= args.ray_queries <= 150
             or args.system_pair or args.wrapped or args.record_to or args.stock_game or args.opening
             or not (args.trace or args.totals)):

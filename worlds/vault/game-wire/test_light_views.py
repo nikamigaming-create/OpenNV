@@ -23,7 +23,7 @@ class LightViews(unittest.TestCase):
         good = {'name': 'saloon', 'go': 'coc GSProspectorSaloonInterior', 'yaw': 0}
         self.assertEqual(light_views.views(json.dumps([good])), [good])
         for bad in ([], [good, good], [{**good, 'name': '../saloon'}], [{**good, 'go': 'quit'}],
-                    [{**good, 'colour': 3}], [{'name': 'a', 'go': 'coc A'}], [good] * 25):
+                    [{**good, 'colour': 3}], [{**good, 'cast': [dict(who='103DFD', **{'from': [0, 1], 'to': [1, 1]})]}], [{'name': 'a', 'go': 'coc A'}], [good] * 25):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 light_views.views(json.dumps(bad))
 
