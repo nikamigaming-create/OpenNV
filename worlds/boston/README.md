@@ -17,6 +17,9 @@ Everything here reads the player's own Fallout 4 and writes only below `local/`,
 | Compare drawn and solid shapes | `python -B worlds/inspector/lidar.py local/boston/light/FCBoston.esp FCBostonBlock local/boston/lidar-light --within 24576 -16384 32768 -8192 --domes 3` | 1 minute |
 | Find a way on foot | `python -B -m worlds.boston.route local/boston/pieces local/boston/route.json --within 24576 -16384 32768 -8192` | seconds |
 | Convert four cells, melded | the line above with `--places local/boston/places.npy`, then `python -B -m worlds.boston.bake melded 6 -4 7 -3 --places local/boston/places.npy` | 1 and 2 minutes |
+| The same with the city round it | add `--around 4` to the line above, and another `--folder` | 9 minutes |
+| Put people into it | `python -B -m worlds.boston.people local/boston/city/melded local/boston/city/folk --guests` | half a minute |
+| Convert one Fallout 4 character | `python -B -m worlds.boston.character CompanionPiper <new folder>` | 15 seconds |
 | Build the draw counter and the private display | `worlds\boston\draws.cmd local\boston\draws` and `tools\OpenNV.FlatCapture\build.cmd` | seconds |
 | Walk the versions in the game | `worlds\boston\walk.cmd local\boston melded light merged pieces` | 4 minutes each, after the queue |
 | Count what the translator takes | `python -B -m worlds.boston.count local/boston/count.json` | seconds |
@@ -34,6 +37,7 @@ Game runs start from a real terminal, because Steam is missing in other places. 
 - `owned.py` reads archives (BA2), the shared geometry (CSG), texts and records. `shapes.py` reads meshes. `solid.py` reads collision. `stuff.py` reads materials and pictures.
 - `block.py` gathers what stands in a few cells. `bake.py` makes the mod out of it, with `nv.py` for New Vegas's meshes and collision. `meld.py` makes the melded version.
 - `route.py` finds the way. `draws.cpp` counts draws and `meter.py` reads them. `person.py`, `boston_walk.py` and `boston_quest.py` are the trials.
+- `around.py` makes the city round the block. `paths.py` turns Fallout 4's walking paths into New Vegas's. `people.py` puts people on them. `character.py` turns one of Fallout 4's people into one of New Vegas's.
 - `pex.py` reads compiled scripts. `attached.py` reads which scripts hang on a record. `certain.py` leaves out what can never run. `translate.py` writes New Vegas script. `count.py` adds up. `quest.py` builds the treasure hunt.
 
 ## What was learned about the files
@@ -58,6 +62,22 @@ Game runs start from a real terminal, because Steam is missing in other places. 
 - It puts detail where the eye comes close: a surface may move 1 cm where one can touch it and 10 cm beyond forty metres.
 - It lays small pictures on shared sheets of 4,096 pixels. A sheet cannot repeat a picture, so triangles are cut along the repeats. A surface that covers much of a quarter, or that would fall into too many triangles, keeps its own picture.
 - Doors, containers, furniture, loose things and switches stay things of their own, in full detail.
+
+**The city round the block.** Nobody can go there, so it is only what can be seen from the block. Houses get coarser with the distance, small surfaces become plain colours, and every triangle without a free line to some walkable place is left out: 2.3 of 3.6 million in four rings of cells. It hangs in the block's own cells, so it never loads while playing.
+
+**Walking paths.** Fallout 4 keeps them like New Vegas does, one mesh a cell, with its own numbers for the links. Ledges that only Fallout 4's people can jump become edges. `paths.parts` says which triangles can be reached from each other. Place people only on the largest part.
+
+**People.** `people.py` clones New Vegas's townspeople, who keep their looks and get our clothes, manners and routine. Its scene is made by hand: who stands at the fire, who talks, who sweeps, who walks which round. Where Fallout 4 has a spot to lean, sit or work in the street, somebody uses it.
+
+**Fallout 4's own characters.** Nothing is modelled. What the files give:
+- Everybody with a name has a finished face below `facegendata`, with hair, eyes, mouth and beard as shapes of their own. Each shape has the name of its head part's record, and that says what it is.
+- The movements of a face are the same kind of file in both games (`FRTRI003`). Fallout 4 has about fifty small ones, such as an open jaw or one raised brow. New Vegas wants sounds and moods. `SPEAKS` in `character.py` mixes the one out of the other.
+- A finished face sometimes has a few points more than the file that moves it. They are matched by their place in the picture.
+- The two skeletons are nearly the same size. Each bone has a partner, and every point goes along with the bones that hold it. Soles stay level. Cloth that swings in Fallout 4 follows the hips and legs.
+- Most shapes are measured from the head, some hats from the floor. The bones of the shape tell which.
+- A hat hides the hair in its slot. Each triangle of the hair knows its slot.
+- Skin in the clothes takes its tone from the neck of the painted face.
+- The character gets a race with one member, as `worlds/cast` does it for our own people, so the head can talk. Clothes and hands are one garment.
 
 **The arrival.** `cow` puts the player into the air before the block is loaded. If he falls to his death there, the game goes back to its title, because the private game has no save. It keeps his place and answers on, so it looks as if he only stood still. The trials switch the harm of a fall off.
 
