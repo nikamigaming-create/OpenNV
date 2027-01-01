@@ -329,24 +329,22 @@ struct Scene : RcObject {
     for (auto memory : {allocation,mailbox}) if (memory) vk.fn->vkFreeMemory(vk.dev,memory,nullptr);
   }
 
-  // Put the new meshes in this frame's mail and describe the scene. The largest
-  // index is checked first: the worker must never read past a mesh.
+  // Put the new meshes in this frame's mail and describe the scene.
   void deliver(VkCommandBuffer cmd, const Rc<DxvkCommandList>& list, const WorldFrame& frame) {
     auto& world = peer.packet->world;
     frame.write(world);
     for (size_t i=0; i<frame.cards.size(); ++i) deliver(cmd,list,frame.pictures[i],world.card[i]);
+    // A mesh may have been copied to the card only now, and may be written again later.
+    auto edge = [&](VkPipelineStageFlags2 before, VkAccessFlags2 wrote, VkPipelineStageFlags2 after, VkAccessFlags2 reads) {
+      VkMemoryBarrier2 b = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,nullptr,before,wrote,after,reads};
+      VkDependencyInfo dep = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+      dep.memoryBarrierCount = 1;
+      dep.pMemoryBarriers = &b;
+      vk.fn->vkCmdPipelineBarrier2(cmd,&dep);
+    };
+    constexpr auto all = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, copies = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
+    if (!frame.uploads.empty()) edge(all,VK_ACCESS_2_MEMORY_WRITE_BIT,copies,VK_ACCESS_2_TRANSFER_READ_BIT);
     for (size_t i=0; i<frame.uploads.size(); ++i) {
-      const auto& order = frame.indices[i].source;
-      const auto* corner = static_cast<const uint16_t*>(order.mapPtr(0));
-      const size_t count = size_t(order.length()/2);
-      uint16_t most = 0;
-      require(corner != nullptr,"unreadable mesh indices");
-      for (size_t k=0; k<count; ++k) most = std::max(most,corner[k]);
-      if (most >= frame.uploads[i].vertices) {
-        // Keep the slot but give it nothing to hit.
-        ++crooked;
-        world.upload[i].vertices = 0;
-      }
       for (const auto* copy : {&frame.vertices[i],&frame.indices[i]}) {
         const auto source = copy->source.getSliceInfo();
         const VkBufferCopy region = {source.offset,copy->target,source.size};
@@ -354,8 +352,8 @@ struct Scene : RcObject {
         list->track(copy->source.buffer(),DxvkAccess::Read);
       }
     }
+    if (!frame.uploads.empty()) edge(copies,0,all,0);
   }
-  uint32_t crooked = 0;
 
   // The blocks of a compressed picture go over as they are.
   void deliver(VkCommandBuffer cmd, const Rc<DxvkCommandList>& list, const Picture& picture, Card& card) {
@@ -670,7 +668,7 @@ struct Controller {
       const auto& e = frame->eye;
       Logger::info(str::format("d3d9.rays scene nodes ", c.nodes, " shapes ", c.shapes, " placed ", frame->objects.size(),
         " skinned ", c.skinned, " distant ", c.distant, " blended ", c.blended, " tested ", c.tested, " cut ", c.cut, " effects ", c.effects,
-        " unready ", c.unready, " foreign ", c.foreign, " hidden ", c.hidden, " refused ", mirror.refused,
+        " unready ", c.unready, " foreign ", c.foreign, " hidden ", c.hidden, " refused ", mirror.refused, " crooked ", mirror.crooked,
         " waiting ", mirror.waiting, " meshes ", mirror.size(), " pictures ", mirror.pictures(), " lamps ", e.lamps, " look_ms ", lookMs, " worst ", worstLook));
       Logger::info(str::format("d3d9.rays light indoors ", e.indoors, " cloaked ", e.ghosts, " flashlight ", e.flashlight, " at ", e.torch[0], " ", e.torch[1], " ", e.torch[2], " near ", nearest(*frame), " sun ", e.sun[0], " ", e.sun[1], " ", e.sun[2],
         " colour ", e.sunColour[0], " ", e.sunColour[1], " ", e.sunColour[2],
@@ -721,8 +719,7 @@ struct Controller {
       if (timers && scene->vk.timestamp > 0 && !(frames%30)) {
         const auto& p = *scene->peer.packet;
         std::string notes = str::format(" mesh ", p.sample ? p.meshMs : -1.f, " queries ", p.sample ? p.queryMs : -1.f);
-        if (world) notes += str::format(" agreed ", p.agreed, "/", p.seen, " meshes ", p.meshes,
-                                        " triangles ", p.triangles, " crooked ", scene->crooked);
+        if (world) notes += str::format(" agreed ", p.agreed, "/", p.seen, " meshes ", p.meshes, " triangles ", p.triangles);
         stamp = new Stamp(scene->vk,frames,std::move(notes));
       }
       scene->record(ctx,device,target,depth,stamp,world.get(),air);

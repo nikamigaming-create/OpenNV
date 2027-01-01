@@ -27,6 +27,7 @@ def arguments(argv):
     parser.add_argument('--gpu', action='store_true', help='sample the private process 3D utilization under WDDM')
     parser.add_argument('--wait-outside-lock', action='store_true', help='let workers use D3D9 during frame pacing')
     parser.add_argument('--stock-chunks', action='store_true', help='use upstream x86 texture backing sizes')
+    parser.add_argument('--stock-buffers', action='store_true', help='keep the second copy of every model in the address space, as upstream does')
     parser.add_argument('--totals', action='store_true', help='matched process counters without renderer or engine spans')
     parser.add_argument('--stock-game', action='store_true', help='omit Smooth Land for a matched control')
     cell = parser.add_mutually_exclusive_group()
@@ -54,7 +55,7 @@ def arguments(argv):
     parser.add_argument('--doors', metavar='WORLD', help='test native doors from a named exterior in both directions')
     parser.add_argument('--door-range', type=int, nargs=2, metavar=('FIRST', 'COUNT'), help='zero-based range of linked entrances')
     parser.add_argument('--one-way', type=int, nargs='+', default=[], metavar='DOOR', help='doors whose return is not asked for, because somebody stops the player inside')
-    parser.add_argument('--why', type=Path, help='note where the long frames of a door stand, in an empty private folder. Not a measured run')
+    parser.add_argument('--why', type=Path, help='note where the long frames of a door stand, or every frame of a light view, in an empty private folder. Not a measured run')
     parser.add_argument('--walk', action='store_true', help='check grounded controls after each save or restore in switch')
     parser.add_argument('--large', action='store_true', help='verify 4224 MiB of synthetic managed texture data')
     parser.add_argument('--wrapped', action='store_true', help='exercise the private display path')
@@ -91,8 +92,8 @@ def arguments(argv):
                 or args.turn_cell or (not args.system_pair and not args.ray_queries) or args.gpu):
             parser.error('Use a Windows pair, one flat course, a world editor ID and at most 32 door links')
         args.turns = True
-    if (args.one_way or args.why) and not args.doors:
-        parser.error('--one-way and --why belong to --doors')
+    if args.one_way and not args.doors or args.why and not (args.doors or args.light):
+        parser.error('--one-way belongs to --doors, --why to --doors or --light')
     if args.why:
         notes = args.why.resolve(strict=True)
         if notes.parent != LOCAL / 'dxvk' or not notes.name.startswith('why-') or any(notes.iterdir()) or args.record_to:
@@ -160,8 +161,8 @@ def arguments(argv):
         parser.error('Use --totals for a matched --stock-game control')
     if args.wait_outside_lock and args.mode != 'flat':
         parser.error('--wait-outside-lock applies to our flat DXVK only')
-    if args.stock_chunks and args.mode != 'flat':
-        parser.error('--stock-chunks applies to our flat DXVK only')
+    if (args.stock_chunks or args.stock_buffers) and args.mode != 'flat':
+        parser.error('--stock-chunks and --stock-buffers apply to our flat DXVK only')
     if args.profile and ((not args.totals and args.mode not in ('switch', 'flat', 'stereo')) or args.wrapped):
         parser.error('Use --profile with switch or a direct flight using the combined mod')
     if args.trace and args.mode == 'reference':
@@ -269,10 +270,14 @@ def trial(args):
         env['DXVK_CONFIG'] += '; d3d9.openNvWaitOutsideLock = True'
     if args.stock_chunks:
         env['DXVK_CONFIG'] += '; d3d9.openNvTexturePacking = False'
+    if args.stock_buffers:
+        env['DXVK_CONFIG'] += '; d3d9.openNvBufferFiles = False'
     if args.light:
         env['FC_LIGHT_VIEWS'] = str(args.light.resolve(strict=True))
         env['FC_LIGHT_FILMS'] = str(int(args.light_films))
         env['FC_LIGHT_MODES'] = ' '.join(map(str, args.light_modes))
+        if args.why:
+            env['FC_LIGHT_WHY'] = str(args.why.resolve(strict=True))
         env['FC_LIGHT_PLAN'] = str((args.light_plan or HERE / 'light_views.json').resolve(strict=True))
     if args.ray_queries is not None:
         env['FC_RAY_CHECK'] = '1'
@@ -281,7 +286,7 @@ def trial(args):
     if args.light and args.mode == 'stereo':
         env['FC_RAY'] = 'on'                                 # its rays against ours
     if args.light and args.mode == 'flat':
-        env['DXVK_CONFIG'] += '; d3d9.openNvRayView = 2'
+        env['DXVK_CONFIG'] += '; d3d9.openNvRayView = 5'          # as the player's launcher starts it
     if args.mode == 'reference':
         # Upstream matches the retail installation path, absent in this slot.
         env['DXVK_CONFIG'] += '; d3d9.floatEmulation = Strict; d3d9.customVendorId = 1002'

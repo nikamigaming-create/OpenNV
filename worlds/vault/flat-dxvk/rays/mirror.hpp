@@ -145,6 +145,29 @@ class Mirror {
     return true;
   }
 
+  // The game's loader may still be writing. Ask again in the next frame.
+  static bool busy(const game::Mesh& mesh) {
+    return static_cast<D3D9VertexBuffer*>(mesh.vertices)->GetCommonBuffer()->GetLockCount()
+        || static_cast<D3D9IndexBuffer*>(mesh.indices)->GetCommonBuffer()->GetLockCount();
+  }
+
+  // What the card can read: the game's own copy, or the card's if the game's lives in a file.
+  static DxvkBufferSlice readable(D3D9CommonBuffer* buffer, VkDeviceSize from, VkDeviceSize bytes) {
+    if (!buffer->OpenNvInFile()) return buffer->GetBufferSlice<D3D9_COMMON_BUFFER_TYPE_MAPPING>(from,bytes);
+    buffer->PreLoad();
+    return buffer->GetBufferSlice<D3D9_COMMON_BUFFER_TYPE_REAL>(from,bytes);
+  }
+
+  // The worker must never read past a mesh.
+  static bool inside(D3D9CommonBuffer* indices, uint32_t count, uint32_t vertices) {
+    const auto* corner = reinterpret_cast<const uint16_t*>(indices->OpenNvMap());
+    uint16_t most = 0;
+    for (uint32_t k=0; corner && k<count; ++k) most = std::max(most,corner[k]);
+    const bool sound = corner && most < vertices;
+    indices->OpenNvRelease();
+    return sound;
+  }
+
   bool send(const game::Mesh& mesh, bool body, uint32_t slot, WorldFrame& out, uint32_t& budget, bool& full, uint64_t& picture) {
     const int start = position(mesh);
     auto* vertices = static_cast<D3D9VertexBuffer*>(mesh.vertices)->GetCommonBuffer();
@@ -180,6 +203,7 @@ class Mirror {
     }
     // A body's vertices are read again every frame, so its place in one is kept from the start.
     if (start || (body && !bends(mesh,item))) return false;
+    if (!inside(indices,count,mesh.vertexCount)) { ++crooked; return false; }
     if (strips) {
       uint32_t at = 0;
       item.triangles = 0;
@@ -192,15 +216,15 @@ class Mirror {
       if (!item.triangles) { out.pieces.resize(item.firstPiece); return false; }
     }
     out.uploads.push_back(item);
-    out.vertices.push_back({vertices->GetBufferSlice<D3D9_COMMON_BUFFER_TYPE_MAPPING>(from,bytes),first});
-    out.indices.push_back({indices->GetBufferSlice<D3D9_COMMON_BUFFER_TYPE_MAPPING>(0,order),second});
+    out.vertices.push_back({readable(vertices,from,bytes),first});
+    out.indices.push_back({readable(indices,0,order),second});
     out.mail = second+order;
     budget -= std::min(budget,item.triangles);
     return true;
   }
 
 public:
-  uint32_t waiting = 0, refused = 0;
+  uint32_t waiting = 0, refused = 0, crooked = 0;
 
   void update(const game::Snapshot& scene, uint32_t now, WorldFrame& out) {
     if (epoch != now) {
@@ -224,7 +248,7 @@ public:
     for (const auto& item : scene.items) {
       auto found = meshes.find(item.mesh.key);
       if (found == meshes.end()) {
-        if (full) { ++waiting; continue; }
+        if (full || busy(item.mesh)) { ++waiting; continue; }
         const uint32_t slot = spare.empty() ? slots : spare.back();
         uint64_t picture = 0;
         const bool ok = send(item.mesh,item.bones != 0,slot,out,budget,full,picture);

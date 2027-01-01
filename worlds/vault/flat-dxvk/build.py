@@ -8,6 +8,7 @@ import shutil
 import struct
 import subprocess
 
+import buffer_files
 import dxvk_spans
 import OpenNVGraphics as graphics
 import texture_pool
@@ -79,13 +80,15 @@ def overlay(name, text):
         # capped on profiles without a high-frame-rate physics fix. A user's
         # explicit DXVK settings take precedence over application defaults.
         return replace_once(text, start, start + '\n      { "d3d9.openNvTexturePacking",         "True" },'
+                                                 '\n      { "d3d9.openNvBufferFiles",            "True" },'
                                                  '\n      { "d3d9.maxFrameRate",                   "60" },')
     if name == 'src/d3d9/d3d9_options.h':
         return replace_once(text, '    bool extraFrontbuffer;',
-                            '    bool extraFrontbuffer;\n    bool openNvWaitOutsideLock;\n    bool openNvTexturePacking;')
+                            '    bool extraFrontbuffer;\n    bool openNvWaitOutsideLock;\n    bool openNvTexturePacking;\n    bool openNvBufferFiles;')
     if name == 'src/d3d9/d3d9_options.cpp':
         return replace_once(text, '    this->extraFrontbuffer',
                             '    this->openNvTexturePacking = config.getOption<bool>("d3d9.openNvTexturePacking", false);\n'
+                            '    this->openNvBufferFiles = config.getOption<bool>("d3d9.openNvBufferFiles", false);\n'
                             '    this->openNvWaitOutsideLock = config.getOption<bool>("d3d9.openNvWaitOutsideLock", false);\n'
                             '    this->extraFrontbuffer')
     if name == 'src/util/util_unmap.h':
@@ -93,10 +96,17 @@ def overlay(name, text):
     if name == 'src/util/util_unmap.cpp':
         text = texture_pool.allocator(text)
     if name == 'src/d3d9/d3d9_device.h':
-        return replace_once(text, '    void UnmapTextures();', '    void UnmapTextures(bool emergency = false);')
+        text = replace_once(text, '    void UnmapTextures();', '    void UnmapTextures(bool emergency = false);')
+        return buffer_files.device_header(text)
     if name == 'src/d3d9/d3d9_device.cpp':
-        # Only the texture pool. Shader storage keeps the upstream behavior.
-        text = texture_pool.device(text)
+        # Shader storage keeps the upstream behavior.
+        text = buffer_files.device(texture_pool.device(text))
+    if name == 'src/d3d9/d3d9_common_buffer.h':
+        return buffer_files.header(text)
+    if name == 'src/d3d9/d3d9_common_buffer.cpp':
+        text = buffer_files.source(text)
+    if name == 'src/d3d9/d3d9_initializer.cpp':
+        text = buffer_files.initializer(text)
     if name == 'src/d3d9/d3d9_swapchain.h':
         return replace_once(text, '    uint32_t                  m_frameLatencyCap',
                             '    sync::SyncPoint           m_openNvPending;\n'
@@ -123,6 +133,7 @@ def prepare(src, rays=False):
     files += ['version.h.in', 'src/d3d9/version.rc', 'src/util/config/config.cpp',
               'src/d3d9/d3d9_options.h', 'src/d3d9/d3d9_options.cpp', 'src/d3d9/d3d9_swapchain.h',
               'src/util/util_unmap.h', 'src/d3d9/d3d9_device.h']
+    files += [name for name in buffer_files.FILES if name not in files]
     if rays:
         import lighting
         files.extend(lighting.EXTRA)
