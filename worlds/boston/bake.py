@@ -462,7 +462,7 @@ def bake(kind, corner, other, folder, places=None, lean=False):
         blocks[y // 32, x // 32][y // 8, x // 8] += rec('CELL', cell, sub('DATA', b'\0') + sub('XCLC', pack('<iiI', x, y, 0))) + children(cell, 9, inner)
     where, pictures['textures\\' + MAP] = chart(block.files, block.master)
     low, high = np.array(corner) * CELL, (np.array(other) + 1) * CELL
-    head = sub('EDID', WORLD) + sub('FULL', 'Boston, one block') + sub('CNAM', 0x8809b) + sub('DNAM', pack('<2f', 0, -30000)) + where + sub('INAM', 0x8809d)
+    head = sub('EDID', WORLD) + sub('FULL', 'Boston') + sub('CNAM', 0x8809b) + sub('DNAM', pack('<2f', 0, -30000)) + where + sub('INAM', 0x8809d)
     head += sub('DATA', b'\0') + sub('NAM0', pack('<2f', *low)) + sub('NAM9', pack('<2f', *high))
     cells = rec('CELL', root, sub('DATA', b'\0'), 0x400) + children(root, 8, b'')
     for at, parts in sorted(blocks.items()):

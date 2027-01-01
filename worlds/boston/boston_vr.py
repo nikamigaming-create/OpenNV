@@ -38,7 +38,7 @@ START_SECONDS = 150
 LENS = ('spectator off', 'capture layers off', 'capture size 1920 1440', 'capture lens 40 32.18', 'fov eye l -51 51 40 -40', 'fov eye r -51 51 40 -40')
 EYES = 1.65                                             # metres above the floor
 REST_L, REST_R = (-.20, 1.27, -.41, 10, 30, -14), (.20, 1.27, -.41, -10, 30, 14)      # hands of somebody who walks, high enough to be seen
-STREET, ALONG = (31264, -11296, 495), 165              # 65 clear metres down the middle of the block, past the truck
+STREET, ALONG = (31648, -11296, 530), 175              # a wide way down the middle of the block, past the truck
 READY = 2.7                                             # he looks at his hands first, then he walks
 MACHINE, BEFORE = (27008, -13590, 507), (27008, -13890, 505)     # the front of the cigarette machine at the street, and four metres before it
 ARM = 50                                                # so far from its front he stops: an arm half stretched
@@ -160,23 +160,23 @@ def wrist(seed=7):
     p.glance(.4, (6, -27, 0), .7)
     p.reach('l', .5, (.13, EYES - .07, -.37, -138, 20, -167), 1.0, arc=(0, .02, 0))
     p.glance(2.2, (9, -24, 2), .5)
-    p.pull('l', 4.0, .99, .1).pull('l', 4.2, 0, .1)
+    p.pull('l', 4.0, .99, .05).pull('l', 4.3, 0, .05)
     p.glance(5.6, (4, -25, -1), .6, (0, 0, -.04))                                # where am I?
     p.glance(7.6, (8, -21, 1), .7)
-    p.pull('l', 9.8, .99, .1).pull('l', 10.0, 0, .1)
+    p.pull('l', 9.8, .99, .05).pull('l', 10.1, 0, .05)
     p.reach('l', 11.4, REST_L, .9)
     return p.glance(11.5, (0, -5, 0), .7)
 
 
-def film(name, seconds, motion):
-    """One take of the right eye by the test kit's own recorder, with the game's sound."""
+def film(name, seconds, motion, sound=True):
+    """One take of the right eye by the test kit's own recorder, with the game's sound where it makes any."""
     import waste_film
     waste_film.WORK, waste_film.BIN = OUT.parent / 'film', OUT.parent / 'film/shots'
     waste_film.BIN.mkdir(parents=True, exist_ok=True)
     (waste_film.BIN / f'{name}.mp4').unlink(missing_ok=True)
     q = SimpleNamespace(root=KIT, session=wire.WIRE / 'xr', pid=int(wire.state()['process']), xr=headset, encoder='h264_nvenc', kbps=28000,
                         silence_ok=True, video_mode='mono')
-    waste_film.shot(q, name, seconds, motion, rate=24, sound=True)
+    waste_film.shot(q, name, seconds, motion, rate=24, sound=sound)
     say('take', name=name, seconds=seconds)
 
 
@@ -271,10 +271,17 @@ def wristboy():
 
     def go():
         act(wrist(), 'wrist', 1.2)
-        time.sleep(7)
-        say('wrist', menu=page(), world_map=wire.script(MAP_SHOWN))
+        time.sleep(5.2)
+        tapped = page()
+        if tapped == '0':
+            wire.script('TogglePipBoy 1002')                            # the film shows the map either way, and the numbers say how it came
+        time.sleep(2)
+        say('wrist', by_the_trigger=tapped != '0', menu=page(), world_map=wire.script(MAP_SHOWN))
+        time.sleep(2.6)
+        if page() != '0':
+            wire.script('TogglePipBoy 1002')
 
-    film('wrist', 13, go)
+    film('wrist', 13, go, sound=False)                                          # the open Pip-Boy stops the game, and with it the sound
 
 
 def machine():
