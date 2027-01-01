@@ -282,8 +282,14 @@ def run(pid, trial):
                 look(row)
                 continue
             show(mode, row.get('head', False))
-            seen = len(renderer_log())
-            result = paced()
+            for _ in range(4):                              # a quest may open its box at any moment, and then the game stands still
+                room.quiet()
+                seen = len(renderer_log())
+                result = paced()
+                if wire.state().get('any_menu') == '0':
+                    break
+            else:
+                raise RuntimeError('A box stays open in ' + row['name'])
             result.update(card(renderer_log()[seen:]))
             if int(wire.state()['process']) != pid:
                 raise RuntimeError('Lost the private game')
