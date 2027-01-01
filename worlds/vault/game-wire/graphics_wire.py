@@ -494,6 +494,9 @@ def check_shared(*, traversal=True):
     if not all(f'{feature}: on' in notes for feature in
                ('short naps', 'ready textures', 'exact clock', 'loading pictures', 'far blocks in turn', 'no blinking land')):
         raise RuntimeError('A Smooth Land hook is inactive')
+    for line in notes:
+        if line.startswith('room'):
+            say(line)
     status = [line.split(': ')[-1] for line in notes if line.startswith('land table on FormHeap:')]
     say('heap lifetime', status)
     expected = {'tracking'} if traversal else {'ready', 'tracking'}

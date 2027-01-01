@@ -10,6 +10,8 @@
 //                  there are. Now a picture takes one, or as many as fit in two ms, and the next picture goes on.
 //   small copies   A picture file without its smaller sizes gets them made on the spot, 20 ms for each picture of a loading screen, and a
 //                  door shows four or five. A loading screen is shown at full size, so its pictures are now made in that size only.
+//   the rooms      What stands in a room is known from the plugin files. The models of the room behind the nearest door are loaded in the
+//                  background while the player walks up to it. Flat only, and off until it is proven.
 // And one blink:
 //   land swaps     When far land changes to finer or coarser pieces, the game takes the old ones away in the picture in which it hangs in
 //                  the new ones. Those do not show until the next picture, so mountains vanish for one. The old ones now stay for two more.
@@ -30,11 +32,13 @@
 #include "loading_pictures.hpp"
 #include "streaming_api.hpp"
 #include "cell_lookup.hpp"
+#include "rooms_ahead.hpp"
 
 namespace {
 constexpr u32 Runtime = 0x040020D0;                       // 1.4.0.525
 constexpr const char* Settings = "Data\\NVSE\\Plugins\\OpenNVSmoothLand.ini";
-bool enableIndex = false;
+bool enableIndex = false, enableRooms = false;
+rooms::Ahead ahead;
 
 namespace crossing {
 constexpr DWORD Nap = 0xC3E105, Crossing = 0x943964, WaitForFiles = 0xC3DFA0;
@@ -206,6 +210,8 @@ void __cdecl message(Message* event) {
         enableIndex = false;
         cell_lookup::start();
     }
+    if (enableRooms && event->type == DeferredInit) ahead.start();
+    if (enableRooms && event->type == MainLoop) ahead.nextPicture();
     if (event->type == MainLoop) farLand::nextPicture();
     if (event->type == PreLoadGame || event->type == NewGame || event->type == ExitMenu || exitToDesktop(event->type) ||
         event->type == DeferredInit || event->type == PostLoadGame)
@@ -415,11 +421,12 @@ extern "C" bool __cdecl NVSEPlugin_Load(const NVSE* nvse) {
     const char* loading = loadingPictures();
     auto* events = static_cast<Messaging*>(nvse->queryInterface(2));
     enableIndex = GetPrivateProfileIntA("Smooth Land", "bIndexCells", 0, Settings) != 0;
-    const bool pictures = (enableIndex || wanted("bFarBlocksInTurn") || wanted("bNoBlinkingLand")) && events
+    enableRooms = GetPrivateProfileIntA("Smooth Land", "bRoomsAhead", 0, Settings) != 0 && !GetModuleHandleA("TTWVR.dll");
+    const bool pictures = (enableIndex || enableRooms || wanted("bFarBlocksInTurn") || wanted("bNoBlinkingLand")) && events
         && events->listen(nvse->getPluginHandle(), "NVSE", swaps::message);
     const char* far_ = farBlocks(pictures);
     const char* land = landSwaps(pictures);
     FILE* log = nullptr;
-    if (!fopen_s(&log, "OpenNVSmoothLand.log", "w") && log) std::fprintf(log, "short naps: %s\nready textures: %s\nexact clock: %s\nloading pictures: %s\nfar blocks in turn: %s\nno blinking land: %s\n", naps, ready, exact, loading, far_, land), std::fclose(log);
+    if (!fopen_s(&log, "OpenNVSmoothLand.log", "w") && log) std::fprintf(log, "short naps: %s\nready textures: %s\nexact clock: %s\nloading pictures: %s\nfar blocks in turn: %s\nno blinking land: %s\nrooms ahead: %s\n", naps, ready, exact, loading, far_, land, enableRooms && pictures ? "on" : "off"), std::fclose(log);
     return true;
 }
