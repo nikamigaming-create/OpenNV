@@ -6,9 +6,16 @@ begin function {}
     let FCWGuard := FCWGuard + 1
     let fcDest := player.AuxVarGetRef "_FCWLanding"
     let fcCar := player.AuxVarGetRef "_FCWCar"
-    if eval !(IsFormValid fcDest) || !(IsReference fcCar) || FCWGuard > 500
+    if eval !(IsFormValid fcDest)
+        ; Nowhere to land, so nobody crossed.
+        set FCWLoad to 0
+        MessageEx "Dispatch lost the crossing. Stop and check your vehicle."
+        Call (CompileScript "FCTheLongHaul/Settle.txt")
+        return
+    endif
+    if eval !(IsReference fcCar) || FCWGuard > 500
         ; On foot, but on the right side. The vehicle keeps its place and stays the driver's.
-        if eval (IsFormValid fcDest) && (player.GetParentWorldspace) != (fcDest.GetParentWorldspace)
+        if eval (player.GetParentWorldspace) != (fcDest.GetParentWorldspace)
             player.MoveTo fcDest
         endif
         MessageEx "You came across. Your vehicle did not follow. Look for it where you left it."

@@ -30,7 +30,8 @@ ref rCar
 ref rRider
 begin function {}
     let iCars := player.AuxVarGetFlt "*FCTrainCars"
-    if iCars == 0
+    ; Behind a door or in another land it waits. A car put down anew would otherwise follow the player there.
+    if iCars == 0 || (player.GetInWorldspace WastelandNV) == 0
         return
     endif
     let fStep := GetSecondsPassed
@@ -143,5 +144,13 @@ begin function {}
             let iRider += 1
         loop
         let iCar += 1
+    loop
+    ; Who got off has no spot to keep.
+    let iRider := 0
+    while iRider < iRiders
+        if (player.AuxVarGetFlt "*FCTrainMoved" iRider) == 0
+            player.AuxVarSetFlt "*FCTrainStood" 0 iRider
+        endif
+        let iRider += 1
     loop
 end
