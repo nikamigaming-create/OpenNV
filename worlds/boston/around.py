@@ -235,13 +235,15 @@ def scenery(rows, fringe, corner, other, wanted, hands, told):
         points = np.concatenate([r[0] for r in parts.values()])
         middle = np.r_[(np.array([x, y]) + .5) * wide * bake.QUARTER, round((points[:, 2].min() + points[:, 2].max()) / 2)]
         meshes = meld.laid({k: (r[0] - middle.astype('f4'), *r[1:]) for k, r in parts.items()}, lone[key], places)
+        if not meshes:
+            continue
         lo, hi = points.min(0) - middle, points.max(0) - middle
         name = f'boston\\a\\{wide}_{x}_{y}'.replace('-', 'm')
-        said = dict(triangles=sum(len(m.t) for m in meshes), shapes=sum(-(-len(m.t) // nv.TRIANGLES) for m in meshes), solid=0,
-                    box=[*np.floor(lo).astype(int).tolist(), *np.ceil(hi).astype(int).tolist()])
+        raw, said = nv.model(name, meshes)
+        said['box'] = [*np.floor(lo).astype(int).tolist(), *np.ceil(hi).astype(int).tolist()]
         told['around_triangles'] += said['triangles']
         told['around_shapes'] += said['shapes']
-        out.append((at, name + '.nif', nv.model(name, meshes), middle.tolist(), said))
+        out.append((at, name + '.nif', raw, middle.tolist(), said))
     pages = defaultdict(list)
     for entry, (name, column, row) in places.items():
         pages[name].append((entry, column, row, wanted.get(entry[0]), wanted.get(entry[1])))

@@ -86,6 +86,7 @@ Mod paths are relative to the journey file. Leave out `mods` and `plugins` if th
 **The city in the distance.** Bake adjoining blocks together as one walkable rectangle, with `--places` for the whole walk. `--around N` adds N cells on each side. Every cell has a distant stand-in, ground included. As you walk, New Vegas replaces the stand-ins in a five by five square with the cells themselves. Outside the walkable rectangle those cells have real ground and simpler scenery. A house stays with its own cell even where it crosses a border.
 
 Keep `LODSettings` with the plugin and archive. `--no-cutouts` leaves out distant surfaces with holes, such as fences. `about.json` counts stand-ins by file and triangles by cell (`loaded` includes ground and the near models; `stand_in` includes ground too).
+Its `geometry` totals count bytes, triangles and corners written for near shapes, far shapes, stand-ins and solid bodies. Bytes are uncompressed NIF block payloads, including each shape's properties and each body's collision tree, excluding shared nodes and file headers. Each model file counts once even when many references use it.
 
 **Walking paths.** Fallout 4 keeps them like New Vegas does, one mesh a cell, with its own numbers for the links. Ledges that only Fallout 4's people can jump become edges. `paths.parts` says which triangles can be reached from each other. Place people only on the largest part.
 

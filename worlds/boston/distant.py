@@ -78,7 +78,7 @@ def layout(cells, wanted, cutouts):
 def surfaces(slots, rows, wanted):
     """Cut pictures for one file at a time. A large city needs only one sheet."""
     from . import bake
-    parts = defaultdict(list)
+    by_finish, parts = defaultdict(list), defaultdict(list)
     for segment, holes, entry, skin, row in rows:
         if entry in slots:
             i = slots[entry]
@@ -89,6 +89,10 @@ def surfaces(slots, rows, wanted):
             continue
         else:
             row = plain(row, 1 if skin.diffuse == bake.WHITE else bake.tone(wanted[skin.diffuse]))
+        if len(row[4]):
+            by_finish[holes, segment, skin].append(row)
+    for (holes, segment, _), some in by_finish.items():
+        row = nv.welded(nv.joined(some))
         if len(row[4]):
             parts[holes, segment].append(row)
     return parts
@@ -160,34 +164,38 @@ def model(world, x, y, parts):
     origin = x * CELL, y * CELL, 0
     file = nv.File()
     file.blocks.append(None)
-    children, bounds = [], []
+    children, bounds, numbers = [], [], nv.counts()
     for holes in (False, True):
         for m, counts in split(parts, holes, origin):
+            start = len(file.blocks)
             children.append(shape(file, world, origin, m, counts, holes))
+            numbers['bytes'] += sum(len(raw) for _, raw in file.blocks[start:])
+            numbers['triangles'] += len(m.t)
+            numbers['corners'] += len(m.v)
             bounds.extend((m.v.min(0), m.v.max(0)))
     lo, hi = np.min(bounds, 0), np.max(bounds, 0)
     bound = file.add('BSMultiBound', pack('<i', len(file.blocks) + 1))
     file.add('BSMultiBoundAABB', pack('<6f', *((lo + hi) / 2 + origin), *((hi - lo) / 2 + 2)))
     root = head(2062, (0, 0, 0)) + pack(f'<IiI{len(children)}iIi', 0, -1, len(children), *children, 0, bound)
     file.blocks[0] = 'BSMultiBoundNode', root
-    return file.bytes(), len(children)
+    return file.bytes(), len(children), numbers
 
 
 def build(world, cells, wanted, cutouts):
     slots, bins = layout(cells, wanted, cutouts)
-    files, numbers = {}, {}
+    files, numbers, stand_ins = {}, {}, nv.counts()
     per_cell = {f'{x},{y}': dict(loaded=0, stand_in=0) for x, y in cells}
     for (x, y), rows in sorted(bins.items()):
         parts = surfaces(slots, rows, wanted)
         if not parts:
             continue
         name = f'landscape\\lod\\{world}\\blocks\\{world}.Level4.X{x}.Y{y}.nif'
-        files[name], shapes = model(world, x, y, parts)
-        triangles = 0
+        files[name], shapes, written = model(world, x, y, parts)
         for (_, i), some in parts.items():
             count = sum(len(r[4]) for r in some)
             per_cell[f'{x + i // 4},{y + i % 4}']['stand_in'] += count
-            triangles += count
-        numbers[name] = dict(triangles=triangles, shapes=shapes)
-    told = dict(lod_files=numbers, cell_triangles=per_cell, lod_triangles=sum(n['triangles'] for n in numbers.values()), lod_shapes=sum(n['shapes'] for n in numbers.values()))
+        numbers[name] = dict(triangles=written['triangles'], shapes=shapes)
+        for key in stand_ins:
+            stand_ins[key] += written[key]
+    told = dict(lod_files=numbers, cell_triangles=per_cell, lod_triangles=stand_ins['triangles'], lod_shapes=sum(n['shapes'] for n in numbers.values()), stand_ins=stand_ins)
     return files, sheet(world, slots, wanted), told

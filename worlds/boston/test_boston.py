@@ -414,6 +414,91 @@ def wall(width, height, finish_repeats=1.):
 
 
 class Melding(unittest.TestCase):
+    def meeting_walls(self, gap=0.):
+        left, right = wall(10, 10), wall(10, 10)
+        right[0][:, 0] += 10 + gap
+        right[2][:, 0] += 1
+        return left, right
+
+    def test_welded_walls_share_the_join_without_changing_area_or_bounds(self):
+        left, right = self.meeting_walls(-.04)
+        right[1][:] *= 2
+        right[2][:, 0] += .00002
+        right[3][:, 0] -= 1 / 255
+        row = nv.joined([right, left])
+        v, n, _, _, t = nv.welded(row)
+        self.assertEqual((len(v), len(t)), (6, 4))
+        np.testing.assert_allclose(np.linalg.norm(n, axis=1), 1.)
+        self.assertTrue((np.linalg.norm(v[t] - row[0][row[4]], axis=2) <= .05).all())
+        for bound in (np.min, np.max):
+            np.testing.assert_allclose(bound(v, axis=0), bound(row[0], axis=0), atol=.05)
+        self.assertAlmostEqual(float(meld.area(v, t).sum()), float(meld.area(row[0], row[4]).sum()), delta=.05 * 10)
+
+    def test_welding_leaves_edges_borders_and_picture_seams(self):
+        for stream, change in ((1, (0, 1, 1)), (2, (.01, 0)), (3, (0, 0, 0, -.02))):
+            with self.subTest(stream=stream):
+                left, right = self.meeting_walls()
+                right[stream][:] += change
+                self.assertEqual(len(nv.welded(nv.joined([left, right]))[0]), 8)
+
+    def test_welding_leaves_mirrored_tangents_apart(self):
+        left, right = self.meeting_walls()
+        right[2][:, 0] = 2 - right[2][:, 0]
+        self.assertEqual(len(nv.welded(nv.joined([left, right]))[0]), 8)
+
+    def test_welding_does_not_chain_along_a_curve(self):
+        phi = np.arange(100) * .02
+        points = np.float32([*zip(np.sin(phi), np.cos(phi), np.zeros_like(phi)), (0, 0, 5), (0, 0, 10)])
+        faces = np.c_[np.arange(len(phi)), np.full((len(phi), 2), [100, 101])]
+        row = points, np.float32([[1, 0, 0]] * len(points)), np.zeros((len(points), 2)), np.ones((len(points), 4)), faces
+        v, _, _, _, t = nv.welded(row)
+        self.assertGreater(len(v), 25)
+        self.assertLess(len(v), len(points))
+        self.assertEqual(len(t), len(faces))
+        self.assertTrue((np.linalg.norm(v[t] - points[faces], axis=2) <= .05).all())
+
+    def test_welding_checks_distance_in_three_dimensions(self):
+        left, right = self.meeting_walls()
+        right[0][:] += (.04, .04, .04)
+        self.assertEqual(len(nv.welded(nv.joined([left, right]))[0]), 8)
+
+    def test_degenerate_triangles_leave_no_corners_behind(self):
+        row = wall(10, 10)
+        v = np.r_[row[0], [[.01, 0, 0], [5, 0, 0]]]
+        faces = np.r_[row[4], [[0, 4, 3], [0, 1, 5], [1, 2, 2]]]
+        n, uv, c = (np.r_[a, a[[0, 0]]] for a in row[1:4])
+        uv[4, 0] = .00001
+        self.assertEqual(len(nv.welded((v, n, uv, c, faces))[4]), 2)
+        # A small triangle with the same picture place at each corner can collapse too.
+        row = wall(.02, 10, 0.)
+        row[2][:] = 0
+        self.assertEqual(tuple(len(a) for a in nv.welded(row)), (0, 0, 0, 0, 0))
+
+    def test_a_sheet_keeps_a_separate_white_mesh_only_when_it_pays(self):
+        white, tint = nv.Finish('white.dds', 'white_n.dds'), nv.Finish('tint.dds', 'tint_n.dds')
+        places = {meld.entry_of(k): ('whole_plain_0', i, 0) for i, k in enumerate((white, tint))}
+        colour = wall(10, 10)
+        colour[3][0, :3] = .5
+        for amount, expected in ((1, 1), (100, 2)):
+            with self.subTest(amount=amount):
+                walls = [wall(10, 10) for _ in range(amount)]
+                for i, r in enumerate(walls):
+                    r[0][:, 0] += i * 20
+                meshes = meld.laid({white: nv.joined(walls), tint: colour}, (), places)
+                self.assertEqual(len(meshes), expected)
+                self.assertEqual(sum(len(m.t) for m in meshes), 2 * (amount + 1))
+                self.assertIsNotNone(meshes[-1].c)
+                if expected == 2:
+                    self.assertIsNone(meshes[0].c)
+                    self.assertEqual(len(meshes[1].t), 2)
+
+    def test_a_sheet_does_not_weld_across_finishes(self):
+        first = nv.Finish('wall.dds', 'wall_n.dds')
+        second = first._replace(shiny=False)
+        places = {meld.entry_of(first): ('whole_plain_0', 0, 0)}
+        m, = meld.laid({first: wall(10, 10), second: wall(10, 10)}, (), places)
+        self.assertEqual((len(m.v), len(m.t)), (8, 4))
+
     def test_a_repeating_picture_is_cut_at_its_edges(self):
         row = wall(300, 100, 3.5)
         cut = meld.cut(row, 256)
@@ -545,8 +630,10 @@ def lod_blocks(raw):
         take(f'{take("B")[0]}s')
     names = [take(f'{take("I")[0]}s')[0].decode() for _ in range(take('H')[0])]
     types, sizes = take(f'{count}H'), take(f'{count}I')
-    strings, _, groups = take('3I')
-    assert strings == groups == 0
+    strings, _ = take('2I')
+    for _ in range(strings):
+        take(f'{take("I")[0]}s')
+    assert take('I') == (0,)
     blocks = [(names[i], take(f'{size}s')[0]) for i, size in zip(types, sizes)]
     assert take('Ii') == (1, 0) and at == len(raw)
     return blocks
@@ -582,6 +669,18 @@ def read_lod(raw):
 
 
 class Distance(unittest.TestCase):
+    def test_the_memory_totals_count_blocks_that_were_written(self):
+        row = wall(20, 40)
+        m = nv.mesh(around.EARTH, row)
+        with patch('worlds.classic.nif.mopp', return_value=((0, 0, 0), 1., b'code', [0, 0])), patch.object(nv, 'body', return_value={'bhkRigidBody': bytes(200)}):
+            raw, about = nv.model('test', [m], (m.v, m.t), [m])
+        blocks = lod_blocks(raw)
+        body_bytes = sum(len(data) for k, data in blocks if k.startswith(('bhk', 'hkPacked')) or k == 'BSXFlags')
+        shape_bytes = sum(len(data) for k, data in blocks if k in ('NiTriShapeData', 'NiTriShape', 'NiStencilProperty', 'NiMaterialProperty', 'BSShaderTextureSet', 'BSShaderPPLightingProperty'))
+        self.assertEqual(about['geometry'], dict(near_shapes=dict(bytes=shape_bytes // 2, triangles=2, corners=4),
+                                                 far_shapes=dict(bytes=shape_bytes // 2, triangles=2, corners=4),
+                                                 solid_bodies=dict(bytes=body_bytes, triangles=2, corners=4)))
+
     def test_cells_in_file_order_including_empty_ones(self):
         cells = {}
         for x in range(-4, 0):
@@ -597,6 +696,8 @@ class Distance(unittest.TestCase):
         raw = files[prefix + 'X-4.Y-8.nif']
         self.assertEqual(told['lod_files'][prefix + 'X-4.Y-8.nif'], dict(triangles=30, shapes=1))
         self.assertEqual((told['lod_triangles'], told['lod_shapes']), (32, 2))
+        shape_bytes = sum(len(data) for file in files.values() for k, data in lod_blocks(file) if not k.startswith('BSMultiBound'))
+        self.assertEqual(told['stand_ins'], dict(bytes=shape_bytes, triangles=32, corners=64))
         segments, = read_lod(raw)
         for i, faces in enumerate(segments):
             x, y = -4 + i // 4, -8 + i % 4
@@ -613,7 +714,7 @@ class Distance(unittest.TestCase):
         row = wall(20, 40)
         many = tuple(np.tile(a, (16400, 1)) for a in row[:4]) + ((row[4] + np.arange(16400)[:, None, None] * 4).reshape(-1, 3),)
         many[0][:, 1] = np.arange(16400).repeat(4)
-        raw, count = distant.model('Town', 0, 0, {(False, 7): [many], (False, 15): [row]})
+        raw, count, _ = distant.model('Town', 0, 0, {(False, 7): [many], (False, 15): [row]})
         self.assertEqual(count, 2)
         a, b = read_lod(raw)
         self.assertTrue(len(a[7]) and len(b[7]))

@@ -187,11 +187,14 @@ def gather(job):
         for b, (_, error) in enumerate(bands):
             chosen = {}
             for i in np.unique(whose[here & (band == b)]):
-                chosen[looks[i]] = picked(joined[i], joined[i][4][(here & (band == b))[base[i]:base[i + 1]]])
+                r = nv.welded(picked(joined[i], joined[i][4][(here & (band == b))[base[i]:base[i + 1]]]))
+                if len(r[4]):
+                    chosen[looks[i]] = r
             plain = {k: r for k, r in chosen.items() if not k.decal}
             for k, r in {**{k: r for k, r in chosen.items() if k.decal}, **(bake.lighter(plain, error) if plain else {})}.items():
                 parts[k].append(r)
-        made[tuple(q.tolist())] = {k: nv.joined(r) for k, r in parts.items()}
+        if parts:
+            made[tuple(q.tolist())] = {k: nv.joined(r) for k, r in parts.items()}
     solid = defaultdict(list)
     for v, t in solids:
         if len(t):
@@ -279,7 +282,7 @@ def sheet(job):
 
 def cut(row, tile):
     """The same surface with no triangle that runs over the edge of its picture, and every corner between 0 and 1."""
-    p = np.concatenate([np.concatenate([np.asarray(row[i], float) for i in range(4)], 1)])[row[4]]             # triangles x corners x (3 + 3 + 2 + 4)
+    p = np.concatenate([np.asarray(a, float) for a in row[:4]], 1)[row[4]]             # triangles x corners x (3 + 3 + 2 + 4)
     slack = EDGE / (tile - 2 * EDGE) * .7
     for axis in (6, 7):
         done = []
@@ -300,8 +303,8 @@ def cut(row, tile):
             flat = np.linalg.norm(np.cross(fresh[:, 1, :3] - fresh[:, 0, :3], fresh[:, 2, :3] - fresh[:, 0, :3]), axis=1) < 1e-3
             p = fresh[~flat]
         p = np.concatenate(done) if done else p
-    points, again = np.unique(np.round(p.reshape(-1, 12), 4), axis=0, return_inverse=True)
-    return points[:, :3].astype('f4'), points[:, 3:6].astype('f4'), points[:, 6:8].astype('f4'), points[:, 8:].astype('f4'), again.reshape(-1, 3).astype('i4')
+    points, again = np.unique(p.reshape(-1, 12).astype('f4'), axis=0, return_inverse=True)
+    return points[:, :3], points[:, 3:6], points[:, 6:8], points[:, 8:], again.reshape(-1, 3).astype('i4')
 
 
 def laid(parts, own, places):
@@ -309,7 +312,9 @@ def laid(parts, own, places):
     meshes, sheets = [], defaultdict(list)
     for k, r in parts.items():
         if k in own:
-            meshes.append(nv.mesh(k, r))
+            r = nv.welded(r)
+            if len(r[4]):
+                meshes.append(nv.mesh(k, r))
             continue
         name, column, row = places[entry_of(k)]
         tile = grain_of(name)
@@ -317,8 +322,10 @@ def laid(parts, own, places):
         uv = ((column, row) + (uv * (tile - 2 * EDGE) + EDGE) / tile) * tile / SHEET
         title = f'textures\\boston\\sheet_{name}'
         finish = nv.Finish(title + '.dds', title + '_n.dds', -1 if k.alpha < 0 or k.blend else 128, k.blend, k.both, k.decal, 1., True)
-        sheets[finish].append((v, n, uv.astype('f4'), c, t))
-    return meshes + [nv.mesh(k, nv.joined(r)) for k, r in sheets.items()]
+        r = nv.welded((v, n, uv.astype('f4'), c, t))
+        if len(r[4]):
+            sheets[finish].append(r)
+    return meshes + [m for k, rows in sheets.items() for m in nv.sheet_meshes(k, nv.joined(rows))]
 
 
 def write(job):
@@ -344,11 +351,11 @@ def write(job):
         name = f'boston\\m\\{cell[0]}_{cell[1]}_{q[0]}_{q[1]}'
         lo, hi = np.min([m.v.min(0) for m in near], 0), np.max([m.v.max(0) for m in near], 0)
         box = lambda a, b: [*np.floor(a).astype(int).tolist(), *np.ceil(b).astype(int).tolist()]
-        count = lambda meshes: (sum(len(m.t) for m in meshes), sum(-(-len(m.t) // nv.TRIANGLES) for m in meshes))
-        (a, b), (c, d) = count(near), count(far)
-        out.append((name + '.nif', nv.model(name, near, first, far or None, bake.CHANGE), middle.tolist(), dict(triangles=a, shapes=b, solid=len(solid[1]), far_triangles=c, far_shapes=d, box=box(lo, hi))))
+        raw, said = nv.model(name, near, first, far or None, bake.CHANGE)
+        out.append((name + '.nif', raw, middle.tolist(), dict(said, box=box(lo, hi))))
         for n, (v, t) in enumerate(more):
-            out.append((f'{name}_{n}.nif', nv.model(name, [nothing], (v, t)), middle.tolist(), dict(triangles=1, shapes=1, solid=len(t), box=box(v.min(0), v.max(0)))))
+            raw, said = nv.model(name, [nothing], (v, t))
+            out.append((f'{name}_{n}.nif', raw, middle.tolist(), dict(said, box=box(v.min(0), v.max(0)))))
     used = {p for q in made for k in made[q] for p in (k.diffuse, k.normal) if any(p.encode() in raw for _, raw, *_ in out)}
     return cell, out, used
 

@@ -128,10 +128,9 @@ def piece(job):
         return out, None, wanted, missing, {}
     meshes = [nv.mesh(f, nv.joined(r)) for f, r in rows.items()]
     solid = solid_of(model)
-    raw = nv.model(out, meshes, solid)
+    raw, told = nv.model(out, meshes, solid)
     v = np.concatenate([m.v for m in meshes])
-    told = dict(triangles=sum(len(m.t) for m in meshes), shapes=sum(-(-len(m.t) // nv.TRIANGLES) for m in meshes), solid=len(solid[1]),
-                box=[*np.floor(v.min(0)).astype(int).tolist(), *np.ceil(v.max(0)).astype(int).tolist()], unread=model.unread)
+    told.update(box=[*np.floor(v.min(0)).astype(int).tolist(), *np.ceil(v.max(0)).astype(int).tolist()], unread=model.unread)
     return out, raw, wanted, missing, told
 
 
@@ -162,6 +161,9 @@ def distant(parts, wanted, error=FAR_ERROR, share=OWN_PICTURE, small=SMALL):
     area = {k: np.linalg.norm(np.cross(r[0][r[4][:, 1]] - r[0][r[4][:, 0]], r[0][r[4][:, 2]] - r[0][r[4][:, 0]]), axis=1).sum() for k, r in rows.items()}
     whole, plain, meshes = sum(area.values()), [], []
     for look, r in rows.items():
+        r = nv.welded(r)
+        if not len(r[4]):
+            continue
         if look.blend or look.alpha >= 0 or area[look] >= whole * share:
             meshes.append(nv.mesh(look, r))
         else:
@@ -227,15 +229,15 @@ def merged(job):
         out = f'boston\\m\\{cell[0]}_{cell[1]}_{q[0]}_{q[1]}.nif'
         nothing = nv.mesh(nv.Finish(WHITE, FLAT, shiny=False), (np.zeros((3, 3), 'f4'), np.float32([[0, 0, 1]] * 3), np.zeros((3, 2), 'f4'), np.ones((3, 4), 'f4'), np.array([[0, 1, 2]])))
         meshes = [nv.mesh(k, r) for k, r in near.items()] or [nothing]
-        raw = nv.model(out, meshes, solid, far, CHANGE)
+        raw, told = nv.model(out, meshes, solid, far, CHANGE)
         lo = np.min([m.v.min(0) for m in meshes], 0)
         hi = np.max([m.v.max(0) for m in meshes], 0)
-        told = dict(triangles=sum(len(m.t) for m in meshes), shapes=sum(-(-len(m.t) // nv.TRIANGLES) for m in meshes), solid=len(solid[1]),
-                    far_triangles=sum(len(m.t) for m in far or ()), far_shapes=len(far or ()), box=[*np.floor(lo).astype(int).tolist(), *np.ceil(hi).astype(int).tolist()])
+        told['box'] = [*np.floor(lo).astype(int).tolist(), *np.ceil(hi).astype(int).tolist()]
         made.append((out, raw, middle.tolist(), told))
         for n, (v, t) in enumerate(more):
             box = [*np.floor(v.min(0)).astype(int).tolist(), *np.ceil(v.max(0)).astype(int).tolist()]
-            made.append((out[:-4] + f'_{n}.nif', nv.model(out, [nothing], (v, t)), middle.tolist(), dict(triangles=1, shapes=1, solid=len(t), box=box)))
+            raw, said = nv.model(out, [nothing], (v, t))
+            made.append((out[:-4] + f'_{n}.nif', raw, middle.tolist(), dict(said, box=box)))
     return made, wanted, missing, dict(before=before, unread=dict(unread))
 
 
@@ -494,7 +496,14 @@ def bake(kind, corner, other, folder, places=None, lean=False, far=0, cutouts=Tr
         settings = folder / 'LODSettings' / f'{WORLD}.DLODSettings'
         settings.parent.mkdir(exist_ok=True)
         settings.write_bytes(lod.settings(city))
-    told.update(kind=kind, cells=[c.at for c in block.cells], models=len(models), pictures=len(pictures),
+    # Count each written block once, regardless of how many references use its model.
+    geometry = {key: nv.counts() for key in ('near_shapes', 'far_shapes', 'solid_bodies')}
+    for said in statics.values():
+        for key, numbers in said['geometry'].items():
+            for field, amount in numbers.items():
+                geometry[key][field] += amount
+    geometry['stand_ins'] = told.pop('stand_ins', nv.counts())
+    told.update(kind=kind, cells=[c.at for c in block.cells], models=len(models), pictures=len(pictures), geometry=geometry,
                 model_bytes=sum(map(len, models.values())), picture_bytes=sum(map(len, pictures.values())),
                 surfaces=len({f for f in wanted if wanted[f][0] == 'day'}), left_out=block.skipped, missing=dict(missing), seconds=round(time.time() - begun))
     (folder / 'about.json').write_text(json.dumps(told, indent=1))
