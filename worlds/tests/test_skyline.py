@@ -28,9 +28,18 @@ class Skyline(unittest.TestCase):
         np.testing.assert_allclose(turn, np.radians((10, 20, 30)), atol=1e-6)
 
     def test_what_stands_there_with_one_way_of_a_road_only_does_not_show(self):
+        """A land of one square, with a shack in it that goes when the other way is taken."""
+        looks = {SHACK: ('STAT', 'architecture\\shack.nif')}
+        ground = rec('LAND', 0x150, sub('VHGT', struct.pack('<f', 0) + bytes(33 * 33 + 3)))
         for choice in range(4):
             for when in (False, True):
-                self.assertIsNone(self.thing(extra=parent(REGIONS[0], choice, when)))
+                shack = ref(0x200, SHACK, (5, 6, 7), extra=parent(REGIONS[0], choice, when))
+                square = rec('CELL', 0x140, sub('DATA', b'\0') + sub('XCLC', struct.pack('<2iI', 0, 0, 0))) + group(0x140, 6, group(0x140, 9, ground + shack))
+                world = rec('WRLD', 0x130, sub('EDID', b'Square\0')) + group(0x130, 1, square)
+                land = survey.read(rec('TES4', 0, b'') + group('WRLD', 0, world), 'Square')
+                self.assertEqual(land.things, [])
+                self.assertEqual([way for _, way, _ in land.switched], [int(not when)])
+                self.assertEqual(survey.either_way(land.switched, looks), [])
 
     def test_what_has_a_lock_or_a_door_shows(self):
         self.assertIsNotNone(self.thing(extra=sub('XLOC', struct.pack('<B19x', 25))))

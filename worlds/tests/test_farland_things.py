@@ -1,5 +1,6 @@
 """What stands far off is what one finds on arrival, in its own pictures. Needs no game: python -m unittest worlds.tests.test_farland_things"""
 import io
+import struct
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,6 +10,7 @@ import numpy as np
 from PIL import Image
 
 from worlds import nif_shapes
+from worlds.crosscountry.records import group, rec, sub
 from worlds.farland import models, survey, things
 
 
@@ -38,6 +40,20 @@ def land(rows):
 
 LOOKS = {1: ('STAT', 'house'), 2: ('STAT', 'mug'), 3: ('STAT', 'post')}
 MODELS = {'house': models.Model((wall(800, 400, 3),)), 'mug': models.Model((wall(10, 10),)), 'post': models.Model((wall(100, 200),))}
+
+
+class Dressed(unittest.TestCase):
+    def test_a_billboard_has_its_own_poster_from_afar(self):
+        swap = struct.pack('<II', 1, 5) + b'BB:13' + struct.pack('<Ii', 9, 1)
+        plugin = rec('TES4', 0, b'') + group('TXST', 0, rec('TXST', 9, sub('TX00', b'Boards\\Cafe.dds\0'))) + group(
+            'STAT', 0, rec('STAT', 1, sub('MODL', b'board.nif\0')) + rec('STAT', 2, sub('MODL', b'board.nif\0') + sub('MODS', swap)))
+        worn = survey.dressed(survey.bases(plugin, ()), plugin, ())
+        self.assertEqual(worn[1], ('STAT', 'board.nif'))
+        kind, name = worn[2]
+        model, other = name.split('|')
+        self.assertEqual((kind, model), ('STAT', 'board.nif'))
+        shape, picture, relief = other.split('=')
+        self.assertEqual((shape, picture.lower(), relief), ('BB:13', 'boards\\cafe.dds', ''))
 
 
 class Switched(unittest.TestCase):

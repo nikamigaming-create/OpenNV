@@ -23,6 +23,7 @@ class Skin:
     gloss:float=10.
     shine:float=.0
     colours:bool=True
+    layered:bool=False  # lies on the shape before it and is drawn after it
 
 @dataclass(frozen=True)
 class Found:
@@ -163,7 +164,7 @@ def dressed(f,s,shine):
     look=f.add('BSShaderPPLightingProperty',P('<iIi',-1,0,-1)+P('<HIIIfIififf',1,1,flags,more,1.,3,shine[key],0.,0,4.,1.))
     stuff=f.add('NiMaterialProperty',P('<iIi',-1,0,-1)+P('<3f3f3f',*([s.shine]*3),*s.glow,s.gloss,1.,1.))
     props=[stuff,look]
-    if s.blend:props.append(f.add('NiAlphaProperty',P('<iIiHB',-1,0,-1,4845,max(0,s.alpha))))
+    if s.blend:props.append(f.add('NiAlphaProperty',P('<iIiHB',-1,0,-1,4845|(0x2000 if s.layered else 0),max(0,s.alpha))))
     elif s.alpha>=0:props.append(f.add('NiAlphaProperty',P('<iIiHB',-1,0,-1,4844,s.alpha)))
     return props
 

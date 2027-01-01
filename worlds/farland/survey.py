@@ -196,6 +196,34 @@ def _looks(kind, said):
     return kind.decode(), text(said.get(b'MODL', b'')).lower().replace('/', '\\')
 
 
+def dressed(looks, plugin, masters):
+    """``looks`` with other pictures on some models: all billboards are one model, and each has its own poster.
+
+    Such a model is called ``model|shape=picture=relief``, once for each shape that wears something else.
+    """
+    sets, changes = {}, {}
+    as_it_is = lambda raw: struct.unpack('<I', raw)[0]
+    rows = [(kind, number, dict(said), source.form) for source in masters for kind in (b'TXST', *THINGS) for number, said in source.named(kind)]
+    rows += [(tag, number, dict(fields(body(plugin, flags, at, size))), as_it_is) for tag, number, flags, at, size, _ in records(plugin, tops=(b'TXST', *THINGS))]
+    for kind, number, said, form in rows:
+        if kind == b'TXST':
+            sets[number] = text(said.get(b'TX00', b'')), text(said.get(b'TX01', b''))
+        else:
+            changes[number] = [(shape, form(other)) for shape, other in _changes(said.get(b'MODS', bytes(4)))]
+    return {number: (kind, '|'.join([model, *('='.join((shape, *sets[other])) for shape, other in changes.get(number, ()) if other in sets)]))
+            for number, (kind, model) in looks.items()}
+
+
+def _changes(raw):
+    """(name of a shape, number of its set of pictures) of every picture that a record swaps."""
+    at = 4
+    for _ in range(struct.unpack_from('<I', raw)[0]):
+        length, = struct.unpack_from('<I', raw, at)
+        at += 4 + length
+        yield text(raw[at - length:at]), raw[at:at + 4]
+        at += 8
+
+
 def paints(plugin, masters):
     """The picture and the relief of every material of the ground, by form number."""
     sets, lands = {}, {}

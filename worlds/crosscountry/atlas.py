@@ -405,7 +405,9 @@ class Surface:
         self.normals=self.make_normals()                    # of the mountain, also where the trench of a tunnel goes through it
         self.paint(x,y,ridges,through)
         self.mountain=self.heights
-        if not through:self.heights=tunnels.trench(r,x,y,self.heights,self.level[:,None]//8-2).astype('int16')
+        if not through:
+            self.heights=tunnels.trench(r,x,y,self.heights,self.level[:,None]//8-2).astype('int16')
+            tunnels.floor(self,x,y)
 
     def slant(self,line):
         """How much longer a step along a road is than a step due north, row by row."""

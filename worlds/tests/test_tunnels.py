@@ -40,6 +40,21 @@ class Trench(unittest.TestCase):
         for x, y in ((self.x + ROADS.lane, self.y), (self.x, -self.y)):
             np.testing.assert_array_equal(tunnels.trench(ROADS, x, y, self.mountain, LEVEL), self.land)
 
+    def test_the_ground_in_there_is_dark_and_bare(self):
+        """Grass grew in the tunnels, and the sun lay on strips of ground between the plates of the road."""
+        grass, sand = 0x10, 0x11
+        shape = self.land.shape
+        shares = {grass: np.full(shape, .4, 'f4'), sand: np.full(shape, .6, 'f4')}
+        surface = types.SimpleNamespace(r=ROADS, color=np.full((*shape, 3), 200, 'u1'), country=types.SimpleNamespace(shares=shares))
+        tunnels.floor(surface, self.x, self.y)
+        inside = tunnels.gone(ROADS, self.x, self.y) & np.ones(shape, bool)
+        self.assertTrue((shares[grass][inside] == 0).all() and (shares[sand][inside] == 0).all())
+        np.testing.assert_allclose(sum(shares.values()), 1, atol=1e-6)
+        self.assertLess(surface.color[inside & (self.back > 5250)].max(), 10)
+        self.assertTrue((surface.color[~inside] == 200).all())
+        self.assertTrue((surface.mountain_color == 200).all(), 'the lid over it looks like the mountain')
+        self.assertAlmostEqual(float(surface.mountain_shares[grass].min()), .4, places=6)
+
 
 if __name__ == '__main__':
     unittest.main()

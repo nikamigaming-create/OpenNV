@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from worlds.crosscountry import boards, notices, signs
+from worlds.crosscountry import boards, lining, notices, signs
 from worlds.crosscountry.records import GAME
 
 
@@ -24,7 +24,8 @@ class Signs(unittest.TestCase):
         for kind, (model, part, _) in boards.MODELS.items():
             sign, paint = boards.records(0x1234, 0x5678, 'FCTest', kind, 'FCFolder')
             said, worn = dict(fields(sign)), dict(fields(paint))
-            self.assertEqual(said[b'MODL'], model.encode() + b'\0')
+            # Ours has a back of bare metal; where it stands in the open the game's own can be looked through.
+            self.assertEqual(said[b'MODL'], (model if kind == boards.PLATE else lining.path(model)).encode() + b'\0')
             size = struct.unpack_from('<I', said[b'MODS'], 4)[0]
             self.assertEqual(said[b'MODS'][8:8 + size], part)
             self.assertEqual(struct.unpack_from('<I', said[b'MODS'], 8 + size)[0], 0x5678)

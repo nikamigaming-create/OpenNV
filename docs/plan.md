@@ -88,10 +88,17 @@ After the whole film the owner named more. These are built and pass the road che
 | --- | --- | --- |
 | Entrances that run into a wall | An arch stood before solid ground | A lit tunnel that one drives into. The land has a trench behind the arch, a lid of the same land closes over the tube (`lids.py`), and the land changes in the dark (`tunnels.py`). Cutting the ground out with the game's own switch was tried first: what it hides still stops people and trucks |
 | Things that lean, hang or stick out | Scenes were tipped by hand, and wrecks lay at any angle | What was built stands straight on its feet, wheels follow the slope, wrecks lie on a side or the roof (`whole.py`) |
-| Signs that pop in | Things that a trip switches had no far copy | Where the same sign stands either way, one far copy shows. Great switched things are marked to show from any distance |
+| Signs that change as one comes near | All 184 road signs and the billboards are one model each with a picture of their own, and the far copies wore the model's first picture | Far copies read the swapped pictures (`survey.dressed`) |
+| Signs that pop in | Things that a trip switches had no far copy | Where the same sign stands either way, one far copy shows |
 | Smeared dirt walls | Slopes steeper than the ground's picture can bear | Mountains, canyons and crater sides slide down to what it can bear. Gorges keep their walls |
 | Backs and fronts that are missing | Many models are open behind | Our own lined copies, made on the player's PC (`lining.py`) |
 | The same order every time | The eight lands were chained for good | Neighbours 2 and 3, 4 and 5, 6 and 7 change places by the trip's own dice: eight orders (`gates.py`) |
+| Green fire in the barrel heaps | The lining gave their glow a second side too, which made it twice as bright | Glows keep one side |
+| Billboards of the Mojave in the east | Four posters for the whole way | The Capital's nine come in from stretch 3 on and have the last two to themselves |
+| Signs with an empty front | The lining gave the plates a second back, which lay over the letters | What has a back already gets no second one (`lining.backed`) |
+| Bright strips and grass inside the tunnels | The ground kept the soil and the light of the mountain | The ground in there is bare mud, as dark as the tube (`tunnels.floor`) |
+| Felled trees that stick out over steep ground | Those that only lean took a share of more than level | At most a share of level |
+| Too much in one place | Filling the empty parts went over the number of things that the game had been measured with, by up to 15 in 100 | The planter counts as it sows and leaves out the brush furthest from the road (`verges.py`) |
 
 The next steps, in order:
 

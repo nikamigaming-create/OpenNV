@@ -94,7 +94,7 @@ def entrance(scene):
         return (x+u*co+v*si,y-u*si+v*co,z+dz,(yaw+turn)%360)
     if t.kind=='station':
         # Ground-level front walk, lowered posts built into the station deck.
-        scene.stat(0xe6752,*local(-7,3,2.6,0))
+        scene.stat(0xe6752,*local(-7,3,8,0))
     if t.kind=='motel':
         for wing in (0x17b7a3,0x17b7a2):scene.stat(wing,x,y,z,yaw)
         for j,socket in enumerate(MOTEL_PANELS):

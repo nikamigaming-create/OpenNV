@@ -62,14 +62,19 @@ class Model:
         return float(self.reach().max())
 
 
-def opened(raw, blends=False):
-    """Every solid part of a model file, and with ``blends`` also what blends, which is how the game's own far models show their holes."""
+def opened(raw, blends=False, others=None):
+    """Every solid part of a model file, and with ``blends`` also what blends, which is how the game's own far models show their holes.
+
+    ``others``: (picture, relief) for the shapes that wear others than those in the file, by name.
+    """
     if OURS.encode() in raw[:200]:
         return [Part(points, normals, uv, colours, triangles, picture, bool(alpha & CUTS))
                 for points, normals, uv, colours, triangles, picture, alpha in nif_parts(raw) if picture and alpha & (BLENDS | CUTS) != BLENDS]
     parts = []
     for shape in nif_shapes.read_stream(io.BytesIO(raw)):
         look, count = shape['mat'], len(shape['v'])
+        if others and shape['name'] in others:
+            look = look | dict(tex=['textures\\' + picture if picture else '' for picture in others[shape['name']]])
         if shape['hidden'] or not look['tex'] or not look['tex'][0] or shape['uv'] is None or look['blend'] and look['cutoff'] is None and not blends:
             continue
         normals = shape['n'] if shape['n'] is not None else np.tile((0., 0, 1), (count, 1))
@@ -291,12 +296,14 @@ def _picture(name):
 
 
 def _far(name):
-    raw = _shelf.read('meshes\\' + name)
+    model, *others = name.split('|')                # see ``survey.dressed``
+    raw = _shelf.read('meshes\\' + model)
     if raw is None:
         return name, None
-    made_by_the_game = _shelf.read('meshes\\' + name[:-4] + '_lod.nif')
+    made_by_the_game = _shelf.read('meshes\\' + model[:-4] + '_lod.nif') if not others else None
     instead = opened(made_by_the_game, blends=True) if made_by_the_game else ()
-    return name, far_model(name, opened(raw), _picture, instead)
+    others = {shape: looks for shape, *looks in (other.split('=') for other in others)}
+    return name, far_model(name, opened(raw, others=others), _picture, instead)
 
 
 def models(names, shelf, keep, workers):
@@ -308,7 +315,7 @@ def models(names, shelf, keep, workers):
     known = {}
     if keep.is_file():
         old, kept = pickle.loads(keep.read_bytes())
-        known = {name: far for name, far in kept.items() if not (shelf.data / 'meshes' / name).is_file()} if old == stamp else {}
+        known = {name: far for name, far in kept.items() if not (shelf.data / 'meshes' / name.split('|')[0]).is_file()} if old == stamp else {}
     missing = sorted(set(names) - set(known))
     if missing:
         with ProcessPoolExecutor(workers, initializer=_open_shelf, initargs=(shelf,)) as pool:

@@ -280,7 +280,7 @@ def craters(thrower):
                 if down is None:
                     continue
                 if lean and off > .68 * far * blast.wide:
-                    down *= rng.uniform(.25, .6)
+                    down = min(down, 88) * rng.uniform(.25, .6)     # on a steep slope the ground is further down than level
                 lay_beside(scene, rng.choice(bases), x, y, rng.randrange(360), *fallen(bearing, down + rng.uniform(-4, 1)), scale=rng.uniform(*scale), sunk=.16)
                 thrower.take(x, y, 60)
 

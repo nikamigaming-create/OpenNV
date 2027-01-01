@@ -56,16 +56,17 @@ def make(folder, plugin, keys, into=None):
     looks, paints = survey.bases(raw, leans.sources), survey.paints(raw, leans.sources)
     if any(model.startswith(survey.BLOCKS) for _, model in looks.values()):
         raise ValueError(f'The pieces of {plugin} are joined already. Its whole builder makes the far land first')
+    worn = survey.dressed(looks, raw, leans.sources)
     for key in keys:
         began = time.time()
         land = survey.read(raw, key)
         country = ground.Country(land, leans.beyond.get(key, ground.mountains))
         pictures = {form: [_open(shelf, name) for name in paints[form]] for form in land.paint}
         tiles = ground.write(country, ground.Paint(country, pictures), into)
-        land.things += [*country.crags(looks), *survey.either_way(land.switched, looks)]
-        names = {looks[base][1] for base, *_ in land.things if base in looks}
+        land.things += [*country.crags(looks), *survey.either_way(land.switched, worn)]
+        names = {worn[base][1] for base, *_ in land.things if base in worn}
         far = models.models(names, shelf, target.CACHE / f'far-{key}.pickle', WORKERS)
-        told = things.write(land, things.standing(land, looks, far), far, shelf, into)
+        told = things.write(land, things.standing(land, worn, far), far, shelf, into)
         counts = sorted(told['triangles'])
         print(f"{key}: {tiles} tiles of ground, {told['things']} things in {told['tiles']} tiles of {counts[len(counts) // 2]} triangles, at most {counts[-1]}, "
               f"a sheet of {told['sheet']} at {told['units a pixel']:.1f} units a pixel, {time.time() - began:.0f} s", flush=True)

@@ -5,6 +5,7 @@ scenes, out of the way of a road sign, and not between the road and something th
 """
 import random
 import math
+from collections import Counter
 import numpy as np
 from . import blasts,cliffs,countries
 from .atlas import CELL
@@ -13,11 +14,15 @@ from .strewn import along_slope,fallen,lay_beside
 from .towns import KIT
 from .walkable import models
 
-BILL=(0xe93a1,0xe93a0,0xe939e,0x178512)
+MOJAVE_BOARDS=0xe93a1,0xe93a0,0xe939e,0x178512
+CAPITAL_BOARDS=0x60b9db9,0x60b9dc2,0x60b9dc4,0x60b9dd4,0x60b9dc8,0x60b9dcc,0x60b9dd0,0x60b9dd8,0x60b9dbd
+OF_THE_CAPITAL=0,0,1,2,2,3,4,4                  # how many of four billboards come from there, stretch by stretch
 
 AROUND=(0,1),(0,-1),(1,0),(-1,0)
 TREE=240                                        # what is taller has a trunk
 THIN=.8                                         # how much of the trees and rocks is left out far from the roads
+MOST=1982,2026,1857,2116,2131,2170,1994,2116      # the most things in 5 x 5 squares of each stretch with which the game still drew 51 pictures a second
+LATER=130                                       # and how many of them come after the plants
 LANE=300                                        # from the middle of a road to the near end of a log
 
 class Shoulder:
@@ -116,7 +121,7 @@ class Shoulder:
                             if not self.safe(u,v,40,372):continue
                             self.s.stat(rng.choice((0x47b31,0xb834d,0x1e009)),u,v,dz=-2,yaw=rng.randrange(360))
                         break
-                for d in (4070,16920,43000,60850):
+                for n,d in enumerate((4070,16920,43000,60850)):
                     if low and d not in (4070,43000):continue
                     if d==4070 and low and r.number>=4:continue
                     # The signs are two feet out of the ground on level
@@ -125,7 +130,10 @@ class Shoulder:
                         y=approach*(r.mouths-d)+rng.randrange(-780,780)
                         x=t.route(y,low)[0]+r.side*(1 if low else -1)*rng.randrange(1290,2570)
                         yaw=(180 if approach>0 else 0)+rng.randrange(-22,22)
-                        if self.grounded(BILL[(r.number+int(low)+approach+d//1000)%4],x,y,yaw,470,152,82,413,115):break
+                        k=n+4*int(low)+2*(approach>0)
+                        if k%4<OF_THE_CAPITAL[r.number-1]:board=CAPITAL_BOARDS[(k+2*r.number)%9],x,y,yaw+270,111,513,-12     # its front looks another way
+                        else:board=MOJAVE_BOARDS[(r.number+k)%4],x,y,yaw,470,152,82
+                        if self.grounded(*board,413,115):break
 
     def feeder(self):
         """The strings of lights that people hung up again: whole near a tunnel, a piece here and there further out."""
@@ -154,11 +162,22 @@ class Shoulder:
         if len(run)>=3:yield run
 
     def lands(self):
-        """Every land with everything that stands in it."""
+        """Every land with everything that stands in it. The brush comes last and only where the game can still draw more."""
+        brush=[]
         for n,(land,weight) in enumerate(zip(self.t.country.lands,self.t.country.weights)):
             for k,growth in enumerate((*land.plants,land.fringe)):
-                for x,y in self.places(growth,weight,1000*n+100+10*k):
-                    self.sow(growth,x,y,land.flood>0)
+                places=self.places(growth,weight,1000*n+100+10*k)
+                if growth.low:brush+=[(growth,x,y,land.flood>0) for x,y in places]
+                else:
+                    for x,y in places:self.sow(growth,x,y,land.flood>0)
+        crowd=Crowd(self.s,MOST[self.r.number-1]-LATER)
+        by_the_road=[self.t.at(self.t.onroad,x,y)/3000+self.rng.random() for _,x,y,_ in brush]
+        for k in sorted(range(len(brush)),key=by_the_road.__getitem__):
+            growth,x,y,wet=brush[k]
+            if crowd.has_room(x,y):
+                before=len(self.s.put)
+                self.sow(growth,x,y,wet)
+                if len(self.s.put)>before:crowd.add(x,y)
 
     def places(self,growth,weight,seed):
         """Where a growth stands: on a loose grid, and in rows if somebody planted it."""
@@ -191,6 +210,20 @@ class Shoulder:
         if growth.rock:self.boulder(n,x,y,size)
         elif growth.fallen is not None:self.fell(n,x,y,size,growth.fallen)
         else:self.plant(n,x,y,size,wet)
+
+class Crowd:
+    """How many things stand in every 5 x 5 squares, which is what the game has loaded at one time."""
+    def __init__(self,scene,most):
+        self.most,self.around=most,Counter()
+        for x,y in scene.put:self.add(x,y)
+
+    def _windows(self,x,y):
+        column,row=math.floor(x/CELL),math.floor(y/CELL)
+        return [(column+i,row+j) for i in range(-2,3) for j in range(-2,3)]
+
+    def add(self,x,y):self.around.update(self._windows(x,y))
+
+    def has_room(self,x,y):return all(self.around[window]<self.most for window in self._windows(x,y))
 
 def build(scene):
     cliffs.build(scene)

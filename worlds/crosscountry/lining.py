@@ -13,6 +13,7 @@ from ..nif_shapes import sound
 from .records import P, SELF, rec, sub
 
 FOLDER = 'FCTheLongHaul\\lined\\'
+THICK = 3.                                      # a plate whose two sides lie closer together than this is one plate
 FIRST, LAST = SELF + 0x1170, SELF + 0x11af       # the tunnels have the numbers after these
 NEEDS = (
     0x4003739, 0xb2316, 0x800b7a2,                      # rubble
@@ -21,7 +22,8 @@ NEEDS = (
     0x161991, 0x161994, 0x161997,                       # boxcars that were a wall
     0x5997e, 0x59978, 0x8003766, 0x700b9ec,             # the works
     0x12b4bb, 0x45073, 0x2c9b3, 0x19fa2, 0x137fb6, 0x13492e, 0x604baeb, 0x400363d,
-    0x200a53d, 0x200a549, 0x70019b7, 0x12fc55, 0x12fc64, 0x11988a, 0x11987b)    # rocks that no slope hides
+    0x200a53d, 0x200a549, 0x70019b7, 0x12fc55, 0x12fc64, 0x11988a, 0x11987b,    # rocks that no slope hides
+    0x161992, 0x144c24, 0xbf5e4, 0xe6750, 0x665a8)      # walls and houses whose far side the road goes past
 LINED = {base: FIRST + n for n, base in enumerate(NEEDS)}
 assert FIRST + len(NEEDS) <= LAST
 
@@ -74,15 +76,54 @@ def loose_ends(points, triangles):
     return np.isin(body, body[(often[side] == 1).any(1)])
 
 
+def backed(triangles, others, thick=THICK):
+    """Which triangles (three places each) have one of ``others`` right behind them that looks the other way.
+
+    Such a plate has its back already. A second one in the same place would fight with it and cover the picture on its front.
+    """
+    def normals(corners):
+        way = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+        return way / np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9)
+    found = np.zeros(len(triangles), bool)
+    ways, other_ways = normals(triangles), normals(others)
+    first, along, across = others[:, 0], others[:, 1] - others[:, 0], others[:, 2] - others[:, 0]
+    aa, ac, cc = (along * along).sum(1), (along * across).sum(1), (across * across).sum(1)
+    size = np.maximum(aa * cc - ac * ac, 1e-9)
+    middle = triangles.mean(1)
+    # The middle and the three places half way to the corners.
+    spots = np.concatenate((middle[:, None], (triangles + middle[:, None]) / 2), 1)
+    low, high = triangles.min(1) - thick, triangles.max(1) + thick
+    other_low, other_high = others.min(1).T, others.max(1).T
+    for n, way in enumerate(ways):
+        near = np.flatnonzero((other_low[0] < high[n, 0]) & (other_high[0] > low[n, 0]))
+        for axis in (1, 2):
+            near = near[(other_low[axis][near] < high[n, axis]) & (other_high[axis][near] > low[n, axis])]
+        turned = near[other_ways[near] @ way < -.95]
+        if not len(turned):
+            continue
+        off = spots[n][:, None] - first[turned]
+        u, v = (off * along[turned]).sum(2), (off * across[turned]).sum(2)
+        a = (cc[turned] * u - ac[turned] * v) / size[turned]
+        b = (aa[turned] * v - ac[turned] * u) / size[turned]
+        over = (a > -.02) & (b > -.02) & (a + b < 1.02) & (np.abs((off * other_ways[turned]).sum(2)) < thick)
+        found[n] = over.any(1).sum() > 2
+    return found
+
+
 def lined(raw, plain=False):
-    """A model whose open surfaces have a second side. With ``plain`` that side wears the bare metal of the post and no letters."""
+    """A model whose open surfaces have a second side. With ``plain`` that side wears the bare metal of the post and no letters.
+
+    What needs no light is a glow. Glows shine through each other, and a second side would make them twice as bright.
+    """
     from pyffi.formats.nif import NifFormat as N
     model = N.Data()
     model.read(io.BytesIO(sound(raw)))
-    for shape in (block for root in model.roots for block in root.tree()):
-        if isinstance(shape, (N.NiTriShape, N.NiTriStrips)) and not shape.skin_instance and shape.data.num_vertices and \
-                not any(isinstance(look, N.NiStencilProperty) for look in shape.properties):
-            _line(shape.data, isinstance(shape, N.NiTriStrips), plain)
+    shapes = [(shape, _corners(shape, root)) for root in model.roots for shape in root.tree()
+              if isinstance(shape, (N.NiTriShape, N.NiTriStrips)) and not shape.skin_instance and shape.data.num_vertices and
+              not any(isinstance(look, (N.NiStencilProperty, N.BSShaderNoLightingProperty)) for look in shape.properties)]
+    every = np.concatenate([corners for _, corners in shapes]) if shapes else ()
+    for shape, corners in shapes:
+        _line(shape.data, isinstance(shape, N.NiTriStrips), plain, backed(corners, every))
     out = io.BytesIO()
     model.write(out)
     return out.getvalue()
@@ -114,17 +155,48 @@ def darkened(raw, light):
     return out.getvalue()
 
 
-def _line(data, strips, plain):
-    points = np.array([(p.x, p.y, p.z) for p in data.vertices])
+def _pieces(data, strips):
+    """The strips or triangles of a shape, every triangle in them, and which of them it belongs to."""
     pieces = [list(strip) for strip in data.points] if strips else [[t.v_1, t.v_2, t.v_3] for t in data.triangles]
-    cut = [[(strip[i], strip[i + 1], strip[i + 2]) for i in range(len(strip) - 2)] for strip in pieces]
+    cut = [[(strip[i], strip[i + 1], strip[i + 2])[::1 if i % 2 == 0 else -1] for i in range(len(strip) - 2)] for strip in pieces]
     whose = np.repeat(np.arange(len(pieces)), [len(piece) for piece in cut])
-    triangles = np.array([t for piece in cut for t in piece], int).reshape(-1, 3)
+    return pieces, np.array([t for piece in cut for t in piece], int).reshape(-1, 3), whose
+
+
+def _runs(pieces, whose, bare, real):
+    """The other side of the ``bare`` triangles, as strips that are as long as they can be."""
+    rows = []
+    for n, strip in enumerate(pieces):
+        here = whose == n
+        wanted, solid = bare[here] | ~real[here], real[here]
+        edges = np.flatnonzero(np.diff(np.concatenate(([0], wanted.astype(int), [0]))))
+        for start, stop in zip(edges[::2], edges[1::2]):
+            if solid[start:stop].any():
+                run = strip[start:stop + 2]
+                # Every second triangle of a strip turns the other way. So a strip turns over when its first corner comes twice.
+                rows.append([*run[:1 - int(start) % 2], *run])
+    return rows
+
+
+def _corners(shape, root):
+    """The three places of every triangle of a shape in its model."""
+    from pyffi.formats.nif import NifFormat as N
+    place = shape.get_transform(root)
+    points = np.array([(p.x, p.y, p.z) for p in (vertex * place for vertex in shape.data.vertices)])
+    return points[_pieces(shape.data, isinstance(shape, N.NiTriStrips))[1]]
+
+
+def _line(data, strips, plain, backed):
+    points = np.array([(p.x, p.y, p.z) for p in data.vertices])
+    pieces, triangles, whose = _pieces(data, strips)
     real = (triangles[:, 0] != triangles[:, 1]) & (triangles[:, 1] != triangles[:, 2]) & (triangles[:, 0] != triangles[:, 2])
-    opened = np.unique(whose[real][loose_ends(points, triangles[real])])
-    if not len(opened):
+    bare = np.zeros(len(triangles), bool)
+    bare[real] = loose_ends(points, triangles[real])
+    bare &= ~backed
+    if not bare.any():
         return
-    used = sorted({v for n in opened for v in pieces[n]})
+    turned = _runs(pieces, whose, bare, real) if strips else triangles[bare][:, ::-1].tolist()
+    used = sorted({v for row in turned for v in row})
     first = data.num_vertices
     if first + len(used) > 0xffff:
         return
@@ -148,8 +220,7 @@ def _line(data, strips, plain):
         for row in data.uv_sets:
             row[new].u, row[new].v = post if plain else (row[v].u, row[v].v)
     if strips:
-        # A strip turns over when its first corner comes twice.
-        rows = pieces + [[twin[v] for v in (pieces[n][0], *pieces[n])] for n in opened]
+        rows = pieces + [[twin[v] for v in row] for row in turned]
         data.num_strips = len(rows)
         data.strip_lengths.update_size()
         for n, row in enumerate(rows):
@@ -161,10 +232,9 @@ def _line(data, strips, plain):
         data.num_triangles = sum(len(row) - 2 for row in rows)
     else:
         before = data.num_triangles
-        data.num_triangles = before + len(opened)
+        data.num_triangles = before + len(turned)
         data.num_triangle_points = 3 * data.num_triangles
         data.triangles.update_size()
-        for n, piece in enumerate(opened):
-            a, b, c = pieces[piece]
+        for n, row in enumerate(turned):
             new = data.triangles[before + n]
-            new.v_1, new.v_2, new.v_3 = twin[a], twin[c], twin[b]
+            new.v_1, new.v_2, new.v_3 = (twin[v] for v in row)

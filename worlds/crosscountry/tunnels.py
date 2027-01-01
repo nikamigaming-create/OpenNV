@@ -46,16 +46,32 @@ def beside(r, x, y):
 def gone(r, x, y):
     """Whether a spot has the trench instead of the mountain."""
     back, side = beside(r, x, y)
-    return BEGINS <= back < ENDS and side < WIDE
+    return (BEGINS <= back) & (back < ENDS) & (side < WIDE)
 
 
 def trench(r, x, y, heights, floor):
     """The land with the trenches in it. ``floor``: how high the ground under the road is, for each row. All in the steps of 8 units that the game keeps."""
     back, side = beside(r, x, y)
+    side = np.where(back < BEGINS + 128, side - 128, side)      # at the arch its wall begins behind the corners of the wings
     out = np.maximum(np.maximum(side - TRENCH, back - (ENDS - 128 * len(STEPS))), 0) / 128
     ring = np.ceil(out).astype(int)
     lowest = np.append(STEPS, 1 << 15)[np.minimum(ring, len(STEPS))] / 8 + floor
     return np.where(back >= BEGINS, np.minimum(heights, lowest), heights)
+
+
+def floor(surface, x, y):
+    """Bare mud in the trenches, as dark as the tube round it. ``mountain_*`` keeps what the lid over them looks like."""
+    from .countries import DARK_MUD, TWIN
+    back, _ = beside(surface.r, x, y)
+    here = np.broadcast_to(gone(surface.r, x, y), surface.color.shape[:2])
+    light = np.broadcast_to(np.vectorize(shade)(back), here.shape)
+    shares = surface.country.shares
+    surface.mountain_color, surface.mountain_shares = surface.color.copy(), {soil: share.copy() for soil, share in shares.items()}
+    surface.color[here] = (surface.color[here] * light[here][:, None]).astype(surface.color.dtype)
+    mud = shares.setdefault(TWIN[DARK_MUD], np.zeros_like(next(iter(shares.values()))))
+    for share in shares.values():
+        share[here] = 0
+    mud[here] = 1
 
 
 def parts():

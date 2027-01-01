@@ -1,7 +1,7 @@
 """The ground over the tunnels.
 
 Where a road goes into the mountain the land has a trench, and the tube of the tunnel stands in it. Over it lies a lid with the
-very shape, colour and soil that the mountain has there. One can land on it.
+very shape and colour that the mountain has there, and with the same soils one over the other. One can land on it.
 """
 from functools import lru_cache
 from pathlib import Path
@@ -9,12 +9,14 @@ from pathlib import Path
 import numpy as np
 
 from ..classic import nif
+from .countries import FAINT
 from .records import P, SELF, WORK, rec, sources, sub
 from .tunnels import BEGINS, ENDS, WIDE
 
 FIRST = SELF + 0x11d0
 STEP = 128
 FRONT = 72                                      # its near edge lies this much further in, behind the face of the wall
+LIFT = .5                                       # from one soil to the next, so that they do not fight
 REPEAT = 512                                    # units after which the picture of the ground begins again
 ACROSS = ('NorthHigh', 'NorthLow', 'SouthHigh', 'SouthLow')
 
@@ -54,8 +56,8 @@ def pictures():
     return found
 
 
-def mesh(surface, x0, south, north):
-    """The mountain over one trench, seen from its middle at the height of nothing."""
+def meshes(surface, x0, south, north):
+    """The mountain over one trench, seen from its middle at the height of nothing: a shape for each soil, from the bottom up."""
     west = x0 - WIDE
     left, low = round((west - surface.x0) / STEP) + 1, round((south - surface.y0) / STEP) + 1
     part = np.s_[low:low + round((north - south) / STEP) + 1, left:left + round(2 * WIDE / STEP) + 1]
@@ -68,23 +70,31 @@ def mesh(surface, x0, south, north):
     wide = heights.shape[1]
     at = (rows[:-1, :-1] * wide + columns[:-1, :-1]).ravel()
     triangles = np.concatenate((np.stack((at, at + 1, at + wide + 1), 1), np.stack((at, at + wide + 1, at + wide), 1)))
-    colours = np.concatenate((surface.color[part] / 255., np.ones((*heights.shape, 1))), 2).reshape(-1, 4).astype('f4')
     uv = np.stack(((x + x0) / REPEAT, -(y + (south + north) / 2) / REPEAT), 2).reshape(-1, 2)
     uv -= np.floor(uv.min(0))
-    shares = {soil: share[part].sum() for soil, share in surface.country.shares.items()}
-    picture, relief = pictures()[max(shares, key=shares.get)]
-    skin = nif.Skin('textures\\' + picture, 'textures\\' + relief)
-    return nif.Mesh(skin, points, nif.unit(surface.normals[inner].reshape(-1, 3).astype('f4')), uv.astype('f4'), colours, triangles)
+    normals = nif.unit(surface.normals[inner].reshape(-1, 3).astype('f4'))
+    made, total = [], 0
+    shares = [(soil, share[part]) for soil, share in surface.mountain_shares.items() if share[part].max() > FAINT]
+    # The one with the most land lies at the bottom, because that is the one that still shows from afar.
+    for n, (soil, share) in enumerate(sorted(shares, key=lambda one: -one[1].sum())):
+        picture, relief = pictures()[soil]
+        total = total + share
+        cover = np.clip(share / np.maximum(total, 1e-6), 0, 1) if n else np.ones(heights.shape)
+        colours = np.concatenate((surface.mountain_color[part] / 255., cover[..., None]), 2).reshape(-1, 4).astype('f4')
+        shown = triangles[(cover.reshape(-1)[triangles] > 0).any(1)]
+        skin = nif.Skin('textures\\' + picture, 'textures\\' + relief, blend=n > 0, layered=n > 0)
+        made.append(nif.Mesh(skin, points + np.array((0, 0, n * LIFT), 'f4'), normals, uv.astype('f4'), colours, shown))
+    return made
 
 
 def build(scene):
     """Makes the four lids of a stretch and puts them on. They lie ready until the whole land is written."""
     r, t = scene.r, scene.terrain
     for n, x0, south, north in places(r):
-        one = mesh(t, x0, south, north)
+        made = meshes(t, x0, south, north)
         file = WORK / 'lids' / path(r, n).rsplit('\\', 1)[1]
         file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_bytes(nif.static(f'{r.key}{ACROSS[n]}', [one], (one.v, one.t)))
+        file.write_bytes(nif.static(f'{r.key}{ACROSS[n]}', made, (made[0].v, made[0].t)))
         scene.stat(number(r, n), x0, (south + north) / 2, 0, inside=True)
 
 

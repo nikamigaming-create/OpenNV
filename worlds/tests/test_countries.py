@@ -22,7 +22,7 @@ from worlds.crosscountry.records import DATA, ESP, body, fields, records, source
 from worlds.inspector_files import read
 
 # The most things that stood in any 5 x 5 cells of each stretch before it had lands. The game drew those at 51 pictures a second.
-BEFORE = 1982, 2026, 1857, 2116, 2131, 2170, 1994, 2116
+BEFORE = 1982, 2026, 1857, 2116, 2131, 2170, 1994, 2116        # the same as verges.MOST, which the planter keeps to
 APART = 26                                      # how far the colours of two neighbours are apart at least, of 255
 PLANTED = b'STAT', b'MSTT', b'TREE'
 
