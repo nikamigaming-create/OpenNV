@@ -171,7 +171,8 @@ class Thrower:
     def __init__(self, scene):
         self.scene, self.terrain = scene, scene.terrain
         self.rng = random.Random(scene.r.seed * 7919 + scene.r.number)
-        self.taken = np.array([(x, y, 90) for x, y in scene.put] or [(1e9, 1e9, 0)], float)
+        # One has to be able to read a sign, so nothing lands in front of it.
+        self.taken = np.array([(x, y, 90) for x, y in scene.put] + [(x, y, 420) for x, y in scene.signs] or [(1e9, 1e9, 0)], float)
 
     def free(self, x, y, room):
         t = self.terrain
@@ -289,7 +290,9 @@ def craters(thrower):
         for n in range(max(4, int(wide / 160))):
             turn = 2 * math.pi * (n + rng.random()) / max(4, int(wide / 160))
             x, y = blast.x + rng.uniform(.95, 1.25) * wide * math.sin(turn), blast.y + rng.uniform(.95, 1.25) * wide * math.cos(turn)
-            lay(scene, rng.choice((STONES, STONES, CRATER_RUBBLE)), x, y, rng.randrange(360), scale=rng.uniform(.5, 1.3), sunk=.35)
+            stone = dict(base=rng.choice((STONES, STONES, CRATER_RUBBLE)), x=x, y=y, yaw=rng.randrange(360), scale=rng.uniform(.5, 1.3), sunk=.35)
+            if scene.legible(x, y, 480):
+                lay(scene, **stone)
         warned(thrower, blast)
 
 

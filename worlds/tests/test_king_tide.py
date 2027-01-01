@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+from worlds import inspector_files
 from worlds.crosscountry import drivable_gyro, drivable_king_tide, drivable_pickup, garage_fit, garage_matrix, king_tide, warband
 from worlds.crosscountry.records import GAME
 
@@ -71,7 +72,7 @@ class FitTests(unittest.TestCase):
                     for part in garage_fit.surfaces(self.rig):
                         self.assertFalse(garage_matrix.blocks(part.faces, eye, ray), part.label)
 
-    def test_it_is_whole_and_shines(self):
+    def test_it_is_whole_and_wears_what_the_games_ship(self):
         from pyffi.formats.nif import NifFormat as N
         raw, bounds = drivable_king_tide.made()                 # nothing loose, no tire rubs
         data = N.Data()
@@ -80,7 +81,10 @@ class FitTests(unittest.TestCase):
         names = {block.name.decode() for block in blocks if isinstance(block, N.NiNode)}
         self.assertLessEqual({'WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'SteerFL', 'SteerFR', 'Steering', 'Supercharger', 'DriverSeat'}, names)
         sheets = [block.texture_set.textures for block in blocks if isinstance(block, N.BSShaderPPLightingProperty)]
-        self.assertTrue(any(sheet[5] == king_tide.coat('paint', '_m').encode() for sheet in sheets))
+        # Every sheet is one that the games ship.
+        for path in {path.decode() for sheet in sheets for path in sheet if path}:
+            self.assertIn(path.lower(), inspector_files.library().archived)
+        self.assertTrue(any(sheet[4] == drivable_king_tide.CHROME for sheet in sheets))
         self.assertGreater(bounds[3] - bounds[0], 2 * (bounds[4] - bounds[1]))                                # long
         self.assertGreater(bounds[4] - bounds[1], 1.7 * (bounds[5] - bounds[2]))                              # and low
 

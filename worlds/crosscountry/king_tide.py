@@ -13,7 +13,6 @@ from dataclasses import dataclass, replace
 import io
 
 import numpy as np
-from PIL import Image
 
 from worlds import inspector_files, nif_shapes
 from worlds.cinematic.crossing_assets import norm
@@ -74,58 +73,15 @@ MOUNTS = {
 }
 
 
-FOLDER = 'FCRoadCars\\KingTide'
-DEEP_GREEN = (4, 84, 80)
-
-
-def picture(path):
-    return np.asarray(Image.open(io.BytesIO(inspector_files.read(path))).convert('RGB')).astype('f4')
-
-
-def chromed(rgb):
-    """The same picture in clean chrome, and how much each dot of it mirrors."""
-    grey = rgb.mean(2)
-    low, high = np.percentile(grey, (4, 96))
-    light = np.clip((grey - low) / max(high - low, 1), 0, 1)
-    return (70 + 165 * light)[..., None] * (.97, 1., 1.02), .35 + .6 * light
-
-
-def tinted(rgb):
-    """The show car's windows are nearly black. A driver looks through these."""
-    return np.dstack([rgb, np.full(rgb.shape[:2], 70.)]), np.full(rgb.shape[:2], .5)
-
-
-def painted(rgb):
-    """The show car's blue as deep sea green, and its grey trim as chrome. The brown carpet stays."""
-    blue = rising(rgb[..., 2] - rgb[..., 0], 12, 40)[..., None]
-    shade = rgb.mean(2) / np.median(rgb.mean(2)[blue[..., 0] > .5])
-    shade = np.interp(shade, (0, .6, .75, 2), (0, .6, .93, 1.25))         # polished: scratches go, and the deep lines of the vents stay
-    trim = (rising(rgb.mean(2), 40, 90) * rising(-np.ptp(rgb, axis=2), -40, -20))[..., None] * (1 - blue)
-    chrome, mirror = chromed(rgb)
-    out = rgb * (1 - blue - trim) + shade[..., None] * DEEP_GREEN * blue + chrome * trim
-    nozzle = np.s_[int(.67 * len(rgb)):int(.84 * len(rgb)), int(.19 * len(rgb)):int(.37 * len(rgb))]       # the ring and cone of the jet
-    out[nozzle] = chrome[nozzle]
-    mask = .3 * blue[..., 0] + mirror * trim[..., 0]
-    mask[nozzle] = mirror[nozzle]
-    return out, mask
-
-
-# Sheets of the game that this car wears in another coat: our name, and how it is made.
-COATS = {
-    'textures\\vehicles\\car03_clean.dds': ('paint', painted),
-    'textures\\clutter\\recycler\\recycler.dds': ('blower', chromed),
-    'textures\\clutter\\questitems\\mechanistgear01.dds': ('pulley', chromed),
-    'textures\\clutter\\junk\\ssbottle_d.dds': ('trumpet', chromed),
-    'textures\\vehicles\\motorcycle01.dds': ('pipe', chromed),
-    'textures\\clutter\\junk\\flagpole.dds': ('rail', chromed),
-    'textures\\vehicles\\carglass_clean.dds': ('glass', tinted),
-    'textures\\nvdlc03\\clutter\\nvdlc03letters.dds': ('letter', chromed),
-    'textures\\architecture\\urban\\autowheel01.dds': ('rim', lambda _: chromed(picture('textures\\vehicles\\autowheel01_clean.dds'))),
+# What a part wears where its own sheet belongs to another look. All of it is used as the two games ship it, never repainted.
+# The worn sea blue car has the same layout as the show car. The blower keeps its own relief, with the vents and panel lines.
+STEEL, BRUSHED = 'textures\\dlcanch\\architecture\\gunbatterychrome01.dds', 'textures\\dlcanch\\architecture\\gunbatterychrome01_n.dds'
+SHEETS = {
+    'textures\\vehicles\\car03_clean.dds': ('textures\\vehicles\\car03.dds', 'textures\\vehicles\\car03_n.dds'),
+    'textures\\clutter\\recycler\\recycler.dds': (STEEL, 'textures\\clutter\\recycler\\recycler_n.dds'),
+    'textures\\clutter\\junk\\ssbottle_d.dds': (STEEL, BRUSHED),
+    'textures\\vehicles\\carglass_clean.dds': ('textures\\vehicles\\nvmonorailcarglass.dds', 'textures\\vehicles\\nvmonorailcarglass_n.dds'),
 }
-
-
-def coat(name, kind=''):
-    return f'textures\\{FOLDER}\\{name}{kind}.dds'
 
 
 class Donors(salvage.Parts):
@@ -143,24 +99,11 @@ class Donors(salvage.Parts):
         part, = found
         mat = part['mat']
         diffuse, normal = (norm(name).replace('/', '\\') for name in mat['tex'][:2])
-        if diffuse in COATS:
-            diffuse = coat(COATS[diffuse][0])
+        if diffuse in SHEETS:
+            diffuse, normal = SHEETS[diffuse]
         skin = self.nif.Skin(diffuse, normal, alpha=-1 if mat['cutoff'] is None else round(mat['cutoff'] * 255),
                              blend=mat['blend'], shine=.12 if mat['spec'] else 0., colours=part['col'] is not None and mat['vcol'])
         return salvage.Piece(path, name, part['v'], part['n'], part['uv'], part['col'], part['t'], skin)
-
-
-def coats(folder):
-    """Paint our copies of the sheets, each with a picture of what mirrors."""
-    from .signs import dds
-    target = folder / 'textures' / FOLDER.replace('\\', '/')
-    target.mkdir(parents=True, exist_ok=True)
-    sheets = {}
-    for source, (name, made) in COATS.items():
-        sheets[name], mirror = made(picture(source))
-        sheets[name + '_m'] = np.repeat(mirror[..., None] * 255, 3, 2)
-    for name, dots in sheets.items():
-        dds(Image.fromarray(np.clip(dots, 0, 255).astype('u1')), name, target, cutout=dots.shape[2] == 4)
 
 
 def bent(piece, bend):

@@ -61,7 +61,12 @@ def lean(shape):
     if shape is None:return None
     v,t,c=shape;most=int(min(700,130+9*float(np.ptp(v,axis=0).max())/M))
     if len(t)<=most:return shape
-    area=np.linalg.norm(np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]]),axis=1);k=np.sort(np.argsort(-area)[:most]);return v,t[k],c[k]
+    k=largest(v,t,most);return v,t[k],c[k]
+
+def largest(v,t,most):
+    """Which faces stay when only the ``most`` largest do."""
+    if len(t)<=most:return np.arange(len(t))
+    area=np.linalg.norm(np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]]),axis=1);return np.sort(np.argsort(-area)[:most])
 
 def open_one(job):
     """One model's visible solid shapes: points, normals, triangles, picture, wear."""
@@ -133,8 +138,13 @@ def ours(paths,data):
         out[name]=old
     path.write_bytes(pickle.dumps(out,5));return {n:lean(v[1]) for n,v in out.items()}
 
+def upright(yaw):
+    """The turn of a thing, for points in rows."""
+    if np.ndim(yaw):return np.asarray(yaw)
+    a=math.radians(yaw);c,s=math.cos(a),math.sin(a);return np.array(((c,-s,0),(s,c,0),(0,0,1)))
+
 def write(key,data,placed):
-    """``placed`` holds (shape, x, y, z, yaw, scale). One tile for sixteen map squares, each part of it leaving when its square loads."""
+    """``placed`` holds (shape, x, y, z, yaw, scale). Instead of a yaw it may hold a whole turn, for points in rows. One tile for sixteen map squares, each part of it leaving when its square loads."""
     class Region:pass
     r=Region();r.key=key;distance.DATA=horizon.DATA=data;bins=defaultdict(lambda:[[] for _ in range(16)])
     for row in placed:
@@ -150,24 +160,20 @@ def write(key,data,placed):
     skins={}
     for q in shapes.values():
         k=((q[2][:,None]-pal[None])**2).sum(2).argmin(1);skins[id(q)]=np.stack(((k%16+.5)/16,(k//16+.5)/16),1).repeat(3,0).astype('f4')
-    cut=0
+    thinned=0
     for (i,j),parts in sorted(bins.items()):
         V=[];UV=[];T=[];counts=[];n=0;rows=[q for part in parts for q in part]
-        # A tile holds 21,800 triangles. The smallest things go first when it is full.
-        if sum(len(q[0][1]) for q in rows)>21500:
-            stay=set();sum_=0
-            for q in sorted(rows,key=lambda q:-float(np.ptp(q[0][0],axis=0).max())*q[5]):
-                if sum_+len(q[0][1])<=21500:sum_+=len(q[0][1]);stay.add(id(q))
-            cut+=len(rows)-len(stay);parts=[[q for q in part if id(q) in stay] for part in parts]
+        # A tile holds 21,800 triangles. When it is full, everything in it gives up the same share of its smallest faces: nothing is missing.
+        share=min(1,21500/max(1,sum(len(q[0][1]) for q in rows)));thinned+=share<1
         for part in parts:
             count=0
             for shape,x,y,z,yaw,scale in part:
-                v,t,_=shape
-                a=math.radians(yaw);c,s=math.cos(a)*scale,math.sin(a)*scale;w=np.stack((x+v[:,0]*c+v[:,1]*s,y+v[:,1]*c-v[:,0]*s,z+v[:,2]*scale),1)
+                v,t,_=shape;k=largest(v,t,int(len(t)*share));t=t[k]
+                w=v@upright(yaw)*scale+(x,y,z)
                 nv,nt=w[t.reshape(-1)],np.arange(t.size).reshape(-1,3)
-                uv=skins[id(shape)];V.append(nv);UV.append(uv);T.append(nt+n);n+=len(nv);count+=len(nt)
+                uv=skins[id(shape)].reshape(-1,3,2)[k].reshape(-1,2);V.append(nv);UV.append(uv);T.append(nt+n);n+=len(nv);count+=len(nt)
             counts.append(count)
         if not n:continue
         if n>=65500:raise ValueError(('Too much in one distant tile',key,i,j,n))
         f=distance.destination(r,i,j);f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(distance.encode(r,(i*CELL,j*CELL,0),np.concatenate(V),np.concatenate(UV),np.concatenate(T),counts));total+=sum(counts);most=max(most,sum(counts))
-    return len(bins),total,most,cut
+    return len(bins),total,most,thinned

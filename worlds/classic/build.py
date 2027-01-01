@@ -198,7 +198,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     # Distant shapes: everything big enough to be seen past the loaded squares.
     outside={r[0] for r in stand.refs};big={n:folder/(n+'.nif') for n,(_,_,b) in stand.jobs.items() if n in outside and '_floor_' not in n and '_cell_' not in n and b[5]-b[2]>1.6*M and max(b[3]-b[0],b[4]-b[1],b[5]-b[2])>3.2*M};own=sky.ours(big,DATA);theirs=sky.stock([q[6] for q in wild.refs if q[6] and not re.search('trees/|effects/|fence/|playground/|streetdressing/',q[6])]+['architecture/suburban/houseruined01'])
     seen=[(own[n],x,y,z,yaw,scale) for n,(x,y,z),yaw,scale,use in stand.refs if own.get(n) and not use]+[(theirs[n],x,y,z,yaw,scale) for _,x,y,z,yaw,scale,n,_ in wild.refs if n and theirs.get(n)]
-    print('  distant tiles, triangles, most in one, left out:',sky.write(key,DATA,seen),len(seen),f'things, {time.time()-clock:.0f}s',flush=True)
+    print('  distant tiles, triangles, most in one, thinned:',sky.write(key,DATA,seen),len(seen),f'things, {time.time()-clock:.0f}s',flush=True)
     if far:distant(strip,DATA,((4,24,12),(8,32,16),(16,32,32)));print(f'  {distant(g,DATA)} distant tiles, {time.time()-clock:.0f}s',flush=True)
     report=dict(world=key,plugin=esp,towns=built,meshes=len(stand.jobs),placed=serial-REFS,triangles=tris,no_collision=faults,left_out=dict(stand.skipped),bytes=(DATA/esp).stat().st_size,
                 spots={p['name']:[*land.world(p['at']),float(g.z(*land.world(p['at'])))] for p in land.said['places']})

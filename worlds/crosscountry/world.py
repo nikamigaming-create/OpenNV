@@ -16,15 +16,14 @@ class Scene:
         self.serial=0x2000
         self.sites=[]
         self.put=[]
+        self.signs=[]
         self.distant=[]
         self.meshes=[]
         self.landmarks=[]
         self.navs=[]
     def stat(self,base,x,y,z=None,yaw=0,*,dz=0,**kw):
         if z is None:z=self.terrain.ground(x,y)
-        from .distance import catalog
-        if base in catalog() and not kw.get('extra'):
-            self.distant.append((base,x,y,z+dz,yaw,kw.get('scale',1)))
+        if not kw.get('extra'):self.distant.append((base,x,y,z+dz,(yaw,kw.get('pitch',0),kw.get('roll',0)),kw.get('scale',1)))
         self.serial+=1
         if self.serial==0x8000:self.serial=MORE[0]          # the numbers between belong to rooms, letters and waysides
         self.put.append((x,y))
@@ -41,7 +40,11 @@ class Scene:
     def sign(self,kind,x,y,yaw,**kw):
         """A road sign of the game, at the size the game gives it."""
         idx=0x1200+16*self.r.number+kind if kind<16 else kind
+        self.signs.append((x,y))
         self.stat(SELF+idx,x,y,yaw=yaw,dz=-4,**kw)
+    def legible(self,x,y,room=300):
+        """Whether every road sign can still be read with something standing here."""
+        return all(math.hypot(x-u,y-v)>room for u,v in self.signs)
     def pavement(self):
         r=self.r
         from .switches import hardtop

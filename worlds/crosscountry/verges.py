@@ -53,7 +53,7 @@ class Shoulder:
         return not any(abs(x-u)<w+radius and abs(y-v)<h+radius for u,v,w,h in self.extra)
     def plant(self,n,x,y,size=1):
         t=self.t
-        if t.clearance(x,y)<320 or blasts.dead(t,x,y):return
+        if t.clearance(x,y)<320 or blasts.dead(t,x,y) or not self.s.legible(x,y):return
         jitter=self.rng.uniform(.8,1.21)*size
         z=t.ground(x,y)
         if z<=self.r.water+9:return

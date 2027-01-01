@@ -14,7 +14,6 @@ NAME, TITLE, ID = 'kingtide', 'the King Tide', 0x848
 STEER = 24.                            # degrees at a walk
 UP, DOWN = 5., 6.                      # how far a wheel moves in its arch
 CHROME = b'textures\\effects\\Chrome_e.dds'
-SHINE = {king_tide.coat(name).encode(): king_tide.coat(name, '_m').encode() for name, _ in king_tide.COATS.values()}
 
 
 @dataclass(frozen=True)
@@ -33,16 +32,16 @@ SPEC = Supercar(TITLE, 'The last supercar, and the last supercharger', FRONT.y, 
 
 
 def shining(raw, nif):
-    """Chrome and paint mirror the game's own chrome sky, each as much as its mask says."""
+    """The polished steel mirrors the game's own chrome sky. The paint is too old for that."""
     data, _ = nif.check(raw)
     for block in data.roots[0].tree():
         if type(block).__name__ != 'BSShaderPPLightingProperty':
             continue
         sheets = block.texture_set.textures
-        if sheets[0] in SHINE:
+        if sheets[0].lower() == king_tide.STEEL.encode():
             block.shader_flags.sf_environment_mapping = 1
-            block.environment_map_scale = 1.
-            sheets[4], sheets[5] = CHROME, SHINE[sheets[0]]
+            block.environment_map_scale = .6
+            sheets[4] = CHROME
     out = io.BytesIO()
     data.write(out)
     _, stable = nif.check(out.getvalue())
@@ -91,12 +90,11 @@ def settings():
 
 
 def build(folder, owner):
-    """The car's model and paint into the pack, and its record and settings for the pack's own files."""
+    """The car's model into the pack, and its record and settings for the pack's own files."""
     from .records import P, rec, sub
     raw, bounds = made()
     mesh = f'FCRoadCars\\{NAME}.nif'
     (folder / 'meshes' / mesh).write_bytes(raw)
-    king_tide.coats(folder)
     print(NAME, f'{ID:06X}', *bounds, len(raw), 'bytes', flush=True)
     return rec('CONT', owner | ID, sub('EDID', 'FCKingTide') + sub('OBND', P('<6h', *bounds)) + sub('FULL', 'King Tide') +
                sub('MODL', mesh) + sub('SCRI', 0x01000E40) + sub('DATA', bytes(5))), settings()

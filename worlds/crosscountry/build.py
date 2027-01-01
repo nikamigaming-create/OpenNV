@@ -71,12 +71,12 @@ def compile_land(files):
             chambers[i]=waysides.room(s,entry,SidePlan(r,entry['index']))
             doors[i+3]=[i+2]
         grid+=s.meshes
-        from .distance import cook
+        from .skyline import cook
         from .horizon import prepare
-        blocks=cook(s)
+        cook(s)
         prepare(s.terrain)                             # without it the land ends in haze two squares from the driver
         info['roads'].append(dict(id=r.number,region=r.name,world=r.key,
-          blocks=blocks,stalls=s.stalls,shops=s.shops,people=s.bystanders,
+          stalls=s.stalls,shops=s.shops,people=s.bystanders,
           crops=s.garden,workshops=s.workshops,
           inside=dict(title=interiors.ROOMS[r.number-1].name,entrance=s.entry[1],exit=s.entry[2]),
           shoulders=len(s.verge),sights=s.sights,approaches=[v.y for v in roadside.tolls(s.terrain)],town=[r.lane,r.town_y,r.town_z],
