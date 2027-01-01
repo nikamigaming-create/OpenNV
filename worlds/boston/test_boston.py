@@ -10,11 +10,12 @@ from pathlib import Path
 
 import numpy as np
 
-from worlds.boston import around, attached, bake, meld, meter, nv, owned, paths, people, pex, settled as settlements, solid, stuff
+from worlds.boston import around, attached, bake, character, meld, meter, nv, owned, paths, people, pex, settled as settlements, shapes, solid, stuff
 from worlds.boston.attached import Thing
 from worlds.boston.certain import settled
 from worlds.boston.pex import Function, Name, Object, Property
 from worlds.boston.translate import Book, Context, translate
+from worlds.cast import native
 from worlds.plugin_records import fields
 
 N = Name
@@ -406,6 +407,88 @@ class Around(unittest.TestCase):
             meld.library(Path(folder))
             seen = around.watched(corners, np.ones(6, bool), np.array([[0., 0, 100], [40, 0, 100]]), Path(folder))
         self.assertEqual(seen.tolist(), [True, True, False, False, True, True])
+
+
+
+def standing():
+    """Bones of the two games, each in the stance that is only ours: old arms hang, new arms reach out."""
+    old, new = {'Root': np.eye(4)}, {}
+
+    def put(where, name, place):
+        where[name] = np.eye(4)
+        where[name][3, :3] = place
+
+    for bone, high, now, tall in (('Pelvis', 69, 'Bip01 Pelvis', 68), ('SPINE1', 73, 'Bip01 Spine', 74), ('SPINE2', 81, 'Bip01 Spine1', 81), ('Chest', 91, 'Bip01 Spine2', 90),
+                                  ('Neck', 113, 'Bip01 Neck1', 107), ('HEAD', 121, 'Bip01 Head', 113)):
+        put(old, bone, (0, 0, high))
+        put(new, now, (0, 0, tall))
+    for side, way in (('L', -1), ('R', 1)):
+        rows = [('Arm_Collarbone', 2, 110, 'Clavicle', 3, 105), ('Arm_UpperArm', 12, 105, 'UpperArm', 13, 103), ('Arm_ForeArm1', 14, 90, 'Forearm', 28, 103), ('Arm_Hand', 16, 72, 'Hand', 44, 103),
+                ('Leg_Thigh', 7, 69, 'Thigh', 7, 68), ('Leg_Calf', 9, 38, 'Calf', 7, 36), ('Leg_Foot', 11, 6, 'Foot', 7, 7)]
+        for bone, x, z, now, x2, z2 in rows:
+            put(old, side + bone, (way * x, 0, z))
+            put(new, f'Bip01 {side} {now}', (way * x2, 0, z2))
+        put(old, f'{side}Leg_Toe1', (way * 13, 9, 1))
+        put(new, f'Bip01 {side} Toe0', (way * 8, 11, 1))
+        for finger in range(1, 6):
+            for joint in range(1, 4):
+                put(old, f'{side}Arm_Finger{finger}{joint}', (way * 17, 6 - 2 * finger, 72 - 4 - 2 * joint))
+                name = f'Thumb1{"" if joint == 1 else joint - 1}' if finger == 1 else f'Finger{finger - 1}{"" if joint == 1 else joint - 1}'
+                put(new, f'Bip01 {side} {name}', (way * (48 + 2 * joint), 6 - 2 * finger, 103))
+    return old, new
+
+
+def worn(bones, points, old, hold=None):
+    """A shape that is measured from the head, as most are."""
+    points = np.array(points, float)
+    seats = tuple(np.linalg.inv(old.get(b, np.eye(4))) for b in bones)
+    return shapes.Shape(points, np.tile([0., 1, 0], (len(points), 1)), np.zeros((len(points), 2)), None, np.zeros((0, 3), int), '', bones=tuple(bones),
+                        hold=np.eye(len(bones))[:len(points)] if hold is None else np.array(hold, float), seats=seats)
+
+
+class People(unittest.TestCase):
+    def setUp(self):
+        self.old, self.new = standing()
+        self.partners = character.Partners(self.old, self.new)
+
+    def test_every_joint_lands_on_its_partner(self):
+        pairs = {'LArm_ForeArm1': 'Bip01 L Forearm', 'RArm_Hand': 'Bip01 R Hand', 'LLeg_Calf': 'Bip01 L Calf', 'HEAD': 'Bip01 Head', 'RArm_Finger22': 'Bip01 R Finger11'}
+        points, _, names, weights = self.partners.moved(worn(list(pairs), [self.old[b][3, :3] for b in pairs], self.old))
+        for k, partner in enumerate(pairs.values()):
+            self.assertEqual(names[weights[k].argmax()], partner)
+            np.testing.assert_allclose(points[k], self.new[partner][3, :3], atol=.01)
+
+    def test_soles_stay_level(self):
+        points, *_ = self.partners.moved(worn(['LLeg_Foot'] * 3, [(-11, -3, 0), (-13, 9, 0), (-9, 5, 0)], self.old))
+        np.testing.assert_allclose(points[:, 2], 0, atol=1e-6)
+
+    def test_cloth_that_swings_follows_hips_and_legs(self):
+        shape = worn(['Pelvis', 'Cloth_BN_Skirt_A_001'], [(0, 0, 69), (10, 3, 45)], self.old)
+        _, _, names, weights = self.partners.moved(shape)
+        self.assertEqual(names[weights[1].argmax()], 'Bip01 R Thigh')
+        self.assertAlmostEqual(weights[1].sum(), 1)
+
+    def test_the_face_speaks_with_the_movements_it_has(self):
+        known = {'JawOpen': np.full((2, 3), 70.), 'LUprLidDn': np.array([[0, 0, -7.], [0, 0, 0]])}
+        said = character.spoken(known, 2)
+        np.testing.assert_allclose(said['BigAah'], .8)
+        np.testing.assert_allclose(said['BlinkLeft'][0], (0, 0, -.1))
+        self.assertFalse(said['BlinkRight'].any())
+
+    def test_movements_follow_a_face_with_other_points(self):
+        plain = worn(['HEAD'], [(0, 0, 0), (4, 0, 0), (0, 4, 0)], self.old, np.ones((3, 1)))
+        plain.uv = np.array([(0, 0), (1, 0), (0, 1)], float)
+        face = worn(['HEAD'], [(0, 4.5, 0), (.5, 0, 0), (4.2, 0, 0), (0, 4.5, 0)], self.old, np.ones((4, 1)))
+        face.uv = np.array([(0, 1), (0, 0), (1, 0), (0, 1)], float)
+        way = np.array([(1, 0, 0), (2, 0, 0), (3, 0, 0)], float)
+        self.assertEqual(character.followed(face, plain, plain.v, {'JawOpen': way})['JawOpen'][:, 0].tolist(), [3, 1, 2, 3])
+
+    def test_a_batch_never_has_more_bones_than_the_game_takes(self):
+        faces = np.arange(90).reshape(-1, 3)
+        weights = np.eye(30)[np.arange(90) // 3]
+        batches = native.batched(faces, weights)
+        self.assertEqual(sorted(len(b) for b in batches), [12, 18])
+        self.assertEqual(sorted(np.concatenate(batches).ravel().tolist()), list(range(90)))
 
 
 if __name__ == '__main__':

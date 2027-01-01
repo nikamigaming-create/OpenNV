@@ -9,7 +9,7 @@ from .solid import Package
 
 DRAWN = {'BSTriShape', 'BSSubIndexTriShape', 'BSMeshLODTriShape', 'BSLODTriShape', 'BSDynamicTriShape'}
 MERGED = 'BSPackedCombinedSharedGeomDataExtra'
-FULL, COLOURED, NORMALS, TANGENTS = 1 << 54, 1 << 49, 1 << 47, 1 << 48
+FULL, COLOURED, NORMALS, TANGENTS, HELD = 1 << 54, 1 << 49, 1 << 47, 1 << 48, 1 << 50
 
 
 @dataclass
@@ -23,6 +23,11 @@ class Shape:
     textures: tuple = ()
     blend: tuple | None = None                  # flags and threshold of an NiAlphaProperty
     row: float | None = None                    # the row of its colour ramp, where a merged piece names one
+    name: str = ''
+    bones: tuple = ()                           # on a person: the bones that hold it, by name
+    hold: np.ndarray | None = None              # and how much of each point each of them holds
+    seats: tuple = ()                           # for each bone the way from the shape's own places to places seen from the bone
+    slots: np.ndarray | None = None             # for each triangle the slot of the body that it lies in, as clothes count them: 30 is the top of the hair
 
 
 @dataclass
@@ -115,6 +120,52 @@ class Nif:
         return self.u('HB', after + 4)
 
 
+def held(raw, count, layout, stride, half, bones):
+    """How much of each point each bone holds: four shares and four numbers of bones in every corner."""
+    at = (layout >> 28 & 15) * 4 - (8 if half and layout & FULL else 0)
+    rows = np.frombuffer(raw, 'u1', count * stride).reshape(count, stride)[:, at:at + 12].copy()
+    hold = np.zeros((count, bones))
+    np.add.at(hold, (np.arange(count)[:, None], rows[:, 8:]), rows[:, :8].copy().view('<f2').astype(float))
+    return hold
+
+
+def seats(f, skin):
+    """Where the shape lies, seen from each of its bones."""
+    data, = f.u('i', f.at[skin] + 4)
+    count, = f.u('I', f.at[data])
+    out = []
+    for k in range(count):
+        row = f.u('17f', f.at[data] + 4 + 68 * k)
+        m = np.eye(4)
+        m[:3, :3] = np.array(row[4:13]).reshape(3, 3).T * row[16]
+        m[3, :3] = row[13:16]
+        out.append(m)
+    return tuple(out)
+
+
+def slots(f, at, faces):
+    """The slot that each triangle lies in. A hat takes away what lies in a slot that it covers."""
+    _, many, every = f.u('3I', at)
+    at += 12
+    spans = []
+    for _ in range(many):
+        start, count, _, below = f.u('4I', at)
+        at += 16
+        spans.append((start, count))
+        for _ in range(below):
+            spans.append(f.u('2I', at))
+            at += 16
+    out = np.zeros(faces, int)
+    if many >= every:
+        return out
+    at += 8 + 4 * many
+    for start, count in spans:
+        slot, _, cuts = f.u('3I', at)
+        at += 12 + 4 * cuts
+        out[start // 3:start // 3 + count] = slot
+    return out
+
+
 def corners(raw, count, layout, stride, half):
     """Points, normals, places in the picture and colours out of packed corners."""
     rows = np.frombuffer(raw, 'u1', count * stride).reshape(count, stride)
@@ -187,7 +238,7 @@ def read(raw, shared=None):
             for child in f.links(at)[0]:
                 walk(child, m)
             return
-        _, _, _, _, _, shader, alpha, layout, *_ = f.u('4fiiiQ', at) if f.stream == 130 else f.u('4fiiiQ', at)
+        _, _, _, _, skin, shader, alpha, layout = f.u('4fiiiQ', at)
         at += 36
         faces, = f.u('I' if f.stream == 130 else 'H', at)
         at += 4 if f.stream == 130 else 2
@@ -204,7 +255,15 @@ def read(raw, shared=None):
         half = f.stream == 130 and not layout & FULL
         v, n, uv, c = corners(f.raw[at:at + many * stride], many, layout, stride, half)
         t = np.frombuffer(f.raw, '<u2', faces * 3, at + many * stride).reshape(-1, 3).astype(int)
-        model.drawn.append(Shape(*placed(m, v, n), uv, c, t, material, pictures, blend))
+        made = Shape(*placed(m, v, n), uv, c, t, material, pictures, blend, name=name)
+        if skin >= 0 and layout & HELD:
+            count, = f.u('I', f.at[skin] + 8)
+            made.bones = tuple(f.object(b)[0] for b in f.u(f'{count}i', f.at[skin] + 12))
+            made.hold = held(f.raw[at:at + many * stride], many, layout, stride, half, count)
+            made.seats = seats(f, skin)
+            if kind == 'BSSubIndexTriShape':
+                made.slots = slots(f, at + size, faces)
+        model.drawn.append(made)
 
     roots, = f.u('I', f.at[-1])
     for root in f.u(f'{roots}i', f.at[-1] + 4):

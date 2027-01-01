@@ -46,6 +46,8 @@ def record(kind, form, rows):
 class Looks:
     """The files of one person and the records that name them."""
 
+    SEX = b'MNAM'                                # the half of a race that holds his head. FNAM is hers
+
     def __init__(self, name, parts, folder, first):
         self.name, self.parts, self.folder = name, parts, folder
         self.forms = {kind: first + k for k, kind in enumerate(('race', 'hair', 'eyes', 'beard', 'brows', 'suit'))}
@@ -92,7 +94,7 @@ class Looks:
                 sex = tag
             elif tag == b'INDX':
                 part = R.ui(value)
-            own = on_head and sex == b'MNAM' and part in PARTS
+            own = on_head and sex == self.SEX and part in PARTS
             if own and tag == b'MODL':
                 rows.append((tag, self.path(PARTS[part]) + '.nif'))
                 if part in (6, 7):

@@ -28,6 +28,8 @@ KIT = Path(os.environ.get('FC_VR_KIT', 'D:/code/ttwvr-seated-controls'))
 sys.path.append(str(KIT / 'tests'))
 OUT = Path(os.environ['FC_BOSTON_OUT'])
 FILM = os.environ.get('FC_BOSTON_FILM', '').split()                # which takes
+QUICK = bool(FILM) and FILM[0] == 'quick'                 # films only, without the measurements
+FILM = FILM[QUICK:]
 HUNT = os.environ.get('FC_BOSTON_QUEST')                  # the four cells have one, a larger area has none
 FOLK = os.environ.get('FC_BOSTON_FOLK')                  # people.py's folder
 PLUGINS, EXTRA_MODS = ('FCBoston.esp', *(('FCBostonHunt.esp',) if HUNT else ()), *(('FCBostonFolk.esp',) if FOLK else ())), ()
@@ -42,7 +44,7 @@ REST_L, REST_R = (-.20, 1.27, -.41, 10, 30, -14), (.20, 1.27, -.41, -10, 30, 14)
 STREET, ALONG = (31264, -11296, 495), 165              # 39 clear metres down the middle of the block, past the truck
 SQUARE, TO_FIRE = (31650, -13420, 580), 339             # four metres from the fire, and towards it
 READY = 2.7                                             # he looks at his hands first, then he walks
-MACHINE, BEFORE = (27008, -13590, 507), (27008, -13890, 505)     # the front of the cigarette machine at the street, and four metres before it
+MACHINE, BEFORE = (27008, -13590, 507), (27008, -13800, 505)     # the front of the cigarette machine at the street, and three metres before it
 ARM = 72                                                # so far from its front he lets go of the stick, and comes to rest an arm's length away
 UNIT = 70                                               # units in a metre
 
@@ -212,7 +214,7 @@ def measure():
         raise RuntimeError('The headset shows the same picture in two directions. These numbers do not count.')
 
 
-def people(rest=25):
+def people(rest=15, looks=5):
     """Where everybody is, and again a little later: who walks, who sits or leans, and whether anybody fell through the ground."""
     who = json.loads((Path(FOLK) / 'about-folk.json').read_text())['who']
 
@@ -221,10 +223,12 @@ def people(rest=25):
                                       'SetFunctionValue ($(rWho.GetPos X) + " " + $(rWho.GetPos Y) + " " + $(rWho.GetPos Z) + " " + $(rWho.GetSitting) + " " + $(rWho.GetDead) + " " + $(rWho.GetCurrentAIPackage))', 'end']))
         return [float(v) for v in str(told).split()]
 
-    first = [asked(number) for number, *_ in who]
-    time.sleep(rest)
-    then = [asked(number) for number, *_ in who]
-    went = [math.dist(a[:3], b[:3]) for a, b in zip(first, then)]
+    first = then = [asked(number) for number, *_ in who]
+    went = [0] * len(who)
+    for _ in range(looks):                                  # somebody on a round also stops and looks about
+        time.sleep(rest)
+        then = [asked(number) for number, *_ in who]
+        went = [max(far, math.dist(a[:3], b[:3])) for far, a, b in zip(went, first, then)]
     kinds = {}
     for (_, what, place), a, b, far in zip(who, first, then, went):
         row = kinds.setdefault(what, [0, 0, 0, 0])
@@ -267,6 +271,45 @@ def square():
         headset('stick l 0 0')
 
     film('square', 16, go)
+
+
+def guest():
+    """He walks up to one of Fallout 4's own people and has a good look at her, and she at him."""
+    number, _, _ = next(w for w in json.loads((Path(FOLK) / 'about-folk.json').read_text())['who'] if w[1] == 'guest')
+
+    def asked(what):
+        return float(wire.script('\n'.join(['ref rWho', 'begin function {}', f'let rWho := GetFormFromMod "FCBostonFolk.esp" "{number:06X}"', f'SetFunctionValue (rWho.{what})', 'end'])))
+
+    put(SQUARE)
+    time.sleep(6)
+    x, y, z, turn = (asked(what) for what in ('GetPos X', 'GetPos Y', 'GetPos Z', 'GetAngle Z'))
+    way = math.radians(turn)
+    put((x + 3.6 * UNIT * math.sin(way), y + 3.6 * UNIT * math.cos(way), z + 12))
+    face((turn + 180) % 360)
+    brightest()
+    parts = {}
+    for name in ('Bip01 Head', 'HeadMale', 'Hat', 'NoHat', 'wear0', 'wear2', 'nape'):
+        parts[name] = asked(f'NifBlockExists "{name}"')
+    say('guest', place=[round(v) for v in (x, y, z)], turn=round(turn), loaded=asked('HasLoaded3D'), parts=parts)
+    p = person(seed=17)
+    for at, angles, take in ((1.0, (4, -7, 1), .8), (3.4, (0, -1, 0), .9), (5.8, (3, -24, -2), 1.1), (8.2, (-2, 0, 1), 1.0), (11.5, (-16, 1, -4), 1.1), (14.0, (1, 0, 0), 1.0)):
+        p.glance(at, angles, take)
+
+    def go():
+        act(p, 'guest')
+        time.sleep(.8)
+        headset('stick l 0 .4')
+        for _ in range(14):
+            time.sleep(.15)
+            a, b, _ = here()
+            if math.dist((a, b), (x, y)) < 1.15 * UNIT:
+                break
+        headset('stick l 0 0')
+        time.sleep(.4)
+        a, b, _ = here()
+        say('before the guest', metres=round(math.dist((a, b), (x, y)) / UNIT, 2))
+
+    film('guest', 17, go)
 
 
 def street():
@@ -364,6 +407,7 @@ def machine():
         headset('stick l 0 0')
         time.sleep(.5)
         x, y, _ = here()
+        face(math.degrees(math.atan2(MACHINE[0] - x, MACHINE[1] + 20 - y)))             # he turns to it, wherever he came to rest
         turned = math.radians(float(wire.script('player.GetAngle Z')))
         aside, ahead = (MACHINE[0] - x) / UNIT, (MACHINE[1] - y) / UNIT
         say('at the machine', metres=round(ahead, 2), aside=round(aside, 2))
@@ -397,13 +441,14 @@ def run(profile):
     restored(profile, int(wire.state()['process']))                   # the headset shows only the world that a save was loaded in
     do('player.SetGhost 1', player.NO_FALLS, 'set GameHour to 13')
     headset(*LENS, f'head pose 0 {EYES} 0 0 -4 0')
-    measure()
-    if FOLK:
-        people()
+    if not QUICK:
+        measure()
+        if FOLK:
+            people()
     try:
         for take in FILM:
             memory(f'before the take {take}')
-            {'street': street, 'square': square, 'wrist': wristboy, 'machine': machine}[take]()
+            {'street': street, 'square': square, 'guest': guest, 'wrist': wristboy, 'machine': machine}[take]()
     finally:
         wire.headset('act stop', 'input clear', 'spectator off')
     say('complete')

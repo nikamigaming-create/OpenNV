@@ -1,6 +1,6 @@
 @echo off
 rem vr.cmd <folder of baked versions> [film|plain] ["takes"]: the melded block in the VR edition with a simulated headset, in the shared queue.
-rem film: also films takes with both hands, all three unless some are named: street (a walk), square (people round a fire), wrist (the Wrist-Boy), machine (a tap on a cigarette machine). plain: without ray tracing. The renderer comes out of the player's own archive into a throwaway folder.
+rem film: also films takes with both hands, all three unless some are named: street (a walk), square (people round a fire), guest (one of Fallout 4's people), wrist (the Wrist-Boy), machine (a tap on a cigarette machine). plain: without ray tracing. The renderer comes out of the player's own archive into a throwaway folder.
 rem A folder folk beside the versions (people.py) puts people into the block. PLACE is the place in the queue: 18 unless the owner lets this run go first.
 rem Start it from a real terminal, not from inside another program: the game looks for Steam. OPENNV is the main checkout.
 setlocal
