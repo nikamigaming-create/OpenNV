@@ -116,7 +116,7 @@ def asked_about(play, folder, minutes=5):
             raise
         asked, end = folder / 'ask.txt', time.monotonic() + 60 * minutes
         asked.unlink(missing_ok=True)
-        print('Boston open for questions', minutes, flush=True)
+        (folder / 'told.txt').write_text(f'open for questions: {why}')            # the log comes only at the end
         while time.monotonic() < end:
             time.sleep(.1)
             if asked.exists():

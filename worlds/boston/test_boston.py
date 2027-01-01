@@ -533,7 +533,13 @@ class People(unittest.TestCase):
         dots[::3] = 1                                                            # locks a dot wide with two dots between them
         share = (dots[..., 3] > .27).mean()
         small = texture.as_full(Image.fromarray((dots * 255).astype('u1')).resize((16, 16), Image.BOX), dots[..., 3], .27)
-        self.assertGreaterEqual((np.asarray(small)[..., 3] > .26 * 255).mean(), share)
+        self.assertGreaterEqual((np.asarray(small)[..., 3] > .27 * 255).mean(), share)
+
+    def test_solid_hair_stays_solid_in_a_smaller_picture(self):
+        dots = np.zeros((64, 64, 4))
+        dots[:40] = .2, .2, .2, 1
+        small = texture.as_full(Image.fromarray((dots * 255).astype('u1')).resize((16, 16), Image.BOX), dots[..., 3], .27)
+        self.assertTrue((np.asarray(small)[:10, :, 3] == 255).all())
 
     def test_hair_gets_light_only_where_there_is_hair(self):
         hair = np.zeros((8, 8, 4))

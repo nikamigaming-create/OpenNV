@@ -14,7 +14,7 @@ def as_full(small, solid, cut):
     dots = np.array(small, float) / 255
     share = (solid > cut).mean()
     at = np.quantile(dots[..., 3], 1 - share) if 0 < share < 1 else cut
-    dots[..., 3] = np.clip(dots[..., 3] * cut / max(at, .02), 0, 1)
+    dots[..., 3] = np.clip(dots[..., 3] * max(1, 1.1 * cut / max(at, .02)), 0, 1)         # never less solid than it was, or whole locks are cut away
     return Image.fromarray((dots * 255 + .5).astype('u1'))
 
 
