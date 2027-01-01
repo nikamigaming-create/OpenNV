@@ -494,8 +494,14 @@ def check_shared(*, traversal=True):
     if not all(f'{feature}: on' in notes for feature in
                ('short naps', 'ready textures', 'exact clock', 'loading pictures', 'far blocks in turn', 'no blinking land')):
         raise RuntimeError('A Smooth Land hook is inactive')
+    settings = configparser.ConfigParser(interpolation=None)
+    settings.read_string((SMOOTH / 'NVSE/Plugins/OpenNVSmoothLand.ini').read_text(encoding='utf-8-sig'))
+    pages = ('off in the settings' if not settings.getboolean('Smooth Land', 'bFastPages', fallback=True)
+             else 'off, TTWVR keeps its own memory' if RENDERER else 'on')
+    if f'fast pages: {pages}' not in notes:
+        raise RuntimeError(f'The search for free pages should be {pages}')
     for line in notes:
-        if line.startswith('room'):
+        if line.startswith(('room', 'fast pages')):
             say(line)
     status = [line.split(': ')[-1] for line in notes if line.startswith('land table on FormHeap:')]
     say('heap lifetime', status)

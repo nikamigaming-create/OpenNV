@@ -10,6 +10,8 @@
 //                  there are. Now a picture takes one, or as many as fit in two ms, and the next picture goes on.
 //   small copies   A picture file without its smaller sizes gets them made on the spot, 20 ms for each picture of a loading screen, and a
 //                  door shows four or five. A loading screen is shown at full size, so its pictures are now made in that size only.
+//   free pages     For its small pieces of memory the game looks for a free page from the start of a long list, number by number, thousands
+//                  of times at a door. Ours looks at 32 numbers at a time and finds the same page. Flat only.
 //   the rooms      What stands in a room is known from the plugin files. The models of the room behind the nearest door are loaded in the
 //                  background while the player walks up to it. Flat only, and off until it is proven.
 // And one blink:
@@ -33,6 +35,7 @@
 #include "streaming_api.hpp"
 #include "cell_lookup.hpp"
 #include "rooms_ahead.hpp"
+#include "free_page.hpp"
 
 namespace {
 constexpr u32 Runtime = 0x040020D0;                       // 1.4.0.525
@@ -210,8 +213,6 @@ void __cdecl message(Message* event) {
         enableIndex = false;
         cell_lookup::start();
     }
-    if (enableRooms && event->type == DeferredInit) ahead.start();
-    if (enableRooms && event->type == MainLoop) ahead.nextPicture();
     if (event->type == MainLoop) farLand::nextPicture();
     if (event->type == PreLoadGame || event->type == NewGame || event->type == ExitMenu || exitToDesktop(event->type) ||
         event->type == DeferredInit || event->type == PostLoadGame)
@@ -383,6 +384,43 @@ const char* exactClock() {
     return "on";
 }
 
+// The game's search for a free page, under the lock that its caller holds. The only part of its memory that we touch.
+namespace freePages {
+constexpr DWORD Search = 0xAA6DB0;
+constexpr size_t Length = 72;
+constexpr uint64_t Known = 0x7FC9666573F34BB9;
+struct Pool { char before[0x48]; const uint16_t* uses; uint32_t pages; };
+static_assert(offsetof(Pool, uses) == 0x48 && offsetof(Pool, pages) == 0x4C);
+
+uint32_t __fastcall search(const Pool* pool) { return pages::firstFree(pool->uses, pool->pages); }
+}
+
+// Asked once all plugins are in, so that TTWVR and other memory mods have shown themselves.
+const char* fastPages() {
+    if (!wanted("bFastPages")) return "off in the settings";
+    if (GetModuleHandleA("TTWVR.dll")) return "off, TTWVR keeps its own memory";
+    if (pages::mark(reinterpret_cast<const void*>(freePages::Search), freePages::Length) != freePages::Known) return "left to another mod";
+    lead(freePages::Search, 0xE9, freePages::search, 5);
+    return "on";
+}
+
+void note(const char* what, const char* state) {
+    FILE* file = nullptr;
+    if (!fopen_s(&file, "OpenNVSmoothLand.log", "a") && file) std::fprintf(file, "%s: %s\n", what, state), std::fclose(file);
+}
+
+// The first two answers come after every plugin has been loaded.
+void __cdecl message(Message* event) {
+    if (event->type == PostLoad) {
+        note("fast pages", fastPages());
+        enableRooms = GetPrivateProfileIntA("Smooth Land", "bRoomsAhead", 0, Settings) != 0 && !GetModuleHandleA("TTWVR.dll");
+        note("rooms ahead", enableRooms ? "on" : "off");
+    }
+    if (enableRooms && event->type == DeferredInit) ahead.start();
+    if (enableRooms && event->type == MainLoop) ahead.nextPicture();
+    swaps::message(event);
+}
+
 const char* farBlocks(bool pictures) {
     if (!wanted("bFarBlocksInTurn")) return "off in the settings";
     if (!pictures) return "off, missing main loop events";
@@ -421,12 +459,10 @@ extern "C" bool __cdecl NVSEPlugin_Load(const NVSE* nvse) {
     const char* loading = loadingPictures();
     auto* events = static_cast<Messaging*>(nvse->queryInterface(2));
     enableIndex = GetPrivateProfileIntA("Smooth Land", "bIndexCells", 0, Settings) != 0;
-    enableRooms = GetPrivateProfileIntA("Smooth Land", "bRoomsAhead", 0, Settings) != 0 && !GetModuleHandleA("TTWVR.dll");
-    const bool pictures = (enableIndex || enableRooms || wanted("bFarBlocksInTurn") || wanted("bNoBlinkingLand")) && events
-        && events->listen(nvse->getPluginHandle(), "NVSE", swaps::message);
+    const bool pictures = events && events->listen(nvse->getPluginHandle(), "NVSE", message);
     const char* far_ = farBlocks(pictures);
     const char* land = landSwaps(pictures);
     FILE* log = nullptr;
-    if (!fopen_s(&log, "OpenNVSmoothLand.log", "w") && log) std::fprintf(log, "short naps: %s\nready textures: %s\nexact clock: %s\nloading pictures: %s\nfar blocks in turn: %s\nno blinking land: %s\nrooms ahead: %s\n", naps, ready, exact, loading, far_, land, enableRooms && pictures ? "on" : "off"), std::fclose(log);
+    if (!fopen_s(&log, "OpenNVSmoothLand.log", "w") && log) std::fprintf(log, "short naps: %s\nready textures: %s\nexact clock: %s\nloading pictures: %s\nfar blocks in turn: %s\nno blinking land: %s\n", naps, ready, exact, loading, far_, land), std::fclose(log);
     return true;
 }
