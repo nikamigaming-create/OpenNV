@@ -13,6 +13,10 @@ cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT test_cell_index.cpp /Fo:obj\test_cel
 if errorlevel 1 exit /b 1
 obj\test_cell_index.exe
 if errorlevel 1 exit /b 1
+cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT test_loading_pictures.cpp /Fo:obj\test_loading_pictures.obj /Fe:obj\test_loading_pictures.exe
+if errorlevel 1 exit /b 1
+obj\test_loading_pictures.exe
+if errorlevel 1 exit /b 1
 if /i "%~1"=="test" (
   cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT /c plugin.cpp /Fo:obj\plugin.obj
   exit /b

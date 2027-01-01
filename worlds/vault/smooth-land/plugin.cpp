@@ -1,6 +1,6 @@
 // Smooth Land: New Vegas waits less while new land comes in. Works in flat and beside TTWVR, which keeps its own memory and drawing.
 //
-// Four waits of the game's main thread, all found by looking at what it did in its long frames (game-wire/hitches.hpp):
+// Five waits of the game's main thread, all found by looking at what it did in its long frames (game-wire/hitches.hpp):
 //   the crossing   Into a cell whose files still load, the game waits for them in naps of 50 ms, even if they are done after one.
 //   the textures   Drawing takes the renderer's lock for every texture, and so waits while the loader makes another one. A texture gets
 //                  its graphics data as the last step of its making, so one that has it needs no lock.
@@ -8,6 +8,8 @@
 //                  game sleeps for the rest of ten. It now reads an exact clock and does not sleep.
 //   far blocks     Every block of far buildings and rocks that has loaded is copied to graphics memory in one picture, however many
 //                  there are. Now a picture takes one, or as many as fit in two ms, and the next picture goes on.
+//   small copies   A picture file without its smaller sizes gets them made on the spot, 20 ms for each picture of a loading screen, and a
+//                  door shows four or five. A loading screen is shown at full size, so its pictures are now made in that size only.
 // And one blink:
 //   land swaps     When far land changes to finer or coarser pieces, the game takes the old ones away in the picture in which it hangs in
 //                  the new ones. Those do not show until the next picture, so mountains vanish for one. The old ones now stay for two more.
@@ -15,14 +17,17 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <d3d9.h>
 #include <mmsystem.h>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <intrin.h>
 #include "../map-world/stage/nvse_api.hpp"
 #include "../game-wire/flight_trace.hpp"
 #include "form_heap.hpp"
 #include "land_swaps.hpp"
+#include "loading_pictures.hpp"
 #include "streaming_api.hpp"
 #include "cell_lookup.hpp"
 
@@ -277,6 +282,41 @@ DWORD __cdecl now() {
 }
 }
 
+namespace copies {
+// The one place where the game makes a flat picture from a file, in NiDX9_CreateD3DTextureFromFileOrEntry, as New-Vegas-RTX names it.
+constexpr DWORD Make = 0xE68DCD;
+constexpr BYTE Known[] = {0xE8, 0x4A, 0xE0, 0x07, 0x00};    // D3DXCreateTextureFromFileInMemory, in the game's own import table
+constexpr DWORD MakeAsUsual = Make + sizeof Known + 0x7E04A;
+constexpr size_t PathFrom = 0x468;                          // from the first argument of that call to the path of the file, in the caller's frame
+using Usual = HRESULT(WINAPI*)(IDirect3DDevice9*, const void*, UINT, IDirect3DTexture9**);
+using Exactly = HRESULT(WINAPI*)(IDirect3DDevice9*, const void*, UINT, UINT, UINT, UINT, DWORD, D3DFORMAT, D3DPOOL, DWORD, DWORD, D3DCOLOR, void*, PALETTEENTRY*, IDirect3DTexture9**);
+Exactly exactly = nullptr;
+
+uint32_t screenLines(IDirect3DDevice9* device) {
+    IDirect3DSurface9* screen = nullptr;
+    D3DSURFACE_DESC what{};
+    if (FAILED(device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &screen))) return 0;
+    if (FAILED(screen->GetDesc(&what))) what.Height = 0;
+    screen->Release();
+    return what.Height;
+}
+
+// In the headset a loading screen hangs on a panel and may be seen small, so there its pictures keep their smaller sizes.
+bool oneSizeWillDo(IDirect3DDevice9* device, const uint8_t* file, size_t size, const char* path) {
+    return pictures::single(file, size) && !GetModuleHandleA("TTWVR.dll") && pictures::ofLoadingScreen(path, screenLines(device));
+}
+
+HRESULT WINAPI make(IDirect3DDevice9* device, const void* file, UINT size, IDirect3DTexture9** picture) {
+    char path[MAX_PATH];
+    strncpy_s(path, static_cast<const char*>(_AddressOfReturnAddress()) + sizeof(void*) + PathFrom, _TRUNCATE);
+    if (!oneSizeWillDo(device, static_cast<const uint8_t*>(file), size, path))
+        return reinterpret_cast<Usual>(MakeAsUsual)(device, file, size, picture);
+    // The call above also stretches a picture to the next power of two, 1920 x 1080 points to 2048 x 2048. This one keeps what the file has.
+    constexpr UINT OwnSize = UINT(-2), One = 1, Default = UINT(-1);               // D3DX_DEFAULT_NONPOW2, and D3DX_DEFAULT
+    return exactly(device, file, size, OwnSize, OwnSize, One, 0, D3DFMT_UNKNOWN, D3DPOOL_MANAGED, Default, Default, 0, nullptr, nullptr, picture);
+}
+}
+
 bool same(DWORD address, const BYTE* known, size_t size) { return !std::memcmp(reinterpret_cast<void*>(address), known, size); }
 
 void put(DWORD address, const BYTE* code, size_t size) {
@@ -313,6 +353,16 @@ const char* readyTextures() {
     if (!same(textures::Prepare, textures::Known, 5) || !same(textures::Precache, textures::Known, 5)) return "left to another mod";
     lead(textures::Prepare, 0xE9, textures::prepare, 5);
     lead(textures::Precache, 0xE9, textures::precache, 5);
+    return "on";
+}
+
+const char* loadingPictures() {
+    if (!wanted("bLoadingPictures")) return "off in the settings";
+    const HMODULE library = GetModuleHandleA("d3dx9_38.dll");
+    copies::exactly = library ? reinterpret_cast<copies::Exactly>(GetProcAddress(library, "D3DXCreateTextureFromFileInMemoryEx")) : nullptr;
+    if (!copies::exactly) return "off, no picture library";
+    if (!same(copies::Make, copies::Known, sizeof copies::Known)) return "left to another mod";
+    lead(copies::Make, 0xE8, copies::make, sizeof copies::Known);
     return "on";
 }
 
@@ -362,6 +412,7 @@ extern "C" bool __cdecl NVSEPlugin_Load(const NVSE* nvse) {
     const char* naps = crossings();
     const char* ready = readyTextures();
     const char* exact = exactClock();
+    const char* loading = loadingPictures();
     auto* events = static_cast<Messaging*>(nvse->queryInterface(2));
     enableIndex = GetPrivateProfileIntA("Smooth Land", "bIndexCells", 0, Settings) != 0;
     const bool pictures = (enableIndex || wanted("bFarBlocksInTurn") || wanted("bNoBlinkingLand")) && events
@@ -369,6 +420,6 @@ extern "C" bool __cdecl NVSEPlugin_Load(const NVSE* nvse) {
     const char* far_ = farBlocks(pictures);
     const char* land = landSwaps(pictures);
     FILE* log = nullptr;
-    if (!fopen_s(&log, "OpenNVSmoothLand.log", "w") && log) std::fprintf(log, "short naps: %s\nready textures: %s\nexact clock: %s\nfar blocks in turn: %s\nno blinking land: %s\n", naps, ready, exact, far_, land), std::fclose(log);
+    if (!fopen_s(&log, "OpenNVSmoothLand.log", "w") && log) std::fprintf(log, "short naps: %s\nready textures: %s\nexact clock: %s\nloading pictures: %s\nfar blocks in turn: %s\nno blinking land: %s\n", naps, ready, exact, loading, far_, land), std::fclose(log);
     return true;
 }

@@ -491,7 +491,7 @@ def check_shared(*, traversal=True):
         check_index((SMOOTH / 'NVSE/Plugins/OpenNVSmoothLand.ini').read_text(encoding='utf-8-sig'), notes,
                     skipped=os.environ.get('FC_SKIP_CELL_INDEX') == '1', audit=os.environ.get('FC_CELL_AUDIT') == '1')
     if not all(f'{feature}: on' in notes for feature in
-               ('short naps', 'ready textures', 'exact clock', 'far blocks in turn', 'no blinking land')):
+               ('short naps', 'ready textures', 'exact clock', 'loading pictures', 'far blocks in turn', 'no blinking land')):
         raise RuntimeError('A Smooth Land hook is inactive')
     status = [line.split(': ')[-1] for line in notes if line.startswith('land table on FormHeap:')]
     say('heap lifetime', status)
