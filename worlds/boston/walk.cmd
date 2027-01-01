@@ -6,7 +6,11 @@ if "%OPENNV%"=="" set OPENNV=D:\code\OpenNV
 set HERE=%~dp0.
 set BAKED=%~f1
 set FC_BOSTON_ROUTE=%BAKED%\route.json
+if not exist "%FC_BOSTON_ROUTE%" set FC_BOSTON_ROUTE=%BAKED%\..\route.json
 set FC_BOSTON_DRAWS=%BAKED%\draws
+if not exist "%FC_BOSTON_DRAWS%" set FC_BOSTON_DRAWS=%BAKED%\..\draws
+set FC_BOSTON_FOLK=
+if exist "%BAKED%\folk" set FC_BOSTON_FOLK=%BAKED%\folk
 set FC_BOSTON_OUT=%BAKED%\walks
 set PYTHONIOENCODING=utf-8
 set WIRE=%OPENNV%\local\boston-wire

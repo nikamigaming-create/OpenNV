@@ -295,7 +295,8 @@ def guest():
         time.sleep(4)
         if abs((asked('GetAngle Z') - turn + 180) % 360 - 180) < 25:
             break
-    say('guest', place=[round(v) for v in (x, y, z)], turn=round(turn), now=round(asked('GetAngle Z')), loaded=asked('HasLoaded3D'))
+    say('guest', place=[round(v) for v in (x, y, z)], turn=round(turn), now=round(asked('GetAngle Z')), loaded=asked('HasLoaded3D'),
+        came=wire.eyes(OUT / f'{NAME}-guest.png'))
     p = person(seed=17)
     for at, angles, take in ((1.0, (4, -7, 1), .8), (3.4, (0, -1, 0), .9), (5.8, (3, -24, -2), 1.1), (8.2, (-2, 0, 1), 1.0), (11.5, (-16, 1, -4), 1.1), (14.0, (1, 0, 0), 1.0)):
         p.glance(at, angles, take)
@@ -304,7 +305,7 @@ def guest():
         act(p, 'guest')
         time.sleep(.8)
         headset('stick l 0 .4')
-        for _ in range(14):
+        for _ in range(28):
             time.sleep(.15)
             a, b, _ = here()
             if math.dist((a, b), (x, y)) < 1.15 * UNIT:

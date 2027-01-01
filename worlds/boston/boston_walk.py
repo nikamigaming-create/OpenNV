@@ -1,7 +1,7 @@
 """Walks one version of the Boston block in a private New Vegas and measures it. private_run.py starts it.
 
 FC_BOSTON names the folder of the baked version, FC_BOSTON_ROUTE the way, FC_BOSTON_DRAWS the built draw counter, FC_BOSTON_OUT a folder for
-the numbers and a few pictures. The walker's own forward key moves him. The test only turns his head, where a player has the mouse.
+the numbers and a few pictures, FC_BOSTON_FOLK the people who live there, if any. The walker's own forward key moves him. The test only turns his head, where a player has the mouse.
 """
 import json
 import os
@@ -28,7 +28,8 @@ ROUTE = json.loads(Path(os.environ['FC_BOSTON_ROUTE']).read_text())
 OUT = Path(os.environ['FC_BOSTON_OUT'])
 LAYER = Path(__file__).resolve().parents[2] / 'local/flat-capture/build/d3d9.dll'     # tools/OpenNV.FlatCapture/build.cmd makes it
 BOARD = f'OpenNVDraws{os.getpid()}'
-PLUGINS = ('FCBoston.esp',)
+FOLK = os.environ.get('FC_BOSTON_FOLK')                               # people.py's folder
+PLUGINS = ('FCBoston.esp', *(('FCBostonFolk.esp',) if FOLK else ()))
 EXTRA_MODS = ()
 DISPLAY = (1920, 1080)
 WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', 0), ('iPresentInterval', 0), ('iMultiSample', 4), ('iMaxAnisotropy', 16))
@@ -43,7 +44,8 @@ def prepare(root):
     os.environ['FC_UNPACED'] = '1'                                    # the private display otherwise hands out 60 pictures a second at most
     shutil.copyfile(LAYER, root / 'game/d3d9.dll')
     OUT.mkdir(parents=True, exist_ok=True)
-    return {'Boston': BUILD, 'Draws': Path(os.environ['FC_BOSTON_DRAWS']), 'Test keyboard': private_keys.adapter()}
+    people = {'Folk': Path(FOLK)} if FOLK else {}
+    return {'Boston': BUILD, **people, 'Draws': Path(os.environ['FC_BOSTON_DRAWS']), 'Test keyboard': private_keys.adapter()}
 
 
 def say(what, **told):
