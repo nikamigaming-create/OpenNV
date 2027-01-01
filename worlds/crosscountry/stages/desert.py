@@ -186,10 +186,10 @@ def providence(stage):
 
 
 def giants(stage):
-    """SEE THE GIANTS. Plaster and wire, forty cents. They have outlived everybody who laughed at them."""
-    down(stage, 0x6074ed8, 450, 520, 60, scale=4.2, sunk=.02)
-    down(stage, 0x6074ed6, -700, -1180, 84, scale=4., sunk=.02)
-    down(stage, 0x6074ed6, -1500, 260, 70, scale=2.6, sunk=.02)
+    """SEE THE GIANTS, forty cents. They are windmills. Everybody who paid laughed, and they have outlived them all."""
+    down(stage, 0x10515f, 450, 520, 60, scale=2.4, sunk=.02)
+    down(stage, 0x10515f, -700, -1180, 84, scale=2.1, sunk=.02)
+    down(stage, 0x10515f, -1500, 260, 70, scale=1.6, sunk=.02)
     down(stage, 0x2009843, 1180, -560, 270)
     down(stage, 0x172436, 1230, -1250, 285)
     for n in range(3):

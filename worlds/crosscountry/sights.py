@@ -90,7 +90,7 @@ def derailed(q):
 def pileup(q):
     for n in range(17):
         u=-1450+180*n;base=q.choice(STACKS+(CAR,CAR2,CAR,SMALL));yield base,u+q.randint(-50,50),q.randint(-520,620),56 if base!=SMALL else -2,q.randrange(360)
-    yield 0x225e4,-460,-60,140,64,1,0,20
+    yield 0x6014e79,-460,-60,8,64
     yield TRAILERS[0],520,-560,5,104
     yield HULK,-900,700,0,130
     for u in (-600,300,900):yield FIRE,u,60,40,0,1.2
@@ -107,7 +107,7 @@ def drivein(q):
             if q.random()<.76:base=q.choice((CAR,CAR2,SMALL,CAR));yield base,-1080+430*a,-300+400*b,54 if base!=SMALL else -2,88+q.randint(-9,9)
     yield 0x10a713,1420,500,0,30
 def rocket(q):
-    yield 0x8d508,0,-460,-150,200
+    yield 0xe8d0e,0,-460,-20,200
     yield 0x928f3,-880,560,0,20
     for u,v,a in ((640,620,82),(1100,420,102)):yield CAR2,u,v,54,a
 def memorial(q):

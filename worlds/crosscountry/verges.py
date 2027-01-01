@@ -18,6 +18,7 @@ BILL=(0xe93a1,0xe93a0,0xe939e,0x178512)
 AROUND=(0,1),(0,-1),(1,0),(-1,0)
 TREE=240                                        # what is taller has a trunk
 THIN=.8                                         # how much of the trees and rocks is left out far from the roads
+LANE=300                                        # from the middle of a road to the near end of a log
 LOW=2400                                        # and from here on nobody makes out a low plant at all
 
 class Shoulder:
@@ -67,7 +68,8 @@ class Shoulder:
         """Sets a rock down to the lowest ground round it, or a large one would hang out over air on a slope."""
         t,rock=self.t,models()[n]
         span=rock.wide*size
-        if not self.safe(x,y,span*.8,330):return
+        (west,east),_=self.r.bounds
+        if not west*CELL+span<x<east*CELL-span or not self.safe(x,y,span*.8,330):return
         round_it=[t.ground(x+.7*span*math.cos(j*math.pi/4),y+.7*span*math.sin(j*math.pi/4)) for j in range(8)]
         if max(round_it)-min(round_it)>1.1*span:return
         self.s.stat(n,x,y,min(t.ground(x,y),*round_it)-.12*rock.tall*size,yaw=self.rng.randrange(360),scale=size)
@@ -185,7 +187,7 @@ class Shoulder:
         looks=models()[n]
         # A stump or a heap takes up its whole width, and a tree only the room of its trunk.
         broad=.8*looks.wide*size if looks.tall<2*looks.wide and not growth.low else 0
-        if not self.safe(x,y,broad,growth.near-91-broad):return
+        if not self.safe(x,y,broad,max(growth.near-91-broad,LANE)):return
         if growth.rock:self.boulder(n,x,y,size)
         elif growth.fallen is not None:self.fell(n,x,y,size,growth.fallen)
         else:self.plant(n,x,y,size,wet)

@@ -26,7 +26,10 @@ class Scene:
         self.navs=[]
     def stat(self,base,x,y,z=None,yaw=0,*,dz=0,**kw):
         if z is None:z=self.terrain.ground(x,y)
-        placed=base,x,y,z+dz,(yaw,kw.get('pitch',0),kw.get('roll',0)),kw.get('scale',1)
+        from . import whole
+        base,z,size=whole.seat(self.terrain,base,x,y,z+dz,yaw,kw.get('pitch',0),kw.get('roll',0),kw.get('scale',1))
+        kw['scale']=size
+        placed=base,x,y,z,(yaw,kw.get('pitch',0),kw.get('roll',0)),size
         self.standing.append(placed)
         self.standing_when.append((placed,kw.get('extra',b'')))
         self.serial+=1
@@ -34,7 +37,7 @@ class Scene:
         self.put.append((x,y))
         assert self.serial<0x8000 or self.serial in MORE,(self.r.name,'has no numbers left')
         self.loose[(math.floor(x/CELL),math.floor(y/CELL))].extend(
-            ref(self.r.world+self.serial,base,(x,y,z+dz),yaw,**kw))
+            ref(self.r.world+self.serial,base,(x,y,z),yaw,**kw))
     def pick(self,offset,base,stem,x,y,z,yaw=0,**kw):
         assert 8<=offset<0x1000 or offset>=0x8000
         self.fixed+=ref(self.r.world+offset,base,(x,y,z),yaw,name=self.r.key+stem,persist=True,**kw)

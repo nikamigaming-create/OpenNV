@@ -69,13 +69,25 @@ The current build counts are scoped to the selected private plugins. Test setups
 
 ### Where the road stands, 1 January 2027
 
-Saved on the work branch, not merged. The next steps, in order:
+On the work branch, not merged. All eight stretches stand in the game with their own lands, cliffs, scenes, people, skies and far land, and were driven end to end once. The middle picture rates were 53 to 58 a second, the worst moments 25 to 48. The slowest single picture took 96 ms.
 
-1. **Build all eight stretches together** with the new countries of each stretch, real cliffs, 76 scenes, people and creatures, own skies and own far land. Until then the game still has the road with the scenes and people on the old brown ground, without the new far land.
-   Known fault: a crater of stretch 2 has lost its rim on the downhill side, and `test_strewn` fails on it. Mend the slope, not the test. `test_far_ground` needs the finished build. Some steep walls still lack rock: 2, 8 and 3 most. See that the game's grass keeps off roads and lots and what it costs, first in stretch 4, tiles -5 to 10.
-2. **Look at it in the game**: every stretch end to end, picture rate and memory, then three rounds of grading from north, south, east, west and all round on the ground.
-3. **Measure the joined towns.** New Reno's worst view needs 2,441 drawing steps where it needed 8,195. Its speed in the game (23 to 27 pictures a second before) has not been measured since. Still heavy: the grass of the three Tactics lands and the crop at the ghost farm and Modoc.
-4. **Finish the trips.** One driver, every land after every other land: the pairs not yet seen are in `worlds/vault/game-wire/matrix_wire.py`, parts 2 and 3. Open: one crash in the game's memory on the way home from the Midwest, seen once in five rides, and Midwest to Capital where the truck stayed on the road twice. The trial now writes down what the road waits for. Its drives are cut short, so it proves departure, arrival and return, not the whole road.
+The owner watched stretches 1 to 4 and named six faults. What was done about each:
+
+| Fault | Cause | Now |
+| --- | --- | --- |
+| Empty hulls along the road | 1,886 cars were the game's burnt-out shells | `whole.py` puts a whole vehicle in the place of each. Half a bus is refused |
+| Too famous | A dinosaur, casino signs, statues | Plain things of the road stand there. The crashed saucer is still to go |
+| Hollow rock | Many rocks have no underside, cliffs have no back, black rock reads as a hole | Openings go into the ground, backless cliffs stay only against a hill, black became dark red |
+| Empty last parts | 52 to 100 things round the driver in stretches 7 and 8, 120 to 230 in 4 to 6 | 21 lands have more growth |
+| Colours | Each sky was chosen for itself | The tint goes from the Mojave's to the Capital's in eight steps |
+| Pop-in in the middle distance | Far plants got three times the sunlight of the real ones and had no gaps, so they changed when they loaded | Same light, same gaps |
+
+The next steps, in order:
+
+1. **See the six mended faults in the game.** They are proven by tests and by the road check of the build, not yet on a film.
+2. **Three rounds of grading** from north, south, east, west and all round on the ground. Some steep walls still lack rock: 2, 8 and 3 most.
+3. **Ease New Reno.** It is the one slow town: 25 to 42 pictures a second. San Francisco, the Den, the Hub, the Boneyard and the three Tactics lands run at 45 to 59, with single views at 34. All of them leave only 350 to 490 MB of address space in one piece.
+4. **Finish the trips.** 31 of 36 pairs of lands are proven for one driver. Open: the last five, and a crash on coming home, seen three times. The last one happened while the game saved a reference that it had already freed.
 5. **The new film** without the car, its name or the plot. Then all tests, the pull request and `main`.
 6. **One whole game from Vault 101** with one character and one face through every land, as the owner asked on 31 December 2026.
 

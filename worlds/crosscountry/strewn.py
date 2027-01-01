@@ -4,6 +4,7 @@ The things of a town lie thickest near it and thin out along the way, where thos
 between two towns both lie mixed. A few went right across the country. Everything is a piece of the games themselves, it
 lies as things lie that were thrown, and nothing lies on a road, a yard or another thing.
 """
+import hashlib
 import math
 import random
 from functools import lru_cache
@@ -14,6 +15,8 @@ from .records import P, SELF, rec, sources, sub
 
 BOMB = SELF + 0x1160                            # Megaton's bomb, only to look at: the game's own has a script of its town
 BOMB_MODEL = 'Architecture\\Megaton\\MegatonAtomicBomb.NIF'
+# Whole cars that only stand there. The game's own (on the right) burn and blow up, one after the other along a road.
+PARKED = {SELF + 0x1161 + n: twin for n, twin in enumerate((0x14e78, 0x15608, 0x1cb29, 0x1cccb, 0x22893, 0x6014e79))}
 WARNING, WARNING2, WARNING3 = 0x6037fda, 0x6037fdf, 0x6037fe0
 STONES, CRATER_RUBBLE, SMOKE, FIRE = 0x4003739, 0xb2316, 0x71fed, 0x17120e
 CARS = 0x225e8, 0x225fe, 0x25fdc, 0x17150c
@@ -31,17 +34,18 @@ TOWNS = (
     (0x47b34, 0x700b9ec, 0x137afd, 0x469d4, 0x47b33),                                          # Tulsa Exchange
     (0x453bc, 0x45262, 0x4526c, 0x12b4bb, 0xa007bf8, 0x6052eae, 0x45301),                      # Saint Louis Wharf
     (0x5997c, 0x5997e, 0x10a713, 0x8003766, 0x59978, 0x10a713),                                # Charleston Works
-    (0x225e4, 0x20765, 0x153ed, 0x14a8b, 0x225fe, 0x60500d3),                                  # Fairfax Motor Pool
-    (0x60695d3, 0x607f8d1, 0x607f8d3, 0x601b2ba, 0x6000a58, 0x60a4b3c, 0x1f970, 0x60404c2),    # the Capital
+    (0x6014e79, 0x20765, 0x153ed, 0x14a8b, 0x225fe, 0x60500d3),                                  # Fairfax Motor Pool
+    (0x60695d3, 0x60500d3, 0x225fe, 0x6000a58, 0x60a4b3c, 0x1f970, 0x60404c2),    # the Capital
 )
 # How did that get here? One of each for a stretch, never near the place it is from.
-FAR = {1: (0x601b2ba, 0xa007bf8), 2: (0x60695d3, 0x90a26), 3: (0xa007bf8, 0x607f8cf), 4: (0x11995e, 0x60a4b3c),
-       5: (0x10b597, 0x601ec13), 6: (0x15d75e, 0x607699c), 7: (0x11995e, 0x453bc), 8: (0xe93a1, 0x10515e)}
+FAR = {1: (0x45262, 0xa007bf8), 2: (0x60695d3, 0x90a26), 3: (0xa007bf8, 0x453bc), 4: (0x607699c, 0x60a4b3c),
+       5: (0x10b597, 0x601ec13), 6: (0x15d75e, 0x607699c), 7: (0x607699c, 0x453bc), 8: (0xe93a1, 0x10515e)}
 EVERY = 4300                                    # units between two trails along a road
 # What lies at the two ends of each back road, north and south: one great thing from somewhere else altogether.
-GIANTS = ((0x142547, 0x601e0db), (0x177f96, 0x6042842), (0x60c0a2f, 0x17b7a2), (0x9002d28, 0x161992),
-          (0x8008681, 0xf53b1), (0x90a26, 0x7f8d0), (0x60193ca, 0x60c09ff), (0xe8d0e, 0x10515f))
-TIPPED = 0x9002d28, 0x8008681, 0x177f96         # those that stand on a pole or a foot: thrown, they lie
+# Nothing that everybody knows, such as a statue or the sign of a casino: that belongs to its own place.
+GIANTS = ((0x452df, 0x90a26), (0x60b9db9, 0x452df), (0xe8d0e, 0x928f3), (0xf2043, 0x161992),
+          (0x10515f, 0xf53b1), (0x90a26, 0x452df), (0x60193ca, 0xe8d0e), (0xf2043, 0x10515f))
+TIPPED = 0x10515f, 0x60b9db9         # those that stand on a pole or a foot: thrown, they lie
 CLEAR = 430                                     # from the middle of a road to the nearest edge of a thing
 VERGE = 180                                     # and to whatever a thing that has fallen over stretches out
 
@@ -65,7 +69,8 @@ def bounds():
 
 def definitions():
     return rec('STAT', BOMB, sub('EDID', 'FCWDud') + sub('OBND', P('<6h', -211, -211, -94, 207, 211, 767)) +
-               sub('MODL', BOMB_MODEL))
+               sub('MODL', BOMB_MODEL)) + b''.join(
+        rec('STAT', form, sub('EDID', f'FCWParked{n}') + sub('OBND', bytes(12)) + sub('MODL', models()[form])) for n, form in enumerate(PARKED))
 
 
 def turned(yaw, pitch, roll):
@@ -115,17 +120,26 @@ def models():
             for form, fields in source.named(kind):
                 if b'MODL' in dict(fields):
                     found[form] = dict(fields)[b'MODL'].split(b'\0')[0].decode('cp1252')
+    found.update((form, found[twin]) for form, twin in PARKED.items())
     return found
+
+
+@lru_cache(None)
+def solid_corners(file):
+    """The corners of everything solid in a model, in rows. The inspector keeps what it has read, for reading one takes a second."""
+    from ..inspector_files import read
+    from .walkable import MODELS
+    import scene as scanner
+    from rays import SOLID
+    raw = read('meshes\\' + file)
+    shape = scanner._models({file: raw}, {file: hashlib.sha256(raw).hexdigest()[:16]}, MODELS)[file]
+    return shape.corners[np.asarray(shape.kinds) & SOLID == 0].reshape(-1, 3)
 
 
 @lru_cache(None)
 def outline(base):
     """The points of a thing that stick out furthest, all round: whichever way it is turned, one of them is its lowest."""
-    from ..inspector_files import read
-    import shapes
-    from rays import SOLID
-    shape = shapes.read(read('meshes\\' + models()[base]))
-    points = shape.corners[np.asarray(shape.kinds) & SOLID == 0].reshape(-1, 3)
+    points = solid_corners(models()[base])
     if not len(points):                         # smoke and fire have no shape
         return np.zeros((1, 3))
     n = np.arange(1500)
@@ -269,7 +283,7 @@ def craters(thrower):
         elif blast.kind == 'great':
             felled(blast, 16, 1.4, 2.7, (MILL,) if r.number == 4 else (0x1f970, 0x20765), (1.1, 1.6))
             felled(blast, 34, 1.5, 3., DEAD_TREES)
-            ring(blast, 26, 1.25, 2.4, CARS + (0x225e4,), flat=.85)
+            ring(blast, 26, 1.25, 2.4, CARS + (0x6014e79,), flat=.85)
         elif blast.kind == 'pond':
             ring(blast, 7, .55, 1.05, BOATS, flat=.3)
             ring(blast, 8, 1.2, 1.9, CARS, flat=.6)

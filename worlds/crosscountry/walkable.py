@@ -15,6 +15,7 @@ import numpy as np
 from ..home import ROOT
 from .blasts import ponds
 from .records import sources
+from .strewn import PARKED
 
 STEP = 128
 STEEP = 84                                      # how much a tile of 128 may rise and still be walked: a third of a right angle
@@ -49,6 +50,7 @@ def models():
                     west, south, low, east, north, high = struct.unpack('<6h', fields.get(b'OBND', bytes(12)))
                     found[form] = Model(model.split(b'\0')[0].decode('cp1252'), low, high - low or math.inf,
                                         math.hypot(max(-west, east), max(-south, north)))
+    found.update((form, found[twin]) for form, twin in PARKED.items())
     return found
 
 

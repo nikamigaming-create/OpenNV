@@ -22,6 +22,8 @@ STILL_AS_WIDE = .85                             # how much of its width and heig
 TALLEST_PLANT = 900                             # units that two crossed pictures may stand for
 LEAVES = .4                                     # how much of a plant one can see through, where a truck has a tenth at most
 SPOTS = np.array([(a, b, 1 - a - b) for a in (.1, .3, .5, .7) for b in (.1, .3, .5, .7) if a + b < 1])     # places inside a triangle
+HIGH_SUN = np.array([(.643 * np.cos(a), .643 * np.sin(a), .766) for a in np.arange(0, 2 * np.pi, np.pi / 12)])       # from everywhere round, 50 degrees up
+SKYLIGHT = .1                                   # what reaches a leaf that the sun does not, next to a sun of 1
 OURS = 'Filthy Casuals'                         # who made a model, in its own header
 
 
@@ -177,6 +179,12 @@ def _trimmed(parts, most):
 
 # ---- plants
 
+def _light(normals, areas):
+    """How bright a surface is on average under a high sun."""
+    normals = normals / np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-6)
+    return SKYLIGHT + (np.clip(normals @ HIGH_SUN.T, 0, 1).mean(1) @ areas) / max(areas.sum(), 1e-6)
+
+
 def plant(name, parts, picture_of):
     """Two pictures of a plant that cross in its middle, each to be seen from both sides."""
     points = np.concatenate([part.points for part in parts])
@@ -200,7 +208,11 @@ def plant(name, parts, picture_of):
             # Seen from the south the x axis runs right, and seen from the east the y axis does.
             order = ((0, 1, 2), (0, 2, 3)) if face == 1 else ((0, 2, 1), (0, 3, 2))
             triangles += [tuple(first + k for k in triangle) for triangle in order]
-    part = Part(*(np.array(a, 'f4') for a in (corners, normals, uv)), np.ones((len(corners), 4), 'f4'), np.array(triangles, 'i4'), f'drawn:{name}', True)
+    # The leaves of a real plant look every way and most of them lie in the shade. Its picture faces the sky and would be far too bright.
+    real = _light(np.concatenate([part.normals[part.triangles].mean(1) for part in parts]), np.concatenate([area(part) for part in parts]))
+    shade = min(1., real / _light(np.array(normals), np.ones(len(normals))))
+    colours = np.tile(np.array((shade, shade, shade, 1), 'f4'), (len(corners), 1))
+    part = Part(*(np.array(a, 'f4') for a in (corners, normals, uv)), colours, np.array(triangles, 'i4'), f'drawn:{name}', True)
     return Model((part,), views)
 
 
@@ -219,7 +231,9 @@ def _drawn(parts, picture_of, low, high, side, fine=2):
     solid = colour[..., 3:] / 255
     small = lambda a: a.reshape(PLANT, fine, PLANT, fine, -1).mean((1, 3))
     share = small(solid)
-    return np.concatenate((small(colour[..., :3] * solid) / np.maximum(share, 1e-3), np.clip(share * 1.5, 0, 1) * 255), 2).astype('u1')
+    # As many pixels show as the plant really covers, or it would close up to a solid lump from afar.
+    edge = max(.05, float(np.quantile(share, 1 - min(.98, share.mean()))))
+    return np.concatenate((small(colour[..., :3] * solid) / np.maximum(share, 1e-3), np.clip(share / edge * (SOLID + 1) / 255, 0, 1) * 255), 2).astype('u1')
 
 
 def _fill(colour, depth, x, y, away, uv, tint, picture, cut):

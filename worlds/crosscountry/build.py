@@ -2,6 +2,7 @@
 import json
 import argparse
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from .records import *
 from .. import options
 from ..names import ROAD
@@ -16,10 +17,75 @@ from .world import Scene
 from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights,mouths,strewn,occluders,stages,clearway,life,life_cast
 from .survey_streets import footprints
 
-def compile_land(files,only=()):
-    """All stretches, or ``only`` some of them to look at."""
+FAR_AT_ONCE=4                                   # each holds the lists of all archives three times
+
+def far_land(key):
+    make(DATA,ESP,[key])
+
+def stretch(number):
+    """Everything of one stretch: its land, its rooms, its doors, its ground to walk on, and what is told about it."""
     from .witnesses import populate
     from .provisions import garden,sounds
+    r=REGIONS[number-1]
+    chambers={}
+    doors={}
+    s=Scene(r)
+    towns.build(s)
+    interiors.connect(s)
+    waysides.connect(s)
+    stencils.stamp(s)
+    from .curbs import wayfinding
+    wayfinding(s)
+    stalls.build(s)
+    lots.build(s)
+    lots.courtyards(s)
+    stages.build(s)
+    sights.build(s)
+    mouths.build(s)
+    switches.build(s)
+    roadside.scenery(s)
+    from .curbs import detail
+    detail(s)
+    populate(s)
+    garden(s)
+    sounds(s)
+    life.reserve(s)
+    weathering.yards(s)
+    verges.build(s)
+    strewn.build(s)
+    occluders.build(s)
+    issues=list(footprints(s))
+    if issues:raise ValueError(issues)
+    from .cartography import generate
+    generate(s.terrain)
+    s.pavement()
+    s.lanes()
+    life.build(s)                                      # last, for they have to go round all the rest
+    clearway.check(s)
+    land=s.write()
+    life.settled(s)
+    home=interiors.base(r)
+    chambers[home]=interiors.room_body(s)
+    for door,(mesh,triangle) in s.door_triangles.items():
+        doors.setdefault(mesh,[]).append(door)
+    doors[home+3]=[home+2]
+    from .backrooms import SidePlan
+    for entry in s.shops:
+        i=entry['id']
+        chambers[i]=waysides.room(s,entry,SidePlan(r,entry['index']))
+        doors[i+3]=[i+2]
+    about=dict(id=r.number,region=r.name,world=r.key,
+      stalls=s.stalls,shops=s.shops,people=s.bystanders,
+      crops=s.garden,workshops=s.workshops,
+      inside=dict(title=interiors.ROOMS[r.number-1].name,entrance=s.entry[1],exit=s.entry[2]),
+      shoulders=len(s.verge),sights=s.sights,approaches=[v.y for v in roadside.tolls(s.terrain)],town=[r.lane,r.town_y,r.town_z],
+      end=[r.end_x,r.town_y,r.town_z],bound=r.mouths,passage=r.fork,
+      sites=len(s.landmarks)+len(s.suburbs),paths=len(s.meshes),
+      services=[dict(name=p.title,point=p.location(),link=lots.through(r,p)) for p in lots.lots(r)])
+    return land,chambers,doors,s.meshes,about
+
+def compile_land(files,only=()):
+    """All stretches, or ``only`` some of them to look at."""
     db=world_parents(files)
     info={}
     for w,(src,f,fl) in db[0].items():
@@ -33,62 +99,15 @@ def compile_land(files,only=()):
     chambers={}
     doors={}
     info['roads']=[]
-    for r in REGIONS:
-        if only and r.number not in only:continue
-        s=Scene(r)
-        towns.build(s)
-        interiors.connect(s)
-        waysides.connect(s)
-        stencils.stamp(s)
-        from .curbs import wayfinding
-        wayfinding(s)
-        stalls.build(s)
-        lots.build(s)
-        lots.courtyards(s)
-        stages.build(s)
-        sights.build(s)
-        mouths.build(s)
-        switches.build(s)
-        roadside.scenery(s)
-        from .curbs import detail
-        detail(s)
-        populate(s)
-        garden(s)
-        sounds(s)
-        life.reserve(s)
-        weathering.yards(s)
-        verges.build(s)
-        strewn.build(s)
-        occluders.build(s)
-        issues=list(footprints(s))
-        if issues:raise ValueError(issues)
-        from .cartography import generate
-        generate(s.terrain)
-        s.pavement()
-        s.lanes()
-        life.build(s)                                      # last, for they have to go round all the rest
-        clearway.check(s)
-        roads+=s.write()
-        life.settled(s)
-        home=interiors.base(r)
-        chambers[home]=interiors.room_body(s)
-        for door,(mesh,triangle) in s.door_triangles.items():
-            doors.setdefault(mesh,[]).append(door)
-        doors[home+3]=[home+2]
-        from .backrooms import SidePlan
-        for entry in s.shops:
-            i=entry['id']
-            chambers[i]=waysides.room(s,entry,SidePlan(r,entry['index']))
-            doors[i+3]=[i+2]
-        grid+=s.meshes
-        info['roads'].append(dict(id=r.number,region=r.name,world=r.key,
-          stalls=s.stalls,shops=s.shops,people=s.bystanders,
-          crops=s.garden,workshops=s.workshops,
-          inside=dict(title=interiors.ROOMS[r.number-1].name,entrance=s.entry[1],exit=s.entry[2]),
-          shoulders=len(s.verge),sights=s.sights,approaches=[v.y for v in roadside.tolls(s.terrain)],town=[r.lane,r.town_y,r.town_z],
-          end=[r.end_x,r.town_y,r.town_z],bound=r.mouths,passage=r.fork,
-          sites=len(s.landmarks)+len(s.suburbs),paths=len(s.meshes),
-          services=[dict(name=p.title,point=p.location(),link=lots.through(r,p)) for p in lots.lots(r)]))
+    numbers=[r.number for r in REGIONS if not only or r.number in only]
+    # Nothing of one stretch touches another, so they go side by side. What comes back is put together in their order.
+    with ProcessPoolExecutor(len(numbers)) as builders:
+        for land,rooms,ways,meshes,about in builders.map(stretch,numbers):
+            roads+=land
+            chambers.update(rooms)
+            for mesh,through in ways.items():doors.setdefault(mesh,[]).extend(through)
+            grid+=meshes
+            info['roads'].append(about)
     return roads,navigation.index(grid,doors),info,interiors.group_rooms(chambers)
 
 def audit(raw):
@@ -186,7 +205,8 @@ def main():
     tmp.replace(dest)
     print(dest,len(raw),dict(counts))
     if not (args.reuse_land or args.near):
-        make(DATA,ESP,[r.key for r in REGIONS if not args.only or r.number in args.only])       # without it the land ends in haze two squares from the driver
+        with ProcessPoolExecutor(FAR_AT_ONCE) as makers:        # without it the land ends in haze two squares from the player
+            list(makers.map(far_land,[r.key for r in REGIONS if not args.only or r.number in args.only]))
     # The plugin and the scripts that switch its pieces belong together. Old scripts leave new pieces switched off for good.
     if not args.only:
         from .runtime import generate

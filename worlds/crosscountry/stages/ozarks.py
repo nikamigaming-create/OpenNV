@@ -182,7 +182,7 @@ def show_cave(stage):
     stage.put(0xe815f, 620, 380, 690, 90, level=floor)
     down(stage, 0xbf5e4, -350, -520, 90, sunk=0)
     stage.put(0x6020265, 60, -10, 36)               # five turnstiles in one piece, right across the mouth
-    down(stage, 0x176ed9, -950, 700, 90, sunk=.02)
+    down(stage, 0x14c444, -950, 700, 90, sunk=.02)
     for right, ahead, turn in ((-700, 420, 84), (-720, 760, 95), (-690, -900, 88)):
         down(stage, (CAR, BUS, SMALL)[turn % 3], right, ahead, turn)
     for right, ahead, base in ((760, -170, 0xa0049be), (860, 150, 0xa0049bf), (1120, -50, 0xa0049be)):
@@ -214,7 +214,7 @@ def half(stage, side):
     down(stage, MAILBOX, -away * 640, 560, front)
     row(stage, 0x15761, 11, (-away * 600, -760), (0, 129), 90, sunk=.05)
     stage.put(GLOW, -away * 60, 330, 150)
-    down(stage, 0x225e2 if side > 0 else 0x225e4, -away * 260, -330, 90, sunk=.12)
+    down(stage, 0x17150d if side > 0 else 0x17150c, -away * 300, -330, 90, sunk=.02)
     down(stage, 0x90a26 if side > 0 else 0x90a27, away * 400, -790, 90, slope=200, sunk=.06)
     down(stage, BATH if side > 0 else 0x602d8fa, -away * 330, 720, 40)
     down(stage, 0x154d5 if side > 0 else TRICYCLE, -away * 200, 20, 70)

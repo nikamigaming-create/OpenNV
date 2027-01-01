@@ -5,6 +5,7 @@ import pickle
 import struct
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -209,8 +210,8 @@ def _models(raws, marks, folder):
     kept = {path: folder / f'{marks[path]}-{reader}.pickle' for path in raws}
     fresh = sorted((path for path in raws if not kept[path].exists()), key=lambda path: -len(raws[path]))
     if fresh:
-        with ProcessPoolExecutor(READERS) as readers:
-            for path, model in zip(fresh, readers.map(shapes.read, [raws[path] for path in fresh])):
+        with ProcessPoolExecutor(READERS) if len(fresh) > 1 else nullcontext() as readers:
+            for path, model in zip(fresh, (readers.map if readers else map)(shapes.read, [raws[path] for path in fresh])):
                 half = kept[path].with_suffix(f'.{os.getpid()}')        # two scans at once must never read half a file
                 half.write_bytes(pickle.dumps(model))
                 try:

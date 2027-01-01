@@ -1,8 +1,8 @@
 """Sandy Valley: a white dry lake, a gap in the hills, and a basin where people came to try things out.
 
-West to east: the yard where the big signs of Las Vegas go to die, a telephone with a line, the only rock for thirty miles, an
-airliner that landed where there was room, a street that was built to be blown up, and the people who came to watch. A dinosaur that
-never got to his new home stands in the Narrows. Behind them: a ring of buses, a field of mirrors, and a motel up to its neck in sand.
+West to east: the yard where the big signs of the road go to die, a telephone with a line, the only rock for thirty miles, an
+airliner that landed where there was room, a street that was built to be blown up, and the people who came to watch. A boat that
+never got to her lake stands in the Narrows. Behind them: a ring of buses, a field of mirrors, and a motel up to its neck in sand.
 """
 import math
 
@@ -21,17 +21,17 @@ DUMMIES = 0x921a0, 0x921a1, 0x921a2, 0x921a3, 0x921a4
 
 
 def sign_yard(stage):
-    """The old signs came out here on trucks when the casinos grew new ones. One man stayed, and keeps one of them burning."""
-    down(stage, 0x117003, -1050, 250, 62, lean=fallen(stage.turn + 242, 9), sunk=.3)          # the Lucky 38
-    down(stage, 0x119862, -150, -620, 10, over=90, axis=(1, 0, 0), sunk=.25)         # the Tops, on its back
-    down(stage, 0x117753, -250, 1250, 48, lean=fallen(stage.turn + 40, 11), sunk=.6)          # Gomorrah
-    down(stage, 0x119863, -150, 50, 65, sunk=.06)                                             # Vault 21, the one that burns
-    down(stage, 0x6065a8b, 1250, 350, 90, lean=fallen(stage.turn + 20, 5), sunk=.15)
-    down(stage, 0xecac1, -1150, -900, 130, over=64, axis=(0, 1, 0), sunk=.5)
-    down(stage, 0x167f07, 1450, -560, 90, lean=(0, 4), sunk=.1)
+    """Motels, diners and filling stations sent their old signs out here. One man stayed, and keeps one of them burning."""
+    down(stage, 0x14c444, -1050, 250, 62, lean=fallen(stage.turn + 242, 9), scale=1.5, sunk=.1)
+    down(stage, 0x607699c, -150, -620, 10, over=90, axis=(0, 1, 0), sunk=.25)        # a diner, on its side
+    down(stage, 0x16989a, -250, 1250, 48, lean=fallen(stage.turn + 40, 11), sunk=.1)
+    down(stage, 0xfa2e2, -150, 50, 65, sunk=.06)                                              # the one that burns
+    down(stage, 0x1ad5e, 1250, 350, 0, lean=fallen(stage.turn + 20, 12), sunk=.15)
+    down(stage, 0xa28f9, -1150, -900, 130, over=84, axis=(0, 1, 0), sunk=.3)
+    down(stage, 0xf53b1, 1450, -560, 90, lean=(0, 4), sunk=.1)
     down(stage, 0xa28f9, 750, 1150, 20, lean=fallen(stage.turn + 300, 77), sunk=.2)
     stage.put(LAMP, 20, 130, 260)
-    stage.put(LAMP, -60, -80, 1500)
+    stage.put(LAMP, -60, -80, 420)
     down(stage, TRAILER, 420, -430, 160)
     down(stage, 0xf20dc, -60, 160, 65, lean=fallen(stage.turn + 245, 14))
     down(stage, GENERATOR, 60, -130, 30)
@@ -134,12 +134,12 @@ def observers(stage):
     down(stage, FOOD, 560, 430, 90)
 
 
-def dinosaur(stage):
-    """He was sold to a motel in Novac with his brother. The low-loader gave out in the gap. His new owner lives behind the teeth."""
-    down(stage, 0x8d79c, 0, 0, 90, sunk=.12)
+def houseboat(stage):
+    """She was sold to somebody on Lake Mead. The low-loader gave out in the gap, and her new owner moved in where she stood."""
+    down(stage, 0x452df, 0, 0, 78, lean=(4, 3), sunk=.16)
     down(stage, FLATBED, 620, 640, 20, sunk=.1)
     down(stage, LORRY, 560, 1250, 8)
-    stage.put(LAMP, 330, 0, 1290)
+    stage.put(LAMP, 330, 0, 620)
     down(stage, 0xf20dc, 20, 470, 180, lean=fallen(stage.turn + 180, 14))
     down(stage, CAMPFIRE, 300, -560)
     down(stage, CHAIR, 400, -610, 300)
@@ -218,7 +218,7 @@ SPOTS = (
     Spot('The long landing', long_landing, 34.5, -3600, 2400, 'level'),
     Spot('The observers', observers, 21, -1550, 900, 'level', 60),
     Spot('The doomed street', doomed_street, 16, -2500, 1750, 'level'),
-    Spot('The dinosaur', dinosaur, -17, -1680, 1050, 'level'),
+    Spot('The boat', houseboat, -17, -1680, 1050, 'level'),
     Spot('The ring of buses', bus_ring, -40, -4900, 2400, 'level', -170),
     Spot('The mirrors', mirrors, -67, -4900, 3300, 'level'),
     Spot('The drowned motel', drowned_motel, -72, 2900, 1900, 'level'),
