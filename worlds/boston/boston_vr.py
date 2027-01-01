@@ -38,7 +38,7 @@ START_SECONDS = 150
 LENS = ('spectator off', 'capture layers off', 'capture size 1920 1440', 'capture lens 40 32.18', 'fov eye l -51 51 40 -40', 'fov eye r -51 51 40 -40')
 EYES = 1.65                                             # metres above the floor
 REST_L, REST_R = (-.20, 1.27, -.41, 10, 30, -14), (.20, 1.27, -.41, -10, 30, 14)      # hands of somebody who walks, high enough to be seen
-STREET, ALONG = (31648, -11296, 530), 175              # a wide way down the middle of the block, past the truck
+STREET, ALONG = (31264, -11296, 495), 165              # 39 clear metres down the middle of the block, past the truck
 READY = 2.7                                             # he looks at his hands first, then he walks
 MACHINE, BEFORE = (27008, -13590, 507), (27008, -13890, 505)     # the front of the cigarette machine at the street, and four metres before it
 ARM = 50                                                # so far from its front he stops: an arm half stretched
@@ -259,8 +259,14 @@ def map_page():
         headset('grip r 0')
         time.sleep(.8)
     say('map page', menu=page(), world_map=wire.script(MAP_SHOWN), came=wire.eyes(OUT / f'{NAME}-map.png'))
-    wire.script('TogglePipBoy 1002')
-    time.sleep(2)
+    for _ in range(3):                                                          # the left trigger closes it, as a player does
+        if page() == '0':
+            return
+        headset('trigger l .99')
+        time.sleep(.25)
+        headset('trigger l 0')
+        time.sleep(1.5)
+    raise RuntimeError('The Pip-Boy stays open')
 
 
 def wristboy():
@@ -339,6 +345,7 @@ def run(profile):
     measure()
     try:
         for take in FILM:
+            memory(f'before the take {take}')
             {'street': street, 'wrist': wristboy, 'machine': machine}[take]()
     finally:
         wire.headset('act stop', 'input clear', 'spectator off')

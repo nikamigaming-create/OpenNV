@@ -1,6 +1,6 @@
 @echo off
-rem vr.cmd <folder of baked versions> [film|plain]: the melded block in the VR edition with a simulated headset, in the shared queue.
-rem film: also films three takes with both hands: a walk, the Wrist-Boy, and a tap on a cigarette machine. plain: without ray tracing. The renderer comes out of the player's own archive into a throwaway folder.
+rem vr.cmd <folder of baked versions> [film|plain] ["takes"]: the melded block in the VR edition with a simulated headset, in the shared queue.
+rem film: also films takes with both hands, all three unless some are named: street (a walk), wrist (the Wrist-Boy), machine (a tap on a cigarette machine). plain: without ray tracing. The renderer comes out of the player's own archive into a throwaway folder.
 rem PLACE is the place in the queue: 18 unless the owner lets this run go first.
 rem Start it from a real terminal, not from inside another program: the game looks for Steam. OPENNV is the main checkout.
 setlocal
@@ -15,6 +15,7 @@ set FC_BOSTON_NAME=vr
 if "%~2"=="plain" set FC_BOSTON_NAME=vr-plain
 set FC_RAY=on
 if "%~2"=="film" set FC_BOSTON_FILM=street wrist machine
+if "%~2"=="film" if not "%~3"=="" set FC_BOSTON_FILM=%~3
 if "%~2"=="film" set FC_QA_REPEATS=.6
 if "%~2"=="plain" set FC_RAY=off
 if "%PLACE%"=="" set PLACE=18
