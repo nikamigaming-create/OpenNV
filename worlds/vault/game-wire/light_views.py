@@ -31,7 +31,7 @@ def views(text):
         raise ValueError('Expected up to 24 views, each with its own plain name')
     for row in rows:
         if not row['go'].startswith(('coc ', 'cow ')) or not {'yaw'} <= set(row) or not set(row) <= {
-                'name', 'go', 'yaw', 'pitch', 'hour', 'at', 'lamp', 'head', 'film', 'who', 'cast'}:
+                'name', 'go', 'yaw', 'pitch', 'hour', 'at', 'lamp', 'head', 'film', 'who', 'cast', 'door'}:
             raise ValueError(f'Unexpected view {row}')
         if 'film' in row and not (set(row['film']) - {'headset_rate', 'hours'} == {'seconds', 'swing', 'nod'} and 2 <= row['film']['seconds'] <= 20
                                   and row['film'].get('headset_rate', 60) in (30, 60)):
@@ -39,6 +39,8 @@ def views(text):
         for one in row.get('cast', ()):
             if 'film' not in row or set(one) != {'who', 'from', 'to'} or any(len(one[key]) != 2 for key in ('from', 'to')) or len(row['cast']) > 8:
                 raise ValueError(f'Unexpected walker {one}')
+        if 'door' in row and ('film' not in row or not row['door'][0].endswith('.esm') or int(row['door'][1], 16) > 0xFFFFFF):
+            raise ValueError(f'Unexpected door {row}')
     # The clock only goes forward, so the hours of one place have to rise.
     return rows
 
@@ -113,9 +115,17 @@ def walk(row):
     stream_wire.checked(*lines, refs='ref rWho\nref rPack\n')
 
 
+def door(row, wide):
+    """A door of the place itself, by its file and number there."""
+    plugin, number = row['door']
+    stream_wire.checked(f'let rDoor := GetFormFromMod "{plugin}" "{number}"', f'rDoor.SetOpenState {int(wide)}', refs='ref rDoor\n')
+
+
 def action(row):
     """The sun and the people set off together as the film begins, in flat and in the headset."""
     stream_wire.checked(f'set TimeScale to {pace(row):.1f}')
+    if 'door' in row:
+        door(row, True)
     if 'cast' in row:
         walk(row)
 
@@ -289,6 +299,9 @@ def taken(row, mode, folder, pid, straight, stay=False):
     """The film, begun again when a busy computer lost pictures of it or held it up. Every spoilt one is told."""
     for left in (2, 1, 0):
         try:
+            if 'door' in row:
+                door(row, False)
+                time.sleep(1.5)
             if 'cast' in row:
                 enter(row)
                 time.sleep(1)                           # they land on their feet before anybody looks

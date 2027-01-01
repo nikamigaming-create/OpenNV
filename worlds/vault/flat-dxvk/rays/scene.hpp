@@ -611,6 +611,24 @@ struct Controller {
     if (game::guarded(&reader,&game::Reader::glimpse) > 0) camera = glance.eye;
   }
 
+  // A test wants to know why a picture came without light.
+  std::string clears;
+  bool lit = false;
+  uint32_t dark = 0;
+  void cleared(uint32_t count, uint32_t flags, float z, const void* target, uint32_t width) {
+    if (timers && mode >= Shadows && dark%120 == 1 && clears.size() < 600)
+      clears += str::format(" [", width, " flags ", flags, " z ", z, " rects ", count, target == world ? " world" : "", camera ? " camera" : "", "]");
+  }
+  void missing() {
+    if (timers && mode >= Shadows) {
+      if (lit) dark = 0;
+      else if (dark++%120 == 1)
+        Logger::info(str::format("d3d9.rays no light: shaded ", shaded, " widest ", widest, " most ", most, " camera ", camera.has_value(), " clears", clears));
+    }
+    lit = false;
+    clears.clear();
+  }
+
   // Has the light of the place stood still for the last two seconds? The
   // clock moves it too slowly to count. Kept light forgets sooner after a door.
   bool settled(const Eye& eye) {
@@ -659,6 +677,7 @@ struct Controller {
     auto frame = std::make_shared<WorldFrame>();
     const auto read = high_resolution_clock::now();
     mirror.update(snapshot,worker,*frame);
+    lit = true;
     frame->eye.reach = 20000.f;
     frame->eye.air = air;
     frame->eye.memory = settled(frame->eye) ? 512 : 48;
