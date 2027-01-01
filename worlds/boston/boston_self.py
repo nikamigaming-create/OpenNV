@@ -1,5 +1,5 @@
-"""Makes a character with the Reflectron at the vault's license desk, as every start of the game does, and looks whether the same one arrives in
-Boston and comes back out of a save there. private_run.py starts it, self.cmd starts that.
+"""Makes a character with the Reflectron at the vault's license desk, as every start of the game does, and looks whether the same one arrives at
+each place on a journey and comes back out of a save at the last one. private_run.py starts it, self.cmd starts that.
 
 The pages of the face maker are clicked by the trial. Nothing about the character is set by a script.
 """
@@ -15,12 +15,13 @@ import wire
 from stream_wire import WIRE_MOD                                     # noqa: F401  (private_run reads it)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from worlds.boston import person
+from worlds.boston import journey, person
 from worlds.boston.person import do, put, settled
 
 OUT = Path(os.environ['FC_BOSTON_OUT'])
-STREET = 27200, -14300, 560                                          # in the open, with the sun from the front
-PLUGINS, EXTRA_MODS, WISHES = ('FCBoston.esp',), desk.EXTRA_MODS, desk.WISHES
+JOURNEY_FILE = os.environ.get('FC_BOSTON_JOURNEY')
+JOURNEY = journey.read(JOURNEY_FILE) if JOURNEY_FILE else journey.boston(os.environ['FC_BOSTON'])
+PLUGINS, EXTRA_MODS, WISHES = JOURNEY.plugins, desk.EXTRA_MODS, desk.WISHES
 DISPLAY = (1920, 1080)
 SAVE = 'FCBostonSelf'
 LINES, PAGES = 95, dict(sex='Female', race='Asian', face='Randomize', hair=None)
@@ -30,7 +31,7 @@ NEXT = f'ClickMenuButton "{desk.FACE}/RSM_next_button" 1'
 
 def prepare(root):
     OUT.mkdir(parents=True, exist_ok=True)
-    return {'Boston': Path(os.environ['FC_BOSTON']), **desk.prepare(root)}
+    return {**JOURNEY.mods, **desk.prepare(root)}
 
 
 def say(what, **told):
@@ -94,6 +95,26 @@ def same(where, character):
         raise RuntimeError(f'Somebody else stands {where}: {now} instead of {character}')
 
 
+def console(line):
+    answer = wire.order('console', line, 60)
+    if not answer.startswith('done: '):
+        raise RuntimeError(f'{line}: {answer}')
+
+
+def travel(place):
+    """Goes there. The game takes an order for a place that does not exist, or has not begun to load when it answers: only another cell is an arrival."""
+    left = wire.state()['cell']
+    console(place.console)
+    end = time.monotonic() + 60
+    while wire.state().get('cell', left) == left:
+        if time.monotonic() > end:
+            raise RuntimeError(f'{place.console} did not lead anywhere')
+        time.sleep(.2)
+    settled(place.at)
+    if place.at is not None:
+        put(place.at)
+
+
 def run(profile):
     person.asked_about(play, OUT)
 
@@ -111,15 +132,15 @@ def play():
     if character == first:
         raise RuntimeError('The face maker changed nothing')
     portrait('vault')
-    wire.order('console', f'cow FCBostonBlock {STREET[0] // 4096} {STREET[1] // 4096}')
-    settled(STREET)
-    put(STREET)
-    same('in Boston', character)
-    portrait('boston')
-    wire.order('console', f'save {SAVE}')
+    for place in JOURNEY.places:
+        travel(place)
+        same(f'in {place.name}' if JOURNEY_FILE else 'in Boston', character)
+        # Keep journey pictures separate from the pictures of the face maker and the vault.
+        portrait(f'place-{place.name}' if JOURNEY_FILE else place.name)
+    console(f'save {SAVE}')
     time.sleep(4)
-    wire.order('console', f'load {SAVE}', 15)
+    console(f'load {SAVE}')
     time.sleep(5)
-    settled(STREET)
+    settled(JOURNEY.places[-1].at)
     same('after the save', character)
     say('complete', whole=True)

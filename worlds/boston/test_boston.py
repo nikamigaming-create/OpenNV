@@ -3,6 +3,7 @@
 python -m unittest worlds.boston.test_boston
 """
 from dataclasses import replace
+import json
 import struct
 import tempfile
 import unittest
@@ -12,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from worlds.boston import around, attached, bake, character, meld, meter, nv, owned, paths, people, pex, settled as settlements, shapes, solid, stuff
+from worlds.boston import around, attached, bake, character, journey, meld, meter, nv, owned, paths, people, pex, settled as settlements, shapes, solid, stuff
 from worlds.boston.attached import Thing
 from worlds.boston.certain import settled
 from worlds.boston.pex import Function, Name, Object, Property
@@ -22,6 +23,91 @@ from worlds.cast.piece import Piece
 from worlds.plugin_records import fields
 
 N = Name
+
+
+class Journeys(unittest.TestCase):
+    def setUp(self):
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.file = Path(folder) / 'journey.json'
+        self.cell = dict(name='megaton', order='coc SomeCell')
+
+    def read(self, row):
+        self.file.write_text(json.dumps(row), encoding='utf-8')
+        return journey.read(self.file)
+
+    def test_boston_is_the_default_journey(self):
+        got = journey.boston(Path('baked/melded'))
+        self.assertEqual(got.mods, {'Boston': Path('baked/melded')})
+        self.assertEqual(got.plugins, ('FCBoston.esp',))
+        self.assertEqual(got.places, (journey.Place('boston', 'cow FCBostonBlock 6 -4', (27200, -14300, 560)),))
+
+    def test_an_order_needs_no_mods_or_coordinates(self):
+        got = self.read(dict(places=[self.cell]))
+        self.assertEqual((got.mods, got.plugins), ({}, ()))
+        self.assertEqual(got.places, (journey.Place('megaton', 'coc SomeCell'),))
+
+    def test_places_keep_their_order_and_negative_cells_round_down(self):
+        at = [-1, -4097, 12.5]
+        got = self.read(dict(mods={'Other World': '../mods/other'}, plugins=['First.esm', 'Other.esp'],
+                             places=[dict(name='outside', world='OtherWorld', at=at), self.cell]))
+        self.assertEqual(got.mods, {'Other World': self.file.parent.parent / 'mods/other'})
+        self.assertEqual(got.plugins, ('First.esm', 'Other.esp'))
+        self.assertEqual(got.places, (journey.Place('outside', 'cow OtherWorld -1 -2', tuple(at)), journey.Place('megaton', 'coc SomeCell')))
+
+    def test_refuses_a_file_it_cannot_read(self):
+        with self.assertRaisesRegex(ValueError, 'Cannot read journey'):
+            journey.read(self.file)
+        for raw, why in ((b'{', 'Cannot read journey'), (b'\xff', 'Cannot read journey'), (b'{"places": [], "places": []}', 'duplicate key')):
+            with self.subTest(raw=raw):
+                self.file.write_bytes(raw)
+                with self.assertRaisesRegex(ValueError, why):
+                    journey.read(self.file)
+
+    def test_refuses_a_bad_journey(self):
+        valid = dict(places=[self.cell])
+        for row, why in (
+            ([], 'journey must be an object'),
+            ({**valid, 'extra': 0}, 'unknown keys: extra'),
+            ({**valid, 'mods': []}, 'mods must map'),
+            ({**valid, 'mods': {'': 'folder'}}, 'mods entry'),
+            ({**valid, 'mods': {'Mod': 5}}, 'mods entry'),
+            ({**valid, 'mods': {'Mod': ''}}, 'mods entry'),
+            ({**valid, 'plugins': 'Other.esp'}, 'plugins must be a list'),
+            ({**valid, 'plugins': [None]}, 'plugin file names'),
+            ({**valid, 'plugins': ['../Other.esp']}, 'plugin file names'),
+            ({}, 'places must be a non-empty list'),
+            (dict(places={}), 'places must be a non-empty list'),
+            (dict(places=[]), 'places must be a non-empty list'),
+            (dict(places=[self.cell, self.cell]), 'duplicate place name'),
+            (dict(places=[self.cell, {**self.cell, 'name': 'MEGATON'}]), 'duplicate place name'),
+        ):
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, why):
+                self.read(row)
+
+    def test_refuses_a_bad_place(self):
+        outside = dict(name='outside', world='OtherWorld', at=[0, 0, 0])
+        for place, why in (
+            ('megaton', 'place 1 must be an object'),
+            ({**self.cell, 'extra': 0}, 'unknown keys: extra'),
+            (dict(order='coc SomeCell'), 'name usable in a file name'),
+            (dict(name='missing'), 'needs world and at, or order'),
+            (dict(name='missing', world='OtherWorld'), 'needs world and at, or order'),
+            (dict(name='missing', at=[0, 0, 0]), 'needs world and at, or order'),
+            ({**outside, 'order': self.cell['order']}, 'cannot have order together'),
+            ({**self.cell, 'world': None}, 'cannot have order together'),
+            ({**self.cell, 'at': None}, 'cannot have order together'),
+        ):
+            with self.subTest(place=place), self.assertRaisesRegex(ValueError, why):
+                self.read(dict(places=[place]))
+        for place, key, why, values in (
+            (self.cell, 'name', 'name usable in a file name', (None, '', '../cell', 'dir\\cell', 'a:b', 'cell.', 'cell ', 'NUL')),
+            (self.cell, 'order', 'order must be one', (None, '', ' ', 'coc One\ncoc Two', 'coc \u2600')),
+            (outside, 'world', 'world must be one', (None, '', 'Two Words', ' World', '\u2600')),
+            (outside, 'at', 'at must be three finite numbers', (None, [0, 0], [0, 0, 0, 0], [0, 0, '0'], [0, 0, True], [0, 0, float('nan')], [0, 0, float('inf')])),
+        ):
+            for value in values:
+                with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, why):
+                    self.read(dict(places=[{**place, key: value}]))
 
 
 class Compiled:

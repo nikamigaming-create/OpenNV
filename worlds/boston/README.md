@@ -31,10 +31,26 @@ Everything here reads the player's own Fallout 4 and writes only below `local/`,
 | Let New Vegas compile 4,000 translated scripts | `python -B -m worlds.boston.count --write local/boston/all`, then `worlds\boston\compile.cmd local\boston` | 2 and 3 minutes, after the queue |
 | Look converted people in the face, near and far | `worlds\boston\face.cmd local\boston\city` | 3 minutes, after the queue |
 | Make a character and take it to Boston | `worlds\boston\self.cmd local\boston` | 3 minutes, after the queue |
+| Take the same character through other worlds, without Boston files | `worlds\boston\self.cmd <results folder> <journey.json>` | Depends on the journey |
 | Play the quest in the game | `worlds\boston\quest.cmd local\boston` | 3 minutes, after the queue |
 | Tests without owned files | `python -m unittest worlds.boston.test_boston` | a second |
 
 Game runs start from a real terminal, because Steam is missing in other places. They wait in the shared queue.
+
+The character trial visits the places in order and saves and loads at the last one. A journey file looks like this:
+
+```json
+{
+  "mods": {"Boston": "path/to/folder"},
+  "plugins": ["FCBoston.esp"],
+  "places": [
+    {"name": "boston", "world": "FCBostonBlock", "at": [27200, -14300, 560]},
+    {"name": "megaton", "order": "coc SomeCell"}
+  ]
+}
+```
+
+Mod paths are relative to the journey file. Leave out `mods` and `plugins` if the places need no extra files. Each place needs a different name for its picture and either `world` with `at` or one console `order`.
 
 ## What each file does
 
