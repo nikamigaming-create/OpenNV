@@ -94,9 +94,9 @@ The current build counts are scoped to the selected private plugins. Test setups
 | How much simplifying is needed? | For four cells alone, none for speed. For a city: small pictures on shared sheets, what nobody can see left out, and far houses coarse. Near the player a surface moves by at most 1 cm |
 | Can its people live there? | Yes. They convert by tool, and Piper's face holds up close in flat and in the headset. About 30 people at once stay smooth in flat. With 50 there were 8 and 4 long frames |
 | Can its quests be played? | A small one, yes, from start to finish. A story quest not yet |
-| Is the whole game proven? | No. Nobody has walked from one melded block into the next, no interior was converted, and no conversation was played |
+| Is the whole game proven? | No. One walk leads through two melded blocks, no interior was converted, and no conversation was played |
 
-The three conditions: (1) blocks that follow each other while one walks, each with its own view of the city, without a stop or a pop, which is not built; (2) conversations with Fallout 4's own voices, which most story quests need; (3) more of the 32-bit game's memory in flat, or smaller shapes. The shapes of the block and city take 368 MB on disk, as much as their shared sheets of pictures (358 MB). How much of each stays in the game's own memory was not measured.
+The three conditions: (1) blocks that follow each other while one walks, each with its own view of the city, without a stop or a pop: two stand side by side since 1 January, no house came in late at three borders, and frames of up to 290 ms remain; (2) conversations with Fallout 4's own voices, which most story quests need; (3) more of the 32-bit game's memory in flat, or smaller shapes. The shapes of the block and city take 368 MB on disk, as much as their shared sheets of pictures (358 MB). How much of each stays in the game's own memory was not measured.
 
 Measured on the same path, 60 pictures a second in flat, 90 in the simulated headset with ray tracing on. Memory is the 32-bit game's own space:
 
@@ -112,7 +112,11 @@ Measured on the same path, 60 pictures a second in flat, 90 in the simulated hea
 | The same with 50 people, flat | 3,145,604, 2,421 | 8.6 s | 38.9 ms, 8 and 4 over 25 ms | 3,055 | 2,189, 775, 584 MB |
 | The same with 30 people, flat | 3,145,604, 2,421 | the same run | 24.9 ms, none over 25 ms | 2,441 | not measured |
 | The same with 20, then 10 people, flat | 3,145,604, 2,421 | the same run | 27.9 and 23.0 ms, one over 25 ms in four laps | 1,831 and 1,800 | not measured |
-| The same with 50 people, VR | 3,145,604, 2,421 | 6.9 s | not measured: 64 to 82 in eight directions, 69 walking | not measured | 1,353, 883, 889 MB |
+| 8 cells, two blocks with far houses by cell, flat, no people | 4,049,543, 2,361 | 9.8 s | 256 and 130 ms, 116 and 8 over 25 ms, a road build beside it | 1,439 | 2,184, 881, 450 MB |
+| The same over our own graphics layer, flat | 4,049,543, 2,361 | 18.8 s | 290 and 199 ms, 57 and 21 over 25 ms | 1,439 | 2,396, 2,176, 2,165 MB |
+| 4 cells with the city round them and 50 people, VR | 3,145,604, 2,421 | 6.9 s | not measured: 64 to 82 in eight directions, 69 walking | not measured | 1,353, 883, 889 MB |
+
+**Our own graphics layer is what makes room for Boston in flat.** It keeps the second copy of shapes and pictures outside the 32-bit game. After the same 380 m walk there and back, 2,165 MB were free instead of 450 MB, in one run each on 1 January 2027. The pictures of both runs look alike. The load took twice as long, and the long frames are not explained yet. Duplicate corners are now welded: the shapes of the same four cells went from 227 to 196 MB. Two repairs are written and not baked yet: Fallout 4's water, which was missing, so boats hung in the air, and far houses that keep only what shows from where the game draws them.
 
 A busy PC spoils these numbers. The flat rows were walked with the processor at 11 to 22%, except the melded block alone, where it was not written down. With other work running (40 to 47%) the untouched pieces had 41 and 99 long frames and took 21 s to load. How busy the PC was during the headset runs was not written down. New Vegas asks the same of a PC at Goodsprings and on the Strip: 1,536 and 1,583 draws at most, measured standing still.
 

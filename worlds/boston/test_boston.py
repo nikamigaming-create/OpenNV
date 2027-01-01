@@ -576,6 +576,7 @@ class Measuring(unittest.TestCase):
         rows['ms'][7], rows['draws'][7] = 60, 900
         got = meter.summary(rows)
         self.assertEqual([got[k] for k in ('median', 'work', 'p99', 'worst', 'over25', 'over50', 'draws', 'most_draws')], [10, 4, 10, 60, 1, 1, 500, 900])
+        self.assertEqual(meter.stutters(rows), [[.1, 60]])
 
 
 

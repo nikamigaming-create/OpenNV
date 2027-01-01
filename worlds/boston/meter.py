@@ -34,6 +34,13 @@ class Meter:
         return rows[np.arange(self.begun + 1, end) % ROOM]
 
 
+def stutters(rows, least=50):
+    """The long frames: how many seconds after the start each one came, and how many milliseconds it took."""
+    ms = rows['ms'].astype(float)
+    begun = np.cumsum(ms) - ms
+    return [[round(begun[k] / 1000, 1), round(ms[k])] for k in np.flatnonzero(ms > least)]
+
+
 def summary(rows):
     ms, work = np.sort(rows['ms'].astype(float)), np.sort(rows['work'].astype(float))
     at = lambda part, of=ms: round(float(of[math.ceil(len(of) * part) - 1]), 2)

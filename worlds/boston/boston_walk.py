@@ -24,7 +24,7 @@ from stream_wire import WIRE_MOD                                     # noqa: F40
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from worlds.boston import person
-from worlds.boston.meter import Meter, summary
+from worlds.boston.meter import Meter, stutters, summary
 from worlds.boston.person import do, follow, here, put, settled, toward
 
 BUILD = Path(os.environ['FC_BOSTON'])
@@ -95,9 +95,10 @@ def walk(meter, way):
     psutil.cpu_percent()
     begun = time.monotonic()
     stuck = follow(way)
-    told = summary(meter.stop())
+    rows = meter.stop()
+    told = summary(rows)
     meter.pace(0)
-    return dict(walked_s=round(time.monotonic() - begun, 1), stuck=stuck, cpu=psutil.cpu_percent(), free_mb=psutil.virtual_memory().available >> 20, **told)
+    return dict(walked_s=round(time.monotonic() - begun, 1), stuck=stuck, cpu=psutil.cpu_percent(), free_mb=psutil.virtual_memory().available >> 20, long=stutters(rows), **told)
 
 
 def feel(what, drop=0):
