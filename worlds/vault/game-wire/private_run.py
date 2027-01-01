@@ -200,7 +200,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip', 'highway_wire', 'mission_wire', 'classic_wire', 'water_wire',
                                         'station', 'arcade_trip', 'license_wire', 'machine_wire', 'rt_trial', 'survey_wire',
-                                        'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire', 'clinic_wire', 'discharge_wire', 'bedside_wire', 'use_wire', 'opening_flat', 'hill_wire', 'live_wire', 'birth_wire', 'home_wire', 'second_wire', 'land_wire', 'intro_wire', 'stream_wire', 'mojave_loop', 'graphics_wire', 'cockpit'])
+                                        'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire', 'clinic_wire', 'discharge_wire', 'bedside_wire', 'use_wire', 'opening_flat', 'hill_wire', 'live_wire', 'birth_wire', 'home_wire', 'second_wire', 'matrix_wire', 'land_wire', 'intro_wire', 'stream_wire', 'mojave_loop', 'graphics_wire', 'cockpit'])
     parser.add_argument('--trials', type=Path, default=LOCAL.parent / 'mods/king-tide/trials')
     parser.add_argument('--target', choices=['new-vegas', 'ttw'], default='new-vegas')
     parser.add_argument('--hall', type=Path, default=LOCAL / 'map-world/hall')
@@ -228,7 +228,7 @@ def main():
                 print('\n'.join(line for line in lines if not line.startswith('Fly result '))[-2200:])
             elif args.test not in ('stream_wire', 'survey_wire', 'highway_wire', 'mission_wire', 'classic_wire'):
                 print((booth.qa / 'desktop-test.log').read_text(errors='replace')[-2200:])
-            if args.test in ('rt_trial', 'use_wire', 'trip_wire', 'hill_wire', 'live_wire', 'birth_wire', 'home_wire', 'second_wire', 'land_wire', 'intro_wire', 'stream_wire', 'survey_wire', 'highway_wire', 'mission_wire', 'classic_wire'):
+            if args.test in ('rt_trial', 'use_wire', 'trip_wire', 'hill_wire', 'live_wire', 'birth_wire', 'home_wire', 'second_wire', 'matrix_wire', 'land_wire', 'intro_wire', 'stream_wire', 'survey_wire', 'highway_wire', 'mission_wire', 'classic_wire'):
                 lines = (booth.qa / 'desktop-test.log').read_text(errors='replace').splitlines()
                 for line in lines:
                     if line.startswith(('Classic ', 'Mission ', 'Water ', 'Private game ', 'Hill ', 'Highway ', 'Home ', 'Land ', 'Second ', 'View ', 'Fly ', 'Intro ', 'Preview cadence', 'Game clock', 'Decoded take', 'Recorded mix',

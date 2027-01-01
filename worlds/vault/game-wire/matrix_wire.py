@@ -1,0 +1,109 @@
+"""One character, every land after every other land, by truck 77 and through the home each time. In the private flat game.
+
+    python private_run.py matrix_wire --target ttw --hall <hall>          run by local/bench/lane.sh
+
+FC_MATRIX: "chain" goes through all pairs of lands in one walk, FC_PART "1/2" only its first half. "fresh" is the other half of the question: somebody
+who began in one land comes into another for the first time. The drives are cut short, as in second_wire. Everything after them is the mod's own.
+"""
+import os
+import time
+
+import land_wire
+import machine_wire as desk
+import second_wire as trips
+import trip_wire
+import wire
+from room import do
+
+LANDS = {1: 'mojave', 2: 'capital', 3: 'vault13', 4: 'arroyo', 5: 'midwest', 7: 'florida'}
+HOME, SEATED_OUT = '000D00', 45
+EXTRA_MODS, WISHES, before_launch, prepare = land_wire.EXTRA_MODS, land_wire.WISHES, land_wire.before_launch, land_wire.prepare
+PLUGINS = (*trip_wire.PLUGINS, *land_wire.PLUGINS)
+
+
+def chain(lands):
+    """A walk that uses every ordered pair once, and every land twice in a row (Hierholzer's way through a complete graph)."""
+    left = {land: list(reversed(lands)) for land in lands}
+    path, walk = [lands[0]], []
+    while path:
+        if left[path[-1]]:
+            path.append(left[path[-1]].pop())
+        else:
+            walk.append(path.pop())
+    return walk[::-1]
+
+
+def where():
+    state = wire.state()
+    return state.get('world'), state.get('cell')
+
+
+def until_world(wanted, seconds):
+    """Waits for a place that passes the test and has done loading."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if wire.alive() and wire.state().get('loading') == '0' and wanted(*where()):
+            return True
+        time.sleep(.3)
+    return False
+
+
+def at_home(_, cell): return HOME in str(cell)
+
+
+def go_and_return(land):
+    """There and back. Gives what went wrong, or nothing."""
+    trips.pick(land)
+    trips.cut_short()
+    if not until_world(lambda world, cell: not at_home(world, cell) and trips.ROAD not in str(cell), SEATED_OUT):
+        return 'never arrived'
+    trips.answered()
+    mark = trips.query(trips.ANCHOR, 'rThing.GetDistance player')
+    there = where()
+    if float(mark) > 6000:
+        return f'77 is {mark} units away'
+    trips.at_door(LANDS[land] + '-door')
+    desk.take_action(trips.DOOR)
+    trips.cut_short()
+    if not until_world(at_home, SEATED_OUT):
+        return 'never came home'
+    trips.say('there and back', LANDS[land], 'was in', *there, 'fps', wire.state().get('fps'))
+    return None
+
+
+def walk():
+    """All pairs of lands for one driver who has seen them all."""
+    lands = [land for land, name in LANDS.items() if land < 3 or name in land_wire.TRIED]
+    steps = chain(lands)
+    part, parts = map(int, os.environ.get('FC_PART', '1/1').split('/'))
+    size = -(-len(steps) // parts)
+    steps = steps[max(0, (part - 1) * size - 1):part * size]
+    trips.been(steps[0], *lands)
+    wrong = []
+    for before, land in zip([None, *steps], steps):
+        pair = f'{LANDS.get(before, "home")} > {LANDS[land]}'
+        fault = go_and_return(land)
+        trips.say('PAIR', pair, fault or 'good')
+        if fault:
+            wrong.append((pair, fault))
+            break
+    trips.say('WALK', len(steps), 'trips', 'wrong', wrong)
+    if wrong:
+        raise RuntimeError(wrong)
+
+
+def fresh():
+    """Began in one land, and comes into another for the first time."""
+    for began, land in ((3, 1), (5, 1), (7, 2), (4, 2)):
+        trips.been(began)
+        trips.arrival(land, f'{LANDS[began]}-to-{LANDS[land]}', land)
+        trips.say('FRESH', LANDS[began], '>', LANDS[land], *where(), 'seen', desk.value('_FCLandSeen'), 'origin', desk.value('_FCTripOrigin'))
+        do('player.AuxVarErase "_FCLandTruck"')
+        wire.order('console', 'coc FCStop')
+        until_world(at_home, SEATED_OUT)
+
+
+def run(profile):
+    trip_wire.verify_issued(profile)
+    for name in os.environ.get('FC_MATRIX', 'chain').split():
+        {'chain': walk, 'fresh': fresh}[name]()
