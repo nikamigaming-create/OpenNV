@@ -45,9 +45,7 @@ DOORS = os.environ.get('FC_DOOR_TEST') == '1'
 TITLE = os.environ.get('FC_PLAYER_OPENING') == '1'
 UHD_REEL = os.environ.get('FC_UHD_REEL') == '1'
 LIGHT_FILMS = os.environ.get('FC_LIGHT_FILMS') == '1'
-NATIVE_SOUND = TITLE or LIGHT_FILMS
-if LIGHT_FILMS:                                                    # quiet, but there to be recorded
-    WISHES = (*(wish for wish in WISHES if wish[0] != 'fDefaultMasterVolume'), ('fDefaultMasterVolume', .12))
+NATIVE_SOUND = TITLE or LIGHT_FILMS and not stream_wire.RENDERER    # the headset run has the game's own sound anyway
 TURNS = PRIVATE_CONTROLS and not TITLE and not os.environ.get('FC_ROUND_TRIP')
 if PRIVATE_CONTROLS:
     driver = 'reel' if UHD_REEL else 'doors' if DOORS else 'turns'
@@ -115,6 +113,8 @@ if RENDERER:
         raise RuntimeError('TTWVR brings its own graphics layer')
     DISPLAY, WISHES = stream_wire.DISPLAY, stream_wire.WISHES
     launch_environment = stream_wire.launch_environment
+if LIGHT_FILMS:                                                    # quiet, but there to be recorded
+    WISHES = (*(wish for wish in WISHES if wish[0] != 'fDefaultMasterVolume'), ('fDefaultMasterVolume', .12))
 
 # Optional controls affect only a disposable INI. Verify what the engine
 # actually accepted instead of inferring it from the edited file.

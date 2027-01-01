@@ -183,6 +183,25 @@ int main() {
   check(close(out.eye.sun[2],1) && close(out.eye.ambient[1],.4f) && close(out.eye.sunColour[2],1.4f),"the sun");
   check(out.lamps.size() == 1 && out.lamps[0].place[0] == 10 && out.lamps[0].radius == 512 && close(out.lamps[0].colour[0],.8f),"the lamps");
 
+  // A cave with more lamps than there is room for keeps the closest, wherever they stand in the list.
+  std::vector<Fake> many(maxLamps+100), links(many.size()), entries(many.size());
+  for (size_t i=0; i<many.size(); ++i) {
+    many[i] = object(shapeClass,100.f+float(many.size()-i)*20,0,0);
+    many[i].put(0xC4,1.f); many[i].put(0xD4,.8f); many[i].put(0xE0,64.f);
+    entries[i].put(0xF4,true);
+    entries[i].put(0xF8,&many[i]);
+    links[i].put(8,&entries[i]);
+    if (i+1 < many.size()) links[i].put(0,&links[i+1]);
+  }
+  scene.put(0xB4,&links[0]);
+  Snapshot cave;
+  cave.eye = out.eye;
+  Reader crowd{vertexClass,indexClass,cave,textureClass};
+  crowd.light(&scene,&tes);
+  bool closest = cave.lamps.size() == maxLamps;
+  for (const auto& l : cave.lamps) closest &= l.place[0] <= float(maxLamps)*20+1;
+  check(closest,"the closest lamps");
+
   std::puts(failed ? "scene reader failed" : "scene reader passed");
   return failed != 0;
 }

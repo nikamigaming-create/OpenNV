@@ -32,7 +32,7 @@ void main() {
     vec3 middle = eye.origin+eye.forward*Box*9.;
     ivec3 c = ivec3(floor(middle/Box))-Boxes/2+ivec3(i%32,(i/32)%32,i/1024);
     vec3 seat = lot(c,1), own = lot(c,2);
-    if (own.x > eye.air*(eye.indoors == 0 ? .12 : .25)) return;
+    if (eye.indoors == 0 || own.x > eye.air*.25) return;     // the open air is clear
     // Each floats round its own slow loop.
     vec3 turn = eye.seconds*(.1+.25*seat)+own*6.2831853;
     vec3 place = (vec3(c)+seat)*Box-eye.origin+4.*vec3(sin(turn.x),cos(turn.y),.7*sin(turn.z));

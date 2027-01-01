@@ -14,8 +14,9 @@ import stream_wire
 import wire
 
 OFF, CONTACT, SHADOWS, SHARE, AGREEMENT, LIGHT, LIGHT_SHARE = -1, 0, 2, 3, 4, 5, 6            # as in rays/exchange.hpp
+HEADSET = 'headset'                                      # the simulated headset, with the rays of TTWVR and none of ours
 NAMES = {OFF: 'off', CONTACT: 'contact', SHADOWS: 'on', SHARE: 'share', AGREEMENT: 'found',
-         LIGHT: 'full', LIGHT_SHARE: 'full-share'}
+         LIGHT: 'full', LIGHT_SHARE: 'full-share', HEADSET: 'headset'}
 SETTLE = 3.
 SOUND = flight_film.EYES and flight_film.EYES.parents[1] / 'build/game-audio.exe'      # our recorder of one program's own sound
 TURNS, TURN = 5, .2                                      # pictures, degrees between them
@@ -36,8 +37,14 @@ def views(text):
     return rows
 
 
+# The simulated eye looks through the lens of the flat game, 91 by 60 degrees, so both films lie over each other. TTWVR fills only the
+# middle of what it is asked for: ask for a wider eye and film its middle, as tests/picture_scenes.py of the headset kit does.
+LENS = 'capture size 1920 1080', 'fov eye l -56.5 56.5 37.5 -37.5', 'fov eye r -56.5 56.5 37.5 -37.5', 'capture lens 45.65 29.92'
+
+
 def show(mode, head=False):
-    (wire.WIRE.parent / 'game/rays.txt').write_text(f'{mode} {int(head)}')
+    if mode != HEADSET:
+        (wire.WIRE.parent / 'game/rays.txt').write_text(f'{mode} {int(head)}')
     time.sleep(SETTLE)
 
 
@@ -46,6 +53,8 @@ def look(row):
     if 'at' in row:
         lines = [f'player.SetPos {axis} {value}' for axis, value in zip('XYZ', row['at'])] + lines
     stream_wire.checked(*lines)
+    if stream_wire.RENDERER and wire.headset(f'head pose 0 1.55 0 0 {-row.get("pitch", 0)} 0') is not True:
+        raise RuntimeError('The headset does not turn')
 
 
 def renderer_log():
@@ -97,6 +106,18 @@ def turned(row, folder):
     return dict(result, lens=round(focal / pictures[0].shape[1], 2))
 
 
+def nodding(row, seconds):
+    """In the headset the head looks up and down, not the player: the same slow nod as in Shine.txt, from one end to the other."""
+    plan, half, side = row['film'], 180 / 65, 1
+    down, end = row.get('pitch', 0), time.monotonic() + seconds
+    lasts = half / 2
+    while (left := end - time.monotonic()) > 0:
+        if wire.headset(f'head to 0 1.55 0 0 {-(down + side * plan["nod"])} 0 {round(lasts * 1000)}') is not True:
+            raise RuntimeError('The headset does not nod')
+        time.sleep(max(0, min(left, lasts) - .03))
+        lasts, side = half, -side
+
+
 def filmed(row, mode, folder, pid):
     """One film with the game's own sound, the view swinging the same way picture by picture. Says how long its pictures took."""
     show(mode, row.get('head', False))
@@ -108,12 +129,15 @@ def filmed(row, mode, folder, pid):
         if ears.stdout.readline().strip() != b'ready':
             raise RuntimeError('Nothing listens to the game')
         time.sleep(.4)
-        camera = flight_film.FlatCamera(clip)
+        camera = flight_film.EyeCamera(clip, LENS) if mode == HEADSET else flight_film.FlatCamera(clip)
         try:
             stream_wire.checked(*(f'player.AuxVarSetFlt "*FC{key}" {value}' for key, value in (
                 ('ShineYaw', row['yaw']), ('SweepYaw', plan['swing']), ('ShineDown', row.get('pitch', 0)), ('SweepDown', plan['nod']), ('ShineAt', 0))))
             began = time.perf_counter()
-            time.sleep(plan['seconds'])
+            if mode == HEADSET:
+                nodding(row, plan['seconds'])
+            else:
+                time.sleep(plan['seconds'])
         finally:
             stamps = camera.end()
             stream_wire.checked('player.AuxVarSetFlt "*FCShineAt" -1')
@@ -136,11 +160,20 @@ def run(pid, trial):
     folder = Path(os.environ['FC_LIGHT_VIEWS']).resolve(strict=True)
     rows = views(Path(os.environ['FC_LIGHT_PLAN']).read_text(encoding='utf-8'))
     modes = [int(m) for m in os.environ.get('FC_LIGHT_MODES', '-1 2 3 4').split()]
+    if trial.RENDERER:
+        if any('film' not in row for row in rows):
+            raise ValueError('The headset only takes films')
+        modes = [HEADSET]
+        if wire.headset(*LENS) is not True:
+            raise RuntimeError('The headset refused the lens')
     stream_wire.checked('SetInCharGen 0', 'player.SetGhost 1', 'if IsPC1stPerson == 0', 'ToggleFirstPerson 1', 'endif',
                         'DisablePlayerControls 1 1 1 1 1 1 1')
     if any('film' in row for row in rows):
-        stream_wire.checked('player.AuxVarSetFlt "*FCShineAt" -1', 'let rShine := CompileScript "FCStream/Shine.txt"',
+        stream_wire.checked('player.AuxVarSetFlt "*FCShineAt" -1', f'player.AuxVarSetFlt "*FCShineReal" {int(trial.RENDERER)}', 'let rShine := CompileScript "FCStream/Shine.txt"',
                             'SetGameMainLoopCallback rShine 1 1 1', refs='ref rShine\n')
+    if any('film' in row for row in rows):
+        wire.order('console', 'tm')                     # no help boxes over a film
+    wire.order('console', 'tcai')                       # a cave's own creatures may walk by, but nobody fights
     here = None
     for row in rows:
         if row['go'] != here:

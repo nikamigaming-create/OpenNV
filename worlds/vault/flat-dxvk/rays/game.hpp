@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <unordered_map>
@@ -290,7 +291,7 @@ struct Reader {
       for (int i=0; i<3; ++i) eye.sun[i] = -at<float>(sun,0xF0+4*i);
     }
     struct Node { Node* next; Node* prev; byte* data; };
-    for (auto* n = at<Node*>(scene,0xB4); n && out.lamps.size() < maxLamps; n = n->next) {
+    for (auto* n = at<Node*>(scene,0xB4); n && out.lamps.size() < 2048; n = n->next) {
       if (!n->data || !at<bool>(n->data,0xF4)) continue;
       auto* source = at<void*>(n->data,0xF8);
       if (!source || (at<uint32_t>(source,0x30) & Hidden)) continue;
@@ -304,6 +305,15 @@ struct Reader {
           || lamp.colour[0]+lamp.colour[1]+lamp.colour[2] < .02f) continue;
       if (worn(source)) lamp.own = out.eye.flashlight = 1;
       out.lamps.push_back(lamp);
+    }
+    // A big cave has more lamps than there is room for. Keep those whose light comes closest.
+    if (out.lamps.size() > maxLamps) {
+      auto gap = [](const Lamp& l) {
+        return std::sqrt(l.place[0]*l.place[0]+l.place[1]*l.place[1]+l.place[2]*l.place[2])-l.radius;
+      };
+      std::nth_element(out.lamps.begin(),out.lamps.begin()+maxLamps,out.lamps.end(),
+                       [&](const Lamp& a, const Lamp& b) { return gap(a) < gap(b); });
+      out.lamps.resize(maxLamps);
     }
   }
 

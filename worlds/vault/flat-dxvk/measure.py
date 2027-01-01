@@ -42,7 +42,7 @@ def arguments(argv):
     parser.add_argument('--light', type=Path, help='fixed views with the game\'s own meshes traced, off and on, in an empty private folder')
     parser.add_argument('--light-plan', type=Path, help='which views, a JSON list. Default light_views.json')
     parser.add_argument('--hall', type=Path, help='with --light: views of our own rooms, from this build of them')
-    parser.add_argument('--light-films', action='store_true', help='the plan holds films, taken in the ordinary window size')
+    parser.add_argument('--light-films', action='store_true', help='the plan holds films, taken in the ordinary window size, or in stereo from the right eye of the simulated headset')
     parser.add_argument('--light-modes', type=int, nargs='+', choices=(-1, 0, 2, 3, 4, 5, 6), default=[-1, 2, 3, 4],
                         help='off, contact shade, shadows, their share alone, where rays and picture agree, shadows with bounced light, and its share')
     parser.add_argument('--turns', action='store_true', help='one grounded flat course with the private mouse and movement bindings')
@@ -76,9 +76,9 @@ def arguments(argv):
         parser.error('Use a direct ray-query build with --totals or --trace, separate from the Windows comparison')
     if args.light:
         views = args.light.resolve(strict=True)
-        if (not args.ray_queries or args.uhd == args.light_films or not args.totals or args.doors or args.turns or args.corner
+        if (bool(args.ray_queries) != (args.mode == 'flat') or args.mode == 'stereo' and not args.light_films or args.uhd == args.light_films or not args.totals or args.doors or args.turns or args.corner
                 or views.parent != LOCAL / 'dxvk' or not views.name.startswith('views-') or any(views.iterdir())):
-            parser.error('Use --light with --ray-queries, --totals and one of --uhd and --light-films, and an empty local dxvk/views-* folder')
+            parser.error('Use --light flat with --ray-queries or in stereo with films, --totals and one of --uhd and --light-films, and an empty local dxvk/views-* folder')
     if args.opening and (not args.look or args.turns or args.corner or args.ground or args.doors
                          or args.mode not in ('windows', 'flat') or not args.totals or not args.headset_parts
                          or (args.mode == 'windows' and not args.system_pair)):
@@ -278,7 +278,7 @@ def trial(args):
         env['FC_RAY_CHECK'] = '1'
         env['DXVK_CONFIG'] += ('; d3d9.openNvRayQueries = True; d3d9.openNvRayTiming = True'
                               f'; d3d9.openNvRayStrength = {args.ray_queries}')
-    if args.light:
+    if args.light and args.mode == 'flat':
         env['DXVK_CONFIG'] += '; d3d9.openNvRayView = 2'
     if args.mode == 'reference':
         # Upstream matches the retail installation path, absent in this slot.

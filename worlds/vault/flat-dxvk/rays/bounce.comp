@@ -147,7 +147,7 @@ vec3 look(vec3 from, vec3 towards) {
     float far = eye.indoors == 0 ? 4000. : 2000.;
     rayQueryInitializeEXT(q,scene,Passing,Solid,from,.5,towards,far);
     follow();
-    if (rayQueryGetIntersectionTypeEXT(q,true) == gl_RayQueryCommittedIntersectionNoneEXT) return eye.ambient*1.2;
+    if (rayQueryGetIntersectionTypeEXT(q,true) == gl_RayQueryCommittedIntersectionNoneEXT) return eye.ambient*(eye.indoors == 0 ? 1.2 : .4);
     float t = rayQueryGetIntersectionTEXT(q,true);
     vec3 p[3];
     rayQueryGetIntersectionTriangleVertexPositionsEXT(q,true,p);
@@ -163,8 +163,8 @@ vec3 look(vec3 from, vec3 towards) {
         light += eye.sunColour*sunny;
     // The game's even light stands for all that comes from around. The closer
     // the wall, the less of it gets in between.
-    float open = eye.indoors == 0 ? .15+.7*min(1.,t/400.) : min(1.25,.35+t/220.);
-    return eye.ambient*open+1.5*tint*light;
+    float open = eye.indoors == 0 ? .15+.7*min(1.,t/400.) : .4*min(1.25,.35+t/220.);
+    return eye.ambient*open+(eye.indoors == 0 ? 1.5 : 1.)*tint*light;
 }
 
 void main() {

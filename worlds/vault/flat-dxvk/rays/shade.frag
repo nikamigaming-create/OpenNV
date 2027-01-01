@@ -19,7 +19,7 @@ layout(push_constant) uniform View {
 } view;
 layout(set=0, binding=0, std430) readonly buffer Depth { uint depth[]; };
 layout(set=0, binding=3, std430) readonly buffer Shade { uint result[]; };   // depth, share, air, flashlight, light
-layout(set=0, binding=5) uniform texture2D picture;                             // before the rays, only copied for the flashlight
+layout(set=0, binding=5) uniform texture2D picture;                             // before the rays, for the flashlight and what glows
 layout(location=0, index=0) out vec4 air;
 layout(location=0, index=1) out vec4 share;
 
@@ -35,11 +35,13 @@ float most(vec3 c) { return max(c.r,max(c.g,c.b)); }
 // The picture divided by the light that the game drew it with is the colour of
 // the thing itself. The flashlight falls on that, so its grain stays and the
 // bright core and the stray light stay apart. Bright things level off softly.
-vec3 torch(vec3 picture, vec3 share, vec3 air, vec2 lit, vec3 given) {
-    vec3 base = max(picture,vec3(0)), tone = base/max(given,vec3(.04));
-    vec3 added = tone/max(1.,most(tone))*Bulb*(2.4*lit.x);
+// Our headset version brightens the picture itself. Here the game's own glow
+// around the player is still in it, which turned the spot into a flat disc.
+vec3 torch(vec3 drawn, vec3 share, vec3 air, vec2 lit, vec3 given) {
+    vec3 tone = drawn/max(given,vec3(.04));
+    vec3 added = tone/max(1.,most(tone))*Bulb*(1.6*lit.x);
     added /= 1.+.85*most(added);
-    return added+Bulb*max(0.,lit.y-.012)*(1.-smoothstep(.25,.9,most(base*share+air+added)));
+    return added+Bulb*max(0.,lit.y-.012)*(1.-smoothstep(.25,.9,most(drawn*share+air+added)));
 }
 
 void main() {
@@ -67,7 +69,12 @@ void main() {
     }
     share = vec4(mix(vec3(1),left/total,min(1.,view.strength)),1);
     air = vec4(hung/total/256.,0);
-    if (view.torch > 0.) air.rgb += torch(texelFetch(picture,p,0).rgb,share.rgb,air.rgb,lit/total,given/total);
+    vec3 drawn = view.mode >= 5 || view.torch > 0. ? max(texelFetch(picture,p,0).rgb,vec3(0)) : vec3(0);
+    // Nothing throws back more light than falls on it. What is brighter than
+    // that glows by itself, a bulb or a sign, and no shadow dims it.
+    float glows = smoothstep(.9,1.5,most(drawn/max(given/total,vec3(.04))))*smoothstep(.3,.6,most(drawn));
+    share.rgb = mix(share.rgb,max(share.rgb,vec3(1)),glows);
+    if (view.torch > 0.) air.rgb += torch(drawn,share.rgb,air.rgb,lit/total,given/total);
     // The checks show the share itself in place of the picture.
     if (view.mode == 3 || view.mode == 4 || view.mode == 6) {
         air = vec4(share.rgb+air.rgb,0);

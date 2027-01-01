@@ -11,7 +11,7 @@ inline void require(bool ok, const char* text) {
 
 constexpr auto gpuHandle = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT;
 constexpr auto fenceHandle = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_WIN32_BIT;
-constexpr uint32_t version = 8;
+constexpr uint32_t version = 9;
 constexpr uint32_t divide(uint32_t n, uint32_t d) { return (n+d-1)/d; }
 
 // The first two know only the depth picture. The others trace the game's own
@@ -41,7 +41,7 @@ struct View {
 
 // The world the rays see. Places are relative to the camera, along the game's
 // own axes. Both processes and the shaders share these layouts.
-constexpr uint32_t maxObjects = 24576, maxUploads = 128, maxPieces = 4096, maxRetired = 1024, maxLamps = 64, maxBones = 8192, Rigid = UINT32_MAX;
+constexpr uint32_t maxObjects = 24576, maxUploads = 128, maxPieces = 4096, maxRetired = 1024, maxLamps = 192, maxBones = 8192, Rigid = UINT32_MAX;
 constexpr uint32_t maxCards = 256, NoTone = 0xffffff;
 constexpr VkDeviceSize mailBytes = 16ull << 20;
 

@@ -71,11 +71,14 @@ def patch(output, replace):
     if (m_openNvLight) {
       m_openNvLight->shaded = false;
       m_openNvLight->draws = 0;
+      m_openNvLight->world = nullptr;
+      m_openNvLight->most = m_openNvLight->widest = 0;
     }
 ''')
     before(device, '    // Need to update texture masks', '''
-    if (m_openNvLight && m_state.renderStates[D3DRS_ZENABLE] && m_state.renderStates[D3DRS_ZWRITEENABLE])
-      m_openNvLight->drew();
+    if (m_openNvLight && m_state.renderTargets[0] != nullptr
+        && m_state.renderStates[D3DRS_ZENABLE] && m_state.renderStates[D3DRS_ZWRITEENABLE])
+      m_openNvLight->drew(m_state.renderTargets[0].ptr(),m_state.renderTargets[0]->GetCommonTexture()->Desc()->Width);
 ''')
     before(device, '    if (m_state.depthStencil == ds)', '''
     if (m_openNvLight && m_state.depthStencil != ds) m_openNvLight->draws = 0;''')
@@ -86,11 +89,13 @@ def patch(output, replace):
     before(device, '    // Here, Count of 0 will denote whether or not to care about user rects.', '''
     // Gamebryo ends the HDR world pass with a depth-only clear before
     // rendering first-person geometry. HUD and menu draws come later.
+    // Before that it may leave this target for a copy or for glow, when
+    // water or something shimmering is in view, so the target is remembered.
     if (m_openNvLight && (Flags & D3DCLEAR_ZBUFFER)) {
-      const auto draws = std::exchange(m_openNvLight->draws,0u);
+      m_openNvLight->draws = 0;
       if (!m_openNvLight->shaded && !Count && !offset.x && !offset.y &&
-          draws >= flat_light::Controller::WorldDraws && Flags == D3DCLEAR_ZBUFFER && Z == 1.0f &&
-          m_state.renderTargets[0] != nullptr && m_state.depthStencil != nullptr) {
+          Flags == D3DCLEAR_ZBUFFER && Z == 1.0f &&
+          m_state.renderTargets[0] != nullptr && m_openNvLight->world == m_state.renderTargets[0].ptr() && m_state.depthStencil != nullptr) {
         auto rt = m_state.renderTargets[0].ptr();
         auto desc = rt->GetCommonTexture()->Desc();
         if (desc->Format == D3D9Format::A16B16G16R16F && desc->Width == extent.width

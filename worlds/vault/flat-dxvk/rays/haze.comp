@@ -73,7 +73,7 @@ float shaft(vec3 sight, float stop, float start) {
         float power = smoothstep(Outer,mix(Outer,1.,.5),-dot(way,eye.forward))*(1.-smoothstep(.15,1.,far/Range));
         if (power > .002 && !blocked(place,way,.1,far-2.)) sum += power*wisp(place);
     }
-    return .055*weight*.5*sum*eye.air;
+    return (eye.indoors == 0 ? .015 : .055)*weight*.5*sum*eye.air;
 }
 
 void main() {

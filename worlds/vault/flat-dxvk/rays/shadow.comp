@@ -117,13 +117,16 @@ vec3 light(ivec2 p, float z, ivec2 block, out float beam, out vec3 given) {
     vec3 from = place+n*bias;
     beam = torch(from,n,bias,block);
     vec3 left = given;
-    if (view.mode >= 5) left = mix(around(p,place,n,z),eye.ambient,.25)+vec3(.02);
+    // The game floods a room with even light from nowhere. With the lamps
+    // traced, most of that goes, and the lamps themselves give more.
+    bool room = view.mode >= 5 && eye.indoors != 0;
+    if (view.mode >= 5) left = mix(around(p,place,n,z),eye.ambient,room ? .06 : .25)+vec3(room ? .01 : .02);
     float sunny = dot(n,eye.sun);
     if (sunny > 0. && dot(eye.sunColour,vec3(1)) > .01) {
         vec3 sun = eye.sunColour*sunny;
         given += sun;
         // Rooms carry an even fill light from no lamp in particular.
-        left += eye.indoors != 0 ? sun : sun*sunSeen(from,bias,block);
+        left += eye.indoors != 0 ? sun*(room ? .35 : 1.) : sun*sunSeen(from,bias,block);
     }
     for (uint i=0; i<eye.lamps; ++i) {
         vec3 to;
@@ -141,10 +144,14 @@ vec3 light(ivec2 p, float z, ivec2 block, out float beam, out vec3 given) {
         float part = dot(lamp,vec3(1))/all;
         if (part <= 0.) continue;
         int rays = part > .25 ? 4 : part > .08 ? 2 : part > .025 ? 1 : 0;
-        left += rays == 0 ? lamp : lamp*lampSeen(from,to,bias,far,rays,block);
+        left += (rays == 0 ? lamp : lamp*lampSeen(from,to,bias,far,rays,block))*(room ? 1.4 : 1.);
     }
     float fade = eye.indoors == 0 && eye.flashlight <= 0. ? smoothstep(eye.reach*.45,eye.reach*.6,z) : 0.;
-    return mix(left/given,vec3(1),fade);
+    vec3 part = left/given;
+    // In a room, what gets less goes a bit darker and what gets more a bit
+    // brighter still, so a lamp looks like the reason for the light.
+    if (room) part *= pow(max(dot(part,vec3(.3333)),1e-3),.5);
+    return mix(part,vec3(1),fade);
 }
 
 void main() {

@@ -181,10 +181,10 @@ class FlatCamera(threading.Thread):
 
 class EyeCamera:
     """The kit's own recorder of the final right eye."""
-    def __init__(self, clip):
+    def __init__(self, clip, view=('capture size 904 1104',)):                                                   # the shape of one eye
         import wire
         self.wire, self.clip, self.stop = wire, clip, clip.with_suffix('.stop')
-        told = wire.headset('capture layers off', 'capture off', 'capture size 904 1104', 'video mono')          # the shape of one eye
+        told = wire.headset('capture layers off', 'capture off', *view, 'video mono')
         if told is not True:
             raise RuntimeError(f'The headset refused the camera: {told}')
         self.movie = subprocess.Popen([sys.executable, '-B', str(EYES), '--pid', wire.state()['process'], '--eye', 'right', '--out', str(clip), '--fps', str(FPS),

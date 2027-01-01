@@ -64,7 +64,7 @@ struct Scene : RcObject {
   VkPipelineLayout layout = VK_NULL_HANDLE;
   VkDescriptorPool pool = VK_NULL_HANDLE;
   VkDescriptorSet set = VK_NULL_HANDLE;
-  VkImage before = VK_NULL_HANDLE;          // the picture as the game left it, for the flashlight
+  VkImage before = VK_NULL_HANDLE;          // the picture as the game left it, for the flashlight and for what glows
   VkDeviceMemory store = VK_NULL_HANDLE;
   VkImageView beforeView = VK_NULL_HANDLE;
   VkPipeline compose = VK_NULL_HANDLE, dust = VK_NULL_HANDLE;
@@ -458,7 +458,7 @@ struct Scene : RcObject {
     stamp(2);
     handoff(write,false,true);
     const bool torch = world && world->eye.flashlight > 0;
-    if (torch) {
+    if (torch || data.mode >= Light) {
       auto step = [&](VkImageMemoryBarrier2 b) {
         VkDependencyInfo dep = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
         dep.imageMemoryBarrierCount = 1;
@@ -562,8 +562,17 @@ struct Controller {
   // clears the depth, so the camera is noted while the world is being drawn.
   static constexpr uint32_t WorldDraws = 24;
   std::optional<Eye> camera;
-  void drew() {
-    if (++draws != WorldDraws || mode < Shadows || disabled) return;
+  // Of the widest targets in this picture, the world is the one with the most
+  // draws. What water mirrors is narrower, and its shimmer has fewer draws.
+  const void* world = nullptr;
+  uint32_t most = 0, widest = 0;
+  void drew(const void* target, uint32_t width) {
+    if (++draws < WorldDraws || width < widest) return;
+    if (width > widest) { widest = width; most = 0; world = nullptr; }
+    if (draws <= most) return;
+    most = draws;
+    if (std::exchange(world,target) == target) return;
+    if (mode < Shadows || disabled) return;
     game::Snapshot glance;
     game::Reader reader{vertexClass,indexClass,glance};
     camera.reset();
