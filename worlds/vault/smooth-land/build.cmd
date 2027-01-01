@@ -17,10 +17,6 @@ cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT test_free_page.cpp /Fo:obj\test_free
 if errorlevel 1 exit /b 1
 obj\test_free_page.exe
 if errorlevel 1 exit /b 1
-cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT test_room_map.cpp /Fo:obj\test_room_map.obj /Fe:obj\test_room_map.exe
-if errorlevel 1 exit /b 1
-obj\test_room_map.exe
-if errorlevel 1 exit /b 1
 cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT test_loading_pictures.cpp /Fo:obj\test_loading_pictures.obj /Fe:obj\test_loading_pictures.exe
 if errorlevel 1 exit /b 1
 obj\test_loading_pictures.exe

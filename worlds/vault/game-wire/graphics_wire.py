@@ -501,7 +501,7 @@ def check_shared(*, traversal=True):
     if f'fast pages: {pages}' not in notes:
         raise RuntimeError(f'The search for free pages should be {pages}')
     for line in notes:
-        if line.startswith(('room', 'fast pages')):
+        if line.startswith('fast pages'):
             say(line)
     status = [line.split(': ')[-1] for line in notes if line.startswith('land table on FormHeap:')]
     say('heap lifetime', status)

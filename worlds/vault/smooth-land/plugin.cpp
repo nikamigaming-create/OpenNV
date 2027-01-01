@@ -12,8 +12,6 @@
 //                  door shows four or five. A loading screen is shown at full size, so its pictures are now made in that size only.
 //   free pages     For its small pieces of memory the game looks for a free page from the start of a long list, number by number, thousands
 //                  of times at a door. Ours looks at 32 numbers at a time and finds the same page. Flat only.
-//   the rooms      What stands in a room is known from the plugin files. The models of the room behind the nearest door are loaded in the
-//                  background while the player walks up to it. Flat only, and off until it is proven.
 // And one blink:
 //   land swaps     When far land changes to finer or coarser pieces, the game takes the old ones away in the picture in which it hangs in
 //                  the new ones. Those do not show until the next picture, so mountains vanish for one. The old ones now stay for two more.
@@ -34,14 +32,12 @@
 #include "loading_pictures.hpp"
 #include "streaming_api.hpp"
 #include "cell_lookup.hpp"
-#include "rooms_ahead.hpp"
 #include "free_page.hpp"
 
 namespace {
 constexpr u32 Runtime = 0x040020D0;                       // 1.4.0.525
 constexpr const char* Settings = "Data\\NVSE\\Plugins\\OpenNVSmoothLand.ini";
-bool enableIndex = false, enableRooms = false;
-rooms::Ahead ahead;
+bool enableIndex = false;
 
 namespace crossing {
 constexpr DWORD Nap = 0xC3E105, Crossing = 0x943964, WaitForFiles = 0xC3DFA0;
@@ -409,15 +405,9 @@ void note(const char* what, const char* state) {
     if (!fopen_s(&file, "OpenNVSmoothLand.log", "a") && file) std::fprintf(file, "%s: %s\n", what, state), std::fclose(file);
 }
 
-// The first two answers come after every plugin has been loaded.
+// This answer comes after every plugin has been loaded.
 void __cdecl message(Message* event) {
-    if (event->type == PostLoad) {
-        note("fast pages", fastPages());
-        enableRooms = GetPrivateProfileIntA("Smooth Land", "bRoomsAhead", 0, Settings) != 0 && !GetModuleHandleA("TTWVR.dll");
-        note("rooms ahead", enableRooms ? "on" : "off");
-    }
-    if (enableRooms && event->type == DeferredInit) ahead.start();
-    if (enableRooms && event->type == MainLoop) ahead.nextPicture();
+    if (event->type == PostLoad) note("fast pages", fastPages());
     swaps::message(event);
 }
 
