@@ -42,7 +42,7 @@ def who():
 
 
 def portrait(name):
-    """A picture of him from the front, in third person."""
+    """A picture of the character from behind, in third person."""
     do('ToggleFirstPerson 0', 'player.SetAngle X 0')
     time.sleep(1.5)
     say('picture', name=name, came=wire.sight(OUT / f'self-{name}.png'))
