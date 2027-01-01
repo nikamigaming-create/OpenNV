@@ -8,10 +8,12 @@ import tempfile
 
 
 def private_controls(env, leg):
-    """Only the two isolated flat movement legs need the simulated input devices."""
+    """Only the flat legs get our picture settings, and with the walk also the simulated input devices."""
     isolated = {k: v for k, v in env.items() if k not in ('FC_PRIVATE_KEYS', 'FC_TURN_TEST')}
     if isolated.get('FC_SWITCH_WALK') == '1' and leg in ('flat-out', 'flat-in'):
         isolated.update(FC_PRIVATE_KEYS='activate', FC_TURN_TEST='1')
+    if leg == 'stereo':
+        isolated.pop('FC_PLAYER_LOOK', None)
     return isolated
 
 

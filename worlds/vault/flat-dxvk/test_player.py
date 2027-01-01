@@ -29,6 +29,11 @@ class PlayerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 flat_options.Options.load(self.config)
 
+    def test_only_the_quality_look_sows_more_grass(self):
+        self.assertEqual(dict(flat_options.wishes('quality'))['iMinGrassSize'], 50)
+        self.assertEqual(dict(flat_options.wishes('performance'))['iMinGrassSize'], 80)
+        self.assertNotIn('iMinGrassSize', dict(flat_options.wishes('profile')))
+
     def test_optional_light_leaves_defaults_alone(self):
         old = self.original.replace('Light=0', '')
         self.config.write_text(old, encoding='utf-8')

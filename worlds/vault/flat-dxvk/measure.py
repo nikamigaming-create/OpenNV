@@ -71,8 +71,8 @@ def arguments(argv):
         parser.error('Use --uhd for a flat timing run without capture')
     if args.hall and (not args.light or args.profile):
         parser.error('Our own rooms are not in the player profile, and only --light looks at them')
-    if args.look and (not (args.uhd or args.light_films) or not args.profile):
-        parser.error('Use --look with --uhd or --light-films and a copy of the player profile')
+    if args.look and (not (args.uhd or args.light_films or args.mode == 'switch') or not args.profile):
+        parser.error('Use --look with --uhd, --light-films or switch and a copy of the player profile')
     if args.ray_queries is not None and (args.mode != 'flat' or not 1 <= args.ray_queries <= 150
             or args.system_pair or args.wrapped or args.record_to or args.stock_game or args.opening
             or not (args.trace or args.totals)):
@@ -201,6 +201,8 @@ def trial(args):
         loadout = ['--profile', args.profile] if args.profile else []
         if args.walk:
             env['FC_SWITCH_WALK'] = '1'
+        if args.look:
+            env['FC_PLAYER_LOOK'] = args.look
         return [*app, WIRE / 'round_trip.py', args.mod.resolve(strict=True), *loadout], env, 10
     env.update(FC_TRAVERSAL_XR=str(int(args.mode == 'stereo')), FC_QUICK=str(args.flights),
                FC_FINISH_ROUTE='1', FC_RESTORE='1', FC_FLIGHT_TRACE=str(int(args.trace)),
