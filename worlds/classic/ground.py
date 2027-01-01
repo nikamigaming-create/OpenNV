@@ -1,4 +1,4 @@
-"""The open land as New Vegas terrain: heights, paint, sea and distant ground."""
+"""The open land as New Vegas terrain: heights, paint and sea."""
 import math
 import numpy as np
 from ..crosscountry.records import sub,P
@@ -7,9 +7,8 @@ CELL=4096
 SEA=-4*M
 # Textures by reference: warm desert dirt, scrub that grows grass, rubble, banded rock, and tarmac that still reads as a road.
 DIRT,SCRUB,STONY,ROCK,ASPHALT,SAND=0x357ba,0x63a8d,0x38a28,0x13f0fc,0x1f95c,0x103ff7
-FAR={DIRT:(114,102,86),SCRUB:(99,93,81),STONY:(87,82,69),ROCK:(125,114,106),ASPHALT:(74,75,69),SAND:(124,117,102)}
-
-TILES=((4,40,44),(8,48,48),(16,64,64))   # far land of a whole world: size of a tile, and how many cells it reaches east and north of the middle
+BARE=0x2fae3                                          # the same picture as the scrub, and no grass grows on it
+FAR={DIRT:(114,102,86),SCRUB:(99,93,81),BARE:(99,93,81),STONY:(87,82,69),ROCK:(125,114,106),ASPHALT:(74,75,69),SAND:(124,117,102)}
 
 def smooth(a,b,x):
     t=np.clip((np.asarray(x,'f4')-a)/(b-a),0,1);return t*t*(3-2*t)
@@ -142,6 +141,9 @@ class Ground:
         a,b,c,d=h[j,i],h[j,i+1],h[j+1,i],h[j+1,i+1];odd=((i-1)^(j-1))&1
         one=np.where(u+v<=1,a+(b-a)*u+(c-a)*v,d+(c-d)*(1-u)+(b-d)*(1-v));two=np.where(u>=v,a+(b-a)*u+(d-b)*v,a+(c-a)*v+(d-c)*u)
         return np.where(odd,one,two)*8.
+    def grows(self,x,y):
+        """Where the country is open enough for plants: nowhere past the edge of the map."""
+        mx,my=self.land.map(x,y);return (mx>4)&(my>4)&(mx<self.land.width-5)&(my<self.land.height-5)
     def cells(self):
         for y in range(-self.hy,self.hy):
             for x in range(-self.hx,self.hx):yield x,y
@@ -201,24 +203,3 @@ def ground(land,key):
     g=Ground(land,key);del g.X,g.Y;g.land=None
     with path.open('wb') as f:pickle.dump(sign,f);pickle.dump(g,f,5)
     g.land=land;return g
-
-def distant(g,data,around=None):
-    """Terrain seen beyond the loaded cells, with The Long Haul's own tile writer."""
-    from ..crosscountry import horizon
-    horizon.DATA=data
-    class Region:key=g.key;peak=2600;seed=5
-    class Tile:r=Region;x0=g.x0;y0=g.y0;heights=g.heights
-    around=around or TILES;level,edge,_=around[-1]
-    # Whole families of four: with one missing the game also draws the coarse tile above them, through the near ground.
-    around=[(k,*(min(edge,-(-n//(2*k))*2*k) for n in reach)) for k,*reach in around]
-    # The game lays the far land out from the south-west corner. The third number is how far it goes: all the way across.
-    conf=horizon.settings(Region);conf.parent.mkdir(parents=True,exist_ok=True);conf.write_bytes(P('<3I4hI',around[0][0],level,2*edge,-edge,-edge,edge-1,edge-1,around[0][0]))
-    rgb=g.albedo();n=0
-    for level,hx,hy in around:
-        for y in range(-hy,hy,level):
-            for x in range(-hx,hx,level):
-                mesh,day,normal=horizon.filenames(Region,level,x,y)
-                for p in (mesh,day,normal):p.parent.mkdir(parents=True,exist_ok=True)
-                mesh.write_bytes(horizon.layer(Tile,level,x,y));n+=1
-                for path,im in zip((day,normal),horizon.images(Tile,rgb,level,x,y)):horizon.dds(im,path.stem,path.parent)
-    return n

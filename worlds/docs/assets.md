@@ -11,8 +11,8 @@ The build also makes two kinds of files that nobody draws:
 
 | Files | Reason |
 | --- | --- |
-| Far ground (`horizon.py`) | The game shows ground only two squares away. The rest is cooked out of our own land, as the game does with its lands. |
-| Far things (`distance.py`) | The game's own pieces, put together and simplified for the view in the distance. |
+| Far ground (`farland/ground.py`) | The game shows ground only two squares away. The rest is made from our own land and the game's own pictures of it, as the game does with its lands. |
+| Far things (`farland/things.py`) | The game's own pieces, put together and simplified for the view in the distance. |
 
 ## The Last Stop and the vault
 

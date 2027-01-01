@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from nif_shapes import local, norm
+from nif_shapes import local, norm, sound
 from rays import BOTH, GLASS, LEAF, SOLID
 
 time.clock = time.perf_counter                  # PyFFI still asks for it
@@ -28,7 +28,7 @@ def read(raw):
     """A model as triangles in its own space."""
     from pyffi.formats.nif import NifFormat as N
     data = N.Data()
-    data.read(io.BytesIO(raw))
+    data.read(io.BytesIO(sound(raw)))
     corners, kinds, pictures = [], [], set()
 
     def add(triangles, kind):

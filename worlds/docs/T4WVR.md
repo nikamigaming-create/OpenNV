@@ -110,7 +110,9 @@ loads in the headset simulator, saves there, and loads flat again.
 | `gates.py`, `waste_link.py` | The core's gates, and the extra that joins a world to The Long Haul |
 | `worlds/classic/build.py`, `check.py` | Builds and checks one world |
 | `town.py`, `people.py`, `faces.py`, `paths.py` | Towns, people, known faces, walk paths |
-| `wild.py`, `california.py`, `far.py` | Country between towns, the California road, the horizon |
+| `wild.py`, `california.py` | Country between towns, the California road |
+| `worlds/farland` | The horizon |
+| `worlds/classic/blocks.py` | Joins the small pieces of a finished town, so that the game draws each picture once per block |
 | `by_number.py`, `alive.py`, `worlds/options.py` | Scripts that find things by number, because the plain game forgets names; the check for xNVSE and JIP LN at the start; the page in the Mod Configuration Menu |
 | `intcode.py`, `speech.py` | Read the old game's own scripts and turn conversations into topics, conditions and results |
 | `junktown.py` | Junktown's quest, shop, raid, law and companions |

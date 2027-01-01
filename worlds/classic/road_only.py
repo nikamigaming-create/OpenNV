@@ -6,9 +6,10 @@ import math,struct,sys
 from collections import defaultdict
 from ..crosscountry.records import P,group
 from . import california,gates
-from .build import WORLD,BOOKS,GATES,NEW,SELF,SOUTH,CELL,described,distant,draw,ground,join,plugin,worldspace
+from .build import WORLD,BOOKS,GATES,NEW,SELF,SOUTH,CELL,described,draw,ground,join,plugin,worldspace
 from .source import Land
 from .target import BUILT
+from ..farland.make import make
 from ..names import mod
 
 def pieces(raw):
@@ -71,6 +72,6 @@ def main(campaign):
     new=worldspace(road.world,road.title,strip,SELF|0x200000,SELF|0x201000,valley.fixed+held[road.world],side)
     next_id=struct.unpack_from('<I',raw,24+6+8)[0];made=plugin(swap(dressed(raw,WORLD,mark) if mark else raw,SELF|0x200000,new),max(next_id,(valley.next&0xffffff)+1),described(title))
     part=(data/esp).with_suffix('.part');part.write_bytes(made);part.replace(data/esp)
-    draw(strip,road.world,road.title,data);distant(strip,data,((4,24,12),(8,32,16),(16,32,32)));print(f'{esp}: {road.title} is new, {len(made)/1e6:.1f} MB')
+    draw(strip,road.world,road.title,data);make(data,esp,[road.world]);print(f'{esp}: {road.title} is new, {len(made)/1e6:.1f} MB')
 
 if __name__=='__main__':main(sys.argv[1])

@@ -7,23 +7,24 @@ game clock. No ForceWeather calls or global preferences in the plugin.
 from .records import rec,sub,u,U,P
 from .atlas import REGIONS
 
+# One light for each stretch, so that two neighbours are never taken for each other.
 # clear spell, second front, visibility, hazy visibility, chance of front
 FRONTS=(
  (0x1237d7,0x100a4e,24600,11800,27), # sand and haze
  (0x176575,0x2010c78,20600,12400,21), # Colorado runoff
- (0x11e6e2,0x400cf3c,26600,11500,28), # high winds
+ (0x4002ce5,0x400cf3c,26600,11500,28), # bleached: the white sky of the Divide
  (0x64609,0x17906,30300,18400,37), # long prairie horizon
- (0x3d43b,0x200ede8,19500,9200,36), # rain in the timber
- (0x17906,0x2010c78,16800,9980,43), # river fog and rain
+ (0x200e718,0x200ede8,19500,9200,36), # green light of Zion, and rain in the timber
+ (0xa004234,0x2010c78,16800,9980,43), # the blue mist of Point Lookout's marsh
  (0x27df3,0x400cf3c,19400,9600,47), # deep valley
- (0x5a728,0x154e5,17100,12100,39), # Capital smoke
+ (0x92bc2,0x154e5,17100,12100,39), # smoke over Washington, as brown as the Pitt's
 )
 # Two more that only a new crossing brings: something you can hardly see through, and something heavy that you can. With their visibility.
 # The dust storm of Helios and the fog of the Villa look right for these, but both are black at noon: made for one dark place each.
 VISITS=((0x400cf3c,5200,0x4007daf,11000),(0x400cf3c,6100,0x4007daf,9000),(0x4007daf,5600,0x200ede8,10400),(0x400cf3c,6600,0x200ede8,12500),
         (0x4007daf,5200,0x2010c78,9800),(0x2010c78,5600,0x4007daf,9200),(0x4007daf,5400,0x200ede8,9400),(0x100e3dc,5600,0x4007daf,9800))
 # How much brighter the day falls on the ground of a stretch than under the sky it borrows. Behind a windscreen a grey noon reads as dusk.
-GROUND={2:1.25,3:1.2,5:1.4,6:1.5,7:1.5,8:1.2}
+GROUND={2:1.25,3:1.1,5:1.5,6:1.8,7:1.5,8:2}
 AMBIENT,SUNLIGHT,LOWER,HORIZON=3,4,7,8;DAYLIGHT=(0,1,2,4)      # rows of the colour table, and its times: sunrise, day, sunset, noon
 def daylight(colours,number):
     """The colour table of a weather with this stretch's own strength of light. Night stays night."""

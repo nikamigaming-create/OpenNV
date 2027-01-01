@@ -8,8 +8,8 @@ from ..names import MAKER,NEW,SOUTH
 from ..crosscountry.records import sub,rec,group,ref,marker,children,P
 from .source import Land,Export,EXPORT,M,PX,output,page
 from .target import BASE,GAME,MASTERS,OWN as SELF,notes
-from .ground import ground,distant,join,CELL,SEA
-from . import alive,california,gates,pipboy,far as sky
+from .ground import ground,join,CELL,SEA
+from . import alive,california,gates,pipboy
 from .. import options
 from .litter import scatter,arrival
 from .wild import Wild,outskirts,pockets,country,lines
@@ -30,6 +30,8 @@ from . import by_number,junktown,owned,towns,wares
 from .paths import Paths
 from .waysides import paths_along,walks as hand_made
 from .chart import header,draw
+from ..farland.make import make
+from .blocks import join as into_blocks
 from ..crosscountry.navigation import index
 from ..crosscountry.interiors import group_rooms
 BOOKS={'fallout-1':('FCFallout1.esp','FCF1',SOUTH,'The Hub'),'fallout-2':('FCFallout2.esp','FCF2',NEW,'NCR')}
@@ -69,15 +71,20 @@ def worldspace(key,title,g,world,cells,fixed,loose):
 
 def payload(campaign,loose=False):
     """The plugin's name and every built file of one world. What is in its archives is left out, unless asked for."""
-    folder=output(campaign);esp=BOOKS[campaign][0];pack=folder/(Path(esp).stem+' - Main.bsa')
+    folder=output(campaign);esp=BOOKS[campaign][0];packs=[folder/f'{Path(esp).stem} - {part}.bsa' for part in ARCHIVES]
     if not (folder/esp).is_file():raise RuntimeError(f'Build {campaign} first')
-    return esp,{r:f for f in folder.rglob('*') if f.is_file() for r in [f.relative_to(folder)] if (f!=pack if loose else not pack.exists() or r.parts[0] not in PACKED)}
+    return esp,{r:f for f in folder.rglob('*') if f.is_file() for r in [f.relative_to(folder)] if (f not in packs if loose else not packs[0].exists() or r.parts[0] not in PACKED)}
 PACKED=('meshes','textures')
+FAR,JOINED=('landscape','lod'),('FCWorlds','blocks')
+# Together they would pass the two gigabytes that the game can read.
+ARCHIVES={'Main':lambda parts:parts[1:3] not in (FAR,JOINED),'Far':lambda parts:parts[1:3]==FAR,'Blocks':lambda parts:parts[1:3]==JOINED}
 def bundle(campaign):
-    """Thousands of small models and pictures in one archive. The game and the installer both open it far sooner."""
+    """Thousands of small models and pictures in two archives. The game and the installer both open them far sooner."""
     from .archive import write as archive
-    folder=output(campaign);pack=folder/(Path(BOOKS[campaign][0]).stem+' - Main.bsa');files={str(f.relative_to(folder)):f for p in PACKED for f in (folder/p).rglob('*') if f.is_file()};n,kept=archive(pack,files,3)
-    print(f'  {pack.name}: {n} files, {kept} different, {pack.stat().st_size/1e6:.0f} MB',flush=True)
+    folder=output(campaign);files={f.relative_to(folder):f for p in PACKED for f in (folder/p).rglob('*') if f.is_file()}
+    for part,belongs in ARCHIVES.items():
+        pack=folder/f'{Path(BOOKS[campaign][0]).stem} - {part}.bsa';n,kept=archive(pack,{str(r):f for r,f in files.items() if belongs(r.parts)},3)
+        print(f'  {pack.name}: {n} files, {kept} different, {pack.stat().st_size/1e6:.0f} MB',flush=True)
 
 def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     esp,key,title,gateway=BOOKS[campaign];DATA=output(campaign);clock=time.time();land=Land(campaign);entry=join(land,GATES[campaign])[[0,6]];g=ground(land,key);print(f'{title}: land {time.time()-clock:.0f}s',flush=True)
@@ -195,11 +202,9 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     (DATA/esp).write_bytes(plugin(data,(serial&0xffffff)+1,described(title)))
     by_number.rewrite(DATA,((esp,(DATA/esp).read_bytes()),),(BASE,(GAME/'Data'/BASE).read_bytes()))
     pipboy.write(land,key,title,DATA);draw(g,key,title,DATA);draw(strip,road.world,road.title,DATA)
-    # Distant shapes: everything big enough to be seen past the loaded squares.
-    outside={r[0] for r in stand.refs};big={n:folder/(n+'.nif') for n,(_,_,b) in stand.jobs.items() if n in outside and '_floor_' not in n and '_cell_' not in n and b[5]-b[2]>1.6*M and max(b[3]-b[0],b[4]-b[1],b[5]-b[2])>3.2*M};own=sky.ours(big,DATA);theirs=sky.stock([q[6] for q in wild.refs if q[6] and not re.search('trees/|effects/|fence/|playground/|streetdressing/',q[6])]+['architecture/suburban/houseruined01'])
-    seen=[(own[n],x,y,z,yaw,scale) for n,(x,y,z),yaw,scale,use in stand.refs if own.get(n) and not use]+[(theirs[n],x,y,z,yaw,scale) for _,x,y,z,yaw,scale,n,_ in wild.refs if n and theirs.get(n)]
-    print('  distant tiles, triangles, most in one, thinned:',sky.write(key,DATA,seen),len(seen),f'things, {time.time()-clock:.0f}s',flush=True)
-    if far:distant(strip,DATA,((4,24,12),(8,32,16),(16,32,32)));print(f'  {distant(g,DATA)} distant tiles, {time.time()-clock:.0f}s',flush=True)
+    if far:make(DATA,esp,(road.world,key))
+    # The far land is made from the single pieces, so they are joined only now.
+    for file in into_blocks(DATA,esp,(road.world,key)):(DATA/file).unlink()
     report=dict(world=key,plugin=esp,towns=built,meshes=len(stand.jobs),placed=serial-REFS,triangles=tris,no_collision=faults,left_out=dict(stand.skipped),bytes=(DATA/esp).stat().st_size,
                 spots={p['name']:[*land.world(p['at']),float(g.z(*land.world(p['at'])))] for p in land.said['places']})
     bundle(campaign)

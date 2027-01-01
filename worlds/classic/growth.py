@@ -43,7 +43,7 @@ def plant(g,used):
         x=(np.tile(np.arange(nx),ny)+rng.random(n))*step-wide;y=(np.repeat(np.arange(ny),nx)+rng.random(n))*step-high
         i=np.clip(np.rint((x-g.x0)/128).astype(int)+1,0,len(g.x)-1);j=np.clip(np.rint((y-g.y0)/128).astype(int)+1,0,len(g.y)-1)
         road,town,lean,z=g.road[j,i],g.town[j,i],slope[j,i],g.heights[j,i]*8/M
-        near=np.where(road<55,1.,np.where(town<70,.8,.09));dry=z>-2.6;mx,my=g.land.map(x,y);inside=(mx>4)&(my>4)&(mx<g.land.width-5)&(my<g.land.height-5)
+        near=np.where(road<55,1.,np.where(town<70,.8,.09));dry=z>-2.6;inside=g.grows(x,y)
         if where=='open':ok=(lean<.08)&(road>5.5)
         elif where=='slope':ok=(lean>.05)&(lean<.32)&(road>8);near=np.where(road<110,1.,.16)
         elif where=='side':ok=(road>5)&(road<9.5)&(lean<.05);near=np.ones(n)

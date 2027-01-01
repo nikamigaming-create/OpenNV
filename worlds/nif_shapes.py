@@ -1,4 +1,5 @@
 """Shapes of the game's models, and files out of its archives."""
+import io
 import mmap
 import struct
 import time
@@ -25,11 +26,49 @@ def read(path, bones=None):
         return read_stream(f, bones)
 
 
+def sound(raw):
+    """A model file as the reader wants it.
+
+    How many sets of picture corners a shape has is one bit in these games. Some tools left rubbish in the bits beside it, and
+    the reader takes those for a number and runs off the end of the file (the solar tower of HELIOS One).
+    """
+    at = raw.index(b'\n') + 1
+    if raw[at:at + 4] != bytes((7, 0, 2, 20)):
+        return raw
+    blocks, = struct.unpack_from('<I', raw, at + 9)
+    at += 17
+    for _ in range(3):
+        at += 1 + raw[at]
+    many, = struct.unpack_from('<H', raw, at)
+    at += 2
+    kinds = []
+    for _ in range(many):
+        long, = struct.unpack_from('<I', raw, at)
+        kinds.append(raw[at + 4:at + 4 + long])
+        at += 4 + long
+    which = struct.unpack_from(f'<{blocks}H', raw, at)
+    sizes = struct.unpack_from(f'<{blocks}I', raw, at + 2 * blocks)
+    at += 6 * blocks
+    names, = struct.unpack_from('<I', raw, at)
+    at += 8
+    for _ in range(names):
+        at += 4 + struct.unpack_from('<I', raw, at)[0]
+    at += 4 + 4 * struct.unpack_from('<I', raw, at)[0]
+    out = bytearray(raw)
+    for kind, size in zip(which, sizes):
+        if kinds[kind & 0x7fff] in (b'NiTriShapeData', b'NiTriStripsData'):
+            points, _, _, has = struct.unpack_from('<H3B', raw, at + 4)
+            sets = at + 9 + 12 * points * has
+            struct.pack_into('<H', out, sets, struct.unpack_from('<H', raw, sets)[0] & 0xf001)
+        at += size
+    return bytes(out)
+
+
 def read_stream(stream, bones=None):
     """Read an open file or archive member without an extracted copy."""
     from pyffi.formats.nif import NifFormat as N
     data = N.Data()
-    data.read(stream)
+    data.read(io.BytesIO(sound(stream.read())))
     world, shapes = {}, []
 
     def walk(o, parent, hidden):

@@ -13,8 +13,12 @@ class FarGround(unittest.TestCase):
     def test_every_stretch_reaches_the_horizon(self):
         if not horizon.DATA.is_dir():
             self.skipTest('The Long Haul is not built on this computer')
-        missing = [path.name for region in REGIONS for path in horizon.paths(region) if not path.is_file()]
-        self.assertEqual(missing, [])
+        for region in REGIONS:
+            _, largest, _, west, south, east, north, _ = struct.unpack('<3I4hI', horizon.settings(region).read_bytes())
+            self.assertEqual(largest, 16)
+            missing = [path.name for y in range(south, north + 1, largest) for x in range(west, east + 1, largest)
+                       for path in horizon.filenames(region, largest, x, y) if not path.is_file()]
+            self.assertEqual(missing, [])
 
     def test_no_tile_lacks_a_brother(self):
         """Where one of four is missing, the game draws the coarse tile above them as well, and it comes through the near ground."""

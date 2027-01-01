@@ -67,6 +67,17 @@ A file check identifies a route that could work. An assisted run shows only the 
 
 The current build counts are scoped to the selected private plugins. Test setups do not clear a quest, campaign, headset or visual review. The older feature tables below supply detail. This section governs conflicting status and sequencing.
 
+### Where the road stands, 1 January 2027
+
+Saved on the work branch, not merged. The next steps, in order:
+
+1. **Build all eight stretches together** with the new countries of each stretch, real cliffs, 76 scenes, people and creatures, own skies and own far land. Until then the game still has the road with the scenes and people on the old brown ground, without the new far land.
+2. **Look at it in the game**: every stretch end to end, picture rate and memory, then three rounds of grading from north, south, east, west and all round on the ground.
+3. **Measure the joined towns.** New Reno's worst view needs 2,441 drawing steps where it needed 8,195. Its speed in the game (23 to 27 pictures a second before) has not been measured since. Still heavy: the grass of the three Tactics lands and the crop at the ghost farm and Modoc.
+4. **Finish the trips.** One driver, every land after every other land: the pairs not yet seen are in `worlds/vault/game-wire/matrix_wire.py`, parts 2 and 3. Open: one crash in the game's memory on the way home from the Midwest, seen once in five rides, and Midwest to Capital where the truck stayed on the road twice. The trial now writes down what the road waits for. Its drives are cut short, so it proves departure, arrival and return, not the whole road.
+5. **The new film** without the car, its name or the plot. Then all tests, the pull request and `main`.
+6. **One whole game from Vault 101** with one character and one face through every land, as the owner asked on 31 December 2026.
+
 ### Two lines, one branch
 
 **31 December 2026.** The Long Haul and the graphics layer are one piece of work with one plan, this page. The Long Haul session leads and owns the branch that goes to `main`. The graphics line works in its own checkout, `local/flat-dxvk`, on `codex/flat-dxvk-shared-land`. It starts from the lead branch, touches only its own folders and this section, and is merged back whenever a step passes.

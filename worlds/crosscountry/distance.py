@@ -21,7 +21,7 @@ def textures(r):
     return [directory/(r.key+'.Buildings'+suffix+'.dds') for suffix in ('','_n')]
 
 @lru_cache(None)
-def shell(r):
+def shell(r,coloured=False):
     # Get the Bethesda block table, transform and shader data from PyFFI.
     # Only the vertex and triangle streams vary in size. NIF 20.2.0.7 for
     # this title stores a segment as one byte, first index, triangle count.
@@ -51,6 +51,10 @@ def shell(r):
     a.extra_vectors_flags=16
     a.tangents.update_size()
     a.bitangents.update_size()
+    if coloured:
+        prop.shader_flags_2.sf_2_vertex_colors=1
+        a.has_vertex_colors=True
+        a.vertex_colors.update_size()
     a.num_uv_sets=1
     a.uv_sets.update_size()
     a.consistency_flags=0
@@ -61,7 +65,7 @@ def shell(r):
         if raw.count(value)!=1:raise ValueError(value)
         return raw.index(value)
     sizes=list(d.header.block_size)
-    assert sizes[4]==218 and o.num_segments==16
+    assert sizes[4]==218+48*coloured and o.num_segments==16
     fields=[where(P('<f',n)) for n in (-77771,-77773,77775)]
     fields.append(where(P('<II',16,333))+4)
     fields.append(where(P('<7I',*sizes))+16)
@@ -71,8 +75,10 @@ def shell(r):
 def unit(v):
     return v/np.maximum(np.linalg.norm(v,axis=1,keepdims=True),1e-7)
 
-def encode(r,origin,v,coords,t,parts,*,shading=()):
-    template,(base,mid,ext,seg,size,data)=shell(r)
+def encode(r,origin,v,coords,t,parts,*,shading=(),colours=None):
+    """``colours``: red, green, blue and how solid each point is, if the points have colours of their own."""
+    coloured=colours is not None
+    template,(base,mid,ext,seg,size,data)=shell(r,coloured)
     payload=bytearray(template)
     def paste(addr,content):payload[addr:addr+len(content)]=content
     assert len(parts)==16 and sum(parts)==len(t)
@@ -125,11 +131,12 @@ def encode(r,origin,v,coords,t,parts,*,shading=()):
     paste(ext,P('<3f',*(half+2)))
     raw=b''.join([P('<IHBBB',0,len(v),0,0,1),points.tobytes(),P('<3B',1,16,1),
           normals.tobytes(),tangent.tobytes(),bitangent.tobytes(),
-          P('<4fB',*center,float(np.linalg.norm(half))+1,0),uv.tobytes(),
+          P('<4fB',*center,float(np.linalg.norm(half))+1,coloured),
+          np.asarray(colours,dtype='<f4').tobytes() if coloured else b'',uv.tobytes(),
           P('<HiHIB',0,-1,len(tri),len(tri)*3,1),tri.tobytes(),bytes(2)])
-    assert len(raw)==44+56*len(v)+len(t)*6
+    assert len(raw)==44+(56+16*coloured)*len(v)+len(t)*6
     paste(size,P('<I',len(raw)))
-    payload[data:data+218]=raw
+    payload[data:data+218+48*coloured]=raw
     return payload
 
 # Painted from the same palette as the far terrain. Atlas coordinates address
@@ -172,7 +179,9 @@ H={
 TREES={0x7df7a:(182,956),0x7df7b:(151,484),0x155ab:(62,573),0x155a9:(74,723),
        0x15448:(79,491),0x15445:(58,352),0x5dac9:(196,221)}
 # Rocks that are closed all round. The limestone cliffs and the long canyon strips of the game are open shells for hillsides.
-ROCKS={0x11988a:(347,250,181),0x11987b:(271,260,247),0x11987c:(330,247,225),0x119883:(324,260,127),0x119882:(213,146,111)}
+ROCKS={0x11988a:(347,250,181),0x11987b:(271,260,247),0x11987c:(330,247,225),0x119883:(324,260,127),0x119882:(213,146,111),
+       0x200a53d:(347,250,181),0x200a542:(324,260,127),0x200a543:(213,146,111),      # the same, as pale as the dry lake
+       0x20094f6:(347,250,408),0x20094ef:(324,260,259),0x20094ee:(213,146,223)}      # and red, and standing on their foot
 @lru_cache(None)
 def catalog():
     from .towns import KIT

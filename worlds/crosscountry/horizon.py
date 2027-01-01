@@ -9,12 +9,10 @@ from functools import lru_cache
 import io
 import math
 import struct
-import argparse
-import time
 from pathlib import Path
 import numpy as np
 from PIL import Image
-from .atlas import Surface,REGIONS,CELL,landforms
+from .atlas import CELL,landforms
 from .records import DATA,P
 from .signs import N,dds
 from . import distant_water
@@ -37,9 +35,6 @@ def filenames(r,level,x,y):
     yield DATA/f'meshes/landscape/lod/{key}/{key}{tail}.nif'
     for kind in ('Diffuse','Normals'):
         yield DATA/f'textures/landscape/lod/{key}/{kind}/{key}.n{tail}.dds'
-def paths(r):
-    yield settings(r)
-    for args in tiles(r):yield from filenames(r,*args)
 
 def topology(intervals=INTERVALS):
     grid=intervals+1
@@ -357,25 +352,3 @@ def images(t,rgb,level,x,y):
     normal=np.stack((-gx*nz+128,-gy*nz+128,nz+128),axis=2)
     for a in (g,normal):
         yield Image.fromarray(np.clip(a[1:-1,-2:0:-1],0,255).astype('u1'))
-
-def prepare(t):
-    r=t.r
-    conf=settings(r)
-    conf.parent.mkdir(exist_ok=True,parents=True)
-    conf.write_bytes(P('<3I4hI',4,16,64,-32,-32,31,31,4))
-    rgb=albedo(t)
-    for count,key in enumerate(tiles(r),1):
-        mesh,day,normal=filenames(r,*key)
-        for p in (mesh,day,normal):p.parent.mkdir(parents=True,exist_ok=True)
-        raw=layer(t,*key)
-        mesh.write_bytes(raw)
-        for path,im in zip((day,normal),images(t,rgb,*key)):
-            dds(im,path.stem,path.parent)
-    print(r.key,count,'terrain tiles',flush=True)
-
-if __name__=='__main__':
-    p=argparse.ArgumentParser()
-    p.add_argument('regions',nargs='*',type=int)
-    a=p.parse_args()
-    for r in REGIONS:
-        if not a.regions or r.number in a.regions:began=time.time();prepare(Surface(r));print(round(time.time()-began),'s',flush=True)

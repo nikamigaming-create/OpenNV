@@ -44,12 +44,9 @@ class Ruin:
 def ruins(r):
     # The straight and the ramp have a column at the origin. Align the
     # carriageway between the first two piers. The curve has a central arch.
+    # Only where a great interchange stood: one in every stretch made all eight look alike.
     sites={
-     1:((CURVE,30,-10,.98),(RAMP,-34,185,1.14)),
-     2:((SPAN,-30,5,1.12),),
      3:((RAMP,-37,176,1.19),),
-     5:((CURVE,29,10,1.04),),
-     6:((SPAN,-32,182,1.23),),
      7:((CURVE,-39,-13,.91),),
      8:((RAMP,29,-4,1.14),)}
     for model,station,yaw,scale in sites.get(r.number,()):

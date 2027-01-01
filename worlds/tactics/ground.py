@@ -188,8 +188,6 @@ class Ground(classic.Ground):
         raw = super().cell(x, y)
         return raw.replace(sub('BTXT', P('<I', classic.DIRT))[6:], P('<I', self.base))
 
-    def albedo(self): return np.clip(self.color.astype('f4') * BRIGHTEST ** (1 / GAMMA) * .82, 8, 235).astype('u1')
-
     def drop(self, places):
         """How far each place, in game units, has to move up or down because the terrain is coarser than the original."""
         places = np.atleast_2d(places)

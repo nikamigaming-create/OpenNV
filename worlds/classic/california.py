@@ -6,14 +6,16 @@ The hand-made places always stand where they are. Eight roadside spots and the r
 import math
 import numpy as np
 from ..crosscountry.records import sub,rec,ref,marker,P
-from .growth import forms
-from .ground import Ground,field,smooth,DIRT,SAND,CELL
+from .growth import forms,plant
+from .ground import Ground,field,smooth,DIRT,SCRUB,BARE,STONY,ROCK,SAND,ASPHALT,CELL
 from .source import M
 HX,HY=22,9
 GATE,FORK,JOIN=83000,62000,-52000
 # Along the valley, which way (0 interstate, 1 lake track), side of the road.
 SPOTS=((43000,0,1),(23500,0,-1),(-14500,0,1),(-45500,0,-1),(33000,1,1),(14500,1,-1),(-21500,1,1),(-37000,1,-1))
 XMARK,HEAD=0x3b,0x34
+# The game can leave the grass of one world hanging in the next one. So none grows on the squares that are loaded at a gate.
+QUIET=GATE-4*CELL
 PASS,END=GATE+1200,HX*CELL-1100           # behind a gate the road leaves through a pass, round a bend, so nobody sees where it stops
 
 class Road:
@@ -58,7 +60,11 @@ class Strip(Ground):
     def _valley(self):
         wear=smooth(3.4,1.4,self.track);self.sand=np.maximum(self.sand,self.lake*.92);self.scrub*=(1-self.lake)*(1-wear);self.stony*=1-self.lake;self.rock*=1-self.lake
         pale=self.color.astype('f4');pale+=(np.array([250,240,215])-pale)*(self.lake*.6)[...,None];pale*=(1-.2*wear)[...,None];self.color=np.clip(pale,40,255).astype('u1')
-        form=[f for f,_ in self.layers];self.layers=tuple(zip(form,(None,self.scrub,self.stony,self.rock,self.sand,self.tar)))
+        bare=self.scrub*smooth(QUIET,QUIET+2400,np.abs(self.X));self.layers=((DIRT,None),(SCRUB,self.scrub-bare),(BARE,bare),(STONY,self.stony),(ROCK,self.rock),(SAND,self.sand),(ASPHALT,self.tar))
+    def grows(self,x,y):
+        """On the slopes and the plain, and neither on the dry lake nor on the lower track."""
+        i=np.clip(np.rint((x-self.x0)/128).astype(int)+1,0,len(self.x)-1);j=np.clip(np.rint((y-self.y0)/128).astype(int)+1,0,len(self.y)-1)
+        return (np.abs(x)<END)&(np.abs(y)<HY*CELL-300)&(self.lake[j,i]<.05)&(self.track[j,i]>5.5)
 
 def stops(road):
     """Name, middle, half extents in metres, map icon."""
@@ -114,8 +120,15 @@ def build(road,g,base):
     state_line(s);mercury(s);convoy(s);(camp if road.first else ranch)(s);the_cut(s);[spot(s,n,*row,rng) for n,row in enumerate(SPOTS)];signs(s,rng)
     # Last, so that whatever a script knows by its number keeps it.
     passes(s);(leaving_town if road.first else mended)(s);(overpass if road.first else customs)(s)
+    growth(s)
     for name,x,y,_,_,icon in g.places:s.fixed+=marker(s.id(),name,(x,y,float(g.z(x,y))+60),icon=icon)
     return s
+
+def growth(s):
+    """The same plants and rocks as in the open country of the old lands, clear of everything that was put here by hand."""
+    spots=np.array([(x,y) for x,y,_ in s.loose])
+    used=lambda x,y,metres:(np.abs(spots-(x,y)).max(1)<(metres+2)*M).any()
+    for form,x,y,z,yaw,size in plant(s.g,used):s.put(form,x,y,yaw,z=z,scale=size)
 
 def signs(s,rng):
     road,side=s.road,s.road.side

@@ -1,49 +1,68 @@
-"""What stands far away is the thing one finds on arrival, and no thing hides a road sign."""
+"""What stands far away is what always stands there, out of the files that the near thing comes from, and no thing hides a road sign."""
+import struct
 import unittest
 from types import SimpleNamespace
-from unittest import mock
 
 import numpy as np
 
-from worlds.classic import far
 from worlds.crosscountry import skyline
+from worlds.crosscountry.atlas import REGIONS
+from worlds.crosscountry.records import ESP, group, rec, ref, sub
+from worlds.crosscountry.switches import parent
 from worlds.crosscountry.world import Scene
+from worlds.farland import make, survey
+from worlds.plugin_records import fields
 
-SHACK, MUG = 0x100, 0x200
-
-
-def box(size):
-    """A flat square of two faces, as the far writer keeps a shape."""
-    corners = np.array([(0, 0, 0), (size, 0, 0), (size, size, 0), (0, size, 0)], dtype=float)
-    return corners, np.array([(0, 1, 2), (0, 2, 3)]), np.ones((2, 3))
+SHACK = 0x100
 
 
 class Skyline(unittest.TestCase):
-    def cooked(self, distant):
-        """The rows that reach the writer, for a stretch with these things in it."""
-        with mock.patch.object(skyline, 'models', lambda wanted: {base: str(base) for base in wanted}), \
-                mock.patch.object(far, 'stock', lambda names: {str(SHACK): box(400), str(MUG): box(10)}), \
-                mock.patch.object(far, 'write', return_value=(1, 2, 2, 0)) as write:
-            skyline.cook(SimpleNamespace(r=SimpleNamespace(key='FCWR1'), distant=distant))
-        return write.call_args.args[2]
+    def thing(self, **more):
+        """A shack as a stretch writes it, and as the far land reads it."""
+        raw = ref(0x200, SHACK, (5, 6, 7), 30, pitch=10, roll=20, scale=1.5, **more)
+        return survey._thing(dict(fields(raw[24:])))
 
     def test_a_far_thing_stands_as_the_near_one_does(self):
-        (_, x, y, z, turn, scale), = self.cooked([(SHACK, 5, 6, 7, (30, 10, 20), 1.5)])
-        self.assertEqual((x, y, z, scale), (5, 6, 7, 1.5))
-        np.testing.assert_allclose(turn, skyline.turned(30, 10, 20))
+        base, x, y, z, turn, scale = self.thing()
+        self.assertEqual((base, x, y, z, scale), (SHACK, 5, 6, 7, 1.5))
+        np.testing.assert_allclose(turn, np.radians((10, 20, 30)), atol=1e-6)
 
-    def test_small_things_are_left_out_unless_they_are_scaled_up(self):
-        self.assertEqual(self.cooked([(MUG, 0, 0, 0, (0, 0, 0), 1)]), [])
-        self.assertEqual(len(self.cooked([(MUG, 0, 0, 0, (0, 0, 0), 30)])), 1)
+    def test_what_stands_there_with_one_way_of_a_road_only_does_not_show(self):
+        for choice in range(4):
+            for when in (False, True):
+                self.assertIsNone(self.thing(extra=parent(REGIONS[0], choice, when)))
 
-    def test_a_base_without_a_shape_is_left_out(self):
-        self.assertEqual(self.cooked([(0x300, 0, 0, 0, (0, 0, 0), 1)]), [])
+    def test_what_has_a_lock_or_a_door_shows(self):
+        self.assertIsNotNone(self.thing(extra=sub('XLOC', struct.pack('<B19x', 25))))
 
-    def test_thinning_keeps_the_largest_faces(self):
-        corners = np.array([(0, 0, 0), (1, 0, 0), (0, 1, 0), (9, 0, 0), (0, 9, 0)], dtype=float)
-        faces = np.array([(0, 1, 2), (0, 3, 4)])
-        np.testing.assert_array_equal(far.largest(corners, faces, 1), [1])
-        np.testing.assert_array_equal(far.largest(corners, faces, 2), [0, 1])
+    def test_birds_and_smoke_do_not_hang_still_in_the_air(self):
+        plugin = rec('TES4', 0, b'') + group('STAT', 0, rec('STAT', SHACK, sub('MODL', b'Architecture\\Shack.nif\0'))
+                                             + rec('STAT', SHACK + 1, sub('MODL', b'Effects\\Ambient\\FXVultures.nif\0')))
+        self.assertEqual(survey.bases(plugin, ()), {SHACK: ('STAT', 'architecture\\shack.nif')})
+
+
+class Country(unittest.TestCase):
+    def test_each_stretch_has_its_own_mountains_which_begin_low(self):
+        """No wall stands behind the border, and the plains stay plain."""
+        out = np.array((0., 12000., 80000.))
+        x, y = (v.ravel() for v in np.meshgrid(np.arange(-90, 91) * 2000., np.arange(-90, 91) * 2000.))
+        highest = {}
+        for r in REGIONS:
+            near, hills, far = (skyline.ranges(r, x, y, way).mean() for way in out)
+            self.assertLess(near, hills)
+            self.assertLess(2 * hills, far)
+            highest[r.name] = far
+        self.assertEqual(min(highest, key=highest.get), 'The High Plains')
+
+    def test_the_road_finds_its_masters_and_its_archives(self):
+        try:
+            home = make.home(ESP)
+        except FileNotFoundError as missing:
+            self.skipTest(f'{missing} is not on this computer')
+        names = [path.name for path in home.games]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertLess(names.index('Fallout3 - Meshes.bsa'), names.index('TaleOfTwoWastelands - Main.bsa'))
+        self.assertEqual(set(home.beyond), {r.key for r in REGIONS})
 
 
 class Signs(unittest.TestCase):

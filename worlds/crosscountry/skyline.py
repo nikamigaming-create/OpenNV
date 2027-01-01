@@ -1,38 +1,34 @@
-"""What stands beyond the loaded squares: the same models that stand there when one arrives, thinned out.
+"""What one sees beyond the loaded squares of the road: its ground and everything that always stands there.
 
-The game draws the things round the traveller itself. Further out it only draws what lies in these tiles, and it takes a
-square out of them as soon as that square loads. So a far thing stands where the near one stands and has its shape and
-its colours. The Fallout 1 and 2 worlds use the same writer.
+``worlds.farland`` makes it out of the finished plugin, as it does for Fallout 1, 2 and Tactics. This is what is different
+here: the masters and archives of Tale of Two Wastelands, and the mountains of each stretch. What exists only with one way
+of a road has a parent in the plugin, and nothing that has one goes into the far land.
 """
-import numpy as np
+from functools import partial
 
-from ..classic import far
-from .records import DATA, sources
-from .strewn import turned
+from ..farland.ground import relief
+from ..farland.make import Home
+from .atlas import REGIONS, landforms
+from .records import GAME, MASTERS, sources
 
-SEEN = 300                  # the smallest thing that still shows at the edge of the loaded squares
-KINDS = (b'STAT', b'MSTT', b'TREE', b'ACTI', b'FURN', b'DOOR')
-
-
-def models(wanted):
-    """Which model each base wears, as the far writer names them."""
-    found = {}
-    for source in sources():
-        for kind in KINDS:
-            for base, fields in source.named(kind):
-                if base in wanted:
-                    found[base] = dict(fields).get(b'MODL', b'')[:-1].decode('cp1252').replace('\\', '/').lower().removesuffix('.nif')
-    return {base: name for base, name in found.items() if name}
+KINDS = 'Meshes', 'Textures', 'Textures2', 'Main'
 
 
-def cook(scene):
-    """Writes the tiles of one stretch."""
-    names = models({row[0] for row in scene.distant})
-    shapes = far.stock(names.values())
-    placed = []
-    for base, x, y, z, turn, scale in scene.distant:
-        shape = shapes.get(names.get(base))
-        if shape is not None and np.ptp(shape[0], axis=0).max() * scale >= SEEN:
-            placed.append((shape, x, y, z, turned(*turn), scale))
-    tiles, triangles, fullest, thinned = far.write(scene.r.key, DATA, placed)
-    print(scene.r.key, tiles, 'far tiles', len(placed), 'things', triangles, 'triangles, at most', fullest, 'in one,', thinned, 'of them thinned', flush=True)
+def archives():
+    """The archives with models and pictures, the one that wins last. A mod that brings its own copy wins over the game's folder."""
+    folders = [*dict.fromkeys(source.path.parent for source in reversed(list(sources()))), GAME]
+    names = [f'{stem} - {kind}.bsa' for stem in ('Fallout', *(name[:-4] for name in MASTERS)) for kind in KINDS]
+    found = (next((folder / name for folder in folders if (folder / name).is_file()), None) for name in names)
+    return [path for path in found if path]
+
+
+def ranges(r, x, y, out):
+    """How high the country lies ``out`` units past the border of a stretch: low rises first, then hills, and the mountains only far out.
+    Three lines behind each other, and not one wall behind the border."""
+    hills, mountains = landforms.fade((out - 9000) / 16000), landforms.fade((out - 34000) / 42000)
+    return 230 + r.peak * relief(x, y, r.seed) * (.16 + .3 * hills + .95 * mountains)
+
+
+def home():
+    """What the far land of the road is made from."""
+    return Home(tuple(sources()), tuple(archives()), {r.key: partial(ranges, r) for r in REGIONS})
