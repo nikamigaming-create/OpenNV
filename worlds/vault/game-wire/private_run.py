@@ -100,11 +100,36 @@ def faults():
     return written.read_text(errors='replace')[-6000:] if written.is_file() else 'no faults written'
 
 
+def words_shown(number):
+    """All that the windows of a program say, the text in an error box too."""
+    import ctypes
+    from ctypes import wintypes
+    user, said = ctypes.windll.user32, []
+    each = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def read(window, _):
+        text = ctypes.create_unicode_buffer(600)
+        user.SendMessageTimeoutW(window, 0x000D, 600, text, 2, 500, None)
+        said.append(text.value)
+        return True
+
+    def top(window, _):
+        owner = wintypes.DWORD()
+        user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+        if owner.value == number:
+            read(window, 0)
+            user.EnumChildWindows(window, each(read), 0)
+        return True
+    user.EnumWindows(each(top), 0)
+    return [text for text in said if text.strip()]
+
+
 def silent_start(games):
     """Says what is known of a game that started and never spoke: its work, its answer and the faults it wrote down."""
     print('Silent start: games', games, 'state', wire.state(), flush=True)
     for number in games:
         subprocess.run(['powershell', '-NoProfile', '-Command', f'Get-Process -Id {number} | Format-List CPU,Responding,WorkingSet64,MainWindowTitle'], check=False)
+        print('Its windows say', words_shown(int(number)), flush=True)
     print(faults(), flush=True)
 
 

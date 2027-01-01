@@ -6,6 +6,7 @@ FC_MATRIX: "chain" goes through all pairs of lands in one walk, FC_PART "1/2" on
 "boxed:131" does it with a message popping up in the cab, as the add-ons send them. "fresh" is the other half of the question: somebody
 who began in one land comes into another for the first time. The drives are cut short, as in second_wire. Everything after them is the mod's own.
 """
+import collections
 import os
 import time
 
@@ -133,13 +134,38 @@ def walk():
     follow(steps[max(0, (part - 1) * size - 1):part * size], lands)
 
 
+def made(since):
+    """What the game has made new since a number of its own, counted by what it is. Says the last number too."""
+    found, empty, last = collections.Counter(), 0, since
+    while empty < 4000:
+        number = wire.script(f'int i\nbegin function {{}}\nlet i := {last + empty + 1}\nwhile i < {last + empty + 1001}\nif BuildRef 255 i\nSetFunctionValue i\nreturn\nendif\nlet i += 1\nloop\nSetFunctionValue 0\nend')
+        try:
+            number = int(float(number))
+        except ValueError:
+            trips.say('made', 'no answer after', last, number)
+            break
+        if not number:
+            empty += 1000
+            continue
+        last, empty = number, 0
+        thing = f'ref r\nbegin function {{}}\nlet r := BuildRef 255 {number}\nif IsReference r\nlet r := r.GetBaseForm\nendif\nSetFunctionValue r\nend'
+        found[wire.script(thing)] += 1
+    return last, found
+
+
 def follow(steps, lands, boxed=False):
     trips.been(steps[0], *lands)
-    wrong = []
+    wrong, last = [], 0
+    if telling := os.environ.get('FC_MADE'):
+        last, found = made(last)
+        trips.say('made before', last, sum(found.values()), *(f'{name} x{many}' for name, many in found.most_common(12)))
     for before, land in zip([None, *steps], steps):
         pair = f'{LANDS.get(before, "home")} > {LANDS[land]}'
         fault = go_and_return(land, boxed)
         trips.say('PAIR', pair, fault or 'good')
+        if telling:
+            last, found = made(last)
+            trips.say('made', last, sum(found.values()), *(f'{name} x{many}' for name, many in found.most_common(12)))
         if fault:
             wrong.append((pair, fault))
             break
