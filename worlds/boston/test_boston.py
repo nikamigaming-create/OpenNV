@@ -2,6 +2,7 @@
 
 python -m unittest worlds.boston.test_boston
 """
+from dataclasses import replace
 import struct
 import tempfile
 import unittest
@@ -17,6 +18,7 @@ from worlds.boston.certain import settled
 from worlds.boston.pex import Function, Name, Object, Property
 from worlds.boston.translate import Book, Context, given, translate
 from worlds.cast import native, texture
+from worlds.cast.piece import Piece
 from worlds.plugin_records import fields
 
 N = Name
@@ -546,6 +548,14 @@ class People(unittest.TestCase):
         share = (dots[..., 3] > .27).mean()
         small = texture.as_full(Image.fromarray((dots * 255).astype('u1')).resize((16, 16), Image.BOX), dots[..., 3], .27)
         self.assertGreaterEqual((np.asarray(small)[..., 3] > .27 * 255).mean(), share)
+
+    def test_a_face_that_speaks_names_every_mood_and_glance(self):
+        where = np.array([[0, 0, 1.6], [.1, 0, 1.6], [0, 0, 1.7]])
+        one = Piece(where, np.zeros((3, 2)), np.array([[0, 1, 2]]), np.arange(3), normals=np.tile([0., 1, 0], (3, 1)), weights=np.ones((3, 1)))
+        counts = lambda piece: struct.unpack_from('<2I', native.movements(piece)[0], 8 + 4 * 7)
+        self.assertEqual(counts(replace(one, moves={'Aah': np.full((3, 3), .01)})), (38, 8))
+        self.assertIn(b'MoodNeutral\0', native.movements(replace(one, moves={'Aah': np.full((3, 3), .01)}))[0])
+        self.assertEqual(counts(replace(one, moves={'LookUp': np.full((3, 3), .01)})), (0, 1))          # an eyeball says nothing
 
     def test_solid_hair_stays_solid_in_a_smaller_picture(self):
         dots = np.zeros((64, 64, 4))

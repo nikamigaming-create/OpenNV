@@ -225,9 +225,14 @@ def small(moves):
 
 
 def movements(piece):
-    """The .tri of a part, and how many points it counts. Speech and moods are moves; lids and glances are places."""
+    """The .tri of a part, and how many points it counts. Speech and moods are moves; lids and glances are places.
+
+    A part that speaks names every mood and glance, also those that leave it as it is, as the game's own faces do: near the player
+    the game asks for the neutral mood, and a face without it vanishes."""
     points = (piece.points * UNIT - head_place()).astype('<f4')
     seen = {k: v for k, v in piece.moves.items() if np.abs(v).max() > 1e-6}
+    if any(k in seen for k in SPOKEN):
+        seen = {**dict.fromkeys((*SPOKEN, *LIDS), np.zeros_like(piece.points)), **seen}
     spoken = [k for k in SPOKEN if k in seen]
     lids = {k: np.flatnonzero(np.abs(seen[k]).max(1) > 1e-6) for k in LIDS if k in seen}
     places = np.concatenate([points[rows] + (seen[k][rows] * UNIT).astype('<f4') for k, rows in lids.items()] or [np.zeros((0, 3), '<f4')])

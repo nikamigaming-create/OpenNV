@@ -75,6 +75,7 @@ Game runs start from a real terminal, because Steam is missing in other places. 
 **Fallout 4's own characters.** Nothing is modelled. What the files give:
 - Everybody with a name has a finished face below `facegendata`, with hair, eyes, mouth and beard as shapes of their own. Each shape has the name of its head part's record, and that says what it is.
 - The movements of a face are the same kind of file in both games (`FRTRI003`). Fallout 4 has about fifty small ones, such as an open jaw or one raised brow. New Vegas wants sounds and moods. `SPEAKS` in `character.py` mixes the one out of the other.
+- New Vegas wants all 38 moods and sounds and all 8 glances named in that file, also the ones that move nothing. Without them Piper's face was there at four metres and gone at two, in the headset. That is the likely reason; `face.cmd` and the guest film look at it.
 - A finished face sometimes has a few points more than the file that moves it. They are matched by their place in the picture.
 - The two skeletons are nearly the same size. Each bone has a partner, and every point goes along with the bones that hold it. Soles stay level. Cloth that swings in Fallout 4 follows the hips and legs.
 - Most shapes are measured from the head, some hats from the floor. The bones of the shape tell which.
