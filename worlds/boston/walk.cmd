@@ -1,7 +1,7 @@
 @echo off
 rem walk.cmd <folder of baked versions> <version> [more versions]: walks each in a private New Vegas, one after the other, in the shared queue.
 rem Start it from a real terminal, not from inside another program: the game looks for Steam. OPENNV is the main checkout.
-rem FC_BOSTON_GRAPHICS, if set, is the folder of our own graphics layer. Those walks are kept apart as <version>-layer.
+rem FC_BOSTON_GRAPHICS, if set, is the folder of our own graphics layer. Those walks are kept apart as <version>-layer, with FC_BOSTON_SMOOTH=1 as <version>-layer-smooth.
 setlocal
 if "%OPENNV%"=="" set OPENNV=D:\code\OpenNV
 set HERE=%~dp0.
@@ -20,6 +20,7 @@ robocopy "%OPENNV%\local\game-wire\obj\timing" "%WIRE%\obj\timing" /e /njh /njs 
 if not exist "%FC_BOSTON_OUT%" mkdir "%FC_BOSTON_OUT%"
 set LAYERED=
 if not "%FC_BOSTON_GRAPHICS%"=="" set LAYERED=-layer
+if "%LAYERED%"=="-layer" if "%FC_BOSTON_SMOOTH%"=="1" set LAYERED=-layer-smooth
 :next
 shift /1
 if "%~1"=="" goto done

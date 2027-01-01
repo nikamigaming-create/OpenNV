@@ -2,7 +2,7 @@
 
 FC_BOSTON names the folder of the baked version, FC_BOSTON_ROUTE the way, FC_BOSTON_DRAWS the built draw counter, FC_BOSTON_OUT a folder for
 the numbers and a few pictures, FC_BOSTON_FOLK the people who live there, if any. FC_BOSTON_GRAPHICS names a folder with a graphics layer of our own
-(OpenNV/Graphics/d3d9.dll); without it the game draws through Windows. The walker's own forward key moves him. The test only turns his head, where a player has the mouse.
+(OpenNV/Graphics/d3d9.dll); without it the game draws through Windows. FC_BOSTON_SMOOTH=1 adds that folder's Smooth Land, as players have it. The walker's own forward key moves him. The test only turns his head, where a player has the mouse.
 """
 import hashlib
 import json
@@ -29,7 +29,8 @@ from worlds.boston.person import do, follow, here, put, settled, toward
 
 BUILD = Path(os.environ['FC_BOSTON'])
 GRAPHICS = os.environ.get('FC_BOSTON_GRAPHICS')
-NAME = BUILD.name + '-layer' * bool(GRAPHICS)                         # the same version over Windows and over our layer: kept apart
+SMOOTH = bool(GRAPHICS) and os.environ.get('FC_BOSTON_SMOOTH') == '1'
+NAME = BUILD.name + '-layer' * bool(GRAPHICS) + '-smooth' * SMOOTH     # the same version in each way to draw it: kept apart
 ROUTE = json.loads(Path(os.environ['FC_BOSTON_ROUTE']).read_text())
 OUT = Path(os.environ['FC_BOSTON_OUT'])
 LAYER = Path(__file__).resolve().parents[2] / 'local/flat-capture/build/d3d9.dll'     # tools/OpenNV.FlatCapture/build.cmd makes it
@@ -58,9 +59,14 @@ def prepare(root):
         layer = root / 'game/FCGraphics.dll'
         shutil.copyfile(Path(GRAPHICS) / 'OpenNV/Graphics/d3d9.dll', layer)
         os.environ['FC_DIRECT3D'] = str(layer)                        # the private display hands the game's calls on to it
-        say('layer', sha256=hashlib.sha256(layer.read_bytes()).hexdigest())
+        shaders = OUT.parent / 'shaders'                              # kept from run to run, as a player's copy keeps them
+        kept = sum(f.stat().st_size for f in shaders.rglob('*') if f.is_file()) if shaders.is_dir() else 0
+        shaders.mkdir(exist_ok=True)
+        os.environ['DXVK_SHADER_CACHE_PATH'] = str(shaders)
+        say('layer', sha256=hashlib.sha256(layer.read_bytes()).hexdigest(), shaders_kb=kept >> 10)
     people = {'Folk': Path(FOLK)} if FOLK else {}
-    return {'Boston': BUILD, **people, 'Draws': Path(os.environ['FC_BOSTON_DRAWS']), 'Test keyboard': private_keys.adapter()}
+    smooth = {'Smooth Land': Path(GRAPHICS)} if SMOOTH else {}
+    return {'Boston': BUILD, **people, **smooth, 'Draws': Path(os.environ['FC_BOSTON_DRAWS']), 'Test keyboard': private_keys.adapter()}
 
 
 def say(what, **told):
