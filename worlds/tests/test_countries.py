@@ -81,7 +81,8 @@ class Lands(unittest.TestCase):
         for r in REGIONS:
             seen = looks(r.number)
             for one, other, a, b in zip(countries.LANDS[r.number - 1], countries.LANDS[r.number - 1][1:], seen, seen[1:]):
-                self.assertGreater(np.linalg.norm(a - b), APART, f'{r.name}: {one.name} {a.round()} and {other.name} {b.round()}')
+                with self.subTest(stretch=r.name, lands=(one.name, other.name)):
+                    self.assertGreater(np.linalg.norm(a - b), APART, f'{a.round()} and {b.round()}')
 
     def test_a_quarter_cell_has_no_more_layers_than_the_games_own(self):
         for r in REGIONS:
