@@ -135,38 +135,35 @@ def walk():
     follow(steps[max(0, (part - 1) * size - 1):part * size], lands)
 
 
-def there(first, stop_at_first=False):
-    """The last number, or the first one, that the game has given to something it made itself, out of the thousand from ``first`` on. 0 for none."""
-    # BuildRef makes a reference out of any number. Only IsFormValid says whether something has it. The game takes no reference called r.
-    done = 'SetFunctionValue i\nreturn' if stop_at_first else 'let iLast := i'
-    return int(float(wire.script(f'int i\nint iLast\nref rThing\nbegin function {{}}\nlet i := {first}\nwhile i < {first + 1000}\nlet rThing := BuildRef 255 i\n'
-                                 f'if IsFormValid rThing\n{done}\nendif\nlet i += 1\nloop\nSetFunctionValue iLast\nend')))
+def there(first, last, test, done):
+    """What ``done`` leaves of the numbers from ``first`` to ``last`` that pass the test, out of those the game gives to what it makes itself. 0 for none."""
+    # BuildRef makes a reference out of any number, so it has to be tested. The game takes no reference called r.
+    return int(float(wire.script(f'int i\nint iLast\nref rThing\nbegin function {{}}\nlet i := {first}\nwhile i <= {last}\nlet rThing := BuildRef 255 i\n'
+                                 f'if {test} rThing\n{done}\nendif\nlet i += 1\nloop\nSetFunctionValue iLast\nend')))
 
 
-def newest():
-    """The last number that the game has given to something it made itself."""
-    if there(NEVER):
+def newest(last=0):
+    """The last number that the game has given to something it made itself, from one that it is known to have reached."""
+    if there(NEVER, NEVER + 999, 'IsFormValid', 'let iLast := i'):
         raise RuntimeError('The game says that every number exists')
-    last = empty = 0
-    first = 1
+    first, empty = last + 1, 0
     while empty < 4:
-        found = there(first)
+        found = there(first, first + 999, 'IsFormValid', 'let iLast := i')
         first += 1000
         last, empty = (found, 0) if found else (last, empty + 1)
     return last
 
 
 def made(since):
-    """What the game has made new since a number of its own, counted by what it is. Says the last number too."""
-    found, empty, last = collections.Counter(), 0, since
-    while empty < 4000:
-        number = there(last + empty + 1, stop_at_first=True)
-        if not number:
-            empty += 1000
-            continue
-        last, empty = number, 0
-        thing = f'ref rThing\nbegin function {{}}\nlet rThing := BuildRef 255 {number}\nif IsReference rThing\nlet rThing := rThing.GetBaseForm\nendif\nSetFunctionValue rThing\nend'
-        found[wire.script(thing)] += 1
+    """What the game has put into its lands since a number of its own, counted by what it is. Says the last number too."""
+    # Every question asked here makes something new as well. So the end is settled first, and only what stands somewhere counts.
+    found, last, number = collections.Counter(), newest(since), since
+    while number < last:
+        until = min(number + 1000, last)
+        thing = there(number + 1, until, 'IsReference', 'SetFunctionValue i\nreturn')
+        number = thing or until
+        if thing:
+            found[wire.script(f'ref rThing\nbegin function {{}}\nlet rThing := BuildRef 255 {thing}\nSetFunctionValue (rThing.GetBaseForm)\nend')] += 1
     return last, found
 
 

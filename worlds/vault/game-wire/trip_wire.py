@@ -21,6 +21,7 @@ if FRESH:
     ISSUED = seed.SEED.with_name('first-shift')
 PORTRAIT = ISSUED / 'portrait.jpg' if FRESH else ISSUED.with_name('rt-portrait.jpg')
 TITLE = 'FCDispatchSigned'
+FIRST_ANSWER = 90                               # seconds
 
 
 def prepare(root):
@@ -86,6 +87,10 @@ def load(profile):
     print(wire.order('console', 'load ' + TITLE, 12), flush=True)
     require(wire.wait('cell', '000800 kind 57', 45) and wire.wait('loading', '0', 18), True, 'private signed load')
     time.sleep(3)
+    # The first start with new files can stand still for long. Say how long, and do not take it for a fault of the save.
+    began = time.monotonic()
+    answer = wire.script('1', FIRST_ANSWER)
+    print('first answer after the save', answer, round(time.monotonic() - began, 1), 's', flush=True)
     verify_identity()
 
 
