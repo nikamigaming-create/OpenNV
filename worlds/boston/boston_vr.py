@@ -41,7 +41,7 @@ REST_L, REST_R = (-.20, 1.27, -.41, 10, 30, -14), (.20, 1.27, -.41, -10, 30, 14)
 STREET, ALONG = (31264, -11296, 495), 165              # 39 clear metres down the middle of the block, past the truck
 READY = 2.7                                             # he looks at his hands first, then he walks
 MACHINE, BEFORE = (27008, -13590, 507), (27008, -13890, 505)     # the front of the cigarette machine at the street, and four metres before it
-ARM = 50                                                # so far from its front he stops: an arm half stretched
+ARM = 72                                                # so far from its front he lets go of the stick, and comes to rest an arm's length away
 UNIT = 70                                               # units in a metre
 
 
@@ -136,22 +136,21 @@ def approach(seconds, seed=5):
 
 
 def knock(target, seed=3):
-    """Two taps with a finger on something in front of him, a moment to listen, and then the flat hand on it. ``target`` in metres."""
+    """He looks down at it, taps on it twice with a finger, listens, taps once more, and lays his flat hand on it. ``target`` in metres."""
     x, y, z = target
     p = person(seed=seed)
-    p.glance(.3, (2, 6, 0), .6)                                                  # looks it up and down first
-    p.glance(1.2, (3, -17, 1), .6)
-    p.reach('r', 1.5, (x + .05, y - .02, z + .27, -4, 4, 20), .75, arc=(.03, .03, 0))
-    p.touch('r', 1.6, 4.0, 'secondary', 'stick').squeeze('r', 1.6, .75, .25)     # a pointing finger: the others are closed
-    for at in (2.4, 2.78):
-        p.reach('r', at, (x, y, z + .15, -3, 1, 14), .12, lean=.5)
-        p.reach('r', at + .15, (x + .02, y + .01, z + .23, -4, 5, 18), .2)
-    p.glance(3.2, (-9, -9, 7), .5)                                               # did that sound hollow?
-    p.squeeze('r', 3.9, 0, .3)
-    p.reach('r', 4.0, (x + .02, y + .03, z + .13, -6, 42, 6), .6)                # the flat hand stays on it
-    p.reach('l', 4.1, (x - .24, y - .10, z + .24, 8, 30, -10), .8)
-    p.glance(4.2, (1, -14, 0), .5)
-    return p
+    p.glance(.2, (2, -16, 0), .6)                                                # looks it up and down first
+    p.glance(1.1, (3, -33, 1), .7)
+    p.reach('r', 1.4, (x + .04, y + .06, z + .12, -4, 4, 20), .8, arc=(.03, .03, 0))
+    p.touch('r', 1.5, 5.6, 'secondary', 'stick').squeeze('r', 1.5, .75, .25)     # a pointing finger: the others are closed
+    for at in (2.5, 3.0, 4.6):
+        p.reach('r', at, (x, y, z, -3, 1, 14), .16, lean=.5)
+        p.reach('r', at + .2, (x + .02, y + .05, z + .10, -4, 5, 18), .24)
+    p.glance(3.6, (-7, -27, 6), .5)                                              # did that sound hollow?
+    p.glance(4.4, (3, -33, 1), .4)
+    p.squeeze('r', 5.4, 0, .3)
+    p.reach('r', 5.5, (x + .02, y + .02, z - .02, -6, 42, 6), .6)                # the flat hand stays on it
+    return p.glance(5.8, (1, -31, 0), .5)
 
 
 def wrist(seed=7):
@@ -291,7 +290,7 @@ def wristboy():
 
 
 def machine():
-    """He walks up to the cigarette machine, taps on it, and opens it."""
+    """He walks up to the cigarette machine and taps on it."""
     put(BEFORE)
     face(0)
     time.sleep(3)
@@ -309,14 +308,11 @@ def machine():
         turned = math.radians(float(wire.script('player.GetAngle Z')))
         aside, ahead = (MACHINE[0] - x) / UNIT, (MACHINE[1] - y) / UNIT
         say('at the machine', metres=round(ahead, 2), aside=round(aside, 2))
-        act(knock((aside * math.cos(turned) - ahead * math.sin(turned) + .1, 1.27, -ahead)), 'knock', 4)
-        time.sleep(4.9)
+        act(knock((aside * math.cos(turned) - ahead * math.sin(turned) + .08, 1.18, -ahead)), 'knock', 4)
+        time.sleep(6.6)
         say('seen by the hand', ref=wire.script('GetCrosshairRef'))
-        headset('btn a press 160')
-        time.sleep(1.5)
-        say('opened', menu=wire.script('GetActiveMenuMode'))
 
-    film('machine', 14, go)
+    film('machine', 15, go)
 
 
 def run(profile):

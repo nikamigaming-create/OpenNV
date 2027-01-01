@@ -93,7 +93,9 @@ Measured so far on the same path, 60 pictures a second in flat, 90 in the simula
 | 4 cells, untouched pieces, flat | 2,694,430, 11,747 | 21 s | 53.9 ms, 41 and 99 frames over 25 ms on the two laps | 9,722 | 2,217, then 620 MB there |
 | 4 cells, melded, flat | 1,423,593, 1,016 | 3.7 s | 22.8 ms, none over 25 ms | 1,042 | 2,217, 1,562, 1,699 MB |
 | 4 cells, melded and sharper, VR | 1,730,021, 966 | 4.1 s | not measured: 63 to 90 pictures a second in eight directions, 75 walking | not measured | 1,340, 1,257, 1,256 MB |
-| 25 cells, melded, VR | 9,350,051, 6,219 | 6.3 s | not measured: 77 to 91 in eight directions, 83 walking | not measured | 1,396, 570, 380 MB |
+| 25 cells, melded, VR | 9,350,051, 6,219 | 4.4 to 6.3 s | not measured: 51 to 90 in eight directions, 77 to 83 walking | not measured | 1,396, 558 to 570, 377 to 380 MB |
+
+The 25 cells at full size are not stable: one of three longer VR runs ended in a crash, with 66 MB of address space left and 5 MB in the largest piece. The four cells kept 940 MB free through the same kind of run.
 
 Drawn and solid shapes differ in 11 places in the melded block, and in 67 among the untouched pieces. The whole outdoor Commonwealth holds about 669,000 placed things, 17 times what these 25 cells hold, and the 1,186 indoor cells about 527,000 more.
 
