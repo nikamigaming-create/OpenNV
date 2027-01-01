@@ -84,6 +84,15 @@ def dds(im,name,folder=TEX,*,cutout=False):
     (folder/(name+'.dds')).write_bytes(stream)
 
 PAINT=0x700                                # a sign's own paint is this far from it
+DETOUR = range(0x110a, 0x110e)
+BLANK_DETOUR = 0x1110
+BLANK_NAME = f'FCWroad{BLANK_DETOUR:04x}'
+
+
+def blank_detour():
+    from .boards import GREEN, sheet, with_holes
+    dds(with_holes(*sheet(GREEN)), BLANK_NAME)
+
 
 def definitions():
     """The signs and the paint they wear."""
@@ -95,13 +104,17 @@ def definitions():
         sign,paint=records(SELF+idx,SELF+idx+PAINT,'FCW'+name,CREAM if sort in PLAIN else GREEN,FOLDER)
         signs+=sign
         paints+=paint
-    return signs,paints
+    if not (TEX/f'{BLANK_NAME}.dds').exists():
+        blank_detour()
+    sign,paint=records(SELF+BLANK_DETOUR,SELF+BLANK_DETOUR+PAINT,BLANK_NAME,GREEN,FOLDER)
+    return signs+sign,paints+paint
 
 def generate():
     from .boards import board
     TEX.mkdir(parents=True,exist_ok=True)
     MESH.mkdir(parents=True,exist_ok=True)
     for i,*words in catalog():dds(board(i,*words)[1],f'FCWroad{i:04x}')
+    blank_detour()
     # The boards we once drew and modelled ourselves.
     for old in (*TEX.glob('road????.dds'),*MESH.glob('road????.nif'),TEX/'creosote.dds',MESH/'track.nif',MESH/'joint.nif'):
         old.unlink(missing_ok=True)

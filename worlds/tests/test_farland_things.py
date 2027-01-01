@@ -4,6 +4,7 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import numpy as np
@@ -11,7 +12,7 @@ from PIL import Image
 
 from worlds import nif_shapes
 from worlds.crosscountry.records import group, rec, sub
-from worlds.farland import models, survey, things
+from worlds.farland import make, models, survey, things
 
 
 class Shelf:
@@ -57,6 +58,52 @@ class Dressed(unittest.TestCase):
 
 
 class Switched(unittest.TestCase):
+    def test_a_detour_board_stands_from_afar_without_giving_either_direction(self):
+        from worlds.crosscountry.records import ESP, SELF
+
+        first, second, blank = (SELF + n for n in (0x110a, 0x110c, 0x1110))
+        looks = {base: ('STAT', f'board.nif|front={paint}=') for base, paint in
+                 ((first, 'left.dds'), (second, 'right.dds'), (blank, 'blank.dds'))}
+        here = land([])
+        at = (100., 200., 10., (0., 0., 1.), 1.)
+        here.switched = [(7, 0, (first, *at)), (7, 1, (second, *at))]
+        self.assertEqual(make.shared_things(ESP, here, looks), [(blank, *at)])
+        for other in ((8, 1, (second, *at)), (7, 0, (second, *at)),
+                      (7, 1, (second, 102., *at[1:])), (7, 1, (second, *at[:-1], 2.))):
+            with self.subTest(other=other):
+                here.switched[1] = other
+                self.assertEqual(make.shared_things(ESP, here, looks), [])
+
+    def test_every_authored_detour_board_has_one_far_board_at_its_post(self):
+        from worlds.crosscountry import signs, switches
+        from worlds.crosscountry.atlas import REGIONS
+        from worlds.crosscountry.records import ESP, SELF
+
+        blank = SELF + signs.BLANK_DETOUR
+        looks = {SELF + n: ('STAT', f'board.nif|front={n}.dds=') for n in (*signs.DETOUR, signs.BLANK_DETOUR)}
+        for region in REGIONS:
+            here = land([])
+
+            def sign(base, x, y, yaw, extra):
+                if base in signs.DETOUR:
+                    parent, way = struct.unpack_from('<II', extra, 6)
+                    here.switched.append((parent, way, (SELF + base, x, y, -4., (0., 0., yaw), 1.)))
+
+            terrain = SimpleNamespace(r=region, route=lambda y, low, alt=False: (1000. * alt, 0.),
+                                      ground=lambda x, y: 0.)
+            scene = SimpleNamespace(r=region, terrain=terrain, fixed=bytearray(), sign=sign, stat=lambda *a, **kw: None)
+            for half in (0, 1):
+                for alt in (False, True):
+                    switches.closure(scene, half, alt)
+
+            self.assertEqual(len(here.switched), 8)
+            here.things = make.shared_things(ESP, here, looks)
+            visible = things.standing(here, looks, {looks[blank][1]: models.Model((wall(320, 246),))})
+            self.assertCountEqual([row[1:] for row in here.things],
+                                  {thing[1:] for _, _, thing in here.switched})
+            self.assertEqual(len(visible), 4)
+            self.assertEqual({name for name, *_ in visible}, {looks[blank][1]})
+
     def test_only_what_stands_there_either_way_shows_from_far(self):
         looks = {1: ('STAT', 'sign'), 2: ('STAT', 'sign'), 3: ('STAT', 'wreck')}
         at, upright = (100., 200., 10.), (0., 0., 1.)

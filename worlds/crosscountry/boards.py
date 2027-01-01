@@ -147,7 +147,11 @@ def paint(kind, plates, seed):
     tone = np.array(INK[kind], 'f4') * np.clip(1 + rough / 90, .7, 1.2)[..., None]
     done = base * (1 - alpha) + tone * alpha
     # The holes shot through the plate go through our letters as well.
-    return Image.fromarray(np.clip(done * (1 - dents) + before * dents, 0, 255).astype('u1'))
+    return with_holes(done, before, dents)
+
+
+def with_holes(paint, old, holes):
+    return Image.fromarray(np.clip(paint * (1 - holes) + old * holes, 0, 255).astype('u1'))
 
 
 def split(name, wide, high):

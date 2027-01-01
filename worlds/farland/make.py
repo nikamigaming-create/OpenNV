@@ -44,6 +44,26 @@ def home(plugin):
     return Home(tuple(target.sources()), tuple(target.archives()))
 
 
+def shared_boards(plugin, worn):
+    """The blank board for each detour sign of the road, whose words change with the trip."""
+    if plugin.lower() != ROAD_PLUGIN.lower():
+        return {}
+    from ..crosscountry.records import SELF
+    from ..crosscountry.signs import BLANK_DETOUR, DETOUR
+    blank = SELF + BLANK_DETOUR
+    if blank not in worn:
+        return {}
+    model, swapped, _ = worn[blank][1].partition('|')
+    if not swapped:
+        return {}
+    return {base: blank for base in (SELF + n for n in DETOUR)
+            if base in worn and worn[base][1].split('|')[0] == model}
+
+
+def shared_things(plugin, land, worn):
+    return survey.either_way(land.switched, worn, shared_boards(plugin, worn))
+
+
 def make(folder, plugin, keys, into=None):
     """Writes the far land of the worlds ``keys`` into ``into``, or beside the plugin."""
     folder = Path(folder)
@@ -63,7 +83,7 @@ def make(folder, plugin, keys, into=None):
         country = ground.Country(land, leans.beyond.get(key, ground.mountains))
         pictures = {form: [_open(shelf, name) for name in paints[form]] for form in land.paint}
         tiles = ground.write(country, ground.Paint(country, pictures), into)
-        land.things += [*country.crags(looks), *survey.either_way(land.switched, worn)]
+        land.things += [*country.crags(looks), *shared_things(plugin, land, worn)]
         names = {worn[base][1] for base, *_ in land.things if base in worn}
         far = models.models(names, shelf, target.CACHE / f'far-{key}.pickle', WORKERS)
         told = things.write(land, things.standing(land, worn, far), far, shelf, into)

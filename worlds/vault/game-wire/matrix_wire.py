@@ -134,6 +134,16 @@ def walk():
     follow(steps[max(0, (part - 1) * size - 1):part * size], lands)
 
 
+def newest():
+    """The last number that the game has given to something it made itself. Looks a thousand at a time: a played game has thousands."""
+    last = number = empty = 0
+    while empty < 4:
+        found = int(float(wire.script(f'int i\nint iLast\nbegin function {{}}\nlet i := {number + 1}\nwhile i <= {number + 1000}\nif BuildRef 255 i\nlet iLast := i\nendif\nlet i += 1\nloop\nSetFunctionValue iLast\nend')))
+        number += 1000
+        last, empty = (found, 0) if found else (last, empty + 1)
+    return last
+
+
 def made(since):
     """What the game has made new since a number of its own, counted by what it is. Says the last number too."""
     found, empty, last = collections.Counter(), 0, since
@@ -157,8 +167,8 @@ def follow(steps, lands, boxed=False):
     trips.been(steps[0], *lands)
     wrong, last = [], 0
     if telling := os.environ.get('FC_MADE'):
-        last, found = made(last)
-        trips.say('made before', last, sum(found.values()), *(f'{name} x{many}' for name, many in found.most_common(12)))
+        last = newest()
+        trips.say('made before', last)
     for before, land in zip([None, *steps], steps):
         pair = f'{LANDS.get(before, "home")} > {LANDS[land]}'
         fault = go_and_return(land, boxed)

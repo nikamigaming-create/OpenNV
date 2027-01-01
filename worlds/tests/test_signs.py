@@ -6,6 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from worlds.crosscountry import boards, lining, notices, signs
@@ -37,9 +39,19 @@ class Signs(unittest.TestCase):
             read('textures\\' + worn[b'TX01'].rstrip(b'\0').decode())
 
     def test_numbers_of_signs_and_paints_never_meet(self):
-        numbers = [idx for idx, *_ in signs.catalog()]
+        numbers = [*(idx for idx, *_ in signs.catalog()), signs.BLANK_DETOUR]
         self.assertEqual(len(numbers), len(set(numbers)))
         self.assertFalse(set(numbers) & {idx + signs.PAINT for idx in numbers})
+
+    def test_the_far_detour_board_has_no_letters_or_arrow(self):
+        clean = np.full((boards.SIDE, boards.SIDE, 3), (45, 63, 48), dtype='u1')
+        old = np.full_like(clean, 222)
+        holes = np.zeros((boards.SIDE, boards.SIDE, 1), dtype='u1')
+        with patch.object(boards, 'sheet', return_value=(clean, old, holes)), patch.object(signs, 'dds') as write:
+            signs.blank_detour()
+        picture, name = write.call_args.args
+        self.assertEqual(name, signs.BLANK_NAME)
+        np.testing.assert_array_equal(np.asarray(picture), clean)
 
     def test_notices_and_house_signs_have_numbers_of_their_own(self):
         rows = [(number, name) for number, name, *_ in notices.catalog()]

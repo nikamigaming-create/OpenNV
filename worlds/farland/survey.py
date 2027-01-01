@@ -109,21 +109,33 @@ def _thing(said):
 SAME_SPOT = 64                                  # units
 
 
-def either_way(switched, looks):
+def either_way(switched, looks, shared=None):
     """What can be seen from far away of the things that scripts switch: those whose model stands there whichever way the switch is set.
 
-    Two signs with different words share a post, and only one of them is there at a time. Everything else shows only from near.
+    Two signs with different words can share a board. ``shared`` names the blank one for each of them, and that shows from afar.
+    Everything else shows only from near.
     """
+    shared = shared or {}
     on, off = {}, []
     for switch, way, thing in switched:
         if thing[0] not in looks:
             continue
+        key = switch, shared.get(thing[0], looks[thing[0]][1])
         if way:
-            off.append((switch, thing))
+            off.append((key, thing))
         else:
-            on.setdefault((switch, looks[thing[0]][1]), []).append(thing)
-    return [thing for switch, thing in off
-            if any(math.dist(thing[1:4], other[1:4]) < SAME_SPOT and math.dist(thing[4], other[4]) < .05 for other in on.get((switch, looks[thing[0]][1]), ()))]
+            on.setdefault(key, []).append(thing)
+    far = []
+    for key, thing in off:
+        for other in on.get(key, ()):
+            if looks[thing[0]][1] == looks[other[0]][1]:
+                if math.dist(thing[1:4], other[1:4]) < SAME_SPOT and math.dist(thing[4], other[4]) < .05:
+                    far.append(thing)
+                    break
+            elif thing[1:] == other[1:]:                     # the blank board has to stand exactly where both of them do
+                far.append((shared[thing[0]], *thing[1:]))
+                break
+    return far
 
 
 def _joined(key, squares, things):
