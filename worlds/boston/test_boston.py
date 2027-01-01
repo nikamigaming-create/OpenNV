@@ -9,11 +9,13 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
 
-from worlds.boston import around, attached, bake, character, journey, meld, meter, nv, owned, paths, people, pex, settled as settlements, shapes, solid, stuff
+from worlds.boston import around, attached, bake, character, distant, journey, meld, meter, nv, owned, paths, people, pex, settled as settlements, shapes, solid, stuff
 from worlds.boston.attached import Thing
 from worlds.boston.certain import settled
 from worlds.boston.pex import Function, Name, Object, Property
@@ -526,6 +528,180 @@ class Walking(unittest.TestCase):
         self.assertAlmostEqual(ground.at(50, 20), 0)
         self.assertAlmostEqual(ground.at(180, 20), 20)
         self.assertIsNone(ground.at(500, 20))
+
+
+def lod_blocks(raw):
+    """Read the block directory independently of the writer."""
+    at = raw.index(b'\n') + 1
+
+    def take(fmt):
+        nonlocal at
+        values = struct.unpack_from('<' + fmt, raw, at)
+        at += struct.calcsize('<' + fmt)
+        return values
+
+    _, _, _, count, _ = take('IBIII')
+    for _ in range(3):
+        take(f'{take("B")[0]}s')
+    names = [take(f'{take("I")[0]}s')[0].decode() for _ in range(take('H')[0])]
+    types, sizes = take(f'{count}H'), take(f'{count}I')
+    strings, _, groups = take('3I')
+    assert strings == groups == 0
+    blocks = [(names[i], take(f'{size}s')[0]) for i, size in zip(types, sizes)]
+    assert take('Ii') == (1, 0) and at == len(raw)
+    return blocks
+
+
+def read_lod(raw):
+    """Return world triangles by shape and cell. Segment offsets count indices, lengths count triangles."""
+    blocks = lod_blocks(raw)
+    root = blocks[0][1]
+    count, = struct.unpack_from('<I', root, 76)
+    box = blocks[struct.unpack_from('<i', root, -4)[0]][1]
+    center, extent = np.frombuffer(blocks[struct.unpack('<i', box)[0]][1], '<f4').reshape(2, 3)
+    for child in struct.unpack_from(f'<{count}i', root, 80):
+        kind, shape = blocks[child]
+        assert kind == 'BSSegmentedTriShape'
+        origin = struct.unpack_from('<3f', shape, 16)
+        props, = struct.unpack_from('<I', shape, 68)
+        data = blocks[struct.unpack_from('<i', shape, 76 + props * 4)[0]][1]
+        size, = struct.unpack_from('<H', data, 4)
+        v = np.frombuffer(data, '<f4', 3 * size, 9).reshape(-1, 3) + origin
+        assert (abs(v - center) <= extent).all()
+        triangles, indices, present = struct.unpack_from('<HIB', data, 35 + 56 * size)
+        assert present and indices == 3 * triangles and len(data) == 44 + 56 * size + 2 * indices
+        t = np.frombuffer(data, '<u2', indices, 42 + 56 * size)
+        assert struct.unpack_from('<I', shape, -148) == (16,)
+        cells, cursor = [], 0
+        for flag, start, length in struct.iter_unpack('<BII', shape[-144:]):
+            assert flag == 0 and start == cursor
+            cursor += 3 * length
+            cells.append(v[t[start:cursor]].reshape(-1, 3, 3))
+        assert cursor == indices
+        yield cells
+
+
+class Distance(unittest.TestCase):
+    def test_cells_in_file_order_including_empty_ones(self):
+        cells = {}
+        for x in range(-4, 0):
+            for y in range(-8, -4):
+                row = wall(100, 200)
+                row[0][:] += (4096 * x, 4096 * y, 0)
+                cells[x, y] = [] if (x, y) == (-3, -6) else [(around.EARTH, row)]
+        cells[0, -4] = [(around.EARTH, wall(200, 100))]
+        with patch.object(distant, 'sheet', return_value={}):
+            files, _, told = distant.build('Town', cells, {}, True)
+        prefix = 'landscape\\lod\\Town\\blocks\\Town.Level4.'
+        self.assertEqual(set(files), {prefix + 'X-4.Y-8.nif', prefix + 'X0.Y-4.nif'})
+        raw = files[prefix + 'X-4.Y-8.nif']
+        self.assertEqual(told['lod_files'][prefix + 'X-4.Y-8.nif'], dict(triangles=30, shapes=1))
+        self.assertEqual((told['lod_triangles'], told['lod_shapes']), (32, 2))
+        segments, = read_lod(raw)
+        for i, faces in enumerate(segments):
+            x, y = -4 + i // 4, -8 + i % 4
+            self.assertEqual(len(faces), told['cell_triangles'][f'{x},{y}']['stand_in'])
+            if i == 6:
+                self.assertEqual(len(faces), 0)
+            else:
+                row = cells[x, y][0][1]
+                np.testing.assert_array_equal(faces, row[0][row[4]])
+        self.assertEqual(struct.unpack('<3I4hI', distant.settings(cells)), (4, 16, 64, -32, -32, 31, 31, 4))
+        self.assertEqual(struct.unpack('<3I4hI', distant.settings([(-33, 0)]))[2], 128)
+
+    def test_one_cell_can_span_shapes(self):
+        row = wall(20, 40)
+        many = tuple(np.tile(a, (16400, 1)) for a in row[:4]) + ((row[4] + np.arange(16400)[:, None, None] * 4).reshape(-1, 3),)
+        many[0][:, 1] = np.arange(16400).repeat(4)
+        raw, count = distant.model('Town', 0, 0, {(False, 7): [many], (False, 15): [row]})
+        self.assertEqual(count, 2)
+        a, b = read_lod(raw)
+        self.assertTrue(len(a[7]) and len(b[7]))
+        np.testing.assert_array_equal(np.concatenate([a[7], b[7]]), many[0][many[4]])
+        np.testing.assert_array_equal(b[15], row[0][row[4]])
+        self.assertEqual(sum(map(len, a + b)), 32802)
+
+    def test_triangle_limit_even_when_all_corners_are_shared(self):
+        row = wall(20, 40)
+        repeated = (*row[:4], np.tile(row[4], (32769, 1)))
+        shapes = list(distant.split({(False, 1): [repeated]}, False, (0, 0, 0)))
+        self.assertEqual([(len(m.t), counts[1]) for m, counts in shapes], [(65535, 65535), (3, 3)])
+
+    def test_cutouts_have_their_own_table_and_can_be_left_out(self):
+        fence = nv.Finish('bars.dds', bake.FLAT, alpha=90)
+        cells = {(1, 0): [(fence, wall(400, 400))], (0, 0): [(around.EARTH, wall(100, 100))]}
+        for enabled in (True, False):
+            with patch.object(distant, 'sheet', return_value={}):
+                files, _, _ = distant.build('Town', cells, {'bars.dds': ('day', 'bars', 1)}, enabled)
+            raw, = files.values()
+            shapes = list(read_lod(raw))
+            self.assertEqual(len(shapes), 1 + enabled)
+            self.assertEqual(len(shapes[0][0]), 2)
+            if enabled:
+                self.assertEqual(len(shapes[1][4]), 2)
+            props = [v for k, v in lod_blocks(raw) if k == 'NiAlphaProperty']
+            self.assertEqual([struct.unpack_from('<HB', p, 12) for p in props], [(4844, 127)] if enabled else [])
+            self.assertIn(b'Data\\textures\\landscape\\lod\\Town\\blocks\\Town.Buildings_n.dds', raw)
+
+    def test_too_many_repeats_use_one_swatch(self):
+        skin = nv.Finish('brick', bake.FLAT)
+        slots, bins = distant.layout({(0, 0): [(skin, wall(200, 300, 9000))]}, {}, True)
+        self.assertFalse(slots)
+        with patch.object(bake, 'tone', return_value=np.array([1., 0., 0.])):
+            row, = distant.surfaces(slots, bins[0, 0], {'brick': ()})[False, 0]
+        self.assertEqual(len(row[4]), 2)
+        np.testing.assert_allclose(row[2], np.tile([8 / 4096, 4088 / 4096], (4, 1)))
+
+    def test_different_resolutions_share_one_distant_picture(self):
+        cells = {(x, 0): [(nv.Finish(str(x), bake.FLAT), wall(500, 400))] for x in (0, 4)}
+        slots, bins = distant.layout(cells, {'0': ('day', 'brick', 1), '4': ('day', 'brick', 3)}, True)
+        self.assertEqual(len(slots), 1)
+        self.assertEqual(len(bins), 2)
+
+    def test_walking_across_four_cells_retires_only_the_owners_segment(self):
+        # Each house starts just west of a border and extends well into its neighbour.
+        cells = [SimpleNamespace(at=(x, y), land=[(b'VHGT', bytes(1093))]) for x in range(-3, 7) for y in (0, 1)]
+        inside = [c for c in cells if 0 <= c.at[0] < 4]
+        fringe = [c for c in cells if c not in inside]
+        refs = [SimpleNamespace(cell=c.at, place=(4096 * (c.at[0] + 1) - 100, 4096 * c.at[1] + 100, 0, 0, 0, 0), scale=1., merged=None) for c in cells]
+        block = SimpleNamespace(cells=inside, refs=[r for r in refs if 0 <= r.cell[0] < 4], grounds={}, swaps={}, look=lambda r: ('house', 0, None), merged_files=lambda c: [])
+        refs = [r for r in refs if r not in block.refs]
+        loaded = {c.at for c in cells if -2 <= c.at[0] <= 5}
+        self.enterContext(patch.object(bake, 'game', return_value=({'house'}, {})))
+        house = nv.Finish(bake.WHITE, bake.FLAT)
+        solid = np.empty((0, 3)), np.empty((0, 3), int)
+        self.enterContext(patch.object(meld, 'loose', return_value=({house: wall(600, 500)}, solid, {}, {})))
+        self.enterContext(patch.object(bake, 'lighter', side_effect=lambda rows, error: rows))
+        self.enterContext(patch.object(meld, 'library'))
+        self.enterContext(patch.object(around, 'watched', side_effect=lambda corners, *args: np.ones(len(corners), bool)))
+        self.enterContext(patch.object(distant, 'sheet', return_value={}))
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        hands = SimpleNamespace(map=map)
+        places = np.array([r.place[:3] for r in block.refs])
+        made, files, _, _, numbers = around.surroundings(block, fringe, refs, hands, places, 1, folder, loaded, True)
+        self.assertEqual({at for at, *_ in made}, loaded - {c.at for c in inside})
+        self.enterContext(patch.object(meld, 'seen', side_effect=lambda corners, *args: np.ones(len(corners), bool)))
+        for r in block.refs:
+            cell = r.cell
+            some = [('house', (), None, r.place, 1.)]
+            _, sizes, *_ = meld.gather((cell, [], some, np.empty((0, 3, 3)), places, 1, meld.BANDS, folder))
+            _, models, _ = meld.write((cell, {q: {house} for q in sizes}, {}, {}, folder))
+            made.extend((cell, *model) for model in models)
+        self.assertEqual(len(made), len(loaded))
+        for at, _, _, middle, _ in made:
+            self.assertEqual(tuple(int(p // 4096) for p in middle[:2]), at)
+        for c in cells:
+            x, y = c.at
+            name = f'landscape\\lod\\{bake.WORLD}\\blocks\\{bake.WORLD}.Level4.X{x // 4 * 4}.Y0.nif'
+            segments, = read_lod(files[name])
+            faces = segments[x % 4 * 4 + y]
+            self.assertEqual(len(faces), 2048 + 2)
+            self.assertEqual(numbers['cell_triangles'][f'{x},{y}']['stand_in'], len(faces))
+            self.assertEqual(faces[:, :, 0].max(), (x + 1) * 4096 + 500)
+            for player in range(4):
+                active = abs(player - x) <= 2
+                local = sum(about['triangles'] for at, _, _, _, about in made if at == c.at)
+                self.assertEqual((local if active else 0) + (0 if active else len(faces) - 2048), 2)
 
 
 class Around(unittest.TestCase):

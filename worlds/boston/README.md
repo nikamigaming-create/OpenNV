@@ -17,7 +17,7 @@ Everything here reads the player's own Fallout 4 and writes only below `local/`,
 | Compare drawn and solid shapes | `python -B worlds/inspector/lidar.py local/boston/light/FCBoston.esp FCBostonBlock local/boston/lidar-light --within 24576 -16384 32768 -8192 --domes 3` | 1 minute |
 | Find a way on foot | `python -B -m worlds.boston.route local/boston/pieces local/boston/route.json --within 24576 -16384 32768 -8192` | seconds |
 | Convert four cells, melded | the line above with `--places local/boston/places.npy`, then `python -B -m worlds.boston.bake melded 6 -4 7 -3 --places local/boston/places.npy` | 1 and 2 minutes |
-| The same with the city round it | add `--around 4` to the line above, and another `--folder` | 9 minutes |
+| Add four more cells on each side | add `--around 4` to the line above, and another `--folder` | Depends on the area |
 | Put people into it | `python -B -m worlds.boston.people local/boston/city/melded local/boston/city/folk --guests` | half a minute |
 | Convert one Fallout 4 character | `python -B -m worlds.boston.character CompanionPiper <new folder>` | 15 seconds |
 | Build the draw counter and the private display | `worlds\boston\draws.cmd local\boston\draws` and `tools\OpenNV.FlatCapture\build.cmd` | seconds |
@@ -57,7 +57,7 @@ Mod paths are relative to the journey file. Leave out `mods` and `plugins` if th
 - `owned.py` reads archives (BA2), the shared geometry (CSG), texts and records. `shapes.py` reads meshes. `solid.py` reads collision. `stuff.py` reads materials and pictures.
 - `block.py` gathers what stands in a few cells. `bake.py` makes the mod out of it, with `nv.py` for New Vegas's meshes and collision. `meld.py` makes the melded version.
 - `route.py` finds the way. `draws.cpp` counts draws and `meter.py` reads them. `person.py`, `boston_walk.py` and `boston_quest.py` are the trials.
-- `around.py` makes the city round the block. `paths.py` turns Fallout 4's walking paths into New Vegas's. `people.py` puts people on them. `character.py` turns one of Fallout 4's people into one of New Vegas's.
+- `around.py` makes the scenery and `distant.py` writes the stand-ins. `paths.py` turns Fallout 4's walking paths into New Vegas's. `people.py` puts people on them. `character.py` turns one of Fallout 4's people into one of New Vegas's.
 - `pex.py` reads compiled scripts. `attached.py` reads which scripts hang on a record. `certain.py` leaves out what can never run. `translate.py` writes New Vegas script. `count.py` adds up. `quest.py` builds the treasure hunt.
 
 ## What was learned about the files
@@ -83,7 +83,9 @@ Mod paths are relative to the journey file. Leave out `mods` and `plugins` if th
 - It lays small pictures on shared sheets of 4,096 pixels. A sheet cannot repeat a picture, so triangles are cut along the repeats. A surface that covers much of a quarter, or that would fall into too many triangles, keeps its own picture.
 - Doors, containers, furniture, loose things and switches stay things of their own, in full detail.
 
-**The city round the block.** Nobody can go there, so it is only what can be seen from the block. Its small pictures lie on shared sheets like those of the block: 999 of them on five sheets took its shapes from 4,462 to 1,455. Houses get coarser with the distance, small surfaces become plain colours, and every triangle without a free line to some walkable place is left out: 2.3 of 3.6 million in four rings of cells. It hangs in the block's own cells, so it never loads while playing.
+**The city in the distance.** Bake adjoining blocks together as one walkable rectangle, with `--places` for the whole walk. `--around N` adds N cells on each side. Every cell has a distant stand-in, ground included. As you walk, New Vegas replaces the stand-ins in a five by five square with the cells themselves. Outside the walkable rectangle those cells have real ground and simpler scenery. A house stays with its own cell even where it crosses a border.
+
+Keep `LODSettings` with the plugin and archive. `--no-cutouts` leaves out distant surfaces with holes, such as fences. `about.json` counts stand-ins by file and triangles by cell (`loaded` includes ground and the near models; `stand_in` includes ground too).
 
 **Walking paths.** Fallout 4 keeps them like New Vegas does, one mesh a cell, with its own numbers for the links. Ledges that only Fallout 4's people can jump become edges. `paths.parts` says which triangles can be reached from each other. Place people only on the largest part.
 

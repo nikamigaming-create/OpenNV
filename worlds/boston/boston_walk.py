@@ -10,6 +10,8 @@ import shutil
 import sys
 import time
 
+import numpy as np
+from PIL import Image
 import psutil
 
 import private_keys
@@ -21,7 +23,7 @@ from stream_wire import WIRE_MOD                                     # noqa: F40
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from worlds.boston import person
 from worlds.boston.meter import Meter, summary
-from worlds.boston.person import do, follow, here, put, settled
+from worlds.boston.person import do, follow, here, put, settled, toward
 
 BUILD = Path(os.environ['FC_BOSTON'])
 ROUTE = json.loads(Path(os.environ['FC_BOSTON_ROUTE']).read_text())
@@ -36,6 +38,8 @@ DISPLAY = (1920, 1080)
 WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', 0), ('iPresentInterval', 0), ('iMultiSample', 4), ('iMaxAnisotropy', 16))
 WORLD = 'FCBostonBlock'
 PACE = 1000 / 60                                                     # the walk: at 150 pictures a second the game's own physics stood still
+MOMENTS = .1, .5, 1, 2, 6                                             # seconds after a step over a border at which a picture is taken
+BORDERS = 3                                                          # so many of them, both ways
 LOOKS = 8                                                            # ways to look from each place that is measured standing still
 REFERENCE = (('Goodsprings', 'cow WastelandNV -18 0'), ('Freeside', 'coc FreesideNorthGate'), ('The Strip', 'coc TheStripWorldNew01'))
 
@@ -114,6 +118,29 @@ def thinned(crowd):
     time.sleep(5)
 
 
+def crossings(way):
+    """Where the way goes from one cell into the next: (last place before, first place behind). There the game loads a row of cells and drops another."""
+    cell = lambda p: (p[0] // 4096, p[1] // 4096)
+    return [(a, b) for a, b in zip(way, way[1:]) if cell(a) != cell(b)]
+
+
+def border(name, before, behind):
+    """Steps over a border and looks on ahead. What a picture still differs from the last one came in late, for everybody to see."""
+    put(before)
+    do(f'player.SetAngle Z {toward(before, behind)}', 'player.SetAngle X -4')
+    time.sleep(6)
+    wire.sight(OUT / f'{name}-before.png')
+    put(behind)
+    begun, pictures = time.monotonic(), []
+    for wait in MOMENTS:
+        time.sleep(max(0, begun + wait - time.monotonic()))
+        pictures.append((round(time.monotonic() - begun, 2), OUT / f'{name}-{wait}.png'))
+        wire.sight(pictures[-1][1])
+    seen = [np.asarray(Image.open(p).convert('L').resize((480, 270)), float) for _, p in pictures]
+    say('border', name=name, cells=[[int(p[0] // 4096), int(p[1] // 4096)] for p in (before, behind)],
+        late={f'{at}': round(float((np.abs(a - seen[-1]) > 24).mean() * 100), 2) for (at, _), a in zip(pictures, seen)})
+
+
 def run(profile):
     meter = Meter(BOARD)
     room.enter('FCVault')
@@ -133,6 +160,9 @@ def run(profile):
     say('walk', kind=BUILD.name, lap='first', **walk(meter, ROUTE))
     say('walk', kind=BUILD.name, lap='back', **walk(meter, ROUTE[::-1]))
     memory('memory after')
+    for k, (a, b) in enumerate(crossings(ROUTE)[:BORDERS]):
+        border(f'{BUILD.name}-border{k}', a, b)
+        border(f'{BUILD.name}-border{k}-back', b, a)
     for crowd in CROWDS:
         thinned(crowd)
         say('crowd', people=crowd)

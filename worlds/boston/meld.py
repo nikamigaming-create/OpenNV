@@ -56,6 +56,13 @@ def picked(row, faces):
     return (*(row[i][used] for i in range(4)), again.reshape(-1, 3))
 
 
+def quarters(cell, middle):
+    """A roof may overhang the next cell. Keep its reference inside the cell that owns the house."""
+    from .bake import QUARTER
+    low = np.array(cell) * 2
+    return np.clip(np.floor(middle / QUARTER).astype(int), low, low + 1)
+
+
 def hills(raw, x, y):
     """The ground of one cell as triangles."""
     steps = np.frombuffer(raw, 'i1', 33 * 33, 4).reshape(33, 33).astype(float).copy()
@@ -159,16 +166,18 @@ def gather(job):
         solids.append((v * scale @ turn + place[:3], t))
     looks = list(rows)
     joined = [sound(nv.joined(rows[k])) for k in looks]
-    corners = np.concatenate([r[0][r[4]] for r in joined]).astype(float)
+    corners = np.concatenate([r[0][r[4]] for r in joined] or [np.empty((0, 3, 3))]).astype(float)
     whose = np.repeat(np.arange(len(looks)), [len(r[4]) for r in joined])
     before = len(whose)
     low = np.array(cell) * 4096
     eyes = places[((places[:, :2] > low - SIGHT) & (places[:, :2] < low + 4096 + SIGHT)).all(1)] + (0, 0, EYE)
-    hides = np.array([k.alpha < 0 and not k.blend for k in looks])[whose]
-    keep = seen(corners, hides, land, eyes, Path(folder).parent / 'rays')
+    if not len(eyes):
+        eyes = places + (0, 0, EYE)
+    hides = np.array([k.alpha < 0 and not k.blend for k in looks], bool)[whose]
+    keep = seen(corners, hides, land, eyes, Path(folder).parent / 'rays') if before else np.empty(0, bool)
     far = nearest(corners.mean(1), eyes)
     middle = (corners.min(1) + corners.max(1))[:, :2] / 2
-    quarter = np.floor(middle / bake.QUARTER).astype(int)
+    quarter = quarters(cell, middle)
     band = np.searchsorted([b[0] for b in bands], far, 'right') - 1
     base = np.cumsum([0] + [len(r[4]) for r in joined])
     made = {}
@@ -186,7 +195,7 @@ def gather(job):
     solid = defaultdict(list)
     for v, t in solids:
         if len(t):
-            at = np.floor(v[t].mean(1)[:, :2] / bake.QUARTER).astype(int)
+            at = quarters(cell, v[t].mean(1)[:, :2])
             for q in np.unique(at, axis=0):
                 used, again = np.unique(t[(at == q).all(1)], return_inverse=True)
                 solid[tuple(q.tolist())].append((v[used], again.reshape(-1, 3)))
@@ -242,11 +251,9 @@ def as_open(alpha, small, limit):
     return np.clip(small.astype(float) * 128 / at, 0, 255)
 
 
-def sheet(job):
-    """One sheet of pictures and the shapes of their surfaces."""
+def pixels(entries, tile):
+    """Leave a wrapped edge round each picture for the smaller levels."""
     from . import bake
-    name, entries = job
-    tile = grain_of(name)
     inner = tile - 2 * EDGE
     day, bump = np.zeros((SHEET, SHEET, 4), 'u1'), np.full((SHEET, SHEET, 4), (128, 128, 255, 40), 'u1')
     for (look, normal, mode), column, row, day_key, bump_key in entries:
@@ -258,6 +265,14 @@ def sheet(job):
             if onto is day:
                 small[..., 3] = 255 if mode == 'whole' else small[..., 3] if mode == 'mixed' else as_open(np.asarray(image)[..., 3], small[..., 3], mode)
             onto[row * tile:(row + 1) * tile, column * tile:(column + 1) * tile] = np.pad(small, ((EDGE, EDGE), (EDGE, EDGE), (0, 0)), 'wrap')
+    return day, bump
+
+
+def sheet(job):
+    """One sheet of pictures and the shapes of their surfaces."""
+    from . import bake
+    name, entries = job
+    day, bump = pixels(entries, grain_of(name))
     title = f'textures\\boston\\sheet_{name}'
     return {title + '.dds': bake.levels(Image.fromarray(day), 'DXT1' if 'whole' in name else 'DXT5'), title + '_n.dds': bake.levels(Image.fromarray(bump), 'DXT5')}
 

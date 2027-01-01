@@ -26,7 +26,7 @@ from PIL import Image, ImageOps
 from worlds.classic import archive
 from worlds.crosscountry.records import children, group, rec, sub
 
-from . import around, meld, nv, shapes, stuff
+from . import around, distant as lod, meld, nv, shapes, stuff
 from .block import CELL, COMMONWEALTH, Block, form
 from .owned import Files, Shared, number, text
 
@@ -394,12 +394,13 @@ def land(rows, numbers):
     return out
 
 
-def bake(kind, corner, other, folder, places=None, lean=False, far=0):
+def bake(kind, corner, other, folder, places=None, lean=False, far=0, cutouts=True):
     begun, light, drop = time.time(), kind == 'light', int(kind in ('light', 'melded')) + lean
     folder.mkdir(parents=True, exist_ok=True)
     block, new = Block(np.array(corner) - far, np.array(other) + far), Numbers()
     inside = lambda at, more=0: all(a - more <= b <= c + more for a, b, c in zip(corner, at, other))
-    beyond, scenery = [c for c in block.cells if not inside(c.at)], [r for r in block.refs if not inside(r.cell)]      # seen from the block, never walked to
+    city = [c.at for c in block.cells]
+    beyond, scenery = [c for c in block.cells if not inside(c.at)], [r for r in block.refs if not inside(r.cell)]
     block.cells, block.refs = [c for c in block.cells if inside(c.at)], [r for r in block.refs if inside(r.cell)]
     cells = block.cells + [c for c in beyond if inside(c.at, around.LANDS)]
     print(f'{len(block.cells)} cells, {len(block.refs)} pieces, read in {time.time() - begun:.0f} s', flush=True)
@@ -423,11 +424,19 @@ def bake(kind, corner, other, folder, places=None, lean=False, far=0):
             if raw:
                 models[out], statics[out] = raw, said
         if kind == 'melded':
-            made, sheets, needs, lost, said = meld.melded(block, hands, np.load(places), drop, folder, lean)
+            walking = np.load(places)
+            if not len(walking):
+                raise ValueError('No walkable places for visibility')
+            walkable, sheets, needs, lost, said = meld.melded(block, hands, walking, drop, folder, lean)
             wanted.update(needs)
             missing.update(lost)
             told.update(said)
-            for at, out, raw, middle, about in made:
+            fringe, files, more, needs, said = around.surroundings(block, beyond, scenery, hands, walking, drop, folder, {c.at for c in cells}, cutouts)
+            models.update(files)
+            sheets.update(more)
+            wanted.update(needs)
+            told.update(said)
+            for at, out, raw, middle, about in walkable + fringe:
                 models[out], statics[out] = raw, about
                 placed[at].append((out, (*middle, 0, 0, 0), 1.))
         elif kind != 'pieces':
@@ -439,14 +448,6 @@ def bake(kind, corner, other, folder, places=None, lean=False, far=0):
                 for out, raw, middle, about in made:
                     models[out], statics[out] = raw, about
                     placed[c.at].append((out, (*middle, 0, 0, 0), 1.))
-        if beyond:
-            made, more, needs, said = around.surroundings(block, beyond, scenery, hands, np.load(places), drop, folder)
-            sheets.update(more)
-            wanted.update(needs)
-            told.update(said)
-            for at, out, raw, hung, about in made:
-                models[out], statics[out] = raw, about
-                placed[at].append((out, (*hung, 0, 0, 0), 1.))
         print(f'{len(models)} models in {time.time() - begun:.0f} s', flush=True)
         shots, soils, numbers = ground(block, cells, new, drop, wanted)
         pictures = {**sheets, **dict(hands.map(picture, sorted(wanted.items()), chunksize=4))}
@@ -461,10 +462,14 @@ def bake(kind, corner, other, folder, places=None, lean=False, far=0):
     world, root, blocks = new(), new(), defaultdict(lambda: defaultdict(bytes))
     for c in cells:
         inner = rec('LAND', new(), land(c.land, numbers), compress=True) if c.land else b''
+        if kind == 'melded' and any(k == b'VHGT' for k, _ in c.land or ()):
+            told['cell_triangles'][f'{c.at[0]},{c.at[1]}']['loaded'] += 32 * 32 * 2
         for out, place, scale in placed[c.at]:
             if out not in base:
                 continue
             told['placed'] += 1
+            if kind == 'melded':
+                told['cell_triangles'][f'{c.at[0]},{c.at[1]}']['loaded'] += statics[out]['triangles']
             for key in ('triangles', 'shapes', 'solid', 'far_triangles', 'far_shapes'):
                 told[key] += statics[out].get(key, 0)
             size = b'' if scale == 1 else sub('XSCL', pack('<f', scale))
@@ -473,7 +478,7 @@ def bake(kind, corner, other, folder, places=None, lean=False, far=0):
         cell = new()
         blocks[y // 32, x // 32][y // 8, x // 8] += rec('CELL', cell, sub('DATA', b'\0') + sub('XCLC', pack('<iiI', x, y, 0))) + children(cell, 9, inner)
     where, pictures['textures\\' + MAP] = chart(block.files, block.master)
-    low, high = np.min([c.at for c in cells], 0) * CELL, (np.max([c.at for c in cells], 0) + 1) * CELL
+    low, high = np.min(city, 0) * CELL, (np.max(city, 0) + 1) * CELL
     head = sub('EDID', WORLD) + sub('FULL', 'Boston') + sub('CNAM', 0x8809b) + sub('DNAM', pack('<2f', 0, -30000)) + where + sub('INAM', 0x8809d)
     head += sub('DATA', b'\0') + sub('NAM0', pack('<2f', *low)) + sub('NAM9', pack('<2f', *high))
     cells = rec('CELL', root, sub('DATA', b'\0'), 0x400) + children(root, 8, b'')
@@ -485,6 +490,10 @@ def bake(kind, corner, other, folder, places=None, lean=False, far=0):
     top = sub('HEDR', pack('<fII', 1.34, count, new.last + 1)) + sub('CNAM', 'OpenNV by Filthy Casuals') + sub('SNAM', title) + sub('MAST', MASTER) + sub('DATA', bytes(8))
     (folder / f'{NAME}.esp').write_bytes(rec('TES4', 0, top) + data)
     archive.write(folder / f'{NAME} - Main.bsa', {**{f'meshes\\{k}': v for k, v in models.items()}, **pictures}, 0x103)
+    if kind == 'melded':
+        settings = folder / 'LODSettings' / f'{WORLD}.DLODSettings'
+        settings.parent.mkdir(exist_ok=True)
+        settings.write_bytes(lod.settings(city))
     told.update(kind=kind, cells=[c.at for c in block.cells], models=len(models), pictures=len(pictures),
                 model_bytes=sum(map(len, models.values())), picture_bytes=sum(map(len, pictures.values())),
                 surfaces=len({f for f in wanted if wanted[f][0] == 'day'}), left_out=block.skipped, missing=dict(missing), seconds=round(time.time() - begun))
@@ -499,8 +508,11 @@ if __name__ == '__main__':
     parser.add_argument('--folder', type=Path, default=Path('local/boston'))
     parser.add_argument('--places', type=Path, help='for melded: what route.py found')
     parser.add_argument('--lean', action='store_true', help='for melded: pictures and detail for a large area, where memory is the limit')
-    parser.add_argument('--around', type=int, default=0, metavar='CELLS', help='for melded: how far the city round the block goes on, as it looks from there')
+    parser.add_argument('--around', type=int, default=0, metavar='CELLS', help='for melded: cells around the walkable rectangle')
+    parser.add_argument('--no-cutouts', action='store_true', help='omit the distant shapes with holes')
     args = parser.parse_args()
     if args.kind == 'melded' and not args.places:
         parser.error('melded needs --places')
-    bake(args.kind, args.cells[:2], args.cells[2:], args.folder / args.kind, args.places, args.lean, args.around)
+    if args.around < 0 or args.kind != 'melded' and (args.around or args.no_cutouts):
+        parser.error('--around needs a nonnegative distance; both distance options are for melded')
+    bake(args.kind, args.cells[:2], args.cells[2:], args.folder / args.kind, args.places, args.lean, args.around, not args.no_cutouts)

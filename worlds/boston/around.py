@@ -1,14 +1,9 @@
-"""The city round the baked block, as it looks from there. Nobody can walk to it, so it has no solid shapes.
-
-It is made once, during the conversion. The further off a house stands, the coarser it gets, and the fewer of its surfaces keep a picture.
-What no place in the block has a free line to is left out. What remains is hung up in the block's own cells, so that it never unloads while one is there.
-"""
+"""The city's stand-ins and the scenery that replaces them in loaded cells outside the walkable rectangle."""
 from collections import Counter, defaultdict
-from pathlib import Path
 
 import numpy as np
 
-from . import meld, nv, shapes
+from . import distant, meld, nv, shapes
 from .block import CELL, form
 from .meld import hills
 from .owned import text
@@ -17,11 +12,11 @@ Rays, sphere, matrix = meld.Rays, meld.sphere, meld.matrix
 
 LANDS = 2                                       # the game loads so many cells to each side of the player: there the ground is real ground
 FINEST, SLOPE = 5., 260                         # how far a surface may move, in units: this, or its distance divided by that
-SHARES = (0, .012), (2048, .03), (8192, .08), (16384, .15)          # from this distance on: how large a part of a quarter keeps its picture
-SIZES = (0, 30), (2048, 90), (8192, 200), (16384, 400)              # and how wide a thing is that still counts
+SHARES = (0, .012), (2048, .03), (8192, .08)    # from this distance on: how large a part of a quarter keeps its picture
+SIZES = (0, 30), (2048, 90), (8192, 200)        # and how wide a thing is that still counts
 LESS = (0, 0), (2048, 1), (8192, 2)             # and how many times its pictures are halved once more
 LINES, CLUSTER, LOOKS = 40, 256, 4000           # free lines tried for each triangle, what is seen or not seen together, and ways to look
-TOGETHER = (0, 1), (4096, 2), (12288, 4)        # and how many quarters of a cell to a side make one model
+TOGETHER = (0, 1), (4096, 2)                    # quarters of a cell to a side in one model
 CUTS = 3, 300                                    # with so many times the triangles, and so many more, a repeated picture stays by itself
 
 EARTH = nv.Finish('textures\\boston\\white.dds', 'textures\\boston\\flat_n.dds', both=True, shiny=False)      # no other surface is plain and has two sides
@@ -37,7 +32,7 @@ def off(low, high, corner, other):
     return float(np.hypot(*gap))
 
 
-def soil(cell, grounds, wanted):
+def soil(cell, grounds):
     """The ground of a cell as one plain surface in the middle colour of its textures, a colour for each quarter."""
     from . import bake, stuff
     said = {}
@@ -60,26 +55,30 @@ def soil(cell, grounds, wanted):
         day = m.diffuse if m else stuff.path(text(skin.get(b'TX00', b'')), 'textures')
         if day in files:
             colours[q] = bake.tone(('day', day, '', 0., False, 0))
-    points = corners.reshape(-1, 3)
+    # A quarter shares its grid points, but its neighbour may need a different colour.
+    keys, again = np.unique(np.c_[corners.reshape(-1, 3), quarter.repeat(3)], axis=0, return_inverse=True)
+    points, faces = keys[:, :3], again.reshape(-1, 3)
     way = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
-    way /= np.maximum(np.linalg.norm(way, axis=1), 1e-6)[:, None]
-    colour = np.c_[colours[quarter], np.ones(len(quarter))]
-    return (points.astype('f4'), np.repeat(way, 3, 0).astype('f4'), np.zeros((len(points), 2), 'f4'), np.repeat(colour, 3, 0).astype('f4'),
-            np.arange(len(points), dtype='i4').reshape(-1, 3))
+    normals = np.zeros_like(points)
+    for i in range(3):
+        np.add.at(normals, faces[:, i], way)
+    normals /= np.linalg.norm(normals, axis=1)[:, None]
+    colour = np.c_[colours[keys[:, 3].astype(int)], np.ones(len(points))]
+    return points.astype('f4'), normals.astype('f4'), np.zeros((len(points), 2), 'f4'), colour.astype('f4'), faces
 
 
 def coarse(job):
-    """One cell, coarse: {quarter: meshes}. ``corner`` and ``other``: the block that it is seen from, in units."""
+    """Read the cell once. Only the loaded fringe needs a second level of detail."""
     from . import bake
-    cell, names, some, grounds, corner, other, drop = job
+    cell, names, some, grounds, corner, other, drop, fringe = job
     files, shared = bake.game()
     wanted, missing, rows, before = {}, Counter(), defaultdict(lambda: defaultdict(list)), 0
     low = np.array(cell.at) * CELL
-    near = off(low, low + CELL, corner, other)
+    near = off(low, low + CELL, corner, other) if fringe else LANDS * CELL
     drop += by(LESS, near)
 
     def put(look, r):
-        at = np.floor((r[0][r[4]].min(1) + r[0][r[4]].max(1))[:, :2] / 2 / bake.QUARTER).astype(int)
+        at = meld.quarters(cell.at, (r[0][r[4]].min(1) + r[0][r[4]].max(1))[:, :2] / 2)
         for q in np.unique(at, axis=0):
             rows[tuple(q.tolist())][look].append(meld.picked(r, r[4][(at == q).all(1)]))
 
@@ -98,16 +97,21 @@ def coarse(job):
         for look, r in parts.items():
             before += len(r[4])
             put(look, meld.sound((r[0] * scale @ turn + place[:3], r[1] @ turn, *r[2:])))
-    made = {}
+
+    def detail(parts, gap):
+        return bake.distant(parts, wanted, max(FINEST, gap / SLOPE), by(SHARES, gap), by(SIZES, gap))
+
+    loaded, far = {}, {}
     for q, parts in rows.items():
-        start = np.array(q) * bake.QUARTER
-        gap = off(start, start + bake.QUARTER, corner, other)
-        made[q] = bake.distant(parts, wanted, max(FINEST, gap / SLOPE), by(SHARES, gap), by(SIZES, gap))
-    earth = soil(cell, grounds, wanted)
+        far[q] = detail(parts, LANDS * CELL)
+        if fringe:
+            start = np.array(q) * bake.QUARTER
+            loaded[q] = detail(parts, off(start, start + bake.QUARTER, corner, other))
+    earth = soil(cell, grounds)
     if earth is not None:
-        made.setdefault(tuple((np.array(cell.at) * 2).tolist()), []).append(nv.mesh(EARTH, earth))
-    used = {p for meshes in made.values() for m in meshes for p in (m.skin.diffuse, m.skin.normal)}
-    return cell.at, made, {k: wanted[k] for k in used if k in wanted}, before
+        far.setdefault(tuple((np.array(cell.at) * 2).tolist()), []).append(nv.mesh(EARTH, earth))
+    used = {p for made in (loaded, far) for meshes in made.values() for m in meshes for p in (m.skin.diffuse, m.skin.normal)}
+    return cell.at, loaded, far, {k: wanted[k] for k in used if k in wanted}, before
 
 
 def watched(corners, hides, eyes, folder):
@@ -155,8 +159,29 @@ def spots(groups):
     return own, places
 
 
-def surroundings(block, cells, refs, hands, places, drop, folder):
-    """All of it: ([(cell to hang it up in, model, bytes, place, numbers)], sheets of pictures, other pictures needed, numbers). ``cells`` and ``refs`` lie round the block."""
+def visible(rows, eyes, folder, told):
+    """Test one version at a time so that two versions of the same wall never hide each other."""
+    if not rows:
+        return
+    corners = np.concatenate([m.v[m.t] for _, _, m in rows]).astype(float)
+    hides = np.concatenate([np.full(len(m.t), m.skin.alpha < 0 and not m.skin.blend) for _, _, m in rows])
+    keep = watched(corners, hides, eyes, folder.parent / 'rays') if hides.any() else np.ones(len(corners), bool)
+    del corners
+    base = 0
+    for at, q, m in rows:
+        mask = keep[base:base + len(m.t)]
+        base += len(m.t)
+        # With no terrain LOD even a small missed patch would open a hole in the ground.
+        if m.skin == EARTH:
+            mask[:] = True
+        if mask.any():
+            colour = np.ones((len(m.v), 4), 'f4') if m.c is None else m.c
+            yield at, q, m.skin, meld.picked((m.v, m.n, m.uv, colour), m.t[mask])
+    told['around_hidden'] += int((~keep).sum())
+
+
+def surroundings(block, cells, refs, hands, places, drop, folder, loaded, cutouts):
+    """Make Level4 for every cell and ordinary references only for the loaded fringe."""
     from . import bake
     meld.library(folder.parent / 'rays')
     inner = np.array([c.at for c in block.cells])
@@ -166,46 +191,61 @@ def surroundings(block, cells, refs, hands, places, drop, folder):
         if r.merged is None:
             model, swap, row = block.look(r)
             by_cell[r.cell].append((model, tuple(sorted(block.swaps.get(swap, {}).items())), row, r.place, r.scale))
-    jobs = [(c, block.merged_files(c), by_cell[c.at], block.grounds, corner, other, drop) for c in [*cells, *block.cells]]
-    wanted, told, rows = {}, Counter(), []
-    for at, made, needs, before in hands.map(coarse, jobs):
-        wanted.update(needs if at not in own else {})
+    fringe = loaded - own
+    jobs = [(c, block.merged_files(c), by_cell[c.at], block.grounds, corner, other, drop, c.at in fringe) for c in [*cells, *block.cells]]
+    wanted, told, near, far = {}, Counter(), [], []
+    stand = {}
+    for at, made, away, needs, before in hands.map(coarse, jobs):
+        stand[at] = []
+        wanted.update(needs)
         told['around_before'] += before if at not in own else 0
-        rows += [(at, q, m) for q, meshes in made.items() for m in meshes]
-    corners = np.concatenate([m.v[m.t] for _, _, m in rows]).astype(float)
-    hides = np.concatenate([np.full(len(m.t), m.skin.alpha < 0 and not m.skin.blend) for _, _, m in rows])
+        near.extend((at, q, m) for q, meshes in made.items() for m in meshes)
+        for q, meshes in away.items():
+            for m in meshes:
+                far.append((at, q, m))
+                if fringe and (at in own or at in fringe and m.skin == EARTH):
+                    near.append((at, q, m))
     _, one = np.unique(np.floor(places / (384, 384, 128)), axis=0, return_index=True)
-    keep = watched(corners, hides, places[one] + (0, 0, meld.EYE), Path(folder).parent / 'rays')
-    groups, base = defaultdict(lambda: defaultdict(list)), 0
-    for at, q, m in rows:
-        kept, base = m.t[keep[base:base + len(m.t)]], base + len(m.t)
-        earth = m.skin == EARTH
-        loaded = max(np.maximum(inner.min(0) - at, np.array(at) - inner.max(0))) <= LANDS
-        if at in own or not len(kept) or earth and loaded:
+    eyes = places[one] + (0, 0, meld.EYE)
+    for at, q, skin, row in visible(far, eyes, folder, told):
+        stand[at].append((skin, row))
+    del far
+    files, sheets, numbers = distant.build(bake.WORLD, stand, wanted, cutouts)
+    del stand
+    out, more, used = scenery(visible(near, eyes, folder, told), fringe, corner, other, wanted, hands, told)
+    sheets.update(more)
+    return out, files, sheets, {k: wanted[k] for k in used if k in wanted}, {**told, **numbers}
+
+
+def scenery(rows, fringe, corner, other, wanted, hands, told):
+    """The ordinary models of the fringe. A group never spans more than one cell."""
+    from . import bake
+    groups = defaultdict(lambda: defaultdict(list))
+    for at, q, skin, row in rows:
+        if at not in fringe or skin == EARTH:
             continue
         low = np.array(q) * bake.QUARTER
         wide = by(TOGETHER, off(low, low + bake.QUARTER, corner, other))
-        colour = np.ones((len(m.v), 4), 'f4') if m.c is None else m.c
-        groups[wide, q[0] // wide, q[1] // wide][m.skin].append(meld.picked((m.v, m.n, m.uv, colour), kept))
+        groups[wide, q[0] // wide, q[1] // wide, at][skin].append(row)
     groups = {key: {k: nv.joined(some) for k, some in parts.items()} for key, parts in groups.items()}
     lone, places = spots(groups)
     out = []
-    for (wide, x, y), parts in sorted(groups.items()):
+    for key, parts in sorted(groups.items()):
+        wide, x, y, at = key
         points = np.concatenate([r[0] for r in parts.values()])
-        middle = (points.min(0) + points.max(0)) / 2
-        hung = np.r_[np.clip(middle[:2], corner + 64, other - 64), np.clip(middle[2], 0, 2000)].round()
-        meshes = meld.laid({k: (r[0] - hung.astype('f4'), *r[1:]) for k, r in parts.items()}, lone[wide, x, y], places)
-        lo, hi = points.min(0) - hung, points.max(0) - hung
+        middle = np.r_[(np.array([x, y]) + .5) * wide * bake.QUARTER, round((points[:, 2].min() + points[:, 2].max()) / 2)]
+        meshes = meld.laid({k: (r[0] - middle.astype('f4'), *r[1:]) for k, r in parts.items()}, lone[key], places)
+        lo, hi = points.min(0) - middle, points.max(0) - middle
         name = f'boston\\a\\{wide}_{x}_{y}'.replace('-', 'm')
         said = dict(triangles=sum(len(m.t) for m in meshes), shapes=sum(-(-len(m.t) // nv.TRIANGLES) for m in meshes), solid=0,
                     box=[*np.floor(lo).astype(int).tolist(), *np.ceil(hi).astype(int).tolist()])
         told['around_triangles'] += said['triangles']
         told['around_shapes'] += said['shapes']
-        out.append((tuple((hung[:2] // CELL).astype(int).tolist()), name + '.nif', nv.model(name, meshes), hung.tolist(), said))
+        out.append((at, name + '.nif', nv.model(name, meshes), middle.tolist(), said))
     pages = defaultdict(list)
     for entry, (name, column, row) in places.items():
         pages[name].append((entry, column, row, wanted.get(entry[0]), wanted.get(entry[1])))
     sheets = {title: raw for some in hands.map(meld.sheet, sorted(pages.items())) for title, raw in some.items()}
-    told.update(around_hidden=int((~keep).sum()), around_sheets=len(pages), around_on_sheets=len(places))
+    told.update(around_sheets=len(pages), around_on_sheets=len(places))
     used = {p for some in lone.values() for k in some for p in (k.diffuse, k.normal)}
-    return out, sheets, {k: wanted[k] for k in used if k in wanted}, dict(told)
+    return out, sheets, used
