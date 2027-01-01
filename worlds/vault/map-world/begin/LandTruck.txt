@@ -48,7 +48,7 @@ begin function {}
         return
     endif
     if eval (player.GetParentWorldspace) != (rAnchor.GetParentWorldspace)
-        ; The game moves a thing into another world late, and forgets it over a message. Two seconds on, her place is set once more.
+        ; The game moves a thing into another world late. Should she still be missing two seconds on, her place is set once more.
         let iLate := 1 + player.AuxVarGetFlt "*FCLandLate"
         player.AuxVarSetFlt "*FCLandLate" iLate
         if iLate == 12

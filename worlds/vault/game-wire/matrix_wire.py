@@ -67,6 +67,34 @@ def marks(when):
                                for name, number in (('truck', trips.ANCHOR), ('out', trips.THERE))))
 
 
+def parked():
+    """77 stands at the road. Her door comes from the land before, and whoever goes to it too early goes back there."""
+    end = time.monotonic() + 40
+    while time.monotonic() < end:
+        if wire.state().get('message') == '1':
+            trips.say('a box says', words())
+            trips.answered()
+        elif desk.value('*FCLandParked') == '2' and trips.query(trips.DOOR, 'rThing.GetParentWorldspace') == where()[0]:
+            return True
+        time.sleep(.4)
+    return False
+
+
+def into_the_cab():
+    """The door of 77. If something wants to be read just then, it is read first, and the door is used again."""
+    for _ in range(3):
+        desk.take_action(trips.DOOR)
+        for _ in range(16):
+            state = wire.state()
+            if trips.ROAD in str(state.get('cell')):
+                return
+            if state.get('message') == '1':
+                trips.say('a box says', words())
+                trips.answered()
+                break
+            time.sleep(.5)
+
+
 def go_and_return(land, boxed=False):
     """There and back. Gives what went wrong, or nothing."""
     trips.pick(land)
@@ -84,8 +112,10 @@ def go_and_return(land, boxed=False):
     there = where()
     if float(mark) > 6000:
         return f'77 is {mark} units away'
+    if not parked():
+        return 'nobody set 77 down'
     trips.at_door(LANDS[land] + '-door')
-    desk.take_action(trips.DOOR)
+    into_the_cab()
     trips.cut_short()
     if not until_world(at_home, SEATED_OUT):
         return 'never came home'
