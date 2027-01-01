@@ -277,20 +277,25 @@ def guest():
     """He walks up to one of Fallout 4's own people and has a good look at her, and she at him."""
     number, _, _ = next(w for w in json.loads((Path(FOLK) / 'about-folk.json').read_text())['who'] if w[1] == 'guest')
 
+    def told(line):
+        return wire.script('\n'.join(['ref rWho', 'begin function {}', f'let rWho := GetFormFromMod "FCBostonFolk.esp" "{number:06X}"', line, 'end']))
+
     def asked(what):
-        return float(wire.script('\n'.join(['ref rWho', 'begin function {}', f'let rWho := GetFormFromMod "FCBostonFolk.esp" "{number:06X}"', f'SetFunctionValue (rWho.{what})', 'end'])))
+        return float(told(f'SetFunctionValue (rWho.{what})'))
 
     put(SQUARE)
     time.sleep(6)
-    x, y, z, turn = (asked(what) for what in ('GetPos X', 'GetPos Y', 'GetPos Z', 'GetAngle Z'))
-    way = math.radians(turn)
-    put((x + 3.6 * UNIT * math.sin(way), y + 3.6 * UNIT * math.cos(way), z + 12))
-    face((turn + 180) % 360)
     brightest()
-    parts = {}
-    for name in ('Bip01 Head', 'HeadMale', 'Hat', 'NoHat', 'wear0', 'wear2', 'nape'):
-        parts[name] = asked(f'NifBlockExists "{name}"')
-    say('guest', place=[round(v) for v in (x, y, z)], turn=round(turn), loaded=asked('HasLoaded3D'), parts=parts)
+    told('rWho.Look player\nSetFunctionValue 1')
+    for _ in range(5):                                                           # she may turn round while he comes
+        x, y, z, turn = (asked(what) for what in ('GetPos X', 'GetPos Y', 'GetPos Z', 'GetAngle Z'))
+        way = math.radians(turn)
+        put((x + 3.6 * UNIT * math.sin(way), y + 3.6 * UNIT * math.cos(way), z + 12))
+        face((turn + 180) % 360)
+        time.sleep(4)
+        if abs((asked('GetAngle Z') - turn + 180) % 360 - 180) < 25:
+            break
+    say('guest', place=[round(v) for v in (x, y, z)], turn=round(turn), now=round(asked('GetAngle Z')), loaded=asked('HasLoaded3D'))
     p = person(seed=17)
     for at, angles, take in ((1.0, (4, -7, 1), .8), (3.4, (0, -1, 0), .9), (5.8, (3, -24, -2), 1.1), (8.2, (-2, 0, 1), 1.0), (11.5, (-16, 1, -4), 1.1), (14.0, (1, 0, 0), 1.0)):
         p.glance(at, angles, take)

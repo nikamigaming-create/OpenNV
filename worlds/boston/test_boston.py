@@ -9,13 +9,14 @@ import zlib
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 from worlds.boston import around, attached, bake, character, meld, meter, nv, owned, paths, people, pex, settled as settlements, shapes, solid, stuff
 from worlds.boston.attached import Thing
 from worlds.boston.certain import settled
 from worlds.boston.pex import Function, Name, Object, Property
 from worlds.boston.translate import Book, Context, translate
-from worlds.cast import native
+from worlds.cast import native, texture
 from worlds.plugin_records import fields
 
 N = Name
@@ -489,6 +490,20 @@ class People(unittest.TestCase):
         batches = native.batched(faces, weights)
         self.assertEqual(sorted(len(b) for b in batches), [12, 18])
         self.assertEqual(sorted(np.concatenate(batches).ravel().tolist()), list(range(90)))
+
+    def test_hair_covers_as_much_from_afar(self):
+        dots = np.zeros((64, 64, 4))
+        dots[::3] = 1                                                            # locks a dot wide with two dots between them
+        share = (dots[..., 3] > .27).mean()
+        small = texture.as_full(Image.fromarray((dots * 255).astype('u1')).resize((16, 16), Image.BOX), dots[..., 3], .27)
+        self.assertGreaterEqual((np.asarray(small)[..., 3] > .26 * 255).mean(), share)
+
+    def test_hair_gets_light_only_where_there_is_hair(self):
+        hair = np.zeros((8, 8, 4))
+        hair[:4] = .3, .2, .1, 1
+        light = texture.highlights(hair)
+        self.assertFalse(light[4:, :, 3].any())
+        self.assertTrue((light[:4, :, 3] > .3).all())
 
 
 if __name__ == '__main__':

@@ -16,6 +16,7 @@ HEAD_BONE = 'Bip01 Head'
 Z_BUFFER, TEXTURES = 0x80000000, 0x02000000
 SHINES, SKINNED, WINDOW, FACE, HAIR, EYE, MIRROR = 1, 2, 0x100, 0x400, 0x40000, 0x20000, 0x80
 SKIN_SHADER, PLAIN_SHADER = 14, 1
+CUT = 70                                         # of 255: how solid a dot of hair must be to be drawn
 SEEN_THROUGH = 0x12ED                            # blended, and tested as well, or the locks behind would vanish
 RESHAPES = 50, 30                                # how many ways the game's own face maker knows: even and uneven
 HEAD_ZONE, NECK_ZONE = 1, 1000                   # the parts a body can lose
@@ -208,7 +209,7 @@ def loose(name, piece, pictures, kind='flesh'):
     hang = file.add('NiStringExtraData', numbers('ii', file.text('Prn'), file.text(HEAD_BONE)))
     shapes = []
     for title in ('Hat', 'NoHat') if kind == 'hair' else (f'{name}:0',):
-        lit = look(file, pictures, flags, gloss=gloss, cutout=70 if kind in ('beard', 'hair') else None)
+        lit = look(file, pictures, flags, gloss=gloss, cutout=CUT if kind in ('beard', 'hair') else None)
         shapes.append(shape(file, title, points, piece, lit, turn=inner))
     return root(file, file.text(name), shapes, [hang], turn)
 

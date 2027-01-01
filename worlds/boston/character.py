@@ -463,6 +463,7 @@ class Character:
             elif kind == REAR:
                 wears['nape'] = self.worn(shape)[1]
             elif strands or kind == BEARD:
+                shape.t = np.vstack([shape.t, shape.t[:, ::-1]])                   # Fallout 4 draws a lock from both sides
                 colour = self.ramped(self.pictures.read(shape.textures[0]), HAIR_COLOURS, self.hair)
                 bumps = self.pictures.bumps(shape.textures[1] if len(shape.textures) > 1 else '')
                 head[{HAIR: 'hair', BEARD: 'beard'}.get(kind, 'hairline')] = self.piece(shape, known)[1], colour, bumps, 'hair' if kind == HAIR else 'beard'
