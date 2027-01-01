@@ -1,10 +1,11 @@
 # Smooth Land
 
-New Vegas stutters when new land comes in. We looked at what its main thread did in the long frames of a fast flight and found four waits. In a film of the same flight we found one blink.
+New Vegas stutters when new land comes in. We looked at what its main thread did in the long frames of a fast flight and found five waits. In a film of the same flight we found one blink.
 
 - **The crossing.** Into a cell whose files still load, the game waits in naps of 50 ms. The naps are now 1 ms when the player crosses into a cell. Loading screens keep the long ones. The game still waits until the land is there, so nobody falls through it.
 - **The textures.** Drawing took the renderer's lock for every texture and waited while the loader made another one. A finished texture no longer needs the lock.
 - **The clock.** The game timed each picture with a clock that moves about every 15.6 ms. If that had not moved, it slept. It now reads an exact clock and does not sleep. Leave the display's own sync on: physics at hundreds of pictures a second is not checked yet.
+- **The loading pictures.** A picture file without its smaller sizes gets them made on the spot, on the main thread. That took about 20 ms for each picture of a loading screen and was done again at every door, even at doors that only fade to black. Nobody sees those sizes on a screen of 960 lines or more, so these pictures are now made in their own size only. The three pictures at the start of the game took 1.5 seconds together and now take 5 ms. In the headset nothing changes.
 - **The far blocks.** With a big far-land pack the game copies every block of far buildings and rocks that has loaded to the graphics card in one picture. It now stops after 2 ms and goes on in the next picture. Loading screens still copy them all.
 - **The blink.** When far land changes to finer or coarser pieces, the old ones went in the same picture that brought the new ones. The new ones do not show until the next picture, so whole mountains vanished for one. The old ones now stay for two pictures more.
 
