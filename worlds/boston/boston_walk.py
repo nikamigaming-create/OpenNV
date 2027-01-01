@@ -29,6 +29,7 @@ OUT = Path(os.environ['FC_BOSTON_OUT'])
 LAYER = Path(__file__).resolve().parents[2] / 'local/flat-capture/build/d3d9.dll'     # tools/OpenNV.FlatCapture/build.cmd makes it
 BOARD = f'OpenNVDraws{os.getpid()}'
 FOLK = os.environ.get('FC_BOSTON_FOLK')                               # people.py's folder
+CROWDS = [int(n) for n in os.environ.get('FC_BOSTON_CROWDS', '').split()]     # also walk with only so many people, largest number first
 PLUGINS = ('FCBoston.esp', *(('FCBostonFolk.esp',) if FOLK else ()))
 EXTRA_MODS = ()
 DISPLAY = (1920, 1080)
@@ -103,6 +104,16 @@ def feel(what, drop=0):
         raise RuntimeError(f'He does not walk in the {what}')
 
 
+def thinned(crowd):
+    """Sends people away until so many are left, evenly over the block. They lose their shape and their mind, as if they had never been there."""
+    who = [number for number, *_ in json.loads((Path(FOLK) / 'about-folk.json').read_text())['who']]
+    stay = {who[k * len(who) // crowd] for k in range(crowd)}
+    for number in who:
+        if number not in stay:
+            wire.script(f'ref rWho\nbegin function {{}}\nlet rWho := GetFormFromMod "FCBostonFolk.esp" "{number:06X}"\nrWho.Disable\nSetFunctionValue 1\nend')
+    time.sleep(5)
+
+
 def run(profile):
     meter = Meter(BOARD)
     room.enter('FCVault')
@@ -122,6 +133,11 @@ def run(profile):
     say('walk', kind=BUILD.name, lap='first', **walk(meter, ROUTE))
     say('walk', kind=BUILD.name, lap='back', **walk(meter, ROUTE[::-1]))
     memory('memory after')
+    for crowd in CROWDS:
+        thinned(crowd)
+        say('crowd', people=crowd)
+        say('walk', kind=BUILD.name, lap='first', **walk(meter, ROUTE))
+        say('walk', kind=BUILD.name, lap='back', **walk(meter, ROUTE[::-1]))
     for k in range(4):
         place = ROUTE[(len(ROUTE) - 1) * k // 3]
         put(place)
