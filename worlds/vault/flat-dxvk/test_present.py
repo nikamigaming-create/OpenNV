@@ -2,6 +2,7 @@
 import argparse
 import ctypes
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -68,7 +69,7 @@ def check_stress(camera, root, label, environment, large):
     if not (0 < peaks['TextureMapped'] <= peaks['TextureViews'] < 160 << 20
             and mib << 20 <= peaks['TextureUsed'] <= peaks['TextureAllocated']):
         raise ValueError('Did not exercise mapping a subset of the live textures')
-    return peaks['TextureAllocated']
+    return peaks['TextureAllocated'], int(re.search(r'models take (-?\d+) MiB', output)[1])
 
 
 def worker(booth, dll, large):
@@ -82,17 +83,23 @@ def worker(booth, dll, large):
                       DXVK_SHADER_CACHE_PATH=str(root), DXVK_CONFIG='d3d9.maxFrameRate = 90; d3d9.openNvWaitOutsideLock = True')
     camera.probe()
     reserved = []
+    models = []
     for packing, unlock in ((False, False), (True, False), (True, True)):
         booth.guard()
-        options = [f'd3d9.openNvWaitOutsideLock = {unlock}', f'd3d9.openNvTexturePacking = {packing}']
+        options = [f'd3d9.openNvWaitOutsideLock = {unlock}', f'd3d9.openNvTexturePacking = {packing}',
+                   f'd3d9.openNvBufferFiles = {packing}']
         env = dict(os.environ, DXVK_CONFIG='; '.join(['d3d9.maxFrameRate = 90', *options]))
         print('Texture packing', packing, 'wait outside device lock', unlock, flush=True)
-        reserved.append(check_stress(camera, root, f'{packing}-{unlock}', env, large))
+        textures, taken = check_stress(camera, root, f'{packing}-{unlock}', env, large)
+        reserved.append(textures)
+        models.append(taken)
         config = (root / 'present_test_d3d9.log').read_text(errors='replace')
         if any(flag not in config for flag in options) or 'OpenNV flat' not in config or 'err:' in config:
             raise ValueError('Unexpected DXVK configuration or graphics error')
     if max(reserved[1:]) >= reserved[0]:
         raise ValueError('Texture packing failed to reduce backing allocations')
+    if models[0] < 100 or max(models[1:]) > 40:
+        raise ValueError(f'Models in files did not free the address space: {models}')
     print('Backing bytes saved', reserved[0] - max(reserved[1:]), flush=True)
     booth.guard()
     return 0

@@ -199,12 +199,110 @@ bool checkAddressPressure(const Images& images) {
     return ok;
 }
 
+UINT64 takenAddresses() {
+    UINT64 taken = 0;
+    MEMORY_BASIC_INFORMATION piece{};
+    for (UINT64 at = 0; at < 0xffff0000u && VirtualQuery(reinterpret_cast<void*>(uintptr_t(at)), &piece, sizeof piece);
+         at = uintptr_t(piece.BaseAddress) + UINT64(piece.RegionSize))
+        if (piece.State != MEM_FREE) taken += piece.RegionSize;
+    return taken;
+}
+
+// Write, draw, read back and rewrite many models, as the game's loader does, and
+// count what their second copies take of the address space. Each model is one
+// screen in its own colour at the far end of its buffers, so a wrong copy shows.
+struct Models {
+    struct Vertex { float x, y, z, rhw; DWORD colour; };
+    struct Model { ComPtr<IDirect3DVertexBuffer9> vertices; ComPtr<IDirect3DIndexBuffer9> indices; };
+    static constexpr UINT count = 1200, corners = 4096, order = 12288, bytes = corners * sizeof(Vertex);
+    std::vector<Model> all{count};
+
+    static DWORD colour(UINT i, UINT round) { return 0xff000000u | ((i * 2654435761u + round * 7919u) >> 8); }
+
+    bool write(UINT i, UINT round, const D3DPRESENT_PARAMETERS& pp) {
+        const float w = float(pp.BackBufferWidth) - .5f, h = float(pp.BackBufferHeight) - .5f;
+        const float place[4][2] = {{-.5f, -.5f}, {w, -.5f}, {-.5f, h}, {w, h}};
+        // The first round fills everything; a later one only touches the end.
+        const UINT from = round ? corners - 4 : 0;
+        void* data = nullptr;
+        if (FAILED(all[i].vertices->Lock(from * sizeof(Vertex), 0, &data, 0)) || !data) return false;
+        auto* out = static_cast<Vertex*>(data);
+        for (UINT k = from; k < corners; ++k) {
+            const auto* at = place[k & 3];
+            *out++ = {at[0], at[1], 0, 1, colour(i, round)};
+        }
+        if (FAILED(all[i].vertices->Unlock())) return false;
+        if (round) return true;
+        if (FAILED(all[i].indices->Lock(0, 0, &data, 0)) || !data) return false;
+        auto* index = static_cast<WORD*>(data);
+        const WORD quad[] = {0, 1, 2, 2, 1, 3};
+        for (UINT k = 0; k < order; ++k) index[k] = WORD(corners - 4 + quad[k % 6]);
+        return SUCCEEDED(all[i].indices->Unlock());
+    }
+
+    bool read(UINT i, UINT round) {
+        void *first = nullptr, *again = nullptr, *index = nullptr;
+        auto& m = all[i];
+        // Two locks at once: the first address must outlive the second unlock.
+        if (FAILED(m.vertices->Lock(0, 0, &first, D3DLOCK_READONLY)) || FAILED(m.vertices->Lock(0, 0, &again, D3DLOCK_READONLY))
+            || FAILED(m.indices->Lock(0, 0, &index, D3DLOCK_READONLY)) || FAILED(m.vertices->Unlock())) return false;
+        const auto* v = static_cast<const Vertex*>(first);
+        bool ok = first == again && static_cast<const WORD*>(index)[order - 1] == corners - 1;
+        for (UINT k = 0; ok && k < corners; ++k) ok = v[k].colour == colour(i, k < corners - 4 ? 0 : round);
+        return SUCCEEDED(m.vertices->Unlock()) && SUCCEEDED(m.indices->Unlock()) && ok;
+    }
+
+    bool draw(IDirect3DDevice9* dev, const D3DPRESENT_PARAMETERS& pp, UINT i, UINT round, bool check) {
+        if (FAILED(dev->SetStreamSource(0, all[i].vertices.Get(), 0, sizeof(Vertex))) || FAILED(dev->SetIndices(all[i].indices.Get()))
+            || FAILED(dev->BeginScene())) return false;
+        const auto drawn = dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 0, corners, order - 6, 2);
+        return SUCCEEDED(dev->EndScene()) && SUCCEEDED(drawn) && (!check || pixels(dev, pp, colour(i, round)));
+    }
+
+    bool state(IDirect3DDevice9* dev) {
+        return SUCCEEDED(dev->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE)) && SUCCEEDED(dev->SetTexture(0, nullptr))
+            && SUCCEEDED(dev->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE)) && SUCCEEDED(dev->SetRenderState(D3DRS_ZENABLE, FALSE))
+            && SUCCEEDED(dev->SetRenderState(D3DRS_LIGHTING, FALSE))
+            && SUCCEEDED(dev->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1))
+            && SUCCEEDED(dev->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE));
+    }
+
+    bool run(IDirect3DDevice9* dev, const D3DPRESENT_PARAMETERS& pp) {
+        if (!state(dev)) return false;
+        const auto before = takenAddresses();
+        for (auto& m : all)
+            if (FAILED(dev->CreateVertexBuffer(bytes, D3DUSAGE_WRITEONLY, 0, D3DPOOL_MANAGED, m.vertices.GetAddressOf(), nullptr))
+                || FAILED(dev->CreateIndexBuffer(order * 2, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_MANAGED,
+                                                 m.indices.GetAddressOf(), nullptr))) return false;
+        for (UINT i = 0; i < count; ++i)
+            if (!write(i, 0, pp) || !draw(dev, pp, i, 0, !(i % 100))) return false;
+        const auto after = takenAddresses();
+        for (UINT i = 0; i < count; ++i) if (!read(i, 0)) return false;
+        // Some are written again and again, past the point where the view stays.
+        for (UINT round = 1; round < 25; ++round)
+            for (UINT i = 0; i < count; i += 100)
+                if (!write(i, round, pp) || !draw(dev, pp, i, round, true) || !read(i, round)) return false;
+        std::printf("%u MiB of models take %lld MiB of the address space\n", count * (bytes + order * 2) >> 20,
+                    (static_cast<long long>(after) - static_cast<long long>(before)) >> 20);
+        return true;
+    }
+
+    // After Reset the card's copy and the game's must still be there.
+    bool again(IDirect3DDevice9* dev, const D3DPRESENT_PARAMETERS& pp) {
+        if (!state(dev)) return false;
+        for (UINT i = 50; i < count; i += 100)
+            if (!read(i, 0) || !write(i, 1, pp) || !draw(dev, pp, i, 1, true) || !write(i, 0, pp)) return false;
+        return true;
+    }
+};
+
 int run(HWND window, UINT count) {
     ComPtr<IDirect3D9> api;
     api.Attach(Direct3DCreate9(D3D_SDK_VERSION));
     if (!api) return 2;
     ComPtr<IDirect3DDevice9> device;
     Images images(count);
+    Models models;
     unsigned total = 0;
     for (unsigned pass = 0; pass < 3; ++pass) {
         D3DPRESENT_PARAMETERS pp{};
@@ -221,6 +319,7 @@ int run(HWND window, UINT count) {
                                         | D3DCREATE_MULTITHREADED, &pp, device.GetAddressOf()))) return 3;
         } else if (FAILED(device->Reset(&pp))) return 4;
         if (!pass && !mixed(device.Get())) return 9;
+        if (!(pass ? models.again(device.Get(), pp) : models.run(device.Get(), pp))) return 13;
         if (!verifyImages(device.Get(), images, !pass)) return 7;
         if (!pass && count == 40 && !checkAddressPressure(images)) return 11;
         if (!sampleImages(device.Get(), pp, images)) return 12;

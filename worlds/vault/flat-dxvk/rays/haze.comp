@@ -1,0 +1,133 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_ray_query : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+#include "eye.glsl"
+#include "share.glsl"
+#include "holes.glsl"
+#define Passing gl_RayFlagsCullNoOpaqueEXT
+#include "light.glsl"
+
+// Light that hangs in the air between the eye and what it looks at. Each
+// point asks at eight depths what reaches the dust there. The sixteen points
+// of a tile ask at different depths, and shadow.comp puts them together.
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0, binding=7, std430) writeonly buffer Haze { uvec4 haze[]; };   // depth, lamps and sun, flashlight, what the air lets through
+
+const int Steps = 8;
+
+float grain(ivec3 c) {
+    uvec3 v = uvec3(c)*uvec3(1597334677u,3812015801u,2798796415u);
+    uint h = (v.x^v.y^v.z)*1597334677u;
+    return float(h >> 8)/16777216.;
+}
+
+// Slow drifts of thicker and thinner air, standing in the world.
+float wisp(vec3 place) {
+    vec3 at = (eye.origin+place)/110.+vec3(.05,.03,.02)*eye.seconds, f = fract(at);
+    ivec3 c = ivec3(floor(at));
+    f = f*f*(3.-2.*f);
+    float sum = 0.;
+    for (int i=0; i<8; ++i) {
+        ivec3 o = ivec3(i&1,(i>>1)&1,i>>2);
+        vec3 w = mix(1.-f,f,vec3(o));
+        sum += grain(c+o)*w.x*w.y*w.z;
+    }
+    return .8+.4*sum;
+}
+
+// Morning mist out of doors, per unit of the way. It lies low, and it is
+// thickest while the sun is low.
+float mist(vec3 place) {
+    float low = 1.-smoothstep(.08,.55,abs(eye.sun.z));
+    return eye.air*mix(.00001,.00009,low)*exp(-max(0.,place.z)/mix(3500.,1600.,low))*wisp(place);
+}
+
+// Mist throws most light onward, so it glows around the sun and is thin with
+// the sun behind you. Even light in all directions would give one.
+float onward(float turned) {
+    const float g = .6;
+    return .6+.4*(1.-g*g)/pow(1.+g*g-2.*g*turned,1.5);
+}
+
+// The open air: what the sun and the sky put into it on the way, and how much
+// it takes from what lies behind. It ends after 200 metres. The game's own sky
+// and fog already hold the air beyond.
+vec4 outside(vec3 sight, float stop, float start) {
+    float end = min(stop,14000.), through = 1.;
+    vec3 sum = vec3(0), sunny = eye.sunColour*onward(dot(sight,eye.sun)), sky = eye.ambient*.35;
+    bool day = dot(eye.sunColour,vec3(1)) > .01;
+    for (int i=0; i<Steps; ++i) {
+        float a = (float(i)+start)/float(Steps);
+        vec3 place = sight*(a*a*end);
+        float left = exp(-mist(place)*2.*a*end/float(Steps));
+        sum += through*(1.-left)*(sky+(day && !blocked(place,eye.sun,.1,eye.reach) ? sunny : vec3(0)));
+        through *= left;
+    }
+    // Close to the sun it stays a colour and does not burn out to white.
+    return vec4(sum/(1.+max(sum.r,max(sum.g,sum.b))),through);
+}
+
+// How much of the flashlight's own light hangs in this line of sight, as in
+// our headset version. The line is cut to the cone and to what it ends on.
+float shaft(vec3 sight, float stop, float start) {
+    float along = dot(sight,eye.forward), ahead = -dot(eye.torch,eye.forward);
+    float low = 0., high = min(stop,Range+length(eye.torch));
+    vec2 ends = (vec2(0,Range)-ahead)/along;              // along is never small: this is the view's own middle
+    low = max(low,min(ends.x,ends.y));
+    high = min(high,max(ends.x,ends.y));
+    float k = Outer*Outer, a = k-along*along;
+    float b = -k*dot(sight,eye.torch)-along*ahead, c = k*dot(eye.torch,eye.torch)-ahead*ahead;
+    if (abs(a) < 1e-6) {
+        if (abs(b) < 1e-6) { if (c > 0.) return 0.; }
+        else if (b > 0.) high = min(high,-.5*c/b);
+        else low = max(low,-.5*c/b);
+    } else {
+        float inside = b*b-a*c;
+        if (inside < 0.) { if (a > 0.) return 0.; }
+        else {
+            float root = sqrt(inside);
+            vec2 t = (vec2(-root,root)-b)/a;
+            float near = min(t.x,t.y), far = max(t.x,t.y);
+            if (a > 0.) { low = max(low,near); high = min(high,far); }
+            else if (along > 0.) low = max(low,far);
+            else high = min(high,near);
+        }
+    }
+    if (high <= low) return 0.;
+    // The looks lie where the light is, not evenly down a long road.
+    float weight = 1.-exp2(-(high-low)/75.), sum = 0.;
+    for (int i=0; i<4; ++i) {
+        vec3 place = sight*(low-75.*log2(1.-(float(i)+start)/4.*weight)), way = eye.torch-place;
+        float far = max(length(way),1e-3);
+        way /= far;
+        float power = smoothstep(Outer,mix(Outer,1.,.5),-dot(way,eye.forward))*(1.-smoothstep(.15,1.,far/Range));
+        if (power > .002 && !blocked(place,way,.1,far-2.)) sum += power*wisp(place);
+    }
+    return (eye.indoors == 0 ? .015 : .055)*weight*.5*sum*eye.air;
+}
+
+void main() {
+    ivec2 block = ivec2(gl_GlobalInvocationID.xy);
+    int step = view.downsample*2;
+    ivec2 count = (view.size+step-1)/step;
+    if (any(greaterThanEqual(block,count))) return;
+    ivec2 p = min(block*step+view.downsample/2,view.size-1);
+    float z = distanceAt(p), end = eye.indoors == 0 ? 3000. : 1800.;
+    if (z > 0.) end = min(end,z);
+    vec3 ray = rayAt(p), sum = vec3(0);
+    float stretch = length(ray), thick = eye.air/(eye.indoors == 0 ? 22000. : 11000.);
+    vec3 sight = ray/stretch;
+    // An order in which neighbours are never close in depth.
+    const int Order[16] = int[](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
+    float start = (float(Order[(block.x&3)+4*(block.y&3)])+.5)/16.;
+    for (int i=0; i<Steps; ++i) {
+        float a = (float(i)+start)/float(Steps), t = end*a*a;
+        vec3 place = ray*t;
+        sum += inAir(place)*wisp(place)*(2.*a*end/float(Steps));
+    }
+    vec4 open = eye.indoors == 0 ? outside(sight,z > 0. ? z*stretch : 1e6,start) : vec4(0,0,0,1);
+    haze[block.y*count.x+block.x] = uvec4(floatBitsToUint(z > 0. ? z : 1e6),pack((sum*thick*stretch+open.rgb)*AirSteps),
+        floatBitsToUint(eye.flashlight > 0. ? shaft(sight,z > 0. ? z*stretch : 1e6,start) : 0.),floatBitsToUint(open.a));
+}

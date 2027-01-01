@@ -15,6 +15,14 @@ class Traversal(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 stream.check_clock(elapsed, steps, [10, 20, 30, 121])
 
+    def test_the_clock_only_goes_forward_and_never_far(self):
+        for now, hour in ((8.2, 13), (13.4, 13), (23.5, 13), (0, 13), (12.9, 13)):
+            steps = stream.clock_steps(now, hour)
+            self.assertTrue(steps and all(0 < s <= 2 for s in steps))
+            self.assertAlmostEqual((now + sum(steps)) % 24, hour)
+        self.assertEqual(stream.clock_steps(13.05, 13), [])
+        self.assertEqual(stream.clock_steps(float('nan'), 13), [])
+
     def test_interval_count_and_clock(self):
         self.assertEqual(stream.intervals('intervals 3 1 9.5 3'), [1, 9.5, 3])
         for invalid in ('', 'timing overflow', 'intervals 0', 'intervals 5 17', 'intervals 1 0',

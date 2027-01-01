@@ -307,7 +307,8 @@ std::string obey(const std::string& order) {
         return joined;
     }
 #endif
-    if (kind != "script" && kind != "start timing" && kind != "end timing" && kind != "start hitches" && kind != "end hitches") return "unknown kind: " + kind;
+    if (kind != "script" && kind != "start timing" && kind != "end timing" && kind != "start hitches" && kind != "end hitches"
+        && kind != "start frames" && kind != "end frames") return "unknown kind: " + kind;
     std::string body((std::istreambuf_iterator<char>(lines)), {});
     Script* script = flat::compile("order", body.c_str());
     if (!script) return "does not compile";
@@ -316,8 +317,16 @@ std::string obey(const std::string& order) {
     const auto result = shown(answer, intervals.pilot != nullptr);
     if (result == "1" && kind == "start timing") return intervals.start();
     if (result == "1" && kind == "end timing") return intervals.finish();
-    if (result == "1" && kind == "start hitches") { const auto begun = intervals.start(); return begun == "timing" ? hitches.start(game) : begun; }
-    if (result == "1" && kind == "end hitches") { const auto times = intervals.finish(); hitches.finish(wire / "hitches.txt", place); return times; }
+    if (result == "1" && (kind == "start hitches" || kind == "start frames")) {
+#ifdef OPENNV_PRIVATE_TURNS
+        constexpr int choose = 0;                        // a door is through before two seconds are over
+#else
+        constexpr int choose = Hitches::CHOOSE_AFTER;
+#endif
+        const auto begun = intervals.start();
+        return begun == "timing" ? hitches.start(game, choose, kind == "start frames" ? 0. : Hitches::LONG_FRAME) : begun;
+    }
+    if (result == "1" && (kind == "end hitches" || kind == "end frames")) { const auto times = intervals.finish(); hitches.finish(wire / "hitches.txt", place); return times; }
     return result;
 }
 

@@ -42,7 +42,7 @@ class Options:
     fps: int
     hud: bool
     vsync: bool
-    ray_strength: int = 0
+    light: int = 0
 
     @classmethod
     def load(cls, path: Path):
@@ -50,19 +50,19 @@ class Options:
         config.read_string(path.read_text(encoding='utf-8-sig'))
         keys = {'resolution', 'look', 'fullscreen', 'fps', 'hud', 'vsync'}
         if (config.sections() != ['Flat'] or config.defaults()
-                or set(config['Flat']) - {'raystrength'} != keys):
+                or set(config['Flat']) - {'light'} != keys):
             raise ValueError('Check the [Flat] settings in Flat.ini')
         v = config['Flat']
         item = cls(v['resolution'].lower(), v['look'].lower(), v.getboolean('fullscreen'),
-                   v.getint('fps'), v.getboolean('hud'), v.getboolean('vsync'), v.getint('raystrength', 0))
+                   v.getint('fps'), v.getboolean('hud'), v.getboolean('vsync'), v.getint('light', 0))
         if item.resolution not in SIZES or item.look not in LOOKS or not 30 <= item.fps <= 60:
             raise ValueError('Use a listed resolution, picture preset and a cap between 30 and 60')
-        return item.with_rays(item.ray_strength)
+        return item.with_light(item.light)
 
-    def with_rays(self, strength):
+    def with_light(self, strength):
         if not 0 <= strength <= 150 or (strength and self.look == 'profile'):
-            raise ValueError('RayStrength accepts 0 to 150. Choose quality or performance for ray AO.')
-        return replace(self, ray_strength=strength)
+            raise ValueError('Light accepts 0 to 150. Choose quality or performance for traced light.')
+        return replace(self, light=strength)
 
     def display(self):
         width, height = SIZES[self.resolution]
@@ -73,6 +73,7 @@ class Options:
 
     def renderer(self):
         config = f'd3d9.maxFrameRate = {self.fps}'
-        if self.ray_strength:
-            config += f'; d3d9.openNvRayQueries = True; d3d9.openNvRayStrength = {self.ray_strength}'
+        if self.light:
+            # View 5 in rays/exchange.hpp: shadows, room lamps and bounced light.
+            config += f'; d3d9.openNvRayQueries = True; d3d9.openNvRayView = 5; d3d9.openNvRayStrength = {self.light}'
         return {'DXVK_CONFIG': config, 'DXVK_HUD': 'fps,frametimes' if self.hud else '0'}

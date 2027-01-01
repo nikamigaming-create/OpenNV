@@ -8,7 +8,10 @@ import tempfile
 HERE = Path(__file__).resolve().parent / 'rays'
 EXTRA = ('src/dxvk/dxvk_cmdlist.h', 'src/dxvk/dxvk_fence.h', 'src/dxvk/dxvk_fence.cpp')
 SHADERS = (('mesh.comp', 'Mesh'), ('occlusion.comp', 'Query'),
-           ('compose.vert', 'Triangle'), ('compose.frag', 'Compose'))
+           ('compose.vert', 'Triangle'), ('compose.frag', 'Compose'),
+           ('shadow.comp', 'Shadow'), ('bounce.comp', 'Bounce'),
+           ('haze.comp', 'Haze'), ('spots.comp', 'Spots'), ('settle.comp', 'Settle'), ('dust.comp', 'Motes'), ('dust.vert', 'Speck'), ('dust.frag', 'Dust'), ('strips.comp', 'Strips'), ('skin.comp', 'Skin'),
+           ('corner.comp', 'Corner'), ('shade.frag', 'Shade'))
 
 
 def headers():
@@ -23,8 +26,8 @@ def headers():
             subprocess.run([glslang, '--target-env', 'vulkan1.2', '-V', '--vn', 'openNv' + name,
                             file, '-o', target], cwd=HERE, check=True)
             output['src/d3d9/' + dest] = target.read_text(encoding='utf-8')
-    for key, file in (('d3d9', 'scene.hpp'), ('d3d9', 'request.hpp'), ('d3d9', 'exchange.hpp')):
-        output['src/' + key + '/opennv_' + file] = (HERE / file).read_text(encoding='utf-8')
+    for file in ('scene.hpp', 'request.hpp', 'exchange.hpp', 'mirror.hpp', 'game.hpp'):
+        output['src/d3d9/opennv_' + file] = (HERE / file).read_text(encoding='utf-8')
     return output
 
 
@@ -68,11 +71,15 @@ def patch(output, replace):
     if (m_openNvLight) {
       m_openNvLight->shaded = false;
       m_openNvLight->draws = 0;
+      m_openNvLight->world = nullptr;
+      m_openNvLight->most = m_openNvLight->widest = m_openNvLight->votes = 0;
     }
 ''')
     before(device, '    // Need to update texture masks', '''
-    if (m_openNvLight && m_state.renderStates[D3DRS_ZENABLE] && m_state.renderStates[D3DRS_ZWRITEENABLE])
-      ++m_openNvLight->draws;
+    if (m_openNvLight && m_state.renderTargets[0] != nullptr
+        && m_state.renderStates[D3DRS_ZENABLE] && m_state.renderStates[D3DRS_ZWRITEENABLE])
+      m_openNvLight->drew(m_state.renderTargets[0].ptr(),m_state.renderTargets[0]->GetCommonTexture()->Desc()->Width,
+                          m_state.vsConsts->fConsts[14].data);
 ''')
     before(device, '    if (m_state.depthStencil == ds)', '''
     if (m_openNvLight && m_state.depthStencil != ds) m_openNvLight->draws = 0;''')
@@ -83,11 +90,13 @@ def patch(output, replace):
     before(device, '    // Here, Count of 0 will denote whether or not to care about user rects.', '''
     // Gamebryo ends the HDR world pass with a depth-only clear before
     // rendering first-person geometry. HUD and menu draws come later.
+    // Before that it may leave this target for a copy or for glow, when
+    // water or something shimmering is in view, so the target is remembered.
     if (m_openNvLight && (Flags & D3DCLEAR_ZBUFFER)) {
-      const auto draws = std::exchange(m_openNvLight->draws,0u);
+      m_openNvLight->draws = 0;
       if (!m_openNvLight->shaded && !Count && !offset.x && !offset.y &&
-          draws >= 24 && Flags == D3DCLEAR_ZBUFFER && Z == 1.0f &&
-          m_state.renderTargets[0] != nullptr && m_state.depthStencil != nullptr) {
+          Flags == D3DCLEAR_ZBUFFER && Z == 1.0f &&
+          m_state.renderTargets[0] != nullptr && m_openNvLight->world == m_state.renderTargets[0].ptr() && m_state.depthStencil != nullptr) {
         auto rt = m_state.renderTargets[0].ptr();
         auto desc = rt->GetCommonTexture()->Desc();
         if (desc->Format == D3D9Format::A16B16G16R16F && desc->Width == extent.width
@@ -96,8 +105,11 @@ def patch(output, replace):
           auto depth = m_state.depthStencil->GetCommonTexture()->GetImage();
           if (target != nullptr && depth != nullptr) {
             m_openNvLight->shaded = true;
-            EmitCs([light=m_openNvLight, device=m_dxvkDevice, target, depth] (DxvkContext* ctx) {
-              light->run(ctx,device,target,depth);
+            const auto kind = m_openNvLight->choose();
+            auto world = m_openNvLight->look(m_state.vertexBuffers[0].vertexBuffer.ptr(),m_state.indices.ptr(),
+                                             &m_state.textures[0],16);
+            EmitCs([light=m_openNvLight, device=m_dxvkDevice, target, depth, kind, world, fog=m_openNvLight->votes ? m_openNvLight->fog : flat_light::Fog{}] (DxvkContext* ctx) {
+              light->run(ctx,device,target,depth,kind,world,fog);
             });
           }
         }

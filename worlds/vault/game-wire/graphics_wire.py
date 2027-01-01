@@ -44,7 +44,8 @@ PRIVATE_CONTROLS = os.environ.get('FC_TURN_TEST') == '1'
 DOORS = os.environ.get('FC_DOOR_TEST') == '1'
 TITLE = os.environ.get('FC_PLAYER_OPENING') == '1'
 UHD_REEL = os.environ.get('FC_UHD_REEL') == '1'
-NATIVE_SOUND = TITLE
+LIGHT_FILMS = os.environ.get('FC_LIGHT_FILMS') == '1'
+NATIVE_SOUND = TITLE or LIGHT_FILMS and not stream_wire.RENDERER    # the headset run has the game's own sound anyway
 TURNS = PRIVATE_CONTROLS and not TITLE and not os.environ.get('FC_ROUND_TRIP')
 if PRIVATE_CONTROLS:
     driver = 'reel' if UHD_REEL else 'doors' if DOORS else 'turns'
@@ -112,15 +113,18 @@ if RENDERER:
         raise RuntimeError('TTWVR brings its own graphics layer')
     DISPLAY, WISHES = stream_wire.DISPLAY, stream_wire.WISHES
     launch_environment = stream_wire.launch_environment
+if LIGHT_FILMS:                                                    # quiet, but there to be recorded
+    WISHES = (*(wish for wish in WISHES if wish[0] != 'fDefaultMasterVolume'), ('fDefaultMasterVolume', .12))
 
 # Optional controls affect only a disposable INI. Verify what the engine
 # actually accepted instead of inferring it from the edited file.
 LOADING = {}
 for variable, key in (('FC_CELL_BUFFER', 'uExterior Cell Buffer:General'),
-                      ('FC_BACKGROUND_IO', 'bUseBackgroundFileLoader:BackgroundLoad')):
+                      ('FC_BACKGROUND_IO', 'bUseBackgroundFileLoader:BackgroundLoad'),
+                      ('FC_DROP_PLACES', 'bPreemptivelyUnloadCells:General')):
     if variable in os.environ:
         value = int(os.environ[variable])
-        if value < 0 or (variable == 'FC_BACKGROUND_IO' and value > 1):
+        if value < 0 or (variable != 'FC_CELL_BUFFER' and value > 1):
             raise ValueError(variable)
         LOADING[key] = value
         WISHES = (*WISHES, (key.split(':')[0], value))
@@ -275,7 +279,8 @@ def comparison_inputs(profile):
             files['motion'] = corner_walk.signature(sites)
         if DOORS:
             import door_walk
-            files['route'] = ['doors', os.environ['FC_DOOR_WORLD'], os.environ['FC_DOOR_RANGE'], DISPLAY, CLEAR, FAR]
+            files['route'] = ['doors', os.environ['FC_DOOR_WORLD'], os.environ['FC_DOOR_RANGE'],
+                              os.environ.get('FC_DOOR_ONE_WAY', ''), DISPLAY, CLEAR, FAR]
             files['motion'] = door_walk.signature()
     config = os.environ.get('DXVK_CONFIG', '')
     files['limit'] = 60 if SYSTEM_PAIR else [x.strip() for x in config.split(';') if 'maxFrameRate' in x]
@@ -353,7 +358,7 @@ def report_worker(root):
         lines = log.read_text(errors='replace').splitlines()
         for line in lines:
             if any(word in line for word in ('DXVK:', 'Build:', 'Driver', 'NVIDIA', 'err:', 'warn:', 'd3d9.', 'dxvk.', 'Buffer size', 'OpenNV')):
-                say('dxvk', line[:160])
+                say('dxvk', line[:420] if 'd3d9.rays' in line else line[:160])
 
 
 def check_lighting():
@@ -487,8 +492,17 @@ def check_shared(*, traversal=True):
         check_index((SMOOTH / 'NVSE/Plugins/OpenNVSmoothLand.ini').read_text(encoding='utf-8-sig'), notes,
                     skipped=os.environ.get('FC_SKIP_CELL_INDEX') == '1', audit=os.environ.get('FC_CELL_AUDIT') == '1')
     if not all(f'{feature}: on' in notes for feature in
-               ('short naps', 'ready textures', 'exact clock', 'far blocks in turn', 'no blinking land')):
+               ('short naps', 'ready textures', 'exact clock', 'loading pictures', 'far blocks in turn', 'no blinking land')):
         raise RuntimeError('A Smooth Land hook is inactive')
+    settings = configparser.ConfigParser(interpolation=None)
+    settings.read_string((SMOOTH / 'NVSE/Plugins/OpenNVSmoothLand.ini').read_text(encoding='utf-8-sig'))
+    pages = ('off in the settings' if not settings.getboolean('Smooth Land', 'bFastPages', fallback=True)
+             else 'off, TTWVR keeps its own memory' if RENDERER else 'on')
+    if f'fast pages: {pages}' not in notes:
+        raise RuntimeError(f'The search for free pages should be {pages}')
+    for line in notes:
+        if line.startswith('fast pages'):
+            say(line)
     status = [line.split(': ')[-1] for line in notes if line.startswith('land table on FormHeap:')]
     say('heap lifetime', status)
     expected = {'tracking'} if traversal else {'ready', 'tracking'}
@@ -656,6 +670,10 @@ def run(profile):
         check_shared(traversal=False)
         say('complete')
         return
+    if os.environ.get('FC_LIGHT_VIEWS'):
+        import light_views
+        light_views.run(pid, sys.modules[__name__])
+        return
     if TURNS:
         if DOORS:
             import door_walk
@@ -677,7 +695,7 @@ def run(profile):
         if 'done:' not in (reply := wire.order('console', JUMP, 60)):
             raise RuntimeError(f'Could not reach the save area: {reply}')
         restored(profile, pid)
-    setup = ('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13', 'DisablePlayerControls 1 1 1 1 1 1 1')
+    setup = ('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'DisablePlayerControls 1 1 1 1 1 1 1')
     if stream_wire.WALL_CLOCK:
         stream_wire.checked(*setup)
         if wire.order('flight clock', stream_wire.wall_script(), 10) != 'flight clock ready':
@@ -685,6 +703,7 @@ def run(profile):
     else:
         stream_wire.checked(*setup, f'let rFly := CompileScript "{stream_wire.FLY}"',
                             'SetGameMainLoopCallback rFly 1 1 1', refs='ref rFly\n')
+    stream_wire.clock_to(13)
     stream_wire.checked(f'ForceWeather {CLEAR} 1')                     # the game would draw one, and two films would not compare
     if SPLIT:
         stream_wire.checked(f'SetNumericINISetting "fSplitDistanceMult:TerrainManager" {SPLIT}', 'SetFunctionValue 1')

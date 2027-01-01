@@ -14,6 +14,8 @@ from stream_wire import say
 import wire
 
 
+BOOK = 'Filthy Casual Controls Book.esp'
+CLEAR = -18500, 64400, 4500
 # JIP LN stores a leading-underscore public variable in the cosave.
 # The starred variables used by the flight controller are temporary.
 # Only these private test characters ever receive a marker.
@@ -178,8 +180,15 @@ def run(profile, pid, jump):
             raise RuntimeError('Could not enter the test cell')
         time.sleep(8)
         room.quiet()
+        # The jump ends with the face against a fence post. East of the fence lies a wide open yard.
+        for axis, value in zip('XYZ', CLEAR):
+            wire.order('console', f'player.setpos {axis} {value}', 10)
+        time.sleep(2)
         stream_wire.checked('SetInCharGen 0', 'player.SetGhost 1', 'player.AddItem Caps001 37 1',
                             'player.AddItem Stimpak 3 1')
+        # The headset controls hand out their book in the headset. Carried from the start, it is the same on both sides.
+        if wire.script(f'IsModLoaded "{BOOK}"') == '1':
+            stream_wire.checked(f'let rBook := GetFormFromMod "{BOOK}" "800"', 'player.AddItem rBook 1 1', refs='ref rBook\n')
         save(profile, 'FromFlat')
     elif leg == 'stereo':
         restore(profile, 'FromFlat', pid)

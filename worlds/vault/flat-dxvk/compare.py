@@ -61,23 +61,20 @@ def movement(row):
     return result
 
 
-def parse(mode, output, flights, *, backend='flat', turns=False):
-    def lines(prefix):
-        return [line[len(prefix):] for line in output.splitlines() if line.startswith(prefix)]
+def lines_of(output, prefix):
+    return [line[len(prefix):] for line in output.splitlines() if line.startswith(prefix)]
 
-    profiles = lines('Fly profile ')
-    rows = [json.loads(line) for line in lines('Fly result ')]
-    traces = [json.loads(line) for line in lines('Fly trace ')]
-    if (len(profiles) != 1 or len(rows) != flights or len(traces) != flights
-            or output.splitlines().count('Fly complete') != 1):
-        raise ValueError('Incomplete route comparison')
-    if turns and (backend not in ('flat', 'system') or flights != 1):
-        raise ValueError('Use one flat input course')
+
+def identity(mode, output, backend, *, timed):
+    """Which renderer, plugin, settings and inputs a run really had. Returns the binaries and the inputs."""
+    def lines(prefix):
+        return lines_of(output, prefix)
+
     shared = lines('Fly shared ')
     graphics = lines('Fly graphics sha256 ')
     inputs = lines('Fly inputs ')
     settings = lines('Fly settings ')
-    if rows[0].get('clock') == 'wall' and (len(inputs) != 1 or len(settings) != int(mode == 'OpenNV')):
+    if timed and (len(inputs) != 1 or len(settings) != int(mode == 'OpenNV')):
         raise ValueError('Missing comparison fingerprints')
     if len(shared) != int(mode == 'OpenNV'):
         raise ValueError('Unexpected Smooth Land selection')
@@ -100,6 +97,19 @@ def parse(mode, output, flights, *, backend='flat', turns=False):
             raise ValueError('Missing TTWVR delivery check')
     elif backend not in ('flat', 'system') or len([line for line in lines('Fly graphics ') if ' direct ' in line]) != 1:
         raise ValueError('Expected direct DXVK')
+    return tuple(graphics + shared + settings), inputs[0] if inputs else ''
+
+
+def parse(mode, output, flights, *, backend='flat', turns=False):
+    profiles = lines_of(output, 'Fly profile ')
+    rows = [json.loads(line) for line in lines_of(output, 'Fly result ')]
+    traces = [json.loads(line) for line in lines_of(output, 'Fly trace ')]
+    if (len(profiles) != 1 or len(rows) != flights or len(traces) != flights
+            or output.splitlines().count('Fly complete') != 1):
+        raise ValueError('Incomplete route comparison')
+    if turns and (backend not in ('flat', 'system') or flights != 1):
+        raise ValueError('Use one flat input course')
+    binaries, inputs = identity(mode, output, backend, timed=rows[0].get('clock') == 'wall')
     samples = []
     for row, trace in zip(rows, traces, strict=True):
         if not turns and (row['path'] != 'straight' or row['metres'] != rows[0]['metres'] or
@@ -133,8 +143,50 @@ def parse(mode, output, flights, *, backend='flat', turns=False):
             raise ValueError('Missing or invalid counts')
         samples.append(sample)
     return Run(mode, profiles[0], rows[0]['metres'], rows[0]['achieved_kmh' if turns else 'kmh'], tuple(samples), backend,
-               tuple(graphics + shared + settings), rows[0].get('clock', 'game'), inputs[0] if inputs else '',
+               binaries, rows[0].get('clock', 'game'), inputs,
                rows[0]['course'] if turns else '', tuple(rows[0]['origin']) if turns else ())
+
+
+@dataclass(frozen=True)
+class Doors:
+    mode: str
+    profile: str
+    legs: dict          # (door, direction) -> its measurements
+    binaries: tuple
+    inputs: str
+
+
+def parse_doors(mode, output, asked):
+    """Every requested leg, or nothing. A door that somebody blocked is not a fast door."""
+    profiles = lines_of(output, 'Fly profile ')
+    rows = [json.loads(line) for line in lines_of(output, 'Fly door result ')]
+    if (len(profiles) != 1 or len(rows) != asked or lines_of(output, 'Fly door rejected ')
+            or output.splitlines().count('Fly complete') != 1):
+        raise ValueError(f'Incomplete door comparison, {len(rows)} of {asked} legs')
+    legs = {}
+    for row in rows:
+        if ((row['index'], row['direction']) in legs or not 0 < row['worst'] <= row['elapsed_s'] * 1000 + .5
+                or not 0 < row['arrival_ms'] <= row['control_ms'] or row['menu_frames'] or not row.get('host')):
+            raise ValueError('Invalid or repeated door measurements')
+        legs[row['index'], row['direction']] = dict(
+            name=row['name'], worst=row['worst'], arrival_ms=row['arrival_ms'], cpu_ms=row['cpu_ms'],
+            disk_mib=round(row['host']['read_bytes'] / 2**20, 1), read_mib=round(row['read_bytes'] / 2**20, 1))
+    return Doors(mode, profiles[0], legs, *identity(mode, output, 'system', timed=True))
+
+
+def doors_side_by_side(runs):
+    """One line for each door in the order of the runs. The disk column shows whose files were not in memory yet."""
+    if (len({(r.profile, r.inputs, tuple(r.legs)) for r in runs}) != 1 or not runs[0].inputs
+            or any(a.mode == b.mode and a.binaries != b.binaries for a in runs for b in runs)
+            or len({r.binaries[0] for r in runs}) != len({r.mode for r in runs}) or len({r.mode for r in runs}) != 2):
+        raise ValueError('Incompatible doors, load orders, settings or binaries')
+    for key in runs[0].legs:
+        rows = [run.legs[key] for run in runs]
+        print('Door', *key, rows[0]['name'], json.dumps({field: [row[field] for row in rows]
+              for field in ('worst', 'arrival_ms', 'disk_mib', 'read_mib', 'cpu_ms')}))
+    for mode in dict.fromkeys(run.mode for run in runs):
+        print(mode, 'worst frame at any door', max(leg['worst'] for run in runs if run.mode == mode
+                                                   for leg in run.legs.values()), 'ms')
 
 
 def side_by_side(runs):
@@ -187,6 +239,12 @@ def main():
     route = parser.add_mutually_exclusive_group()
     route.add_argument('--ground', action='store_true')
     route.add_argument('--turns', action='store_true', help='one 60 FPS on-foot course per process')
+    route.add_argument('--doors', metavar='WORLD', help='native doors from a named exterior, with --no-dxvk')
+    parser.add_argument('--door-range', type=int, nargs=2, metavar=('FIRST', 'COUNT'), default=(0, 4))
+    parser.add_argument('--one-way', type=int, nargs='+', default=[], metavar='DOOR')
+    parser.add_argument('--uhd', action='store_true')
+    parser.add_argument('--look', choices=('profile', 'quality', 'performance'))
+    parser.add_argument('--warm', action='store_true', help='one more run of ours first that does not count, so that all four find the files in memory')
     parser.add_argument('--turn-cell', nargs=2, type=int, metavar=('X', 'Y'))
     parser.add_argument('--flights', type=int, choices=range(1, 6))
     args = parser.parse_args()
@@ -194,12 +252,14 @@ def main():
         parser.error('--rate requires --reference and a nonnegative limit')
     if args.turn_cell and not args.turns:
         parser.error('Use --turn-cell only with --turns')
-    if args.turns:
+    if args.doors and not args.no_dxvk:
+        parser.error('Use --doors with --no-dxvk')
+    if args.turns or args.doors:
         if not (args.reference or args.no_dxvk) or args.rate not in (None, 60) or args.flights not in (None, 1):
             parser.error('Use --turns with one pass of --reference or --no-dxvk at 60 FPS')
         if args.reference:
             args.rate = 60
-    args.flights = args.flights or (1 if args.turns else 3)
+    args.flights = args.flights or (1 if args.turns or args.doors else 3)
     common = [sys.executable, '-B', '-u', str(measure.HERE / 'measure.py'), '--mod', str(args.mod.resolve(strict=True)),
               '--flights', str(args.flights), '--storage', '--totals']
     if args.profile:
@@ -212,6 +272,14 @@ def main():
         common.append('--turns')
         if args.turn_cell:
             common.extend(['--turn-cell', *map(str, args.turn_cell)])
+    if args.doors:
+        common.extend(['--doors', args.doors, '--door-range', *map(str, args.door_range)])
+        if args.one_way:
+            common.extend(['--one-way', *map(str, args.one_way)])
+    if args.uhd:
+        common.append('--uhd')
+    if args.look:
+        common.extend(['--look', args.look])
     if args.rate is not None:
         common.extend(['--rate', str(args.rate)])
     backend = 'flat' if args.reference else 'stereo' if args.stereo else 'windows'
@@ -228,25 +296,35 @@ def main():
     runs = []
     # Reverse the order for the second pair. Retain every pass and expose
     # memory pressure. A fresh process does not imply a cold OS file cache.
-    for mode, flags in (baseline, ours, ours, baseline):
+    order = [baseline, ours, ours, baseline]
+    for number, (mode, flags) in enumerate([ours] * args.warm + order):
+        counts = number >= args.warm
         command = [*common, *flags]
         if mode != 'OpenNV':
             command.append('--stock-game')
-        print('Starting', mode, flush=True)
+        print('Starting', mode if counts else 'the warm-up', flush=True)
         result = subprocess.run(command, capture_output=True, text=True, encoding='utf-8',
                                 env={**os.environ, 'PYTHONUTF8': '1'})
         if result.returncode:
             raise RuntimeError((result.stdout + result.stderr)[-1600:])
-        run = parse(mode, result.stdout, args.flights, backend=backend, turns=args.turns)
+        if args.doors:
+            first, count = args.door_range
+            run = parse_doors(mode, result.stdout, 2 * count - len({n for n in args.one_way if first <= n < first + count}))
+        else:
+            run = parse(mode, result.stdout, args.flights, backend=backend, turns=args.turns)
         if args.reference or args.no_dxvk:
             expected = args.mod / OpenNVGraphics.FLAT if mode == 'OpenNV' else args.reference
             if not expected:
                 expected = Path(os.environ['SystemRoot']) / 'SysWOW64/d3d9.dll'
             if run.binaries[0] != OpenNVGraphics.digest(expected):
                 raise ValueError('The loaded renderer differs from the requested file')
-        runs.append(run)
-        print(mode, run.distance, 'm at', run.speed, 'km/h', json.dumps(run.samples), flush=True)
-    side_by_side(runs)
+        if counts:
+            runs.append(run)
+        if args.doors:
+            print(mode, {f'{n} {way}': (leg['worst'], leg['disk_mib']) for (n, way), leg in run.legs.items()}, flush=True)
+        else:
+            print(mode, run.distance, 'm at', run.speed, 'km/h', json.dumps(run.samples), flush=True)
+    (doors_side_by_side if args.doors else side_by_side)(runs)
 
 
 if __name__ == '__main__':

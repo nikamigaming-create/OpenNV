@@ -127,12 +127,18 @@ def maneuver(pid):
     try:
         cells = [start['cell']]
         until = time.monotonic() + course()[-1][0] + 8
+        heard = time.monotonic()
         while time.monotonic() < until:
             state = wire.state()
+            if not state and time.monotonic() - heard < 1:      # read while the game was replacing it
+                time.sleep(.004)
+                continue
+            heard = time.monotonic()
             if (state.get('process') != str(pid) or state.get('world') != world or
                     state.get('any_menu') != '0' or state.get('loading') != '0'
                     or not state.get('cell', '').startswith('form ')):
-                raise RuntimeError('Lost the original player, world or window')
+                raise RuntimeError('Lost the original player, world or window: ' + ', '.join(
+                    f'{key} {state.get(key)}' for key in ('process', 'world', 'cell', 'any_menu', 'loading')))
             if cells[-1] != state['cell']:
                 cells.append(state['cell'])
             if state.get('course') in ('done', 'failed'):
@@ -166,7 +172,8 @@ def run(profile, pid, trial):
     room.quiet()
     stream_wire.checked('SetInCharGen 0', 'EnablePlayerControls', 'player.SetGhost 1',
                         'if IsPC1stPerson == 0', 'ToggleFirstPerson 1', 'endif',
-                        'set GameHour to 13', f'ForceWeather {trial.CLEAR} 1')
+                        f'ForceWeather {trial.CLEAR} 1')
+    stream_wire.clock_to(13)
     time.sleep(4)
     stream_wire.say('control start', wire.state())
     stream_wire.say('bindings', {expr: wire.script(expr, 3) for expr in

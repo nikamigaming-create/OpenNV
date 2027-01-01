@@ -29,7 +29,7 @@ SECONDS = 9
 METRES = .0142875
 FLY = 'FCStream/Fly.txt'
 SCRIPT = Path(__file__).with_name('fly.txt')
-INSTRUMENT = 'timing'                       # or 'hitches', which also notes what the long frames were doing
+INSTRUMENT = 'timing'                       # or 'hitches', which also notes what the long frames were doing, or 'frames', which notes every frame
 COUNTS = '*FCFlyCount', '*FCFlySum', '*FCFlyWorst', '*FCFlyLate', '*FCFlyStuck'
 WALL_CLOCK = os.environ.get('FC_ROUTE_CLOCK') == '1'
 
@@ -67,6 +67,8 @@ def prepare(root):
     target = mod / 'NVSE/user_defined_functions' / FLY
     target.parent.mkdir(parents=True)
     target.write_text(SCRIPT.read_text('ascii'), encoding='ascii')
+    shine = Path(__file__).with_name('Shine.txt')
+    (target.parent / shine.name).write_bytes(shine.read_bytes())
     mods = {'Stream': mod}
     if RENDERER:
         if rt_trial.PHASE != 'probe' or rt_trial.RECORD:
@@ -83,6 +85,24 @@ def checked(*lines, refs=''):
     result = wire.script(refs + 'begin function {}\n' + '\n'.join(lines) + '\nSetFunctionValue 1\nend', 45)
     if result not in ('1', '1.0'):
         raise RuntimeError(f'Flight setup failed: {result}')
+
+
+def clock_steps(now, hour):
+    """Forward only, two hours at most in one frame. A step back, or a far one, fills the engine's movement store and closes the game."""
+    left = (hour - now) % 24
+    if not math.isfinite(left) or left > 23.9:             # it is that hour already, give or take a few minutes
+        return []
+    count = math.ceil(left / 2)
+    return [left / count] * count
+
+
+def clock_to(hour):
+    for step in clock_steps(float(wire.script('GameHour')), hour):
+        checked(f'set GameHour to GameHour + {step:.5f}')
+        time.sleep(.15)                                    # let everybody nearby catch up before the next step
+    now = float(wire.script('GameHour'))
+    if not abs((now - hour + 12) % 24 - 12) <= .3:
+        raise RuntimeError(f'The clock stands at {now}, not at {hour}')
 
 
 def timing(order, *lines):
@@ -270,9 +290,10 @@ def run(profile):
     if RENDERER:
         settle(profile)
     room.enter('Goodsprings')
-    checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13',
+    checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1',
             'DisablePlayerControls 1 1 1 1 1 1 1', f'let rFly := CompileScript "{FLY}"',
             'SetGameMainLoopCallback rFly 1 1 1', refs='ref rFly\n')
+    clock_to(13)
     say('profile', profile.name, DISPLAY, 'scripted positions, tcl, ghost, tgm off')
     if 'done:' not in wire.order('console', 'tcl', 5):
         raise RuntimeError('Could not enable flight')

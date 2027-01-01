@@ -7,7 +7,8 @@ struct Buffer {
   VkDeviceMemory memory = VK_NULL_HANDLE;
   VkDeviceAddress address = 0;
   VkDeviceSize bytes = 0;
-  void allocate(const Api& vk, VkDeviceSize size, VkBufferUsageFlags usage) {
+  void* host = nullptr;
+  void allocate(const Api& vk, VkDeviceSize size, VkBufferUsageFlags usage, bool mapped = false) {
     require(size && size <= (128ull << 20), "unsupported lighting buffer size");
     bytes = size;
     VkBufferCreateInfo ci = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
@@ -16,10 +17,11 @@ struct Buffer {
     require(vk.fn->vkCreateBuffer(vk.dev, &ci, nullptr, &handle) == VK_SUCCESS, "cannot create lighting buffer");
     VkMemoryRequirements req;
     vk.fn->vkGetBufferMemoryRequirements(vk.dev, handle, &req);
+    const VkMemoryPropertyFlags kind = mapped
+      ? VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
     uint32_t type = 0;
     for (; type < vk.memory.memoryTypeCount; type++)
-      if ((req.memoryTypeBits & (1u << type))
-          && (vk.memory.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) break;
+      if ((req.memoryTypeBits & (1u << type)) && (vk.memory.memoryTypes[type].propertyFlags & kind) == kind) break;
     require(type < vk.memory.memoryTypeCount, "no local memory");
     VkMemoryAllocateFlagsInfo access = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO };
     access.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
@@ -29,6 +31,7 @@ struct Buffer {
     heap.memoryTypeIndex = type;
     require(vk.fn->vkAllocateMemory(vk.dev, &heap, nullptr, &memory) == VK_SUCCESS, "no ray buffer memory");
     require(vk.fn->vkBindBufferMemory(vk.dev, handle, memory, 0) == VK_SUCCESS, "cannot bind ray buffer");
+    require(!mapped || vk.fn->vkMapMemory(vk.dev, memory, 0, VK_WHOLE_SIZE, 0, &host) == VK_SUCCESS, "cannot map ray buffer");
     VkBufferDeviceAddressInfo ai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO };
     ai.buffer = handle;
     address = vk.fn->vkGetBufferDeviceAddress(vk.dev, &ai);
@@ -222,7 +225,7 @@ struct Scene {
     vertices.release(vk);
   }
 
-  void record(VkCommandBuffer cmd, VkQueryPool timer) {
+  void record(VkCommandBuffer cmd, VkQueryPool timer, uint32_t which) {
     const auto& f = vk.fn;
     constexpr auto copy = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
     constexpr auto compute = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
@@ -241,9 +244,9 @@ struct Scene {
       f->vkCmdPipelineBarrier2(cmd, &dep);
     };
     auto stamp = [&](uint32_t slot) {
-      if (timer) f->vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, timer, slot);
+      if (timer) f->vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, timer, 3*which+slot);
     };
-    if (timer) f->vkCmdResetQueryPool(cmd, timer, 0, 3);
+    if (timer) f->vkCmdResetQueryPool(cmd, timer, 3*which, 3);
     stamp(0);
     f->vkCmdUpdateBuffer(cmd, instance.handle, 0, sizeof(entry), &entry);
     barrier(copy,VK_ACCESS_2_TRANSFER_WRITE_BIT,compute | build,VK_ACCESS_2_SHADER_READ_BIT | asRead);

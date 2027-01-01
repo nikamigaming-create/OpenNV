@@ -43,12 +43,44 @@ Use the separate local slot with the installed TTW content, the OpenNV profile a
 
 From the project checkout, with the game closed, use `python -B worlds/vault/flat-dxvk/playtest.py --check` to check an existing installation. Use `--install` only for a fresh slot. The installer refuses an existing destination. The standard build is independent of the experimental lighting pair.
 
-The optional `build.cmd --rays` builds a separate x86 renderer and a 64-bit Vulkan helper for hardware ray queries on the same adapter. It reconstructs only visible geometry from the world depth buffer and applies ambient occlusion before the first-person and interface passes. Off-screen geometry, reflections and global illumination are outside this pass. Run `ray_check.py` with the lighting DLL, then check the private game with `measure.py flat --ray-queries 75`, the lighting mod and the same profile and route options. Keep `RayStrength=0` for the regular renderer. The optional `--install-lighting` argument takes the verified folder containing the DLL, worker and receipt. Stereo keeps its own renderer.
+To play with ray-traced light, run `Play TTW 4K - Ray light.cmd` in the same directory. `Light` in `Flat.ini` does the same for the ordinary launcher, from 0 to 150 percent. `build.cmd --rays` builds the x86 renderer and a 64-bit Vulkan helper for hardware ray queries on the same card. `--install-lighting <folder> --mod <folder>` puts a checked build and the matching mod into the playtest, and leaves settings and saves alone. Stereo keeps its own renderer.
+
+`d3d9.openNvRayView` chooses what it does:
+
+| View | What it does |
+| --- | --- |
+| 0 | Contact shade from the depth buffer alone. Nothing off the screen counts. |
+| 2 | Shadows from the sun or moon and the lamps of the room, traced through a copy of the game's own meshes. |
+| 3 | The share of light that view 2 leaves, without the picture. |
+| 4 | A check: green where a ray finds the surface that the game drew, blue where it meets something nearer, yellow farther, red nothing. |
+| 5 | View 2 with bounced light: the even light of a place is traced too, so corners darken and bright surfaces lend their colour to their neighbours. |
+| 6 | The share of light that view 5 leaves or adds, without the picture. |
+
+For views 2 to 6 the flat library reads the game's scene while the game draws it (`rays/game.hpp`). It only reads, and only in the 1.4.0.525 executable. The class layouts and the three singletons are the ones published with JIP LN NVSE and xNVSE. Each mesh is sent to the helper once (`rays/mirror.hpp`) and built once (`rays/world.hpp`). Places of doors and objects are sent every frame, and people are bent to their bones on the card. A fence or a leaf carries its picture along, still compressed, and a ray asks it whether it met wire or air (`rays/holes.glsl`). Grass, glass, effects and distant land are not in the copy and cast no traced shadow.
+
+The game lights a place around the player when the Pip-Boy light is on. With views 2 to 6 that glow becomes the Filthy flashlight of our headset version, with its numbers: a bright core of 9 degrees, stray light out to 32, 35 metres of reach and a warm bulb (`rays/beam.glsl`). `d3d9.openNvRayHeadMount` chooses its place: 0 the knuckles of the left hand, 1 the brow. In flat it always points where the player looks. The lamp model and its cable are not in flat yet, and without rays the game keeps its own glow.
+
+Views 5 and 6 also light the air: haze in the beam and around lamps, and a few drifting bits of dust that glint only inside the beam (`rays/haze.comp`, `rays/dust.comp`). `d3d9.openNvRayAir` says how much, 0 to 300 percent.
+
+Out of doors the air is mist, in the colours of the game's own sun and sky. It lies low, is thickest while the sun is low, glows around the sun and takes some light from what lies behind it. It reaches about 200 metres, because the sky and the fog of the game already hold the air beyond. Each of its eight depths asks whether the sun reaches it, so buildings and rocks cut beams into it. People and things with that sun behind them get a bright edge (`edge` in `rays/shadow.comp`).
+
+The game floods every room with even light from nowhere. In views 5 and 6 about two thirds of that goes, and its own lamps shine as real ones do: strong close by, soft further out, and on past the edge where the game cuts them off. Small lamps make bright pools, big ones stay calm, and cold glowing plants reach furthest (`lampGives` in `rays/light.glsl`). Each tile of the screen picks the lamps that reach it. The game's fog is taken out of the picture before the light is laid on and put back after, so no lamp lights the fog itself. Whatever is brighter than the light that falls on it glows by itself and is never dimmed (`rays/shade.frag`). The closest 192 lamps of a place take part.
+
+Glass is in the copy but stops no light. The game keeps the depth of what is behind it, so where that is nearly dark and a pane stands in front, the pane is lit.
+
+A cloaked creature is not in the copy, but the game still writes its depth. Inside the ball around each such creature a ray asks for the surface behind it, and that surface's light is used, because that is what shows through.
+
+Rays go where they can be seen. A lamp gets four, two, one or none by its share of all the light at a point. Bounced light is worked out once and kept in cells that stand in the world, sixteen game units wide near the player, and each frame one point in sixteen asks again (`rays/bounce.comp`). What a cell shows changes only between two pictures (`rays/settle.comp`). Read while others were adding to it, its red, green and blue did not belong together, and the ground was full of coloured spots. The flashlight's own bounce moves with the hand, so it comes fresh each frame from sixteen lit spots (`rays/spots.comp`).
+
+Run `ray_check.py` with the lighting DLL for view 0 on a made-up scene. The build itself runs `test_world.cpp`, which checks the scene reader on made-up objects. In the private game, `measure.py flat --ray-queries 100 --light <empty folder> --uhd --totals` visits the places in `light_views.json`, takes a picture with rays off and on, and notes the longest frame, the cost on the graphics card and how still the shade stays during a slow turn.
+
+For films, give the plan's places a `film` (seconds, swing, nod) and put `--light-films` in place of `--uhd`. The same plan with `measure.py stereo --light <empty folder> --light-plan <plan> --light-films --totals` films those places in the simulated headset, from the right eye, with the same lens and the same swing, so both films can lie over each other. That half shows the ray tracing of TTWVR; ours does not load there.
 
 ## Graphics changes
 
 - Match the upstream New Vegas compatibility profile by executable name in a portable game slot.
 - Pack x86 managed texture files in New Vegas. Set `d3d9.openNvTexturePacking = False` to compare the original allocation policy. Both settings recognize allocation index zero and roll back failed maps.
+- Keep the second copy of every managed model (vertices and indices) in the same kind of file, in a pool of its own (`buffer_files.py`). It is mapped while the game holds a lock and while it is uploaded. A buffer locked sixteen times keeps its view. Buffers of other pools stay as they are. Set `d3d9.openNvBufferFiles = False`, or start `measure.py` with `--stock-buffers`, to compare.
 - The ordinary build keeps DXVK's original locking order. Set `d3d9.openNvWaitOutsideLock = True` to test an alternative. Finish submission and rotation of the back buffers under the device lock. Keep the frame fence and target alive and wait after releasing the lock. A second Present observes the preceding wait before submitting another frame. The limiter and maximum latency still apply.
 - The private camera calls ordinary Direct3D 9 for explicit comparison backends. This preserves managed textures and buffers. The private Windows system backend still uses 9Ex.
 - Correlated timing is dormant unless both private-wire and trace flags are enabled. Each producer has a bounded timeline. Overflow, missing presents and mismatched clocks fail the trial. The worker lock total is in thread-milliseconds and can count more than one simultaneous waiter. CPU time covers the game process. Read bytes are process I/O counters, including cached reads. Video memory is machine-wide.
@@ -115,7 +147,7 @@ For `--totals` and `--trace`, the controller passes elapsed microseconds from it
 
 Only `--trace` samples the five longest intervals for [thread CPU time](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getthreadtimes), process CPU time, process reads and [thread cycles](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-querythreadcycletime). The CPU time counters can be coarse. Cycles stay in their original units. A small CPU delta alone cannot identify what the thread waited for.
 
-The device test writes and verifies 160 MiB. The large test checks system memory, commit and NVIDIA device headroom before each 4,224 MiB run. Both use synthetic textures, two resets, 270 presents, 30 clear-color checks, nine draws sampling known texels and a concurrent upload thread. The optional `--storage` flight flag brackets the route and each player wait with aggregate [Windows disk and memory samples](https://learn.microsoft.com/en-us/windows/win32/api/pdh/nf-pdh-pdhgetrawcountervalue). Check the reported time margins. Device reads include other processes. A first pass can start with a warm file cache.
+The device test writes and verifies 160 MiB. The large test checks system memory, commit and NVIDIA device headroom before each 4,224 MiB run. Both also write, draw, read back and rewrite 1,200 models and count what they take of the address space, with and without files. They use synthetic textures, two resets, 270 presents, 30 clear-color checks, nine draws sampling known texels and a concurrent upload thread. The optional `--storage` flight flag brackets the route and each player wait with aggregate [Windows disk and memory samples](https://learn.microsoft.com/en-us/windows/win32/api/pdh/nf-pdh-pdhgetrawcountervalue). Check the reported time margins. Device reads include other processes. A first pass can start with a warm file cache.
 
 `measure.py` checks launcher status and readiness and uses the project queue. Give it `--mod` with the built mod folder if you changed the work directory. Use `--wrapped` for the private camera, `--ground` for terrain following, and `--rate 0` for an uncapped flat run. `reference --reference <absolute-path>` takes a separate stock DXVK build. Simulator view checks use two temporary endpoint images after timing. Normal frame recording stays off.
 

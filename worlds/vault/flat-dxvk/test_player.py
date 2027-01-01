@@ -21,25 +21,26 @@ class PlayerTests(unittest.TestCase):
         self.assertEqual(self.options.fps, 60)
         self.assertEqual(self.options.renderer()['DXVK_CONFIG'], 'd3d9.maxFrameRate = 60')
         for invalid in ('FPS=120', 'FPS=0', 'Look=unspecified', 'HUD=unrecognized',
-                        'VSync=unknown', 'Resolution=invalid', 'extra=1', 'RayStrength=151', 'RayStrength=-1'):
+                        'VSync=unknown', 'Resolution=invalid', 'extra=1', 'Light=151', 'Light=-1'):
             key = invalid.split('=')[0]
             lines = [line for line in self.original.splitlines() if not line.startswith(key+'=')]
             self.config.write_text('\n'.join([*lines, invalid]), encoding='utf-8')
             with self.assertRaises(ValueError):
                 flat_options.Options.load(self.config)
 
-    def test_optional_ambient_occlusion_leaves_defaults_alone(self):
-        old = self.original.replace('RayStrength=0', '')
+    def test_optional_light_leaves_defaults_alone(self):
+        old = self.original.replace('Light=0', '')
         self.config.write_text(old, encoding='utf-8')
         self.assertEqual(flat_options.Options.load(self.config), self.options)
-        self.config.write_text(old + '\nRayStrength=75\n', encoding='utf-8')
+        self.config.write_text(old + '\nLight=75\n', encoding='utf-8')
         lit = flat_options.Options.load(self.config)
-        self.assertEqual(lit, self.options.with_rays(75))
+        self.assertEqual(lit, self.options.with_light(75))
         self.assertIn('d3d9.openNvRayStrength = 75', lit.renderer()['DXVK_CONFIG'])
+        self.assertIn('d3d9.openNvRayView = 5', lit.renderer()['DXVK_CONFIG'])
         self.assertIn('d3d9.openNvRayQueries = True', lit.renderer()['DXVK_CONFIG'])
         self.assertNotIn('RayTiming', lit.renderer()['DXVK_CONFIG'])
         self.assertEqual(lit.display(), self.options.display())
-        self.config.write_text(old.replace('Look=quality', 'Look=profile') + '\nRayStrength=75\n')
+        self.config.write_text(old.replace('Look=quality', 'Look=profile') + '\nLight=75\n')
         with self.assertRaises(ValueError):
             flat_options.Options.load(self.config)
 
@@ -65,10 +66,11 @@ class PlayerTests(unittest.TestCase):
         (source / 'OpenNVRay.exe').write_bytes(b'different')
         with self.assertRaises(RuntimeError):
             playtest.install_lighting(self.folder, source)
-        sign()
-        with self.assertRaises(RuntimeError):
-            playtest.install_lighting(self.folder, source)
         self.assertEqual((self.folder / 'lighting/OpenNVRay.exe').read_bytes(), b'OpenNVRay.exe')
+        sign()
+        playtest.install_lighting(self.folder, source)
+        self.assertEqual((self.folder / 'lighting/OpenNVRay.exe').read_bytes(), b'different')
+        self.assertEqual((saves / 'example').read_bytes(), b'test')
 
     def test_ini_preserves_custom_values_and_save_isolation(self):
         for name in ('profile', 'initial'):

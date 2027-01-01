@@ -17,7 +17,7 @@ INSTALLED = HERE.name == 'launcher'
 SMOOTH = 'OpenNV Smooth Land'
 MANIFEST = 'opennv-player.json'
 ENTRY = 'Play TTW 4K.cmd'
-RAY_ENTRY = 'Play TTW 4K - Ray AO.cmd'
+RAY_ENTRY = 'Play TTW 4K - Ray light.cmd'
 ORDERS = ('plugins.txt', 'loadorder.txt')
 
 
@@ -98,23 +98,29 @@ def scripts(destination):
         shutil.copyfile(HERE / RAY_ENTRY, destination / RAY_ENTRY)
 
 
-def install_lighting(player, source):
-    """Publish a complete local pair without touching the regular renderer or the user's settings."""
+def replace_folder(target, files):
+    """Put a complete new folder in place of the old one. A copy that fails half way changes nothing."""
+    with tempfile.TemporaryDirectory(dir=target.parent, prefix='install-') as staging:
+        new, old = Path(staging) / 'new', Path(staging) / 'old'
+        for name, file in files.items():
+            (new / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(file, new / name)
+        if target.exists():
+            target.rename(old)
+        new.rename(target)
+
+
+def install_lighting(player, source, mod=None):
+    """Publish a complete light build, and the matching mod if one is given. Settings and saves stay."""
     expect(not INSTALLED and (player / MANIFEST).is_file(), 'Install the regular player first')
     target = checked(player, player / 'lighting')
-    files = graphics.lighting_files(source)
-    if os.path.lexists(target):
-        existing = graphics.lighting_files(target)
-        expect(all(graphics.digest(a) == graphics.digest(b) for a, b in zip(files, existing, strict=True)),
-               'An existing lighting build is preserved')
-    else:
-        with tempfile.TemporaryDirectory(dir=player, prefix='install-light-') as staging:
-            folder = Path(staging) / 'lighting'
-            folder.mkdir()
-            for file in (*files, source / 'ray.json'):
-                shutil.copyfile(file, folder / file.name)
-            graphics.lighting_files(folder)
-            folder.rename(target)
+    replace_folder(target, {file.name: file for file in (*graphics.lighting_files(source), source / 'ray.json')})
+    graphics.lighting_files(target)
+    if mod is not None:
+        expect(graphics.package(lambda name: mod / name if (mod / name).is_file() else None) is not None,
+               'Incomplete renderer')
+        replace_folder(checked(player, player / 'mods' / SMOOTH),
+                       {file.relative_to(mod): file for file in mod.rglob('*') if file.is_file()})
     scripts(player)
 
 
@@ -222,13 +228,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--install', action='store_true', help='create a new local player profile')
-    group.add_argument('--install-lighting', type=Path, help='add a checked pair to the local player')
+    group.add_argument('--install-lighting', type=Path, help='put a checked light build into the local player, and --mod with it')
     group.add_argument('--play', action='store_true', help='open the normal foreground game')
     group.add_argument('--check', action='store_true', help='verify only, never start the game')
     parser.add_argument('--local', type=Path, default=HERE.parents[2] if INSTALLED else Path('D:/code/OpenNV/local'))
     parser.add_argument('--mod', type=Path)
     parser.add_argument('--headset-parts', type=Path)
-    parser.add_argument('--ray-ao', action='store_true', help='request ray-traced AO without changing Flat.ini')
+    parser.add_argument('--light', action='store_true', help='ray-traced light without changing Flat.ini')
     args = parser.parse_args(argv)
     local = args.local.resolve(strict=True)
     player = local / 'dxvk/playtest'
@@ -244,21 +250,21 @@ def main(argv=None):
     import headset_parts
     import player_overlay
     expect(not os.path.lexists(player / 'game/d3d9.dll'), 'Player already active or an existing d3d9.dll was found')
-    if args.play or args.install_lighting:
+    if args.play:
         expect(not flat.games(anyone=True), 'Another game is active. Please let it finish.')
     if args.install:
         bundle = local / 'dxvk/current/mods'
         install(player, args.mod or bundle / SMOOTH, args.headset_parts or bundle / headset_parts.FOLDER,
                 flat, slot, profile_trial, headset_parts)
     if args.install_lighting:
-        install_lighting(player, args.install_lighting.resolve(strict=True))
+        install_lighting(player, args.install_lighting.resolve(strict=True), args.mod)
     mods, resolve, options = verify(player, flat, slot, profile_trial, headset_parts)
-    if args.ray_ao or args.install_lighting:
-        options = options.with_rays(options.ray_strength or 75)
+    if args.light or args.install_lighting:
+        options = options.with_light(options.light or 100)
     lighting = None
-    if options.ray_strength:
+    if options.light:
         lighting = checked(player, player / 'lighting')
-        print('Requesting experimental ray-traced ambient occlusion at', options.ray_strength, flush=True)
+        print('Ray-traced light at', options.light, 'percent', flush=True)
     with ExitStack() as resources:
         api = resources.enter_context(player_overlay.mount(mo, flat, player, mods))
         launch = graphics.Launch()

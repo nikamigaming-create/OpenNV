@@ -10,7 +10,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 LOCAL = Path('D:/code/OpenNV/local')
 WIRE = HERE.parent / 'game-wire'
-LANE = HERE.parent / 'bench/lane.sh'
+LANE = LOCAL / 'bench/lane.sh'
+PLACE, LONGEST = '17', 9                    # in the line that both halves of the project share
 DEFAULT = HERE.parents[2] / 'local/dxvk/current/mods/OpenNV Smooth Land'
 
 
@@ -26,6 +27,7 @@ def arguments(argv):
     parser.add_argument('--gpu', action='store_true', help='sample the private process 3D utilization under WDDM')
     parser.add_argument('--wait-outside-lock', action='store_true', help='let workers use D3D9 during frame pacing')
     parser.add_argument('--stock-chunks', action='store_true', help='use upstream x86 texture backing sizes')
+    parser.add_argument('--stock-buffers', action='store_true', help='keep the second copy of every model in the address space, as upstream does')
     parser.add_argument('--totals', action='store_true', help='matched process counters without renderer or engine spans')
     parser.add_argument('--stock-game', action='store_true', help='omit Smooth Land for a matched control')
     cell = parser.add_mutually_exclusive_group()
@@ -38,6 +40,12 @@ def arguments(argv):
     parser.add_argument('--opening', action='store_true', help='check New and the first room in a disposable slot without the intro movie')
     parser.add_argument('--views', type=Path, help='inspect the two 4K views after a single round trip, in an empty private folder')
     parser.add_argument('--ray-queries', type=int, metavar='STRENGTH', help='measure experimental contact shading from 1 to 150 percent')
+    parser.add_argument('--light', type=Path, help='fixed views with the game\'s own meshes traced, off and on, in an empty private folder')
+    parser.add_argument('--light-plan', type=Path, help='which views, a JSON list. Default light_views.json')
+    parser.add_argument('--hall', type=Path, help='with --light: views of our own rooms, from this build of them')
+    parser.add_argument('--light-films', action='store_true', help='the plan holds films, taken in the ordinary window size, or in stereo from the right eye of the simulated headset')
+    parser.add_argument('--light-modes', type=int, nargs='+', choices=(-1, 0, 2, 3, 4, 5, 6), default=[-1, 2, 3, 4],
+                        help='off, contact shade, shadows, their share alone, where rays and picture agree, shadows with bounced light, and its share')
     parser.add_argument('--turns', action='store_true', help='one grounded flat course with the private mouse and movement bindings')
     parser.add_argument('--turn-cell', nargs=2, type=int, metavar=('X', 'Y'), help='start a turn test in this Mojave cell')
     parser.add_argument('--corner', nargs=6, type=int, action='append',
@@ -46,6 +54,8 @@ def arguments(argv):
     parser.add_argument('--scout', action='store_true', help='one feasibility lap, with recording off')
     parser.add_argument('--doors', metavar='WORLD', help='test native doors from a named exterior in both directions')
     parser.add_argument('--door-range', type=int, nargs=2, metavar=('FIRST', 'COUNT'), help='zero-based range of linked entrances')
+    parser.add_argument('--one-way', type=int, nargs='+', default=[], metavar='DOOR', help='doors whose return is not asked for, because somebody stops the player inside')
+    parser.add_argument('--why', type=Path, help='note where the long frames of a door stand, or every frame of a light view, in an empty private folder. Not a measured run')
     parser.add_argument('--walk', action='store_true', help='check grounded controls after each save or restore in switch')
     parser.add_argument('--large', action='store_true', help='verify 4224 MiB of synthetic managed texture data')
     parser.add_argument('--wrapped', action='store_true', help='exercise the private display path')
@@ -54,15 +64,23 @@ def arguments(argv):
     parser.add_argument('--profile', choices=['OpenNV'], help='use this load order in a disposable profile')
     parser.add_argument('--ttw-only', action='store_true', help='retail New Vegas with TTW and its masters, without the hall or extra LOD')
     parser.add_argument('--headset-parts', type=Path, help='updated companion mod for both modes of the existing profile')
+    parser.add_argument('--keep-places', action='store_true', help='places that were left stay loaded, as the game does by itself (bPreemptivelyUnloadCells=0)')
     args = parser.parse_args(argv)
     if args.uhd and (args.record_to or args.mode not in ('windows', 'flat', 'reference')):
         parser.error('Use --uhd for a flat timing run without capture')
+    if args.hall and (not args.light or args.profile):
+        parser.error('Our own rooms are not in the player profile, and only --light looks at them')
     if args.look and (not args.uhd or not args.profile):
         parser.error('Use --look with --uhd and a copy of the player profile')
     if args.ray_queries is not None and (args.mode != 'flat' or not 1 <= args.ray_queries <= 150
             or args.system_pair or args.wrapped or args.record_to or args.stock_game or args.opening
             or not (args.trace or args.totals)):
         parser.error('Use a direct ray-query build with --totals or --trace, separate from the Windows comparison')
+    if args.light:
+        views = args.light.resolve(strict=True)
+        if (bool(args.ray_queries) != (args.mode == 'flat') or args.mode == 'stereo' and not args.light_films or args.uhd == args.light_films or not args.totals or args.doors or args.turns or args.corner
+                or views.parent != LOCAL / 'dxvk' or not views.name.startswith('views-') or any(views.iterdir())):
+            parser.error('Use --light flat with --ray-queries or in stereo with films, --totals and one of --uhd and --light-films, and an empty local dxvk/views-* folder')
     if args.opening and (not args.look or args.turns or args.corner or args.ground or args.doors
                          or args.mode not in ('windows', 'flat') or not args.totals or not args.headset_parts
                          or (args.mode == 'windows' and not args.system_pair)):
@@ -75,6 +93,12 @@ def arguments(argv):
                 or args.turn_cell or (not args.system_pair and not args.ray_queries) or args.gpu):
             parser.error('Use a Windows pair, one flat course, a world editor ID and at most 32 door links')
         args.turns = True
+    if args.one_way and not args.doors or args.why and not (args.doors or args.light):
+        parser.error('--one-way belongs to --doors, --why to --doors or --light')
+    if args.why:
+        notes = args.why.resolve(strict=True)
+        if notes.parent != LOCAL / 'dxvk' or not notes.name.startswith('why-') or any(notes.iterdir()) or args.record_to:
+            parser.error('Use an empty local dxvk/why-* folder without recording')
     if args.views:
         views = args.views.resolve(strict=True)
         if (not args.doors or not args.door_range or args.door_range[1] != 1 or not args.uhd or args.record_to
@@ -138,8 +162,8 @@ def arguments(argv):
         parser.error('Use --totals for a matched --stock-game control')
     if args.wait_outside_lock and args.mode != 'flat':
         parser.error('--wait-outside-lock applies to our flat DXVK only')
-    if args.stock_chunks and args.mode != 'flat':
-        parser.error('--stock-chunks applies to our flat DXVK only')
+    if (args.stock_chunks or args.stock_buffers) and args.mode != 'flat':
+        parser.error('--stock-chunks and --stock-buffers apply to our flat DXVK only')
     if args.profile and ((not args.totals and args.mode not in ('switch', 'flat', 'stereo')) or args.wrapped):
         parser.error('Use --profile with switch or a direct flight using the combined mod')
     if args.trace and args.mode == 'reference':
@@ -185,7 +209,10 @@ def trial(args):
     if args.turns:
         env.update(FC_TURN_TEST='1', FC_PRIVATE_KEYS='activate')
         if args.doors:
-            env.update(FC_DOOR_TEST='1', FC_DOOR_WORLD=args.doors, FC_DOOR_RANGE=json.dumps(args.door_range or [0, 32]))
+            env.update(FC_DOOR_TEST='1', FC_DOOR_WORLD=args.doors, FC_DOOR_RANGE=json.dumps(args.door_range or [0, 32]),
+                       FC_DOOR_ONE_WAY=json.dumps(sorted(args.one_way)))
+            if args.why:
+                env['FC_DOOR_WHY'] = str(args.why.resolve(strict=True))
         if args.corner:
             env.update(FC_CORNER_TEST='1', FC_CORNER_SITES=json.dumps(args.corner), FC_SCOUT=str(int(args.scout)))
         if args.turn_cell:
@@ -210,6 +237,8 @@ def trial(args):
         env.update(FC_FILM=str(args.reel_to.resolve(strict=True)), FC_UHD_REEL='1')
     if args.stock_game:
         env['FC_SMOOTH'] = '0'
+    if args.keep_places:
+        env['FC_DROP_PLACES'] = '0'
     if args.no_cell_index:
         env['FC_SKIP_CELL_INDEX'] = '1'
     if args.audit_cells:
@@ -244,10 +273,23 @@ def trial(args):
         env['DXVK_CONFIG'] += '; d3d9.openNvWaitOutsideLock = True'
     if args.stock_chunks:
         env['DXVK_CONFIG'] += '; d3d9.openNvTexturePacking = False'
+    if args.stock_buffers:
+        env['DXVK_CONFIG'] += '; d3d9.openNvBufferFiles = False'
+    if args.light:
+        env['FC_LIGHT_VIEWS'] = str(args.light.resolve(strict=True))
+        env['FC_LIGHT_FILMS'] = str(int(args.light_films))
+        env['FC_LIGHT_MODES'] = ' '.join(map(str, args.light_modes))
+        if args.why:
+            env['FC_LIGHT_WHY'] = str(args.why.resolve(strict=True))
+        env['FC_LIGHT_PLAN'] = str((args.light_plan or HERE / 'light_views.json').resolve(strict=True))
     if args.ray_queries is not None:
         env['FC_RAY_CHECK'] = '1'
         env['DXVK_CONFIG'] += ('; d3d9.openNvRayQueries = True; d3d9.openNvRayTiming = True'
                               f'; d3d9.openNvRayStrength = {args.ray_queries}')
+    if args.light and args.mode == 'stereo':
+        env['FC_RAY'] = 'on'                                 # its rays against ours
+    if args.light and args.mode == 'flat':
+        env['DXVK_CONFIG'] += '; d3d9.openNvRayView = 5'          # as the player's launcher starts it
     if args.mode == 'reference':
         # Upstream matches the retail installation path, absent in this slot.
         env['DXVK_CONFIG'] += '; d3d9.floatEmulation = Strict; d3d9.customVendorId = 1002'
@@ -258,20 +300,37 @@ def trial(args):
         minutes = 4 + len(args.corner) * (1 if args.scout else 2)
     if args.doors:
         minutes = min(18, 5 + ((args.door_range or (0, 32))[1] + 1)//2)
+    if args.light:
+        minutes = LONGEST
     if args.audit_cells:
         minutes += 2
-    return [*app, WIRE / 'private_run.py', 'graphics_wire', '--target', 'ttw'], env, minutes
+    minutes = min(minutes, LONGEST)
+    rooms = ['--hall', args.hall.resolve(strict=True)] if args.hall else []
+    return [*app, WIRE / 'private_run.py', 'graphics_wire', '--target', 'ttw', *rooms], env, minutes
 
 
 def preflight(environment):
     tool = LOCAL / 'cast-runtime/tools/OpenNV.FlatCapture/headless.py'
 
     def query(check):
-        return json.loads(subprocess.check_output([sys.executable, '-B', tool, check],
-                          cwd=tool.parents[2], env=environment, text=True, encoding='utf-8'))
+        # doctor also exits 1 when something is missing. Read what it says instead of only that.
+        said = subprocess.run([sys.executable, '-B', tool, check], cwd=tool.parents[2], env=environment,
+                              capture_output=True, text=True, encoding='utf-8').stdout
+        return json.loads(said)
 
-    if query('status').get('state') != 'idle' or not query('doctor').get('ready'):
-        raise RuntimeError('The private launcher is not ready')
+    if query('status').get('state') != 'idle':
+        raise RuntimeError('The private launcher is busy')
+    absent = missing(query('doctor'))
+    if absent:
+        raise RuntimeError(f'The private launcher is not ready: {absent}')
+
+
+def missing(report):
+    """PowerShell 7 only serves the launcher's own start command, which these runs do not use. Everything else has to be there."""
+    checks = report['checks']
+    if len(checks) < 10:
+        raise ValueError('Unexpected launcher report')
+    return [name for name, found in checks.items() if not found and name != 'pwsh']
 
 
 def main():
@@ -279,7 +338,7 @@ def main():
     command, environment, minutes = trial(args)
     preflight(environment)
     bash = Path(os.environ['ProgramFiles']) / 'Git/bin/bash.exe'
-    result = subprocess.run([bash, LANE.as_posix(), '20', str(minutes),
+    result = subprocess.run([bash, LANE.as_posix(), PLACE, str(minutes),
                              *(Path(x).as_posix() if isinstance(x, Path) else x for x in command)],
                             cwd=HERE.parents[2], env=environment)
     return result.returncode

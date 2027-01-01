@@ -137,7 +137,11 @@ def worker(args, resources):
     desktop = booth.guard()
     import camera
     camera.probe()
-    if flat.games(anyone=True):
+    for _ in range(90):                         # Steam may open a game of its own right after another run; it closes again
+        if not flat.games(anyone=True):
+            break
+        time.sleep(2)
+    else:
         raise RuntimeError('A game is already running')
     root = args.root
     wire.WIRE = root / 'wire'
