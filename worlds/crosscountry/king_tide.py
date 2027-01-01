@@ -80,7 +80,7 @@ SHEETS = {
     'textures\\vehicles\\car03_clean.dds': ('textures\\vehicles\\car03.dds', 'textures\\vehicles\\car03_n.dds'),
     'textures\\clutter\\recycler\\recycler.dds': (STEEL, 'textures\\clutter\\recycler\\recycler_n.dds'),
     'textures\\clutter\\junk\\ssbottle_d.dds': (STEEL, BRUSHED),
-    'textures\\vehicles\\carglass_clean.dds': ('textures\\vehicles\\nvmonorailcarglass.dds', 'textures\\vehicles\\nvmonorailcarglass_n.dds'),
+    'textures\\vehicles\\carglass_clean.dds': ('textures\\dungeons\\vault\\vglass01.dds', 'textures\\dungeons\\vault\\vglass01_n.dds'),
 }
 
 
@@ -175,6 +175,18 @@ def cut(piece, side):
     return joined(piece, v, t) if len(t) else None
 
 
+def split(piece, reach):
+    """The same piece with an edge drawn along the line where ``reach``, a distance for each corner, is zero."""
+    parts = [part for part in (cut(piece, lambda _: reach), cut(piece, lambda _: -reach)) if part]
+    first = np.cumsum([0] + [len(part.v) for part in parts])
+    return joined(piece, np.vstack([rows(part) for part in parts]), np.vstack([part.t + start for part, start in zip(parts, first)]))
+
+
+def painted(piece):
+    """Above zero where the show car's picture is nothing but paint: its upper half."""
+    return .5 - piece.uv[:, 1] % 1
+
+
 def rising(value, start, end):
     """0 before ``start``, 1 after ``end``, and a soft way between them."""
     part = np.clip((value - start) / (end - start), 0, 1)
@@ -205,9 +217,8 @@ def fins(v):
 
 
 def repainted(piece, grown):
-    """Fresh paint and a smooth shine where the sheet grew into a fin, or both would be drawn out into streaks.
-    The upper half of the show car's picture is nothing but paint."""
-    plain = (piece.uv[piece.t][..., 1] % 1 < .5).all(1) & grown[piece.t].all(1)
+    """Fresh paint and a smooth shine on the triangles that grew into a fin, or both would be drawn out into streaks."""
+    plain = grown & (painted(piece)[piece.t].mean(1) > 0)
     v, t = rows(piece), piece.t.copy()
     fresh = v.copy()
     fresh[:, 6:8] = np.stack([piece.v[:, 1] / 400, .05 + (piece.v[:, 2] - 60) / 400], 1)
@@ -256,7 +267,9 @@ class Speedshop(gyro.Shed):
         lining = (flat.n[:, 2] < -.3) & (flat.v[:, 2] > 65) & (np.abs(flat.v[:, 1]) < 78)
         flat = replace(flat, v=flat.v + 1.5 * flat.n * lining[:, None])
         flat = finer(finer(flat, 24), 6, fins)
-        piece = repainted(bent(flat, body_line), fins(flat.v) < 0)
+        flat = split(flat, fins(flat.v))
+        flat = split(flat, painted(flat))
+        piece = repainted(bent(flat, body_line), fins(flat.v[flat.t].mean(1)) < 0)
         piece = finer(piece, 7, lambda v: arches(v) - 10)
         for side in (arches, *cuts):
             piece = piece and cut(piece, side)
