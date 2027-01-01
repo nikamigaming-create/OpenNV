@@ -19,6 +19,7 @@ if (HERE.parents[2] / 'mods/road-voice').is_dir():
     sys.path.append(str(HERE.parents[2] / 'mods/road-voice'))
 import flat_desktop as booth
 import flat_game as flat
+import newest
 import slot
 import wire
 
@@ -150,6 +151,7 @@ def worker(args, resources):
     import importlib
     sys.path.insert(0, str(args.trials))
     trial = importlib.import_module(args.test)
+    newest.use(trial)
     profile = stage(root, args.target, args.hall, trial)
     if hasattr(trial, 'select_graphics'):
         trial.select_graphics(profile, resources)
