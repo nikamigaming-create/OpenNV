@@ -54,6 +54,7 @@ def at_home(_, cell): return HOME in str(cell)
 def go_and_return(land):
     """There and back. Gives what went wrong, or nothing."""
     trips.pick(land)
+    trips.answered()                            # a land may say something of its own before the road begins, and the ride waits for it
     trips.cut_short()
     if not until_world(lambda world, cell: not at_home(world, cell) and trips.ROAD not in str(cell), SEATED_OUT):
         return 'never arrived'

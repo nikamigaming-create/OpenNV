@@ -12,10 +12,11 @@ from .stories import JOBS
 from .survey import world_parents,parent
 from .gates import GATES,posts,fixtures
 from .world import Scene
-from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights,mouths,strewn,occluders
+from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights,mouths,strewn,occluders,stages
 from .survey_streets import footprints
 
-def compile_land(files):
+def compile_land(files,only=()):
+    """All stretches, or ``only`` some of them to look at, which then have no far land."""
     from .witnesses import populate
     from .provisions import garden,sounds
     db=world_parents(files)
@@ -32,6 +33,7 @@ def compile_land(files):
     doors={}
     info['roads']=[]
     for r in REGIONS:
+        if only and r.number not in only:continue
         s=Scene(r)
         towns.build(s)
         interiors.connect(s)
@@ -42,6 +44,7 @@ def compile_land(files):
         stalls.build(s)
         lots.build(s)
         lots.courtyards(s)
+        stages.build(s)
         sights.build(s)
         mouths.build(s)
         switches.build(s)
@@ -73,8 +76,9 @@ def compile_land(files):
         grid+=s.meshes
         from .skyline import cook
         from .horizon import prepare
-        cook(s)
-        prepare(s.terrain)                             # without it the land ends in haze two squares from the driver
+        if not only:
+            cook(s)
+            prepare(s.terrain)                             # without it the land ends in haze two squares from the driver
         info['roads'].append(dict(id=r.number,region=r.name,world=r.key,
           stalls=s.stalls,shops=s.shops,people=s.bystanders,
           crops=s.garden,workshops=s.workshops,
@@ -112,6 +116,7 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('--signs',action='store_true')
     ap.add_argument('--reuse-land',action='store_true',help='For dialogue or script iteration on an unchanged atlas')
+    ap.add_argument('--only',type=int,nargs='+',default=(),help='Some stretches only, to look at them while working on them. Never to be played')
     args=ap.parse_args()
     files=tuple(sources())
     DATA.mkdir(parents=True,exist_ok=True)
@@ -123,7 +128,7 @@ def main():
     terrain=WORK/'terrain.dat'
     geography=WORK/'roads.json'
     if not args.reuse_land:
-        roads,nav,info,chambers=compile_land(files)
+        roads,nav,info,chambers=compile_land(files,args.only)
         terrain.write_bytes(chambers+group('WRLD',0,roads)+group('NAVI',0,nav))
         geography.write_text(json.dumps(info,indent=2))
     data=[]
@@ -169,14 +174,15 @@ def main():
     add('DIAL',conversations(files))
     add('QUST',b''.join(journals(r,j) for r,j in zip(REGIONS,JOBS))+witnesses.journals())
     raw=plugin(b''.join(data),0x90000)
-    counts=audit(raw)
+    counts={} if args.only else audit(raw)
     dest=DATA/ESP
     tmp=dest.with_suffix('.part')
     tmp.write_bytes(raw)
     tmp.replace(dest)
     print(dest,len(raw),dict(counts))
     # The plugin and the scripts that switch its pieces belong together. Old scripts leave new pieces switched off for good.
-    from .runtime import generate
-    generate()
+    if not args.only:
+        from .runtime import generate
+        generate()
 
 if __name__=='__main__':main()

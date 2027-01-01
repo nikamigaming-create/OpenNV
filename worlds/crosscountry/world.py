@@ -18,12 +18,16 @@ class Scene:
         self.put=[]
         self.signs=[]
         self.distant=[]
+        self.standing=[]                # everything that somebody could walk into, also what stands here only on some trips
+        self.haunts=[]                  # where somebody lives: (x, y, how far round it they roam)
         self.meshes=[]
         self.landmarks=[]
         self.navs=[]
     def stat(self,base,x,y,z=None,yaw=0,*,dz=0,**kw):
         if z is None:z=self.terrain.ground(x,y)
-        if not kw.get('extra'):self.distant.append((base,x,y,z+dz,(yaw,kw.get('pitch',0),kw.get('roll',0)),kw.get('scale',1)))
+        placed=base,x,y,z+dz,(yaw,kw.get('pitch',0),kw.get('roll',0)),kw.get('scale',1)
+        self.standing.append(placed)
+        if not kw.get('extra'):self.distant.append(placed)
         self.serial+=1
         if self.serial==0x8000:self.serial=MORE[0]          # the numbers between belong to rooms, letters and waysides
         self.put.append((x,y))
@@ -134,7 +138,7 @@ class Scene:
                 children_raw+=append_patches(self,x,y,i)
                 children_raw+=self.loose.pop((x,y),b'')
                 pond=ponds.get((x,y))
-                wet=pond is not None or r.water>-4096 and abs((y+.5)*CELL-r.bridge)<6000 and (x+.5)*CELL*r.side<7800
+                wet=pond is not None or r.water>-4096 and t.lowest(x,y)<r.water
                 cell=sub('DATA',bytes([2 if wet else 0]))+sub('XCLC',P('<iiI',x,y,0))
                 if wet:cell+=sub('XCLW',P('<f',r.water if pond is None else pond))
                 blocks[(y//32,x//32)][(y//8,x//8)].extend(rec('CELL',i,cell)+children(i,9,children_raw))

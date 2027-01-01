@@ -94,8 +94,72 @@ def stony(r,shape):
     cloud=bands(shape,389*r.seed+61)
     return 1.5*cloud(7400,9100)+1.1*cloud(2300,2700)-(.34,.26,.2,.75,.5,.6,.3,.55)[r.number-1]
 
-def escarpment(r,x,y,shoulder):
+# What the land does beside the road: (where its foot is, how far it takes to rise, how high it gets against the peaks of the
+# stretch). A fall goes down instead: the road runs along an edge, and one looks out over what lies below.
+LIE=dict(
+ plain=(9000,9000,.3),                          # open country, with hills only far out
+ basin=(4800,7000,.8),                          # a wide hollow with a rim
+ hill=(0,6260,1.),                              # what rises from the shoulder on
+ wall=(-60,1900,.62),                           # a cliff close beside the road
+ fall=(350,3600,None))
+# How deep a fall goes, stretch by stretch. In the two river countries there is water at the foot of it.
+DEPTH=(900,1500,1300,900,1150,900,1550,700)
+# The story of each stretch in rooms, west to east: where along it from 1 to -1, and how the land lies there on the far side of
+# the main road, between the two roads, and beyond the low road. Each room opens into the next one.
+ROOMS=(
+ # Sandy Valley: out of the hills onto a dry lake, past the town, through the Narrows, and out into the next basin.
+ ((1.,'hill','hill','hill'),(.74,'basin','hill','wall'),(.5,'plain','plain','hill'),(.2,'plain','hill','hill'),(-.16,'hill','hill','plain'),
+  (-.42,'wall','wall','hill'),(-.6,'fall','basin','basin'),(-.86,'plain','basin','hill')),
+ # The Colorado: the road hangs on the rim of the canyon, goes over it, and climbs out between red walls.
+ ((1.,'wall','hill','hill'),(.76,'wall','wall','hill'),(.52,'fall','hill','hill'),(.3,'fall','basin','hill'),(.0,'hill','hill','hill'),
+  (-.3,'fall','hill','wall'),(-.58,'wall','wall','fall'),(-.84,'fall','hill','hill')),
+ # The High Desert: mesas far out on the flat, then the cut through one of them.
+ ((1.,'hill','hill','basin'),(.72,'plain','plain','basin'),(.46,'plain','basin','wall'),(.1,'hill','hill','hill'),(-.22,'basin','wall','fall'),
+  (-.5,'plain','plain','plain'),(-.72,'wall','wall','hill'),(-.92,'fall','hill','basin')),
+ # The High Plains: nothing for miles, and then the edge where the plains end.
+ ((1.,'basin','plain','plain'),(.7,'plain','plain','plain'),(.3,'plain','plain','basin'),(.0,'plain','hill','plain'),(-.34,'plain','plain','plain'),
+  (-.62,'fall','plain','plain'),(-.86,'fall','basin','plain')),
+ # The Ozarks: hollow after hollow, close woods, and now and then a look out over them.
+ ((1.,'hill','hill','wall'),(.8,'wall','hill','fall'),(.58,'hill','basin','hill'),(.36,'fall','hill','hill'),(.06,'hill','hill','hill'),
+  (-.28,'basin','hill','hill'),(-.5,'wall','wall','hill'),(-.7,'fall','basin','hill'),(-.9,'hill','wall','fall')),
+ # The Great Rivers: a road on a levee, with the flood on one side, on the other, and at last on both.
+ ((1.,'basin','plain','hill'),(.72,'fall','plain','plain'),(.42,'fall','basin','plain'),(.14,'hill','hill','basin'),(-.18,'plain','plain','plain'),
+  (-.44,'hill','basin','fall'),(-.74,'fall','fall','plain'),(-.95,'basin','plain','hill')),
+ # Coal Country: up a narrow hollow, along the shelf over the great pit, and over the back of the ridge.
+ ((1.,'hill','wall','hill'),(.76,'wall','wall','wall'),(.5,'fall','hill','wall'),(.3,'fall','wall','hill'),(.06,'hill','hill','hill'),
+  (-.28,'wall','hill','hill'),(-.54,'fall','fall','hill'),(-.72,'fall','hill','hill'),(-.9,'wall','wall','hill')),
+ # Capital Fringe: old suburbs on open ground, one cut, and then the city on the sky.
+ ((1.,'hill','hill','basin'),(.74,'basin','plain','plain'),(.5,'plain','plain','hill'),(.34,'wall','wall','hill'),(.0,'plain','hill','hill'),
+  (-.3,'hill','hill','plain'),(-.56,'plain','basin','plain'),(-.84,'plain','plain','basin')),
+)
+
+def lie(r,x,y,main,alt,low):
+    """Foot, run and height of the land at every point, and how much of it is a fall."""
+    rooms=ROOMS[r.number-1]
+    at=np.array([-place for place,*_ in rooms])*r.fork                 # np.interp wants them rising
+    side=r.side
+    # Nobody sees where a room ends: the line between two of them wanders.
+    cloud=bands((y.shape[0],x.shape[1]),r.seed*211+5)
+    wander=8200*cloud(8600,7800)+2600*cloud(3100,2700)
+    along=-y+wander
+    u=x*side
+    inner,outer=np.minimum(main*side,alt*side),np.maximum(main*side,alt*side)
+    zone=np.where(u<(inner+outer)/2,0,np.where(u<low*side,1,2))
+    shape=[np.zeros(along.shape,dtype='f') for _ in range(4)]
+    for k in range(3):
+        here=zone==k
+        for field,value in zip(shape,zip(*((foot,run,1. if tall is None else tall,float(tall is None)) for foot,run,tall in (LIE[room[1+k]] for room in rooms)))):
+            # Smooth from room to room, so that a wall ends in a slope and not in a corner.
+            place=np.interp(along[here],at,np.arange(len(at)))
+            step=np.minimum(place.astype(int),len(at)-2)
+            value=np.array(value)
+            field[here]=value[step]+(value[step+1]-value[step])*fade((place-step-.12)/.76)
+    return shape
+
+def escarpment(r,x,y,shoulder,main,alt,low):
     n=r.number
+    foot,run,tall,fall=lie(r,x,y,main,alt,low)
+    shoulder,near=(shoulder-foot)*6260/run,shoulder
     cloud=bands(shoulder.shape,773*r.seed+1068)
     # Unequal bands keep nearby gullies from looking like copies. The
     # The mountain country drains across the road. The plains open outward.
@@ -108,9 +172,9 @@ def escarpment(r,x,y,shoulder):
     # The shelf edge follows drainage. Never extrude a constant height
     # cross-section along the road or change a single road or lot sample.
     climate=bands(shoulder.shape,r.seed*41+299)
-    run=climate(11200,6800)
+    long=climate(11200,6800)
     cuts=climate(5670,3190)
-    shelf=np.clip(1.+.66*run+.34*cuts-.15*a,.5,1.95)
+    shelf=np.clip(1.+.66*long+.34*cuts-.15*a,.5,1.95)
     base=fade(shoulder/(6260.*shelf))
     if n==1:      # desert ranges with broad sandy fans
         crest=.21+1.10*erosion+.09*c
@@ -132,17 +196,22 @@ def escarpment(r,x,y,shoulder):
         base=fade(shoulder/7400.)
     elif n==7:    # parallel outcrops and transverse hollows
         seams=np.sin(x/4110+y/3480+a+.35*b)**2
-        hollows=fade(.54+.61*run-.33*cuts)
+        hollows=fade(.54+.61*long-.33*cuts)
         crest=.14+.53*erosion+.36*(1-seams)+.22*hollows+.025*c
-        base=fade(shoulder/np.clip(6940+2210*cuts-2210*run,4880,10340))
+        base=fade(shoulder/np.clip(6940+2210*cuts-2210*long,4880,10340))
     else:         # subdued cuts before the city
         # Rain has cut gullies into them since nothing grows there.
         crest=.22+.79*erosion+.09*c-.24*np.exp(-(np.sin(x/3300+1.7*b+y/2900+a)/.3)**2)
         base=fade(shoulder/6300.)
-    height=r.peak*base*np.clip(crest+.031*d,.06,1.39)
+    height=r.peak*tall*base*np.clip(crest+.031*d,.06,1.39)
+    # Down there the land goes on: swells, dry channels, and hills that stand alone.
+    lone=fade((a*.7+b*.9+.25*c-.42)*3.4)*fade((shoulder-5200)/2600)
+    height=height*(1-fall)-fall*DEPTH[n-1]*base*(.8+.3*erosion+.16*b-(.75 if n not in (2,6) else .45)*lone)
+    open_=np.clip(1.15-tall,0,1)*(1-fall)*fade((near-3800)/3000)
+    height+=open_*(r.peak*.16+190)*lone
     # Cover is a separate, much smaller pattern so bushes don't map out
     # identical contour lines around every peak. Leave open rock at altitude.
-    fringe=fade((shoulder+355)/440)*fade((3940-shoulder)/2050)
+    fringe=fade((near+355)/440)*fade((3940-near)/2050)
     wet=(.12,.16,.21,.49,.52,.42,.45,.27)[n-1]
     patches=fade(wet+.78*cloud(1190,1750)+.46*d-.17*c)
     green=fringe*patches

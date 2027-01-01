@@ -347,7 +347,7 @@ def compile_road(folder, regions=REGIONS):
     previous = None
     for section, s in enumerate(stretches):
         r = s.region
-        t = Surface(r)
+        t = Surface(r, through=True)
         track = join(t)
         shoulder = list(verge(t))
         fixed += layby.pile(SELF, t, s.middle, shoulder)

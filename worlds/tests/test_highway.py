@@ -45,7 +45,7 @@ class Highway(unittest.TestCase):
         import numpy as np
         field = road.airfield
         western = next(road.layout())
-        terrain = road.Surface(western.region)
+        terrain = road.Surface(western.region, through=True)
         road.join(terrain)
         strip = field.Airfield(western.west, road.WIDTH)
         start = (strip.x0 - terrain.x0) // road.SPACING
@@ -68,7 +68,7 @@ class Highway(unittest.TestCase):
         import numpy as np
         seen = set()
         for section in road.layout():
-            t = road.Surface(section.region)
+            t = road.Surface(section.region, through=True)
             road.join(t)
             xs = t.x0 - 128 + np.arange(t.heights.shape[1]) * 128
             for x in range(-road.WIDTH, road.WIDTH):
@@ -266,7 +266,7 @@ class Highway(unittest.TestCase):
         from worlds.crosscountry.atlas import trunk
         from types import SimpleNamespace
         def survey(r):
-            return SimpleNamespace(r=r, parts=list(trunk(r)))
+            return SimpleNamespace(r=r, parts=list(trunk(r, through=True)))
 
         for a, b in zip(spans, spans[1:]):
             self.assertEqual(a.east, b.west)

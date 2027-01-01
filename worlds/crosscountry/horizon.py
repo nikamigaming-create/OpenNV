@@ -269,10 +269,11 @@ def heights(t,x,y):
     # Above the playable boundary the relief rolls into distant ridgelines,
     # with every shared edge sampling the same function at any tile level.
     dist=np.hypot(x-(ix-1)*128-t.x0,y-(iy-1)*128-t.y0)
-    far=np.clip(dist/6700,0,1)
+    far=landforms.fade(dist/11000)
     seed=t.r.seed
     peaks=.96+.3*np.sin(x/4350+y/6601+seed)+.32*np.sin(x/5917-y/3704)+.1*np.cos(x/1648+y/1907)
-    beyond=(t.r.peak*peaks+575+np.clip(dist/46000,0,1)*t.r.peak*.38)
+    # Low rises first, then hills, and the mountains only far out: three lines behind each other, and not one wall behind the border.
+    beyond=230+t.r.peak*peaks*(.16+.3*landforms.fade((dist-9000)/16000)+.95*landforms.fade((dist-34000)/42000))
     if hasattr(t, 'coast_north'):
         weight = np.clip((t.coast_north - y) / 18000, 0, 1)
         # Low dunes to the west give way to open sea south of the last

@@ -51,6 +51,8 @@ def ridges(high):
 def planes(t):
     """(half width, half height, x, y, z, yaw) for the best hills of a stretch, none close to another."""
     high = t.heights.astype(float) * 8
+    for rim in (high[0], high[-1], high[:, 0], high[:, -1]):
+        rim[:] = high.min()                     # past the last square there is no land to hide a plane in
     found = [(*one, 0) for one in ridges(high)] + [(*one, 90) for one in ridges(high.T)]
     taken = []
     for use, across, along, count, top, foot, yaw in sorted(found, reverse=True):

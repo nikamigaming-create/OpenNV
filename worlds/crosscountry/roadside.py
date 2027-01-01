@@ -180,7 +180,7 @@ def scenery(scene):
                 rubble(scene,model,x,y,yaw)
                 if rng.random()<.32:
                     scene.stat(0x1dd62,x-side*154,y+300,dz=-2)
-            elif not low and abs(t.route(y+750)[1]-t.route(y-750)[1])<28:
+            elif not low and abs(t.route(y+750)[1]-t.route(y-750)[1])<28 and abs(t.route(y+560)[0]-t.route(y-560)[0])<20:
                 for j in range(-2,3):
                     yy=y+j*248
                     scene.stat(0x23829,t.route(yy)[0]-side*364,yy,yaw=180 if side==1 else 0,dz=42)

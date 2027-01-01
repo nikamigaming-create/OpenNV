@@ -110,7 +110,7 @@ class Region:
     def bottom(self):return 0
     @property
     def bounds(self):
-        return ((-3,8) if self.side==1 else (-8,3)),(-self.half//4-2,self.half//4+2)
+        return ((-6,10) if self.side==1 else (-10,6)),(-self.half//4-2,self.half//4+2)
 
 REGIONS=(
     Region(1,'Sandy Valley','Freight Yard','Black Cable','Mill Crest','West Pass','Quarry Road',
@@ -149,8 +149,14 @@ class Part:
     start:int
     end:int
 
+TURN=math.radians(30)                            # what each arc of the kit turns by
+
+def reach(aslant):
+    """How far to the side a bend takes the road."""
+    return STEP+abs(aslant)*M*math.tan(TURN)
+
 def road_models(p):
-    """Place two matched 30-degree arcs and one tangent in a 3-tile run.
+    """Place two matched 30-degree arcs, and the straight run aslant between them.
 
     Each arc has a remote pivot at the centre of its circle. Match BOTH
     measured end positions to the survey. The small scale correction is
@@ -160,62 +166,71 @@ def road_models(p):
         yield p.base,p.x,p.y,p.z,p.yaw,1.
         return
     d=1 if p.b>p.a else -1
-    north=p.north-(M if p.y>0 else 0)
-    if p.y>0:yield WHOLE,p.a,p.north-M/2,p.z,90,1.
-    else:yield WHOLE,p.b,p.south+M/2,p.z,90,1.
     a=complex(0,-2048)
     b=complex(-1023.524,-1772.384)
     delta=complex(d*STEP/2,-M)
-    for j in (0,1):
+    start,finish=complex(p.a,p.north),complex(p.b,p.south)
+    for j,begin in enumerate((start,finish-delta)):
         u,v=(a,b) if j==int(d>0) else (b,a)
         transform=delta/(v-u)
-        pivot=complex(p.a,north)+j*delta-u*transform
+        pivot=begin-u*transform
         turn=-math.degrees(math.atan2(transform.imag,transform.real))
         yield ARC,pivot.real,pivot.imag,p.z,turn,abs(transform)
+    begin,end=start+delta,finish-delta
+    if abs(end-begin)<1:return
+    count=round(abs(end-begin)/M)
+    scale=abs(end-begin)/count/M*1.006                # a hand's breadth over its neighbours, or a hair of light shows between them
+    for n in range(count):
+        middle=begin+(end-begin)*(n+.5)/count
+        yield PATCHED if (n+p.north//M)%5==2 else WHOLE,middle.real,middle.imag,p.z,90-d*math.degrees(TURN),scale
 
 def turn_fraction(p,t):
     if p.base not in (WEST,EAST):return ease(t)
-    # A circular centre line has a tangent at either end. Only two of
-    # the three tiles are curved. The other one is the lead-in straight.
-    u=np.clip(t*3-int(p.y>0),0,2)
-    a=np.minimum(u,2-u)
-    f=(2-np.sqrt(4-a*a))/(4-2*math.sqrt(3))
-    return np.where(u<=1,f,1-f)
+    # A circular centre line has a tangent at either end, and between the two the road runs straight.
+    size=(p.north-p.south)/M
+    u=np.clip(t,0,1)*size
+    first=(2-np.sqrt(4-np.clip(u,0,1)**2))/(2-math.sqrt(3))*STEP/2
+    last=(2-np.sqrt(4-np.clip(size-u,0,1)**2))/(2-math.sqrt(3))*STEP/2
+    whole=abs(p.b-p.a)
+    aslant=STEP/2+(u-1)*M*math.tan(TURN)
+    return np.where(u<1,first,np.where(u>size-1,whole-last,aslant))/whole
 
-def trunk(r,alternate=False):
+def trunk(r,alternate=False,through=False):
     """Work from road sockets. Curves displace the next socket by STEP.
     On ramps the high end is local -X. A right/left tee has a Y axis stem.
     """
     chunks={}
-    def place(mid,model):
-        start=mid-1
-        assert not set(range(start,start+3)) & set(i for m in chunks for i in range(m,m+3))
-        chunks[start]=model
-    # Slopes are kept clear of junctions and stops. Alternate high and low
-    # sides so that crest position, lateral jogs and sight lines differ.
-    swing=r.side*(-1 if r.number in (3,4,7) else 1)
-    if alternate:swing*=-1
+    def place(low,size,model,shift=0):
+        """A piece over ``size`` tiles from ``low`` on. Keyed by its northern tile, where the walk down the road meets it."""
+        assert not any(low<=top and low+size>top-wide+1 for top,(wide,*_) in chunks.items())
+        chunks[low+size-1]=size,model,shift
+    def bend(sign,first,aslant,outward):
+        """``outward`` is the way the road goes to the side while it leads away from the centre."""
+        size=routes.tiles(aslant)
+        shift=-sign*outward*reach(aslant)
+        place(first if sign>0 else -first-size+1,size,EAST if shift>0 else WEST,shift)
+    # Slopes are kept clear of junctions and stops.
     for sign in (1,-1):
         for j in range(r.rise):
-            place(sign*(20+5*j),1 if sign==1 else -1)
-        for station in routes.bends(r,sign,alternate):
-            place(sign*abs(station),EAST if sign*swing*station>0 else WEST)
+            place(sign*(20+5*j)-1,3,sign)
+        for first,aslant in () if through else routes.bends(r,sign,alternate):
+            bend(sign,first,aslant,-r.side if aslant>0 else r.side)
         # A second change of direction on the descent.
         if r.half>=88:
-            place(sign*12,EAST if sign*swing*(1-2*alternate)>0 else WEST)
-            place(sign*6,WEST if sign*swing*(1-2*alternate)>0 else EAST)
+            swing=r.side*(-1 if alternate else 1)
+            bend(sign,6,0,swing)
+            bend(sign,12,0,-swing)
     x=z=0
     mid=r.half
     while mid>=-r.half:
-        model=chunks.get(mid-2)
-        size=3 if model else 1
+        size,model,shift=chunks.get(mid,(1,None,0))
         n=mid*M+M//2
         s=n-size*M
         px,py,pz,angle=x,(s+n)//2,z,90
         last=x
         finish=z
         if model in (WEST,EAST):
-            last+=-STEP if model==WEST else STEP
+            last=0 if abs(x+shift)<1e-6 else x+shift
             px=(x+last)/2
         elif model:
             finish+=model*512
@@ -247,10 +262,11 @@ def valley(r,y):
 
 class Surface:
     """The generated height field is also the terrain sampler for props."""
-    def __init__(self,r):
+    def __init__(self,r,through=False):
+        """``through`` is the survey of the long road in one piece, which keeps straight on beside its railway."""
         self.r=r
-        self.parts=list(trunk(r))
-        self.alternate=list(trunk(r,True))
+        self.parts=list(trunk(r,False,through))
+        self.alternate=list(trunk(r,True,through))
         self.fixed=set(self.parts)&set(self.alternate)
         (lo,hi),(bot,top)=r.bounds
         self.x0,self.y0=lo*CELL,bot*CELL
@@ -268,11 +284,12 @@ class Surface:
         self.branch,self.low=bypass[:,0],low[:,0]
         # Join the branch to both entries and the central pass. Grade the
         # crossing shoulder to meet the mesh and the low-side terrain.
-        m=np.minimum(np.abs(x-main),np.abs(x-alt))
+        aside=np.abs(x-main)/self.slant(self.main)[:,None],np.abs(x-alt)/self.slant(self.alt)[:,None]
+        m=np.minimum(*aside)
         fill=np.maximum(fill,fill2)
         b=np.abs(x-bypass)
         # Keep a full wheel lane even in the tightest part of the switchback.
-        width=np.hypot(1,np.gradient(self.detour,128))[:,None]
+        width=self.slant(self.detour)[:,None]
         track=np.abs(x-bypass-offset)/width
         # Calculate distance in the local rectangle for every line segment.
         # A grid sample near a junction can belong to either approach.
@@ -310,7 +327,7 @@ class Surface:
         self.onroad=np.minimum(self.droad,head)
         # Only paint the shared part of the carriageway. At the split the
         # actual enabled road model is the only layer of asphalt.
-        paved=np.minimum.reduce([np.maximum(np.abs(x-main),np.abs(x-alt)),north,south,plaza,spur,head])
+        paved=np.minimum.reduce([np.maximum(*aside),north,south,plaza,spur,head])
         self.drive=paved
         # Long shelves along the carriageway and flat town parcels blend
         # into the surrounding sloped terrain. No wooden fill pieces.
@@ -327,7 +344,7 @@ class Surface:
         # The western bridge approach and eastern freeway include a
         # real cut under the deck. Ground stays below the concrete.
         d=m
-        height,ridges,self.grass=landforms.escarpment(r,x,y,shoulder)
+        height,ridges,self.grass=landforms.escarpment(r,x,y,shoulder,main,alt,bypass)
         self.grass*=ease(pad/370)*ease(self.lots/370)
         # The edges of a stretch rise too, but not along a ruler.
         drift=landforms.bands(height.shape,r.seed*67+13)(7300,6100)
@@ -358,14 +375,30 @@ class Surface:
         flyovers.finish(self,bed,x,y)
         from . import mainstreet
         mainstreet.seat(self,bed,segment)
-        from . import blasts,passes
+        from . import blasts,passes,stages
         passes.rise(self,x,y,bed)
+        stages.claim(self,x,y)
+        stages.shape(self,x,y,bed)
         self.blast=blasts.press(self,x,y,bed)
         self.heights=np.rint(bed/8).astype('int16')
         self.normals=self.make_normals()
         self.stone=landforms.stony(r,self.heights.shape)
         self.growth=landforms.thick(r,self.heights.shape)
         self.paint(x,y,ridges)
+
+    def slant(self,line):
+        """How much longer a step along a road is than a step due north, row by row."""
+        return np.hypot(1,np.gradient(line,128))
+
+    def heading(self,y,branch=False,alt=False):
+        """Which way a road leads at ``y``, in degrees from north toward east."""
+        return math.degrees(math.atan2(self.route(y+128,branch,alt)[0]-self.route(y-128,branch,alt)[0],256))
+
+    def beside(self,y,right,ahead=0,branch=False,alt=False):
+        """The spot so far to the right of a road and ahead on it, as somebody sees it who goes north there."""
+        turn=math.radians(self.heading(y,branch,alt))
+        x=self.route(y,branch,alt)[0]
+        return x+right*math.cos(turn)+ahead*math.sin(turn),y-right*math.sin(turn)+ahead*math.cos(turn)
 
     def trunk_profile(self,y,parts):
         main=np.zeros(y.shape)
@@ -448,6 +481,11 @@ class Surface:
         a,b=ix-i,iy-j
         hh=self.heights
         return 8*float((1-b)*((1-a)*hh[j,i]+a*hh[j,i+1])+b*((1-a)*hh[j+1,i]+a*hh[j+1,i+1]))
+
+    def lowest(self,x,y):
+        """The lowest ground in a square of the land."""
+        u,v=(x*CELL-self.x0)//128+1,(y*CELL-self.y0)//128+1
+        return 8*int(self.heights[v:v+33,u:u+33].min())
 
     def footing(self,x,y):
         """Lowest ground at a root as the engine changes terrain resolution.
