@@ -286,11 +286,12 @@ def craters(thrower):
         else:
             ring(blast, 3, 1.15, 1.9, (CARS[0], CARS[2], DRUM), flat=.8)
             felled(blast, 5, 1.2, 2.2, DEAD_TREES)
-        # Loose earth and stone on the rim.
+        # Loose earth and stone on the rim. Round a small hole they are small too, or they would hang over its edge like a roof.
+        small = min(1, wide / 1800)
         for n in range(max(4, int(wide / 160))):
             turn = 2 * math.pi * (n + rng.random()) / max(4, int(wide / 160))
             x, y = blast.x + rng.uniform(.95, 1.25) * wide * math.sin(turn), blast.y + rng.uniform(.95, 1.25) * wide * math.cos(turn)
-            stone = dict(base=rng.choice((STONES, STONES, CRATER_RUBBLE)), x=x, y=y, yaw=rng.randrange(360), scale=rng.uniform(.5, 1.3), sunk=.35)
+            stone = dict(base=rng.choice((STONES, STONES, CRATER_RUBBLE)), x=x, y=y, yaw=rng.randrange(360), scale=rng.uniform(.5, 1.3) * small, sunk=.35)
             if scene.legible(x, y, 480):
                 lay(scene, **stone)
         warned(thrower, blast)

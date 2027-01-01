@@ -155,8 +155,9 @@ def build(name, data, work, workers=5):
         fixed += game.marks(walk.clear)
         for n, recruit in enumerate(squad.SQUAD):
             if recruit.joins != mission.number: continue
-            side = math.radians(look + 100 + 40 * n)
-            spot = walk.clear((x + 190 * math.sin(side), y + 190 * math.cos(side)), 1)
+            # Spread out as soldiers do, and no two at the same distance.
+            side, apart = math.radians(look + 80 + 55 * n), 210 + 110 * (n % 3)
+            spot = walk.clear((x + apart * math.sin(side), y + apart * math.cos(side)), 1)
             fixed += ref(squad.PLACED + n, squad.PEOPLE + n, (*spot[:2], spot[2] + 4), look, kind='ACHR', name=f'FCTacticsRecruit{n + 1}Ref', persist=True)
     world = worldspace(key, mission.title, ground, base + WORLD, base + SQUARES, fixed, loose).replace(sub('CNAM', PLAIN_SKY), sub('CNAM', SKIES.get(name, PLAIN_SKY)), 1)
     chart.draw(ground, key, mission.title, data)

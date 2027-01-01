@@ -93,9 +93,10 @@ def posts(files):
     return script,acts
 
 # What one remembers of a gate in the Mojave: number, how far ahead, to the right and up, turn, size, tip and roll.
-# West Pass: somebody meant to send freight by rail. There has never been a rail here, and the boxcar is still up there.
+# West Pass: somebody meant to send freight by rail. There has never been a rail here, and the boxcar is still up there,
+# both ends stuck in the hillsides, with more than 500 units of room for a truck below.
 # Jean: the quarry's shovel, left with its bucket in the air at five o'clock on a Friday.
-LANDMARKS={0:((0x7d323,1500,40,640,90,1.35,0,4),),
+LANDMARKS={0:((0x7d323,466,40,425,90,1.35,0,2),),
  1:((0xe73ed,1150,1250,-90,250,1.5,0,0),(0xe73b7,250,820,-20,300,1.1,0,0),(0x96bc1,-420,900,20,40,1.1,0,0))}
 def fixtures(gate):
     g=gate

@@ -31,7 +31,8 @@ The build also makes two kinds of files that nobody draws:
 ## King Tide
 
 From the games: the sheds, the docks and their piles, the steps, the street lamps, the bus, the Ferris wheel, the sunken boat, the fallen
-trees, the eggs, the fuel tank, the counters, the reception desk, its lamp, clock and bench, the doors.
+trees, the eggs, the fuel tank, the counters, the reception desk, its lamp, clock and bench, the doors. The whole garage: the tunnel, its
+big door, the lift, the wrecks, every tool of the speed shop, the board and the sheet on it, the valet, the ticket, the whine of the blower.
 
 Ours, and why:
 
