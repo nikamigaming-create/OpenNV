@@ -76,7 +76,7 @@ The current build counts are scoped to the selected private plugins. Test setups
 | Line | Owns | Now | Next |
 | --- | --- | --- | --- |
 | The Long Haul | `worlds/crosscountry`, `worlds/vault/map-world`, `worlds/classic`, `worlds/tactics` | Every road end and stretch has its own landmark. The clock no longer jumps. A Drivables vehicle can be taken through a gate, compiled and unplayed. | Drive all 36 gates at the wheel, then the montage with nine reviewers, then every start and crossing. |
-| Graphics | `worlds/vault/flat-dxvk`, `worlds/vault/smooth-land` | Our DXVK build for flat with tighter texture packing. Land streaming through the game's own memory calls. | The list below, in order. |
+| Graphics | `worlds/vault/flat-dxvk`, `worlds/vault/smooth-land` | Our DXVK build for flat with tighter texture packing. Land streaming through the game's own memory calls. The flat, VR, flat save round trip passed with the build of 1 January 2027, with the traced light's build and the faster page search, which is on in flat and off in VR. The same build is in the local playable copy. One look each at Goodsprings, near Novac and the Strip at night with traced light at 4K: 11.1 ms in the middle, 16.5 ms at the worst. | The list below, in order. |
 
 **How they stay together.** One private New Vegas at a time, through `local/bench/lane.sh`, the two lines taking turns. Building and checking files goes on beside a running game. A change to shared harness files under `worlds/vault/game-wire` runs both lines' tests before it is committed. Films for the Long Haul use the flat graphics layer once it has passed its own checks, so each film also tests it.
 
