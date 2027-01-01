@@ -90,8 +90,9 @@ The current build counts are scoped to the selected private plugins. Test setups
 
 | Question | Answer |
 | --- | --- |
-| Can its city run well? | Yes, once it is melded. Untouched it cannot: 9,722 draws, 41 and 99 long frames on two laps. The melded block with the city round it had 1 and 2, and a worst frame of 29 ms, in flat without a crowd |
-| Can its people live there? | Yes. They convert by tool, and Piper's face holds up close in flat and in the headset. A crowd is what costs most now, see below |
+| Can its city run well? | Yes, once it is melded. The block with the city round it and 30 people had no frame over 25 ms in flat, and at most 1,592 draws without the people. The Strip has 1,583 and Goodsprings 1,536 in the same trial. Untouched, the block alone runs at nearly the same speed on a calm PC, but takes 9,695 draws and leaves 636 MB, so nothing fits round it |
+| How much simplifying is needed? | For four cells alone, none for speed. For a city: small pictures on shared sheets, what nobody can see left out, and far houses coarse. Near the player a surface moves by at most 1 cm |
+| Can its people live there? | Yes. They convert by tool, and Piper's face holds up close in flat and in the headset. About 30 people at once stay smooth in flat. With 50 there were 8 and 4 long frames |
 | Can its quests be played? | A small one, yes, from start to finish. A story quest not yet |
 | Is the whole game proven? | No. Nobody has walked from one melded block into the next, no interior was converted, and no conversation was played |
 
@@ -101,13 +102,19 @@ Measured on the same path, 60 pictures a second in flat, 90 in the simulated hea
 
 | Version | Triangles, shapes | Load | Worst frame | Most draw calls | Memory free before, there, after |
 | --- | --- | --- | --- | --- | --- |
-| 4 cells, untouched pieces, flat | 2,694,430, 11,747 | 21 s | 53.9 ms, 41 and 99 frames over 25 ms on the two laps | 9,722 | 2,217, then 620 MB there |
+| 4 cells, untouched pieces, flat | 2,694,430, 11,747 | 7.2 s | 39.8 ms, 6 and 5 frames over 25 ms on the two laps | 9,695 | 2,205, 636, 675 MB |
+| 4 cells, merged once, flat | 2,694,430, 2,708 | 7.6 s | 27.4 ms, 1 and 0 over 25 ms | 2,458 | 2,244, 462, 475 MB |
+| 4 cells, merged, simplified, pictures at half size, flat | 1,336,453, 2,691 | 6.4 s | 24.4 ms, none over 25 ms | 1,944 | 2,172, 1,708, 1,708 MB |
 | 4 cells, melded, flat | 1,423,593, 1,016 | 3.7 s | 22.8 ms, none over 25 ms | 1,042 | 2,217, 1,562, 1,699 MB |
 | 4 cells, melded and sharper, VR | 1,730,021, 966 | 4.1 s | not measured: 63 to 90 pictures a second in eight directions, 75 walking | not measured | 1,340, 1,257, 1,256 MB |
 | 25 cells, melded, VR | 9,350,051, 6,219 | 4.4 to 6.3 s | not measured: 51 to 90 in eight directions, 77 to 83 walking | not measured | 1,396, 558 to 570, 377 to 380 MB |
 | 4 cells, melded, with the city round them, flat | 3,145,604, 2,421 | 6.6 s | 29.1 ms, 1 and 2 over 25 ms | 1,592 | 2,201, 1,001, 899 MB |
-| The same with 50 people, flat | 3,145,604, 2,421 | 16.1 s | 72.6 ms, 37 and 72 over 25 ms | 3,045 | 2,243, 730, 582 MB |
+| The same with 50 people, flat | 3,145,604, 2,421 | 8.6 s | 38.9 ms, 8 and 4 over 25 ms | 3,055 | 2,189, 775, 584 MB |
+| The same with 30 people, flat | 3,145,604, 2,421 | the same run | 24.9 ms, none over 25 ms | 2,441 | not measured |
+| The same with 20, then 10 people, flat | 3,145,604, 2,421 | the same run | 27.9 and 23.0 ms, one over 25 ms in four laps | 1,831 and 1,800 | not measured |
 | The same with 50 people, VR | 3,145,604, 2,421 | 6.9 s | not measured: 64 to 82 in eight directions, 69 walking | not measured | 1,353, 883, 889 MB |
+
+A busy PC spoils these numbers. The flat rows were walked with the processor at 11 to 22%, except the melded block alone, where it was not written down. With other work running (40 to 47%) the untouched pieces had 41 and 99 long frames and took 21 s to load. How busy the PC was during the headset runs was not written down. New Vegas asks the same of a PC at Goodsprings and on the Strip: 1,536 and 1,583 draws at most, measured standing still.
 
 The 25 cells at full size are not stable: one of three longer VR runs ended in a crash, with 66 MB of address space left and 5 MB in the largest piece. The four cells kept 940 MB free through the same kind of run.
 

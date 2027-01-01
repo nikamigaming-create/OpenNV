@@ -22,6 +22,7 @@ Everything here reads the player's own Fallout 4 and writes only below `local/`,
 | Convert one Fallout 4 character | `python -B -m worlds.boston.character CompanionPiper <new folder>` | 15 seconds |
 | Build the draw counter and the private display | `worlds\boston\draws.cmd local\boston\draws` and `tools\OpenNV.FlatCapture\build.cmd` | seconds |
 | Walk the versions in the game | `worlds\boston\walk.cmd local\boston melded light merged pieces` | 4 minutes each, after the queue |
+| The same with fewer people | `set FC_BOSTON_CROWDS=30 20 10` before it | 2 minutes more for each |
 | Count what the translator takes | `python -B -m worlds.boston.count local/boston/count.json` | seconds |
 | Build the quest | `python -B -m worlds.boston.quest local/boston/melded local/boston/hunt` | seconds |
 | Walk the melded version in VR | `worlds\boston\vr.cmd local\boston` | 3 minutes, after the queue |
@@ -112,7 +113,7 @@ The first runs in the game taught four things that no test outside it shows:
 
 `set FC_BOSTON_ASK=1` before `quest.cmd` keeps a game open for five minutes after a failure. A script in `walks/ask.txt` is answered in `walks/told.txt`.
 
-`compile.cmd` lets New Vegas itself compile a random part of the result. That a script compiles says that the game understands it, not that it does the same as before.
+`compile.cmd` lets New Vegas itself compile a random part of the result. What it taught: an order goes only to a name, so what was looked up gets a name first. Nobody cannot be kept as a thing, so the kept value is erased. An empty list is not 0. That a script compiles says that the game understands it, not that it does the same as before.
 
 To translate another quest, give `quest.py` its number and fill in `CAST`: which New Vegas thing stands in each place of the quest.
 
