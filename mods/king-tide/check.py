@@ -82,7 +82,7 @@ def faults(mod):
             if 'XTEL' in kept: doors[form], = struct.unpack_from('<I', kept['XTEL'])
         elif 'MODL' in kept:
             model = kept['MODL'][:-1].decode('latin1').replace('\\', '/')
-            if model.lower().startswith('king_tide/') and not (mod / 'meshes' / model).exists(): yield f'{model} is missing'
+            if model.lower().startswith('kingtide/') and not (mod / 'meshes' / model).exists(): yield f'{model} is missing'
     # Whoever sits in the boat would be pulled back out of every other land, so nobody may leave by the map.
     yield from (f'world {form:x} lets the player travel by the map' for kind, form, kept in rows if kind == 'WRLD' and not kept['DATA'][0] & NO_FAST_TRAVEL)
     yield from (f'door {form:x} does not lead back' for form, other in doors.items() if doors.get(other) != form)

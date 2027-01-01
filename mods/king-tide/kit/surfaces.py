@@ -291,19 +291,6 @@ def duff(u, v):
     return height, blend(tone, tint((.24, .20, .15)), twig * .8), .08 + .10 * mould
 
 
-def tin(u, v):
-    """Zinc roof that the salt has been at for two centuries: the rust runs down it, and no two of its sheets are the same."""
-    run = soft(u, v, 70, 2, 301) * .5 + soft(u, v, 170, 5, 302) * .35
-    field = rough(u, v, 3, 6, 303) + .30 * run
-    eaten, first = ease(field, .06, .34), ease(field, -.28, .10)
-    pits = rough(u, v, 90, 3, 304)
-    tone = tint((.37, .385, .36)) * (1 + .16 * rough(u, v, 6, 5, 305) + .10 * run)[..., None]
-    tone = blend(tone, tint((.36, .21, .115)) * (1 + .2 * pits)[..., None], first * .62)
-    tone = blend(tone, blend(np.broadcast_to(tint((.235, .105, .05)), (*u.shape, 3)), tint((.12, .062, .040)), ease(pits, -.3, .5)), eaten)
-    tone = blend(tone, tint((.13, .15, .07)), ease(rough(u, v, 5, 5, 306), .22, .5) * .6)       # algae
-    return .25 * rough(u, v, 9, 3, 307) + eaten * (.35 * pits - .3), tone, .42 * (1 - .85 * np.maximum(eaten, first * .7))
-
-
 def moss(u, v):
     """Ground that holds: a wet cushion of moss with needles on it."""
     x, y = (u + .012 * rough(u, v, 30, 3, 238)) % 1, (v + .012 * rough(u, v, 30, 3, 240)) % 1
@@ -321,9 +308,9 @@ def moss(u, v):
 
 # name: drawing, metres that one picture covers, how deep its heights are
 MATERIALS = {
-    'egg': (plain((.62, .50, .36), .35, 251, .5), .5, 2.), 'bone': (plain((.60, .55, .43), .18, 256, .9), .4, 3.), 'flame': (plain((1., .72, .34), .5, 261, 0.), 1., 0.), 'lamplight': (plain((1., .70, .36), .2, 276, .4), 1., 0.), 'letters': (plain((.78, .74, .62), .2, 266, .6), .3, 2.),
+    'bone': (plain((.60, .55, .43), .18, 256, .9), .4, 3.), 'lamplight': (plain((1., .70, .36), .2, 276, .4), 1., 0.), 'letters': (plain((.78, .74, .62), .2, 266, .6), .3, 2.),
     'rooms': (rooms, 1., 0.), 'asphalt': (asphalt, 7.2, 2.4),
-    'bark': (bark, 1.6, 3.4), 'mud': (mud, 3.2, 3.4), 'moss': (moss, 2.4, 3.), 'duff': (duff, 2.6, 3.), 'tin': (tin, 6.4, 2.4), 'foxfire': (plain((.34, .40, .20), .3, 271, .9), .4, 2.),
+    'bark': (bark, 1.6, 3.4), 'mud': (mud, 3.2, 3.4), 'moss': (moss, 2.4, 3.), 'duff': (duff, 2.6, 3.), 'foxfire': (plain((.34, .40, .20), .3, 271, .9), .4, 2.),
     'pink': (stucco((.70, .40, .40), 1, .50), 4.6, 3.), 'mint': (stucco((.40, .60, .52), 101, .50), 4.6, 3.), 'cream': (stucco((.70, .63, .48), 61, .52), 4.6, 3.), 'concrete': (concrete, 5., 3.),
     'slime': (slime, 2., 3.6), 'tar': (tar, 4.4, 3.), 'planks': (planks, 1.2, 2.6), 'tiles': (tiles, .8, 2.4), 'glass': (glass, 2., 1.5),
     'steel': (metal((.40, .41, .41), .42, .55, 31), 1.5, 2.6), 'rust': (metal((.33, .27, .22), .85, .4, 51), 1.5, 3.), 'hull': (metal((.52, .54, .54), .22, .75, 71), 1.6, 2.2),

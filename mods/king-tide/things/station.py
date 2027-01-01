@@ -5,7 +5,6 @@ Metres. The road is built where it lies in the swamp; the station round its own 
 """
 import numpy as np
 
-from carpentry import boards, lantern
 from kit.building import Build, turn
 
 STEP = 128 / 70                                           # one walkable square. The floors end on its lines, so that people can be led over them
@@ -13,8 +12,8 @@ MIDDLE = np.array((-34 * STEP, 12 * STEP))
 DECK, DOCK = 1.5, .30                                     # heights of the two floors
 WEST, EAST, SOUTH, NORTH = -3 * STEP, 4 * STEP, -3 * STEP, 4 * STEP                       # the deck
 RAMP, FOOT, RAMP_HALF = 11 * STEP, -.35, 2 * STEP          # how far north the ramp goes, how low it ends, half its width
-DOCK_NORTH, DOCK_SOUTH, DOCK_HALF = SOUTH - .55, -6 * STEP, 3 * STEP
-HOUSE, HUT = (2.7, -4.9, 7.1, 3.0), (2.3, -10.7, 5.2, -7.5)                              # west, south, east, north
+DOCK_SOUTH = -6 * STEP
+HOUSE, TILL = (4.4, -2.3, DECK), DECK + 1.04              # the room of the older sister, and how high her counter is
 
 ALONG = np.linspace(MIDDLE[1] + RAMP - .5, 172, 60)
 ROAD = np.c_[MIDDLE[0] + .0042 * np.maximum(ALONG - 70, 0) ** 2, ALONG]                  # it bends behind the trees, so that nobody sees its other end
@@ -41,33 +40,24 @@ def spot(y, aside=0., over=0.):
 
 # ---- the road ----
 
-# Lamps along it: how far north, which side, how they stand, whether they burn. Nobody has found the switch, so those that still have
-# their glass go on burning, two of them under water.
-STREET_LAMPS = (124, 1, 'up', False), (108, -1, 'up', True), (92, 1, 'leans', True), (77, -1, 'drowned', True), (63, 1, 'drowned', True), (49, -1, 'leans', False)
+# The lamps of the game along it: how far north, which side, how they stand, whether they burn. Nobody has found the switch, so those that
+# still have their glass go on burning, two of them under water.
+STREET_LAMPS = (124, 1, 'up', False), (108, -1, 'up', True), (92, 1, 'leans', True), (77, -1, 'down', True), (63, 1, 'down', True), (49, -1, 'leans', False)
+LAMPS = {('up', False): 'street light', ('up', True): 'lit street light', ('leans', False): 'leaning light', ('leans', True): 'lit leaning light', ('down', True): 'fallen light'}
+HEADS = {'up': (0, 2.6, 7.55), 'leans': (.55, 2.6, 7.35), 'down': (5.75, 4.6, .25)}         # where each has its light, seen from its foot
 
 
-def street_lamp(b, y, side, stands, burns):
-    """One lamp. Gives the place of its light."""
-    foot, tall = spot(y, side * 4.5, -1.2), 7.4
-    inward = (spot(y) - spot(y, side))[:2]
-    out = lambda along, high: np.array((*(foot[:2] + inward * along), foot[2] + high))
-    if stands == 'drowned':                               # it has buckled at the knee and laid its head on the road
-        line = [out(0, 0), out(.02, 1.5), out(.12, 2.35), out(.42, 2.75), out(.85, 2.62), out(1.55, 1.75), out(2.05, 1.0)]
-        head = np.array((*out(2.3, 0)[:2], float(crown(y)) + .24))
-    else:
-        lean = .9 if stands == 'leans' else .12
-        line = [out(0, 0), out(lean * .3, tall * .35), out(lean * .75, tall * .8), out(lean + .15, tall - .25), out(lean + .55, tall), out(lean + 1.6, tall + .06)]
-        head = out(lean + 1.85, tall)
-    line = np.array(line)
-    t = np.linspace(0, len(line) - 1, 4 * len(line))
-    smooth = np.array([line[int(v)] if v >= len(line) - 1 else line[int(v)] * (1 - v % 1) + line[int(v) + 1] * (v % 1) for v in t])
-    for _ in range(2): smooth[1:-1] = (smooth[:-2] + 2 * smooth[1:-1] + smooth[2:]) / 4
-    b.rod('steel', smooth, np.linspace(.095, .045, len(smooth)), 12, .85)
-    b.turned('concrete', [(.26, 0), (.26, 1.25), (.20, 1.38), (0, 1.38)], foot, sides=12, shade=.8)
-    b.turned('turquoise', [(0, .16), (.12, .15), (.27, .02), (.29, -.05), (.25, -.05)][::-1], head, sides=18), b.rod('steel', [smooth[-1], head + (0, 0, .10)], .045, 8)
-    b.turned('lamplight' if burns else 'glass', [(0, -.20), (.12, -.17), (.22, -.10), (.25, -.04)], head, sides=18)
-    b.solid_box((foot[0] - .15, foot[1] - .15, foot[2]), (foot[0] + .15, foot[1] + .15, foot[2] + (2.4 if stands == 'drowned' else tall)))
-    return head
+def street_lamps():
+    """(name, place of its foot, way it looks) of every lamp, and the places of the lights that burn. Those that are down lie along the edge of
+    the road, so that a truck gets by."""
+    rows, lights = [], []
+    for y, side, stands, burns in STREET_LAMPS:
+        foot = spot(y, side * 4.5, -.20 if stands == 'down' else -.35)
+        north = np.degrees(np.arctan(.0084 * max(y - 70, 0)))
+        way = north + (-63 if side > 0 else 117) if stands == 'down' else north - 90 * side
+        rows.append((LAMPS[stands, burns], tuple(foot), way))
+        if burns: lights.append(foot + turn('z', -way) @ np.array(HEADS[stands]))
+    return rows, lights
 
 
 def board(rows, wide, high, material='cream', ink='rubber', posts=(1.2, 3.), boards_=3):
@@ -85,7 +75,7 @@ def board(rows, wide, high, material='cream', ink='rubber', posts=(1.2, 3.), boa
 
 
 def low_road():
-    """Asphalt with broken edges, what is left of the middle line, posts that show the way under water, lamps and boards. Gives also where lamps burn."""
+    """Asphalt with broken edges, what is left of the middle line, posts that show the way under water, and boards."""
     b, chance = Build(161), np.random.default_rng(161)
     line, across = np.arange(ALONG[0], 171, .9), np.array((-1, -.93, -.62, -.3, 0, .3, .62, .93, 1))
     ragged = chance.normal(0, 1, (len(line), 2))
@@ -100,8 +90,8 @@ def low_road():
             a, c = y + n * .8, y + n * .8 + .78
             over = lambda v: .022 + .035 * np.sin(v * .9) * np.sin(v * .37)
             b.faces('yolk', [spot(a, -.07, over(a)), spot(a, .07, over(a)), spot(c, .07, over(c)), spot(c, -.07, over(c))], .85)
-    for side in (-1, 1):                                   # white posts with a cable. Their heads look out where the road does not
-        for low, top in ((48, 71), (81, 118), (126, 168)) if side > 0 else ((46, 88), (99, 168)):
+    for side in (-1, 1):                                   # white posts with a cable, torn away where a lamp came down. Their heads look out where the road does not
+        for low, top in ((48, 67), (81, 118), (126, 168)) if side > 0 else ((46, 68), (74, 88), (99, 168)):
             heads = []
             for y in np.arange(low, top, 2.6):
                 foot, lean = spot(y, side * 4.05), chance.normal(0, .05, 2)
@@ -110,7 +100,6 @@ def low_road():
                 heads.append(head - (0, 0, .28) - np.r_[(foot - spot(y))[:2] * .02, 0])
             sag = [p for a, c in zip(heads, heads[1:]) for p in (a, (a + c) / 2 - (0, 0, .07))] + heads[-1:]
             b.rod('rust', sag, .012, 5)
-    lights = [head for head, lamp in ((street_lamp(b, *lamp), lamp) for lamp in STREET_LAMPS) if lamp[3]]
     around = turn('z', 180)
     county = board((('LOW ROAD', .86, .46, .030), ('STATE OF FLORIDA', .42, .19, .014)), 4.0, 1.5)      # what the state put up, and what somebody nailed under it
     county.add(board((('LOWER NOW', .10, .26, .022),), 2.5, .46, 'planks', 'red', (0, .1), 2), (.15, -.03, -.55), turn('y', -3))
@@ -118,13 +107,10 @@ def low_road():
     marks = board((('HATS', 1.62, .20, .016), ('DOORS', .74, .20, .016), ('BOOTS', .26, .20, .016)), 1.15, 2.1, 'cream', 'rubber', (.4, 1.6), 5)      # how deep one is in
     for z in np.arange(.1, 2.0, .1): marks.box('red', (-.56, -.008, z), (-.56 + (.16 if round(z * 10) % 5 == 0 else .08), .0, z + .018), .002)
     b.add(marks, spot(70, -4.6, 0), around @ turn('z', 10))
-    return b, lights
+    return b
 
 
 # ---- the station ----
-
-DRUM = (0, 0), (.285, 0), (.292, .03), (.285, .29), (.297, .30), (.285, .31), (.285, .58), (.297, .59), (.285, .60), (.292, .86), (.285, .88), (.27, .87), (0, .86)
-
 
 def pump(paint, worn=1.):
     """A pump with a round face, a hose and a lit globe on its head. Looks to -Y."""
@@ -158,16 +144,6 @@ def rail(b, a, c, floor):
     b.solid_box(low, high)
 
 
-def tin_roof(b, west, east, south, north, high, fall):
-    """Sheets of tin in waves on beams, lower in the south. ``fall``: how much of a metre for each metre."""
-    x, y = np.linspace(west, east, max(2, round((east - west) / .031))), np.linspace(south, north, 7)
-    height = lambda x, y: high + fall * (y - south) + .021 * np.sin(2 * np.pi * x / .125) + .02 * np.sin(1.3 * y + 2.1 * x)
-    b.sheet('tin', np.stack([np.repeat(x[None], 7, 0), np.repeat(y[:, None], len(x), 1), height(x[None], y[:, None])], -1), .95)
-    for v in (south + .25, (south + north) / 2, north - .25): b.box('planks', (west + .06, v - .05, high + fall * (v - south) - .17), (east - .06, v + .05, high + fall * (v - south) - .035), .01, .6)
-    middle = high + fall * (north - south) / 2
-    b.solid_box((west, south, middle - .1), (east, north, middle + .05))
-
-
 def slab(b, material, top, thick, shade=1., solid=True):
     """A thick plate under four corners that run against the clock."""
     top = np.array(top, float)
@@ -178,7 +154,8 @@ def slab(b, material, top, thick, shade=1., solid=True):
 
 
 def pumps():
-    """Everything of the older sister: the deck of concrete, its ramp, the roof over the pump, her house, the tank, and the ladder nobody uses."""
+    """Everything of the older sister: the deck of concrete, its ramp, the roof over the pump, the pipes, and the ladder nobody uses. Her room
+    and the tank are the game's."""
     b, chance = Build(171), np.random.default_rng(171)
     for i in range(7):                                     # plates with a joint between them, each settled a little on its own
         for j in range(7):
@@ -216,17 +193,12 @@ def pumps():
     b.box('concrete', (-4.35, -.9, DECK), (-3.05, 2.1, DECK + .12), .04, .9, solid=True)
     for y in (-.75, 1.95): b.rod('yolk', [(-3.7, y, DECK), (-3.7, y, DECK + .95)], .07, 12), b.turned('yolk', [(.07, 0), (.05, .04), (0, .055)], (-3.7, y, DECK + .95), sides=12)
 
-    house(b, chance)
-    turned = turn('y', 90)                                 # the one tank, from which both pumps drink
-    for x in (3.6, 6.1): b.box('concrete', (x - .14, 4.5, DECK), (x + .14, 6.1, DECK + .42), .02, .85)
-    shell = [(0, 0), (.40, .02), (.62, .14), (.70, .34), (.70, 2.9), (.62, 3.10), (.40, 3.22), (0, 3.24)]
-    b.turned('turquoise', shell, (3.2, 5.3, DECK + 1.0), turned, 30, .95), b.solid_box((3.2, 4.6, DECK), (6.45, 6.0, DECK + 1.7))
-    for x in (3.75, 5.0, 6.0): b.turned('rust', [(.702, 0), (.715, .01), (.715, .05), (.702, .06)], (x, 5.3, DECK + 1.0), turned, 30)
+    # From the one tank both pumps drink.
     b.rod('steel', [(3.2, 5.3, DECK + .7), (2.75, 5.3, DECK + .7), (2.75, 5.3, DECK + .09), (2.4, 5.3, DECK + .06), (2.4, .4, DECK + .06), (-3.1, .4, DECK + .06)], .032, 8)
     b.rod('steel', [(2.4, .4, DECK + .06), (2.4, SOUTH - .08, DECK + .06), (2.4, SOUTH - .12, DOCK + .15), (-1.5, SOUTH - .85, DOCK + .05)], .028, 8)
 
     rail(b, (WEST + .08, SOUTH + 1.75), (WEST + .08, NORTH - .1), DECK), rail(b, (WEST + .1, NORTH - .08), (-RAMP_HALF - .05, NORTH - .08), DECK), rail(b, (RAMP_HALF + .05, NORTH - .08), (EAST - .1, NORTH - .08), DECK)
-    rail(b, (EAST - .08, HOUSE[3] + .1), (EAST - .08, NORTH - .1), DECK), rail(b, (WEST + 1.75, SOUTH + .08), (-.55, SOUTH + .08), DECK), rail(b, (.45, SOUTH + .08), (EAST - .1, SOUTH + .08), DECK)
+    rail(b, (EAST - .08, SOUTH + .1), (EAST - .08, NORTH - .1), DECK), rail(b, (WEST + 1.75, SOUTH + .08), (-.55, SOUTH + .08), DECK), rail(b, (.45, SOUTH + .08), (EAST - .1, SOUTH + .08), DECK)
     for x in (-.28, .28): b.rod('steel', [(x, SOUTH - .10, DOCK - .1), (x, SOUTH - .10, DECK + .95), (x, SOUTH + .12, DECK + 1.05), (x, SOUTH + .20, DECK + .9)], .024, 8)
     for z in np.arange(DOCK + .15, DECK, .28): b.rod('steel', [(-.28, SOUTH - .10, z), (.28, SOUTH - .10, z)], .016, 7)
     b.rod('rust', [(-.5, SOUTH + .08, DECK + .86), (0, SOUTH + .08, DECK + .74), (.45, SOUTH + .08, DECK + .86)], .012, 6)      # a chain across the top. Neither has moved it
@@ -240,27 +212,6 @@ def pile(b, x, y, top):
     """A pile of concrete that wears green up to where the water has stood."""
     b.turned('concrete', [(.21, -3.6), (.20, top)], (x, y, 0), sides=12, shade=.75), b.turned('slime', [(.222, -.9), (.226, .02), (.212, .16)], (x, y, 0), sides=12, shade=.85)
     b.solid_box((x - .19, y - .19, -3.6), (x + .19, y + .19, top))
-
-
-def house(b, chance):
-    """One room with a window to sell through, a bed that is made, and a roof that keeps the rain off."""
-    x0, y0, x1, y1 = HOUSE
-    top = DECK + 2.45
-    boards(b, chance, (x0, y0), (x1, y0), DECK, top, [(1.6, 2.7, DECK + 1., DECK + 1.8)]), boards(b, chance, (x1, y0), (x1, y1), DECK, top, [(4.6, 5.8, DECK + 1., DECK + 1.8)]), boards(b, chance, (x1, y1), (x0, y1), DECK, top)
-    boards(b, chance, (x0, y1), (x0, y0), DECK, top, [(.8, 3.0, DECK + .98, DECK + 1.95), (5.55, 6.8, DECK, DECK + 2.1)])
-    for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)): b.box('planks', (x - .07, y - .07, DECK), (x + .07, y + .07, top + .12), .01, .8)
-    b.box('planks', (x0 - .42, y1 - 3.05, DECK + .92), (x0 + .16, y1 - .75, DECK + .975), .012, .95, solid=True)                 # the counter
-    for y in (y1 - 2.8, y1 - 1.0): b.rod('planks', [(x0 - .36, y, DECK + .92), (x0 - .03, y, DECK + .5)], .028, 6)
-    shutter = turn('y', -62)
-    for n in range(12): b.box('turquoise', (-.95, n * .185, 0), (0, n * .185 + .175, .022), .004, chance.uniform(.75, 1.), turned=shutter @ turn('x', 0), at=(x0 - .03, y1 - 3.0, DECK + 1.97))
-    for y in (y0 + 1.12, y0 + 2.36): b.box('cream', (x0 - .05, y - .06, DECK), (x0 + .05, y + .06, DECK + 2.14), .01, .9)
-    b.box('cream', (x0 - .05, y0 + 1.06, DECK + 2.08), (x0 + .05, y0 + 2.42, DECK + 2.2), .01, .9)
-    door = turn('z', 118)                                  # it stands open, always
-    for n in range(5): b.box('red', (.02 + n * .215, -.02, .03), (.225 + n * .215, .02, 2.03), .006, chance.uniform(.8, .95), turned=door, at=(x0 - .04, y0 + 2.28, DECK))
-    for z in (.35, 1.6): b.box('red', (.05, .021, z), (1.04, .05, z + .12), .008, .75, turned=door, at=(x0 - .04, y0 + 2.28, DECK))
-    tin_roof(b, x0 - .75, x1 + .22, y0 - .35, y1 + .35, top + .32, .055)
-    b.rod('rust', [(6.4, -4.2, DECK + .9), (6.4, -4.2, top + 1.2)], .07, 12), b.turned('rust', [(.075, 0), (.16, .02), (.02, .16), (0, .16)], (6.4, -4.2, top + 1.3), sides=14)
-    lantern(b, (x0 - .55, y0 + 1.7, top - .05))
 
 
 def cash_box(b):
@@ -291,41 +242,22 @@ def gangway(b, chance):
 
 
 def dock():
-    """Everything of the younger sister. It swims on drums, so the flood has never reached her floor, and she likes to say so."""
-    b, chance = Build(181), np.random.default_rng(181)
-    for x in np.arange(-DOCK_HALF, DOCK_HALF - .1, .2285):
-        b.box('planks', (x, DOCK_SOUTH + chance.normal(0, .03), DOCK - .05), (x + .215, DOCK_NORTH, DOCK + chance.uniform(-.006, .008)), .008, chance.uniform(.72, 1.))
-    for y in (DOCK_SOUTH + .35, (DOCK_SOUTH + DOCK_NORTH) / 2, DOCK_NORTH - .3): b.box('planks', (-DOCK_HALF, y - .06, DOCK - .19), (DOCK_HALF, y + .06, DOCK - .05), .01, .6)
-    b.solid_box((-DOCK_HALF, DOCK_SOUTH, DOCK - .3), (DOCK_HALF, DOCK_NORTH, DOCK))
-    paints = 'red', 'rust', 'turquoise', 'rust', 'yolk', 'red', 'rust'
-    for row, y in enumerate((DOCK_SOUTH + .32, DOCK_NORTH - .34)):
-        for n, x in enumerate(np.linspace(-DOCK_HALF + .25, DOCK_HALF - 1.15, 7)): b.turned(paints[(n + 3 * row) % 7], DRUM, (x, y, -.10), turn('y', 90) @ turn('z', chance.uniform(0, 360)), 24, .9)
-    tyre = np.linspace(0, 2 * np.pi, 33)[:-1]
-    for x in (-3.4, -1.0, 1.3): b.rod('rubber', np.c_[x + .27 * np.cos(tyre), np.full(32, DOCK_SOUTH - .09), DOCK - .22 + .27 * np.sin(tyre)], .085, 10, closed=True), b.rod('planks', [(x, DOCK_SOUTH - .02, DOCK), (x, DOCK_SOUTH - .10, DOCK + .02), (x, DOCK_SOUTH - .10, DOCK - .1)], .012, 5)
-    slab(b, 'planks', [(-DOCK_HALF - 1.7, -9.2, -.45), (-DOCK_HALF, -9.2, DOCK - .01), (-DOCK_HALF, -7.9, DOCK - .01), (-DOCK_HALF - 1.7, -7.9, -.45)], .06, .85)      # for whoever comes swimming
-    for s in np.arange(.2, 1.7, .3): b.box('planks', (-DOCK_HALF - s - .03, -9.15, DOCK - s * .441), (-DOCK_HALF - s + .03, -7.95, DOCK + .03 - s * .441), .005, .65)
+    """What the younger sister has put on her dock: a pump for boats, and her answer to her sister. She sits just over the water, which has
+    never reached her floor, and she likes to say so. The dock and her hut are the game's."""
+    b = Build(181)
     b.add(pump('turquoise', .85), (-1.6, DOCK_SOUTH + .75, DOCK))
-    x0, y0, x1, y1 = HUT
-    top = DOCK + 2.05
-    boards(b, chance, (x0, y0), (x1, y0), DOCK, top, [(1.0, 2.0, DOCK + .95, DOCK + 1.55)]), boards(b, chance, (x1, y0), (x1, y1), DOCK, top), boards(b, chance, (x1, y1), (x0, y1), DOCK, top), boards(b, chance, (x0, y1), (x0, y0), DOCK, top, [(1.0, 2.1, DOCK, DOCK + 1.95)])
-    for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)): b.box('planks', (x - .06, y - .06, DOCK), (x + .06, y + .06, top + .1), .01, .8)
-    tin_roof(b, x0 - .25, x1 + .2, y0 - .3, y1 + .3, top + .28, .07)
-    cloth, down = np.linspace(y0 - .1, y1 + .1, 25), np.linspace(0, 1, 7)      # an awning over the door
-    b.sheet('awning', np.stack([np.repeat((x0 - 1.7 + 1.65 * down)[:, None], 25, 1), np.repeat(cloth[None], 7, 0), top - .30 + .42 * down[:, None] ** .8 - .05 * np.sin(np.pi * (cloth[None] - y0) / (y1 - y0)) - .03 * np.abs(np.sin(9 * cloth[None])) * (1 - down[:, None])], -1)[::-1], .95)
-    for y in (y0, y1): b.rod('planks', [(x0 - 1.66, y, DOCK), (x0 - 1.66, y, top - .28)], .035, 8)
-    lantern(b, (x0 - 1.45, y1 - .25, top - .66))
-    b.add(board((('NO', .42, .24, .019), ('ASK HER', .08, .22, .018)), 1.45, .74, 'turquoise', 'letters', (.3, .78), 3), (-3.4, DOCK_NORTH - .16, DOCK + .82))
-    for x in (-4.7, 1.6): b.turned('steel', [(.07, 0), (.045, .05), (.045, .16), (.09, .20), (.09, .23), (0, .24)], (x, DOCK_SOUTH + .22, DOCK), sides=16)
-    b.rod('planks', [(-4.7, DOCK_SOUTH + .22, DOCK + .15), (-4.6, DOCK_SOUTH - .3, DOCK + .05), (-4.2, DOCK_SOUTH - .8, .38)], .014, 6)
+    b.add(board((('NO', .42, .24, .019), ('ASK HER', .08, .22, .018)), 1.45, .74, 'turquoise', 'letters', (.3, .78), 3), (-3.4, SOUTH - .71, DOCK + .82))
     return b
 
 
 def belongings():
-    """What lies about up and down there: (name, place in the station, way it looks)."""
-    counter = DECK + .975
-    return [('nuka machine', (2.3, -.55, DECK), 270), ('radio', (2.62, .55, counter), 250), ('cigarettes', (2.52, 1.35, counter), 40), ('beer', (2.56, 1.75, counter), 10), ('mattress', (6.2, 1.6, DECK), 0), ('chair', (4.6, -3.6, DECK), 140), ('locker', (6.7, -1.2, DECK), 90),
-            ('first aid', (4.9, 2.86, DECK + 1.45), 180), ('ham radio', (4.4, 2.5, DECK), 170), ('toolbox', (-4.6, 2.9, DECK), 80), ('barrel', (-4.9, 6.6, DECK), 0), ('barrel', (-4.25, 6.75, DECK), 50), ('stool', (1.95, 2.0, DECK), 0),
-            ('mattress', (4.5, -9.4, DOCK), 0), ('radaway', (2.9, -10.3, DOCK), 0), ('toolbox', (-.4, -10.5, DOCK), 20), ('stool', (1.6, -8.1, DOCK), 0), ('soda crate', (.9, -6.7, DOCK), 15), ('nuka-cola', (1.4, -6.65, DOCK), 0), ('wooden crate', (-4.9, -6.6, DOCK), 8), ('whiskey', (4.8, -7.9, DOCK), 0)]
+    """The game's own things up and down there: (name, place in the station, way it looks, and its size if that is not 1)."""
+    house = [('counter', (3.1, .2, DECK), 90), ('counter end', (3.1, .2, DECK), 90), ('fuel tank', (4.6, 5.3, DECK), 90, .62), ('storm lantern', (3.0, .1, TILL), 0)]
+    dock = [*(('deck', (x, y, DOCK), 0) for x in (-2 * STEP, 0, 2 * STEP) for y in (-5 * STEP, -3 * STEP)), ('shed', (3.95, -8.3, DOCK), 90), ('steps', (-6.2, -8.55, DOCK), 90)]      # the steps are for whoever comes swimming
+    up = [('nuka machine', (2.2, -.75, DECK), 270), ('radio', (3.05, .6, TILL), 250), ('cigarettes', (2.95, 1.35, TILL), 40), ('beer', (2.98, 1.75, TILL), 10), ('mattress', (4.9, -3.2, DECK), 0), ('chair', (3.9, -1.2, DECK), 140), ('locker', (5.2, -1.0, DECK), 90),
+          ('first aid', (5.4, -2.3, DECK + 1.1), 270), ('ham radio', (4.4, 2.5, DECK), 170), ('toolbox', (-4.6, 2.9, DECK), 80), ('barrel', (-4.9, 6.6, DECK), 0), ('barrel', (-4.25, 6.75, DECK), 50), ('stool', (1.95, 1.4, DECK), 0)]
+    down = [('toolbox', (-.4, -10.5, DOCK), 20), ('stool', (1.3, -8.1, DOCK), 0), ('soda crate', (.9, -6.7, DOCK), 15), ('nuka-cola', (1.4, -6.65, DOCK), 0), ('wooden crate', (-4.9, -6.6, DOCK), 8), ('whiskey', (1.35, -9.3, DOCK), 0), ('storm lantern', (.9, -6.7, DOCK + .42), 0)]
+    return house + dock + up + down
 
 
 def lead(x, y, heights, closed):
@@ -340,16 +272,15 @@ def lead(x, y, heights, closed):
     i, j = east[:-1, :-1], north[:-1, :-1]
     on = (corners > 0).all(0) & ((corners < 3).all(0) | (corners == 3).all(0))
     foot = (j == 11) & (i >= -2) & (i < 2)                # from the ramp onto the road
-    taken = (i >= 1) & (j >= -3) & (j < 2) | (i == -3) & (j >= -1) & (j < 1) | (i >= 1) & (j == 2) | (i >= 1) & (j >= -6) & (j < -4)      # the house, the pump, the tank, the hut
+    taken = (i >= 1) & (j >= -3) | (i == -3) & (j >= -1) & (j < 1) | (i >= 1) & (j >= -6) & (j < -4)      # the house with the tank, the pump, the hut
     return heights, closed | (corners > 0).any(0) & ~on & ~foot | on & taken
 
 
 def everything():
     """All of it with the road, to look at."""
-    b, _ = low_road()
+    b = low_road()
     b.add(pumps(), (*MIDDLE, 0)), b.add(dock(), (*MIDDLE, 0))
     import swamp
-    b.add(swamp.boat(), (MIDDLE[0] - 2.6, MIDDLE[1] + DOCK_SOUTH - 1.75, .0), turn('z', 90))
     line, up = np.linspace(-95, -30, 60), np.linspace(-5, 150, 120)
     x, y = np.meshgrid(line, up)
     b.sheet('mud', np.stack([x, y, swamp.ground(x, y)], -1), both=False)

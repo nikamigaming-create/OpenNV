@@ -33,7 +33,7 @@ HAZE = 2 * CELL - 100.                    # where it hides everything: two cells
 HEADING = 0x34                            # the game's own mark for a place and a direction
 BEYOND, FARTHER = OWN | 0x1700, OWN | 0x1d20     # trees and cells past the edge of what is walked
 
-GLOWS = {name: Skin(f'{FOLDER}{name}.dds', f'{FOLDER}{name}_n.dds', shine=.6, gloss=40., glow=glow) for name, glow in (('egg', (.66, .85, .14)), ('flame', (1., .62, .25)), ('foxfire', (.17, .30, .11)), ('lamplight', (1., .80, .50)))}
+GLOWS = {name: Skin(f'{FOLDER}{name}.dds', f'{FOLDER}{name}_n.dds', shine=.6, gloss=40., glow=glow) for name, glow in (('foxfire', (.17, .30, .11)), ('lamplight', (1., .80, .50)))}
 
 
 @dataclass
@@ -59,12 +59,11 @@ def looks():
 
 
 def things(out):
-    """Every thing with its bounds, in the order of their forms."""
-    mound, eggs = swamp.nest()
-    made = {**{f'Cypress{n}': tree for n, tree in enumerate(swamp.kinds())}, 'Nest': mound, 'Eggs': eggs, 'Stand': swamp.stand(), 'Log': swamp.log(), 'SunkBoat': swamp.boat(), 'Lots': swamp.lots(), 'Walk': swamp.boardwalk(),
+    """Every thing with its bounds, in the order of their forms. Without bounds it wears a model of the game."""
+    made = {**{f'Cypress{n}': tree for n, tree in enumerate(swamp.kinds())}, 'Nest': None, 'Eggs': None, 'Stand': swamp.stand(), 'Log': None, 'SunkBoat': None, 'Lots': swamp.lots(), 'Walk': swamp.boardwalk(),
             **{f'Giant{n}': swamp.growth.fallen_giant(320 + n) for n in range(len(swamp.GIANTS))},
-            'LowRoad': station.low_road()[0], 'Pumps': station.pumps(), 'Dock': station.dock(), 'Drag': swamp.drag()}
-    return {name: write(out, KEY, name, build, skins=GLOWS) for name, build in made.items()}
+            'LowRoad': station.low_road(), 'Pumps': station.pumps(), 'Dock': station.dock(), 'Drag': swamp.drag(), 'Booth': None}
+    return {name: build and write(out, KEY, name, build, skins=GLOWS) for name, build in made.items()}
 
 
 def on(x, y, over=0.): return x, y, float(swamp.ground(x, y)) + over
@@ -84,15 +83,19 @@ def of_station(x, y, z):
 def belongings():
     """What people have brought here and left: the camp of the skinners, their shop, and those who came before them."""
     camp = lambda x, y, over=0.: on(swamp.CAMP[0] + x, swamp.CAMP[1] + y, over)
-    counter = swamp.DECK + .95
-    shop = [('nuka machine', (3.55, 2.75), 180), ('till', (1.0, -.80, counter), 180), ('radio', (2.3, -.78, counter), 170), ('beer', (1.6, -.85, counter), 0), ('beer', (1.72, -.76, counter), 40), ('whiskey', (.72, -.85, counter), 80),
-            ('mattress', (-1.6, 2.2), 90), ('locker', (.6, 2.85), 90), ('rounds', (1.6, 2.9), 90), ('first aid', (3.9, 1.2, swamp.DECK + 1.3), 90), ('chair', (-2.6, -2.6), 160), ('soda crate', (.2, -2.9), 100),
-            ('toolbox', (-3.9, -1.5), 20), ('rifle', (-2.0, -3.2), 60), ('cigarettes', (2.7, -.80, counter), 30), ('nuka-cola', (.6, -2.6), 0)]
+    counter, across = swamp.DECK + 1.04, 2 * station.STEP
+    built = [*(('deck', (x, y), 0) for x in (-across, 0, across) for y in (-across / 2, across / 2)), ('steps', (2.4, -4.35), 0), ('counter', (1.7, 1.5), 0), ('storm lantern', (.2, -2.9, swamp.DECK + .42), 0),
+             ('barrel', (-4.6, 2.9), 0), ('barrel', (-4.7, 2.1), 70), ('barrel', (-4.5, -.4), 140)]
+    shop = [('nuka machine', (3.7, 1.2), 180), ('till', (.3, 1.5, counter), 180), ('radio', (1.3, 1.5, counter), 170), ('beer', (.7, 1.4, counter), 0), ('beer', (.82, 1.5, counter), 40), ('whiskey', (.05, 1.4, counter), 80),
+            ('mattress', (-2.9, 2.2), 90), ('locker', (-1.0, 1.7), 0), ('rounds', (-1.1, .7), 90), ('first aid', (.45, 2.3, swamp.DECK + 1.1), 180), ('chair', (-2.6, -2.6), 160), ('soda crate', (.2, -2.9), 100),
+            ('toolbox', (-3.9, -1.5), 20), ('rifle', (-2.0, -3.2), 60), ('cigarettes', (1.55, 1.3, counter), 30), ('nuka-cola', (.6, -2.6), 0)]
     fire = [('campfire', (0, 0), 0), ('bedroll', (-2.5, .8), 80), ('bedroll', (.4, 2.7), 170), ('bedroll', (2.6, -.6), 262), ('soda crate', (-1.1, -1.9), 25), ('wooden crate', (2.4, 2.3), 310), ('duffle bag', (-2.7, -1.0), 60),
             ('shells', (2.3, 2.0, .50), 20), ('whiskey', (-1.0, -1.7, .52), 0), ('squirrel', (-1.2, -2.0, .52), 45), ('machete', (.95, -1.5), 100), ('grill', (3.1, -2.6), 200), ('beer', (-.5, 1.6), 0), ('beer', (-.3, 1.75), 0)]
+    at_the_nest = lambda x, y, over=0.: on(swamp.NEST[0] + x, swamp.NEST[1] + y, over)
+    nest = [*(('branches', at_the_nest(2.3 * np.sin(a), 2.3 * np.cos(a)), np.degrees(a), .7) for a in np.arange(6) * np.pi / 3 + .3), ('ribcage', at_the_nest(3.3, -2.0), 35), ('ribcage', at_the_nest(-3.6, -.9), 160)]
     lost = [('duffle bag', on(-3.6, 9.4), 200), ('shotgun', on(-2.9, 9.0), 70), ('stimpak', on(-3.2, 8.8), 10), ('suitcase', on(6.4, 6.2), 40), ('radaway', on(-8.2, 8.3), 0), ('barrel', on(9.6, -2.2), 0)]
     here = lambda at: of_hut(*at)
-    return [(name, here(at), way - swamp.HUT_TURN) for name, at, way in shop] + [(name, camp(*at), way) for name, at, way in fire] + lost + [(name, of_station(*at), way) for name, at, way in station.belongings()]
+    return [(name, here(at), way - swamp.HUT_TURN) for name, at, way in built + shop] + [(name, camp(*at), way) for name, at, way in fire] + nest + lost + [(name, of_station(*at), *more) for name, at, *more in station.belongings()]
 
 
 def packages():
@@ -103,12 +106,12 @@ def packages():
 
 def places(forms, frogs):
     """What scripts and other records can ask for: (name, base, place in metres, way it looks, kind, size)."""
-    lantern = of_hut(-3.6, -2.3, swamp.DECK + 2.6)
-    _, street_lights = station.low_road()
+    lantern = of_hut(.2, -2.9, swamp.DECK + .9)
+    _, street_lights = station.street_lamps()
     return [
-        ('Nest', forms['Nest'], on(*swamp.NEST, .02), 0, 'REFR', 1.), ('Eggs', forms['Eggs'], on(*swamp.NEST, .02), 0, 'REFR', 1.), ('EggLight', SHINE, on(*swamp.NEST, 1.3), 0, 'REFR', 1.),
+        ('Nest', forms['Nest'], on(*(swamp.NEST + (.4, -.9)), -.05), 50, 'REFR', 1.3), ('Eggs', forms['Eggs'], on(*(swamp.NEST + (0, .1))), 0, 'REFR', 1.5), ('EggLight', SHINE, on(*swamp.NEST, 1.3), 0, 'REFR', 1.),
         ('Stand', forms['Stand'], (*swamp.HUT, 0), -swamp.HUT_TURN, 'REFR', 1.), ('Lantern', LANTERN, lantern, 0, 'REFR', 1.),
-        ('Log', forms['Log'], on(-6.5, 6.6), -25, 'REFR', 1.), ('SunkBoat', forms['SunkBoat'], (*swamp.SUNK, -.42), 160, 'REFR', 1.),
+        ('Log', forms['Log'], on(-6.5, 6.6), -25, 'REFR', .8), ('SunkBoat', forms['SunkBoat'], (*swamp.SUNK, -.2), 160, 'REFR', 1.),
         ('Mother', MOTHER, on(3.9, 9.6, .1), 200, 'ACRE', 1.3), ('Gator1', STRAY, on(14.5, 22.5, .1), 130, 'ACRE', 1.), ('Gator2', STRAY, on(13.5, 3.4, .1), 260, 'ACRE', .85), ('Gator3', STRAY, on(-15.5, -4.5, .1), 60, 'ACRE', 1.05), ('Gator4', STRAY, on(13.5, -8.5, .1), 300, 'ACRE', .9),
         ('Frogs', frogs, (0, 0, 2.), 0, 'REFR', 1.), ('CampLight', LANTERN, on(*swamp.CAMP, .6), 0, 'REFR', 1.),
         *((f'Skinner{n + 1}', SKINNERS + n, at, way, 'ACHR', 1.) for n, (at, way) in enumerate(((on(25.6, -35.6, .1), 40), (on(28.6, -31.6, .1), 220), (on(30., -35., .1), 290), (of_hut(-3.4, -2.6, swamp.DECK + .05), 200)))),
@@ -116,7 +119,7 @@ def places(forms, frogs):
         ('LowRoad', HEADING, tuple(station.spot(112, over=.1)), 180, 'REFR', 1.), ('Truck', HEADING, of_station(-.6, 3.4, station.DECK), 180, 'REFR', 1.), ('Dock', HEADING, of_station(.2, -8.4, station.DOCK), 180, 'REFR', 1.),
         ('Ardith', SISTERS, of_station(-1.6, .4, station.DECK + .05), 40, 'ACHR', 1.), ('Nell', SISTERS + 1, of_station(-.2, -8.6, station.DOCK + .05), 200, 'ACHR', 1.),
         *((f'StreetLight{n + 1}', ROAD_LIGHT, tuple(at - (0, 0, .5) if at[2] > 2 else at + (0, 0, .7)), 0, 'REFR', 1.) for n, at in enumerate(street_lights)),
-        ('PumpLight', PUMP_LIGHT, of_station(-1.7, .8, station.DECK + 3.7), 0, 'REFR', 1.), ('DockLight', PUMP_LIGHT, of_station(.7, -7.9, station.DOCK + 1.5), 0, 'REFR', 1.), ('HouseLight', LANTERN, of_station(4.8, -.8, station.DECK + 2.), 0, 'REFR', 1.),
+        ('PumpLight', PUMP_LIGHT, of_station(-1.7, .8, station.DECK + 3.7), 0, 'REFR', 1.), ('DockLight', PUMP_LIGHT, of_station(.9, -6.7, station.DOCK + 1.5), 0, 'REFR', 1.), ('HouseLight', LANTERN, of_station(3.0, .1, station.TILL + .5), 0, 'REFR', 1.),
         # For the truck of the other lands. New places go to the end, so that the numbers of the old ones stay.
         ('Wake', HEADING, tuple(station.spot(98, over=.1)), 194, 'REFR', 1.), ('TruckStand', HEADING, tuple(station.spot(108.5)), 198, 'REFR', 1.), ('RoadOut', HEADING, tuple(station.spot(114, over=.1)), 20, 'REFR', 1.),
         ('PartNest', HEADING, on(-4.6, 8.4, .1), 30, 'REFR', 1.), ('PartCamp', HEADING, on(30.6, -32.4, .1), 230, 'REFR', 1.),
@@ -157,7 +160,7 @@ def build(out, still, frogs):
     forms = {}
     for n, (name, bounds) in enumerate(things(out).items()):
         forms[name] = THINGS + n
-        still['STAT'] += said(KEY, name, 'STAT', forms[name], bounds)
+        still['STAT'] += said(KEY, name, 'STAT', forms[name], bounds) if bounds else theirs.worn(KEY, name, forms[name])
 
     # Everything lies in the cell it stands in. The game drops the cells that are more than two away, but the haze has closed long before that.
     rows = {}
@@ -174,7 +177,7 @@ def build(out, still, frogs):
         part.add(low, (-middle[0], -middle[1], 0))
         still['STAT'] += said(KEY, f'Low{n}', 'STAT', TILES + n, write(out, KEY, f'Low{n}', part, solid=False, skins=GLOWS))
         lay(LOW + n, TILES + n, (*middle, 0))
-    for n, (tx, ty, way, size) in enumerate(swamp.fallen()): lay(LOGS + n, forms['Log'], on(tx, ty, -.05), way, size)
+    for n, (tx, ty, way, size) in enumerate(swamp.fallen()): lay(LOGS + n, forms['Log'], on(tx, ty, -.05), way, .8 * size)
 
     lying = theirs.laid(belongings(), LYING, UNIT, REACH)                  # records by the cell they lie in
 
@@ -182,6 +185,8 @@ def build(out, still, frogs):
     for n, (tx, ty, way) in enumerate(swamp.GIANTS): lay(LANDMARKS + n, forms[f'Giant{n}'], (tx, ty, max(float(swamp.ground(tx, ty)), -.35)), -way)
     lay(LANDMARKS + 10, forms['Walk'], (*swamp.WALK[:2], 0), -swamp.WALK[2]), lay(LANDMARKS + 11, forms['Lots'], (*swamp.LOTS[:2], 0), -swamp.LOTS[2])
     lay(LANDMARKS + 12, forms['LowRoad'], (0, 0, 0)), lay(LANDMARKS + 13, forms['Pumps'], of_station(0, 0, 0)), lay(LANDMARKS + 14, forms['Dock'], of_station(0, 0, 0))
+    lay(LANDMARKS + 15, forms['Booth'], of_hut(.45, 1.3), -swamp.HUT_TURN), lay(LANDMARKS + 16, forms['Booth'], of_station(*station.HOUSE), 90)
+    for n, (name, at, way) in enumerate(station.street_lamps()[0]): lay(LANDMARKS + 17 + n, theirs.THINGS[name][0], at, way)      # the first stands past the edge of what is walked
     stands = [(tx, ty, 1.05 * size * swamp.FOOT[kind]) for kind, tx, ty, _, size in trees] + [(*swamp.NEST, 2.6), (*swamp.CAMP, 1.)]
     inner = slice(RIM * (POINTS - 1), (RIM + WIDE) * (POINTS - 1) + 1), slice(RIM * (POINTS - 1), (RIM + WIDE) * (POINTS - 1) + 1)
     heights, closed = station.lead(x[inner], y[inner], steps[inner] * 8 / UNIT, blocked(x[inner], y[inner], stands))

@@ -6,6 +6,7 @@ import numpy as np
 
 from kit.building import Build, turn
 from kit.surfaces import MATERIALS
+from station import board
 from street import chair, lettering, machine, stairhouse
 
 DEEP, FLOOR = -14., 3.4
@@ -573,27 +574,16 @@ def bath(b, at, way):
     b.add(part, at, turn('z', way))
 
 
-def bus():
-    """The roof of a city bus, just out of the water. Somebody has made it a place to sit, and put up a board for those who are lost."""
-    b = Build(610)
-    b.box('turquoise', (-5.4, -1.25, -.9), (5.4, 1.25, -.05), .16, .8), b.box('cream', (-5.3, -1.2, -.10), (5.3, 1.2, .24), .15, .85), b.box('turquoise', (-5.4, -1.25, -3.), (5.4, 1.25, -1.9), .1, .3)
-    for x in np.arange(-4.9, 5., 1.4):
-        for y in (-1.22, 1.22): b.box('steel', (x - .05, y - .03, -2.), (x + .05, y + .03, -.8), .01, .5)
-    for x in (-3.2, 1.6): b.box('steel', (x - .5, -.45, .23), (x + .5, .45, .33), .03, .8)
-    b.solid_box((-5.3, -1.2, -2), (5.3, 1.2, .24))
-    b.box('planks', (-1.3, -1.15, .25), (.9, 1.1, .30), .01, .9)
-    chair(b, (-.3, .1, .30), 100, False)
-    b.box('planks', (-1.25, .55, .30), (-.75, 1.0, .72), .01, .8)          # a crate, a bottle, the lantern
-    b.turned('glass', [(.035, 0), (.035, .16), (.012, .21), (.012, .27)], (-.9, .68, .72), sides=10)
-    b.turned('rust', [(.10, 0), (.10, .05), (.05, .06)], (-1.1, .84, .72), sides=12), b.turned('lamplight', [(.055, .06), (.07, .14), (.045, .22)], (-1.1, .84, .72), sides=12), b.turned('rust', [(.08, .22), (.05, .28), (0, .29)], (-1.1, .84, .72), sides=12)
-    part = Build(611)
-    for z in (0, .30, .60): part.box('planks', (0, 0, z), (2.6, .035, z + .28), .008, h_shade(z), turned=turn('y', 1.5 * np.sin(9 * z)))
-    part.faces('planks', [(2.6, .0, -.12), (3.25, .0, .44), (2.6, .0, 1.0)], .9, two_sided=True)
-    for word, foot, size in (('POOL', .42, .40), ('NOT THIS WATER', .10, .15)):
-        for _, line in lettering(word, size): part.rod('letters', np.c_[line[:, 0] + 1.32, np.full(len(line), -.008), line[:, 1] + foot], .020 if size > .2 else .009, 6)
-    for x in (.5, 2.1): part.rod('steel', [(x, .06, -1.3), (x, .06, .95)], .03, 6)
-    b.add(part, (1.6, -.4, 1.5), turn('z', -6) @ turn('y', -3))
+def way_to_the_pool():
+    """What somebody put up on the roof of the bus, for those who are lost."""
+    b = board((('POOL', .42, .40, .020), ('NOT THIS WATER', .10, .15, .009)), 2.6, .9, 'planks', 'letters', (1.3, 1.15))
+    b.faces('planks', [(1.3, 0, -.12), (1.95, 0, .44), (1.3, 0, 1.0)], .9, two_sided=True)
     return b
+
+
+def on_duty():
+    """The board on the lifeguard's hut."""
+    return board((('ON DUTY', .45, .16, .012), ('NOBODY', .12, .16, .012)), 1.1, .75, 'cream', 'rubber', (.1, .1))
 
 
 # ---- the causeway, and what drifts ----
@@ -782,32 +772,6 @@ def life_ring(b):
 
 # ---- something to steer by, where there are no houses ----
 
-def wheel():
-    """The big wheel of the amusement pier, up to its hub in the sea. Two gondolas are gone, one hangs by a bolt."""
-    b, middle, wide = Build(670), 3.4, 13.
-    spot = lambda a, r, y=0.: (r * np.sin(a), y, middle + r * np.cos(a))
-    turns = np.linspace(0, 2 * np.pi, 65)[:-1]
-    for y in (-1.1, 1.1):
-        for r, thick in ((wide, .11), (wide - 1.1, .07)): b.rod('red', [spot(a, r, y) for a in turns], thick, 6, .9, closed=True)
-        for n in range(16):
-            a, c = 2 * np.pi * n / 16, 2 * np.pi * (n + 1) / 16
-            b.rod('steel', [spot(a, .5, y * .8), spot(a, wide, y)], .06, 6), b.rod('steel', [spot(a, wide - 1.1, y), spot(c, wide, y)], .035, 5)
-        for x in (-6.4, 6.4): b.rod('turquoise', [(x, y * 2.6, -14), (x * .06, y * 1.7, middle)], (.34, .22), 10)
-        b.rod('turquoise', [(-3.1, y * 2.05, -3.2), (3.1, y * 2.05, -3.2)], .12, 8)
-    for n in range(16): b.rod('steel', [spot(2 * np.pi * n / 16, wide, -1.1), spot(2 * np.pi * n / 16, wide, 1.1)], .06, 6)
-    b.turned('red', [(0, -2.2), (.7, -2.2), (.8, -1.9), (.45, -1.6), (.45, 1.6), (.8, 1.9), (.7, 2.2), (0, 2.2)], (0, 0, middle), turn('x', 90), 20)
-    for n in range(16):
-        x, _, z = spot(2 * np.pi * n / 16, wide)
-        if z < -2 or n in (3, 13): continue
-        part = Build(671)
-        paint = ('mint', 'pink', 'cream')[n % 3]
-        part.turned(paint, [(0, -2.35), (.62, -2.3), (.86, -1.9), (.90, -1.45), (.84, -1.45), (.80, -1.85), (0, -2.1)], sides=18), part.turned(paint, [(.98, -.42), (.62, -.12), (0, 0)], sides=18, shade=.9)
-        for a in (.5, 2.1, 3.6, 5.2): part.rod('steel', [(.84 * np.cos(a), .84 * np.sin(a), -1.5), (.84 * np.cos(a), .84 * np.sin(a), -.36)], .03, 5)
-        b.add(part, (x, 0, z), turn('y', 38 if n == 2 else b.chance.normal(0, 4)))
-    for x in (-6.4, 6.4): b.solid_box((x * .5 - 1.6, -3, -14), (x * .5 + 1.6, 3, 2.))
-    return b
-
-
 def yacht():
     """The good ship SOLVENT lies on her side where the storm put her down."""
     b = Build(675)
@@ -838,31 +802,6 @@ def yacht():
     return whole
 
 
-def hut():
-    """A lifeguard's hut on its long legs. The water has come to the floor; the board says who is on duty."""
-    b = Build(680)
-    for x in (-1.7, 1.7):
-        for y in (-1.5, 1.5): b.rod('planks', [(x * 1.25, y * 1.25, -9), (x, y, 1.1)], .13, 8, .8)
-        b.rod('planks', [(x * 1.1, -1.7, -2.4), (x, 1.5, .8)], .06, 6, .7)
-    for n in range(13): b.box('planks', (-2.5 + .385 * n, -2.5, 1.1), (-2.5 + .385 * n + .36, 2.4 - .5 * (n == 9), 1.17), .01, .7 + .3 * b.chance.random())
-    for n in range(9):                                                     # striped boards
-        z = 1.17 + .25 * n
-        for low, high in (((-1.6, 1.36, z), (1.6, 1.42, z + .24)), ((-1.6, -1.3, z), (-1.54, 1.4, z + .24)), ((1.54, -1.3, z), (1.6, 1.4, z + .24))):
-            if not (n in (4, 5, 6) and low[0] > 1): b.box('red' if n % 2 else 'cream', low, high, .008, .75 + .25 * b.chance.random())
-    for low, high in (((-1.6, -1.36, 1.17), (-.9, -1.3, 3.4)), ((.5, -1.36, 1.17), (1.6, -1.3, 3.4)), ((-.9, -1.36, 3.05), (.5, -1.3, 3.4))): b.box('cream', low, high, .01, .85)
-    roof = np.array([[(-2.1, -2.2, 3.30), (0, -2.2, 4.25), (2.1, -2.2, 3.30)], [(-2.1, 1.9, 3.30), (0, 1.9, 4.25), (2.1, 1.9, 3.30)]])
-    b.sheet('tin', roof, 1.), b.sheet('planks', (roof - (0, 0, .06))[::-1], .5)
-    for x in (-2.4, 2.4): b.rod('planks', [(x, -2.4, 1.15), (x, -2.4, 2.1), (x, 2.3, 2.05)], .045, 6)
-    b.box('cream', (.62, -1.42, 1.95), (1.5, -1.37, 2.75), .01, 1.)
-    for word, z in (('ON DUTY', 2.52), ('NOBODY', 2.18)):
-        for _, line in lettering(word, .115): b.rod('rubber', np.c_[line[:, 0] + 1.06, np.full(len(line), -1.43), line[:, 1] + z], .009, 5)
-    b.rod('steel', [(-1.9, -2.2, 1.1), (-1.95, -2.2, 5.6)], .035, 6), b.sheet('red', [[(-1.93, -2.2, 5.5), (-1.94, -2.2, 4.9)], [(-1.4, -2.32, 5.3), (-1.42, -2.3, 4.75)], [(-1.05, -2.15, 5.0), (-.9, -2.2, 4.7)]], .8)
-    whole = Build(681)
-    whole.add(b, (0, 0, -.35), turn('x', 5) @ turn('y', -7))
-    whole.solid_box((-2.2, -2.2, -8), (2.2, 2.2, 1.0))
-    return whole
-
-
 def drifting():
     """(kind, x, y, turn): most of it lies against walls and in corners, some in the open street."""
     chance, found = np.random.default_rng(655), []
@@ -878,9 +817,6 @@ def drifting():
         if any(np.hypot(x - a, y - c) < 9 for _, a, c, _ in found) or -8 < x < 10 and 20 < y < 48 or abs(x - 3) < 3 and y < 0: continue
         found.append((kinds[len(found)], x, y, chance.uniform(0, 360)))
     return found
-
-
-def h_shade(z): return .8 + .2 * np.sin(17 * z + 1)
 
 
 # Name: (how it is made, place, turn, lean). Nobody lives in the tower that leans: it holds on to its neighbour, and boats go under it.
@@ -900,37 +836,59 @@ FARTHER = (('Biscayne', (-136., 20.), 80), ('Tower', (-140., 140.), 30), ('Atlan
            ('Majestic', (132., 0.), 80), ('Vista', (146., -44.), 10), ('Tides', (-104., -128.), 60), ('Sirena', (112., -124.), 150), ('Dune', (52., -120.), 100), ('Royal', (-168., 80.), 90), ('Atlantic', (168., 30.), 200), ('Tides', (-50., 158.), 200), ('Floridian', (100., 164.), 90))
 # What stands where there is no house: something to steer by in every empty corner.
 SIGHTS = (('Wheel', (-118., -14.), 32), ('Yacht', (129., -108.), 118), ('Hut', (34., -122.), 200), ('Hut', (-84., -112.), 20))
-BUS = (14., -62., 12.)
+BUS, BUS_ROOF = (14., -62., 12.), .42                       # where it is, its turn, and how far its roof stands out of the water
+HUT_FLOOR = .8                                              # of the lifeguards, over the water
+DEPTHS = {'Bus': BUS_ROOF - 1.97, 'Wheel': -22.2, 'WheelStand': -22.2, 'Hut': HUT_FLOOR + .77}      # how high their middles stand. The wheel stands in the sea up to its hub
 LAMPS = (-51.4, 3.7, 5.2), (12.9, -61.4, 1.3)               # where somebody still has a light: a room of the Paradise, the bus
 
 
 def all_hotels():
     b = Build()
     for make, (x, y), way, lean in HOTELS.values(): b.add(make(), (x, y, 0), turn('z', way) @ turn('y', lean))
-    b.add(bus(), (*BUS[:2], 0), turn('z', BUS[2]))
     return b
 
 
 def models():
-    """{name: how it is made} of everything here, in the order of its forms."""
+    """{name: how it is made} of everything here, in the order of its forms. None: it wears a model of the game."""
     def leaning(make, lean):
         b = Build()
         b.add(make(), turned=turn('y', lean))
         return b
-    return {**{name: (lambda make=make, lean=lean: leaning(make, lean)) for name, (make, _, _, lean) in HOTELS.items()}, 'Bus': bus, 'Span': span, 'BrokenSpan': broken_span, 'GateSpan': gate_span, 'TornSpan': torn_span, 'Wheel': wheel, 'Yacht': yacht, 'Hut': hut, **{f'Wrack{n}': (lambda n=n: wrack(n)) for n in range(KINDS)}}
+    return {**{name: (lambda make=make, lean=lean: leaning(make, lean)) for name, (make, _, _, lean) in HOTELS.items()}, 'Bus': None, 'Span': span, 'BrokenSpan': broken_span, 'GateSpan': gate_span, 'TornSpan': torn_span, 'Wheel': None, 'Yacht': yacht, 'Hut': None, **{f'Wrack{n}': (lambda n=n: wrack(n)) for n in range(KINDS)},
+            'WheelStand': None, 'PoolBoard': way_to_the_pool, 'DutyBoard': on_duty}
 
 
 def standing():
     """(name, place, turn) of everything here, in the order of its forms."""
-    return [*((name, (*at, 0), way) for name, (_, at, way, _) in HOTELS.items()), *((name, (*at, 0), way) for name, at, way in (*FARTHER, *SIGHTS)), ('Bus', (*BUS[:2], 0), BUS[2]),
-            *((name, (x, y, 0), way) for name, x, y, way in spans()), *((f'Wrack{kind}', (x, y, 0), way) for kind, x, y, way in drifting())]
+    wheel, huts = SIGHTS[0], [(at, way) for name, at, way in SIGHTS if name == 'Hut']
+    spots = [*((name, at, way) for name, (_, at, way, _) in HOTELS.items()), *FARTHER, *SIGHTS, ('Bus', BUS[:2], BUS[2] - 90),
+             *((name, (x, y), way) for name, x, y, way in spans()), *((f'Wrack{kind}', (x, y), way) for kind, x, y, way in drifting()), ('WheelStand', *wheel[1:])]
+    boards = [('PoolBoard', beside(BUS, (2.9, -.35, BUS_ROOF + 1.05)), BUS[2] - 6), *(('DutyBoard', beside((*at, way), (1.1, -2.16, HUT_FLOOR + 1.2)), way) for at, way in huts)]
+    return [*((name, (*at, DEPTHS.get(name, 0)), way) for name, at, way in spots), *boards]
+
+
+def beside(place, at):
+    """A place that is said as seen from a thing: ``place`` is where that stands, and its turn."""
+    x, y, way = place
+    return tuple(np.array((x, y, 0)) + turn('z', way) @ np.array(at))
+
+
+def lent():
+    """What the game lends the town: the seat on the roof of the bus, and the decks of the huts with their piles down to the bottom of the sea.
+    (name, place of its foot, way it looks)."""
+    seat = [('lawn chair', (-.3, .1), 260), ('wooden crate', (-1.0, .55), 0), ('beer', (-.9, .45, .46), 0), ('storm lantern', (-1.1, .62, .46), 0)]
+    rows = [(name, beside(BUS, (*at[:2], BUS_ROOF + sum(at[2:]))), way - BUS[2]) for name, at, way in seat]
+    for name, at, way in SIGHTS:
+        if name != 'Hut': continue
+        rows += [('deck', beside((*at, way), (x, y, HUT_FLOOR)), -way) for x in (-1.83, 1.83) for y in (-1.83, 1.83)]
+        rows += [('piles', (*at, HUT_FLOOR - .3 - 3.4 * n), -way) for n in range(4)]
+    return rows
 
 
 def lineup():
     """The nearest ones side by side, to look at."""
     b = Build()
     for n, make in enumerate((commodore, paradise, vista, coral, floridian)): b.add(make(), (n * 34, 0, 0))
-    b.add(bus(), (20, -22, 0), turn('z', 12))
     return b
 
 
@@ -938,7 +896,7 @@ def flotsam():
     """What drifts and what one steers by, side by side, to look at."""
     b = Build()
     for n in range(KINDS): b.add(wrack(n), (n % 6 * 4.4, -(n // 6) * 4.6, 0))
-    b.add(hut(), (34, 4, 0), turn('z', 20)), b.add(yacht(), (54, 6, 0), turn('z', -20)), b.add(wheel(), (90, 20, 0), turn('z', 20))
+    b.add(yacht(), (54, 6, 0), turn('z', -20))
     return b
 
 

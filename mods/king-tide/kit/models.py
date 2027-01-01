@@ -17,6 +17,7 @@ def write(out, key, name, build, extra=(), nodes=(), solid=True, skins=None):
     return tuple(np.clip(np.floor(points.min(0)), -32000, 32000).astype(int)), tuple(np.clip(np.ceil(points.max(0)), -32000, 32000).astype(int))
 
 
-def said(key, name, kind, form, bounds, title=''):
-    text = field('EDID', key + name) + field('OBND', P('<6h', *bounds[0], *bounds[1])) + (field('FULL', title) if title else b'') + field('MODL', f'{MODELS}\\{name}.nif')
+def said(key, name, kind, form, bounds, title='', model=''):
+    """Its record. ``model``: where its model lies, if it is not one of ours."""
+    text = field('EDID', key + name) + field('OBND', P('<6h', *bounds[0], *bounds[1])) + (field('FULL', title) if title else b'') + field('MODL', model or f'{MODELS}\\{name}.nif')
     return record(kind, form, text)

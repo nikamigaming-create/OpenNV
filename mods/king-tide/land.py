@@ -49,7 +49,7 @@ REFS = OWN | 0xa00
 CELLS, MESHES, GROUNDS = (OWN | n for n in (0x1000, 0x1100, 0x1200))
 OPEN_SEA = OWN | 0x1c00
 ORDERS = OWN | 0x2720                                # what squad.py writes; Land.txt asks for it
-TOWN, STANDING, SHINING = OWN | 0x2440, OWN | 0x2480, OWN | 0x2570            # the models of the town, where each of them stands, its lights
+TOWN, STANDING, SHINING, LENT = (OWN | n for n in (0x2440, 0x2480, 0x2570, 0x2580))     # the models of the town, where each of them stands, its lights, what the game lends it
 
 TOWN_GLOWS = {'lamplight': nif.Skin(f'{FOLDER}lamplight.dds', f'{FOLDER}lamplight_n.dds', glow=(1., .58, .24)), 'rooms': nif.Skin(f'{FOLDER}rooms.dds', f'{FOLDER}rooms_n.dds', glow=(1., .86, .70))}
 PINK, WHITE = (1., .19, .46), (1., .62, .76)
@@ -180,7 +180,7 @@ TITLE_PAGE = """<image name="KTTitle">
 # ---- things ----
 
 def things(out):
-    """Every thing with its record: {name: (kind, bounds)} in the order of their forms."""
+    """Every thing with its record: {name: (kind, bounds)} in the order of their forms. Without bounds it wears a model of the game."""
     frame, tubes = street.sign()
     for tube in tubes.values(): frame.add(tube)
     boat, loose = airboat.airboat()
@@ -189,7 +189,7 @@ def things(out):
     way = sheet(shining('track'), [(-half * .35, 0, 0), (half * .35, 0, 0), (half, -long, 0), (-half, -long, 0)][::-1], [(0, 0), (1, 0), (1, 1), (0, 1)])
     return {
         'Hotel': ('STAT', write(out, KEY, 'Hotel', street.hotel())), 'House': ('STAT', write(out, KEY, 'House', street.house())), 'Bridge': ('STAT', write(out, KEY, 'Bridge', street.bridge())),
-        'StreetLamps': ('STAT', write(out, KEY, 'StreetLamps', street.street_lamps(), solid=False)), 'Shoal': ('STAT', write(out, KEY, 'Shoal', street.shoal())), 'Sign': ('STAT', write(out, KEY, 'Sign', frame)),
+        'StreetLamps': ('STAT', None), 'Shoal': ('STAT', write(out, KEY, 'Shoal', street.shoal())), 'Sign': ('STAT', write(out, KEY, 'Sign', frame)),
         'Pool': ('ACTI', write(out, KEY, 'Pool', None, lit('POOL'))), 'Open': ('ACTI', write(out, KEY, 'Open', None, lit('OPEN'))), 'Track': ('ACTI', write(out, KEY, 'Track', None, [way])),
         'Boat': ('ACTI', write(out, KEY, 'Boat', boat, nodes=nodes)), 'Plastic': ('STAT', write(out, KEY, 'Plastic', plastic.flamingo(), solid=False))}
 
@@ -224,10 +224,10 @@ def places(forms, lamps):
     x, y, z = SIGN_AT
     face = -street.SIGN_TURN                                               # the game turns with the clock
     front = turn('z', street.SIGN_TURN) @ np.array((0, -1.6, 5.4))
-    here = (0, 0, 0)
-    roof = street.ROOF
+    here, roof = (0, 0, 0), street.ROOF
+    _, *lamp = street.street_lamps()[0]                                   # the other lamps are with the town
     return [
-        *((name, forms[name], here, 0, 'REFR', False) for name in ('Hotel', 'House', 'Bridge', 'StreetLamps', 'Shoal')),
+        *((name, forms[name], here, 0, 'REFR', False) for name in ('Hotel', 'House', 'Bridge')), ('StreetLamps', forms['StreetLamps'], *lamp, 'REFR', False), ('Shoal', forms['Shoal'], here, 0, 'REFR', False),
         ('Sign', forms['Sign'], (x, y, z), face, 'REFR', False), ('Pool', forms['Pool'], (x, y, z), face, 'REFR', True), ('Open', forms['Open'], (x, y, z), face, 'REFR', True),
         ('Track', forms['Track'], (-7.4, 19.4, .05), 0, 'REFR', True), ('Glow', lamps['Sign'], SIGN_AT + front, 0, 'REFR', True), ('GlowLow', lamps['Terrace'], (-12.5, 25.5, 4.2), 0, 'REFR', True),
         ('Boat', forms['Boat'], (3., -100., 0), 0, 'REFR', False),
@@ -276,12 +276,12 @@ def town(out, still, lamp):
     forms, rows = {}, []
     for n, (name, make) in enumerate(deco.models().items()):
         forms[name] = TOWN + n
-        still['STAT'] += said(KEY, name, 'STAT', forms[name], write(out, KEY, name, make(), solid=not name.startswith('Wrack'), skins=TOWN_GLOWS))
+        still['STAT'] += said(KEY, name, 'STAT', forms[name], write(out, KEY, name, make(), solid=not name.startswith('Wrack'), skins=TOWN_GLOWS)) if make else theirs.worn(KEY, name, forms[name])
     def lay(form, base, at, way=0.):
         rows.append(placed(form, base, tuple(float(v) * UNIT for v in at), way))
     for n, (name, at, way) in enumerate(deco.standing()): lay(STANDING + n, forms[name], at, -way)
     for n, at in enumerate(deco.LAMPS): lay(SHINING + n, lamp, at)
-    return {(0, 0): b''.join(rows)}
+    return {(0, 0): b''.join((*rows, *theirs.laid(street.street_lamps()[1:] + deco.lent(), LENT, UNIT, REACH).values()))}
 
 
 def linked(names):
@@ -311,7 +311,7 @@ def build(out, morning=False):
     forms, still = {}, {'STAT': b'', 'ACTI': b''}
     for n, (name, (kind, bounds)) in enumerate(things(out).items()):
         forms[name] = THINGS + n
-        still[kind] += said(KEY, name, kind, forms[name], bounds, NAMES.get(name, ''))
+        still[kind] += said(KEY, name, kind, forms[name], bounds, NAMES.get(name, '')) if bounds else theirs.worn(KEY, name, forms[name])
     lamps = {'Sign': LAMPS, 'Terrace': LAMPS + 1, 'Eyes': LAMPS + 2}
     lights = nights.lamp(LAMPS, KEY + 'SignLight', (255, 62, 128), 2100, strength=1.6) + nights.lamp(LAMPS + 1, KEY + 'TerraceLight', (255, 74, 138), 1300, strength=1.1) + nights.lamp(LAMPS + 2, KEY + 'EyeLight', (255, 92, 150), 420)
     lights += nights.lamp(LAMPS + 3, KEY + 'WindowLight', (255, 160, 72), 520, flickers=True, strength=1.3)
@@ -350,7 +350,7 @@ def build(out, morning=False):
     words['PACK'] += swampland.packages()
 
     kin = b''.join(family(form, f'{KEY}{name.capitalize()}s') for name, form in FAMILIES.items())
-    data = group('FACT', 0, kin) + group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('NPC_', 0, company.records(KEY)) + group('LIGH', 0, lights + glades.lights + doors.lights()) + group('DOOR', 0, doors.records(out))
+    data = group('FACT', 0, kin) + group('SOUN', 0, sounds) + group('ACTI', 0, still['ACTI']) + group('STAT', 0, still['STAT']) + group('CREA', 0, alive) + group('NPC_', 0, company.records(KEY)) + group('LIGH', 0, lights + glades.lights + doors.lights()) + group('DOOR', 0, doors.records())
     data += b''.join(group(kind, 0, rows) for kind, rows in {k: looks.get(k, b'') + glades.looks.get(k, b'') for k in (*looks, *glades.looks)}.items()) + group('CELL', 0, room) + group('NAVI', 0, listing(listed, glades.listed)) + group('WRLD', 0, miami + glades.world)
     data += group('IDLE', 0, acts) + group('BPTD', 0, bodies) + b''.join(group(kind, 0, rows + (row.quest() if kind == 'QUST' else b'')) for kind, rows in words.items()) + group('MISC', 0, row.page(out))
     write_skins(out, PLUGIN, company.EVERYBODY)

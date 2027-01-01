@@ -6,11 +6,9 @@ from functools import lru_cache
 
 import numpy as np
 
-import airboat
 import growth
 import station
-from carpentry import boards, lantern
-from growth import drape, floats, stem
+from growth import drape, floats
 from kit.building import Build, lattice, turn
 from kit.surfaces import MATERIALS
 
@@ -18,6 +16,7 @@ HALF = 117.                               # from the middle to the edge of what 
 NEST, HUT, HUT_TURN = np.array((0., 14.)), np.array((25., -13.)), 24.
 CAMP = np.array((27., -34.))               # a dry hummock where the skinners sleep
 DECK = 1.15                               # height of the boards of the stand
+SUNK = (18.4, -16.6)                       # where a rowing boat lies full of water at its rope
 WAY_IN = np.array(((-20., -117.), (-12., -84.), (-2., -58.), (6., -36.), (4., -18.), (-14., -7.), (-36., -2.), (-62., 10.), (-90., 4.), (-117., 12.)))      # the deep channel
 CHANNEL = np.vstack([(500., -168.), (70., -160.), (10., -143.), WAY_IN, (-143., 40.), (-160., 100.), (-168., 500.)])   # it bends behind trees, so that nobody looks out of the swamp along it
 
@@ -270,66 +269,7 @@ def lots():
     return b
 
 
-def log():
-    """A fallen cypress, hollow, half in the mud. Gators lie on it."""
-    b, chance = Build(5), np.random.default_rng(5)
-    angle = np.linspace(0, 2 * np.pi, 29)
-    line = np.c_[np.linspace(-3.6, 3.6, 13), .12 * np.sin(np.linspace(0, 4, 13)), .26 + .05 * np.sin(np.linspace(0, 7, 13))]
-    r = np.linspace(.50, .34, 13)[:, None] * (1 + .07 * np.sin(5 * angle + 1) + .05 * np.sin(9 * angle)) * (1 + .05 * chance.normal(0, 1, (13, 1)))
-    ring = lambda r: np.stack([np.repeat(line[:, :1], 29, 1), line[:, 1:2] + r * np.cos(angle), line[:, 2:3] + r * np.sin(angle)], -1)
-    outer, inner = ring(r), ring(r * .72)
-    outer[0, :, 0] += np.r_[chance.uniform(-.25, .25, 28), 0]
-    outer[0, -1], inner[0, :, 0] = outer[0, 0], outer[0, :, 0]
-    outer[-1, :, 0] += np.r_[chance.uniform(-.5, .45, 28), 0]               # it was torn, not sawn
-    outer[-1, -1] = outer[-1, 0]
-    stem(b, 'bark', outer[:, ::-1], .9), stem(b, 'bark', inner[:4], (.8, .5, .3, .1))
-    b.points('planks', np.r_[outer[0], inner[0]], np.tile((-1., 0, 0), (58, 1)), np.r_[outer[0], inner[0]][:, 1:], lattice(2, 29), .8)
-    b.points('planks', np.r_[outer[-1], [line[-1] - (.35, 0, 0)]], np.tile((1., 0, 0), (30, 1)), np.r_[outer[-1], [line[-1] - (.35, 0, 0)]][:, 1:], [(k, k + 1, 29) for k in range(28)], .8)
-    for x, way in ((-1.2, 50), (.9, 110), (2.1, 75)):
-        a = np.radians(way)
-        t = np.linspace(0, 1, 7)                                           # a stump of a branch, bent and broken off
-        long = chance.uniform(.45, .8)
-        way_out = np.c_[x + .30 * t ** 2 * long + chance.normal(0, .012, 7), np.cos(a) * t * long, .42 + np.sin(a) * t * long + chance.normal(0, .010, 7)]
-        b.rod('bark', way_out, .105 * (1 - .55 * t) * np.r_[1.35, np.ones(5), .35], 12, .9)
-    for _ in range(3): drape(b, (chance.uniform(-2.5, 2.5), chance.choice((-.42, .42)), .55), 0, chance, .55)
-    b.solid_box((-3.5, -.36, -.3), (3.5, .36, .62))
-    return b
-
-
-def nest():
-    """Where the gators breed: a mound of reeds and boards, the bones of those they ate, and eggs that shine from inside.
-    Gives the mound and the eggs apart, because the eggs glow."""
-    b, eggs, chance = Build(9), Build(10), np.random.default_rng(9)
-    angle, t = np.linspace(0, 2 * np.pi, 49), np.linspace(0, 1, 13)
-    height = .85 * np.array([0, .12, .28, .45, .61, .76, .88, .96, 1., .94, .82, .74, .70])
-    r = 2.7 * (1 - t) ** .8 * (1 + .08 * np.sin(4 * angle[:, None] + 1) + .05 * np.sin(9 * angle[:, None]))
-    rows = np.stack([r.T * np.cos(angle), r.T * np.sin(angle), np.repeat(height[:, None], 49, 1) - .08 + .05 * np.sin(11 * angle + 9 * t[:, None])], -1)
-    rows[:, -1] = rows[:, 0]
-    stem(b, 'mud', rows, .85)
-    for n in range(230):                                                   # reeds and sticks, laid round
-        a, at = chance.uniform(0, 2 * np.pi), chance.uniform(.05, .82)
-        r, z = 2.7 * (1 - at) ** .8, np.interp(at, t, height)
-        way = np.array((-np.sin(a), np.cos(a), 0)) + np.array((np.cos(a), np.sin(a), 0)) * chance.normal(0, .5) + (0, 0, chance.normal(0, .16))
-        long, middle = chance.uniform(.35, 1.0), np.array((r * np.cos(a), r * np.sin(a), z + .02))
-        b.rod('planks' if n % 3 else 'bark', middle + way * np.linspace(-long, long, 4)[:, None] - np.c_[np.zeros((4, 2)), .22 * np.linspace(-1, 1, 4) ** 2 * long], chance.uniform(.010, .030), 5, chance.uniform(.6, 1.05))
-    for _ in range(26):                                                    # dead sawgrass
-        a, r = chance.uniform(0, 2 * np.pi), chance.uniform(1.3, 2.7)
-        floats(b, 'litter', (r * np.cos(a), r * np.sin(a)), .55, chance, np.interp(1 - (r / 2.7) ** 1.25, t, height) + .05)
-    for n in range(11):                                                    # eggs as long as an arm, in a hollow
-        a, r = n * 2.4, .13 * np.sqrt(n) * 1.25
-        profile = [(.115 * np.sin(v) * (1 + .10 * np.cos(v)), .165 * (1 - np.cos(v))) for v in np.linspace(0, np.pi, 13)]
-        eggs.turned('egg', profile, (r * np.cos(a), r * np.sin(a), .60), turn('x', chance.normal(0, 22)) @ turn('y', chance.normal(0, 22)), 20, 1.)
-    ribs(b, (2.9, -1.6, 0), 35, chance), ribs(b, (-3.2, -.6, -.03), 160, chance, .8)
-    for x, y, way in ((1.9, -2.7, 20), (-2.2, -2.5, 75), (3.6, .6, 130), (-1.0, -3.1, 160)):
-        a, long = np.radians(way), chance.uniform(.2, .3)
-        d = np.array((np.cos(a), np.sin(a), 0))
-        b.rod('bone', np.array((x, y, .05)) + d * np.array((-1, -.85, -.5, .5, .85, 1))[:, None] * long, (.018, .032, .018, .018, .034, .020), 8)
-    b.solids.append((np.concatenate([np.c_[r * np.cos(angle[:-1:4]), r * np.sin(angle[:-1:4]), np.full(12, z)] for r, z in ((2.6, -.2), (1.5, .55), (.4, .8))]),
-                     np.array([f for k in range(2) for n in range(12) for f in ((k * 12 + n, k * 12 + (n + 1) % 12, k * 12 + 12 + n), (k * 12 + (n + 1) % 12, k * 12 + 12 + (n + 1) % 12, k * 12 + 12 + n))] + [(24, 24 + n, 25 + n) for n in range(1, 11)])))
-    return b, eggs
-
-
-DRAGGED = (-18.6, 33.), (-17.2, 28.6), (-14., 24.), (-9.6, 18.2), (-3.6, 16.2)       # out of the shallow water on the side of the road, and up to the nest
+DRAGGED = (-18.6, 33.), (-17.2, 28.6), (-14., 24.), (-9.6, 18.2), (-3.6, 16.2), (-1.8, 15.3)     # out of the shallow water on the side of the road, and up to the nest
 
 
 def walked_on(x, y):
@@ -390,61 +330,23 @@ def ribs(b, at, way, chance, size=1.):
 
 # ---- the stand of the airboats ----
 
+WORDS = (('AIRBOATS', .62, .46), ('SEE THE GATORS', .16, .27))
+SIGN = -5.95, .35, DECK + 1.95                             # its west end and its foot
+
+
 def stand():
-    """A shop on stilts whose owner is long gone: boards round a tin-roofed room, a ladder into the water, and a hand-painted sign."""
-    b, chance = Build(71), np.random.default_rng(71)
-    for x in (-4.3, -1.45, 1.45, 4.3):
-        for y in (-3.6, -.6, 3.4):
-            b.turned('bark', [(.17, -3.2), (.15, DECK - .18), (.15, DECK + (1.05 if y == -3.6 else 0))], (x + chance.normal(0, .03), y, 0), sides=12, shade=.8)
-        b.box('planks', (x - .06, -3.7, DECK - .28), (x + .06, 3.5, DECK - .10), .01, .7)
-    for n, x in enumerate(np.arange(-4.6, 4.6, .235)):                     # the floor
-        if n in (7, 26): continue
-        b.box('planks', (x, -3.75 + chance.normal(0, .04), DECK - .05), (x + .222, 3.6, DECK + chance.uniform(-.004, .010)), .008, chance.uniform(.75, 1.), turned=turn('y', chance.normal(0, .35)))
-    b.solid_box((-4.6, -3.75, DECK - .2), (4.6, 3.6, DECK))
-    x0, y0, x1, y1, high = -3.2, -.6, 4.2, 3.3, 2.35                       # the room
-    top = DECK + high
-    boards(b, chance, (x0, y0), (x1, y0), DECK, top, [(1.0, 2.0, DECK, DECK + 2.0), (3.6, 6.2, DECK + .95, DECK + 1.95)])
-    boards(b, chance, (x1, y0), (x1, y1), DECK, top, [(1.4, 2.4, DECK + 1., DECK + 1.7)]), boards(b, chance, (x1, y1), (x0, y1), DECK, top), boards(b, chance, (x0, y1), (x0, y0), DECK, top, [(1.3, 2.3, DECK + 1., DECK + 1.7)])
-    for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)): b.box('planks', (x - .07, y - .07, DECK), (x + .07, y + .07, top + .1), .01, .8)
-    b.box('planks', (x0 + 3.4, y0 - .42, DECK + .90), (x0 + 6.4, y0 + .1, DECK + .95), .01, .95)      # the counter
-    for x in (x0 + 3.6, x0 + 6.2): b.rod('planks', [(x, y0 - .36, DECK + .9), (x, y0 - .02, DECK + .5)], .025, 6)
-    shutter = turn('x', 28)
-    for n in range(14): b.box('planks', (n * .19, -.95, 0), (n * .19 + .18, 0, .022), .004, chance.uniform(.7, .95), turned=shutter, at=(x0 + 3.55, y0 - .04, DECK + 2.0))
-    # The tin roof, in waves, with a sheet that has slipped.
-    for sheet, (u0, u1, slip, tilt) in enumerate(((-3.9, -1.9, 0, 0), (-1.95, .1, .12, .8), (.05, 2.1, 0, -.5), (2.05, 4.9, .05, .4))):
-        u, v = np.linspace(u0, u1, 65), np.linspace(-2.0 - slip, 3.9 - slip, 9)
-        height = lambda x, y: top + .82 - .155 * (y + 2.0) + .022 * np.sin(2 * np.pi * x / .125) + np.radians(tilt) * (x - u0) + .03 * np.sin(1.7 * y + sheet)
-        b.sheet('tin', np.stack([np.repeat(u[None], 9, 0), np.repeat(v[:, None], 65, 1), height(u[None], v[:, None])], -1), 1. - .08 * (sheet % 2), at=(.37 * sheet, .61 * sheet))
-    for y in (-1.8, .6, 3.5): b.box('planks', (-3.9, y - .05, top + .60 - .155 * (y + 2)), (4.8, y + .05, top + .74 - .155 * (y + 2)), .01, .6)
-    for x in (-3.6, 4.2): b.rod('bark', [(x, -1.8, DECK), (x, -1.8, top + .66)], .055, 8, .85)
-    b.solid_box((-3.9, -2.0, top + .5), (4.9, 3.9, top + .6), turn('x', -8.8))
-    # Rail, ladder, and what hangs and stands about.
-    for z in (DECK + .5, DECK + .98): b.rod('planks', [(-4.3, -3.6, z), (-1.45, -3.6, z + .02), (1.45, -3.6, z - .02)], .032, 6)
-    for x in (2.2, 2.75): b.rod('steel', [(x, -3.80, -1.6), (x, -3.80, DECK + .95), (x, -3.60, DECK + 1.05)], .022, 8)
-    for z in np.arange(-1.4, DECK, .30): b.rod('steel', [(2.2, -3.80, z), (2.75, -3.80, z)], .016, 6)
-    for x, y, m in ((-3.9, 2.9, 'red'), (-3.95, 2.2, 'rust'), (-3.8, .1, 'turquoise')):
-        b.turned(m, [(0, 0), (.285, 0), (.292, .03), (.285, .29), (.297, .30), (.285, .31), (.285, .58), (.297, .59), (.285, .60), (.292, .86), (.285, .88), (.27, .87), (0, .86)], (x, y, DECK), sides=26, shade=.95)
-        b.solid_box((x - .25, y - .25, DECK), (x + .25, y + .25, DECK + .88))
-    tyre = np.linspace(0, 2 * np.pi, 33)[:-1]
-    for x in (-3.2, -.2): b.rod('rubber', np.c_[x + .27 * np.cos(tyre), np.full(32, -3.86), DECK - .35 + .27 * np.sin(tyre)], .085, 10, closed=True), b.rod('rubber', [(x, -3.80, DECK - .1), (x, -3.70, DECK + .1)], .012, 5)
-    for x, long in ((x0 + .3, .9), (x0 + .55, .7), (x0 + 6.7, .8)): b.rod('steel', [(x, y0 - .06, DECK + 1.95), (x, y0 - .07, DECK + 1.95 - long), (x + .05, y0 - .10, DECK + 1.9 - long), (x + .08, y0 - .08, DECK + 1.98 - long)], .007, 6)
-    lantern(b, (-3.6, -2.0, top + .20))
-    sign(b, (-3.45, -2.12, top + .62), chance)
+    """The board over the shop on stilts whose owner is long gone, painted by hand and nailed to two posts. The shop itself is the game's."""
+    from street import lettering
+    b, chance, part = Build(71), np.random.default_rng(71), Build(2)
+    for z in (.02, .30, .58, .86): part.box('turquoise', (0, 0, z), (4.3, .035, z + .27), .01, chance.uniform(.8, 1.), turned=turn('y', chance.normal(0, .3)))
+    for word, foot, size in WORDS:
+        for _, line in lettering(word, size): part.rod('letters', np.c_[line[:, 0] + 2.15, np.full(len(line), -.004), line[:, 1] + foot], .021 if size > .4 else .013, 6)
+    x0, y, z = SIGN
+    b.add(part, SIGN, turn('y', 2.6))
+    for x in (x0 + .6, x0 + 4.0): b.rod('bark', [(x, y + .1, DECK - .05), (x, y + .1, z + 1.1)], .06, 10), b.solid_box((x - .06, y + .04, DECK), (x + .06, y + .16, z + 1.1))
     return b
 
 
-WORDS = (('AIRBOATS', .62, .46), ('SEE THE GATORS', .16, .27))
-
-
-def sign(b, at, chance):
-    """Painted by hand on two boards over the roof's edge."""
-    from street import lettering
-    part = Build(2)
-    for z in (.02, .30, .58, .86): part.box('turquoise', (0, 0, z), (4.3, .035, z + .27), .01, chance.uniform(.8, 1.), turned=turn('y', chance.normal(0, .3)))
-    for x in (.3, 4.0): part.rod('steel', [(x, .05, -.35), (x, .05, 1.1)], .025, 8)
-    for word, foot, size in WORDS:
-        for _, line in lettering(word, size): part.rod('letters', np.c_[line[:, 0] + 2.15, np.full(len(line), -.004), line[:, 1] + foot], .021 if size > .4 else .013, 6)
-    b.add(part, at, turn('y', 2.6))
 
 
 def boardwalk():
@@ -480,13 +382,6 @@ def boardwalk():
     return b
 
 
-def boat():
-    """An airboat that has sunk at its rope."""
-    b, loose = airboat.airboat()
-    for where, part in loose.values(): b.add(part, where)
-    return b
-
-
 # ---- pictures of it all ----
 
 def everything():
@@ -498,14 +393,8 @@ def everything():
     line = np.linspace(-60, 60, 81)
     x, y = np.meshgrid(line, line)
     b.sheet('mud', np.stack([x, y, ground(x, y)], -1), both=False)
-    mound, eggs = nest()
-    at = (*NEST, float(ground(*NEST)) + .02)
-    b.add(mound, at), b.add(eggs, at), b.add(stand(), (*HUT, 0), turn('z', HUT_TURN)), b.add(log(), (-6.5, 6.6, float(ground(-6.5, 6.6))), turn('z', 25))
-    b.add(boat(), (*SUNK, -.42), turn('z', 200) @ turn('y', 9) @ turn('x', -7))
+    b.add(stand(), (*HUT, 0), turn('z', HUT_TURN))
     return b
-
-
-SUNK = (18.4, -16.6)
 
 
 def shapes():

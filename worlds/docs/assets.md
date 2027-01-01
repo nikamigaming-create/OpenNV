@@ -30,5 +30,16 @@ The build also makes two kinds of files that nobody draws:
 
 ## King Tide
 
-The drowned hotels, the skyline, the broken causeways, the wrack that the water leaves behind, and the alligator, pelican and
-flamingo: neither game has Miami, and neither has these animals. What the games do have is being replaced now.
+From the games: the sheds, the docks and their piles, the steps, the street lamps, the bus, the Ferris wheel, the sunken boat, the fallen
+trees, the eggs, the fuel tank, the counters, the reception desk, its lamp, clock and bench, the doors.
+
+Ours, and why:
+
+- **The drowned hotels, the skyline, the broken causeways, the wrack** that the water leaves behind. Neither game has Miami.
+- **The alligator, the pelican, the flamingo**, and the plastic one on the lawn. Neither game has these animals.
+- **The airboat.** Neither game has one, and it has to drive.
+- **The green cypresses with moss.** The swamp trees of Point Lookout are bare and brown.
+- **The two pumps with their deck and roof.** The games have pumps only as part of a whole filling station.
+- **The neon words and painted boards.** They say our words.
+- **The pool and its track.** Scripts turn them on and off.
+- **The bell, the guest book and the walls of the night desk.** Its flooded stairs are the story.

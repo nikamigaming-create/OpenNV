@@ -415,16 +415,13 @@ def channel(b, line, wide=.13, deep=.10):
     b.sheet('red', np.stack([right + back, left + back]), .7, both=False)
 
 
+LAMPS = (-6.2, -22), (6.4, -14), (-6.4, -2), (6.2, 8), (-5.6, 54), (6.6, 58), (-6.2, 72), (6.3, 84)
+
+
 def street_lamps():
-    """The heads of the lamps along the drowned street, with wet feet."""
-    b = Build(51)
-    for x, y in ((-6.2, -22), (6.4, -14), (-6.4, -2), (6.2, 8), (-5.6, 54), (6.6, 58), (-6.2, 72), (6.3, 84)):
-        s, lean = -np.sign(x), b.chance.uniform(-.25, .25)
-        top = np.array((x + lean, y, 1.7))
-        b.rod('turquoise', [(x, y, -6), top - (0, 0, .5), top, top + (s * .5, 0, .35), top + (s * 1.5, 0, .38)], .06, 10, .9)
-        b.turned('turquoise', [(0, .12), (.16, .10), (.30, -.02), (.28, -.05)], top + (s * 1.6, 0, .36), sides=14), b.turned('glass', [(.26, -.05), (.18, -.15), (0, -.18)][::-1], top + (s * 1.6, 0, .36), sides=14)
-        b.rod('slime', [(x, y, -1), (x + lean * .4, y, .35)], .072, 10, .8)
-    return b
+    """The lamps along the drowned street, up to their necks in the sea: (name, place of its foot, way it looks). They lean out over the
+    water, high enough for a boat to pass below."""
+    return [(('street light', 'leaning light')[n % 2], (x, y, -4.4), 90 if x < 0 else -90) for n, (x, y) in enumerate(LAMPS)]
 
 
 def shoal():
@@ -465,7 +462,7 @@ def ways():
 def everything():
     """All of it in its place, to look at."""
     b, (frame, tubes) = Build(), sign()
-    for part in (hotel(), house(), bridge(), street_lamps(), shoal()): b.add(part)
+    for part in (hotel(), house(), bridge(), shoal()): b.add(part)
     b.add(plastic.flamingo(), PLASTIC, turn('z', PLASTIC_TURN))
     for part in (frame, *tubes.values()): b.add(part, SIGN, turn('z', SIGN_TURN))
     return b
