@@ -22,7 +22,7 @@ STREET = 27200, -14300, 560                                          # in the op
 PLUGINS, EXTRA_MODS, WISHES = ('FCBoston.esp',), desk.EXTRA_MODS, desk.WISHES
 DISPLAY = (1920, 1080)
 SAVE = 'FCBostonSelf'
-LINES, PAGES = 1194, dict(sex=470, race=470, face=554, hair=None)      # where the second line stands, and the line Randomize
+LINES, PAGES = 95, dict(sex='Female', race='Asian', face='Randomize', hair=None)
 ASKS = dict(name='player.GetName', woman='player.GetIsSex Female', race='player.GetRace', hair='GetHair rBase', eyes='GetEyes rBase', length='GetHairLength rBase')
 NEXT = f'ClickMenuButton "{desk.FACE}/RSM_next_button" 1'
 
@@ -48,21 +48,21 @@ def portrait(name):
     do('ToggleFirstPerson 1')
 
 
-def choose(y):
-    """Points at a line of the face maker's list, 1920 by 1080, and presses the left mouse button (256 among the script extender's keys)."""
+def line_of(words):
+    """The lines of all pages hang in one long list, and only those of this page show. So a line is found by its words, from the far end where the pages begin."""
+    for number in range(LINES, -1, -1):
+        line = f'{desk.FACE}/RSM_list_item:{number}'
+        if wire.script(f'begin function {{}}\nSetFunctionValue (GetUIString "{line}/RSM_list_item_text/string")\nend') == words:
+            return line
+    raise RuntimeError(f'The face maker has no line {words}')
+
+
+def choose(words):
     before = who()
-    do(f'SetCursorPos {LINES} {y}')
-    time.sleep(.5)
-    lit = wire.script('GetActiveUIComponentFullName')
-    for way in ('TapKey 256', f'ClickMenuButton "{lit}"', 'TapKey 28'):
-        do(way)
-        time.sleep(.8)
-        now = who()
-        if now != before:
-            return dict(lit=lit, way=way, changed=[k for k in now if now[k] != before[k]])
-        if y == PAGES['face']:                                   # a face by chance shows in the picture only
-            return dict(lit=lit, way=way)
-    return dict(lit=lit, way=None)
+    do(f'ClickMenuButton "{line_of(words)}"')
+    time.sleep(1)
+    now = who()
+    return [what for what in now if now[what] != before[what]]
 
 
 def made():
@@ -70,9 +70,9 @@ def made():
     desk.take_action('000A73')
     desk.require(wire.wait('race_menu', '1', 8), True, 'the face maker')
     time.sleep(1.5)
-    for page, y in PAGES.items():
-        if y:
-            say('page', page=page, **choose(y))
+    for page, words in PAGES.items():
+        if words:
+            say('page', page=page, line=words, changed=choose(words))
         wire.sight(OUT / f'self-page-{page}.png')
         wire.script(NEXT)
         time.sleep(1)
