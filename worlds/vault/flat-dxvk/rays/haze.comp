@@ -16,6 +16,7 @@ layout(local_size_x=8, local_size_y=8) in;
 layout(set=0, binding=7, std430) writeonly buffer Haze { uvec4 haze[]; };   // depth, lamps and sun, flashlight, what the air lets through
 
 const int Steps = 8;
+const float Calm = .3, Room = .15;                    // the glow of the open air is left alone up to the first and never adds more than both
 
 float grain(ivec3 c) {
     uvec3 v = uvec3(c)*uvec3(1597334677u,3812015801u,2798796415u);
@@ -65,8 +66,12 @@ vec4 outside(vec3 sight, float stop, float start) {
         sum += through*(1.-left)*(sky+(day && !blocked(place,eye.sun,.1,eye.reach) ? sunny : vec3(0)));
         through *= left;
     }
-    // Close to the sun it stays a colour and does not burn out to white.
-    return vec4(sum/(1.+max(sum.r,max(sum.g,sum.b))),through);
+    // Straight into a low sun the glow has a ceiling and turns paler, or the
+    // game's own glare on top of it makes one yellow wall of half the picture.
+    float most = max(sum.r,max(sum.g,sum.b)), plain = most/(1.+most);
+    if (most <= 0.) return vec4(0,0,0,through);
+    float held = plain < Calm ? plain : Calm+Room*(1.-exp(-(plain-Calm)/Room));
+    return vec4(mix(sum/most,vec3(1),.5*smoothstep(Calm,.85,plain))*held,through);
 }
 
 // How much of the flashlight's own light hangs in this line of sight, as in

@@ -114,27 +114,50 @@ vec3 strayed(vec3 from, vec3 n, uint which) {
     return dot(light,vec3(1)) > .002 && !blocked(from,to,.5,far-1.) ? light : vec3(0);
 }
 
-// The two strongest lamps of a place, each asked whether it can see it.
-vec3 lamps(vec3 from, vec3 n) {
-    vec3 best[2] = {vec3(0),vec3(0)}, ways[2] = {vec3(0),vec3(0)};
-    float power[2] = {.02,.02}, reach[2] = {0.,0.};
+struct Shine {
+    vec3 light, to;
+    float far, power;
+};
+
+// Ask the strongest lamp and let one of the others speak for the rest.
+vec3 lamps(vec3 from, vec3 n, uint lookIndex) {
+    uvec3 bits = floatBitsToUint(from);
+    uint seed = scramble(bits.x+scramble(bits.y+scramble(bits.z+eye.frame)));
+    seed = scramble(seed+lookIndex);
+    Shine best = Shine(vec3(0),vec3(0),0.,0.), other = best;
+    float rest = 0.;
     for (uint i=0; i<eye.lamps; ++i) {
         if (eye.lamp[i].own > 0.) continue;
-        vec3 to;
-        float far;
-        vec3 lamp = lampGives(i,from,n,to,far);
-        float sum = dot(lamp,vec3(1));
-        int slot = sum > power[0] ? 0 : sum > power[1] ? 1 : 2;
-        if (slot == 2) continue;
-        if (slot == 0) { best[1] = best[0]; ways[1] = ways[0]; power[1] = power[0]; reach[1] = reach[0]; }
-        best[slot] = lamp; ways[slot] = to; power[slot] = sum; reach[slot] = far;
+        Shine lamp;
+        lamp.light = lampGives(i,from,n,lamp.to,lamp.far);
+        lamp.power = dot(lamp.light,vec3(1));
+        if (lamp.power <= 0.) continue;
+
+        // When a stronger lamp takes its place, the old one joins the draw.
+        if (lamp.power > best.power) {
+            Shine old = best;
+            best = lamp;
+            lamp = old;
+            if (lamp.power == 0.) continue;
+        }
+        rest += lamp.power;
+        float roll = float(scramble(seed+i) >> 8)/16777216.;
+        if (other.power == 0. || roll*rest < lamp.power) other = lamp;
     }
+
+    // Faint lamps can still give enough light between them.
     vec3 sum = vec3(0);
-    for (int k=0; k<2; ++k) if (reach[k] > 0. && !lampBlocked(from,ways[k],.5,reach[k])) sum += best[k];
+    if (best.power <= .02 && rest <= .02) return sum;
+    if (!lampBlocked(from,best.to,.5,best.far)) sum += best.light;
+    if (rest > .02 && !lampBlocked(from,other.to,.5,other.far)) {
+        // Limit a lucky draw in a new cell. A lone lamp keeps its full light.
+        float limit = max(8.,best.power);
+        sum += other.light*(min(rest,limit)/other.power);
+    }
     return sum;
 }
 
-vec3 look(vec3 from, vec3 towards) {
+vec3 look(vec3 from, vec3 towards, uint lookIndex) {
     float far = eye.indoors == 0 ? 4000. : 2000.;
     rayQueryInitializeEXT(q,scene,Passing,Solid,from,.5,towards,far);
     follow();
@@ -147,7 +170,7 @@ vec3 look(vec3 from, vec3 towards) {
     vec3 n = cross(mat3(to)*(p[1]-p[0]),mat3(to)*(p[2]-p[0]));
     n = dot(n,n) > 0. ? normalize(n) : -towards;
     if (dot(n,towards) > 0.) n = -n;
-    vec3 place = from+towards*t+n*.5, light = lamps(place,n);
+    vec3 place = from+towards*t+n*.5, light = lamps(place,n,lookIndex);
     float sunny = dot(n,eye.sun);
     // In a room the game's sun is only a fill light, which no wall casts back.
     if (eye.indoors == 0 && sunny > 0. && dot(eye.sunColour,vec3(1)) > .01 && !blocked(place,eye.sun,.5,eye.reach))
@@ -175,7 +198,8 @@ void main() {
         bool asks = mine == Nowhere || cell[mine].count < New || (5*turn+eye.frame)%16 == 0;
         if (asks) {
             uint first = Looks*(turn+16*(mine == Nowhere ? 0 : cell[mine].count));
-            for (uint i=0; i<Looks; ++i) found += look(from,way(first+i,n));
+            for (uint i=0; i<Looks; ++i)
+                found += look(from,way(first+i,n),i);
             found /= float(Looks);
         }
         if (mine != Nowhere) {

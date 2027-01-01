@@ -69,6 +69,7 @@ def patch(output, replace):
 ''')
     before(device, '    // Head 0 presents last since it paces the whole adapter group.', '''
     if (m_openNvLight) {
+      m_openNvLight->missing();
       m_openNvLight->shaded = false;
       m_openNvLight->draws = 0;
       m_openNvLight->world = nullptr;
@@ -76,7 +77,9 @@ def patch(output, replace):
     }
 ''')
     before(device, '    // Need to update texture masks', '''
+    // Shadow maps can be wider than the picture, but only the world is drawn in HDR.
     if (m_openNvLight && m_state.renderTargets[0] != nullptr
+        && m_state.renderTargets[0]->GetCommonTexture()->Desc()->Format == D3D9Format::A16B16G16R16F
         && m_state.renderStates[D3DRS_ZENABLE] && m_state.renderStates[D3DRS_ZWRITEENABLE])
       m_openNvLight->drew(m_state.renderTargets[0].ptr(),m_state.renderTargets[0]->GetCommonTexture()->Desc()->Width,
                           m_state.vsConsts->fConsts[14].data);
@@ -93,6 +96,7 @@ def patch(output, replace):
     // Before that it may leave this target for a copy or for glow, when
     // water or something shimmering is in view, so the target is remembered.
     if (m_openNvLight && (Flags & D3DCLEAR_ZBUFFER)) {
+      m_openNvLight->cleared(Count,Flags,Z,m_state.renderTargets[0].ptr(),extent.width);
       m_openNvLight->draws = 0;
       if (!m_openNvLight->shaded && !Count && !offset.x && !offset.y &&
           Flags == D3DCLEAR_ZBUFFER && Z == 1.0f &&
