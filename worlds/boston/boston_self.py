@@ -77,6 +77,10 @@ def same(where, character):
 
 
 def run(profile):
+    person.asked_about(play, OUT)
+
+
+def play():
     (OUT / 'self.txt').unlink(missing_ok=True)
     room.enter('FCVault')
     do('SetInCharGen 0', 'set GameHour to 13', person.NO_FALLS)

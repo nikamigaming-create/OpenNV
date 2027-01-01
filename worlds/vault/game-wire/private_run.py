@@ -200,7 +200,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('test', choices=['locker', 'origin', 'squad_wire', 'crew_walk', 'ring_trip', 'highway_wire', 'mission_wire', 'classic_wire', 'water_wire',
                                         'station', 'arcade_trip', 'license_wire', 'machine_wire', 'rt_trial', 'survey_wire',
-                                        'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire', 'clinic_wire', 'discharge_wire', 'bedside_wire', 'use_wire', 'opening_flat', 'hill_wire', 'live_wire', 'birth_wire', 'home_wire', 'second_wire', 'land_wire', 'intro_wire', 'stream_wire', 'mojave_loop', 'graphics_wire', 'cockpit', 'boston_walk', 'boston_quest', 'boston_vr'])
+                                        'studio_start', 'road_wire', 'camera_wire', 'commission_wire', 'trip_wire', 'clinic_wire', 'discharge_wire', 'bedside_wire', 'use_wire', 'opening_flat', 'hill_wire', 'live_wire', 'birth_wire', 'home_wire', 'second_wire', 'land_wire', 'intro_wire', 'stream_wire', 'mojave_loop', 'graphics_wire', 'cockpit', 'boston_walk', 'boston_quest', 'boston_vr', 'boston_compile', 'boston_self'])
     parser.add_argument('--trials', type=Path, default=LOCAL.parent / 'mods/high-water/trials')
     parser.add_argument('--target', choices=['new-vegas', 'ttw'], default='new-vegas')
     parser.add_argument('--hall', type=Path, default=LOCAL / 'map-world/hall')

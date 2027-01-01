@@ -99,22 +99,6 @@ def understood():
     say('understood', files=len(files), not_taken=bad, lines_not_taken=sorted({x for x in steps if not taken([x])}), whole=taken(steps))
 
 
-def questions(minutes=5):
-    """Keeps the failed game open for questions: one script in ask.txt at a time, its answer in told.txt."""
-    asked, end = OUT / 'ask.txt', time.monotonic() + 60 * minutes
-    asked.unlink(missing_ok=True)
-    say('open for questions', minutes=minutes)
-    while time.monotonic() < end:
-        if asked.exists():
-            time.sleep(.1)
-            text = asked.read_text()
-            asked.unlink()
-            if text.strip() == 'end':
-                return
-            (OUT / 'told.txt').write_text(str(wire.script(text)))
-        time.sleep(.1)
-
-
 def menu(number):
     return lambda: wire.script('GetActiveMenuMode') in (number, number + '.0')
 
@@ -188,13 +172,7 @@ def read_note():
 
 
 def run(profile):
-    try:
-        play()
-    except Exception as why:
-        say('failed', why=str(why))
-        if os.environ.get('FC_BOSTON_ASK'):
-            questions()
-        raise
+    person.asked_about(play, OUT)
 
 
 def play():

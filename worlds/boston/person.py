@@ -1,6 +1,7 @@
 """What the trials let the player do in a private New Vegas: he holds his own forward key, and the trial turns his head where a player has the mouse."""
 import json
 import math
+import os
 import time
 
 import private_keys
@@ -103,3 +104,25 @@ def follow(way, near=NEAR, helped=True):
     finally:
         private_keys.set_key(0)
     return stuck
+
+
+def asked_about(play, folder, minutes=5):
+    """Plays. With FC_BOSTON_ASK a failed game stays open for questions: one script in ask.txt at a time, its answer in told.txt, and `end` to stop."""
+    try:
+        return play()
+    except Exception as why:
+        print('Boston failed', why, flush=True)
+        if not os.environ.get('FC_BOSTON_ASK'):
+            raise
+        asked, end = folder / 'ask.txt', time.monotonic() + 60 * minutes
+        asked.unlink(missing_ok=True)
+        print('Boston open for questions', minutes, flush=True)
+        while time.monotonic() < end:
+            time.sleep(.1)
+            if asked.exists():
+                text = asked.read_text()
+                asked.unlink()
+                if text.strip() == 'end':
+                    break
+                (folder / 'told.txt').write_text(str(wire.script(text)))
+        raise
