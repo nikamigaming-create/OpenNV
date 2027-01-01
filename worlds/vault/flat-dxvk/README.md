@@ -43,7 +43,7 @@ Use the separate local slot with the installed TTW content, the OpenNV profile a
 
 From the project checkout, with the game closed, use `python -B worlds/vault/flat-dxvk/playtest.py --check` to check an existing installation. Use `--install` only for a fresh slot. The installer refuses an existing destination. The standard build is independent of the experimental lighting pair.
 
-The optional `build.cmd --rays` builds a separate x86 renderer and a 64-bit Vulkan helper for hardware ray queries on the same adapter. Keep `RayStrength=0` for the regular renderer. The optional `--install-lighting` argument takes the verified folder containing the DLL, worker and receipt. Stereo keeps its own renderer.
+To play with ray-traced light, run `Play TTW 4K - Ray light.cmd` in the same directory. `Light` in `Flat.ini` does the same for the ordinary launcher, from 0 to 150 percent. `build.cmd --rays` builds the x86 renderer and a 64-bit Vulkan helper for hardware ray queries on the same card. `--install-lighting <folder> --mod <folder>` puts a checked build and the matching mod into the playtest, and leaves settings and saves alone. Stereo keeps its own renderer.
 
 `d3d9.openNvRayView` chooses what it does:
 
