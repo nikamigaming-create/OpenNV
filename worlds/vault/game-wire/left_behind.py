@@ -1,7 +1,6 @@
 """Clears up after runs that were ended from outside, as when the player starts the game. Those could not do it themselves."""
 import ctypes
 import os
-import shutil
 
 NOTE = 'run.txt'
 MAY_WAIT, ENDED = 0x100000, 0
@@ -24,10 +23,11 @@ def alive(number):
         kernel.CloseHandle(handle)
 
 
-def sweep(folder, clean):
-    """Removes each folder whose run has ended. `clean` takes the links away first. A folder nobody signed stays: it may be somebody's."""
+def sweep(folder, unlink, clean):
+    """Removes each folder whose run has ended. First every link in it goes, wherever it is: some lead to the player's own files.
+    A folder nobody signed stays: it may be somebody's."""
     for root in folder.glob('private-wire-*'):
         note = root / NOTE
         if note.is_file() and not alive(int(note.read_text())):
-            clean(root / 'organizer')
-            shutil.rmtree(root)
+            unlink(root)
+            clean(root)
