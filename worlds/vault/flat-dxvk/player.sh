@@ -3,17 +3,32 @@
 # any current test and do not impose a test timeout on a personal game.
 set -eu
 lane=${LANE_DIR:-/d/code/OpenNV/local/bench/lane}
-turn=D:/code/ttwvr-seated-controls/tools/turn.py
+turn=${PC_TURN_TOOL:-D:/code/ttwvr-seated-controls/tools/turn.py}
 mkdir -p "$lane"
 ticket="$lane/000-$(date +%s)-$(printf '%06d' $$)"
 printf '%d 1\n' $$ > "$ticket"
 trap 'rm -f "$ticket"' EXIT
-echo 'Waiting for the current test to finish. Your game will open next.'
+since=$SECONDS
+waiting() {   # the first time, and then every ten seconds
+  local waited=$((SECONDS - since))
+  [ $waited -eq 0 ] || [ $waited -ge $((told + 10)) ] || return 0
+  told=$waited
+  printf '%s is using the PC. Your game opens by itself as soon as it ends, usually within 10 minutes. Waited %d:%02d so far.\n' \
+    "$1" $((waited / 60)) $((waited % 60))
+}
+game_open() { ${GAME_LIST:-tasklist.exe} 2>/dev/null | grep -qi '^FalloutNV.exe'; }
+told=0
 while ! mkdir "$lane.running" 2>/dev/null; do
   if read -r owner < "$lane.running/pid" 2>/dev/null && ! kill -0 "$owner" 2>/dev/null; then
-    echo 'Stale test lock. Check for a running game before starting.' >&2
-    exit 1
+    if game_open; then
+      echo 'A stopped test left its game open. Close that game first, then start yours again.' >&2
+      exit 1
+    fi
+    rm -f "$lane.running/pid"
+    rmdir "$lane.running" 2>/dev/null || true
+    continue
   fi
+  waiting 'A test game'
   sleep 1
 done
 # Use the same atomic claim as lane.sh. A tester already between reading
@@ -28,6 +43,7 @@ release_player() {
 }
 trap release_player EXIT
 if [ -f "$turn" ]; then
-  until python "$turn" take opennv --minutes 20 --wait 8 >/dev/null; do :; done
+  until python "$turn" take opennv --minutes 20 --wait 8 >/dev/null; do waiting 'Another project'; done
 fi
+echo 'Opening your game.'
 python -B -u launcher/playtest.py --play "$@"
