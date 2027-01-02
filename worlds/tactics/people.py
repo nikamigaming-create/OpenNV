@@ -26,6 +26,7 @@ LOOKS = (
     (r'.*Dog.*', r'CrDog'),
     (r'.*Brahmin.*', r'CrBrahmin'),
 )
+STAY = 0xff29b           # New Vegas's own day around one spot that no fight, shot or stranger calls away from it
 FORMS = {b'INAM', b'VTCK', b'TPLT', b'RNAM', b'CNAM', b'PNAM', b'HNAM', b'ENAM', b'ZNAM', b'SPLO', b'EITM', b'LNAM', b'CSCR', b'CNTO', b'PKID', b'SNAM'}
 OURS = {b'EDID', b'FULL', b'SCRI', b'SNAM', b'PKID', b'DEST', b'DMDL'}      # what a copy does not take over
 OWN_WORD = 0x4 | 0x10 | 0x20 | 0x80 | 0x200                                 # sides, temper, day, name and script are no longer the pattern's
@@ -151,7 +152,8 @@ class People:
                 stays = quiet and needed
                 value = bytes([0 if quiet else 1, 4 if stays else 1 if quiet else 3]) + value[2:14] + bytes([0 if stays else value[14]]) + value[15:]
             if key in (b'CNAM', b'DATA') and 'day' not in done:
-                out += sub('PKID', SANDBOX)
+                # Most people walk over to watch a fight. Whoever has something to say stays where the player is sent.
+                out += sub('PKID', STAY if quiet and needed else SANDBOX)
                 done.add('day')
             out += sub(key.decode(), value)
             if key == b'OBND': out += sub('FULL', called)
