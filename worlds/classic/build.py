@@ -72,20 +72,25 @@ def worldspace(key,title,g,world,cells,fixed,loose):
 
 def payload(campaign,loose=False):
     """The plugin's name and every built file of one world. What is in its archives is left out, unless asked for."""
-    folder=output(campaign);esp=BOOKS[campaign][0];packs=[folder/f'{Path(esp).stem} - {part}.bsa' for part in ARCHIVES]
+    folder=output(campaign);esp=BOOKS[campaign][0];packs=[pack for part in ARCHIVES for pack in volumes_of(folder,esp,part)]
     if not (folder/esp).is_file():raise RuntimeError(f'Build {campaign} first')
-    return esp,{r:f for f in folder.rglob('*') if f.is_file() for r in [f.relative_to(folder)] if (f not in packs if loose else not packs[0].exists() or r.parts[0] not in PACKED)}
+    return esp,{r:f for f in folder.rglob('*') if f.is_file() for r in [f.relative_to(folder)] if (f not in packs if loose else not packs or r.parts[0] not in PACKED)}
 PACKED=('meshes','textures')
 FAR,JOINED=('landscape','lod'),('FCWorlds','blocks')
-# Together they would pass the two gigabytes that the game can read.
 ARCHIVES={'Main':lambda parts:parts[1:3] not in (FAR,JOINED),'Far':lambda parts:parts[1:3]==FAR,'Blocks':lambda parts:parts[1:3]==JOINED}
+def volumes_of(folder,esp,part):
+    """The archives that hold one part of a land: 'Main', and 'Main 2' when one is not enough."""
+    return sorted(folder.glob(f'{Path(esp).stem} - {part}.bsa'))+sorted(folder.glob(f'{Path(esp).stem} - {part} [0-9].bsa'))
 def bundle(campaign):
-    """Thousands of small models and pictures in two archives. The game and the installer both open them far sooner."""
-    from .archive import write as archive
+    """Thousands of small models and pictures in a few archives. The game and the installer both open them far sooner."""
+    from .archive import volumes,write as archive
     folder=output(campaign);files={f.relative_to(folder):f for p in PACKED for f in (folder/p).rglob('*') if f.is_file()}
     for part,belongs in ARCHIVES.items():
-        pack=folder/f'{Path(BOOKS[campaign][0]).stem} - {part}.bsa';n,kept=archive(pack,{str(r):f for r,f in files.items() if belongs(r.parts)},3)
-        print(f'  {pack.name}: {n} files, {kept} different, {pack.stat().st_size/1e6:.0f} MB',flush=True)
+        old=set(volumes_of(folder,BOOKS[campaign][0],part))
+        for number,held in enumerate(volumes({str(r):f for r,f in files.items() if belongs(r.parts)}),1):
+            pack=folder/f"{Path(BOOKS[campaign][0]).stem} - {part}{f' {number}' if number>1 else ''}.bsa";n,kept=archive(pack,held,3);old.discard(pack)
+            print(f'  {pack.name}: {n} files, {kept} different, {pack.stat().st_size/1e6:.0f} MB',flush=True)
+        for pack in old:pack.unlink()
 
 class Writer:
     """Writes the models of a land town by town. All of them at once would need more memory than most computers have."""
