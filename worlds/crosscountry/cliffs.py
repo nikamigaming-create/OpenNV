@@ -17,6 +17,7 @@ SEEN, TALL = 2500, 400                          # how near to a road a wall coun
 CLEAR = 240                                     # from the middle of a road to the nearest stone
 EDGE = 300                                      # as far a piece may reach into a yard or the place of a scene, whose wall it covers
 SHOWS = 260                                     # how much of a piece has to stand out above the spot that it is there for
+BANK = 1700                                     # how far beside the wings of a tunnel no stone stands
 STEP = 128
 
 
@@ -38,6 +39,8 @@ def walls(surface):
         # The wall of a tunnel hides what is steep behind it and its wings, and nobody ever sees the far side of the range.
         if wide > 1e6:
             wanted &= ~((back > ENDS_AT - 100) & (beside < SPREAD + 100)) & ~(back > 3600)
+            # Beside the wings the bank is soft, and a stone on it would stand half in the air over the heads of those who drive in.
+            wanted &= ~((back > -200) & (beside < WING + BANK))
         else:
             wanted &= ~((back > -200) & (back < 5000) & (beside < WING + 2600)) & ~((back > 2300) & (beside < wide))
     found = np.stack([field[wanted] for field in (x, y, high, down_x, down_y, steep)], 1)

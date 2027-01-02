@@ -145,5 +145,5 @@ def fixtures(gate):
         data+=marker(k+7,'The Long Haul - '+g.title,desk(0,-186,45),icon=3)
     else:
         data+=add(6,SELF+0x1108,desk(45,87,-5),scale=.95)
-        data+=marker(k+7,'Exit - '+g.title+(' (low)' if g.idx%2 else ' (high)'),desk(0,-186,34),icon=3)
+        data+=marker(k+7,g.title+' Tunnel, '+('Low' if g.idx%2 else 'High')+' Road',desk(0,-186,34),icon=3)
     return data
