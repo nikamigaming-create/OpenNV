@@ -245,7 +245,7 @@ def main():
         return 0
     if os.environ.get('FC_TTW_ONLY') != '1' and not (args.hall / 'OpenNV.esp').is_file():
         parser.error('Missing hall build')
-    left_behind.sweep(LOCAL, flat.clean)
+    left_behind.sweep(LOCAL, flat.unlink, flat.clean)
     with tempfile.TemporaryDirectory(dir=LOCAL, prefix='private-wire-') as scratch:
         root = Path(scratch)
         left_behind.sign(root)

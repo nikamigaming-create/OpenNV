@@ -210,6 +210,11 @@ def run(folder, pid, trial):
         show('off')
         scout(folder)
         return
+    if os.environ.get('SPEED_TABLE') == '1':
+        import speed_table
+        speed_table.run()
+        trial.say('complete')
+        return
     if os.environ.get('GRASS_POP') == '1':
         import grass_pop
         grass_pop.run(folder)

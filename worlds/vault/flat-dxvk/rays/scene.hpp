@@ -243,13 +243,19 @@ struct Scene : RcObject {
     vk.fn->vkUpdateDescriptorSets(vk.dev,1,&picture,0,nullptr);
   }
 
+  // As in light.glsl: the moon is the only light of the sky that is bluer than it is red.
+  static float night(const Eye& eye) {
+    const float t = std::clamp((eye.sunColour[2]/std::max(eye.sunColour[0],1e-3f)-1.05f)/.15f,0.f,1.f);
+    return t*t*(3-2*t);
+  }
+
   struct Lens {
     View view;
     float nearest, farthest, torch;
     Fog fog;
-    float left, width, top, height;
+    float left, width, top, height, night;
   };
-  static_assert(sizeof(Lens) == 84);
+  static_assert(sizeof(Lens) == 88);
 
   void preparePipelines() {
     Shader vs(vk,VK_SHADER_STAGE_VERTEX_BIT,openNvTriangle);
@@ -479,7 +485,8 @@ struct Scene : RcObject {
     };
     if (torch || data.mode >= Light) keepPicture();
     const Eye eye = world ? world->eye : Eye{};
-    const Lens lens{data,world ? eye.nearest : 1.f,world ? eye.farthest : 1.f,torch ? 1.f : 0.f,fog,eye.left,eye.width,eye.top,eye.height};
+    const float late = world && !eye.indoors && data.mode >= Light ? night(eye) : 0.f;
+    const Lens lens{data,world ? eye.nearest : 1.f,world ? eye.farthest : 1.f,torch ? 1.f : 0.f,fog,eye.left,eye.width,eye.top,eye.height,late};
     f->vkCmdPushConstants(cmd,layout,stages,0,sizeof(lens),&lens);
     VkRenderingAttachmentInfo output = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     output.imageView = attachment;

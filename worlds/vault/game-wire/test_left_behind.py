@@ -12,6 +12,9 @@ import flat_game
 import left_behind
 
 
+LINKS = 'organizer/mods/Linked', 'game/Data/Linked', 'Linked'
+
+
 class Sweep(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -23,8 +26,9 @@ class Sweep(unittest.TestCase):
 
     def scratch(self, name, number):
         root = self.home / f'private-wire-{name}'
-        (root / 'organizer/mods').mkdir(parents=True)
-        subprocess.run(['cmd', '/c', 'mklink', '/J', str(root / 'organizer/mods/Linked'), str(self.mod)], check=True, capture_output=True)
+        for place in LINKS:
+            (root / place).parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(['cmd', '/c', 'mklink', '/J', str(root / place), str(self.mod)], check=True, capture_output=True)
         if number:
             (root / 'run.txt').write_text(str(number))
         return root
@@ -33,13 +37,17 @@ class Sweep(unittest.TestCase):
         ended = subprocess.Popen([sys.executable, '-c', ''])
         ended.wait()
         left, running, unsigned = self.scratch('left', ended.pid), self.scratch('running', os.getpid()), self.scratch('unsigned', None)
-        left_behind.sweep(self.home, flat_game.clean)
+
+        def clean(root):
+            self.assertFalse(any((root / place).exists() for place in LINKS), 'a link was still there when the deleting began')
+            flat_game.clean(root)
+        left_behind.sweep(self.home, flat_game.unlink, clean)
         self.assertFalse(left.exists())
         self.assertTrue(running.exists())
         self.assertTrue(unsigned.exists())
         self.assertEqual((self.mod / 'kept.txt').read_text(), 'mine')
         for root in (running, unsigned):                                # the folder is removed without what is behind the links
-            os.rmdir(root / 'organizer/mods/Linked')
+            flat_game.unlink(root)
 
 
 if __name__ == '__main__':

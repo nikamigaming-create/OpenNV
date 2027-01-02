@@ -18,6 +18,7 @@ layout(push_constant) uniform View {
     float torch;        // is the flashlight on
     float fogFar, fogSpan, fogPower, fogRed, fogGreen, fogBlue;
     float left, width, top, height;
+    float night;        // the game's own fog darkens with the land
 } view;
 layout(set=0, binding=0, std430) readonly buffer Depth { uint depth[]; };
 layout(set=0, binding=3, std430) readonly buffer Shade { uint result[]; };   // depth, share, air, flashlight, light, what the air lets through, movement
@@ -86,6 +87,7 @@ void main() {
         float thick = fogged(gl_FragCoord.xy,z);
         fog = min(drawn,vec3(view.fogRed,view.fogGreen,view.fogBlue)*thick);
         drawn -= fog;
+        fog *= 1.-.5*view.night;
         given *= 1.-.95*thick;
     }
     // Nothing throws back more light than falls on it. What is brighter than
