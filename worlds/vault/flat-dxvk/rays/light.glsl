@@ -96,6 +96,9 @@ vec3 skyward() {
     return normalize(vec3(eye.sun.xy,max(eye.sun.z,.75*night())));
 }
 
+// How much of the night's even light, of its moon and of its sky is left. The dark stays dark, and the lamps are what one sees by.
+const float NightFill = .4, NightMoon = .55, NightFar = .5, NightSky = .7;
+
 const float Reach = 3.;     // in the lamp's own radius, for the lamps that reach furthest
 
 // The same lamp as a real one would shine: much stronger close by, and on past
@@ -143,7 +146,7 @@ vec3 flashlight(vec3 from, vec3 n, float near) {
 // What the nearest lamp gives to a bit of dust in the air, which has no side to face with.
 vec3 inAir(vec3 from) {
     vec3 sum = vec3(0), best = vec3(0), to = vec3(0);
-    float power = .02, reach = 0.;
+    float power = .02, reach = 0., late = night();
     for (uint i=0; i<eye.lamps; ++i) {
         if (eye.lamp[i].own > 0.) continue;
         vec3 there = eye.lamp[i].place-from;
@@ -151,9 +154,12 @@ vec3 inAir(vec3 from) {
         if (share >= 1.) continue;
         float fade = 1.-share*share;
         vec3 lamp = eye.lamp[i].colour*fade*fade;
+        // At night the glow is thick around the bulb and thin further out. The
+        // big lamps that only fill a street stay out, or they lay a veil over the sky.
+        lamp *= mix(1.,4./(1.+24.*share*share)*(1.-.85*smoothstep(500.,1100.,eye.lamp[i].radius)),late);
         float all = dot(lamp,vec3(1));
         if (all > power) { power = all; best = lamp; to = there; reach = away; }
     }
-    if (reach > 0. && !blocked(from,to/max(reach,1e-3),.1,reach-min(32.,reach*.35))) sum += best*(1.+night());
+    if (reach > 0. && !blocked(from,to/max(reach,1e-3),.1,reach-min(32.,reach*.35))) sum += best*(1.+late);
     return sum;
 }
