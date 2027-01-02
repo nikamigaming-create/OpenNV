@@ -27,6 +27,12 @@ class Pop(unittest.TestCase):
         rough = np.random.default_rng(5).integers(0, 255, (200, 40, 40), np.uint8)
         self.assertEqual(grass_pop.later(rough[7:190], rough[:183]), 7)
 
+    def test_a_rock_that_springs_up_is_seen_once(self):
+        film = [ground()] * 12 + [self.films(0)[0][0]] * 18
+        jumps = grass_pop.sprang([grass_pop.change(film, i) for i in range(grass_pop.STEP, len(film))])
+        self.assertGreater(max(j.sum() for j in jumps), 8)
+        self.assertEqual(sum(grass_pop.sprang([grass_pop.change([ground()] * 20, i) for i in range(3, 20)])).sum(), 0)
+
     def test_the_way_starts_before_a_border(self):
         for route in grass_pop.ROUTES:
             self.assertEqual(-grass_pop.start(route)[1] % grass_pop.CELL, grass_pop.BEFORE)

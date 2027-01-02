@@ -1,4 +1,4 @@
-"""Does grass pop in? The same level flight low over open land, past the border of a cell, with the grass fading out at different distances.
+"""Does grass pop in, or anything else? The same level flight low over open land, past the border of a cell, with the grass fading out at different distances.
 
 New land comes in two cells ahead, 8192 units at the least. Grass that is still drawn there at full strength appears all at once.
 One flight leaves the grass out. What another shows beyond that one, picture for picture, is its grass.
@@ -20,9 +20,11 @@ SECONDS, BEFORE = 6, 1800                               # units to go to the bor
 ABOVE, DOWN = 200, 4                                    # units over the highest ground on the way, and degrees
 CUT = 896, 900, 2048, 640                               # left, top, width and height in the 4K picture: the land up to the horizon
 APART, AREA, VISIBLE = 6, 8, 12                         # pictures, pixels, and of 255
+STEP, BLOCK, JUMP, QUIET = 3, 16, 7, 3                   # pictures, pixels, and of 255
 SLACK = 45                                              # pictures one film may begin later than another
 # The cell to start from, going north, and units a second: 300 is a run.
-ROUTES = {'novac': (0, -22, 600), 'dry': (-14, -22, 600), 'hills': (-6, -20, 600), 'fast': (-10, -22, 1100)}
+ROUTES = {'novac': (0, -22, 600), 'dry': (-14, -22, 600), 'hills': (-6, -20, 600), 'fast': (-10, -22, 1100),
+          'goodsprings': (-18, -2, 600), 'east': (4, -16, 600)}
 # Where the grass begins to fade and over how far. None leaves the grass out.
 TAKES = {'bare': None, 'late': (11200, 1000), 'early': (7000, 1000), 'soft': (4600, 3400)}
 
@@ -60,6 +62,25 @@ def came(film, bare, at):
     return float(((now > .25) & (before < .05))[3:-3, 3:-3].mean()) * 100
 
 
+def change(film, at):
+    """How much each small area differs from a moment ago, beyond the motion. Where something near slid over it, nobody can say: that counts as unquiet."""
+    here, before = film[at], film[at - STEP]
+    flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+    there, back = flow.calc(here, before, None), flow.calc(before, here, None)
+    y, x = np.mgrid[:here.shape[0], :here.shape[1]].astype(np.float32)
+    to = x + there[..., 0], y + there[..., 1]
+    moved = cv2.remap(before, *to, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    lost = np.linalg.norm(there + cv2.remap(back, *to, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(99, 99)), axis=2) > 2
+    small = lambda image: cv2.resize(image.astype(np.float32), None, fx=1 / BLOCK, fy=1 / BLOCK, interpolation=cv2.INTER_AREA)
+    return small(cv2.absdiff(here, moved)), cv2.dilate(small(lost), np.ones((5, 5))) > .1
+
+
+def sprang(changes):
+    """Areas that changed all at once and were quiet before and after, for each picture. What walks or sways is never quiet."""
+    return [(here > JUMP) & (cv2.dilate(before, np.ones((3, 3))) < QUIET) & (after < QUIET) & ~slid_before & ~slid_after
+            for (before, slid_before), (here, _), (after, slid_after) in zip(changes, changes[STEP + 1:], changes[2 * STEP + 2:])]
+
+
 def fade(take):
     far = TAKES[take] or TAKES['late']
     stream_wire.checked(f'SetNumericINISetting "fGrassStartFadeDistance:Grass" {far[0]}', f'SetNumericINISetting "fGrassFadeRange:Grass" {far[1]}')
@@ -85,7 +106,7 @@ def glide(route, take):
 
 def run(folder):
     grass_calm.CUT = CUT
-    grass_calm.show('steadied')
+    grass_calm.show(os.environ.get('GRASS_LIGHT') or 'steadied')
     for route in os.environ.get('GRASS_PLACES', '').split() or ROUTES:
         # Set down far away by a script, the player would stand on land without its fine ground and its grass.
         wire.order('console', 'cow WastelandNV %d %d' % ROUTES[route][:2], 60)
@@ -97,6 +118,16 @@ def run(folder):
         bare = [cv2.cvtColor(p, cv2.COLOR_BGR2GRAY) for p in flights.pop('bare')]
         for take, pictures in flights.items():
             film = [cv2.cvtColor(p, cv2.COLOR_BGR2GRAY) for p in pictures]
+            with ThreadPoolExecutor(8) as pool:
+                jumps = sprang(list(pool.map(lambda i: change(film, i), range(STEP, len(film)))))
+            areas = [int(j.sum()) for j in jumps]
+            top = sorted(range(len(areas)), key=lambda i: -areas[i])[:3]
+            print('Scenery pop', route, take, 'areas', sum(areas), 'at', *(f'{i + 2 * STEP + 1}:{areas[i]}' for i in top), flush=True)
+            here = top[0] + 2 * STEP + 1
+            marked = pictures[here].copy()
+            for y, x in zip(*np.nonzero(jumps[top[0]])):
+                cv2.rectangle(marked, (x * BLOCK, y * BLOCK), ((x + 1) * BLOCK, (y + 1) * BLOCK), (0, 0, 255), 1)
+            cv2.imwrite(str(folder / f'{route}-{take}-scenery.jpg'), np.vstack([pictures[here - STEP - 1], marked]))
             shift = later(film, bare)
             pairs = [(i - shift, i) for i in range(len(bare)) if 0 <= i - shift < len(film)]
             film, same = [film[a] for a, _ in pairs], [bare[b] for _, b in pairs]

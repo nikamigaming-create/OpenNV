@@ -18,9 +18,10 @@ import wire
 PLUGIN = 'FalloutNV.esm'
 HOUSE_OUT, HOUSE_IN, SALOON_IN, SALOON_OUT = '103E61', '103E69', '10636F', '10618E'          # doors with a place behind them
 CHAIR, SUNNY, GECKO = '1059B0', '104E85', '10CD73'
-AIM, PIP_BOY, VATS = 6, 14, 16                                          # the game's own controls
+AIM, VIEW, PIP_BOY, VATS = 6, 13, 14, 16                                          # the game's own controls
 LEAST = .9                                                              # of the pictures of a second
 CHANGE = .8                                                             # of 255, on average over the picture
+SETTLED = 3                                                             # of 255: how far the brightness may still move after a change of view
 
 
 def tallies(text):
@@ -118,6 +119,51 @@ class Steps:
         except RuntimeError as reason:
             self.rows.append(dict(step=name, passed=False, reason=str(reason)))
             print('Light step', json.dumps(self.rows[-1]), flush=True)
+
+
+def first():
+    return bool(float(wire.script('IsPC1stPerson')))
+
+
+def switching(steps):
+    """Back and forth between the views on the grass, with the player's own key."""
+    eyes(1)
+    seen, moved = len(light_views.renderer_log()), []
+    shot = steps.folder / 'switch.png'
+    for turn in range(8):
+        before = first()
+        tap(VIEW)
+        time.sleep(.5)
+        bright = []
+        for _ in range(2):
+            if wire.sight(shot) is not True:
+                raise RuntimeError('No picture while the view changes')
+            bright.append(float(cv2.imread(str(shot)).mean()))
+            time.sleep(1.5)
+        if first() == before:
+            raise RuntimeError('The view key did nothing')
+        moved.append(round(abs(bright[1] - bright[0]), 2))
+    shot.unlink()
+    lit = tallies(light_views.renderer_log()[seen:])
+    row = dict(step='switching', lit=min(lit, default=0), moved=max(moved), passed=min(lit, default=0) >= LEAST and max(moved) <= SETTLED)
+    steps.rows.append(row)
+    print('Light step', json.dumps(row), moved, flush=True)
+    eyes(1)
+
+
+def doors_in_third(steps):
+    """In and out of the house without ever leaving third person, and nothing touched after the door."""
+    eyes(1)
+    tap(VIEW)
+    time.sleep(1.5)
+    for name, number in (('house-from-third', HOUSE_IN), ('goodsprings-from-third', HOUSE_OUT)):
+        if first():
+            raise RuntimeError('Not in third person before the door to ' + name)
+        through(number)
+        steps.check(name)
+        if first():
+            raise RuntimeError('The game went to first person behind the door to ' + name)
+    eyes(1)
 
 
 def menu(steps, name, control):
@@ -258,7 +304,7 @@ def run(folder, pid, trial):
             steps.both(name)
         if name == 'saloon' and wanted('talk'):
             steps.attempt('talk', lambda: talk(steps))
-    for name, step in (('sky', sky), ('aim', aim), ('vats', vats), ('loaded', again), ('river', lambda it: water(it, 'river', '18 -12')), ('lake', lambda it: water(it, 'lake', '14 10'))):
+    for name, step in (('switching', switching), ('third-doors', doors_in_third), ('sky', sky), ('aim', aim), ('vats', vats), ('loaded', again), ('river', lambda it: water(it, 'river', '18 -12')), ('lake', lambda it: water(it, 'lake', '14 10'))):
         if wanted(name):
             steps.attempt(name, lambda: step(steps))
     for line in light_views.renderer_log().splitlines():
