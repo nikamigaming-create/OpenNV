@@ -672,8 +672,9 @@ def run(profile):
         return
     if os.environ.get('FC_LIGHT_STEPS'):
         import grass_calm
+        import land_look
         import light_steps
-        (grass_calm if os.environ['FC_LIGHT_STEPS'] == 'grass' else light_steps).run(Path(os.environ['FC_LIGHT_VIEWS']).resolve(strict=True), pid, sys.modules[__name__])
+        {'grass': grass_calm, 'lands': land_look}.get(os.environ['FC_LIGHT_STEPS'], light_steps).run(Path(os.environ['FC_LIGHT_VIEWS']).resolve(strict=True), pid, sys.modules[__name__])
         return
     if os.environ.get('FC_LIGHT_VIEWS'):
         import light_views

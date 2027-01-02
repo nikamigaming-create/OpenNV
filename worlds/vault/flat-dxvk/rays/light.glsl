@@ -36,13 +36,14 @@ bool blocked(vec3 from, vec3 towards, float near, float far) {
 }
 
 // Grass is not in the copy. Its blades are thinner than a pixel and sway, so a side guessed from the pixels around is
-// another one in every picture. Whatever is drawn before all that the rays know gets the light of level ground at its place.
+// another one in every picture. Whatever is drawn before all that the rays know gets the light of level ground at its place,
+// and so does what stands before the open sea or the sky, where the rays meet nothing.
 bool grass(ivec2 p, float z) {
     if (eye.indoors != 0) return false;
     rayQueryInitializeEXT(q,scene,gl_RayFlagsNoneEXT,Solid,vec3(0),eye.nearest,rayAt(p),eye.farthest);
     follow();
-    return rayQueryGetIntersectionTypeEXT(q,true) != gl_RayQueryCommittedIntersectionNoneEXT
-        && rayQueryGetIntersectionTEXT(q,true) > z*1.005+1.;
+    return rayQueryGetIntersectionTypeEXT(q,true) == gl_RayQueryCommittedIntersectionNoneEXT
+        || rayQueryGetIntersectionTEXT(q,true) > z*1.005+1.;
 }
 
 vec3 edge(ivec2 p, vec3 centre, ivec2 offset) {
