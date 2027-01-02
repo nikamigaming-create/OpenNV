@@ -670,6 +670,11 @@ def run(profile):
         check_shared(traversal=False)
         say('complete')
         return
+    if os.environ.get('FC_LIGHT_STEPS'):
+        import grass_calm
+        import light_steps
+        (grass_calm if os.environ['FC_LIGHT_STEPS'] == 'grass' else light_steps).run(Path(os.environ['FC_LIGHT_VIEWS']).resolve(strict=True), pid, sys.modules[__name__])
+        return
     if os.environ.get('FC_LIGHT_VIEWS'):
         import light_views
         light_views.run(pid, sys.modules[__name__])

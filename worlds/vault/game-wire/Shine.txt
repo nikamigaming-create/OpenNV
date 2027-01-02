@@ -1,7 +1,7 @@
 ; Swing the view slowly from side to side and a little up and down, as somebody shining a light around. For a film, never part of play.
 ; Up and down go together with the sides, so that the simulated headset can do the same with one turn of the head (light_views.py).
 ; Each drawn picture is a sixtieth of a second further, so two films of one place show the same way at the same picture.
-; *FCShineRide: how far a second the camera glides ahead from *FCRideX, *FCRideY, at the height of a rider, 0 to stay.
+; *FCShineRide: how far a second the camera glides ahead from *FCRideX, *FCRideY, *FCRideUp over the ground, 0 to stay.
 ; *FCShineAt: pictures so far, -1 to stand still. *FCShineYaw, *FCSweepYaw: middle and swing. *FCShineDown, *FCSweepDown: the same, up and down.
 float fTime
 float fTurn
@@ -32,7 +32,7 @@ begin function {}
         let fWay := player.AuxVarGetFlt "*FCShineYaw"
         let fX := (player.AuxVarGetFlt "*FCRideX") + fRide * (sin fWay)
         let fY := (player.AuxVarGetFlt "*FCRideY") + fRide * (cos fWay)
-        let fZ := (GetTerrainHeight fX fY) + 60
+        let fZ := (GetTerrainHeight fX fY) + (player.AuxVarGetFlt "*FCRideUp")
         player.SetPosEx fX fY fZ
     endif
 end
