@@ -10,7 +10,7 @@ from worlds.classic.nif import STAND, File, Mesh, body, collision, shape_data, s
 
 Finish = namedtuple('Finish', 'diffuse normal alpha blend both decal opacity shiny', defaults=(-1, False, False, False, 1., True))
 TEST, MIXED, BOTH_SIDES = 4844, 4845, 0x4D80
-SPECULAR, DECAL, USUAL = 1, 0x04000000, 0x82000000
+SPECULAR, FADES, DECAL, USUAL = 1, 8, 0x04000000, 0x82000000      # FADES: the corners' own alpha counts too
 TRIANGLES = 20000                               # in one shape: the count is kept in 16 bits, three to a triangle
 
 
@@ -28,7 +28,8 @@ def drawn(file, name, meshes, numbers):
         first = len(file.blocks)
         f = m.skin
         pictures = file.add('BSShaderTextureSet', pack('<I', 6) + b''.join(pack('<I', len(x)) + x.encode('cp1252') for x in (f.diffuse, f.normal, '', '', '', '')))
-        flags = USUAL | SPECULAR * f.shiny | DECAL * f.decal
+        fades = (f.blend or f.alpha >= 0) and m.c is not None and bool((m.c[:, 3] < .996).any())
+        flags = USUAL | SPECULAR * f.shiny | DECAL * f.decal | FADES * fades
         more = 1 | 0x20 * (m.c is not None) | 8 * (f.blend and m.c is not None)
         look = file.add('BSShaderPPLightingProperty', pack('<iIi', -1, 0, -1) + pack('<HIIIfIififf', 1, 1, flags, more, 1., 3, pictures, 0., 0, 4., 1.))
         stuff = file.add('NiMaterialProperty', pack('<iIi', -1, 0, -1) + pack('<9f', *[.5 * f.shiny] * 3, 0, 0, 0, 25., f.opacity, 1.))

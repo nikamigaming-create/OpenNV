@@ -582,12 +582,21 @@ class Measuring(unittest.TestCase):
         row, = pixel.told(touch, names)
         self.assertEqual((row['files'], row['after']), (['near.nif'], [1, .2, 0, 1]))
 
+    def test_an_outline_lies_where_the_camera_sees_it(self):
+        lens = np.array([(1.5, 0, 0), (0, 0, 2.5), (0, 0, 0), (0, 1, 0)])         # looks north
+        shape = np.zeros(1, pixel.OUTLINE)[0]
+        shape['corners'], shape['at'][:2] = 2, [(0, 0, 0), (64, 0, 0)]
+        shape['matrix'] = np.c_[lens, lens @ (100, 200, -30) + (0, 0, -5, 0)]
+        np.testing.assert_allclose(pixel.outline(shape), [(100, 200, -30), (164, 200, -30)], atol=1e-3)
+        shape['matrix'] = 0
+        self.assertIsNone(pixel.outline(shape))
+
     def test_a_question_about_a_pixel_fails_when_a_draw_was_lost(self):
         board = bytearray(pixel.SIZE)
         question = pixel.Question(board, 0)
         with self.assertRaises(RuntimeError):
             question.ask([(1, 2)], seconds=0)
-        struct.pack_into('<4I', board, 0, 1, 2, 0, pixel.TOUCHES + 1)     # the answer to the next question, with more touches than room
+        struct.pack_into('<5I', board, 0, 1, 2, 0, pixel.TOUCHES + 1, 0)     # the answer to the next question, with more touches than room
         with self.assertRaisesRegex(RuntimeError, 'Incomplete'):
             question.ask([(1, 2)])
 
@@ -728,7 +737,7 @@ class Distance(unittest.TestCase):
                 self.assertEqual(len(faces), 0)
             else:
                 row = cells[x, y][0][1]
-                np.testing.assert_array_equal(faces, row[0][row[4]])
+                np.testing.assert_array_equal(faces, row[0][row[4]] + np.float32((0, 0, block.LIFT)))
         self.assertEqual(struct.unpack('<3I4hI', distant.settings(cells)), (4, 16, 64, -32, -32, 31, 31, 4))
         self.assertEqual(struct.unpack('<3I4hI', distant.settings([(-33, 0)]))[2], 128)
 
@@ -740,8 +749,8 @@ class Distance(unittest.TestCase):
         self.assertEqual(count, 2)
         a, b = read_lod(raw)
         self.assertTrue(len(a[7]) and len(b[7]))
-        np.testing.assert_array_equal(np.concatenate([a[7], b[7]]), many[0][many[4]])
-        np.testing.assert_array_equal(b[15], row[0][row[4]])
+        np.testing.assert_array_equal(np.concatenate([a[7], b[7]]), many[0][many[4]] + np.float32((0, 0, block.LIFT)))
+        np.testing.assert_array_equal(b[15], row[0][row[4]] + np.float32((0, 0, block.LIFT)))
         self.assertEqual(sum(map(len, a + b)), 32802)
 
     def test_triangle_limit_even_when_all_corners_are_shared(self):
@@ -828,6 +837,30 @@ class Distance(unittest.TestCase):
 
 
 class Around(unittest.TestCase):
+    def test_what_has_faded_out_is_left_out_and_the_rest_fades(self):
+        alpha = np.array([(0, 0, 0), (0, 0, 1), (.05, .05, .05)])
+        scum, wall_ = nv.Finish('a.dds', 'a_n.dds', 28), nv.Finish('b.dds', 'b_n.dds')
+        self.assertEqual(bake.shows(scum, alpha).tolist(), [False, True, False])
+        self.assertTrue(bake.shows(wall_, alpha).all())
+        flat = np.float32([(0, 0, 0), (9, 0, 0), (9, 9, 0)])
+        colours = np.float32([(1, 1, 1, 0), (1, 1, 1, 1), (1, 1, 1, 1)])
+        for finish, fades in ((scum, 8), (wall_, 0)):
+            raw, _ = nv.model('film', [nv.Mesh(finish, flat, np.float32([(0, 0, 1)] * 3), np.zeros((3, 2), 'f4'), colours, np.array([(0, 1, 2)]))])
+            at = next(at for kind, at in pixel._blocks(raw) if kind == b'BSShaderPPLightingProperty')
+            self.assertEqual(struct.unpack_from('<I', raw, at + 18)[0] & 8, fades)
+
+    def test_the_lift_keeps_the_games_cut_out_of_the_water(self):
+        steps = np.zeros((33, 33), 'i1')
+        steps[:, 1:] = 20                                                       # 5120 up across the cell, out of a sea at 450
+        raw = struct.pack('<f', -4000 / 8) + steps.tobytes() + bytes(3)
+        cell = SimpleNamespace(at=(0, 0), land=[(b'VHGT', raw)], water=450.)
+        self.assertTrue(bake.whole(cell))
+        with patch.object(bake, 'LIFT', 0.):
+            self.assertFalse(bake.whole(cell))
+        said = dict([next(iter(fields(bake.land(cell.land, {}))))])
+        lifted = meld.hills(said[b'VHGT'], 0, 0) - meld.hills(raw, 0, 0)
+        np.testing.assert_array_equal(np.unique(lifted[..., 2]), [block.LIFT])
+
     def test_what_is_far_off_is_coarser(self):
         low, high = np.array((0, 0)), np.array((4096, 4096))
         self.assertEqual(around.off(low, high, low, high), 0)

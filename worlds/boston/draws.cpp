@@ -58,19 +58,19 @@ HRESULT __stdcall onDraw(IDirect3DDevice9* device, D3DPRIMITIVETYPE kind, UINT s
     ++now.draws;
     now.triangles += count;
     const auto call = [&] { return draw(device, kind, start, count); };
-    return watch->now() ? watch->around(device, pixel::Plain, count, 0, call) : call();
+    return watch->now() ? watch->around(device, pixel::Plain, count, 0, 0, call) : call();
 }
 
 HRESULT __stdcall onDrawIndexed(IDirect3DDevice9* device, D3DPRIMITIVETYPE kind, INT base, UINT low, UINT corners, UINT start, UINT count) {
     ++now.draws;
     now.triangles += count;
     const auto call = [&] { return drawIndexed(device, kind, base, low, corners, start, count); };
-    return watch->now() ? watch->around(device, pixel::Indexed, count, corners, call) : call();
+    return watch->now() ? watch->around(device, pixel::Indexed, count, corners, base + low, call) : call();
 }
 
 HRESULT __stdcall onClear(IDirect3DDevice9* device, DWORD many, const D3DRECT* where, DWORD what, D3DCOLOR colour, float depth, DWORD stencil) {
     const auto call = [&] { return clear(device, many, where, what, colour, depth, stencil); };
-    return watch->now() ? watch->around(device, pixel::Clear, 0, 0, call) : call();
+    return watch->now() ? watch->around(device, pixel::Clear, 0, 0, 0, call) : call();
 }
 
 HRESULT __stdcall onReset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* wishes) {

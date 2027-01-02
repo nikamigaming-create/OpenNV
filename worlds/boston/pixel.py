@@ -5,13 +5,15 @@ import time
 
 import numpy as np
 
-POINTS, TOUCHES = 8, 2048
+POINTS, TOUCHES, OUTLINES, CORNERS = 8, 2048, 64, 128
 WHAT = 'clear', 'draw', 'draw'
-HEAD = struct.Struct('<4I')                                          # asked, answered, failed, many
+HEAD = struct.Struct('<5I')                                          # asked, answered, failed, many touches, many outlines
 TOUCH = np.dtype([(k, '<u4') for k in ('point', 'draw', 'what', 'triangles', 'corners', 'target', 'format', 'shader', 'wide', 'high',
                                        'depth', 'writes', 'compare', 'blend', 'source', 'goal')]
-                 + [('place', '<f4', 4), ('before', 'u1', 8), ('after', 'u1', 8)])
-SIZE = HEAD.size + 4 + 8 * POINTS + TOUCHES * TOUCH.itemsize
+                 + [('before', 'u1', 8), ('after', 'u1', 8)])
+OUTLINE = np.dtype([('draw', '<u4'), ('corners', '<u4'), ('matrix', '<f4', (4, 4)), ('at', '<f4', (CORNERS, 3))])
+ROWS = HEAD.size + 4 + 8 * POINTS                                    # where the touches begin, after the question's pixels
+SIZE = ROWS + TOUCHES * TOUCH.itemsize + OUTLINES * OUTLINE.itemsize
 HALVES = 111, 113                                                    # the two Direct3D formats with half a word or a half float for each colour
 BGRA = 21, 22
 
@@ -21,7 +23,7 @@ class Question:
         self.board, self.at = board, at
 
     def ask(self, points, seconds=20):
-        """Every draw that changed one of these pixels (x, y) in one whole frame, in the order of drawing."""
+        """Every draw that changed one of these pixels (x, y) in one whole frame, in the order of drawing, and the outlines of the small shapes among them."""
         if not 0 < len(points) <= POINTS:
             raise ValueError(f'{len(points)} pixels: one to {POINTS} at a time')
         x, y = (list(v) + [0] * (POINTS - len(points)) for v in zip(*points))
@@ -33,10 +35,21 @@ class Question:
             if time.monotonic() > until:
                 raise RuntimeError('The game did not say what made these pixels')
             time.sleep(.02)
-        _, _, failed, many = HEAD.unpack_from(self.board, self.at)
-        if failed or many > TOUCHES:
-            raise RuntimeError(f'Incomplete: {failed} reads failed, {many} touches for {TOUCHES} places')
-        return np.frombuffer(bytes(self.board), TOUCH, many, self.at + HEAD.size + 4 + 8 * POINTS)
+        _, _, failed, many, outlines = HEAD.unpack_from(self.board, self.at)
+        if failed or many > TOUCHES or outlines > OUTLINES:
+            raise RuntimeError(f'Incomplete: {failed} reads failed, {many} touches for {TOUCHES} places, {outlines} outlines for {OUTLINES}')
+        said, at = bytes(self.board), self.at + ROWS
+        shapes = np.frombuffer(said, OUTLINE, outlines, at + TOUCHES * TOUCH.itemsize)
+        return np.frombuffer(said, TOUCH, many, at), {int(s['draw']): s for s in shapes if s['corners']}
+
+
+def outline(shape):
+    """The corners of a small shape as seen from the camera, in game units along the axes of the world. Right for shapes the game does not turn or scale."""
+    across, up, _, ahead = shape['matrix'].astype(float)
+    rows = np.array([across, up, ahead])                             # the third row also holds the near plane, and is left out
+    if abs(np.linalg.det(rows[:, :3])) < 1e-9:
+        return None                                                  # drawn on the screen itself, not in the world
+    return shape['at'][:shape['corners']] + np.linalg.solve(rows[:, :3], rows[:, 3])
 
 
 def colour(raw, kind):

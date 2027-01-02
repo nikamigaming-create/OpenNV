@@ -14,6 +14,9 @@ THINGS = tuple(t.encode() for t in 'STAT SCOL MSTT ACTI DOOR FURN CONT TREE FLOR
 GROUND = (b'LTEX', b'TXST', b'MSWP')
 BARE = (b'BNDS', b'LIGH', b'SOUN', b'IDLM')     # nothing here draws these
 DELETED, OFF, OPPOSITE = 0x20, 0x800, 1
+# New Vegas cuts a cell's water where the land sticks out of it, but it measures the land from the middle of that cell's own heights. With the sea at
+# 450 it bit holes of up to a seventh of a cell into the harbour. Fallout 4's steepest wet cell needs the land 10,766 higher; then the cut meets nothing.
+LIFT = 3 * 4096.                                # everything baked stands this much higher than in Fallout 4
 WET = 2                                         # the flag of a cell that has water, in both games
 UNSEEN = ('markers\\', 'editormarker', 'marker_', 'effects\\fx')
 

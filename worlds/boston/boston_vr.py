@@ -23,6 +23,7 @@ from stream_wire import WIRE_MOD, stereo                             # noqa: F40
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from worlds.boston import person as player
+from worlds.boston.block import LIFT
 from worlds.boston.person import do, here, put, settled
 
 KIT = Path(os.environ.get('FC_VR_KIT', 'D:/code/ttwvr-seated-controls'))
@@ -42,10 +43,10 @@ START_SECONDS = 150
 LENS = ('spectator off', 'capture layers off', 'capture size 1920 1440', 'capture lens 40 32.18', 'fov eye l -51 51 40 -40', 'fov eye r -51 51 40 -40')
 EYES = 1.65                                             # metres above the floor
 REST_L, REST_R = (-.20, 1.27, -.41, 10, 30, -14), (.20, 1.27, -.41, -10, 30, 14)      # hands of somebody who walks, high enough to be seen
-STREET, ALONG = (31264, -11296, 495), 165              # 39 clear metres down the middle of the block, past the truck
-SQUARE, TO_FIRE = (31650, -13420, 580), 339             # four metres from the fire, and towards it
+STREET, ALONG = (31264, -11296, LIFT + 495), 165              # 39 clear metres down the middle of the block, past the truck
+SQUARE, TO_FIRE = (31650, -13420, LIFT + 580), 339             # four metres from the fire, and towards it
 READY = 2.7                                             # he looks at his hands first, then he walks
-MACHINE, BEFORE = (27008, -13590, 507), (27008, -13800, 505)     # the front of the cigarette machine at the street, and three metres before it
+MACHINE, BEFORE = (27008, -13590, LIFT + 507), (27008, -13800, LIFT + 505)     # the front of the cigarette machine at the street, and three metres before it
 ARM = 72                                                # so far from its front he lets go of the stick, and comes to rest an arm's length away
 UNIT = 70                                               # units in a metre
 

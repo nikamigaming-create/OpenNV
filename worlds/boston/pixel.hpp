@@ -1,32 +1,35 @@
 // Which draws made a pixel. For one frame it reads the chosen pixels before and after every draw and writes down each draw that changed one of them.
+// Of a small shape it also keeps the corners and the matrix, so that its outline can be found in the world.
 // Only draws into targets as large as the picture count: a mirror or a shadow map has other pixels.
 #pragma once
 #include <d3d9.h>
 #include <cstring>
 
 namespace pixel {
-constexpr unsigned kPoints = 8, kTouches = 2048;
+constexpr unsigned kPoints = 8, kTouches = 2048, kOutlines = 64, kCorners = 128;
 enum What { Clear = 0, Plain = 1, Indexed = 2 };
 
 struct Touch {
     unsigned point, draw, what, triangles, corners, target, format;     // target: which surface, as a number to compare
     unsigned shader, wide, high;                                        // the pixel shader, and the size of its first texture
     unsigned depth, writes, compare, blend, source, goal;               // the render states that decide whether and how it shows
-    float place[4];                                                     // the fourth row of the first matrix: tells pieces of the same shape apart
     unsigned char before[8], after[8];
 };
+struct Outline { unsigned draw, corners; float matrix[16], at[kCorners][3]; };
 struct Question {
-    volatile unsigned asked, answered, failed, many;
+    volatile unsigned asked, answered, failed, many, outlines;
     unsigned points, x[kPoints], y[kPoints];
     Touch touches[kTouches];
+    Outline shapes[kOutlines];
 };
 
 class Watch {
 public:
     explicit Watch(Question* q) : question(q) {}
         template <class Call>
-    HRESULT around(IDirect3DDevice9* device, What what, unsigned triangles, unsigned corners, Call call) {
+    HRESULT around(IDirect3DDevice9* device, What what, unsigned triangles, unsigned corners, unsigned first, Call call) {
         ++draw;
+        bool changed = false;
         unsigned char before[kPoints][8], after[kPoints][8];
         D3DSURFACE_DESC target = {};
         IDirect3DSurface9* surface = picture(device, target);
@@ -34,7 +37,11 @@ public:
         const HRESULT result = call();
         if (readable && read(device, surface, target, after))
             for (unsigned p = 0; p < question->points; ++p)
-                if (std::memcmp(before[p], after[p], 8)) note(device, what, triangles, corners, p, surface, target, before[p], after[p]);
+                if (std::memcmp(before[p], after[p], 8)) {
+                    note(device, what, triangles, corners, p, surface, target, before[p], after[p]);
+                    changed = true;
+                }
+        if (changed && what == Indexed && corners <= kCorners) keep(device, corners, first);
         if (surface) surface->Release();
         return result;
     }
@@ -46,7 +53,7 @@ public:
             question->answered = question->asked;
         }
         watching = question->asked != question->answered;
-        if (watching) question->many = question->failed = draw = 0;
+        if (watching) question->many = question->outlines = question->failed = draw = 0;
     }
     bool now() const { return watching; }
 
@@ -120,9 +127,27 @@ private:
             {D3DRS_ZENABLE, &t.depth}, {D3DRS_ZWRITEENABLE, &t.writes}, {D3DRS_ZFUNC, &t.compare},
             {D3DRS_ALPHABLENDENABLE, &t.blend}, {D3DRS_SRCBLEND, &t.source}, {D3DRS_DESTBLEND, &t.goal}};
         for (const auto& s : states) device->GetRenderState(s.state, reinterpret_cast<DWORD*>(s.place));
-        device->GetVertexShaderConstantF(3, t.place, 1);
         std::memcpy(t.before, before, 8);
         std::memcpy(t.after, after, 8);
+    }
+
+    void keep(IDirect3DDevice9* device, unsigned corners, unsigned first) {
+        const unsigned at = question->outlines;
+        question->outlines = at + 1;
+        if (at >= kOutlines) return;
+        Outline& shape = question->shapes[at];
+        shape.draw = draw, shape.corners = 0;
+        device->GetVertexShaderConstantF(0, shape.matrix, 4);
+        IDirect3DVertexBuffer9* buffer = nullptr;
+        UINT offset = 0, stride = 0;
+        void* held = nullptr;
+        if (FAILED(device->GetStreamSource(0, &buffer, &offset, &stride)) || !buffer) return;
+        if (stride >= 12 && SUCCEEDED(buffer->Lock(offset + first * stride, corners * stride, &held, D3DLOCK_READONLY))) {
+            for (unsigned c = 0; c < corners; ++c) std::memcpy(shape.at[c], static_cast<char*>(held) + c * stride, 12);
+            shape.corners = corners;
+            buffer->Unlock();
+        }
+        buffer->Release();
     }
 
     Question* question;

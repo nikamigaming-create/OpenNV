@@ -10,7 +10,7 @@ import numpy as np
 
 from worlds.crosscountry.records import rec, sub
 
-from .block import COMMONWEALTH, form
+from .block import COMMONWEALTH, LIFT, form
 
 P = struct.pack
 Mesh = namedtuple('Mesh', 'cell form points corners sides marks links')
@@ -33,7 +33,7 @@ def read(raw, cell=None, number=0):
 
 
 def of_cells(master, cells, world=COMMONWEALTH):
-    """All meshes in some cells: {number in Fallout 4: Mesh}."""
+    """All meshes in some cells, as high as the baked ground: {number in Fallout 4: Mesh}."""
     found, cell = {}, None
     for r in master.rows((b'WRLD',), (b'CELL', b'NAVM')):
         if not any(kind == 1 and form(label) == world for kind, label in r.parents):
@@ -42,7 +42,8 @@ def of_cells(master, cells, world=COMMONWEALTH):
         if r.tag == b'CELL':
             cell = struct.unpack_from('<2i', said[b'XCLC']) if b'XCLC' in said and not r.flags & 0x400 else None
         elif cell in cells and not r.flags & 0x20 and b'NVNM' in said:
-            found[r.form] = read(said[b'NVNM'], cell, r.form)
+            mesh = read(said[b'NVNM'], cell, r.form)
+            found[r.form] = mesh._replace(points=mesh.points + np.float32((0, 0, LIFT)))
     return found
 
 

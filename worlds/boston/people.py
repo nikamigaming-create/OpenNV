@@ -20,7 +20,7 @@ from worlds.plugin_records import body, fields, records
 
 from . import character, paths
 from .bake import MASTER, NAME
-from .block import COMMONWEALTH, form
+from .block import COMMONWEALTH, LIFT, form
 from .owned import Files, Master, text
 from .quest import copied
 
@@ -104,6 +104,7 @@ def old_spots(master, cells):
         if not what and r.form not in OLD_ROUND:
             continue
         x, y, z, _, _, turn = struct.unpack('<6f', said[b'DATA'])
+        z += LIFT
         if r.form in OLD_ROUND:
             stops[r.form] = x, y, z
         elif (int(x // 4096), int(y // 4096)) in cells and not r.flags & 0x820 and b'XESP' not in said:

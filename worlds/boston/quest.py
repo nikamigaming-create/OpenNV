@@ -18,7 +18,7 @@ from worlds.plugin_records import body, fields, records
 from . import attached, pex
 from .attached import Thing
 from .bake import MASTER, NAME, OWN, WORLD
-from .block import form
+from .block import LIFT, form
 from .owned import Files, Master, text, words
 from .translate import EVENTS, Book, Context, given, translate
 
@@ -26,8 +26,8 @@ HUNT = 0x02BEED                                             # the quest in Fallo
 PLUGIN, MINE = 'FCBostonHunt.esp', 2 << 24
 QUEST, NOTE, CASE, BODY, BOX, MARK = (MINE | 0x800 + i for i in range(6))
 MERCENARY, RIFLE = 0x176782, 0x08F21A                         # NVMercenaryMaleGDead and WeapNVCowboyRepeater, New Vegas's own
-SUITCASE, SUITCASE_AT = 'suitcase01.nif', (28245, -11491, 588)  # it stands in the block already
-BODY_AT = 24850, -12700, 520, 40.                             # on the pavement beside the way
+SUITCASE, SUITCASE_AT = 'suitcase01.nif', (28245, -11491, LIFT + 588)  # it stands in the block already
+BODY_AT = 24850, -12700, LIFT + 520, 40.                             # on the pavement beside the way
 PLACE = 'the street behind the crossing'
 # The quest's own places by their name in Fallout 4: what stands there, and what the texts call it.
 CAST = {'RewardContainer': (BOX, 'suitcase'), 'NoteHolder': (BODY, 'mercenary'), 'Note': (NOTE, 'note'), 'Weapon': (RIFLE, 'Cowboy Repeater'),
