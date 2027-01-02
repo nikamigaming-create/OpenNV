@@ -1,0 +1,67 @@
+; Where the lands end. In the city nobody meets a wall: the expressway that fell closes the north and the west, and past it and past the
+; last piles of the channel the tide runs against whoever goes on, the harder the further out they are. A boat comes to a stand in it, and
+; a swimmer is carried back. The swamp still has a plain end in its haze.
+ref rLand
+ref rBoat
+float fEnd
+float fX
+float fY
+float fZ
+float fOutX
+float fOutY
+float fSeconds
+begin function {}
+    let rLand := GetFormFromMod "KingTide.esp" "000800"
+    if (IsFormValid rLand) == 0 || MenuMode
+        return
+    elseif player.GetInWorldspace rLand
+        let fSeconds := GetSecondsPassed
+        if fSeconds > 0.2
+            return
+        endif
+        let rBoat := player.AuxVarGetRef "*KTBoat"
+        if eval !(IsReference rBoat)
+            let rBoat := player
+        endif
+        let fX := rBoat.GetPos X
+        let fY := rBoat.GetPos Y
+        let fZ := rBoat.GetPos Z
+        ; The last piles stand 27400 units east and 27160 south of the middle, the standing road 28400 west and 27900 north.
+        if fX > 27700
+            let fOutX := fX - 27700
+        elseif fX < -28900
+            let fOutX := fX + 28900
+        endif
+        if fY > 28400
+            let fOutY := fY - 28400
+        elseif fY < -27500
+            let fOutY := fY + 27500
+        endif
+        if fOutX == 0 && fOutY == 0
+            return
+        endif
+        if (player.AuxVarGetFlt "*KTTide") == 0
+            player.AuxVarSetFlt "*KTTide" 1
+            MessageEx "The tide runs hard out here. Nothing this small gets any further."
+        endif
+        rBoat.SetPosEx (fX - 1.1 * fOutX * fSeconds) (fY - 1.1 * fOutY * fSeconds) fZ
+        return
+    endif
+    let rLand := GetFormFromMod "KingTide.esp" "001400"
+    if (player.GetInWorldspace rLand) == 0
+        return
+    endif
+    let fEnd := 8100
+    let fX := player.GetPos X
+    let fY := player.GetPos Y
+    let fZ := player.GetPos Z
+    if fX > fEnd
+        player.SetPosEx fEnd fY fZ
+    elseif fX < 0 - fEnd
+        player.SetPosEx (0 - fEnd) fY fZ
+    elseif fY > fEnd
+        player.SetPosEx fX fEnd fZ
+    elseif fY < 0 - fEnd
+        player.SetPosEx fX (0 - fEnd) fZ
+    endif
+end

@@ -70,7 +70,7 @@ class Orders(unittest.TestCase):
                 text = script.read_text(encoding='utf8')
                 for call in re.findall(r'CompileScript "([^"]+)"', text):
                     self.assertTrue((folder / call).is_file(), (script.name, call))
-                self.assertNotRegex(text, r'HighWater\.esp|FCTactics\.esp')
+                self.assertNotRegex(text, r'KingTide\.esp|FCTactics\.esp')
             join = (folder / 'FCSquad/Join.txt').read_text()
             self.assertLess(join.index('!(Call rCall rWho rWho)'), join.index('AuxVarSetRef "_FCSquad"'))
 

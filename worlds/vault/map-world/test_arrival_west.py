@@ -10,6 +10,7 @@ ACTIONS = ('SetTagSkills 3 1', 'ShowTraitMenu', 'Call rKit 1', 'StartQuest rClin
            'SetStage rClinic 110', 'ToggleFirstPerson 1', 'player.MoveTo rDoor -452 16 4')
 RISE = ('player.AddScriptPackage rRise', 'ApplyImageSpaceModifier rStrain', 'SetStage rClinic 105')
 RELEASE = ('player.RemoveScriptPackage', 'AutoDisplayObjectives 1')
+ON_HIS_FEET = ('rTester.Disable',)
 STATS = 'Strength Perception Endurance Charisma Intelligence Agility Luck'.split()
 SCORES = (10, 8, 7, 6, 4, 3, 2)
 
@@ -94,7 +95,7 @@ class Trip:
                 self.saved[name.strip('"')] = read(expr)
             elif op == 'player.AuxVarErase':
                 self.saved.pop(rest.strip('"'), None)
-            elif line in ACTIONS + RISE + RELEASE:
+            elif line in ACTIONS + RISE + RELEASE + ON_HIS_FEET:
                 self.actions.append(line)
                 if op == 'Call' and self.kit_ok:
                     self.saved.update({'*FCKitPlace': 1, '*FCKit': 2, '_FCDPacked': 1})
@@ -164,7 +165,7 @@ class Arrival(unittest.TestCase):
         trip.query['player.GetParentCell'] = 2
         self.assertEqual(trip.call(), 1)
         self.assertEqual(trip.call(), 1)
-        self.assertEqual(trip.actions, list(ACTIONS))
+        self.assertEqual(trip.actions, list(ACTIONS + ON_HIS_FEET))
         self.assertEqual(trip.saved['_FCWestArrival'], 7)
 
     def test_doc_must_finish_before_skills_in_house(self):
@@ -179,7 +180,7 @@ class Arrival(unittest.TestCase):
         self.assertEqual(trip.call(0), -1)
         self.assertEqual(trip.choose(), [0] * 5)
         self.assertEqual(trip.call(), 1)
-        self.assertEqual(trip.actions, [op for op in ACTIONS if not op.startswith('player.MoveTo')])
+        self.assertEqual(trip.actions, [op for op in ACTIONS if not op.startswith('player.MoveTo')] + list(ON_HIS_FEET))
 
     def test_missing_menu_does_not_advance(self):
         trip = Trip()
@@ -220,7 +221,7 @@ class Arrival(unittest.TestCase):
             trip.query[query] = 0
         trip.query['GetStage rClinic'] = 115
         self.assertEqual(trip.call(), 1)
-        self.assertEqual(trip.actions[-1], 'player.MoveTo rDoor -452 16 4')
+        self.assertEqual(trip.actions[-2:], ['player.MoveTo rDoor -452 16 4', *ON_HIS_FEET])
         self.assertEqual([s for s in LINES if s.startswith('SetStage ')], ['SetStage rClinic 105', 'SetStage rClinic 110'])
         self.assertFalse(any(s.startswith('player.SetAngle ') for s in LINES))
 
@@ -274,7 +275,7 @@ class Arrival(unittest.TestCase):
             trip.query[query] = 0
         self.assertEqual(trip.call(), 1)
         self.assertEqual(trip.call(), 1)
-        self.assertEqual(trip.actions, list(ACTIONS[:3] + RISE + RELEASE))
+        self.assertEqual(trip.actions, list(ACTIONS[:3] + RISE + RELEASE + ON_HIS_FEET))
 
     def test_bedside_load_waits_for_standing_then_accepts_the_native_trigger(self):
         trip = Trip.bedside()
@@ -286,7 +287,7 @@ class Arrival(unittest.TestCase):
         self.assertEqual(trip.saved['_FCWestArrival'], 5)
         self.assertEqual(trip.call(), 0)
         self.assertEqual(trip.call(), 1)
-        self.assertEqual(trip.actions, list(ACTIONS[:3] + RISE + RELEASE))
+        self.assertEqual(trip.actions, list(ACTIONS[:3] + RISE + RELEASE + ON_HIS_FEET))
         self.assertEqual(trip.query['GetStage rClinic'], 115)
 
     def test_pending_five_is_exclusive_to_a_verified_bedside_rise(self):

@@ -9,32 +9,43 @@ import numpy as np
 from dataclasses import dataclass
 
 UNIT=1024
-# Surveys read from the centre toward each boundary. The signed stations
-# displace a lane and bring it back. End tangents agree across road plans.
-# The first pair is the Vegas approach, the second the D.C. approach.
-PAVEMENT=(
- (((43,47,-54,-58),(41,44,49,-53,-56,-60)),
-  ((44,47,-54,-59),(40,45,48,-53,-56,-61))),
- (((41,44,47,-54,-59,-62),(40,46,-57,-61)),
-  ((39,42,-46,50,-58,-62),(43,47,51,-55,-58,-61))),
- (((45,49,53,56,-61,-64,-67,-71),(41,47,-52,56,59,-63,-67,-70)),
-  ((45,48,-53,-57,61,-70),(42,46,49,-57,-65,-69))),
- (((44,-71),(46,50,-70,-74)),
-  ((43,47,-52,-55),(44,-72))),
- (((42,46,49,-54,-57,-62),(41,46,-52,55,-58,-63)),
-  ((40,44,-51,-57),(41,45,49,-53,-59,-63))),
- (((42,49,-57,-67),(42,45,48,-61,-64,-68)),
-  ((44,49,-55,60,-64,-70),(40,44,48,52,-58,-61,-65,-68))),
- (((45,48,51,-55,59,-66,-70,-74),(46,49,52,56,-61,-64,-68,-73)),
-  ((45,49,-54,58,-62,66,-70,-74),(45,49,53,-59,-63,-70))),
- (((40,44,-49,-52,56,-60),(41,47,-55,-61)),
-  ((44,48,-54,-59),(40,44,47,-56,-60,-63))),
+# Every bend of the main road: (first tile, how long it runs aslant), read from the centre toward each end. Above 0 it swings away
+# from the low road, below 0 toward it, and whatever goes out comes back. A bend turns by 30 degrees, runs on aslant for so
+# many tiles and turns back. The first pair is the Vegas side, the second the D.C. side; of each pair a trip gets one.
+BENDS=(
+ ((((42,8),(56,-8)),((43,5),(52,-5))),
+  (((41,-5),(50,5)),((42,9),(55,-9)))),
+ ((((42,7),(60,-7)),((41,-5),(50,5))),
+  (((44,9),(58,-9)),((42,5),(54,-5)))),
+ ((((42,5),(51,-5),(62,5),(71,-5)),((45,9),(63,-9))),
+  (((41,-5),(49,5),(58,6),(68,-6)),((43,10),(60,-10)))),
+ # The Straight keeps its name: one long swing round the great crater, and hardly anything else.
+ ((((44,5),(71,-5)),((45,-5),(55,5))),
+  (((43,9),(66,-9)),((44,5),(70,-5)))),
+ ((((41,5),(48,-5),(56,5),(63,-5)),((43,8),(55,-8))),
+  (((41,-5),(48,5),(56,5),(64,-5)),((42,7),(53,-7)))),
+ ((((43,9),(64,-9)),((42,-5),(54,5))),
+  (((42,-5),(56,5)),((44,8),(61,-8)))),
+ # Coal Country climbs until far out. Its tolls stand on the short flat before the first bend.
+ ((((44,5),(51,-5),(59,7),(69,-7)),((44,-5),(52,5),(60,8),(71,-8))),
+  (((44,7),(54,-7),(65,6),(74,-6)),((44,-5),(51,5),(59,9),(71,-9)))),
+ ((((42,-5),(51,5)),((43,8),(56,-8))),
+  (((43,6),(54,-6)),((41,5),(49,-5),(57,5),(64,-5)))),
 )
+# The straight pieces of the kit fit aslant without being stretched or squeezed only over these lengths.
+FITS=5,6,7,8,9,10
+def tiles(aslant):
+    """How many tiles of the road a bend takes: one for each of its two turns, and what it runs aslant between them."""
+    return abs(aslant)+2
 def bends(r,side,alternate):
-    survey=PAVEMENT[r.number-1][int(side<0)][int(alternate)]
-    assert min(map(abs,survey))>=39 and max(map(abs,survey))<=r.half-20
-    assert sum(1 if n>0 else -1 for n in survey)==0
-    assert all(abs(v)-abs(u)>=3 for u,v in zip(survey,survey[1:]))
+    survey=BENDS[r.number-1][int(side<0)][int(alternate)]
+    assert sum(aslant for _,aslant in survey)==0
+    end=41
+    for first,aslant in survey:
+        assert abs(aslant) in FITS and first>=end and first+tiles(aslant)<=r.half-17,(r.name,first,aslant)
+        end=first+tiles(aslant)
+        # Toward the low road there is room only until the link between the two roads begins.
+        assert aslant>0 or min(0,sum(a for f,a in survey if f<=first))==0 or end<=section(r,side).landing
     return survey
 
 @dataclass(frozen=True)

@@ -25,6 +25,7 @@ begin function {iLand, iState}
     player.AuxVarSetFlt "_FCLandWhere" iLand
     player.AuxVarErase "*FCLandHeld"
     player.AuxVarErase "*FCLandParked"
+    player.AuxVarErase "*FCLandLate"
     if iState == 2
         player.AuxVarErase "_FCLandList"
         return

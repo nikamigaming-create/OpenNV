@@ -3,6 +3,7 @@
 ; the reach of the use key, listeners that are still attached, and what the radio clears by itself.
 int iPerson
 ref rPerson
+ref rTick
 begin function {}
     ; The people of the last hill have to take up their movements again.
     let iPerson := 0
@@ -17,6 +18,14 @@ begin function {}
         endif
         let iPerson += 1
     loop
+    player.AuxVarErase "*FCBayAway"
+    player.AuxVarErase "*FCBayBeat"
+    player.AuxVarErase "*FCBayTime"
+    player.AuxVarErase "*FCClockLeft"
+    if player.AuxVarGetFlt "_FCBayHoursLeft" > 0
+        let rTick := CompileScript "FCVault/ClockTick.txt"
+        SetGameMainLoopCallback rTick 1 1 3
+    endif
     player.AuxVarErase "*FCChart"
     player.AuxVarErase "*FCChartPaint"
     player.AuxVarErase "*FCClinicPage"
@@ -41,6 +50,7 @@ begin function {}
     player.AuxVarErase "*FCFirstTime"
     player.AuxVarErase "*FCFirstWarm"
     player.AuxVarErase "*FCHillHint"
+    player.AuxVarErase "*FCKingTide"
     player.AuxVarErase "*FCLNoCamera"
     player.AuxVarErase "*FCLRetake"
     player.AuxVarErase "*FCBirthUsed"

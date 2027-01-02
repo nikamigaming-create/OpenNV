@@ -1,0 +1,20 @@
+; Move the clock forward to an hour, past midnight where that hour is already gone. An hour that went by less than three hours ago is near enough,
+; so a scene may ask at every frame. Never set GameHour in one jump and never set it back: everybody near catches up with it inside one frame, a step
+; back counts as a whole day, and from about half a day on the game runs out of room and closes. ClockTick goes there in small steps.
+float fHour
+float fLeft
+ref rTick
+begin function {fHour}
+    let fLeft := fHour - GameHour
+    if fLeft < (0 - 3)
+        let fLeft := fLeft + 24
+    elseif fLeft >= 24
+        let fLeft := fLeft - 24
+    endif
+    if fLeft <= 0
+        return
+    endif
+    player.AuxVarSetFlt "*FCClockLeft" fLeft
+    let rTick := CompileScript "FCVault/ClockTick.txt"
+    SetGameMainLoopCallback rTick 1 1 3
+end

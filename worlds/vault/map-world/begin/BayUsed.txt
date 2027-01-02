@@ -1,0 +1,24 @@
+; The sheet on the board of bay 2, or the bench beside it.
+int iHolds
+ref rThing
+ref rWho
+ref rCar
+ref rCall
+begin function {rThing, rWho}
+    if rWho != player || player.AuxVarGetFlt "_FCBayWork"
+        return
+    endif
+    if player.AuxVarGetFlt "_FCBayOpen" == 0
+        MessageEx "Every tool on it is clean, and none has ever been used. They are not for you. Not yet."
+        return
+    endif
+    let rCar := player.AuxVarGetRef "_KTCar"
+    let rCall := CompileScript "FCVault/BayHolds.txt"
+    let iHolds := Call rCall rCar
+    if iHolds == 0
+        MessageEx "The sheet is about the King Tide. Bring her in first."
+        return
+    endif
+    let rCall := CompileScript "FCVault/BaySheet.txt"
+    Call rCall
+end

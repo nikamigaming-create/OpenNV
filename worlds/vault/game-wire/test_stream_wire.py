@@ -5,6 +5,24 @@ import stream_wire as stream
 
 
 class Traversal(unittest.TestCase):
+    def test_elapsed_clock_checks_last_move_and_terminal_frame(self):
+        script = stream.wall_script()
+        self.assertIn('begin function {iMicros}', script)
+        self.assertIn('SetFunctionValue 2', script)
+        self.assertNotIn('let fNow := GetSecondsPassed', script)
+        stream.check_clock(.06, 3, [10, 20, 30, 121])
+        for elapsed, steps in [(.181, 3), (.06, 4), (float('nan'), 3)]:
+            with self.assertRaises(RuntimeError):
+                stream.check_clock(elapsed, steps, [10, 20, 30, 121])
+
+    def test_the_clock_only_goes_forward_and_never_far(self):
+        for now, hour in ((8.2, 13), (13.4, 13), (23.5, 13), (0, 13), (12.9, 13)):
+            steps = stream.clock_steps(now, hour)
+            self.assertTrue(steps and all(0 < s <= 2 for s in steps))
+            self.assertAlmostEqual((now + sum(steps)) % 24, hour)
+        self.assertEqual(stream.clock_steps(13.05, 13), [])
+        self.assertEqual(stream.clock_steps(float('nan'), 13), [])
+
     def test_interval_count_and_clock(self):
         self.assertEqual(stream.intervals('intervals 3 1 9.5 3'), [1, 9.5, 3])
         for invalid in ('', 'timing overflow', 'intervals 0', 'intervals 5 17', 'intervals 1 0',
@@ -15,7 +33,9 @@ class Traversal(unittest.TestCase):
     def test_long_stall_stays_in_tail(self):
         result = stream.summary([120, 50] + 98 * [10])
         self.assertEqual(result, dict(frames=100, elapsed_s=1.15, p50=10, p95=10, p99=50, worst=120,
-                                      over25=2, over50=1, over100=1))
+                                      over25=2, over50=1, over100=1, excess50_ms=70))
+        self.assertEqual(stream.summary([50, 51, 81, 30])['excess50_ms'], 32)
+        self.assertEqual(stream.summary([50, 33])['excess50_ms'], 0)
 
     def test_stereo_requires_live_uncaptured_delivery(self):
         stereo = dict(sessionRunning=True, projectionViews=2, errors=0, eventsDropped=0, captureSeq=0,

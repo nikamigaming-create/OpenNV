@@ -23,7 +23,7 @@ from meet_old_worlds import FORWARD, HELD, USE, Land, flat, home
 import numpy as np
 import psutil
 import soundfile
-from tactics_route import Routes
+from tactics_route import Routes, surfaces
 from worlds.tactics import play, squad
 from worlds.tactics.build import BLOCK, PLUGIN, TITLE
 from worlds.tactics.tales import TALES, Bring, Flag, Kill, Line, Reach
@@ -53,7 +53,7 @@ class Missions(Land):
         self.recordings = recordings or built / 'voices'
         self.pictures, self.faults, self.shots = built / 'played', [], 0
         self.built, self.land, self.tale = built, land, TALES[f'mission{land:02}']
-        self.routes = Routes(built / 'Data' / PLUGIN, land)
+        self.routes = Routes(surfaces(built / 'Data' / PLUGIN, land))
         self.refs, self.how, self.heard = {}, {}, []
         self.spoken = json.loads((built / 'lines.json').read_text(encoding='utf8'))
         raw = (built / 'Data' / PLUGIN).read_bytes()

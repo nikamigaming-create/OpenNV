@@ -35,7 +35,7 @@ RENDERER = os.environ.get('FC_TRAVERSAL_XR') == '1'
 if not RENDERER:
     WISHES += (('fNearDistance', 12), ('iMultiSample', 4), ('iMaxAnisotropy', 16), ('bTransparencyMultisampling', 1))
 CONNECTIONS = {'vault13': ('vault13', 'Vault 13'), 'arroyo': ('arroyo', 'Arroyo'),
-               'midwest': ('midwest', 'the Midwest'), 'miami': ('florida', 'High Water')}
+               'midwest': ('midwest', 'the Midwest'), 'miami': ('florida', 'King Tide')}
 WEST = ('vault13', 'arroyo')
 MOVIES = {'cabs': ((4, 'jackrabbit'), (6, 'night-mail'), (5, 'pioneer'), (1, 'fleet-77')),
           'chase': ((4, 'jackrabbit-chase'), (6, 'night-mail-chase'),

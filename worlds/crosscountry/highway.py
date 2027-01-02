@@ -233,7 +233,7 @@ def world_header(south, north):
     """The highway and its optional parking references share one world."""
     world = sub('EDID', WORLD) + sub('FULL', 'The Long Haul') + sub('CNAM', 0x8809b)
     world += sub('NAM2', SELF + route_shop.WATER) + sub('NAM3', SELF + route_shop.WATER)
-    # Match the sea floor and shore flags used by High Water. Keep far land
+    # Match the sea floor and shore flags used by King Tide. Keep far land
     # enabled here because the Atlantic and the road share their horizon.
     world += sub('NAM4', P('<f', seaway.SEA)) + sub('DNAM', P('<2f', -1024, seaway.SEA))
     world += sub('DATA', b'\x80')
@@ -347,7 +347,7 @@ def compile_road(folder, regions=REGIONS):
     previous = None
     for section, s in enumerate(stretches):
         r = s.region
-        t = Surface(r)
+        t = Surface(r, through=True)
         track = join(t)
         shoulder = list(verge(t))
         fixed += layby.pile(SELF, t, s.middle, shoulder)

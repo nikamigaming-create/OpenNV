@@ -58,6 +58,11 @@ if fcNew
 '''
     lines+=f'''    Call (CompileScript "FCTheLongHaul/Reinforce.txt") {k}SpurGun0 {k}SpurHome0 ((FCWNight || {k}Threat == 4) && !FCWCalm)
     Call (CompileScript "FCTheLongHaul/Reinforce.txt") {k}SpurGun1 {k}SpurHome1 (FCWNight && fcCount >= 4 && !FCWCalm)
+    if eval FCWCalm
+        {k}Gangs.Disable
+    else
+        {k}Gangs.Enable
+    endif
 endif
 if eval FCWNight && !{k}Day && !fcNew && !FCWCalm
     if eval !{k}SpurGun0.GetDead

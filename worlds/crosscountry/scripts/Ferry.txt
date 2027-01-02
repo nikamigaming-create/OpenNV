@@ -1,0 +1,30 @@
+; Take a vehicle of New Vegas Drivables along. Fuel, damage, parts and load stay on the vehicle itself, so it is moved and never made anew.
+; FCWLock: 4 the driver gets out, 5 on the way, 6 the vehicle comes to the ground, 7 the driver gets in.
+int fcFrom
+int fcNext
+int fcTurn
+ref fcDest
+ref fcCar
+ref fcSensor
+begin function {fcFrom,fcNext,fcDest,fcCar,fcSensor}
+    if eval FCWLock || !(IsFormValid fcDest) || !(IsReference fcCar)
+        return
+    endif
+    ; Which way a model faces at angle 0 differs. It drove in along the road, so the nearest quarter turn between the two is its own.
+    let fcTurn := (fcCar.GetAngle Z) - (fcSensor.GetAngle Z) + 765
+    let fcTurn := 90 * (Floor (fcTurn / 90))
+    let fcTurn := fcTurn % 360
+    player.AuxVarSetFlt "_FCWTurn" fcTurn
+    fcCar.SetPersistent 1
+    player.AuxVarSetRef "_FCWCar" fcCar
+    player.AuxVarSetRef "_FCWLanding" fcDest
+    if eval FCWRegion == 0 || FCWRegion == 9
+        Call (CompileScript "FCTheLongHaul/Begin.txt") FCWRegion fcFrom
+    endif
+    set FCWLoad to fcNext
+    set FCWGuard to 0
+    set FCWAtGate to 0
+    set FCWLock to 4
+    DrvDismount
+    SetFunctionValue 1
+end

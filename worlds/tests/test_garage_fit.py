@@ -4,7 +4,9 @@ import unittest
 import numpy as np
 
 from worlds.crosscountry import drivable_pickup as addon, garage_fit, garage_matrix as matrix, pickup
-from worlds.crosscountry import salvage_frames as frames, vehicle_kits
+from worlds.crosscountry import salvage_frames as frames, vehicle_kits, warband
+
+BUILDS = {**vehicle_kits.CREWS, **frames.RECIPES, **{name: build for name, (_, build) in warband.RIDES.items()}}
 
 
 class GarageTests(unittest.TestCase):
@@ -39,7 +41,7 @@ class GarageTests(unittest.TestCase):
 
     def test_axle_geometry_and_vehicle_ids(self):
         self.assertEqual(set(frames.RECIPES), set(frames.IDENTITY))
-        self.assertEqual(set(addon.CARS), set(frames.RECIPES) | set(vehicle_kits.CREWS))
+        self.assertEqual(set(addon.CARS), set(BUILDS))
         self.assertEqual(len(addon.CARS), len(set(addon.CARS.values())))
         for name, build in frames.RECIPES.items():
             spec = addon.chassis(name, build)
@@ -57,8 +59,7 @@ class GarageTests(unittest.TestCase):
 
     def test_both_axles_reach_the_tread_at_rest(self):
         for name, local in addon.CARS.items():
-            build = frames.RECIPES[name] if name in frames.RECIPES else vehicle_kits.CREWS[name]
-            spec = addon.chassis(name, build)
+            spec = addon.chassis(name, BUILDS[name])
             text = addon.definition(name, local, spec, 12.)
             config = dict(row.split('=', 1) for row in text.splitlines()[1:])
             for axle, side in (('F', 'Front'), ('R', 'Rear')):

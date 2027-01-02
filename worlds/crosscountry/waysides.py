@@ -74,7 +74,7 @@ def connect(scene):
         c,s=math.cos(rad),math.sin(rad)
         def at(u,v,dz,angle):
             return (x+c*u+s*v,y+c*v-s*u,z+dz,(angle+yaw)%360)
-        if kind=='station':scene.stat(0xe6752,*at(-7,3,2.6,0))
+        if kind=='station':scene.stat(0xe6752,*at(-7,3,8,0))
         door=at(*latch)
         if kind=='house':
             from .cellars import place

@@ -1,0 +1,6 @@
+; After a load the train is where the save left it, but nothing drives it any more. Get it going again.
+ref rCall
+if (player.AuxVarGetFlt "_FCTrainAt") > 0
+    let rCall := CompileScript "FCTrain/Start.txt"
+    Call rCall (player.AuxVarGetFlt "_FCTrainAt") (player.AuxVarGetFlt "_FCTrainWant")
+endif

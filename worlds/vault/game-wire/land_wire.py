@@ -36,7 +36,7 @@ def classic_folder(game, name):
 LANDS = {'vault13': (3, {'Southern California': classic_folder('fallout-1', 'Southern California')}, ('FCFallout1.esp',)),
          'arroyo': (4, {'New California': classic_folder('fallout-2', 'New California')}, ('FCFallout2.esp',)),
          'midwest': (5, {'The Midwest': TACTICS / 'Data'}, ('FCTactics.esp',)),
-         'florida': (7, {'High Water': LOCAL / 'high-water/mod'}, ('HighWater.esp',))}
+         'florida': (7, {'King Tide': LOCAL / 'king-tide/mod'}, ('KingTide.esp',))}
 TRIED = os.environ.get('FC_LAND', 'vault13').split()
 MODS = {name: folder for land in TRIED for name, folder in LANDS[land][1].items()}
 PLUGINS = tuple(plugin for land in TRIED for plugin in LANDS[land][2])
@@ -272,26 +272,26 @@ def killed():
 
 def dock():
     """Skip the story ride, not the landing. The real boat must release its own seat before the parts trial."""
-    if not until('*HWSeated', 1, 15):
+    if not until('*KTSeated', 1, 15):
         raise RuntimeError('The driver did not retake the airboat seat after the load')
     health = float(wire.script('player.GetAV Health'))
     say('diagnostic boat at raft, story skipped', 'health', health, 'tgm off')
-    if do('let rBoat := player.AuxVarGetRef "*HWBoat"', 'player.AuxVarSetFlt "_HWBeat" 4',
+    if do('let rBoat := player.AuxVarGetRef "*KTBoat"', 'player.AuxVarSetFlt "_KTBeat" 4',
           'rBoat.SetPosEx -330 1610 4', refs='ref rBoat\n') != '1':
         raise RuntimeError('Could not bring the boat to the raft')
-    if not until('_HWBeat', 5, 12):
+    if not until('_KTBeat', 5, 12):
         raise RuntimeError('The boat did not land at the raft')
     time.sleep(2)
     after = float(wire.script('player.GetAV Health'))
-    bound = wire.script('player.AuxVarSize "*HWBoat"')
-    say('landed', 'health', after, 'seat', value('*HWSeated'), 'boat handles', bound, wire.state())
-    if after <= 0 or float(value('*HWSeated')) != 0 or bound != '0' or float(wire.state()['y']) < 1200:
+    bound = wire.script('player.AuxVarSize "*KTBoat"')
+    say('landed', 'health', after, 'seat', value('*KTSeated'), 'boat handles', bound, wire.state())
+    if after <= 0 or float(value('*KTSeated')) != 0 or bound != '0' or float(wire.state()['y']) < 1200:
         raise RuntimeError('Driver did not disembark alive')
 
 
 def truck():
     """Diagnostic: straight to the marker, then to each part, and back with them."""
-    marker = {3: '"FCFallout1.esp" "001100"', 4: '"FCFallout2.esp" "001100"', 5: '"FCTactics.esp" "040013"', 7: '"HighWater.esp" "001440"'}[NUMBER]
+    marker = {3: '"FCFallout1.esp" "001100"', 4: '"FCFallout2.esp" "001100"', 5: '"FCTactics.esp" "040013"', 7: '"KingTide.esp" "001440"'}[NUMBER]
     import second_wire
     say('objectives', [wire.script(f'GetObjectiveDisplayed (BuildRef (GetModIndex "OpenNV.esp") {7808 + NUMBER}) {n}') for n in (10, 20, 30, 40)])
     do(f'let rMark := GetFormFromMod {marker}', 'player.MoveTo rMark', refs='ref rMark\n')
@@ -448,34 +448,34 @@ def pulse():
 def straight(ways):
     """Into Florida without the drive: with its story asleep, by a bare move, after the clock was set, by the road's own last step,
     and by that step with the story woken twelve seconds later. Only the first way of a run finds everything untouched."""
-    moves = {'asleep': ('player.AuxVarSetFlt "_HWBeat" 8',), 'plain': (), 'clock': ('set GameHour to 12',)}
+    moves = {'asleep': ('player.AuxVarSetFlt "_KTBeat" 8',), 'plain': (), 'clock': ('set GameHour to 12',)}
     for way in ways:
         if way in ('cab', 'cab-asleep'):
             pick(7)
             until('_FCTripPhase', 3, 25)
             time.sleep(3)
             if way == 'cab-asleep':
-                do('player.AuxVarSetFlt "_HWBeat" 8')
+                do('player.AuxVarSetFlt "_KTBeat" 8')
             do('player.AuxVarSetFlt "_FCTripPhase" 8')
             time.sleep(14)
             say('straight', way, 'alive' if wire.alive() else 'silent, ' + pulse(), wire.state())
             if way == 'cab-asleep' and wire.alive():
-                do('player.AuxVarErase "_HWBeat"', 'player.AuxVarErase "*HWClock"')
+                do('player.AuxVarErase "_KTBeat"', 'player.AuxVarErase "*KTClock"')
                 time.sleep(14)
                 say('straight', 'woken', 'alive' if wire.alive() else 'silent, ' + pulse(), wire.state())
             return
-        do('player.AuxVarErase "_HWBeat"', 'player.AuxVarErase "*HWClock"')
+        do('player.AuxVarErase "_KTBeat"', 'player.AuxVarErase "*KTClock"')
         if way in ('phase', 'late'):
             do('let rIt := GetFormFromMod "OpenNV.esp" "000A01"', 'player.MoveTo rIt', refs='ref rIt\n')
             wire.wait('cell', ROAD, 20)
             time.sleep(3)
             do('player.AuxVarSetFlt "_FCTripTo" 7', 'player.AuxVarSetFlt "_FCTripHour" 12', 'player.AuxVarSetFlt "_FCTripPhase" 8',
-               *(('player.AuxVarSetFlt "_HWBeat" 8',) if way == 'late' else ()))
+               *(('player.AuxVarSetFlt "_KTBeat" 8',) if way == 'late' else ()))
             if way == 'late':
                 time.sleep(12)
-                do('player.AuxVarErase "_HWBeat"', 'player.AuxVarErase "*HWClock"')
+                do('player.AuxVarErase "_KTBeat"', 'player.AuxVarErase "*KTClock"')
         else:
-            do(*moves[way], 'let rIt := GetFormFromMod "HighWater.esp" "000A0B"', 'player.MoveTo rIt 0 0 60', refs='ref rIt\n')
+            do(*moves[way], 'let rIt := GetFormFromMod "KingTide.esp" "000A0B"', 'player.MoveTo rIt 0 0 60', refs='ref rIt\n')
         time.sleep(25)
         say('straight', way, 'alive' if wire.alive() else 'silent, ' + pulse(), wire.state())
         if not wire.alive():

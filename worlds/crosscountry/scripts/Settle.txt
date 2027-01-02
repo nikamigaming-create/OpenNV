@@ -1,0 +1,17 @@
+; The crossing is over: the driver, and the car if there is one, stand on the road of the next district.
+begin function {}
+    if FCWLoad
+        set FCWRegion to FCWLoad
+        if eval FCWLoad == 9 || FCWLoad < 0
+            if FCWLoad < 0
+                set FCWRegion to 0
+            endif
+            Call (CompileScript "FCTheLongHaul/Finish.txt")
+        else
+            Call (CompileScript "FCTheLongHaul/Arrive.txt") FCWRegion 1
+        endif
+    endif
+    set FCWLoad to 0
+    set FCWLock to 0
+    set FCWGuard to 0
+end

@@ -242,7 +242,7 @@ begin function {{}}
         let fcNight := 1
     endif
     if fcNight
-        set GameHour to GameHour + 12
+        Call (CompileScript "FCVault/ClockTo.txt") (GameHour + 12)
         MessageEx "You spend the night in Junktown's cell. Killian's men let you out in the morning."
     endif
 end''')

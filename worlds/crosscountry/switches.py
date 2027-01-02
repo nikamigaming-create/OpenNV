@@ -11,7 +11,7 @@ import numpy as np
 from .records import SELF,sub,P,marker
 from .atlas import REGIONS,M,crossover
 from .routes import section
-from .roadside import STYLE,NAMES,tolls
+from .roadside import NAMES,tolls
 
 CHOICES=('NorthBend','SouthBend','NorthWash','SouthWash')
 def key(r,index):return r.world+0x500+index
@@ -110,7 +110,7 @@ def closure(scene,n,alt):
     for d in (-1,1):
         ay=y-d*1540
         local,angle=frame(t,ay,alt)
-        scene.sign(0x1109,*local(446*d),angle+(180 if d<0 else 0),1.16,extra=condition)
+        scene.sign(0x1109,*local(446*d),angle+(180 if d<0 else 0),extra=condition)
         for j in range(2,5):
             local,angle=frame(t,y-d*j*321,alt)
             scene.stat(0x1dd62,*local(-364*d),extra=condition,dz=-2)
@@ -120,7 +120,7 @@ def closure(scene,n,alt):
         before,theta=frame(t,sign*which-d*920)
         right=r.side*d>0
         idx=(0x110a+int(right)) if not alt else (0x110c+int(right))
-        scene.sign(idx,*before(552*d),theta+(180 if d<0 else 0),1.3,extra=condition)
+        scene.sign(idx,*before(552*d),theta+(180 if d<0 else 0),extra=condition)
         # Follow the open branch. Mark posts from both directions.
         for delta in (1750,2440,3050,4100,5420):
             nextpoint,_=frame(t,sign*which+d*delta,not alt)
@@ -149,17 +149,21 @@ def landmarks(scene,n):
             if gap>1140 and rng.random()<.37:
                 scene.stat(0x11987b,xx,yy,dz=-48,yaw=rng.randrange(360),scale=1.18,extra=condition)
             else:
-                scene.stat(rng.choice(STYLE[r.number-1][0]),xx,yy,dz=-9,yaw=rng.randrange(360),extra=condition)
-        for gap,yy in wide[::7]:
-            if gap<100:continue
-            x,z=t.route(yy,False,v)
-            off=math.copysign(426,x)
-            scene.stat(0x1dd62,x+off,yy,dz=-1,extra=condition)
+                scene.stat(rng.choice(t.country.at(xx,yy).scrub),xx,yy,dz=-9,yaw=rng.randrange(360),extra=condition)
+        # Somebody lit fires where the two branches part, so that a driver sees which one is open. Further on
+        # there is only one now and then.
+        apart=sorted(yy for gap,yy in wide if gap>=100)
+        for from_end in range(0,len(apart)//2,5):
+            if from_end>16 and rng.random()<.86:continue
+            for yy in (apart[from_end],apart[-1-from_end]):
+                x,_=t.route(yy,False,v)
+                off=math.copysign(426+rng.uniform(0,70),x)
+                scene.stat(0x1dd62,x+off,yy+rng.uniform(-190,190),dz=-1,extra=condition)
     # The steep diagonal connectors have their own street furniture.
     a=link_points(t,s)
     x,y,z=a[0]
     for d in (1,-1):
-        scene.sign(0 if d==1 else 1,525*d,y-d*1450,0 if d==1 else 180,1.17)
+        scene.sign(0 if d==1 else 1,525*d,y-d*1450,0 if d==1 else 180)
     for j in range(11,len(a)-10,7):
         x,y,z=a[j]
         dx,dy=a[j+1][0]-a[j-1][0],a[j+1][1]-a[j-1][1]

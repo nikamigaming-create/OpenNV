@@ -155,7 +155,7 @@ begin function {}
             Call rCall
             return
         elseif iDriven == 7
-            MessageBoxExAlt rCall "KEYS LANDING%rA load for Miami is waiting on the dock.|Continue to High Water|Return to the stop|Stay aboard"
+            MessageBoxExAlt rCall "KEYS LANDING%rA load for Miami is waiting on the dock.|Continue to King Tide|Return to the stop|Stay aboard"
             return
         elseif iDriven == 5
             MessageBoxExAlt rCall "THE GREAT RIVERS%rA load for the Midwest is waiting.|Continue to the Midwest|Return to the stop|Stay aboard"

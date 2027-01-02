@@ -1,6 +1,6 @@
 ; Waking up in a land for the first time: 1 at Doc Mitchell's, 2 outside Vault 101, both only for somebody who has been somewhere else before.
 ; 3 inside the door of Vault 13 with the people who opened it, 4 in the temple of trials, 5 on the road into Brahmin Wood, 7 beside the airboat of
-; High Water, whose own story starts by itself. A land one knows is reached by the live road and never comes here. Runs while _FCTripPhase is 8.
+; King Tide, whose own story starts by itself. A land one knows is reached by the live road and never comes here. Runs while _FCTripPhase is 8.
 int iDest
 int iSeen
 int iOne
@@ -11,6 +11,7 @@ ref rRoad
 ref rGoal
 ref rCall
 ref rWho
+ref rClock
 begin function {}
     let iDest := player.AuxVarGetFlt "_FCTripTo"
     ; One bit for each land one has been to.
@@ -33,7 +34,7 @@ begin function {}
         elseif iDest == 5
             let rGoal := GetFormFromMod "FCTactics.esp" "040010"
         else
-            let rGoal := GetFormFromMod "HighWater.esp" "000A0B"
+            let rGoal := GetFormFromMod "KingTide.esp" "000A0B"
         endif
         if eval !(IsReference rGoal)
             ; The plugin has lost its beginning. Back to the map, with the truck.
@@ -41,7 +42,8 @@ begin function {}
             let iDest := 0
         endif
         if player.AuxVarSize "_FCTripHour"
-            set GameHour to player.AuxVarGetFlt "_FCTripHour"
+            let rClock := CompileScript "FCVault/ClockTo.txt"
+            Call rClock (player.AuxVarGetFlt "_FCTripHour")
             player.AuxVarErase "_FCTripHour"
         endif
         if iDest == 0

@@ -81,7 +81,7 @@ class Scripts(unittest.TestCase):
 
     def test_other_plugins_are_only_asked_for(self):
         """A land that is switched off stops at the board, and every thing taken from one is asked for by name."""
-        for plugin in ('FCFallout1.esp', 'FCFallout2.esp', 'HighWater.esp'):
+        for plugin in ('FCFallout1.esp', 'FCFallout2.esp', 'KingTide.esp'):
             self.assertIn(f'GetModIndex "{plugin}"', SCRIPTS['LandMap'])
         self.assertNotIn('MAST', (Path(__file__).with_name('other_lands.py')).read_text('utf-8'))
 
@@ -111,7 +111,16 @@ class SecondTrip(unittest.TestCase):
 
     def test_whoever_loses_her_gets_a_list(self):
         self.assertLess(SCRIPTS['LiveEnd'].index('LandCome'), SCRIPTS['LiveEnd'].index('player.MoveTo rThere'))
+        self.assertIn('SetFunctionValue iLand', SCRIPTS['LandCome'])
         self.assertIn('Call rCall iLand 1', SCRIPTS['LandCome'])
+
+    def test_the_driver_never_follows_a_thing_that_is_late(self):
+        """Seen in the game: a thing that was moved to another world says its new position at once, and stands in the old world for seconds more."""
+        for name in ('LiveEnd', 'Travel'):
+            text = SCRIPTS[name]
+            self.assertRegex(text, r'if eval \(Call \w+ iLand 4 player\) == 0\s+player.MoveTo rThere')
+            self.assertRegex(text, r'if iLand == 0\s+player.MoveTo rThere')
+        self.assertIn('Call rCall iDest 0 rAnchor', SCRIPTS['LandTruck'])
 
     def test_every_thing_has_its_own_place(self):
         for land in lands.LANDS.values():

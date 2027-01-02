@@ -44,12 +44,9 @@ class Ruin:
 def ruins(r):
     # The straight and the ramp have a column at the origin. Align the
     # carriageway between the first two piers. The curve has a central arch.
+    # Only where a great interchange stood: one in every stretch made all eight look alike.
     sites={
-     1:((CURVE,30,-10,.98),(RAMP,-34,185,1.14)),
-     2:((SPAN,-30,5,1.12),),
      3:((RAMP,-37,176,1.19),),
-     5:((CURVE,29,10,1.04),),
-     6:((SPAN,-32,182,1.23),),
      7:((CURVE,-39,-13,.91),),
      8:((RAMP,29,-4,1.14),)}
     for model,station,yaw,scale in sites.get(r.number,()):
@@ -156,7 +153,7 @@ def place(scene):
             # One visible road closure on the collapsed approach.
             if ruin.model==RAMP:
                 u,v,h=ruin.at(3590,0)
-                scene.sign(0x1105,u,v,ruin.yaw-90,1.21)
+                scene.sign(0x1105,u,v,ruin.yaw-90)
     if r.number!=8:return
     y=r.bridge
     for i in range(-4,7):
@@ -170,11 +167,11 @@ def place(scene):
     for u,turn in ((-1280,0),(6280,180)):
         scene.stat(0x172563,u,y,149,turn)
     # Lay out the approach signs on the driver's side of each turn.
-    scene.sign(0x1411,-6575,-3107,180,1.21)
-    scene.sign(0x1412,r.lane-534,y+1830,180,1.22)
-    scene.sign(0x1413,r.lane-533,y-1800,0,1.22)
-    scene.sign(0x1414,-5608,-7366,0,1.13)
-    scene.sign(0x1415,8170,y-524,90,1.18)
+    scene.sign(0x1411,-6575,-3107,180)
+    scene.sign(0x1412,r.lane-534,y+1830,180)
+    scene.sign(0x1413,r.lane-533,y-1800,0)
+    scene.sign(0x1414,-5608,-7366,0)
+    scene.sign(0x1415,8170,y-524,90)
     scene.fixed+=marker(r.world+0x718,'Lower Beltway',(1506,y+676,168),icon=10,visible=False)
     scene.pick(0x719,0x34,'BeltEast',8300,y+343,t.ground(8300,y+343)+18,-90)
     scene.pick(0x71a,0x34,'BeltWest',-5820,-5500,t.ground(-5820,-5500)+18,180)

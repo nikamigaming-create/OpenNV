@@ -5,7 +5,7 @@ from wastes.crosscountry.records import group, rec, sub
 P, OWN = struct.pack, 1 << 24
 UPPER, HEAD, EYES = 0x4, 0x600, 0x4800                                   # what a piece covers
 OUTFIT, CAP, SHADES = 0xB10, 0xB11, 0xB12                               # the numbers of the clean ones; the worn ones follow three later
-BAG, BAG_HERE, MARK, NOTE, QUEST, NOTE2, JACKET = 0xB18, 0xB19, 0xB1A, 0xB1B, 0xB1C, 0xB1D, 0xB1E
+BAG, BAG_HERE, MARK, NOTE, QUEST, NOTE2, JACKET, NOTE3 = 0xB18, 0xB19, 0xB1A, 0xB1B, 0xB1C, 0xB1D, 0xB1E, 0xE50
 TAKE, PUT = 0x01954D, 0x01954E                                          # the game's sounds for clothes
 
 # name, what it covers, New Vegas's own model for him and for her with the ones on the ground, its picture, caps, health, weight, armour
@@ -66,6 +66,28 @@ Come home.
 
 Wren"""
 
+# On the workbench of bay 2, before anybody has come for it. K.T. is no person: it is the King Tide, the car in the drowned hotel's garage (worlds/docs/story.md, "Valet Parking").
+SLIP = """THE LONG HAUL
+BAY 2 - BOOKING
+
+Held for: K. T.
+From: October 22, 2077
+Until: collected
+Paid: yes
+
+Keep it dry. Keep the lights on.
+Not over the radio.
+
+
+Under it, in pencil:
+
+Who is Katie?
+
+
+And under that, in another hand:
+
+Wrong question."""
+
 def armour(own, name, slots, models, picture, caps, health, weight, holds, bag={}):
     him, his, her, hers = models if len(models) == 4 else (*models, '', '')
     said = sub('EDID', 'FC' + name.replace(' ', '')) + sub('OBND', bytes(12)) + sub('FULL', name) + sub('BMDT', P('<II', slots, 0)) + sub('MODL', him) + (sub('MODS', bag[him.lower()]) if him.lower() in bag else b'') + (sub('MODD', b'\1') if slots != UPPER else b'') + sub('MOD2', his) + sub('ICON', PICTURE + picture)
@@ -78,12 +100,15 @@ def quest():
                + stage(10, 0, 'My things were waiting at the door, with a note from somebody called Wren. I drive for the Long Haul, it says. I am to look for the station.')
                + stage(20, 1, 'This is the way to the road that Wren wrote about.') + sub('QOBJ', P('<i', 10)) + sub('NNAM', 'Get to the old gas station in Goodsprings.') + sub('QSTA', P('<II', OWN | MARK, 0)) + sub('QOBJ', P('<i', 11)) + sub('NNAM', 'Get to the road at Springvale.') + sub('QSTA', P('<II', OWN | MARK, 0)))
 
+def letter(own, name, text, title="Wren's Note", model=r'Clutter\Junk\Paper01.NIF'):
+    """A paper that the player can read and keep."""
+    return rec('NOTE', OWN | own, sub('EDID', name) + sub('OBND', bytes(12)) + sub('FULL', title) + sub('MODL', model) + sub('DATA', b'\1') + sub('TNAM', text.replace('\n', '\r\n')))
+
 def made(looks, bag):
     """``looks``: for each number of the kit without a model of its own here, the models and the picture. ``bag``: for each model with a shoulder bag, our patch on it. Gives the records by kind and the two things that stand in the vault until they are needed."""
     clothes = b''
     for own, (name, slots, models, *worth) in KIT.items(): clothes += armour(own, name, slots, models or looks[own][0], {CAP: 'apperal_baseball_cap.dds', CAP + 3: 'apperal_baseball_cap.dds', SHADES: 'apperal_shades.dds'}.get(own) or looks[own][1], *worth, bag)
     bag = rec('CONT', OWN | BAG, sub('EDID', 'FCLongHaulBag') + sub('OBND', P('<6h', -20, -10, 0, 20, 10, 16)) + sub('FULL', 'Your Bag') + sub('MODL', r'clutter\junk\dufflebag.NIF')
               + b''.join(sub('CNTO', P('<Ii', form, count)) for form, count in ((OWN | OUTFIT + 3, 1), (OWN | CAP + 3, 1), (OWN | SHADES + 3, 1), (OWN | JACKET, 1), (OWN | 0xE3E, 1), (0x015169, 2), (0x0151A3, 2))) + sub('DATA', bytes(5)) + sub('SNAM', P('<I', PUT)) + sub('QNAM', P('<I', TAKE)))
-    letter = lambda own, name, text: rec('NOTE', OWN | own, sub('EDID', name) + sub('OBND', bytes(12)) + sub('FULL', "Wren's Note") + sub('MODL', r'Clutter\Junk\Paper01.NIF') + sub('DATA', b'\1') + sub('TNAM', text.replace('\n', '\r\n')))
     away = lambda own, base: rec('REFR', OWN | own, sub('NAME', P('<I', base)) + sub('DATA', P('<6f', 0, -1700, -900, 0, 0, 0)), 0x400)
-    return group('ARMO', 0, clothes) + group('CONT', 0, bag) + group('NOTE', 0, letter(NOTE, 'FCWrenMojave', LETTER) + letter(NOTE2, 'FCWrenCapital', BORN)), quest(), away(BAG_HERE, OWN | BAG) + away(MARK, 0x3B)
+    return group('ARMO', 0, clothes) + group('CONT', 0, bag) + group('NOTE', 0, letter(NOTE, 'FCWrenMojave', LETTER) + letter(NOTE2, 'FCWrenCapital', BORN) + letter(NOTE3, 'FCBayTwo', SLIP, 'Bay 2 Booking', r'Clutter\Office\Clipboard03.NIF')), quest(), away(BAG_HERE, OWN | BAG) + away(MARK, 0x3B)

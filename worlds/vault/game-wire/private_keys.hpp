@@ -55,12 +55,25 @@ bool mayNotify() {
     return mode() == probe::Mode::Activate && ownWindow() && window == film.gameWindow();
 }
 
+#ifdef OPENNV_PRIVATE_TURNS
+#include "turn_input.hpp"
+#endif
+
 void release() {
+#ifdef OPENNV_PRIVATE_TURNS
+    turns::cancel();
+#endif
     key.release();
 }
 
 HRESULT __stdcall state(void*, DWORD size, void* data) {
     if (!data) return DIERR_INVALIDPARAM;
+#ifdef OPENNV_PRIVATE_TURNS
+    if (thread == GetCurrentThreadId()) {
+        turns::read(size, data);
+        return DI_OK;
+    }
+#endif
     if (size != 256 || thread != GetCurrentThreadId()) {
         if (size == 256) ++otherThreads;
         std::memset(data, 0, size);
@@ -77,17 +90,36 @@ HRESULT __stdcall noEvents(void*, DWORD, void*, DWORD* count, DWORD) {
     return DI_OK;
 }
 
+#ifdef OPENNV_PRIVATE_TURNS
+std::atomic<unsigned> acquired{0};
+HRESULT __stdcall privateAcquire(void*) {
+    // The non-input desktop cannot acquire a physical input device. These
+    // devices report only the disposable worker's state, including at startup.
+    if (!desktop()) return DIERR_OTHERAPPHASPRIO;
+    ++acquired;
+    return DI_OK;
+}
+#endif
+
 bool useTable(void** table) {
-    // These two methods are shared by DirectInput devices in this process.
+    // These methods are shared by DirectInput devices in this process.
     constexpr unsigned getState = 9;
     constexpr unsigned getEvents = 10;
-    const auto length = 2 * sizeof(void*);
+#ifdef OPENNV_PRIVATE_TURNS
+    constexpr unsigned first = 7; // Acquire
+#else
+    constexpr unsigned first = getState;
+#endif
+    const auto length = (getEvents + 1 - first) * sizeof(void*);
     DWORD previous = 0;
-    if (!VirtualProtect(table + getState, length, PAGE_READWRITE, &previous)) return false;
+    if (!VirtualProtect(table + first, length, PAGE_READWRITE, &previous)) return false;
     table[getState] = reinterpret_cast<void*>(&state);
     table[getEvents] = reinterpret_cast<void*>(&noEvents);
+#ifdef OPENNV_PRIVATE_TURNS
+    table[first] = reinterpret_cast<void*>(&privateAcquire);
+#endif
     DWORD ignored = 0;
-    return VirtualProtect(table + getState, length, previous, &ignored) != FALSE;
+    return VirtualProtect(table + first, length, previous, &ignored) != FALSE;
 }
 
 bool attach() {
@@ -95,6 +127,7 @@ bool attach() {
     static IDirectInput8A* input = nullptr;
     static IDirectInputDevice8A* keyboard = nullptr;
     static IDirectInputDevice8A* mouse = nullptr;
+    if (input) return keyboard && mouse;
     if (FAILED(DirectInput8Create(GetModuleHandleW(nullptr), DIRECTINPUT_VERSION, IID_IDirectInput8A,
                                   reinterpret_cast<void**>(&input), nullptr))) return false;
     if (FAILED(input->CreateDevice(GUID_SysKeyboard, &keyboard, nullptr)) ||
@@ -132,6 +165,10 @@ end)NV");
 }
 
 std::string order(std::istream& command) {
+#ifdef OPENNV_PRIVATE_TURNS
+    (void)command;
+    return "private input refused";
+#else
     if (!installed || !ownWindow() || window != film.gameWindow()) {
         release();
         return "private input refused";
@@ -140,12 +177,19 @@ std::string order(std::istream& command) {
     const int binding = command.eof() ? 0 : static_cast<int>(flat::number(use));
     if (!key.request(command, binding, GetTickCount64())) return "private Use not ready";
     return "keys";
+#endif
 }
 
 std::string report() {
     std::ostringstream text;
     text << "installed=" << installed << " guard=" << ownWindow() << " notified=" << notified
-         << " other=" << otherThreads.load() << " " << key.report(GetTickCount64());
+         << " other=" << otherThreads.load();
+#ifdef OPENNV_PRIVATE_TURNS
+    text << " acquired=" << acquired.load() << " keys=" << turns::keyPolls << " mouse=" << turns::mousePolls << " otherSizes=" << turns::unknownPolls
+         << " held=" << turns::input.keys << " moves=" << turns::input.moves;
+#else
+    text << " " << key.report(GetTickCount64());
+#endif
     return text.str();
 }
 }

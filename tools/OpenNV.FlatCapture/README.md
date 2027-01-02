@@ -1,6 +1,6 @@
 # Private flat New Vegas sessions
 
-This Windows diagnostic tool runs one isolated TTW game on a non-input desktop. Its typed controller uses the public xNVSE interface. The game renders through Direct3D 9Ex. A GPU and an interactive Windows session are still required. No desktop switching, input emulation, arbitrary console text or save operations are exposed. Never use this tool as OpenNV gameplay authority.
+This Windows diagnostic tool runs one isolated TTW game on a non-input desktop. Its typed controller uses the public xNVSE interface. Windows renders through Direct3D 9Ex. For an explicit comparison backend the private projection layer preserves ordinary D3D9 resource pools. The build generates forwarding methods from the local Windows SDK. A GPU and an interactive Windows session are still required. No desktop switching, input emulation, arbitrary console text or save operations are exposed. Never use this tool as OpenNV gameplay authority.
 
 ## Prerequisites
 

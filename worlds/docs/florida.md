@@ -1,11 +1,11 @@
 # Florida, square by square
 
 Florida is the one land without a map from Bethesda or Black Isle. Fallout 1, 2, Tactics, 3 and New Vegas give us their places and we fill in
-the road between them; here every place is ours. The story is *High Water* ([story](story.md), "Florida: a room for two"), the size of a square and
+the road between them; here every place is ours. The story is *King Tide* ([story](story.md), "Florida: a room for two"), the size of a square and
 what a finished square has are in [the plan](../../docs/plan.md).
 
 The marks say what is true today, not what is meant:
-**built** stands in `mods/high-water` and has been in the game; **new** was built on 29 December 2026; **drawn** is decided and not begun.
+**built** stands in `mods/king-tide` and has been in the game; **new** was built on 29 December 2026; **drawn** is decided and not begun.
 
 ## What Florida is about
 
@@ -28,7 +28,7 @@ North is up; a square is 400 km of the real land and 2.2 km here. G9 is the Gulf
 | **F9** | Panhandle, pine woods, Tallahassee | The land way in: from here the Low Road goes south | *The Capital Is Closed.* The state government never fled. It is 140 ghouls in one building who still pass laws, all of them about parking | Clerks; turpentine people in the pines who ignore them | Fire in the pines; the fire brigade needs a form | A licence for anything, stamped. It opens every gate of the state | drawn |
 | **F10** | Jacksonville to the launch pads | The way up: the one place higher than the water, because it was built to leave | *Hold at Minus Nine.* A countdown has stood at nine seconds since the war. The crew has taken shifts at it ever since and dares neither to go on nor to stop | The ninth generation of the launch crew; pelicans, who have the top of the tower | Pelicans; what happens at zero | A place in the capsule. It is the best bed in Florida; it does not fly | drawn |
 | **G9** | Gulf coast, Tampa | Where things wash up; the market for everything that was lost elsewhere | *Lost Property.* The storm brings all of it to one beach, and one family gives it back, against proof. Yours is there too | The finders; owners who have queued for years | The tide, twice a day; people who lie about what they lost | Your own trailer's load, item by item | drawn |
-| **G10** | Everglades, sugar fields, lake, Miami | The heart: the boat, the squad, the hotel | *High Water*: Pool Open, High and Dry, Old Glory, Checkout | Two sisters, gator skinners, the squad, robots, ghoul pensioners, fourteen hotels | Gators, pelicans, fog, Old Glory | The airboat, the squad, Room 1101 | two lands **built**, the way in **new** |
+| **G10** | Everglades, sugar fields, lake, Miami | The heart: the boat, the squad, the hotel | *King Tide*: Pool Open, High and Dry, Old Glory, Valet Parking, Checkout | Two sisters, gator skinners, the squad, robots, ghoul pensioners, fourteen hotels | Gators, pelicans, fog, Old Glory | The airboat, the squad, Room 1101, the supercar and the only supercharger | two lands **built**, the way in **new** |
 | **H10** | The Keys | The end of the road, taken literally | *Mile Zero.* The road over the sea has gaps, and each island between them has declared itself the capital. There are eleven | Eleven governments, forty people | The gaps; diplomacy | A pilot's paper that all eleven sign, and with it the ferry home | drawn |
 
 They are played from the arrival outwards: **G10**, then **H10**, then **G9**, **F10** and **F9**. By road one comes in through F9 without
@@ -53,8 +53,24 @@ cab floats to the hotel and the squad finds you ([story](story.md), chapters 1 t
 | 10 | **POOL OPEN** | The first town: a hotel terrace over a drowned street | The sign is lit, the pool is open, the lobby is eleven metres down | The squad, the pelican that robs them | Young gators, the pelican | The squad, the airboat | **built** |
 | 11 | **The night desk** | The first door in Miami, and the first proof that the voice on the radio meant you | The lobby is under water, so reception has moved to the head of the stairs. The sign still says LOBBY and points down them. Forty four hooks, one key out: Room 1101, paid twice, under two names | Mr. Ormond Pell, on his first night so far | The stairs | The page with both sisters on it, and the question of whose the other name in 1101 is | **new** |
 | 12 | **Fourteen hotels** | The town round it | Each keeps the other thirteen for ruins | Lights in the windows | Falling between them | Room 1101 | outside **built**, inside drawn |
+| 13 | **Valet Parking** | The prize of Florida, and the reason to go that far | The hotel's garage held its door for two hundred years. Behind it stands the only supercar left, with the only supercharger in America. Your ticket is on the second hook of the night desk ([story](story.md)) | The valet, a robot, who expects a tip | The water, on the night the garage is pumped dry; the smugglers, who want the garage | The supercar; the supercharger, which fits truck 77 and everything else in the garage; and the speed shop, whose board of upgrades runs to the end of the game | **built**, not yet seen in the game; the night of the pumps and the smugglers drawn, the voices not recorded |
 
-From 2 to 3 one goes by boat, a short way west along the channel. Squares 1 to 7 lie in one land of the game (`HWGlades`), 10 and 12 in another (`HWMiami`),
+### The city round the town
+
+The fourteen hotels stand in the middle of a city about 780 metres wide that one can steer through, and its towers go on to the horizon, 1.3 kilometres away.
+
+- **The boulevard** runs along the north under what is left of its palms. Four metres under the boat lie its cars and its street. **The avenue** and the side canals
+  lead into the old quarters in the west, **the drive by the beach** lies in the east. Roofs there can be stepped onto.
+- **The steamboat** is moored where the avenue meets the bay. Captain Delphine Oakes and Tobias Reck trade in whatever floats up, mostly chairs.
+- **The lighthouse** stands on the last reef. Lampkeeper Ines Varga keeps it for whoever sees it, and lights every third pile of the channel.
+- **The roof of the turquoise flats** is where Oriel and Cass Finch fish. **The roof that lies awash** belongs to the flamingos.
+- **Why one cannot go on.** In the north and the west the expressway runs round the city. Half of it stands, and the half that fell lies in front of it. In the south and
+  the east the piles of the channel end, and past them the tide carries every small boat back, the harder the further out it is.
+
+What a boat cannot go through is worked out from the houses themselves (`mods/king-tide/shoals.py`). Where everything stands is in `mods/king-tide/things/city.py`.
+The boat people have their lines, but not yet their voices, and one cannot yet buy from them.
+
+From 2 to 3 one goes by boat, a short way west along the channel. Squares 1 to 7 lie in one land of the game (`KTGlades`), 10 and 12 in another (`KTMiami`),
 11 in a room behind the rusty door on the hotel's roof. Nell's boat joins the two lands, there and back.
 
 ## Square 2: H10, the Keys
@@ -76,14 +92,14 @@ pump, her hut and a boat at its rope. The ladder in the middle has a chain acros
 
 | What the trip's scripts can ask for | Where |
 |---|---|
-| `HWGladesLowRoadPlace` | on the road where one arrives, looking south |
-| `HWGladesTruckPlace` | beside Ardith's pump, for a person: a truck does not fit between the pump and the counter |
-| `HWGladesWakePlace` | the dry end of the Low Road, looking at the station |
-| `HWGladesTruckStandPlace` | the middle of 900 by 420 units on the road, for the truck |
-| `HWGladesRoadOutPlace` | where the road out begins |
-| `HWGladesPartNestPlace`, `HWGladesPartCampPlace`, `HWPartRoofPlace` | a part of the truck each: beside the dead man at the nest, in the skinners' camp, among the luggage on the hotel's terrace |
-| `HWGladesDockPlace` | on Nell's dock, where the boat leaves |
-| `HWGladesArdithPlace`, `HWGladesNellPlace` | the sisters |
+| `KTGladesLowRoadPlace` | on the road where one arrives, looking south |
+| `KTGladesTruckPlace` | beside Ardith's pump, for a person: a truck does not fit between the pump and the counter |
+| `KTGladesWakePlace` | the dry end of the Low Road, looking at the station |
+| `KTGladesTruckStandPlace` | the middle of 900 by 420 units on the road, for the truck |
+| `KTGladesRoadOutPlace` | where the road out begins |
+| `KTGladesPartNestPlace`, `KTGladesPartCampPlace`, `KTPartRoofPlace` | a part of the truck each: beside the dead man at the nest, in the skinners' camp, among the luggage on the hotel's terrace |
+| `KTGladesDockPlace` | on Nell's dock, where the boat leaves |
+| `KTGladesArdithPlace`, `KTGladesNellPlace` | the sisters |
 
 ### *Separate Rooms*
 
@@ -96,7 +112,7 @@ Each sister says that she rang the hotel first, the night before the water. It b
 | 30 | Ardith reads it, and will not say thank you. "Tell her I know it doesn't" leak | Tell Nell what Ardith said |
 | 40 | Nell gives away what is in the box, so that Ardith has to climb down and shout at her | over, 250 caps |
 
-They do not make up. They get a reason to shout, which is better. `mods/high-water/row.py` has the quest, `talk.py` every line.
+They do not make up. They get a reason to shout, which is better. `mods/king-tide/row.py` has the quest, `talk.py` every line.
 
 The squad speaks up by itself in the first night, nine lines in three places: on the dark water, on the way to the landing, and when it is over
 (`Banter.txt`). `hear.py` checks every recording for length, loudness and holes, and for whether a machine understands the words.

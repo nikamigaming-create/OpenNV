@@ -1,0 +1,15 @@
+; Gives 1 while the whole car stands in bay 2.
+ref rCar
+ref rStop
+float fAside
+begin function {rCar}
+    SetFunctionValue 0
+    let rStop := GetFormFromMod "OpenNV.esp" "000D00"
+    if eval !(IsReference rCar) || (rCar.GetParentCell) != rStop
+        return
+    endif
+    let fAside := (rCar.GetPos Y) + 2140
+    if rCar.GetPos X < 340 && rCar.GetPos X > -450 && fAside < 260 && fAside > -260
+        SetFunctionValue 1
+    endif
+end

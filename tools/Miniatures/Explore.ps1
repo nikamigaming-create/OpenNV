@@ -52,7 +52,7 @@ $games = @(
     @{Name='Fallout 1'; Path='Fallout New Vegas\Data\FalloutNV.esm'; Start='Shady Sands'; Plugin='worlds/ready/fallout-1/Data/FCFallout1.esp'; Package='worlds/built/OpenNV by Filthy Casuals - Southern California/FCFallout1.esp'}
     @{Name='Fallout 2'; Path='Fallout New Vegas\Data\FalloutNV.esm'; Start='Arroyo Village'; Plugin='worlds/built/fallout-2/Data/FCFallout2.esp'; Package='worlds/built/OpenNV by Filthy Casuals - New California/FCFallout2.esp'}
     @{Name='Tactics'; Path='Fallout New Vegas\Data\FalloutNV.esm'; Start='Brahmin Wood'; Plugin='worlds/built-tactics/Data/FCTactics.esp'}
-    @{Name='High Water'; Path='Fallout New Vegas\Data\FalloutNV.esm'; Start='HWMiami'; Plugin='high-water/mod/HighWater.esp'}
+    @{Name='King Tide'; Path='Fallout New Vegas\Data\FalloutNV.esm'; Start='KTMiami'; Plugin='king-tide/mod/KingTide.esp'}
     @{Name='The Long Haul'; Path='Fallout New Vegas\Data\FalloutNV.esm'; Start='Freight Yard'; Plugin='worlds/built/the-long-haul/Data/FCTheLongHaul.esp'}
 )
 if ($Interview -and !$Game) { $Game = 11 }

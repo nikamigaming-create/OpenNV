@@ -1,23 +1,20 @@
 """Optional 1.3.1 renderer for the disposable private wire worker.
 
-Running this file only checks the archive and simulator. The caller owns the
+Running this file only checks the renderer's files and the simulator. The caller owns the
 private temporary directory and process lifetime. Never start a game here.
 """
-from contextlib import contextmanager
 import hashlib
 import json
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 import re
 import shutil
 import stat
-from zipfile import ZipFile
 
 
 LOCAL = Path('D:/code/OpenNV/local')
 SIM = Path('D:/code/ttwvr-seated-controls/xrsim')
-ARCHIVE = 'TTWVR (16).zip'
-RELEASE = '70e414b01e25715265904179c58d7fdabeb3a730bddf857ab0086ec8d87b4c24'
-SIZE, COUNT = 656227218, 1086
+RELEASE = LOCAL / 'ttwvr-1.3.1'                      # the release's files, unpacked, in our own folder
+TREE = '6e3c274132e11cd0053373b2efc7652b9706346913c7772afa4f4a09e8edf65a'
 PLUGIN = 'NVSE/Plugins/TTWVR'
 INI = PLUGIN + '/TTWVR.ini'
 CHECKS = {
@@ -74,29 +71,16 @@ def simulator():
     return manifest
 
 
-def members(archive):
-    """Conservative Windows names and the release's exact directory structure."""
-    entries = archive.infolist()
-    require(len(entries) == COUNT and sum(item.file_size for item in entries) == SIZE,
-            'Unexpected distribution dimensions')
-    seen = set()
-    for item in entries:
-        path = item.filename
-        clean = path.removesuffix('/')
-        pieces = clean.split('/')
-        require(path == item.orig_filename and not item.flag_bits & 1 and
-                not stat.S_ISLNK(item.external_attr >> 16) and
-                not item.external_attr & stat.FILE_ATTRIBUTE_REPARSE_POINT and
-                not re.search(r'[\\:<>"|?*\x00-\x1f]', clean) and
-                all(part and not part.endswith((' ', '.')) and not PureWindowsPath(part).is_reserved()
-                    for part in pieces), 'Unsafe archive member')
-        key = clean.casefold()
-        require(key not in seen, 'Ambiguous archive member')
-        seen.add(key)
-        require(path in ('meta.ini', 'music/') or
-                path.startswith(('NVSE/', 'menus/', 'meshes/', 'textures/')),
-                'Unexpected distribution folder')
-    return [item for item in entries if not item.is_dir() and item.filename != 'meta.ini']
+def tree(folder):
+    """The release's files with one checksum over all their names and contents. Its settings file is ours to change and not part of it."""
+    checksum, files = hashlib.sha256(), []
+    for path in sorted(p for p in independent(folder).rglob('*') if not p.is_dir()):
+        name = independent(path, file=True).relative_to(folder).as_posix()
+        files.append(name)
+        if name != INI:
+            with path.open('rb') as handle:
+                checksum.update(f'{name} {digest(handle)}\n'.encode())
+    return checksum.hexdigest(), files
 
 
 def settings(raw, tracing):
@@ -112,25 +96,16 @@ def settings(raw, tracing):
     return text.encode('cp1252')
 
 
-@contextmanager
 def verified(tracing=True):
-    """Hash before opening the central directory. Keep the same file handle throughout."""
+    """The names of the release's files, our settings for it and the simulator, all checked."""
     require(type(tracing) is bool, 'Expected an explicit ray-tracing switch')
     runtime = simulator()
-    source = independent(Path.home() / 'Downloads' / ARCHIVE, file=True)
-    with source.open('rb') as stream:
-        require(digest(stream) == RELEASE, 'Not the verified TTWVR 1.3.1 distribution')
-        stream.seek(0)
-        with ZipFile(stream) as archive:
-            entries = members(archive)
-            versions = [line for line in archive.read('meta.ini').splitlines()
-                        if line.lower().startswith(b'version=')]
-            require(versions == [b'version=1.3.1'], 'Unexpected renderer version')
-            for name, expected in CHECKS.items():
-                with archive.open(name) as handle:
-                    require(digest(handle) == expected, 'Unexpected renderer component')
-            config = settings(archive.read(INI), tracing)
-            yield archive, entries, config, runtime
+    checksum, files = tree(RELEASE)
+    for name, expected in CHECKS.items():
+        with independent(RELEASE / name, file=True).open('rb') as handle:
+            require(digest(handle) == expected, 'Unexpected renderer component')
+    require(checksum == TREE, 'The files of TTWVR 1.3.1 have changed')
+    return files, settings((RELEASE / INI).read_bytes(), tracing), runtime
 
 
 def worker(root):
@@ -142,19 +117,19 @@ def worker(root):
     return root
 
 
-def _materialize(archive, entries, config, folder):
-    """One copy of each verified runtime input, no saved archive and no replacements."""
+def _materialize(files, config, folder):
+    """One copy of each checked file, and no replacements."""
     folder.mkdir()
-    for item in entries:
-        path = folder / item.filename
+    for name in files:
+        path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open('xb') as target:
-            if item.filename == INI:
+            if name == INI:
                 target.write(config)
-            else:
-                with archive.open(item) as source:
-                    shutil.copyfileobj(source, target, 1024 * 1024)
-                require(target.tell() == item.file_size, 'Incomplete private renderer file')
+                continue
+            with (RELEASE / name).open('rb') as source:
+                shutil.copyfileobj(source, target, 1024 * 1024)
+            require(target.tell() == (RELEASE / name).stat().st_size, 'Incomplete private renderer file')
 
 
 def prepare(root, *, tracing=True):
@@ -163,9 +138,9 @@ def prepare(root, *, tracing=True):
     destination, session = root / 'renderer', root / 'wire/xr'
     require(not (root / 'organizer').exists() and len(str(session)) < 180,
             'Expected a fresh private session')
-    with verified(tracing) as (archive, entries, config, runtime):
-        session.mkdir()
-        _materialize(archive, entries, config, destination)
+    files, config, runtime = verified(tracing)
+    session.mkdir()
+    _materialize(files, config, destination)
     env = dict(XR_RUNTIME_JSON=str(runtime), BVR_XRSIM_DIR=str(session),
                SEATED_TEST_DIR=str(session), SC_TEST_ISOLATE_BODY='1',
                XR_API_LAYER_PATH='', XR_ENABLE_API_LAYERS='')
@@ -194,6 +169,5 @@ def seed_native(overlay):
 
 
 if __name__ == '__main__':
-    with verified() as (_, files, _, _):
-        print(f'Verified TTWVR 1.3.1 and project x86 simulator, {len(files)} files planned.')
-        print('Read only. No files staged. Live renderer not proven.')
+    print(f'Verified TTWVR 1.3.1 and project x86 simulator, {len(verified()[0])} files planned.')
+    print('Read only. No files staged. Live renderer not proven.')

@@ -1,4 +1,4 @@
-// What the game's main thread was doing in the frames that ran long.
+// What the game's main thread was doing in the frames that ran long, or in every frame when a whole place is slow.
 //
 // While it runs, a thread of our own stops the game's thread about a thousand times a second for a moment, notes where it stands and who
 // called it, and lets it go. If it waits for something, the busiest other threads are noted too: one of them holds what it waits for.
@@ -8,8 +8,9 @@
 struct Hitches {
     static constexpr int DEPTH = 40;
     static constexpr DWORD CODE = 0x401000, CODE_END = 0xFDF000;
+    static constexpr DWORD LOADERS = 0xC3E115;                        // IOManager::LoadQueuedPriority, each time around
     static constexpr double LONG_FRAME = .025;
-    static constexpr int OTHERS = 5, CHOOSE_AFTER = 2000;             // the busiest threads of the first two seconds
+    static constexpr int OTHERS = 12, CHOOSE_AFTER = 2000;             // the busiest threads of the first two seconds
     struct Note { double when; DWORD who; int depth; DWORD at[DEPTH]; };             // who: 0 is the game's main thread
     struct Other { HANDLE thread; DWORD id; ULONGLONG used; };
     struct Frame { double from, to; };
@@ -18,7 +19,9 @@ struct Hitches {
     std::atomic<bool> running = false;
     HANDLE thread = nullptr, watched = nullptr;
     size_t count = 0;
+    double threshold = LONG_FRAME;
     std::vector<Other> others;
+    int chooseAfter = CHOOSE_AFTER;                       // none: the busiest since the game began, for a wait shorter than those two seconds
     DWORD waitsFrom = 0, waitsTo = 0;                     // ntdll, where every wait ends
 
     static bool calledFrom(DWORD address) {
@@ -62,16 +65,21 @@ struct Hitches {
     }
 
     void keepBusiest() {
-        for (auto& it : others) it.used = used(it.thread) - it.used;
+        if (chooseAfter) for (auto& it : others) it.used = used(it.thread) - it.used;
         std::sort(others.begin(), others.end(), [](const Other& a, const Other& b) { return a.used > b.used; });
         for (size_t k = OTHERS; k < others.size(); ++k) CloseHandle(others[k].thread);
         if (others.size() > OTHERS) others.resize(OTHERS);
     }
 
+    // Asleep, or in the game's wait for its loaders, which goes through their tables again and again instead of sleeping.
+    bool waits(const Note& note) const {
+        return (note.at[0] >= waitsFrom && note.at[0] < waitsTo) || std::find(note.at, note.at + note.depth, LOADERS) != note.at + note.depth;
+    }
+
     void look() {
         const size_t before = count;
         look(watched, 0, seconds());
-        if (count == before || notes[before].at[0] < waitsFrom || notes[before].at[0] >= waitsTo || others.size() > OTHERS) return;
+        if (count == before || others.size() > OTHERS || !waits(notes[before])) return;
         for (auto& it : others) look(it.thread, it.id, notes[before].when);
     }
 
@@ -95,8 +103,9 @@ struct Hitches {
         ++count;
     }
 
-    std::string start(HANDLE player) {
+    std::string start(HANDLE player, int choose = CHOOSE_AFTER, double longer = LONG_FRAME) {
         if (running) return "hitches already active";
+        chooseAfter = choose, threshold = longer;
         notes.resize(90000), slow.clear(), count = 0, watched = player, running = true;
         thread = CreateThread(nullptr, 0, [](void* self) -> DWORD {
             timeBeginPeriod(1);
@@ -104,7 +113,7 @@ struct Hitches {
             auto& me = *static_cast<Hitches*>(self);
             me.findOthers();
             for (int turn = 0; me.running; ++turn, Sleep(1)) {
-                if (turn == CHOOSE_AFTER) me.keepBusiest();
+                if (turn == me.chooseAfter) me.keepBusiest();
                 me.look();
             }
             for (auto& it : me.others) CloseHandle(it.thread);
@@ -115,7 +124,7 @@ struct Hitches {
         return "timing";
     }
 
-    void frame(double from, double to) { if (running && to - from > LONG_FRAME) slow.push_back({from, to}); }
+    void frame(double from, double to) { if (running && to - from > threshold) slow.push_back({from, to}); }
 
     template <class Name> void finish(const fs::path& target, Name name) {
         if (!running) return;

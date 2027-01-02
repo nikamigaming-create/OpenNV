@@ -1,10 +1,13 @@
 """Compile the optional Filthy Casuals TTW road expansion from local inputs."""
 import json
 import argparse
+import os
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from .records import *
 from .. import options
 from ..names import ROAD
+from ..farland.make import make
 from .dialogue import conversations,cast,journals,subject,state
 from .identity import GLOBALS,OPTIONS,g
 from .atlas import REGIONS
@@ -12,12 +15,78 @@ from .stories import JOBS
 from .survey import world_parents,parent
 from .gates import GATES,posts,fixtures
 from .world import Scene
-from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights
+from . import navigation,signs,roadside,towns,weathering,switches,lots,verges,interiors,stalls,waysides,stencils,sights,mouths,tunnels,lids,strewn,occluders,stages,clearway,life,life_cast,lining
 from .survey_streets import footprints
 
-def compile_land(files):
+FAR_AT_ONCE=4                                   # each holds the lists of all archives three times
+
+def far_land(key):
+    make(DATA,ESP,[key])
+
+def stretch(number):
+    """Everything of one stretch: its land, its rooms, its doors, its ground to walk on, and what is told about it."""
     from .witnesses import populate
     from .provisions import garden,sounds
+    r=REGIONS[number-1]
+    chambers={}
+    doors={}
+    s=Scene(r)
+    towns.build(s)
+    interiors.connect(s)
+    waysides.connect(s)
+    stencils.stamp(s)
+    from .curbs import wayfinding
+    wayfinding(s)
+    stalls.build(s)
+    lots.build(s)
+    lots.courtyards(s)
+    stages.build(s)
+    sights.build(s)
+    mouths.build(s)
+    switches.build(s)
+    roadside.scenery(s)
+    from .curbs import detail
+    detail(s)
+    populate(s)
+    garden(s)
+    sounds(s)
+    life.reserve(s)
+    weathering.yards(s)
+    verges.build(s)
+    strewn.build(s)
+    occluders.build(s)
+    issues=list(footprints(s))
+    if issues:raise ValueError(issues)
+    from .cartography import generate
+    generate(s.terrain)
+    s.pavement()
+    s.lanes()
+    life.build(s)                                      # last, for they have to go round all the rest
+    clearway.check(s)
+    land=s.write()
+    life.settled(s)
+    home=interiors.base(r)
+    chambers[home]=interiors.room_body(s)
+    for door,(mesh,triangle) in s.door_triangles.items():
+        doors.setdefault(mesh,[]).append(door)
+    doors[home+3]=[home+2]
+    from .backrooms import SidePlan
+    for entry in s.shops:
+        i=entry['id']
+        chambers[i]=waysides.room(s,entry,SidePlan(r,entry['index']))
+        doors[i+3]=[i+2]
+    about=dict(id=r.number,region=r.name,world=r.key,
+      stalls=s.stalls,shops=s.shops,people=s.bystanders,
+      crops=s.garden,workshops=s.workshops,
+      inside=dict(title=interiors.ROOMS[r.number-1].name,entrance=s.entry[1],exit=s.entry[2]),
+      shoulders=len(s.verge),sights=s.sights,approaches=[v.y for v in roadside.tolls(s.terrain)],town=[r.lane,r.town_y,r.town_z],
+      end=[r.end_x,r.town_y,r.town_z],bound=r.mouths,passage=r.fork,
+      sites=len(s.landmarks)+len(s.suburbs),paths=len(s.meshes),
+      services=[dict(name=p.title,point=p.location(),link=lots.through(r,p)) for p in lots.lots(r)])
+    return land,chambers,doors,s.meshes,about
+
+def compile_land(files,only=()):
+    """All stretches, or ``only`` some of them to look at."""
     db=world_parents(files)
     info={}
     for w,(src,f,fl) in db[0].items():
@@ -31,53 +100,15 @@ def compile_land(files):
     chambers={}
     doors={}
     info['roads']=[]
-    for r in REGIONS:
-        s=Scene(r)
-        towns.build(s)
-        interiors.connect(s)
-        waysides.connect(s)
-        stencils.stamp(s)
-        from .curbs import wayfinding
-        wayfinding(s)
-        stalls.build(s)
-        lots.build(s)
-        lots.courtyards(s)
-        sights.build(s)
-        switches.build(s)
-        roadside.scenery(s)
-        from .curbs import detail
-        detail(s)
-        populate(s)
-        garden(s)
-        sounds(s)
-        weathering.yards(s)
-        verges.build(s)
-        issues=list(footprints(s))
-        if issues:raise ValueError(issues)
-        from .cartography import generate
-        generate(s.terrain)
-        roads+=s.write()
-        home=interiors.base(r)
-        chambers[home]=interiors.room_body(s)
-        for door,(mesh,triangle) in s.door_triangles.items():
-            doors.setdefault(mesh,[]).append(door)
-        doors[home+3]=[home+2]
-        from .backrooms import SidePlan
-        for entry in s.shops:
-            i=entry['id']
-            chambers[i]=waysides.room(s,entry,SidePlan(r,entry['index']))
-            doors[i+3]=[i+2]
-        grid+=s.meshes
-        from .distance import cook
-        blocks=cook(s)
-        info['roads'].append(dict(id=r.number,region=r.name,world=r.key,
-          blocks=blocks,stalls=s.stalls,shops=s.shops,people=s.bystanders,
-          crops=s.garden,workshops=s.workshops,
-          inside=dict(title=interiors.ROOMS[r.number-1].name,entrance=s.entry[1],exit=s.entry[2]),
-          shoulders=len(s.verge),sights=s.sights,approaches=[v.y for v in roadside.tolls(s.terrain)],town=[r.lane,r.town_y,r.town_z],
-          end=[r.end_x,r.town_y,r.town_z],bound=r.mouths,passage=r.fork,
-          sites=len(s.landmarks)+len(s.suburbs),paths=len(s.meshes),
-          services=[dict(name=p.title,point=p.location(),link=lots.through(r,p)) for p in lots.lots(r)]))
+    numbers=[r.number for r in REGIONS if not only or r.number in only]
+    # Nothing of one stretch touches another, so they go side by side. What comes back is put together in their order.
+    with ProcessPoolExecutor(len(numbers)) as builders:
+        for land,rooms,ways,meshes,about in builders.map(stretch,numbers):
+            roads+=land
+            chambers.update(rooms)
+            for mesh,through in ways.items():doors.setdefault(mesh,[]).extend(through)
+            grid+=meshes
+            info['roads'].append(about)
     return roads,navigation.index(grid,doors),info,interiors.group_rooms(chambers)
 
 def audit(raw):
@@ -103,25 +134,33 @@ def audit(raw):
     if counts['LAND']<3800 or counts['INFO']!=sum(1 for _ in lines()) or counts['NAVM']<80:raise ValueError(counts)
     return counts
 
-def main():
+def arguments(argv=None):
     ap=argparse.ArgumentParser()
     ap.add_argument('--signs',action='store_true')
     ap.add_argument('--reuse-land',action='store_true',help='For dialogue or script iteration on an unchanged atlas')
-    args=ap.parse_args()
+    ap.add_argument('--only',type=int,nargs='+',default=(),help='Some stretches only, to look at them while working on them. Never to be played')
+    ap.add_argument('--near',action='store_true',help='Leave the far land as it is, for a quick look at something near')
+    args=ap.parse_args(argv)
+    if args.only and not (os.environ.get('FC_ROAD_BUILD') and os.environ.get('FC_ROAD_WORK')):
+        ap.error('--only would write over the road that is played: name other folders in FC_ROAD_BUILD and FC_ROAD_WORK')
+    if args.only and args.reuse_land:
+        ap.error('--only makes its own land, so it cannot be used with --reuse-land')
+    return args
+
+def main():
+    args=arguments()
     files=tuple(sources())
     DATA.mkdir(parents=True,exist_ok=True)
     WORK.mkdir(parents=True,exist_ok=True)
-    from . import printing,shopfront,cellars
+    from . import notices
     if args.signs:
         signs.generate()
-        printing.generate()
-        shopfront.generate()
-        cellars.generate()
-        stencils.generate()
+        notices.generate()
+    boards,paints=(a+b for a,b in zip(signs.definitions(),notices.definitions(),strict=True))      # a missing picture stops the build here
     terrain=WORK/'terrain.dat'
     geography=WORK/'roads.json'
     if not args.reuse_land:
-        roads,nav,info,chambers=compile_land(files)
+        roads,nav,info,chambers=compile_land(files,args.only)
         terrain.write_bytes(chambers+group('WRLD',0,roads)+group('NAVI',0,nav))
         geography.write_text(json.dumps(info,indent=2))
     data=[]
@@ -147,8 +186,8 @@ def main():
     add('ACTI',actions+items)
     from .headlamps import lamps
     add('LIGH',lamps())
-    add('STAT',signs.definitions()+details+printing.definitions()+shopfront.definitions()+
-               cellars.definitions()+stencils.definitions())
+    add('TXST',paints)
+    add('STAT',boards+details+strewn.definitions()+lining.definitions()+tunnels.definitions()+lids.definitions(args.only))
     letters,lockers=interiors.objects()
     post,street=stalls.definitions(files)
     from . import effects
@@ -157,7 +196,9 @@ def main():
     add('KEYM',keys)
     add('NOTE',letters+post+memos)
     actors,people=cast(files)
-    add('NPC_',actors+towns.workers(people)+episodes.guests(people)+witnesses.actors(people))
+    travellers,animals=life_cast.records()
+    add('NPC_',actors+towns.workers(people)+episodes.guests(people)+witnesses.actors(people)+travellers)
+    add('CREA',animals)
     from .skies import definitions
     weather,climate=definitions(files)
     add('WTHR',weather)
@@ -166,14 +207,19 @@ def main():
     add('DIAL',conversations(files))
     add('QUST',b''.join(journals(r,j) for r,j in zip(REGIONS,JOBS))+witnesses.journals())
     raw=plugin(b''.join(data),0x90000)
-    counts=audit(raw)
+    counts={} if args.only else audit(raw)
     dest=DATA/ESP
     tmp=dest.with_suffix('.part')
     tmp.write_bytes(raw)
     tmp.replace(dest)
     print(dest,len(raw),dict(counts))
+    lining.write(DATA);tunnels.write(DATA);lids.write(DATA,args.only)
+    if not (args.reuse_land or args.near):
+        with ProcessPoolExecutor(FAR_AT_ONCE) as makers:        # without it the land ends in haze two squares from the player
+            list(makers.map(far_land,[r.key for r in REGIONS if not args.only or r.number in args.only]))
     # The plugin and the scripts that switch its pieces belong together. Old scripts leave new pieces switched off for good.
-    from .runtime import generate
-    generate()
+    if not args.only:
+        from .runtime import generate
+        generate()
 
 if __name__=='__main__':main()

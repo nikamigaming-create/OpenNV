@@ -1,0 +1,75 @@
+; Bay 2 and the King Tide, six times a second. There is one such car, and this is where she lives.
+; _KTCar: the car herself (Parking.txt of King Tide). _FCKTJobs: how many lines of the sheet are crossed off. _FCBayOpen: the bay has met her.
+; _FCBayWork: a job is under way, see BayWork.txt. *FCBayBeat: the bay is waking, see BayWakes.txt.
+int iCars
+int iJobs
+int iHolds
+float fAway
+ref rCar
+ref rStop
+ref rForm
+ref rCall
+begin function {}
+    let iCars := GetModIndex "FCRoadCars.esp"
+    if MenuMode || iCars == 255
+        return
+    endif
+    let rCar := player.AuxVarGetRef "_KTCar"
+    if eval !(IsReference rCar)
+        return
+    endif
+    let rStop := GetFormFromMod "OpenNV.esp" "000D00"
+    if player.AuxVarGetFlt "_FCBayWork"
+        let rCall := CompileScript "FCVault/BayWork.txt"
+        Call rCall rCar
+        return
+    endif
+    ; A car is what its form says. Should a save ever bring back the old one, it is put right as soon as she is near.
+    if eval (rCar.HasLoaded3D) || (rCar.AuxVarGetFlt "_FCFuel")
+        let iJobs := player.AuxVarGetFlt "_FCKTJobs"
+        let rForm := BuildRef iCars (2120 + iJobs)
+        let rCall := CompileScript "FCRoadCars/Rebuild.txt"
+        if eval IsFormValid rCall
+            Call rCall rCar rForm
+        endif
+    endif
+    if eval (player.GetParentCell) != rStop
+        player.AuxVarErase "*FCBayAway"
+        return
+    endif
+    if player.AuxVarGetFlt "*FCBayBeat"
+        let rCall := CompileScript "FCVault/BayWakes.txt"
+        Call rCall
+        return
+    endif
+    if eval (rCar.GetParentCell) != rStop
+        ; The driver is home and she is not. Five seconds, in case she is right behind. One who waits in the garage of Drivables stays there.
+        if player.AuxVarGetFlt "*FCKingTide" == 0 || rCar.GetDisabled
+            return
+        endif
+        let fAway := (player.AuxVarGetFlt "*FCBayAway") + 10 * GetSecondsPassed
+        player.AuxVarSetFlt "*FCBayAway" fAway
+        if fAway < 5
+            return
+        endif
+        player.AuxVarErase "*FCBayAway"
+        if player.AuxVarGetFlt "_FCBayOpen"
+            let rForm := GetFormFromMod "OpenNV.esp" "001D11"
+            MessageEx "The King Tide is back in bay 2, with the nose to the door. There is a receipt under the wiper. Towing: paid, 2077."
+        else
+            let rForm := GetFormFromMod "OpenNV.esp" "001D10"
+            MessageEx "The King Tide stands in the yard. Somebody towed her here and was paid for it in 2077. Bay 2 is held for her."
+        endif
+        rCar.MoveTo rForm 0 0 30
+        rCar.SetAngle Z (rForm.GetAngle Z)
+        return
+    endif
+    if player.AuxVarGetFlt "_FCBayOpen" == 0
+        let rCall := CompileScript "FCVault/BayHolds.txt"
+        let iHolds := Call rCall rCar
+        if iHolds
+            player.AuxVarSetFlt "*FCBayTime" 0
+            player.AuxVarSetFlt "*FCBayBeat" 1
+        endif
+    endif
+end

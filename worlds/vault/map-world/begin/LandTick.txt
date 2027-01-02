@@ -6,6 +6,7 @@ ref rRoad
 ref rCard
 ref rDesk
 ref rCall
+ref rClock
 begin function {}
     if MenuMode
         return
@@ -38,7 +39,8 @@ begin function {}
         player.AuxVarSetFlt "_FCLandBeat" 0
         player.AuxVarSetFlt "*FCTripMoving" 1
         player.AuxVarSetFlt "_FCTripHour" GameHour
-        set GameHour to 20.5
+        let rClock := CompileScript "FCVault/ClockTo.txt"
+        Call rClock 20.5
         ToggleFirstPerson 1
         DisablePlayerControls 1 1 1 0 0 1 1
         player.MoveTo rDesk

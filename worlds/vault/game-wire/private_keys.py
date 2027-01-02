@@ -24,10 +24,11 @@ def binding(control):
     return code
 
 
-def set_key(code, *, mouse_up=0):
+def set_key(code, *others, mouse_up=0):
+    """Down from now on: this key and any others with it. 0 lets go of all."""
     if type(mouse_up) is not int or abs(mouse_up) > 64:
         raise ValueError('Invalid relative mouse movement')
-    if not isinstance(code, int) or not 0 <= code < 255:
+    if not all(isinstance(one, int) and 0 <= one < 255 for one in (code, *others)):
         raise ValueError('Invalid scan code')
     target = private_game() / 'FCTestKeys.txt'
     fresh = target.with_suffix('.new')
@@ -36,7 +37,7 @@ def set_key(code, *, mouse_up=0):
     # Always create the temporary file anew. Replacing the target also
     # leaves any hard-linked source unchanged.
     with fresh.open('x', encoding='ascii') as file:
-        file.write(f'{code} {mouse_up}')
+        file.write(' '.join(map(str, (code, mouse_up, *others))))
     # The private adapter reads on every frame. A short Windows sharing
     # violation must neither leave the next key wedged nor drop a release.
     deadline = time.monotonic() + .35

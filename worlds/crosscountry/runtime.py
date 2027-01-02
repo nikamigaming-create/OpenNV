@@ -8,7 +8,7 @@ from ..names import ROAD_PLUGIN
 from .identity import OPTIONS
 from .atlas import REGIONS
 from .stories import JOBS
-from .gates import GATES
+from .gates import GATES,ORDERS,beyond
 
 UDF=DATA/'NVSE/user_defined_functions/FCTheLongHaul'
 RUN=DATA/'NVSE/Plugins/Scripts'
@@ -39,17 +39,25 @@ def choose(rows,other=''):
 def emit(name,args,locals,body):
     save(name,locals+'\nbegin function {'+args+'}\n'+textwrap.indent(body.strip(),'    ')+'\nend')
 
+ORDER=f'let fcOrder := FCWSeed % {len(ORDERS)}\n'        # the trip's own dice, so the save keeps it
+def onward(gate):
+    """Sets where a gate leads to on this trip."""
+    ways={}
+    for trip in ORDERS:ways.setdefault(beyond(gate,trip),[]).append(trip)
+    rows=[(' || '.join(f'fcOrder == {trip}' for trip in trips),f'let fcTarget := {there.key}Arrival\nlet fcNext := {there.area or -1}')
+          for there,trips in ways.items()]
+    return rows[0][1] if len(rows)==1 else choose(rows)
+
 def generate_gates(info):
     names=[info['mojave'],*[r.key for r in REGIONS],info['capital']]
     emit('Zone','','',choose([(f'player.GetInWorldspace {n}',f'SetFunctionValue {i}') for i,n in enumerate(names)],'SetFunctionValue -1'))
     rows=[]
     for i,g in DISPATCH.items():
-        link=GATES[g.link]
         # Pass -1 to Landing for the Mojave. Zero means restoring a save.
         rows.append((f'fcIndex == {i} && FCWRegion == {g.area}',
-           f'let fcSensor := {g.key}Sensor\nlet fcTarget := {link.key}Arrival\nlet fcNext := {link.area or -1}\nlet fcDesk := {g.key}Walk'))
+           f'let fcSensor := {g.key}Sensor\nlet fcDesk := {g.key}Walk\n'+onward(g)))
     check=choose(rows,'return')
-    emit('Cross','fcIndex,fcCar','int fcIndex\nref fcCar\nref fcSensor\nref fcTarget\nref fcDesk\nint fcNext\nfloat fcAngle',check+'''
+    emit('Cross','fcIndex,fcCar','int fcIndex\nref fcCar\nref fcSensor\nref fcTarget\nref fcDesk\nint fcNext\nint fcOrder\nfloat fcAngle',ORDER+check+'''
 if eval fcCar && (IsFormValid fcCar)
     if eval (fcCar.GetDistance fcSensor) > 510
         return
@@ -89,6 +97,8 @@ elseif eval fcAction == 2 || fcAction == 3 || fcAction == 11
             set FCWAtGate to fcIndex
             MessageEx "Car registered. Drive past the dispatch fire toward the end of the road."
         endif
+    elseif IsModLoaded "New Vegas Drivables.esm"
+        MessageEx "Drive through the gate to take your vehicle across."
     else
         MessageEx "Motor pool closed. Use the dispatch controls on foot."
     endif
@@ -146,6 +156,29 @@ endif
 '''+near+'''
 if fcIndex
     Call (CompileScript "FCTheLongHaul/Cross.txt") fcIndex fcCar
+endif
+''')
+    # A vehicle of New Vegas Drivables goes through any gate at the wheel. It has to come nearer: whoever has just arrived drives away.
+    rows=[(f'FCWRegion == {k}',choose([(f'(fcCar.GetDistance {g.key}Sensor) < 520',
+            f'let fcIndex := {i}\nlet fcSensor := {g.key}Sensor\n'+onward(g))
+            for i,g in DISPATCH.items() if g.area==k])) for k in range(10)]
+    emit('Wheel','','int fcIndex\nint fcNext\nint fcOrder\nref fcCar\nref fcSensor\nref fcTarget\nfloat fcFar\nfloat fcWas','''
+let fcCar := DrvGetPlayerVehicle
+if eval !(IsReference fcCar)
+    player.AuxVarErase "*FCWNear"
+    return
+endif
+'''+ORDER+choose(rows)+'''
+if fcIndex == 0
+    player.AuxVarErase "*FCWNear"
+    return
+endif
+let fcFar := fcCar.GetDistance fcSensor
+let fcWas := player.AuxVarGetFlt "*FCWNear"
+player.AuxVarSetFlt "*FCWNear" fcFar
+if eval fcWas > 0 && fcFar < 420 && fcFar < fcWas - 1
+    player.AuxVarErase "*FCWNear"
+    Call (CompileScript "FCTheLongHaul/Ferry.txt") fcIndex fcNext fcTarget fcCar fcSensor
 endif
 ''')
     emit('Local','fcZone,fcAction','int fcZone\nint fcAction',

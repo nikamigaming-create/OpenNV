@@ -1,0 +1,21 @@
+; Carry the eye round one spot, a little every frame. For showing a thing from all sides, never part of play.
+; *FCShowX, Y, Z: the middle. *FCShowFar, *FCShowHigh: how far off and how high the feet are. *FCShowTurn: where on the ring,
+; *FCShowSpin: degrees a second, *FCShowDown: how far the eye looks down.
+; The step is the same for every picture, a sixtieth of a second: by the clock, uneven pictures make the film jerk.
+float fTurn
+float fX
+float fY
+float fZ
+float fAngle
+begin function {}
+    let fTurn := (player.AuxVarGetFlt "*FCShowTurn") + (player.AuxVarGetFlt "*FCShowSpin") / 60
+    player.AuxVarSetFlt "*FCShowTurn" fTurn
+    let fX := (player.AuxVarGetFlt "*FCShowX") + (player.AuxVarGetFlt "*FCShowFar") * (sin fTurn)
+    let fY := (player.AuxVarGetFlt "*FCShowY") + (player.AuxVarGetFlt "*FCShowFar") * (cos fTurn)
+    let fZ := (player.AuxVarGetFlt "*FCShowZ") + (player.AuxVarGetFlt "*FCShowHigh")
+    player.SetPosEx fX fY fZ
+    let fAngle := fTurn + 180
+    player.SetAngle Z fAngle
+    let fAngle := player.AuxVarGetFlt "*FCShowDown"
+    player.SetAngle X fAngle
+end

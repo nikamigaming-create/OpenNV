@@ -1,0 +1,15 @@
+; The seat of the boat lets the player go. The story knows by *KTSeated whether they sit in it.
+ref rBoat
+begin function {}
+    let rBoat := player.AuxVarGetRef "*KTBoat"
+    if eval IsReference rBoat
+        player.SyncPos rBoat 0 0 "Null"
+        player.ResetFallTime
+    endif
+    player.AuxVarErase "*KTBoat"
+    player.AuxVarErase "*KTSeated"
+    player.AuxVarErase "*KTBegun"
+    player.AuxVarErase "*KTStruck"
+    player.AuxVarErase "*KTGlory"
+    player.AuxVarErase "*KTClock"
+end

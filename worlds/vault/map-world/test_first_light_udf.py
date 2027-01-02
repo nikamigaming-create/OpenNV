@@ -68,7 +68,7 @@ class Highway:
             if m := re.fullmatch(r'GetFormFromMod "OpenNV\.esp" "([0-9A-F]{6})"', expr):
                 form = int(m[1], 16)
                 return 0 if form in self.missing else form
-            if m := re.fullmatch(r'CompileScript "FCVault/(RoadList|Road)\.txt"', expr):
+            if m := re.fullmatch(r'CompileScript "FCVault/(RoadList|Road|ClockTo)\.txt"', expr):
                 return 0 if m[1] in self.missing else m[1]
             if expr == 'Call rList' and local['rList'] == 'RoadList':
                 self.aux['*FCRoadPieces'] = list(self.y)
@@ -143,6 +143,8 @@ class Highway:
                 self.fps = int(rest)
             elif cmd == 'MessageExAlt':
                 self.messages.append(rest)
+            elif line.startswith('Call rClock ') and local['rClock'] == 'ClockTo':
+                self.hour = read(line.removeprefix('Call rClock '))
             elif line == 'Call rDrive fPush 0' and local['rDrive'] == 'Road':
                 self.pedal.append(local['fPush'])
                 self.wheel = 1

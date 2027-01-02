@@ -10,6 +10,7 @@ from .spurs import lots
 from .records import SELF,marker
 from .towns import KIT
 from .survey_streets import overlap,rect
+from .roadside import TRACK,RAILHEAD
 
 FITTINGS={
  'mast':(0x15795,1235,348,348),'watch':(0xad6c9,-3,405,392),
@@ -187,9 +188,7 @@ def survey(scene,p):
             scene.stat(0x3c73,x,y,z+145)
         if name=='lamp':scene.stat(0x3bf5,x-92*p.side,y,z+411)
         if name in ('carriage','train','engine'):
-            scene.stat(SELF+0x1150,x,y,z-2)
-            for d in (-1,1):
-                scene.stat(SELF+0x1151,x,y+d*(544 if name=='carriage' else 612),z-2,scale=.94 if name=='carriage' else 1)
+            for along in range(-768,769,512):scene.stat(TRACK,x,y+along,z-RAILHEAD)
     for item in PLANS[p.plan]+layouts.get((r.number,p.plan),[]):place(*item)
     # Public lockers face the gravel, tucked in the lee of the painted sign.
     # Protect the turning circle. Protect the bed of the through lane as well.
@@ -207,7 +206,7 @@ def survey(scene,p):
     scene.pick(0x6a0+n,SELF+0xa00+panel(r,p),'Outfit'+str(n),*xy,angle)
     xy=p.location(-1140,576)
     service(*xy[:2],146)
-    scene.sign(board(r,p),*xy[:2],angle,1.03)
+    scene.sign(board(r,p),*xy[:2],angle)
     scene.stat(0x3c73,*p.location(-952,646,166))
     scene.pick(0x6b0+n,0x34,'StaffHome'+str(n),*p.location(-562,871,14),angle)
     scene.pick(0x6c0+n,r.world+0x54+n,'Staff'+str(n),*p.location(-562,871,14),angle,
@@ -226,13 +225,11 @@ def build(scene):
     if scene.site_issues:raise ValueError(scene.site_issues)
 
 def courtyards(scene):
-    from .roadside import STYLE
     r=scene.r
     rng=random.Random(232323+r.seed)
     t=scene.terrain
-    plants=((0x11650c,0xec8d3,0xec015,0xe8b32,0xec019,0xe8a9b) if r.number<4
-            else (0xf9dc1,0xf9dc1,0xec8d3,0x155ad,0x11650c))
     for p in lots(r):
+        plants=t.country.at(p.x,p.y).scrub
         # Keep the sight line to the cashier and entrances into every bay.
         occupied=[s for s in scene.sites if s[0]<p.x+4500 and s[1]>p.x-4500 and
                   s[2]<p.y+4500 and s[3]>p.y-4500]
@@ -295,7 +292,7 @@ def courtyards(scene):
             n=rng.choice(plants)
             size=rng.uniform(.38,1.1)
             if (abs(u)>2700 or abs(v)>2910) and rng.random()<.43:
-                n=rng.choice(STYLE[r.number-1][0])
+                n=rng.choice(t.country.at(x,y).scrub)
                 size*=rng.uniform(1.17,1.88)
             scene.stat(n,x,y,yaw=rng.randrange(360),dz=-5*size,scale=size)
             if rng.random()<.45:

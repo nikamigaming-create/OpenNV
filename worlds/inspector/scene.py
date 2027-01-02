@@ -1,9 +1,11 @@
 """A land or room out of its plugin: everything that stands in it, where it stands, and all of it as triangles for the rays."""
 import hashlib
+import os
 import pickle
 import struct
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -208,9 +210,14 @@ def _models(raws, marks, folder):
     kept = {path: folder / f'{marks[path]}-{reader}.pickle' for path in raws}
     fresh = sorted((path for path in raws if not kept[path].exists()), key=lambda path: -len(raws[path]))
     if fresh:
-        with ProcessPoolExecutor(READERS) as readers:
-            for path, model in zip(fresh, readers.map(shapes.read, [raws[path] for path in fresh])):
-                kept[path].write_bytes(pickle.dumps(model))
+        with ProcessPoolExecutor(READERS) if len(fresh) > 1 else nullcontext() as readers:
+            for path, model in zip(fresh, (readers.map if readers else map)(shapes.read, [raws[path] for path in fresh])):
+                half = kept[path].with_suffix(f'.{os.getpid()}')        # two scans at once must never read half a file
+                half.write_bytes(pickle.dumps(model))
+                try:
+                    half.replace(kept[path])
+                except PermissionError:                                 # another scan has just put it there and is reading it
+                    half.unlink()
         for old in set(folder.glob('*.pickle')) - set(folder.glob(f'*-{reader}.pickle')):
             old.unlink()
     return {path: pickle.loads(file.read_bytes()) for path, file in kept.items()}

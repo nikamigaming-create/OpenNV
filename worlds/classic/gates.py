@@ -85,7 +85,15 @@ def posts(first,sensor,out):
     a=math.radians(out);side=(math.cos(a),-math.sin(a))
     return b''.join(ref(first+m,POST,(sensor[0]+side[0]*v,sensor[1]+side[1]*v,sensor[2]),out+90,persist=True) for m,v in enumerate((-620,-460,460,620)))
 
-def records(road,ways,own,strip):
+NAVARRO=0x167f11
+def landmark(road,first,way,g):
+    """What stands before whoever comes into Fallout 2's land: a vertibird of Navarro, down beside the road."""
+    if road.first:return b''
+    (x,y,_),face=way[1],way[5];a=math.radians(face);s,c=math.sin(a),math.cos(a);at=lambda ahead,right:(x+s*ahead+c*right,y+c*ahead-s*right)
+    ground=lambda p,up=0:(*p,min(float(g.z(p[0]+u,p[1]+v)) for u in (-350,0,350) for v in (-350,0,350))+up)
+    return ref(first,NAVARRO,ground(at(1900,-1250),-40),face+38,persist=True)+ref(first+1,LAMP,ground(at(1500,-560)),0,persist=True)
+
+def records(road,ways,own,strip,g):
     """Globals, scripts, switches, and the references each world must hold."""
     k=road.key;model=radio_model();action=own|0x800
     variables=glob(k+'Action',action)+glob(k+'Here',own|0x801)+glob(k+'Trip',own|0x802,0,'l')+glob(k+'Slide',own|0x803)+b''.join(glob(f'{k}Spot{n}',own|0x810+n) for n in range(len(SPOTS)))
@@ -98,6 +106,7 @@ def records(road,ways,own,strip):
         # The Mojave keeps its own roadside as it is.
         if world!=MOJAVE:data+=posts(b+5,sensor,out)
         held[world]=held.get(world,b'')+data
+    held[road.key]+=landmark(road,own|0xb39,ways[3],g)
     push=WASTE_PUSH[1]
     scripts+=pushed(k,push,own|0x910,action)
     acts+=radio(f'{k}PanelWaste',own|0xa10,own|0x910,'Sandy Valley and '+ROAD,model)

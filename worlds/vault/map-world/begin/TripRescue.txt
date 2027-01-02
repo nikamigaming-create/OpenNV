@@ -9,6 +9,7 @@ ref rClinic
 ref rBirth
 ref rDoor
 int iBegun
+ref rClock
 begin function {}
     if MenuMode || player.AuxVarGetFlt "*FCLMode"
         return
@@ -25,7 +26,8 @@ begin function {}
     player.AuxVarErase "*FCTripRefused"
     player.AuxVarErase "_FCRevision"
     if player.AuxVarSize "_FCTripHour"
-        set GameHour to player.AuxVarGetFlt "_FCTripHour"
+        let rClock := CompileScript "FCVault/ClockTo.txt"
+        Call rClock (player.AuxVarGetFlt "_FCTripHour")
         player.AuxVarErase "_FCTripHour"
     endif
     if iBegun == 0 && player.AuxVarGetFlt "_FCDPacked" == 0 && (rHere == rRoad || rHere == (GetFormFromMod "OpenNV.esp" "000800"))

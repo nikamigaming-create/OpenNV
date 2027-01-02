@@ -9,21 +9,23 @@ from functools import lru_cache
 import io
 import math
 import struct
-import argparse
 from pathlib import Path
 import numpy as np
 from PIL import Image
-from .atlas import Surface,REGIONS,CELL,landforms
+from .atlas import CELL,landforms
 from .records import DATA,P
 from .signs import N,dds
 from . import distant_water
 
 INTERVALS=32
-GRID=INTERVALS+1
+# The nearest tiles lie under the real ground round the traveller, and take its shape twice as finely.
+NEAR=64
 
 def settings(r):return DATA/'LODSettings'/(r.key+'.DLODSettings')
 def tiles(r):
-    for level,hx,hy in ((4,12,28),(8,16,32),(16,32,32)):
+    # Always whole families of four. Where one of the four is missing the game goes on drawing the coarse tile above them,
+    # through the near ground as well.
+    for level,hx,hy in ((4,16,32),(8,32,32),(16,32,32)):
         for y in range(-hy,hy,level):
             for x in range(-hx,hx,level):yield level,x,y
 
@@ -33,22 +35,20 @@ def filenames(r,level,x,y):
     yield DATA/f'meshes/landscape/lod/{key}/{key}{tail}.nif'
     for kind in ('Diffuse','Normals'):
         yield DATA/f'textures/landscape/lod/{key}/{kind}/{key}.n{tail}.dds'
-def paths(r):
-    yield settings(r)
-    for args in tiles(r):yield from filenames(r,*args)
 
-def topology():
-    uv=[(x/INTERVALS,y/INTERVALS) for y in range(GRID) for x in range(GRID)]
+def topology(intervals=INTERVALS):
+    grid=intervals+1
+    uv=[(x/intervals,y/intervals) for y in range(grid) for x in range(grid)]
     tris=[]
-    for j in range(INTERVALS):
-        for i in range(INTERVALS):
-            k=j*GRID+i
+    for j in range(intervals):
+        for i in range(intervals):
+            k=j*grid+i
             if (i^j)&1:
-                tris.extend(((k,k+1,k+GRID),(k+1,k+GRID+1,k+GRID)))
-            else:tris.extend(((k,k+1,k+GRID+1),(k,k+GRID+1,k+GRID)))
+                tris.extend(((k,k+1,k+grid),(k+1,k+grid+1,k+grid)))
+            else:tris.extend(((k,k+1,k+grid+1),(k,k+grid+1,k+grid)))
     rim=[]
-    for start,step in ((0,1),(INTERVALS,GRID),(GRID**2-1,-1),(INTERVALS*GRID,-GRID)):
-        rim.extend(start+step*j for j in range(INTERVALS))
+    for start,step in ((0,1),(intervals,grid),(grid**2-1,-1),(intervals*grid,-grid)):
+        rim.extend(start+step*j for j in range(intervals))
     return skirts(uv,tris,rim)
 
 def skirts(uv,tris,rim):
@@ -206,8 +206,8 @@ def shape_for(d,root,uv,tris,paths):
     return a
 
 @lru_cache(None)
-def template(length, detail=0, water=()):
-    uv,tris,base=corridor(abs(detail), detail < 0) if detail else topology()
+def template(length, detail=0, water=(), intervals=INTERVALS):
+    uv,tris,base=corridor(abs(detail), detail < 0) if detail else topology(intervals)
     d,root=nodes()
     names=[DATA/('a'*length),DATA/('b'*length)]
     shape_for(d,root,uv,tris,names)
@@ -237,7 +237,7 @@ def template(length, detail=0, water=()):
 # Muted albedos for the distant material mix. The diffuse map contains only
 # procedural gradients and noise with the authored vertex colours.
 PIGMENT={
- 0x15458:(101,100,90),0x15455:(103,100,91),0x1356b2:(85,69,54),
+ 0x1545f:(85,83,73),0x15455:(103,100,91),0x1356b2:(85,69,54),
  0x3a764:(99,106,98),0x2fae3:(98,92,79),0x103ff7:(124,118,101),
  0x15457:(94,88,76),0x20524:(134,132,121),0x9565c:(73,60,46),
  0x357ba:(114,101,84),0x357b8:(174,166,145),0x1f958:(68,67,61),
@@ -264,10 +264,11 @@ def heights(t,x,y):
     # Above the playable boundary the relief rolls into distant ridgelines,
     # with every shared edge sampling the same function at any tile level.
     dist=np.hypot(x-(ix-1)*128-t.x0,y-(iy-1)*128-t.y0)
-    far=np.clip(dist/6700,0,1)
+    far=landforms.fade(dist/11000)
     seed=t.r.seed
     peaks=.96+.3*np.sin(x/4350+y/6601+seed)+.32*np.sin(x/5917-y/3704)+.1*np.cos(x/1648+y/1907)
-    beyond=(t.r.peak*peaks+575+np.clip(dist/46000,0,1)*t.r.peak*.38)
+    # Low rises first, then hills, and the mountains only far out: three lines behind each other, and not one wall behind the border.
+    beyond=230+t.r.peak*peaks*(.16+.3*landforms.fade((dist-9000)/16000)+.95*landforms.fade((dist-34000)/42000))
     if hasattr(t, 'coast_north'):
         weight = np.clip((t.coast_north - y) / 18000, 0, 1)
         # Low dunes to the west give way to open sea south of the last
@@ -277,6 +278,19 @@ def heights(t,x,y):
         beyond = beyond * (1 - weight) + shore * weight
     return z+(beyond-z)*far,ix,iy
 
+def under(t,x,y,pitch):
+    """Heights for corners ``pitch`` apart, sunk where the ground dips between two of them. So the far ground never comes through the real one."""
+    z=heights(t,x,y)[0]
+    sink=np.zeros_like(z)
+    half=pitch/2
+    for dx,dy in ((1,0),(0,1),(1,1),(1,-1)):
+        for way in (-half,half):
+            between=heights(t,x+dx*way,y+dy*way)[0]
+            other=heights(t,x+2*dx*way,y+2*dy*way)[0]
+            sink=np.maximum(sink,(z+other)/2-between)
+    return z-sink-UNDER
+UNDER=16
+
 def layer(t,level,x,y):
     mesh,day,normal=filenames(t.r,level,x,y)
     paths=[str(k.relative_to(DATA)).replace('/','\\').encode('ascii') for k in (day,normal)]
@@ -284,11 +298,12 @@ def layer(t,level,x,y):
     assert length==len(paths[1])
     detail = getattr(t, 'detail', lambda *_: 0)(level, x, y)
     water = distant_water.table(t, level, x, y)
-    uv,raw,addresses,base=template(length, detail, water)
+    near=level==4 and not detail
+    uv,raw,addresses,base=template(length, detail, water, NEAR if near else INTERVALS)
     size=level*CELL
     x0,y0=x*CELL,y*CELL
     vx,vy=uv[:,0]*size,uv[:,1]*size
-    vz,_,_=heights(t,x0+vx,y0+vy)
+    vz=under(t,x0+vx,y0+vy,size/NEAR) if near else heights(t,x0+vx,y0+vy)[0]
     if not np.isfinite(vz).all():raise ValueError(mesh)
     points=np.empty((len(vz),3),dtype='<f4')
     points[:,0],points[:,1],points[:,2]=vx,vy,vz
@@ -337,25 +352,3 @@ def images(t,rgb,level,x,y):
     normal=np.stack((-gx*nz+128,-gy*nz+128,nz+128),axis=2)
     for a in (g,normal):
         yield Image.fromarray(np.clip(a[1:-1,-2:0:-1],0,255).astype('u1'))
-
-def prepare(t):
-    r=t.r
-    conf=settings(r)
-    conf.parent.mkdir(exist_ok=True,parents=True)
-    conf.write_bytes(P('<3I4hI',4,16,64,-32,-32,31,31,4))
-    rgb=albedo(t)
-    for count,key in enumerate(tiles(r),1):
-        mesh,day,normal=filenames(r,*key)
-        for p in (mesh,day,normal):p.parent.mkdir(parents=True,exist_ok=True)
-        raw=layer(t,*key)
-        mesh.write_bytes(raw)
-        for path,im in zip((day,normal),images(t,rgb,*key)):
-            dds(im,path.stem,path.parent)
-    print(r.key,count,'terrain tiles',flush=True)
-
-if __name__=='__main__':
-    p=argparse.ArgumentParser()
-    p.add_argument('regions',nargs='*',type=int)
-    a=p.parse_args()
-    for r in REGIONS:
-        if not a.regions or r.number in a.regions:prepare(Surface(r))

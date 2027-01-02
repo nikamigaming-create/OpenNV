@@ -1,0 +1,30 @@
+; The same car with another form: the King Tide after a job in her garage. Drivables takes her on again by herself, with the parts
+; that were fitted, but with the fuel of a new car, so the fuel is carried over. Asked again and again until it gives 1.
+; _FCFuel on the car: one more than what was in the tank, while the change is under way.
+ref rCar
+ref rForm
+float fFuel
+begin function {rCar, rForm}
+    SetFunctionValue 0
+    if eval !(IsReference rCar) || !(IsFormValid rForm) || (DrvGetPlayerVehicle) == rCar
+        return
+    endif
+    let fFuel := rCar.AuxVarGetFlt "_FCFuel"
+    if eval (rCar.GetBaseForm) != rForm
+        let fFuel := rCar.DrvGetFuel
+        if fFuel < 0
+            let fFuel := 0
+        endif
+        rCar.AuxVarSetFlt "_FCFuel" (fFuel + 1)
+        rCar.Disable 0
+        rCar.SetBaseForm rForm
+    elseif fFuel == 0
+        SetFunctionValue 1
+    elseif rCar.GetDisabled
+        rCar.Enable 0
+    elseif eval rCar.HasLoaded3D
+        rCar.DrvSetFuel (fFuel - 1)
+        rCar.AuxVarErase "_FCFuel"
+        SetFunctionValue 1
+    endif
+end

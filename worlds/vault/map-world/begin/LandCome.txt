@@ -1,11 +1,11 @@
 ; The end of a drive with 77. _FCLiveLand: a land one drives to, or less than zero, the land one drives home from.
 ; 1: she arrived. More: she was taken on the way. Nobody stands anywhere without a way on: whoever loses her wakes in that land, with a list.
+; Gives the land where the driver gets out, or 0 at home.
 int iHow
 int iLand
-ref rPut
-ref rThere
 ref rCall
 begin function {iHow}
+    SetFunctionValue 0
     let iLand := player.AuxVarGetFlt "_FCLiveLand"
     player.AuxVarErase "_FCLiveLand"
     if iLand == 0 || (iLand < 0 && iHow == 1)
@@ -13,11 +13,8 @@ begin function {iHow}
     endif
     if iLand < 0
         let iLand := 0 - iLand
-        let rThere := BuildRef (GetModIndex "OpenNV.esp") 7719
-        let rPut := CompileScript "FCVault/LandSpot.txt"
-        Call rPut iLand 4 rThere
-        player.AuxVarSetRef "_FCLiveTo" rThere
     endif
+    SetFunctionValue iLand
     let rCall := CompileScript "FCVault/LandWorld.txt"
     Call rCall iLand
     let rCall := CompileScript "FCVault/LandHere.txt"

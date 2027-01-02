@@ -1,0 +1,103 @@
+; The big door of the garage, for the car and its driver together. New Vegas Drivables moves no car through a door, so the driver gets out, both
+; are moved, and the driver gets in again. The commands that begin with Drv are its own, and no script with them can be read without it.
+; Miami lies under water right up to the door, so the hotel's own road comes up where Florida is dry: on the low road in the Glades,
+; behind the place where a truck stands. *KTWait counts the steps, twenty in a second.
+; _KTWayOut: 1 the driver gets out, 2 on the way, 3 the car comes to the ground, 4 the driver gets in.
+ref rCar
+ref rQuest
+ref rStand
+ref rThing
+int iLeg
+int iWait
+int iTurn
+begin function {rCar}
+    let rQuest := GetFormFromMod "KingTide.esp" "002794"
+    let rStand := GetFormFromMod "KingTide.esp" "001447"
+    let iLeg := player.AuxVarGetFlt "_KTWayOut"
+    let iWait := (player.AuxVarGetFlt "*KTWait") + 1
+    player.AuxVarSetFlt "*KTWait" iWait
+
+    if iLeg == 0
+        if eval (DrvGetPlayerVehicle) != rCar
+            return
+        endif
+        if GetStage rQuest < 20
+            if iWait > 40
+                player.AuxVarSetFlt "*KTWait" 0
+                DrvDismount
+                MessageEx "The valet clears its throat. It would like to see the ticket first."
+            endif
+            return
+        endif
+        ; Her own engine is heard from now on.
+        let rThing := GetFormFromMod "KingTide.esp" "00279F"
+        rThing.Disable
+        let rThing := GetFormFromMod "KingTide.esp" "0027A0"
+        rThing.Disable
+        if rCar.GetPos X < 2480
+            return
+        endif
+        let rThing := GetFormFromMod "FalloutNV.esm" "01CC23"
+        player.PlaySound3D rThing
+        DrvDismount
+        let iLeg := 1
+    elseif iWait > 500 && iLeg < 3
+        player.AuxVarErase "_KTWayOut"
+        MessageEx "You came out on foot. The car is still where you left it."
+        return
+    elseif iLeg == 1
+        if eval IsReference (DrvGetPlayerVehicle)
+            if eval (iWait % 40) == 0
+                DrvDismount
+            endif
+            return
+        endif
+        player.MoveTo rStand
+        let iLeg := 2
+    elseif iLeg == 2
+        if eval (player.GetParentWorldspace) != (rStand.GetParentWorldspace) || iWait < 10
+            return
+        endif
+        player.SetAngle Z (rStand.GetAngle Z)
+        rCar.MoveTo player 0 0 30
+        ; The model looks along its own X, a quarter turn to the right of everybody else.
+        let iTurn := (rStand.GetAngle Z) + 270
+        let iTurn := iTurn % 360
+        rCar.SetAngle Z iTurn
+        let iLeg := 3
+    elseif iLeg == 3
+        ; Her wheels need the ground before anybody sits down in her.
+        if eval !(rCar.HasLoaded3D)
+            ; The game can keep a thing out of sight that it moved too early. She is put down again, and nobody is told that she is out before she is.
+            if eval iWait > 500 && (player.GetDistance rStand) < 3000
+                rCar.MoveTo player 0 0 30
+                player.AuxVarSetFlt "*KTWait" 0
+            endif
+            return
+        elseif iWait < 50
+            return
+        endif
+        DrvMount rCar
+        let iLeg := 4
+    else
+        if eval (DrvGetPlayerVehicle) != rCar
+            if iWait <= 160
+                if eval (iWait % 40) == 0
+                    DrvMount rCar
+                endif
+                return
+            endif
+            MessageEx "The King Tide came up the road with you. Get in."
+        endif
+        player.AuxVarErase "_KTWayOut"
+        ; Whether there was a tip is kept in the last stage too.
+        if GetStage rQuest == 25
+            SetStage rQuest 35
+        else
+            SetStage rQuest 30
+        endif
+        return
+    endif
+    player.AuxVarSetFlt "_KTWayOut" iLeg
+    player.AuxVarSetFlt "*KTWait" 0
+end

@@ -1,0 +1,28 @@
+; Carry the eye slowly from one place to another, for a film of a place. Never part of play.
+; Each drawn picture is one of sixty in a second of the film, so the way is even however fast the game draws.
+; *FCGlideLong: seconds, *FCGlideAt: pictures so far, 0 to begin with and -1 to do nothing.
+; From 0 to 1: *FCGlideX, Y, Z, Turn and Down. Give Turn the short way round.
+float fPart
+float fAt
+float fX
+float fY
+float fZ
+begin function {}
+    let fAt := player.AuxVarGetFlt "*FCGlideAt"
+    if fAt < 0
+        return                                  ; whoever films has put the player at the start
+    endif
+    if fAt >= 0
+        let fPart := fAt / 60 / (player.AuxVarGetFlt "*FCGlideLong")
+        if fPart > 1
+            let fPart := 1
+        endif
+        player.AuxVarSetFlt "*FCGlideAt" (fAt + 1)
+    endif
+    let fX := (player.AuxVarGetFlt "*FCGlideX" 0) * (1 - fPart) + (player.AuxVarGetFlt "*FCGlideX" 1) * fPart
+    let fY := (player.AuxVarGetFlt "*FCGlideY" 0) * (1 - fPart) + (player.AuxVarGetFlt "*FCGlideY" 1) * fPart
+    let fZ := (player.AuxVarGetFlt "*FCGlideZ" 0) * (1 - fPart) + (player.AuxVarGetFlt "*FCGlideZ" 1) * fPart
+    player.SetPosEx fX fY fZ
+    player.SetAngle Z ((player.AuxVarGetFlt "*FCGlideTurn" 0) * (1 - fPart) + (player.AuxVarGetFlt "*FCGlideTurn" 1) * fPart)
+    player.SetAngle X ((player.AuxVarGetFlt "*FCGlideDown" 0) * (1 - fPart) + (player.AuxVarGetFlt "*FCGlideDown" 1) * fPart)
+end

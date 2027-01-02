@@ -72,7 +72,7 @@ def field():
     written[start:-1] = True
     far.extend(strip.places())
     for i, s in enumerate(spans):
-        t = Surface(s.region)
+        t = Surface(s.region, through=True)
         join(t)
         far.extend(site.place(objects, s.middle) for site in t.industry)
         far.extend(railway.place(trestle, p, s.middle) for p in rail.spans(s.region))

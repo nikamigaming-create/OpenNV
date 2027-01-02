@@ -1,0 +1,31 @@
+; For the cheat menu. 1: the King Tide stands before bay 2, as if the valet had given her up. 2: every line of the sheet is crossed off.
+int iWhat
+ref rCar
+ref rForm
+ref rPlace
+begin function {iWhat}
+    if GetModIndex "FCRoadCars.esp" == 255
+        player.AuxVarSetFlt "*FCPageTold" 2
+        return
+    endif
+    if iWhat == 2
+        player.AuxVarSetFlt "_FCKTJobs" 7
+        return
+    endif
+    let rCar := player.AuxVarGetRef "_KTCar"
+    let rPlace := GetFormFromMod "OpenNV.esp" "001D10"
+    if eval !(IsReference rCar)
+        let rForm := GetFormFromMod "FCRoadCars.esp" "000848"
+        let rCar := rPlace.PlaceAtMe rForm 1
+        rCar.SetPersistent 1
+        player.AuxVarSetRef "_KTCar" rCar
+        ; Whoever has the car has no more business in the hotel's garage.
+        let rForm := GetFormFromMod "KingTide.esp" "002794"
+        if eval IsFormValid rForm
+            SetStage rForm 30
+        endif
+    endif
+    rCar.MoveTo rPlace 0 0 30
+    rCar.SetAngle Z (rPlace.GetAngle Z)
+    player.MoveTo rPlace 0 300 10
+end

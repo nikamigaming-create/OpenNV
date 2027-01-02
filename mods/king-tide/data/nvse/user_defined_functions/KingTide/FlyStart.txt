@@ -1,0 +1,19 @@
+; Sends a pelican through the air to a marker. Fly.txt then moves it on every frame.
+; What it needs is kept on the bird: _KTLeave, _KTFly and _KTArrive are its movements.
+ref rBird
+ref rGoal
+ref rIdle
+begin function { rBird, rGoal }
+    rBird.AuxVarSetFlt "*KTFromX" (rBird.GetPos X)
+    rBird.AuxVarSetFlt "*KTFromY" (rBird.GetPos Y)
+    rBird.AuxVarSetFlt "*KTFromZ" (rBird.GetPos Z)
+    rBird.AuxVarSetRef "*KTGoal" rGoal
+    rBird.AuxVarSetFlt "*KTTime" 0
+    rBird.AuxVarSetFlt "*KTPhase" 1
+    ; Nothing it wants of its own may pull at it while it is in the air.
+    rBird.SetRestrained 1
+    rBird.StopCombat
+    let rIdle := rBird.AuxVarGetRef "_KTLeave"
+    rBird.PlayIdleEx rIdle
+    player.AuxVarSetRef "*KTBird" rBird
+end

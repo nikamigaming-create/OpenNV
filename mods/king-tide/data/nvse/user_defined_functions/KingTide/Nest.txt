@@ -1,0 +1,53 @@
+; The gators of the swamp. Four times in a second each of them looks who is near. The mother lies beside her nest, and now and then she goes
+; into the channel for a while.
+ref rLand
+ref rCall
+ref rMother
+ref rGator
+ref rBath
+float fTime
+float fClock
+int iAway
+begin function {}
+    let rLand := GetFormFromMod "KingTide.esp" "001400"
+    if (IsFormValid rLand) == 0 || MenuMode
+        return
+    elseif (player.GetInWorldspace rLand) == 0
+        return
+    endif
+    let fTime := (player.AuxVarGetFlt "*KTNestTime") + GetSecondsPassed
+    if fTime < 0.25
+        player.AuxVarSetFlt "*KTNestTime" fTime
+        return
+    endif
+    player.AuxVarSetFlt "*KTNestTime" 0
+
+    let rCall := CompileScript "KingTide/Guard.txt"
+    let rMother := GetFormFromMod "KingTide.esp" "001427"
+    Call rCall rMother 460
+    let rGator := GetFormFromMod "KingTide.esp" "001428"
+    Call rCall rGator 330
+    let rGator := GetFormFromMod "KingTide.esp" "001429"
+    Call rCall rGator 330
+    let rGator := GetFormFromMod "KingTide.esp" "00142A"
+    Call rCall rGator 330
+    let rGator := GetFormFromMod "KingTide.esp" "00142B"
+    Call rCall rGator 330
+
+    if rMother.GetDead || rMother.IsInCombat || (player.GetDistance rMother) > 2800
+        return
+    endif
+    let iAway := player.AuxVarGetFlt "*KTNestAway"
+    let fClock := (player.AuxVarGetFlt "*KTNestClock") + fTime
+    if iAway && fClock > 60
+        rMother.RemoveScriptPackage
+        player.AuxVarErase "*KTNestAway"
+        let fClock := 0
+    elseif iAway == 0 && fClock > 35
+        let rBath := GetFormFromMod "KingTide.esp" "002633"
+        rMother.AddScriptPackage rBath
+        player.AuxVarSetFlt "*KTNestAway" 1
+        let fClock := 0
+    endif
+    player.AuxVarSetFlt "*KTNestClock" fClock
+end

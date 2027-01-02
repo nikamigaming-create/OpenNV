@@ -18,7 +18,7 @@ ROOM = 5.5 * 2 ** 30                      # bytes of the graphics card that the 
 
 def shared():
     """Florida's booth, which already knows how to cut and level a line."""
-    spec = spec_from_file_location('booth', HERE / 'mods/high-water/voices.py')
+    spec = spec_from_file_location('booth', HERE / 'mods/king-tide/voices.py')
     booth = module_from_spec(spec)
     spec.loader.exec_module(booth)
     return booth

@@ -35,9 +35,9 @@ CHAPTERS = [
     ('driver-survey-fct02', 2.0, 3.2, 'Freeport', 'TACTICS    /    CAMERA SURVEY'),
     ('driver-survey-fct03', 2.0, 3.2, 'Rock Falls', 'TACTICS    /    CAMERA SURVEY'),
     ('driver-drivables-canaveral', 17.4, 4.9, 'Cape Canaveral', 'DRIVABLES    /    OPEN WATER TEST'),
-    ('High Water/The fight in the swamp', 6.5, 3.5, 'The Glades', 'HIGH WATER    /    EARLIER ENCOUNTER'),
-    ('High Water/The pelican and the flamingos in Miami', 9.0, 3.0, 'Miami', 'HIGH WATER    /    EARLIER BUILD'),
-    ('High Water/The pelican and the flamingos in Miami', 19.6, 3.5, 'Miami', 'HIGH WATER    /    EARLIER BUILD')
+    ('King Tide/The fight in the swamp', 6.5, 3.5, 'The Glades', 'KING TIDE    /    EARLIER ENCOUNTER'),
+    ('King Tide/The pelican and the flamingos in Miami', 9.0, 3.0, 'Miami', 'KING TIDE    /    EARLIER BUILD'),
+    ('King Tide/The pelican and the flamingos in Miami', 19.6, 3.5, 'Miami', 'KING TIDE    /    EARLIER BUILD')
 ]
 
 CHAPTERS = [(name if '/' in name else 'asterisk/' + name, offset, length, place, label)

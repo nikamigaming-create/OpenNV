@@ -1,10 +1,9 @@
-"""Exercise only synthetic archives. Never consult the real runtime or start a worker."""
+"""Exercise only synthetic files. Never consult the real runtime or start a worker."""
 import hashlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
-from zipfile import ZipFile
 
 import private_renderer as r
 
@@ -34,43 +33,39 @@ class Renderer(unittest.TestCase):
         manifest = b'{"runtime":{"name":"bvr-xrsim","library_path":"build\\\\bvr_xrsim32.dll"}}'
         (sim / 'runtime.json').write_bytes(manifest)
         (sim / 'build/bvr_xrsim32.dll').write_bytes(b'fake sensor')
-        self.zip = self.folder / 'Downloads' / r.ARCHIVE
-        self.zip.parent.mkdir()
-        self.entries = {'meta.ini': b'version=1.3.1\n', r.INI: fake_ini(),
-                        'music/': b'', 'menus/fake.xml': b'fixture'}
+        self.release = self.folder / 'release'
+        self.entries = {r.INI: fake_ini(), 'menus/fake.xml': b'fixture'}
         self.entries.update({name: b'synthetic component' for name in r.CHECKS})
-        home = patch.object(Path, 'home', return_value=self.folder)
-        home.start()
-        self.addCleanup(home.stop)
-        inputs = patch.multiple(r, LOCAL=self.folder, SIM=sim, RUNTIME=sha(manifest),
+        inputs = patch.multiple(r, LOCAL=self.folder, RELEASE=self.release, SIM=sim, RUNTIME=sha(manifest),
                                 SIMULATOR=sha(b'fake sensor'),
                                 CHECKS={k: sha(b'synthetic component') for k in r.CHECKS})
         inputs.start()
         self.addCleanup(inputs.stop)
 
     def fixture(self):
-        with ZipFile(self.zip, 'x') as archive:
-            for name, data in self.entries.items():
-                archive.writestr(name, data)
-        metadata = patch.multiple(r, RELEASE=sha(self.zip.read_bytes()), COUNT=len(self.entries),
-                                  SIZE=sum(map(len, self.entries.values())))
-        metadata.start()
-        self.addCleanup(metadata.stop)
+        for name, data in self.entries.items():
+            path = self.release / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        known = patch.object(r, 'TREE', r.tree(self.release)[0])
+        known.start()
+        self.addCleanup(known.stop)
+
+    def contents(self):
+        return {p.relative_to(self.release).as_posix(): p.read_bytes() for p in self.release.rglob('*') if p.is_file()}
 
     def test_one_private_copy_and_only_child_settings(self):
         self.fixture()
-        before = self.zip.read_bytes()
-        with r.verified():
-            self.assertFalse((self.worker / 'renderer').exists())
+        r.verified()
+        self.assertFalse((self.worker / 'renderer').exists())
         mods, xr = r.prepare(self.worker)
         mount = mods['TTWVR 1.3.1']
         self.assertEqual(mount, self.worker / 'renderer')
-        self.assertFalse((mount / 'music').exists())
-        self.assertFalse((mount / 'meta.ini').exists())
+        self.assertEqual((mount / 'menus/fake.xml').read_bytes(), b'fixture')
         config = (mount / r.INI).read_bytes()
         for key in (b'Ray Tracing=On', b'Frame Gen=Off', b'Voice=Off', b'Camera Tracking=Off'):
             self.assertIn(key, config.splitlines())
-        self.assertEqual(self.zip.read_bytes(), before)
+        self.assertEqual(self.contents(), self.entries)
         inherited = {'PATH': 'dummy', 'FC_XRSIM_DELIVERY': '1', 'bvr_xrsim_dir': 'other'}
         child = r.child_environment(inherited, xr)
         self.assertEqual(inherited['FC_XRSIM_DELIVERY'], '1')
@@ -94,30 +89,36 @@ class Renderer(unittest.TestCase):
         with self.assertRaises(ValueError):
             r.settings(b'', True)
 
-    def test_archive_substitution(self):
-        self.fixture()
-        with patch.object(r, 'RELEASE', '0' * 64), self.assertRaisesRegex(ValueError, 'distribution'):
+    def refused(self):
+        with self.assertRaisesRegex(ValueError, 'have changed'):
             r.prepare(self.worker)
         self.assertFalse((self.worker / 'renderer').exists())
         self.assertFalse((self.worker / 'wire/xr').exists())
+
+    def test_changed_file(self):
+        self.fixture()
+        (self.release / 'menus/fake.xml').write_bytes(b'another')
+        self.refused()
+
+    def test_missing_file(self):
+        self.fixture()
+        (self.release / 'menus/fake.xml').unlink()
+        self.refused()
+
+    def test_added_file(self):
+        self.fixture()
+        (self.release / 'menus/more.xml').write_bytes(b'unknown')
+        self.refused()
+
+    def test_own_settings_are_not_a_change(self):
+        self.fixture()
+        (self.release / r.INI).write_bytes(r.settings(fake_ini(), True))
+        self.assertIn(b'Ray Tracing=Off', r.verified(False)[1].splitlines())
 
     def test_component_substitution(self):
         self.entries[next(iter(r.CHECKS))] = b'unexpected'
         self.fixture()
         with self.assertRaisesRegex(ValueError, 'component'):
-            r.prepare(self.worker)
-
-    def test_traversal(self):
-        self.entries['NVSE/../../proof.txt'] = b'invalid member'
-        self.fixture()
-        with self.assertRaisesRegex(ValueError, 'Unsafe'):
-            r.prepare(self.worker)
-        self.assertFalse((self.worker / 'proof.txt').exists())
-
-    def test_duplicate_case(self):
-        self.entries['menus/FAKE.xml'] = b'duplicate'
-        self.fixture()
-        with self.assertRaisesRegex(ValueError, 'Ambiguous'):
             r.prepare(self.worker)
 
     def test_scope_and_overwrite_refusal(self):

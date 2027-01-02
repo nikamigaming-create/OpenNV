@@ -68,10 +68,10 @@ def trailers(q):
     for u,v,a in ((-1050,100,8),(-120,280,-6),(1000,140,94)):yield 0x928f3,u,v,0,a
     yield 0x2a44d,300,900,1,70
     yield CAR,-760,820,54,96
-def saucer(q):
-    yield 0x6089b6e,0,-200,-18,q.randrange(360),1.15
+def field_dish(q):
+    yield 0xe6644,0,-200,-12,q.randrange(360)
     for n in range(7):
-        a=n*.9;yield 0x6056c18,(800+60*n)*math.cos(a),-200+(700+50*n)*math.sin(a),16,n*51
+        a=n*.9;yield 0x137bd9,(800+60*n)*math.cos(a),-200+(700+50*n)*math.sin(a),55,n*51
     yield 0x47137,0,-200,240,0,1.6
     yield ARMY,-1080,860,24,60
     yield ARMY,1120,820,24,-58
@@ -89,8 +89,8 @@ def derailed(q):
     yield SMOKE,-860,200,300,0,1.5
 def pileup(q):
     for n in range(17):
-        u=-1450+180*n;yield q.choice(STACKS+(CAR,CAR2,CAR,SMALL)),u+q.randint(-50,50),q.randint(-520,620),56,q.randrange(360)
-    yield 0x225e4,-460,-60,140,64,1,0,20
+        u=-1450+180*n;base=q.choice(STACKS+(CAR,CAR2,CAR,SMALL));yield base,u+q.randint(-50,50),q.randint(-520,620),56 if base!=SMALL else -2,q.randrange(360)
+    yield 0x6014e79,-460,-60,8,64
     yield TRAILERS[0],520,-560,5,104
     yield HULK,-900,700,0,130
     for u in (-600,300,900):yield FIRE,u,60,40,0,1.2
@@ -104,10 +104,10 @@ def drivein(q):
     yield 0x60b9db9,0,-1150,-6,90,1.55
     for a in range(6):
         for b in range(4):
-            if q.random()<.76:yield q.choice((CAR,CAR2,SMALL,CAR)),-1080+430*a,-300+400*b,54,88+q.randint(-9,9)
+            if q.random()<.76:base=q.choice((CAR,CAR2,SMALL,CAR));yield base,-1080+430*a,-300+400*b,54 if base!=SMALL else -2,88+q.randint(-9,9)
     yield 0x10a713,1420,500,0,30
 def rocket(q):
-    yield 0x8d508,0,-460,-150,200
+    yield 0xe8d0e,0,-460,-20,200
     yield 0x928f3,-880,560,0,20
     for u,v,a in ((640,620,82),(1100,420,102)):yield CAR2,u,v,54,a
 def memorial(q):
@@ -148,7 +148,7 @@ def trestle(q):
     yield 0x7d323,980,420,-8,100,1,0,6
     for n in range(4):yield RUBBLE,200+260*n,-480,-40,80*n
 
-KINDS=dict(bomber=bomber,fair=fair,chapel=chapel,monorail=monorail,relay=relay,dish=dish,farm=farm,trailers=trailers,saucer=saucer,burned=burned,derailed=derailed,
+KINDS=dict(bomber=bomber,fair=fair,chapel=chapel,monorail=monorail,relay=relay,dish=dish,farm=farm,trailers=trailers,field_dish=field_dish,burned=burned,derailed=derailed,
     pileup=pileup,convoy=convoy,drivein=drivein,rocket=rocket,memorial=memorial,crane=crane,vertibird=vertibird,airliner=airliner,crater=crater,trestle=trestle)
 WET=dict(riverboat=riverboat,submarine=submarine,boats=boats)
 
@@ -189,7 +189,7 @@ def build(scene):
             when=sub('XESP',P('<II',switch(r,site,deal),0));q=random.Random(r.seed*31+site*7+deal);make=KINDS.get(name) or WET[name]
             for base,u,v,lift,turn,*more in make(q):
                 scale,pitch,roll=(*more,*(1,0,0)[len(more):])
-                scene.stat(base,*at(u,v),yaw=(face+turn)%360,dz=lift*(scale if lift>0 else 1),scale=scale,pitch=pitch,roll=roll,extra=when)
+                scene.stat(base,*at(u,v),yaw=(face+turn)%360,dz=lift*(scale if lift>0 else 1),scale=scale,pitch=pitch,roll=roll,extra=when,far=True)
             u,v=(q.choice((-1,1))*q.randint(330,620),q.randint(960,1120));scene.stat(q.choice(STASH),*at(u,v),yaw=face+180,dz=0,extra=when)
             scene.sights.append(dict(site=site,deal=deal,name=name,point=[round(x),round(y)],face=round(face)))
         # Nothing that is planted later may grow through any of the four.

@@ -29,8 +29,35 @@ SECONDS = 9
 METRES = .0142875
 FLY = 'FCStream/Fly.txt'
 SCRIPT = Path(__file__).with_name('fly.txt')
-INSTRUMENT = 'timing'                       # or 'hitches', which also notes what the long frames were doing
+INSTRUMENT = 'timing'                       # or 'hitches', which also notes what the long frames were doing, or 'frames', which notes every frame
 COUNTS = '*FCFlyCount', '*FCFlySum', '*FCFlyWorst', '*FCFlyLate', '*FCFlyStuck'
+WALL_CLOCK = os.environ.get('FC_ROUTE_CLOCK') == '1'
+
+
+def wall_script():
+    """Same movement function. Only the private pilot's time source and return code differ."""
+    text = SCRIPT.read_text('ascii')
+    for before, after in (
+        ('begin function {}', 'int iMicros\nbegin function {iMicros}\n    SetFunctionValue 1'),
+        ('let fNow := GetSecondsPassed',
+         'let fNow := iMicros / 1000000.0\n'
+         '    player.AuxVarSetFlt "*FCFlyGameSum" (GetSecondsPassed + player.AuxVarGetFlt "*FCFlyGameSum")'),
+        ('player.AuxVarSetFlt "*FCFlyY" fY',
+         'player.AuxVarSetFlt "*FCFlyY" fY\n    if fY <= -46000\n        SetFunctionValue 2\n    endif')
+    ):
+        if text.count(before) != 1:
+            raise ValueError('Unexpected flight script')
+        text = text.replace(before, after)
+    return text
+
+
+def check_clock(simulated, ticks, values):
+    # The terminal frame is included in the route timing and carries no
+    # further command. The script accumulates single-precision seconds.
+    elapsed = sum(values[:-1]) / 1000
+    if (len(values) < 3 or ticks != len(values) - 1 or not math.isfinite(simulated)
+            or abs(simulated - elapsed) > .0025 + len(values) * .000001):
+        raise RuntimeError('Flight script disagreed with the interval clock')
 
 
 def prepare(root):
@@ -40,6 +67,8 @@ def prepare(root):
     target = mod / 'NVSE/user_defined_functions' / FLY
     target.parent.mkdir(parents=True)
     target.write_text(SCRIPT.read_text('ascii'), encoding='ascii')
+    shine = Path(__file__).with_name('Shine.txt')
+    (target.parent / shine.name).write_bytes(shine.read_bytes())
     mods = {'Stream': mod}
     if RENDERER:
         if rt_trial.PHASE != 'probe' or rt_trial.RECORD:
@@ -53,9 +82,27 @@ def say(*words):
 
 
 def checked(*lines, refs=''):
-    result = room.do(*lines, refs=refs)
+    result = wire.script(refs + 'begin function {}\n' + '\n'.join(lines) + '\nSetFunctionValue 1\nend', 45)
     if result not in ('1', '1.0'):
         raise RuntimeError(f'Flight setup failed: {result}')
+
+
+def clock_steps(now, hour):
+    """Forward only, two hours at most in one frame. A step back, or a far one, fills the engine's movement store and closes the game."""
+    left = (hour - now) % 24
+    if not math.isfinite(left) or left > 23.9:             # it is that hour already, give or take a few minutes
+        return []
+    count = math.ceil(left / 2)
+    return [left / count] * count
+
+
+def clock_to(hour):
+    for step in clock_steps(float(wire.script('GameHour')), hour):
+        checked(f'set GameHour to GameHour + {step:.5f}')
+        time.sleep(.15)                                    # let everybody nearby catch up before the next step
+    now = float(wire.script('GameHour'))
+    if not abs((now - hour + 12) % 24 - 12) <= .3:
+        raise RuntimeError(f'The clock stands at {now}, not at {hour}')
 
 
 def timing(order, *lines):
@@ -78,7 +125,8 @@ def summary(values):
     return dict(frames=n, elapsed_s=round(sum(values) / 1000, 3),
                 **{f'p{p}': round(ordered[math.ceil(n * p / 100) - 1], 2) for p in (50, 95, 99)},
                 worst=round(ordered[-1], 2), over25=sum(t > 25 for t in values),
-                over50=sum(t > 50 for t in values), over100=sum(t > 100 for t in values))
+                over50=sum(t > 50 for t in values), over100=sum(t > 100 for t in values),
+                excess50_ms=round(sum(t - 50 for t in values if t > 50), 2))
 
 
 def position(state):
@@ -118,7 +166,7 @@ def check_motion(how, speed, travelled, simulated, ticks, loops, available):
         raise RuntimeError(f'Unverified move: {travelled=}, {simulated=}, {ticks=}, {loops=}, {target=}')
 
 
-def fly(how, speed, x, y, low=0):
+def fly(how, speed, x, y, low=0, *, finish_route=False):
     """Capture intervals in memory between the two script orders. Status polling only reads a file. ``low`` follows the ground that far up."""
     begin_y = y if how == 1 else y + 2600
     checked('player.AuxVarSetFlt "*FCFly" 3', f'player.AuxVarSetFlt "*FCFlyX" {x}',
@@ -126,10 +174,22 @@ def fly(how, speed, x, y, low=0):
             f'player.AuxVarSetFlt "*FCFlyLow" {low}', f'player.AuxVarSetFlt "*FCFlySpeed" {speed}', f'player.SetPosEx {x} {begin_y} {HIGH}',
             'player.SetAngle Z 180', f'player.SetAngle X {3 if low else 18}')
     time.sleep(5)
-    start = wire.state()
-    if start.get('any_menu') != '0' or math.dist(position(start), (x, begin_y, float(start['z']) if low else HIGH)) > 80:
-        raise RuntimeError(f'Flight did not settle at origin: {start}')
+    # A request to return from the far endpoint can span several seconds.
+    # Require an observed, loaded start before arming the interval clock.
+    deadline = time.monotonic() + 20
+    while True:
+        start = wire.state()
+        if (start.get('any_menu') == '0' and start.get('loading') == '0'
+                and math.dist(position(start), (x, begin_y, float(start['z']) if low else HIGH)) <= 80):
+            break
+        if time.monotonic() >= deadline or not wire.alive():
+            raise RuntimeError(f'Flight did not settle at origin: {start}')
+        time.sleep(.1)
     reset = [f'player.AuxVarSetFlt "{name}" 0' for name in COUNTS]
+    if WALL_CLOCK:
+        if not finish_route or how != 1:
+            raise RuntimeError('The wall clock requires a complete straight flight')
+        reset.append('player.AuxVarSetFlt "*FCFlyGameSum" 0')
     if wire.script('player.GetDead') != '0':
         raise RuntimeError('Driver is not alive at the start of the trial')
     if RENDERER:
@@ -137,43 +197,69 @@ def fly(how, speed, x, y, low=0):
     result = timing('start', *reset, f'player.AuxVarSetFlt "*FCFlyY" {y}', f'player.AuxVarSetFlt "*FCFly" {how}')
     if result != 'timing':
         raise RuntimeError(f'Missing timing instrument: {result}')
-    end = time.monotonic() + SECONDS
+    progress = heartbeat = time.monotonic()
+    furthest = begin_y
+    end = heartbeat + (60 if finish_route else SECONDS)
     samples = []
     try:
         while time.monotonic() < end:
             now = wire.state()
             if now.get('frame') and (not samples or now['frame'] != samples[-1]['frame']):
                 samples.append(now)
+                heartbeat = time.monotonic()
+                if WALL_CLOCK:
+                    if float(now['y']) < furthest:
+                        progress, furthest = heartbeat, float(now['y'])
+                    elif heartbeat - progress > 6:
+                        break
                 if how == 1 and float(now['y']) <= SOUTH:
                     break
+            elif WALL_CLOCK and time.monotonic() - heartbeat > 10:
+                raise RuntimeError('No flight heartbeat for ten seconds')
             time.sleep(.035)
     finally:
         reply = timing('end', 'player.AuxVarSetFlt "*FCFly" 0')
     if not reply.startswith('intervals '):
         say('timing lost', how, speed, 'last heartbeat', wire.state())
+        if WALL_CLOCK and wire.alive():
+            say('pilot', {q: wire.script(q, 3) for q in (
+                'player.GetDead', 'player.GetAV Health', 'player.AuxVarGetFlt "*FCFlyCount"',
+                'player.AuxVarGetFlt "*FCFlyY"', 'player.AuxVarGetFlt "*FCFlySum"')})
     values = intervals(reply)
     if RENDERER:
         finish, submitted, hz = stereo()
         if submitted <= layers or refresh != hz or finish <= begin:
             raise RuntimeError('Stereo submission stopped or changed rate during the trial')
     last = wire.state()
-    if not samples or not wire.alive() or any(s.get('any_menu') != '0' or s.get('loading') != '0' for s in samples):
-        raise RuntimeError(f'Missing telemetry or menu interrupted traversal: {last}')
+    interrupted = [s for s in samples if s.get('any_menu') != '0' or s.get('loading') != '0']
+    live = wire.alive()
+    if not samples or not live or interrupted:
+        raise RuntimeError(f'Flight interrupted: {len(samples)} samples, live={live}, '
+                           f'{len(interrupted)} menu/load states, first {interrupted[:1]}, last {last}')
     if not low and any(abs(float(s['z']) - HIGH) > 100 for s in samples):
         raise RuntimeError(f'Altitude changed during flight: {last}')
     simulated = float(wire.script('player.AuxVarGetFlt "*FCFlySum"'))
     ticks = int(float(wire.script('player.AuxVarGetFlt "*FCFlyCount"')))
     travelled = y - float(last['y']) if how == 1 else 2600 * math.radians(float(wire.script('player.AuxVarGetFlt "*FCFlyTurn"')))
     check_motion(how, speed, travelled, simulated, ticks, len(values), y - SOUTH)
+    if finish_route and (how != 1 or abs(travelled - (y - SOUTH)) > 10):
+        raise RuntimeError(f'Flight did not reach the end: {travelled} of {y - SOUTH}')
     if how == 2 and any(abs(math.dist(position(s)[:2], (x, y)) - 2600) > 60 for s in samples):
         raise RuntimeError('Player left the test circle')
     row = dict(path='straight' if how == 1 else 'loop', speed=speed, kmh=round(speed * METRES * 3.6, 1),
                metres=round(travelled * METRES, 1), achieved_kmh=round(travelled * METRES * 3600 / sum(values), 1),
                cells_seen=len({s['cell'] for s in samples}), **summary(values))
+    if WALL_CLOCK:
+        check_clock(simulated, ticks, values)
+        game_time = float(wire.script('player.AuxVarGetFlt "*FCFlyGameSum"'))
+        if not math.isfinite(game_time) or game_time <= 0:
+            raise RuntimeError('No simulated time for the measured route')
+        row.update(clock='wall', game_s=game_time, driven_s=simulated)
     if RENDERER:
         row.update(sim_refresh=refresh, layered=submitted - layers,
                    layer_window_s=round(finish - begin, 3), ray_tracing=rt_trial.TRACING)
     say('result', json.dumps(row, separators=(',', ':')))
+    return values
 
 
 def visits(selection):
@@ -204,9 +290,10 @@ def run(profile):
     if RENDERER:
         settle(profile)
     room.enter('Goodsprings')
-    checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1', 'set GameHour to 13',
+    checked('SetInCharGen 0', 'ToggleFirstPerson 1', 'player.SetGhost 1',
             'DisablePlayerControls 1 1 1 1 1 1 1', f'let rFly := CompileScript "{FLY}"',
             'SetGameMainLoopCallback rFly 1 1 1', refs='ref rFly\n')
+    clock_to(13)
     say('profile', profile.name, DISPLAY, 'scripted positions, tcl, ghost, tgm off')
     if 'done:' not in wire.order('console', 'tcl', 5):
         raise RuntimeError('Could not enable flight')

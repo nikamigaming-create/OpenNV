@@ -428,6 +428,32 @@ class Recovery(unittest.TestCase):
         self.assertEqual(j.stage, 50)
         self.assertEqual(j.finishes, 1)
 
+    def test_a_driver_who_walks_on_while_arriving_is_home(self):
+        for spot in ((1500, -20, 0), (1500, 1500, 0)):
+            j = Journey()
+            j.drive()
+            j.aux["_FCTruckRun"] = 8600
+            while j.cells[PLAYER] != STOP:
+                j.tick()
+            j.points[PLAYER] = spot
+            j.tick(5)
+            self.assertEqual((j.stage, j.finishes), (50, 1))
+            self.assertNotIn("_FCTruckDrive", j.aux)
+
+    def test_the_truck_never_lands_on_the_driver(self):
+        j = Journey()
+        j.drive()
+        j.aux["_FCTruckRun"] = 8600
+        while j.cells[PLAYER] != STOP:
+            j.tick()
+        j.points[PLAYER] = j.points[YARD]
+        j.tick(10)
+        self.assertNotEqual(j.cells[DOOR], STOP)
+        self.assertFalse(j.finishes)
+        j.points[PLAYER] = (1280, -700, 0)
+        j.tick(5)
+        self.assertEqual((j.stage, j.finishes), (50, 1))
+
     def test_load_after_placement_away_from_home_and_late_quest_completion(self):
         j = Journey()
         j.drive()

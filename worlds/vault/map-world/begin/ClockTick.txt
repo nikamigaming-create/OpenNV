@@ -1,0 +1,32 @@
+; One step of the clock each frame. Paid bay hours are saved and run first. After a visit to another land, twenty hours in steps of 0.1 or 0.2
+; filled half and more of the room the game has for those who catch up, and steps of 0.5 once filled all of it. With 0.05 it is a sixth.
+int iBay
+float fLeft
+float fStep
+ref rTick
+begin function {}
+    let fLeft := player.AuxVarGetFlt "_FCBayHoursLeft"
+    let iBay := fLeft > 0
+    if iBay == 0
+        let fLeft := player.AuxVarGetFlt "*FCClockLeft"
+    endif
+    let fStep := fLeft
+    if fStep > 0.05
+        let fStep := 0.05
+    endif
+    if fStep > 0
+        set GameHour to GameHour + fStep
+        let fLeft := fLeft - fStep
+    endif
+    if iBay
+        player.AuxVarSetFlt "_FCBayHoursLeft" fLeft
+        let fLeft := player.AuxVarGetFlt "*FCClockLeft"
+    else
+        player.AuxVarSetFlt "*FCClockLeft" fLeft
+    endif
+    if fLeft <= 0 && (player.AuxVarGetFlt "_FCBayHoursLeft") <= 0
+        let rTick := CompileScript "FCVault/ClockTick.txt"
+        SetGameMainLoopCallback rTick 0
+        player.AuxVarErase "*FCClockLeft"
+    endif
+end

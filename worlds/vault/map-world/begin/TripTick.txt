@@ -16,6 +16,7 @@ ref rDesk
 ref rCard
 ref rBegin
 float fWait
+ref rClock
 begin function {}
     let iPhase := player.AuxVarGetFlt "_FCTripPhase"
     if iPhase < 0
@@ -100,7 +101,8 @@ begin function {}
             player.AuxVarSetFlt "*FCTripMoving" 1
             player.AuxVarErase "*FCTripPage"
             player.AuxVarSetFlt "_FCTripHour" GameHour
-            set GameHour to 20.5
+            let rClock := CompileScript "FCVault/ClockTo.txt"
+            Call rClock 20.5
             ToggleFirstPerson 1
             DisablePlayerControls 1 1 1 0 0 1 1
             player.MoveTo rDesk
@@ -208,7 +210,8 @@ begin function {}
         ; Keep the cab dark under the native selectors. Give the local
         ; clock back as soon as the new room is actually loaded.
         if rHere != rRoad && player.AuxVarSize "_FCTripHour"
-            set GameHour to player.AuxVarGetFlt "_FCTripHour"
+            let rClock := CompileScript "FCVault/ClockTo.txt"
+            Call rClock (player.AuxVarGetFlt "_FCTripHour")
             player.AuxVarErase "_FCTripHour"
         endif
         if iDest == 1 && player.AuxVarGetFlt "_FCWestArrival" == 0 && player.AuxVarGetFlt "_FCClinicStep" != 9

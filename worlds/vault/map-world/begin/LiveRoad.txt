@@ -14,6 +14,7 @@ int iOn
 int iRow
 int iAnswer
 ref rCall
+ref rClock
 begin function {fPush, fSteer}
     let iOn := player.AuxVarGetFlt "_FCLiveOn"
     if iOn == 0 || iOn == 3
@@ -26,7 +27,8 @@ begin function {fPush, fSteer}
         let fStep := 0.1
     endif
     if iOn == 1
-        set GameHour to 21.5
+        let rClock := CompileScript "FCVault/ClockTo.txt"
+        Call rClock 21.5
         player.SetAngle Z 0
         player.SetAngle X 0
         player.AuxVarSetFlt "*FCRoadGone" 0

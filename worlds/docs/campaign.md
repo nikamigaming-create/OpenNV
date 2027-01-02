@@ -90,6 +90,44 @@ Place four authored encounter variants per site. For consistent bidirectional di
 
 Faction relationships belong to the new local faction records. Make visitors use region-appropriate loadouts and shared trading packages. Existing Powder Gangers, Khans or Talon Company require an authored reason to appear and a separate compatibility review. Use local crews in the base campaign. Good standing can buy passage at a checkpoint; weather, rough pavement and the other high-road encounter still matter. Give distant silhouettes time to read through the windshield. A parked car, roadside cover and a turn-around are visible before a hostile checkpoint.
 
+## Who lives along the road
+
+Besides the towns, tolls and yards, every stretch has its own people and animals, and no two stretches share a cast. `life_scenes.py` tells each meeting from west to east, `life_cast.py` says who they are, `life.py` finds them a place, and `walkable.py` gives them ground to walk on.
+
+| Stretch | People | Animals and machines |
+| --- | --- | --- |
+| 1 Sandy Valley | Salvagers, gamblers who watch a dud, an NCR patrol, a Crimson Caravan, Powder Gangers, Jackals, a man with a guitar | Bighorners and the coyotes after them, geckos, scorpions |
+| 2 The Colorado | A Legion patrol, a search, NCR deserters and those who hunt them, water carriers, a ferryman, Vipers, a refugee family | Lakelurks, mantises, bighorners, cazadors, golden geckos |
+| 3 The High Desert | Pilgrims, a merchant with guards, stargazers, a hermit, two with a bet on a deathclaw, recruits at drill | Silo robots, a lost securitron, fire geckos, fire ants, night stalkers, coyotes, bark scorpions, mantises, the deathclaw |
+| 4 The High Plains | Drovers, farmhands, a hunter, a preacher, rustlers | Two brahmin herds, wild dogs, mole rats, ants, an eyebot, what glows in the great crater |
+| 5 The Ozarks | A mechanic and his driver, trappers, woodcutters, movers, worshippers of a crater, moonshiners, a turnpike gang | Ferals in the burnt wood, a yao guai with cubs, bloatflies, mongrels, mantises |
+| 6 The Great Rivers | Flooded farmers, a levee gang, ghoul fishers, lurk hunters, a mail carrier, slavers with captives, river tribals | Mirelurks and their king, giant rats, roaches, dogs |
+| 7 Coal Country | Coal pickers, charcoal burners, a shift on its way, a Pitt press gang, runaways, Outcasts | Trogs, ferals, mole rats, radroaches, wild dogs, a mutant on lookout with two centaurs |
+| 8 Capital Fringe | Two at a bus stop, a scavenger, evacuees, a beggar, sleeping raiders, a Talon squad, a Brotherhood patrol | A mutant camp, a behemoth, ferals, radscorpions, vicious dogs, centaurs, a protectron that sweeps |
+
+Gangs that lie in wait stand on the high road only and are away on a calm road. Wild animals keep a good way off the bypass. At most 24 live ones are loaded at one time, the town's included.
+
+A set piece of `stages/` gets its people with `life.group(scene, name, x, y)`: `camp.who('Salvager', u, v)`, `camp.fire(u, v)`, `camp.thing(form, u, v)`, where `v` leads to the road.
+
+## What stands along the road
+
+Every stretch has a theme and nine to eleven scenes of its own. `stages/` has one file for each. All of it is built from the models of New Vegas, Fallout 3 and their add-ons, and no stretch repeats the landmark of another.
+
+| Stretch | Theme | What one sees from far | What one finds |
+| --- | --- | --- | --- |
+| 1 Sandy Valley | People came to the dry lake to try things out | Casino signs in the sand, a second Dinky on a broken low-loader, a field of mirrors, an airliner on its belly | One rock and three cars that hit it, a phone box with a queue, dead observers at their benches |
+| 2 The Colorado | Red rock, and a river that took its valley back | A stone arch over the road, a dam with its middle gone, a town on a stone needle | A rock shop, a marina standing dry, a bus that missed the bridge |
+| 3 The High Desert | So much room that people brought here whatever fitted nowhere else | Eight radio dishes, a missile set up by hand, an observatory on its mesa, plaster giants | The day they went to the moon, with a chair for the President; a hitchhiker; the town of Providence and its dud; a bar that lost its house; a man who means to fly |
+| 4 The High Plains | So flat that whatever stands here stands alone | Ten cars planted like trees, a line of wind pumps, a yard of aeroplanes with one place empty, a water tower that leans on purpose | The path of a storm straight across the road, the lorries still queueing at the grain elevator, a hotel built to look out over nothing |
+| 5 The Ozarks | Families on hills, and what they left behind | A roller coaster over the trees, a lodge sliding down its bluff, a home-made bridge between two camps | A reunion still seated, a farm divided across the road |
+| 6 The Great Rivers | What the water brought and took | Two spans of a great bridge in a lake, a ship on a hill, a drowned power station | An angler in a tree, a graveyard that floats, a town under water to its eaves |
+| 7 Coal Country | What the mountain gave, and what it cost | The tipple with its belt over the road, a company town up the hillside, the great pit and its machine, the mills of the Pitt | A still, a train that came down without brakes, a slag heap that never went out, the last shift, a strike that nobody has called off |
+| 8 Capital Fringe | A hundred thousand people who all left at a quarter past eight | The Monument, a train stopped over the road, the city on the sky | A mall walled with trolleys, Juniper Court, a bus stop, the gun line and the jam it stopped, the graves, a ball field full of tents |
+
+Between its gates every stretch goes through seven or eight lands. `countries.py` has the table: where each one begins, its soils and their colours, what grows and lies there, and whether its ground is flooded or its walls stand. No two neighbours look alike, closed land follows open land, and only the laurel hollow in Coal Country is green. Where a wall stands beside a road, `cliffs.py` leans the games' own rock against it; every other slope lies down to 40 degrees (`landforms.settled`). Plants grow on the lands by the games' own grass records, and a bare twin of each texture keeps it off roads, yards and floors.
+
+`clearway.py` stops the build when anything but a toll stands where a truck drives, on each way that a road can lie. `landforms.worn` takes down single points of the land that no weather would leave standing.
+
 ## Authoring and acceptance
 
 Implement regional terrain, landscape, road collision, LOD, connected navmesh, interiors, ownership, merchant containers, dialogue, weather and objectives as GECK records. Expand through a bypass by adding both city gates to the existing road network, preserving old destinations. A car transfer must preserve the same reference, passengers, cargo and seat state. Recover to a clear arrival lane if a parked car occupies the destination. The optional vehicle integration owns that operation; all routes must also work on foot.

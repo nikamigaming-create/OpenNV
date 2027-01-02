@@ -1,0 +1,18 @@
+#version 460
+// Unrolls one strip of 16-bit indices into triangles. A repeated corner makes
+// an empty triangle, which no ray can meet.
+layout(local_size_x=64) in;
+layout(set=0, binding=0, std430) readonly buffer Mail { uint mail[]; };
+layout(set=0, binding=1, std430) writeonly buffer Order { uint order[]; };
+layout(push_constant) uniform Strip { uint from, to, triangles; } strip;
+
+uint corner(uint i) {
+    uint at = strip.from+i;
+    return (mail[at/2] >> (16*(at%2))) & 0xffffu;
+}
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= strip.triangles) return;
+    for (uint k=0; k<3; ++k) order[strip.to+3*i+k] = corner(i+k);
+}

@@ -31,13 +31,14 @@ class Record:
 class Book:
     """Resolve mod records in order, looking up base game records on demand."""
 
-    def __init__(self, plugin, folders=(), data=DATA, *, masters=(), overlays=()):
+    def __init__(self, plugin, folders=(), data=DATA, *, masters=(), overlays=(), games=()):
+        """``games``: folders with other games' own files, which are looked up like this game's and not inspected."""
         paths = [*masters, plugin, *overlays]
         explicit = {path.name.casefold(): path for path in paths}
         if len(explicit) != len(paths):
             raise ValueError('The same plugin name was supplied more than once')
         roots = [path.parent for path in reversed(paths)]
-        self.files = Files(dict.fromkeys([*roots, *folders]), data)
+        self.files = Files(dict.fromkeys([*roots, *folders, *games]), data)
         self.known = {}
         self.slots = {}
         self.indices = {}
@@ -67,7 +68,7 @@ class Book:
             self.slots[key] = slot
             self.known[current.name] = current
             self.indices[current.name] = [*indices, slot]
-            if key in explicit or path.parent != data:
+            if key in explicit or path.parent not in (data, *games):
                 self.active.append(current)
             return slot
 

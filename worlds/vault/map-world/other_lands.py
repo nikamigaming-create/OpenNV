@@ -231,8 +231,8 @@ LANDS = {
             Spot('FCFallout2.esp', '001100'), 'the village at Arroyo, Klamath, the Den'),
     5: Land('the Midwest', Spot('FCTactics.esp', '040013', turn=90), tuple(Spot('FCTactics.esp', at, (0, 0, 12)) for at in ('040014', '040015', '040016')),
             Spot('FCTactics.esp', '040010'), 'the hut in the north-west of Brahmin Wood, the yard in the north-east, the ruin south of the gorge road'),
-    7: Land('Florida', Spot('HighWater.esp', '001440', turn=198), tuple(Spot('HighWater.esp', at, (0, 0, 12)) for at in ('001442', '001443', '000A3E')),
-            Spot('HighWater.esp', '00143F'), 'the big nest off the Low Road, where the man lies, the camp of the skinners, the luggage on the hotel terrace in Miami'),
+    7: Land('Florida', Spot('KingTide.esp', '001440', turn=198), tuple(Spot('KingTide.esp', at, (0, 0, 12)) for at in ('001442', '001443', '000A3E')),
+            Spot('KingTide.esp', '00143F'), 'the big nest off the Low Road, where the man lies, the camp of the skinners, the luggage on the hotel terrace in Miami'),
 }
 
 

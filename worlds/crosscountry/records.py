@@ -15,7 +15,7 @@ from worlds.plugin_records import records, fields, body
 
 DATA = Path(os.environ.get('FC_ROAD_BUILD') or home.BUILT / 'the-long-haul/Data')       # build elsewhere first while somebody plays this one
 OUT = home.OUT
-WORK = home.WORK / 'the-long-haul'
+WORK = Path(os.environ.get('FC_ROAD_WORK') or home.WORK / 'the-long-haul')               # two builds at once need a desk each
 MO = home.place('organizer')
 PROFILE = 'FC Private Playtest'
 GAME = home.new_vegas() / 'Data'

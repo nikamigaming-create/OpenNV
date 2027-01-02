@@ -8,7 +8,10 @@ begin function {}
         endif
         return
     endif
-    if FCWLock
+    if FCWLock > 3
+        Call (CompileScript "FCTheLongHaul/Ferried.txt")
+        return
+    elseif FCWLock
         Call (CompileScript "FCTheLongHaul/Landing.txt")
         return
     endif
@@ -30,6 +33,12 @@ begin function {}
     if FCWRegion != fcZone
         set FCWRegion to fcZone
         set FCWAtGate to 0
+    endif
+    if IsModLoaded "New Vegas Drivables.esm"
+        Call (CompileScript "FCTheLongHaul/Wheel.txt")
+        if FCWLock
+            return
+        endif
     endif
     if FCWAction
         let fcAction := FCWAction
