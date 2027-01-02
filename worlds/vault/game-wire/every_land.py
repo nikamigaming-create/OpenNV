@@ -7,9 +7,11 @@ from pathlib import Path
 
 LOCAL = next(up / 'local' for up in Path(__file__).resolve().parents if (up / 'worlds/vault').is_dir())
 BUILT = LOCAL / 'worlds/built'
+# A build in the making is tried in the game before it takes the place of the finished one.
+NEW_CALIFORNIA = Path(os.environ.get('FC_TRY_FALLOUT_2') or BUILT / 'OpenNV by Filthy Casuals - New California')
 # Folder and plugin, in the order in which they are loaded. A plugin comes after the ones that it is made for.
 LANDS = ((BUILT / 'OpenNV by Filthy Casuals - Southern California', 'FCFallout1.esp'),
-         (BUILT / 'OpenNV by Filthy Casuals - New California', 'FCFallout2.esp'),
+         (NEW_CALIFORNIA, 'FCFallout2.esp'),
          (LOCAL / 'worlds/built-tactics/Data', 'FCTactics.esp'),
          (LOCAL / 'king-tide/mod', 'KingTide.esp'),
          (BUILT / 'the-long-haul/Data', 'FCTheLongHaul.esp'),

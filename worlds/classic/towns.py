@@ -14,9 +14,9 @@ from .speech import TITLES
 
 class Towns:
     """The towns in which nothing but talk and the quest list has been carried over. ``STILL`` are scripts without anybody to talk to, ``SHOP`` what
-    a shopkeeper deals in, ``ROOMS`` whether its people may be put indoors, and ``LOOPS`` its running scripts with the frames
+    a shopkeeper deals in, and ``LOOPS`` its running scripts with the frames
     between two runs and what they run in."""
-    STILL,SHOP,ROOMS,LOOPS=(),0,True,(('Quests',60,1),)
+    STILL, SHOP, LOOPS = (), 0, (('Quests', 60, 1),)
     def __init__(self,speech):
         self.s=speech;self.map='';self.maps={};self.voices={}
     def ranks(self,script):
@@ -27,7 +27,7 @@ class Towns:
         here=self.maps.setdefault(self.map,[]);self.voices.setdefault(script,[])
         if script not in here:here.append(script)
         if voice not in self.voices[script]:self.voices[script].append(voice)
-    def stand(self,form,script,xyz,yaw,kind,flags=0):
+    def stand(self, form, script, xyz, yaw, kind, flags=0, home=None):
         """The name events know somebody by, or nothing when they are placed like everybody else."""
     def story(self,save):
         """What happens around the conversations, as scripts, and the records that needs."""

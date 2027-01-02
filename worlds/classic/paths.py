@@ -9,6 +9,7 @@ import math
 from collections import defaultdict
 import numpy as np
 from ..crosscountry.records import sub,rec,P,U
+from ..crosscountry.navigation import nearest
 from .source import TURN,M
 CELL=4096
 STEP=32;SIDE=CELL//STEP;LONG=20
@@ -68,13 +69,22 @@ class Paths:
     def __init__(self,first,world,g,cells):
         """``first`` is the number of the first path record, ``cells`` that of the first cell."""
         self.first,self.world,self.g=first,world,g;self.order={c:n for n,c in enumerate(g.cells())};self.cells=cells;self.sheets=defaultdict(list);self.free={};self.yards=[]
-    def town(self,x,origin,middle,reach=6,name='',only=None):
+    def town(self,x,origin,middle,reach=6,name='',only=None,exclude=(),house=False,entrances=()):
         """The ground of one old map. ``only``: the tiles that count, when not all do."""
         busy=set()
-        for o in x.objects:
-            if o['tile']>=0 and o['type'] in (0,1,2,3):busy.update(near(o['tile'],reach))
-        tiles=(set(x.walkable)|{o['tile'] for o in x.objects if o['tile']>=0 and (o['type']==1 or o['door'])})&busy
-        if only is not None:tiles&=only
+        if house:
+            tiles = only
+        else:
+            for tile in entrances:
+                busy.update(near(tile, reach))
+            for o in x.objects:
+                if o['tile']>=0 and o['type'] in (0,1,2,3):busy.update(near(o['tile'],reach))
+            tiles=(set(x.walkable)|{o['tile'] for o in x.objects if o['tile']>=0 and (o['type']==1 or o['door'])})&busy
+            if only is not None:
+                tiles &= only
+            tiles.difference_update(exclude)
+        if not tiles:
+            return
         board=np.zeros(40000,bool);board[list(tiles)]=True
         spots=np.array([TURN@(np.array([a,0,b])-middle)*M+origin for a,b in map(centre,tiles)])[:,:2];lo,hi=np.floor(spots.min(0)/STEP).astype(int)-2,np.ceil(spots.max(0)/STEP).astype(int)+2
         gx,gy=np.meshgrid(np.arange(lo[0],hi[0]),np.arange(lo[1],hi[1]));p=np.stack([gx*STEP+STEP/2-origin[0],gy*STEP+STEP/2-origin[1],np.zeros(gx.shape)],-1)/M@TURN+middle
@@ -104,6 +114,8 @@ class Paths:
         """Blocks to triangles. A block takes in every neighbour's corner along its rim, so all edges meet."""
         pieces={c:[(x+c[0]*SIDE,y+c[1]*SIDE,w,h) for x,y,w,h in trim(blocks(f))] for c,f in self.free.items()};corner=set()
         for x,y,w,h in (q for v in pieces.values() for q in v):corner.update(((x,y),(x+w,y),(x+w,y+h),(x,y+h)))
+        if not corner:
+            return
         ends=sorted(corner);xs,ys=np.array(ends).T;heights=dict(zip(ends,np.round(self.g.z(xs*float(STEP),ys*float(STEP))+4,1).tolist()))
         at=lambda p:(p[0]*STEP,p[1]*STEP,heights[p])
         for c,v in pieces.items():
@@ -113,11 +125,20 @@ class Paths:
                     a,b,d,e=map(at,rim);self.sheets[c]+=[[a,b,d],[a,d,e]];continue
                 mx,my=(x+w/2)*STEP,(y+h/2)*STEP;m=(mx,my,round(float(self.g.z(mx,my))+4,1))
                 self.sheets[c]+=[[m,at(p),at(q)] for p,q in zip(rim,rim[1:]+rim[:1])]
-    def bake(self):
+    def bake(self, entrances=()):
         """A record for each cell, and what the index needs to know."""
         self.lay();near=touching(self.sheets);out={};list_=[];ident=lambda c:self.first+self.order[c]
+        gates = defaultdict(dict)
+        self.door_triangles = {}
+        for door, at in entrances:
+            distance, cell, triangle = nearest(self.sheets, *at)
+            if distance > 675:
+                raise ValueError(('no street by house door', door, distance))
+            gates[cell][door] = triangle
+            self.door_triangles[door] = ident(cell), triangle
         for c,ts in sorted(self.sheets.items()):
-            out[c],middle,beside=self.sheet(c,ts,near,ident(c),self.cells+2*self.order[c],ident);list_.append((ident(c),self.world,c,middle,beside))
+            out[c], middle, beside = self.sheet(c, ts, near, ident(c), self.cells + 2*self.order[c], ident, gates[c])
+            list_.append((ident(c), self.world, c, middle, beside))
         return out,list_
     def room(self,form,cell,doors):
         """One record for a whole room. ``doors``: the number and place of each door that leads out. Answers the triangle at each door too."""

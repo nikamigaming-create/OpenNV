@@ -27,6 +27,7 @@ PLACES = {('metarule', 14, 0): 'New', ('days_since_visited',): 'Away', ('map_ind
 ALIVE = ('is_locked', 'random', 'in_combat', 'has_trait', 'can_see', 'can_hear', 'obj_distance', 'tile_num', 'tile_distance', 'tile_in_direction', 'tile_in_rect',
          'game_time', 'game_ticks', 'get_month', 'carries', 'get_critter_stat', 'obj_pid', 'item_subtype', 'party_member', '&', '|')
 ALWAYS = {('anim_busy', SELF): 0, ('is_fleeing', SELF): 0, ('on_screen', SELF): 1}
+LONGEST = 200                                           # turns of one loop. An endless one would stop the whole game
 WORN = 'obj_pid', ('critter_inven_obj', DUDE, 0)          # the old number of what the player wears
 WEAPON = 3                                               # the old number for this kind of thing
 STATS = {7: 'GetBaseActorValue Health', 34: 'GetIsSex Female', 35: 'GetActorValue Health'}
@@ -54,7 +55,19 @@ def of_the_moment(e):
     return isinstance(e, tuple) and (e in ANSWERS or e in PLACES or e[0] in ('own', 'answer', *ALIVE, *SKILLS) or any(map(of_the_moment, e[1:])))
 
 
+def about_player(e):
+    """Whether a value depends on who or where the player is."""
+    return e == DUDE or isinstance(e, tuple) and any(map(about_player, e[1:]))
+
+
 @lru_cache(None)
+def walking(e):
+    """The same question, once the person it is about has started to walk."""
+    if e == ('anim_busy', SELF):
+        return 1
+    return tuple(walking(part) for part in e) if isinstance(e, tuple) else e
+
+
 def pointers(campaign):
     """Whom the old scripts call by a name: {name: the one script that gives itself this name}."""
     found = {}
@@ -85,7 +98,7 @@ class Telling(Asking):
         ground = floors.get(level) or floors and floors[min(floors)]
         if not ground or not isinstance(tile, int) or not 0 < tile < TILES:
             return None
-        return (*ground.spot(tile), ground.room)
+        return (*ground.spot(tile), ground.at(tile).room)
 
     def pointer(self, name):
         """The reference behind one of the old names for somebody, or nothing."""
@@ -169,7 +182,7 @@ class Telling(Asking):
         # before use. A cut may enclose both operations but never separate
         # them. Procedure arguments, script locals and return values stay.
         scratch = {key for key in ours if key in {'iMuch', 'fWait', 'iNext', 'iChecked', 'iGlobal'}
-                   or key.startswith('fOperand')}
+                   or key.startswith(('fOperand', 'iTurns'))}
         stays = re.compile(r'\b(' + '|'.join(map(re.escape, ['SetFunctionValue', *(k for k in ours if k not in scratch)])) + r')\b')
         part = 0
         while head + len('\n\t'.join(lines)) > MOST:
@@ -325,13 +338,21 @@ class Writer:
 
     def live_can_see(self, one, other):
         both = self.object(one), self.object(other)
-        return all(both) and both[0] != both[1] and f'({both[0]}.GetLOS {both[1]})'
+        return all(both) and both[0] != both[1] and self.spatial('Sight', *both)
 
     live_can_hear = live_can_see
 
     def live_obj_distance(self, one, other):
         both = self.object(one), self.object(other)
-        return all(both) and f'({both[0]}.GetDistance {both[1]} / {TILE})'
+        if not all(both):
+            return None
+        if self.t.stage and any(g.houses for (stem, _), g in self.t.stage.grounds.items() if stem == self.s.map):
+            return self.spatial('BetweenRefs', *both)
+        return f'({self.spatial("Distance", *both)} / {TILE})'
+
+    def spatial(self, name, one, other):
+        """Ask about two live references in their current cell or world."""
+        return f'(Call (CompileScript "FCWorlds/{self.s.key}{name}.txt") {one} {other})'
 
     # Tiles are numbers here too: these functions turn them into places on the floor where the player is, and back.
     def helped(self, name, *given):
@@ -342,6 +363,10 @@ class Writer:
         return self.object(who) and f'(Call (CompileScript "FCWorlds/{self.s.key}Tile.txt") {self.object(who)})'
 
     def live_tile_distance(self, one, other):
+        if all(isinstance(t, tuple) and t[0] == 'tile_num' for t in (one, other)):
+            both = self.object(one[1]), self.object(other[1])
+            if all(both):
+                return self.spatial('BetweenRefs', *both)
         return self.helped('Between', one, other)
 
     def live_tile_in_direction(self, tile, way, far):
@@ -554,11 +579,20 @@ class Writer:
         return [*prefix, f'if eval {asked}', *inner(good), *(['else', *inner(bad)] if bad else []), 'endif']
 
     def tell_while(self, question, steps):
-        asked = self.asked(question)
-        if isinstance(asked, bool):
+        """A loop that always ends. Many of the old ones send somebody off until they walk, and here they walk at once."""
+        asked = self.asked(walking(question))
+        if asked is False:
+            return []
+        if asked is True:
             raise Untold(I.show(question))
+        turns = f'iTurns{sum(kind.startswith("int iTurns") for kind in self.more)}'
+        self.more.append(f'int {turns}')
         lines = self.told(steps)
-        return [f'while eval {asked}', *('\t' + line for line in lines), 'loop'] if lines else []
+        if not lines:
+            self.more.remove(f'int {turns}')
+            return []
+        return [f'let {turns} := 0', f'while eval {turns} < {LONGEST} && {asked}', f'\tlet {turns} += 1',
+                *('\t' + line for line in lines), 'loop']
 
     def tell_return(self, value):
         text = self.said(value)
@@ -762,7 +796,15 @@ class Writer:
         if not text.strip() or not somebody:
             return []
         plain = ' '.join([f'MessageEx "{text.strip()}"', *numbers])
-        return ['if eval (rSelf.IsActor)', '\t' + ' '.join([f'MessageEx "%n: {text.strip()}" {somebody}', *numbers]), 'else', '\t' + plain, 'endif'] if somebody == 'rSelf' else [plain]
+        lines = ['if eval (rSelf.IsActor)', '\t' + ' '.join([f'MessageEx "%n: {text.strip()}" {somebody}', *numbers]), 'else', '\t' + plain, 'endif'] if somebody == 'rSelf' else [plain]
+        return self.beside_player(somebody, lines)
+
+    def beside_player(self, somebody, lines):
+        """Scripts reach the people in every house. What those do to the player has to stop at the walls."""
+        if somebody == 'player' or not (self.t.stage and self.t.stage.has_houses()):
+            return lines
+        question = f'if eval {self.spatial("SameSpace", somebody, "player")}'
+        return [question, *('\t' + line for line in lines), 'endif']
 
     # ---- the thing or the person itself
     def do_destroy_object(self, what):
@@ -778,16 +820,27 @@ class Writer:
         return [f'{self.held_by(what)}.{"Disable" if hidden else "Enable"}']
 
     def do_unlock(self, what):
-        return [f'{self.held_by(what)}.Unlock']
+        return self.both_sides(what, 'Unlock')
 
     def do_lock(self, what):
-        return [f'{self.held_by(what)}.Lock 50']
+        return self.both_sides(what, 'Lock 50')
 
     def do_open(self, what):
-        return [f'{self.held_by(what)}.SetOpenState 1']
+        return self.both_sides(what, 'SetOpenState 1')
 
     def do_close(self, what):
-        return [f'{self.held_by(what)}.SetOpenState 0']
+        return self.both_sides(what, 'SetOpenState 0')
+
+    def both_sides(self, what, order):
+        """The door of a house stands in the street and again inside. What happens to one happens to the other."""
+        door = self.held_by(what)
+        lines = [f'{door}.{order}']
+        if not (self.t.stage and self.t.stage.pairs):
+            return lines
+        if 'ref rOther' not in self.more:
+            self.more.append('ref rOther')
+        return [*lines, f'let rOther := Call (CompileScript "FCWorlds/{self.s.key}Other.txt") {door}',
+                'if eval IsReference rOther', f'\trOther.{order}', 'endif']
 
     def do_party_add(self, who):
         """From now on somebody goes where the player goes, through every door as well."""
@@ -809,13 +862,13 @@ class Writer:
 
     def do_attack(self, who, *_):
         if who == DUDE:
-            return ['rSelf.StartCombat player']
+            return self.beside_player('rSelf', ['rSelf.StartCombat player'])
         raise Untold(I.show(who))
 
     def do_dialogue_system_enter(self):
         """A conversation begins. A thing that talks does so when it is touched, but for the script that holds it back."""
         if not self.t.thing:
-            return ['rSelf.StartConversation player GREETING']
+            return self.beside_player('rSelf', ['rSelf.StartConversation player GREETING'])
         talks = self.t.name(self.s.var('Talks'))
         return [f'let {talks} := 1', 'rSelf.Activate player', f'let {talks} := 0']
 
@@ -827,9 +880,9 @@ class Writer:
         somebody = self.held_by(who)
         if tile == 0:
             return [f'{somebody}.Disable']
-        spot = self.t.spot(tile, level if isinstance(level, int) else None)
+        spot = self.t.spot(tile, level) if isinstance(level, int) else None
         if not spot:
-            return [f'Call (CompileScript "FCWorlds/{self.s.key}Put.txt") {somebody} {self.value(tile)}']
+            return [f'Call (CompileScript "FCWorlds/{self.s.key}Put.txt") {somebody} {self.value(tile)} {self.value(level)}']
         self.more += [] if 'ref rRoom' in self.more else ['ref rRoom']
         return [f'let rRoom := {self.t.stage.ref(spot[3]) if spot[3] is not None else self.t.stage.world}', f'{somebody}.MoveToCell rRoom {" ".join(self.t.number(n) for n in spot[:3])}']
 
@@ -849,6 +902,7 @@ class Writer:
         ground = self.t.stage and self.t.stage.grounds.get((stem, level))
         if not ground:
             raise Untold(stem)
+        ground = ground.at(tile)
         if ground.room is None:                         # on the land a leap needs something to land on
             if stem not in self.t.stage.marks:
                 raise Untold(stem)
@@ -857,20 +911,27 @@ class Writer:
         return [f'let rRoom := {self.t.stage.ref(ground.room)}', f'player.MoveToCell rRoom {" ".join(self.t.number(n) for n in ground.spot(tile))}']
 
     def do_walk_to_tile(self, who, tile, *_):
-        return [f'Call (CompileScript "FCWorlds/{self.s.key}Walk.txt") {self.held_by(who)} {self.value(tile)}']
+        somebody = self.held_by(who)
+        lines = [f'Call (CompileScript "FCWorlds/{self.s.key}Walk.txt") {somebody} {self.value(tile)}']
+        return self.beside_player(somebody, lines) if about_player(tile) else lines
 
     do_reg_walk_to_tile = do_reg_run_to_tile = do_walk_to_tile
 
     def do_reg_walk_to_obj(self, who, whom, *_):
-        return [f'{self.held_by(who)}.TravelToRef {self.held_by(whom)}']
+        somebody = self.held_by(who)
+        lines = [f'{somebody}.TravelToRef {self.held_by(whom)}']
+        return self.beside_player(somebody, lines) if about_player(whom) else lines
 
     def do_kill_critter_type(self, kind, *_):
         """Everybody of one kind on this map."""
         fallen = [p.ref for p in self.t.stage.people if p.floor[0] == self.s.map and p.kind == kind] if self.t.stage else []
         self.more += ['ref rFallen'] if fallen and 'ref rFallen' not in self.more else []
-        return [line for ref in fallen for line in (f'let rFallen := {self.t.stage.ref(ref)}', 'rFallen.Kill')]
+        return [line for ref in fallen for line in (f'let rFallen := {self.t.stage.ref(ref)}', 'if eval IsReference rFallen', '\trFallen.Kill', 'endif')]
 
-    do_attack_setup = lambda self, who, whom: [f'{self.held_by(who)}.StartCombat {self.held_by(whom)}']
+    def do_attack_setup(self, who, whom):
+        actor, target = self.held_by(who), self.held_by(whom)
+        return [f'if eval {self.spatial("SameSpace", actor, target)}',
+                f'\t{actor}.StartCombat {target}', 'endif']
 
     def do_add_timer_event(self, who, ticks, number):
         """Something that happens to the same one later on."""

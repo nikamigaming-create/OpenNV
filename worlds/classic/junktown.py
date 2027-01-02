@@ -3,8 +3,12 @@
 The conversations come from ``speech``. This is what the old maps' scripts did around them, written anew for New Vegas:
 the man who comes for Killian, the bug and the tape, the raid on the casino, and the price on Killian's head.
 """
+from collections import defaultdict
+from dataclasses import dataclass
+
 from ..crosscountry.records import sub,rec,ref,P
-from . import cast
+from . import cast, houses
+from .source import place
 from .towns import Towns
 
 TOWN='fallout-1'
@@ -19,42 +23,137 @@ FOLLOW=0x119230
 STOCK=(('Stimpak',8),('Ammo10mm',120),('Ammo12Ga',40),('Ammo44magnum',24),('Weap10mmPistol',2),('WeapKnife',2),('NukaCola',6),('ArmorLeather',1),('Ammo308',40))
 SHOP=0x47f
 
+@dataclass
+class Resident:
+    """A named reference and its starting place, kept for dialogue rebuilds."""
+    number: int
+    xyz: tuple
+    script: str
+    home: tuple | None
+
+
+def entrance(rooms, home):
+    """The two landings of the first ordinary street door."""
+    for way in home.exits:
+        if way.door not in rooms.leads:
+            continue
+        other, street, _ = rooms.leads[way.door]
+        if other in rooms.street_doors:
+            return street, rooms.leads[other][1], way.to.tile
+    raise ValueError((home.name, 'no street door'))
+
+
+def gathering(rooms, casino, gizmo):
+    """Four street markers on walkable ground at the casino entrance."""
+    if casino is None:
+        x, y, z = gizmo.xyz
+        return [(x + dx, y - 300, z) for dx in (-150, 0, 150, 300)]
+    street, _, start = entrance(rooms, casino)
+    land = casino.parent
+    free = set(land.x.walkable) - land.homes.keys()
+    tiles = [start]
+    for tile in tiles:
+        for other in houses.neighbours(tile):
+            if other in free and other not in tiles:
+                tiles.append(other)
+        if len(tiles) >= 4:
+            break
+    return [(*land.spot(place(tiles[i % len(tiles)]))[:2], street[2]) for i in range(4)]
+
+
 class Junktown(Towns):
-    STILL,MOVED,SHOP,ROOMS,LOOPS=STILL,MOVED,SHOP,False,(('Junk',20,1),)
-    def __init__(self,speech,folk,own):
-        super().__init__(speech);self.folk,self.own=folk,own;self.k=speech.key;self.people=[];self.chest=own|0x380060;self.box=own|0x380061;self.quest=own|0x380062;self.where={}
-        self.sides={n:own|0x380050+i for i,n in enumerate(('Town','Casino','Skulz'))};self.stock=[];self.shop=None;self.voices={'kenji':[(0x2d,0,'any')]};self.next=own|0x380800;self.serials={}
-    def side(self,script):return 'Casino' if script in CASINO else 'Skulz' if script in SKULZ else 'Town'
+    STILL, MOVED, SHOP, LOOPS = STILL, MOVED, SHOP, (('Junk', 20, 1),)
+
+    def __init__(self, speech, folk, own):
+        super().__init__(speech)
+        self.folk, self.own = folk, own
+        self.k = speech.key
+        self.fixed = defaultdict(bytearray)
+        self.chest = own | 0x380060
+        self.box = own | 0x380061
+        self.quest = own | 0x380062
+        self.where = {}
+        self.sides = {n: own | (0x380050 + i) for i, n in enumerate(('Town', 'Casino', 'Skulz'))}
+        self.stock = []
+        self.shop = None
+        self.voices = {'kenji': [(0x2d, 0, 'any')]}
+        self.next = own | 0x380800
+        self.serials = {}
+
+    def side(self, script):
+        if script in CASINO:
+            return 'Casino'
+        return 'Skulz' if script in SKULZ else 'Town'
+
     def ranks(self,script):
         """The factions somebody with this script belongs to."""
         return [self.s.faction(script),self.sides[self.side(script)]]
-    def stand(self,form,script,xyz,yaw,kind,flags=0):
-        """A reference that keeps its name, so that events can find it. Answers its number."""
-        n=self.serials.get(script,0);self.serials[script]=n+1;name=f'{self.k}Who_{script}'+(str(n+1) if n else '');i=self.next;self.next+=1
-        extra=sub('XMRC',self.chest) if script=='killian' else b''
-        self.people.append(ref(i,form,xyz,yaw,name=name,persist=True,kind=kind,extra=extra,flags=flags));self.where[name]=(i,xyz,yaw,script);return i
-    def names(self,script):return [n for n,w in self.where.items() if w[3]==script]
-    def extra(self):
-        """The assassin, the chest behind the counter and the places things happen."""
-        k=self.k;(_,(x,y,z),_yaw,_s)=self.where[k+'Who_killian'];folk=self.folk
-        thug=dict(art='art/critters/hmlthraa.frm',inventory=[dict(pid=10,quantity=1),dict(pid=40,quantity=1)],serial=0)
-        form,_=folk.person(thug,'Kenji',k+'_kenji',False,cast.everybody()['fallout-1','kenji'][0],[self.s.faction('kenji')])
-        door=self.where[k+'Who_jtgengrd4'][1] if k+'Who_jtgengrd4' in self.where else (x,y-700,z)
-        self.people.append(ref(self.next,form,(door[0]+90,door[1]+60,door[2]),180,name=k+'Who_kenji',persist=True,kind='ACHR',flags=0x800));self.where[k+'Who_kenji']=(self.next,door,180,'kenji');self.next+=1
-        goods=dict(self.stock)
-        for name,n in STOCK:
-            f=folk.items.get(name)
-            if f:goods[f]=goods.get(f,0)+n
-        goods[0xf]=2000
-        box=rec('CONT',self.box,sub('EDID',k+'KillianStock')+sub('OBND',bytes(12))+sub('FULL','Killian\'s stock')+sub('MODL','Clutter\\Junk\\SuitCase01.NIF')+b''.join(sub('CNTO',P('<Ii',f,n)) for f,n in goods.items())+sub('DATA',P('<Bf',2,0)))
-        self.people.append(ref(self.chest,self.box,(x,y,z-900),name=k+'KillianChest',persist=True))
-        gx,gy,gz=self.where[k+'Who_gizguard'][1]
-        for n,(a,b) in enumerate(((-150,-260),(0,-300),(150,-260),(300,-300))):
-            self.people.append(ref(self.next,0x34,(gx+a,gy+b,gz+10),0,name=f'{k}Raid{n}',persist=True));self.next+=1
-        return box
+
+    def put(self, home, record):
+        """Keep persistent references with their house, or on the land."""
+        self.fixed[home.name if home else None] += record
+
+    def stand(self, form, script, xyz, yaw, kind, flags=0, home=None):
+        """Give people their old numbers in map order, wherever they live."""
+        n = self.serials.get(script, 0) + 1
+        self.serials[script] = n
+        name = f'{self.k}Who_{script}' + (str(n) if n > 1 else '')
+        number = self.next
+        self.next += 1
+        extra = sub('XMRC', self.chest) if script == 'killian' else b''
+        self.put(home, ref(number, form, xyz, yaw, name=name, persist=True,
+                           kind=kind, extra=extra, flags=flags))
+        self.where[name] = Resident(number, xyz, script, home.name if home else None)
+        return number
+
+    def names(self, script):
+        return [name for name, who in self.where.items() if who.script == script]
+
+    def prepare(self, rooms, held):
+        """Place the last references before the cell records are written."""
+        homes = {room.name: room for room in rooms.rooms}
+        killian = self.where[self.k + 'Who_killian']
+        gizmo = self.where[self.k + 'Who_gizmo']
+        shop = homes[killian.home] if killian.home else None
+        casino = homes[gizmo.home] if gizmo.home else None
+        x, y, z = killian.xyz
+        door = entrance(rooms, shop)[1] if shop else (x, y - 700, z)
+        self.assassin(shop, door)
+        self.shop = self.stock_box()
+        self.put(shop, ref(self.chest, self.box, (x, y, z - 900),
+                           name=self.k + 'KillianChest', persist=True))
+        for n, at in enumerate(gathering(rooms, casino, gizmo)):
+            self.put(None, ref(self.next, 0x34, at, name=f'{self.k}Raid{n}', persist=True))
+            self.next += 1
+        for floor, raw in self.fixed.items():
+            held[floor] = held.get(floor, b'') + raw
+        self.fixed.clear()
+
+    def assassin(self, shop, door):
+        """Kenji waits disabled on the shop's inside landing."""
+        k, folk = self.k, self.folk
+        thug = dict(art='art/critters/hmlthraa.frm', serial=0,
+                    inventory=[dict(pid=10, quantity=1), dict(pid=40, quantity=1)])
+        star = cast.everybody()[TOWN, 'kenji'][0]
+        form, _ = folk.person(thug, 'Kenji', k + '_kenji', False, star, [self.s.faction('kenji')])
+        self.stand(form, 'kenji', door, 180, 'ACHR', 0x800, shop)
+
+    def stock_box(self):
+        """The merchant container linked to Killian by XMRC."""
+        k, folk = self.k, self.folk
+        goods = dict(self.stock)
+        for name, n in STOCK:
+            form = folk.items.get(name)
+            if form:
+                goods[form] = goods.get(form, 0) + n
+        goods[0xf] = 2000
+        stock = sub('EDID', k + 'KillianStock') + sub('OBND', bytes(12))
+        stock += sub('FULL', "Killian's stock") + sub('MODL', 'Clutter\\Junk\\SuitCase01.NIF')
+        stock += b''.join(sub('CNTO', P('<Ii', form, n)) for form, n in goods.items())
+        return rec('CONT', self.box, stock + sub('DATA', P('<Bf', 2, 0)))
+
     def story(self,save):
         """The scripts around the conversations, and the records they need: items, sides, the journal page and the shop's stock."""
-        if self.shop is None:self.shop=self.extra()
         self.functions(save);k,s=self.k,self.s
         facts=b''
         for name,i in self.sides.items():
@@ -62,37 +161,74 @@ class Junktown(Towns):
         page=sub('EDID',k+'Junktown')+sub('FULL','Junktown')+sub('DATA',P('<BB2xf',1,60,0))+b''.join(sub('INDX',P('<H',n)) for n in (10,100))
         for n,words,who in GOALS:
             page+=sub('QOBJ',n)+sub('NNAM',words)
-            if k+'Who_'+who in self.where:page+=sub('QSTA',P('<IB3x',self.where[k+'Who_'+who][0],0))
+            if k + 'Who_' + who in self.where:
+                page += sub('QSTA', P('<IB3x', self.where[k + 'Who_' + who].number, 0))
         return dict(FACT=facts,QUST=rec('QUST',self.quest,page),CONT=self.shop)
-    def functions(self,save):
+    def variable(self, name):
+        self.s.var(name)
+        return self.k + name
+
+    def world(self, n):
+        self.s.world(n)
+        return f'{self.k}G{n}'
+
+    def local(self, where, n):
+        self.s.place(where, n)
+        return f'{self.k}M_{where}_{n}'
+
+    def together(self, one, other):
+        return f'(Call (CompileScript "FCWorlds/{self.k}SameSpace.txt") {one} {other})'
+
+    def distance(self, who):
+        return f'(Call (CompileScript "FCWorlds/{self.k}Distance.txt") player {who})'
+
+    def fight(self, rows, target):
+        return '\n'.join(f'        if eval !({who}.GetDead) && {self.together(who, target)}\n'
+                         f'            {who}.StartCombat {target}\n'
+                         '        endif' for who in rows)
+
+    def functions(self, save):
         """The town's running script and what it calls."""
-        k,s=self.k,self.s;v=lambda n,start=0:(s.var(n,start),k+n)[1];L=lambda script,n:v(f'L_{script}_{n}');M=lambda where,n:(s.place(where,n),f'{k}M_{where}_{n}')[1];G=lambda n:(s.world(n),f'{k}G{n}')[1];X=lambda n:v('X_'+n)
-        say=lambda script,file,n:s.bark(script,file,n)
-        kenji,killian,gizmo,izo,lars=(k+'Who_'+n for n in ('kenji','killian','gizmo','izo','lars'));gang=self.names('gizguard');guards=self.names('jtgengrd');stage,raid,seen=v('KenjiStage'),v('Raid'),v('Seen')
-        fight=lambda rows,at,pad:'\n'.join(f'{pad}if eval !({n}.GetDead)\n{pad}    {n}.StartCombat {at}\n{pad}endif' for n in rows)
+        killian, gizmo, lars = (self.names(script)[0] for script in ('killian', 'gizmo', 'lars'))
+        casino = [gizmo, *self.names('izo'), *self.names('gizguard')]
+        guards = self.names('jtgengrd')
+        stage, raid, seen = map(self.variable, ('KenjiStage', 'Raid', 'Seen'))
+        self.meeting(save, self.names('kenji')[0], killian, stage, seen)
+        self.proof(save, killian, casino, raid)
+        self.raid(save, killian, casino, lars, guards, raid)
+        self.law(save, killian, lars, guards, raid)
+
+    def meeting(self, save, kenji, killian, stage, seen):
+        """Run the ambush where Killian is, including when he is indoors."""
+        k, say = self.k, self.s.bark
+        M, G = self.local, self.world
+        together, distance = self.together, self.distance
         save(k+'Junk',f'''
 int fcTalk
-int fcPay
-ref fcFoe
+int fcHere
 begin function {{}}
     let fcTalk := MenuMode 1009
     if fcTalk
         return
     endif
-    if eval {seen} == 0 && (player.GetInWorldspace {k}) && (player.GetDistance {killian}) < 9000
+    let fcHere := {together('player', killian)}
+    if eval fcHere && !(player.IsInInterior)
+        let fcHere := {distance(killian)} < 9000
+    endif
+    if eval {seen} == 0 && fcHere
         set {seen} to 1
         StartQuest {k}Junktown
         SetObjectiveDisplayed {k}Junktown 10 1
     endif
     ; The man who comes for Killian, once the player has met him.
-    if eval {stage} == 0 && {M('junkkill',5)} == 1 && {G(39)} == 0 && !({killian}.GetDead)
+    if eval {stage} == 0 && fcHere && {M('junkkill',5)} == 1 && {G(39)} == 0 && !({killian}.GetDead)
         set {M('junkkill',5)} to 2
         set {stage} to 1
         {kenji}.Enable
         {kenji}.RemoveFromFaction WastelanderFaction
         SetObjectiveCompleted {k}Junktown 10 1
         SetObjectiveDisplayed {k}Junktown 20 1
-    elseif {stage} == 1
+    elseif eval {stage} == 1 && fcHere && {together(kenji, killian)}
         {kenji}.SayTo {killian} {say('kenji',510,103)}
         {kenji}.StartCombat {killian}
         {killian}.StartCombat {kenji}
@@ -106,7 +242,7 @@ begin function {{}}
             player.RewardXP 160
             SetObjectiveCompleted {k}Junktown 20 1
             SetObjectiveDisplayed {k}Junktown 30 1
-        elseif eval !({kenji}.IsInCombat)
+        elseif eval !({kenji}.IsInCombat) && {together(kenji, killian)}
             {kenji}.StartCombat {killian}
         endif
     endif
@@ -114,6 +250,15 @@ begin function {{}}
     Call (CompileScript "FCWorlds/{k}Raid.txt")
     Call (CompileScript "FCWorlds/{k}Law.txt")
 end''')
+
+    def proof(self, save, killian, casino, raid):
+        """Evidence, the bounty and the outcome of the fight survive a change of cell."""
+        k, G = self.k, self.world
+        gizmo = casino[0]
+
+        def X(name):
+            return self.variable('X_' + name)
+
         save(k+'Proof',f'''
 int fcPay
 begin function {{}}
@@ -155,10 +300,10 @@ begin function {{}}
         CompleteQuest {k}Junktown
         MessageEx "Izo counts out %g caps." fcPay
     endif
-    if {X('Gizmo_is_angry')}
+    if eval {X('Gizmo_is_angry')} && {self.together(gizmo, 'player')}
         set {X('Gizmo_is_angry')} to 0
         set {G(347)} to 1
-{fight([gizmo,izo,*gang],'player','        ')}
+{self.fight(casino, 'player')}
     endif
     set {X('show_to_door')} to 0
     if eval {G(38)} == 0 && ({gizmo}.GetDead)
@@ -168,7 +313,19 @@ begin function {{}}
         endif
     endif
 end''')
-        squad=[lars]+guards[-3:];casino=[gizmo,izo,*gang];each=lambda rows,order:'\n'.join(f'        {n}.{order}' for n in rows)
+
+    def raid(self, save, killian, casino, lars, guards, raid):
+        """Meet outside, follow through the door, then confront Gizmo."""
+        k, say = self.k, self.s.bark
+        M, G, v = self.local, self.world, self.variable
+        together, distance = self.together, self.distance
+        gizmo = casino[0]
+        squad = [lars, *guards[-3:]]
+        gather = '\n'.join(f'        {n}.MoveTo {k}Raid{i}' for i, n in enumerate(squad))
+
+        def each(rows, order):
+            return '\n'.join(f'        {n}.{order}' for n in rows)
+
         save(k+'Raid',f'''
 begin function {{}}
     if eval {raid} == 0 && {v('S_lars_5')} && {G(104)} == 1 && !({gizmo}.GetDead)
@@ -176,18 +333,22 @@ begin function {{}}
         SetObjectiveCompleted {k}Junktown 60 1
         SetObjectiveDisplayed {k}Junktown 70 1
         MessageEx "Lars and his men head for Gizmo's casino. Meet them at the door and lead them in."
-''' +'\n'.join(f'        {n}.MoveTo {k}Raid{i}' for i,n in enumerate(squad))+f'''
-    elseif eval {raid} == 1 && (player.GetInWorldspace {k}) && (player.GetDistance {k}Raid1) < 1400
+{gather}
+    elseif eval {raid} == 1 && {distance(k+'Raid1')} < 1400
         set {raid} to 2
+{each(squad,'AddScriptPackage DefaultFollowPlayerClose')}
+    elseif eval {raid} == 2 && {together('player', gizmo)} && {distance(gizmo)} < 3000
+        if eval !({lars}.GetDead) && !{together(lars, gizmo)}
+            return
+        endif
+        set {raid} to 3
         {gizmo}.SayTo player {say('gizmo',44,220)}
         ; Everybody shares one faction that never fights its own, so the casino leaves it first.
 {each(casino,'RemoveFromFaction WastelanderFaction')}
         SetEnemy {k}SideTown {k}SideCasino 0 0
 {each(casino+squad,'SetAV Aggression 1')}
-{each(squad,'AddScriptPackage DefaultFollowPlayerClose')}
-{fight(squad,gizmo,'        ')}
-{fight([izo,*gang],lars,'        ')}
-        {gizmo}.StartCombat {lars}
+{self.fight(squad, gizmo)}
+{self.fight(casino, lars)}
     elseif {raid} == 4
         set {raid} to 5
         set {G(104)} to 2
@@ -196,7 +357,7 @@ begin function {{}}
         player.RewardXP 320
         SetObjectiveCompleted {k}Junktown 70 1
         CompleteQuest {k}Junktown
-        if eval !({lars}.GetDead)
+        if eval !({lars}.GetDead) && {together(lars, 'player')}
             {lars}.SayTo player {say('lars',518,162)}
         endif
         ; Whoever is left on either side puts his gun away.
@@ -206,7 +367,35 @@ begin function {{}}
 {each(list(dict.fromkeys([lars,killian,*guards,*casino[1:]])),'StopCombat')}
     endif
 end''')
-        folk=[n for n,w in self.where.items() if self.side(w[3])=='Town' and w[3] not in ('brahmin','kenji','junkdog')]
+
+    def law(self, save, killian, lars, guards, raid):
+        """Only local witnesses can see a theft or confront the player."""
+        k, G, v = self.k, self.world, self.variable
+        together = self.together
+        folk = [n for n, who in self.where.items()
+                if self.side(who.script) == 'Town' and who.script not in ('brahmin', 'kenji', 'junkdog')]
+        save(k + 'Witness', f'''
+ref rEye
+begin function {{rEye}}
+    SetFunctionValue 0
+    if eval {together('player', 'rEye')} && !(rEye.GetDead)
+        if eval (rEye.GetDistance player) < 1500 && (player.GetDetected rEye)
+            SetFunctionValue 1
+        endif
+    endif
+end''')
+        witnesses = '\n'.join(f'        if eval !(IsFormValid fcEye) && (Call (CompileScript "FCWorlds/{k}Witness.txt") {n})\n'
+                              f'            let fcEye := {n}\n'
+                              '        endif' for n in folk)
+        patrol = '\n'.join(f'        if eval !({n}.GetDead) && !({n}.IsInCombat) && {together(n, "player")}\n'
+                           f'            if eval ({n}.GetDistance player) < 1000 && ({n}.GetLOS player)\n'
+                           f'                {n}.StartCombat player\n'
+                           '            endif\n'
+                           '        endif' for n in guards + [killian, lars])
+        attacked = '\n'.join(f'        let fcFoe := {n}.GetCombatTarget\n'
+                             f'        if eval fcFoe == player && {together(n, "player")}\n'
+                             f'            set {G(247)} to 1\n'
+                             '        endif' for n in guards + [killian, lars])
         save(k+'Law',f'''
 ref fcFoe
 ref fcEye
@@ -216,7 +405,7 @@ begin function {{}}
     ; Taking what is the town's costs karma. The first time somebody sees it he says so, after that they fight.
     let fcKarma := player.GetAV Karma
     if eval {v('Watched')} && fcKarma < {v('Karma')} && !(player.IsInCombat) && ({raid} == 0 || {raid} == 5) && {G(247)} == 0
-''' +'\n'.join(f'        if eval !(IsFormValid fcEye) && !({n}.GetDead) && ({n}.GetDistance player) < 1500 && (player.GetDetected {n})\n            let fcEye := {n}\n        endif' for n in folk)+f'''
+{witnesses}
         if eval IsFormValid fcEye
             set {v('Thefts')} to {k}Thefts + 1
             if {k}Thefts < 2
@@ -233,9 +422,9 @@ begin function {{}}
     if {raid} > 0 && {raid} < 5
         ; A stray shot in the fight at Gizmo's is no crime.
     elseif {G(247)} == 0
-''' +'\n'.join(f'        let fcFoe := {n}.GetCombatTarget\n        if eval fcFoe == player\n            set {G(247)} to 1\n        endif' for n in guards+[killian,lars])+f'''
+{attacked}
     else
-''' +'\n'.join(f'        if eval !({n}.GetDead) && !({n}.IsInCombat) && ({n}.GetDistance player) < 1000 && ({n}.GetLOS player)\n            {n}.StartCombat player\n        endif' for n in guards+[killian,lars])+f'''
+{patrol}
     endif
     if {v('S_killian_10')}
         set {k}S_killian_10 to 0

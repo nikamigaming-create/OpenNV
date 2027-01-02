@@ -8,8 +8,7 @@ from collections import defaultdict,Counter
 import numpy as np
 from ..crosscountry import records as R
 from ..crosscountry.records import sub,rec,ref,ui,u,text,P
-from . import brought,bulk,cast,core,desk,owned,wares
-from .looks import Looks
+from . import brought,cast,core,desk,owned,wares
 from .source import TURN,M,output,place
 from .target import sources
 from .wares import THINGS
@@ -81,6 +80,8 @@ class Folk:
         return pick(pool,*seed)[1],kind,cast.garments(filter(None,(suit,who.get('Helmet'))))
     def person(self,o,name,ed,hostile,star=None,ranks=(),sells=0,dead=False,seed=None):
         """One person of the old game as a record. ``star`` is their description; anybody else is drawn by ``seed``."""
+        from . import bulk
+        from .looks import Looks
         art=o['art'].replace('\\','/').split('/')[-1][:6];sex=art[1] if art[1] in 'mf' else 'm';look=art[2:6];looks=None
         if star and star.face:
             looks=Looks(star,self.donors[star.face],self);row,kind=looks.row,looks.kind;suit=cast.garments(star.wears) or self.lot(art,sex,(self.campaign,seed or ed))[2]
@@ -129,10 +130,9 @@ class Folk:
                 if k==b'OBND':out+=sub('FULL',name)
             i=self.id('beast');self.beasts+=rec('CREA',i,out);self.names[key]=i
         return self.names[key],'ACRE'
-    def settle(self,x,origin,middle,town=None,room=None):
+    def settle(self,x,origin,middle,town=None,room=None,homes=None):
         """Put everyone of one map in place, out of doors or, with a list as ``room``, inside. Each row of that list is the
         form, the place, the way it faces, ACHR or ACRE, its editor name or nothing, whether scripts call it by name, and its number on the old map."""
-        if town and room is not None and not town.ROOMS:raise ValueError('The people of a town with a story of its own have no rooms yet')
         stem=x.name.rsplit('-',1)[0];run=dict(owned.scripts(self.campaign,stem));sharing=defaultdict(list);kinds=owned.kinds(self.campaign,'pro_crit');hostile=stem in HOSTILE_TOWNS;known=[]
         new=brought.ready(self.campaign,x,place,getattr(town,'MOVED',()));keys={o['serial']:one.key for o,one in new};run.update({o['script']:one.script for o,one in new})
         everybody=[o for o in x.objects if o['type']==1]+[o for o,_ in new]
@@ -150,17 +150,26 @@ class Folk:
             else:made=self.person(o,name,ed,hostile and stem=='raiders',star,ranks,town.SHOP if ranks and script=='killian' else 0,dead,script if alone else None)
             if not made:self.lost[art]+=1;continue
             if own:known.append(own)
-            spot=TURN@(np.array(o['at'],'f8')-middle)*M+origin;dx,dz=STEP[o['rotation']%6];way=TURN@np.array([dx,0,dz])
+            home = homes.get(o['tile']) if homes else None
+            spot = home.spot(o['at']) if home else TURN @ (np.array(o['at'], 'f8') - middle) * M + origin
+            dx, dz = STEP[o['rotation'] % 6]
+            way = TURN @ np.array([dx, 0, dz])
             at,yaw=(float(spot[0]),float(spot[1]),float(spot[2])+6),math.degrees(math.atan2(way[0],way[1]))%360
-            if ranks and star and script in desk.DESKS:at,yaw=desk.furnish(self,script,town,at,output(self.campaign))
+            if ranks and star and script in desk.DESKS:
+                at, yaw = desk.furnish(self, script, town, at, output(self.campaign), home)
             self.count['people' if made[1]=='ACHR' else 'creatures']+=1
             self.whose[made[0]]=script,o['pid'],(stem,int(x.name.rsplit('-',1)[1]))
             if o['serial'] in keys:self.brought[made[0]]=keys[o['serial']]
             if ranks:
                 town.heard(script,self.voice if made[1]=='ACHR' else (0x2d,0,'beast'))
-                if number:=town.stand(made[0],script,at,yaw,made[1],self.away(made[0])):self.refs[made[0]]=number;continue
+                number = town.stand(made[0], script, at, yaw, made[1], self.away(made[0]), home)
+                if number:
+                    self.refs[made[0]] = number
+                    continue
             row=(made[0],at,yaw,made[1],ed+'Ref' if own else '')
-            if room is None:self.loose.append(row)
+            if home:
+                home.people.append((*row, o['serial']))
+            elif room is None:self.loose.append(row)
             else:room.append((*row,bool(own),o['serial']))
         return known
     def away(self,form):

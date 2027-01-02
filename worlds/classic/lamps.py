@@ -33,4 +33,10 @@ class Lamps:
     def hang(self,x,origin,middle):
         """Every lamp of a map: its form and where it is."""
         for lamp in x.lights:
-            if lamp['energy']>0 and lamp['range']>0:yield self.form(lamp),tuple(float(a) for a in TURN@(np.array(lamp['at'],'f8')-middle)*M+origin)
+            yield from self.hang_one(lamp, origin, middle)
+
+    def hang_one(self, lamp, origin, middle):
+        """Place a light in the cell that owns it."""
+        if lamp['energy'] > 0 and lamp['range'] > 0:
+            at = TURN @ (np.array(lamp['at'], 'f8') - middle) * M + origin
+            yield self.form(lamp), tuple(at)

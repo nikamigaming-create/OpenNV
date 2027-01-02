@@ -25,8 +25,12 @@ class Lifts:
             buttons+=rec('ACTI',self.own+0x40+n,sub('EDID',f'{there}{line}')+sub('OBND',BOX)+sub('FULL','Lift')+sub('MODL',BUTTON)+sub('SCRI',self.own+0x10+n))
             for floor,tile,arrival in stops:
                 f=self.rooms.floors[floor];form=f.first+SPOT+2*n;out=place(arrival)-place(tile);yaw=heading(out) if np.linalg.norm(out)>.1 else 0.
-                held.setdefault(floor,b'');held[floor]+=ref(form,self.own+0x40+n,tuple(f.spot(place(tile))+[0,0,HIGH]),yaw,persist=True,name=f'{there}{line}{floor[0]}{floor[1]}')
-                held[floor]+=ref(form+1,0x34,tuple(f.spot(place(arrival))+[0,0,EYE]),yaw,persist=True,name=self.landing(line,floor))
+                # A lift may stop in a house, which is a cell of its own.
+                button, exit_ = f.contents.get(tile, f), f.contents.get(arrival, f)
+                held.setdefault(button.name, b'')
+                held.setdefault(exit_.name, b'')
+                held[button.name] += ref(form, self.own+0x40+n, tuple(button.spot(place(tile)) + [0, 0, HIGH]), yaw, persist=True, name=f'{there}{line}{floor[0]}{floor[1]}')
+                held[exit_.name] += ref(form+1, 0x34, tuple(exit_.spot(place(arrival)) + [0, 0, EYE]), yaw, persist=True, name=self.landing(line, floor))
         return glob(there,self.own),scripts,buttons,held
     def landing(self,line,floor):return f'{self.key}Lift{line}{floor[0]}{floor[1]}Out'
     def functions(self,data,names):

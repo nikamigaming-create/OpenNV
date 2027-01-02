@@ -23,6 +23,7 @@ from .handling import Handling
 from .happening import stage
 from .mouths import Mouths
 from .rooms import Rooms
+from . import houses
 from .ways import ROOM,Ways,belonging
 from .people import Folk
 from .speech import Speech
@@ -86,6 +87,29 @@ def bundle(campaign):
         pack=folder/f'{Path(BOOKS[campaign][0]).stem} - {part}.bsa';n,kept=archive(pack,{str(r):f for r,f in files.items() if belongs(r.parts)},3)
         print(f'  {pack.name}: {n} files, {kept} different, {pack.stat().st_size/1e6:.0f} MB',flush=True)
 
+class Writer:
+    """Writes the models of a land town by town. All of them at once would need more memory than most computers have."""
+    def __init__(self, stand, folder, workers):
+        self.stand, self.folder, self.pool = stand, folder, ProcessPoolExecutor(workers)
+        self.faults, self.triangles, self.files = [], 0, 0
+
+    def write(self):
+        """Writes what has been made since the last time. Only the size of each model is still needed afterwards."""
+        fresh = [(name, self.folder / f'{name}.nif', meshes, solid)
+                 for name, (meshes, solid, _) in self.stand.jobs.items() if meshes is not None]
+        for name, _, fault, triangles, _ in self.pool.map(write, fresh, chunksize=8):
+            self.triangles += triangles
+            if fault:
+                self.faults.append((name, fault))
+            self.stand.jobs[name] = None, None, self.stand.jobs[name][2]
+        self.files += len(fresh)
+
+    def close(self):
+        """Writes what is left and sends the helpers home."""
+        self.write()
+        self.pool.shutdown()
+
+
 def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     esp,key,title,gateway=BOOKS[campaign];DATA=output(campaign);clock=time.time();land=Land(campaign);entry=join(land,GATES[campaign])[[0,6]];g=ground(land,key);print(f'{title}: land {time.time()-clock:.0f}s',flush=True)
     shutil.rmtree(DATA/'NVSE',ignore_errors=True)   # a script of an earlier build would still run
@@ -95,7 +119,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     # Junktown's scripts are written anew for New Vegas. In every other town people talk and remember.
     junk=junktown.Junktown(talk,folk,SELF) if campaign==junktown.TOWN else None
     rest=towns.Towns(talk)
-    kept=[]
+    kept=[];folder=DATA/'meshes/FCWorlds'/key;writer=None if look else Writer(stand,folder,workers)
     handling=Handling(talk,SELF|0x32c000);rooms=Rooms(campaign,key,ways,stand,folk,lamps,handling)
     def site(t):
         s=land.said['sites'][t['site']];return (*land.world(s['at']),s['level']*M),(0,0,0)
@@ -105,30 +129,37 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
         stem=place['ways'][0]['map'].split('/')[-1].split('.')[0];files=sorted(maps.glob(page(place['ways'][0])))
         if not files or only and place['name'] not in only:continue
         x=Export(campaign,files[0].stem);origin=(*land.world(place['at']),g.level[place['name']]*8.);first=len(stand.refs);floor=rooms.outdoors(x,origin,middle)
-        stand.floors(x,g,origin,middle);rooms.put(floor,CELL);hung+=lamps.hang(x,origin,middle)
         town=junk if junk and stem in junktown.MAPS else rest
         town.map=stem
-        known=folk.settle(x,origin,middle,town)
+        buildings = houses.find(x)
+        if town is junk:
+            floor.owner = junk.sides['Town']
+        stand.floors(x, g, origin, middle)
+        rooms.put(floor, CELL, buildings)
+        hung.extend(floor.lamps if buildings else lamps.hang(x, origin, middle))
+        known = folk.settle(x, origin, middle, town, homes=floor.homes)
         if town is junk:kept.append((first,len(stand.refs)))
         if town is junk:run=owned.scripts(campaign,stem);junk.stock+=[g_ for o in x.objects if run.get(o['script'])=='killstor' for g_ in folk.goods(o['inventory'])]
-        paths.town(x,origin,middle,name=place['name']);built.append(place['name']);print(f"  {place['name']}: {len(stand.jobs)} meshes, {len(stand.refs)} placed, {len(known)} by name, {time.time()-clock:.0f}s",flush=True)
+        entrances = (way.outside for building in buildings for way in building.openings)
+        paths.town(x, origin, middle, name=place['name'], exclude=floor.homes, entrances=entrances)
+        built.append(place['name'])
+        if writer:writer.write()
+        print(f"  {place['name']}: {len(stand.jobs)} meshes, {len(stand.refs)} placed, {len(known)} by name, {time.time()-clock:.0f}s",flush=True)
     homes=belonging(land.said['places'],ways);mouths=Mouths(land,g,homes|{p['name']:[ways.floor(p['ways'][0])] for p in land.said['places'] if p.get('of') and p['under']},SELF|0x1300)
     for floor in dict.fromkeys(f for floors in homes.values() for f in floors if f not in rooms.floors):
         file=maps/f'{floor[0]}-{floor[1]}.json';x=Export(campaign,file.stem) if file.is_file() else None
         if x is None or x.outdoors:print('  still to come:',*floor,'' if x is None else 'on the land',flush=True);continue
-        rest.map=floor[0];rooms.add(x,rest);print(f'  {ways.names[floor]}: {len(rooms.floors[floor].refs)} placed, {time.time()-clock:.0f}s',flush=True)
+        rest.map=floor[0];rooms.add(x,rest)
+        if writer:writer.write()
+        print(f'  {ways.names[floor]}: {len(rooms.floors[floor].refs)} placed, {time.time()-clock:.0f}s',flush=True)
     rooms.join(mouths.door,{f:floors[0] for floors in homes.values() for f in floors[1:]});lifts=Lifts(key,SELF|0x1400,ways,rooms);painter.finish();print(f'  no way yet: {rooms.shut_off}, all pictures {time.time()-clock:.0f}s',flush=True)
     if look:
         from .glance import picture
         for place in land.said['places']:
             if place['name'] in built:picture(stand,g,DATA,np.array([*land.world(place['at']),g.level[place['name']]*8.+200]),EXPORT/campaign/f"glance-{place['name']}.jpg",**look)
         return
-    folder=DATA/'meshes/FCWorlds'/key;jobs=[(n,folder/(n+'.nif'),m,s) for n,(m,s,_) in stand.jobs.items() if m is not None];faults=[];tris=0
-    with ProcessPoolExecutor(workers) as pool:
-        for name,size,fault,t,parts in pool.map(write,jobs,chunksize=8):
-            tris+=t
-            if fault:faults.append((name,fault))
-    print(f'  {len(jobs)} mesh files, {tris} triangles, {len(faults)} without collision, {time.time()-clock:.0f}s',flush=True)
+    writer.close();faults,tris=writer.faults,writer.triangles
+    print(f'  {writer.files} mesh files, {tris} triangles, {len(faults)} without collision, {time.time()-clock:.0f}s',flush=True)
     ids={};stats=bytearray();doors=bytearray()
     for n,(name,(_,_,box)) in enumerate(stand.jobs.items()):
         ids[name]=MODELS+n;mesh=f'FCWorlds\\{key}\\{name}.nif'
@@ -144,8 +175,10 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     for x,y in wild.fields:paths.field(x,y,24*M,wild.full)
     paths_along(paths,wild,openings)
     print(f'  outdoors: {len(wild.refs)} things, {len(wild.live)} living, {len(wild.crates)} boxes, {poles} poles, stops {stops}, open country {open_}, streets {cities}, missing {sorted(wild.missing)}, {time.time()-clock:.0f}s',flush=True)
-    streets=scatter(paths,stand.refs)
-    walks,listed=paths.bake();print(f'  {sum(map(len,paths.sheets.values()))} path triangles in {len(walks)} squares, most in one {max(map(len,paths.sheets.values()))}, {time.time()-clock:.0f}s',flush=True)
+    streets=scatter(paths,stand.refs,rooms.street_doors.values())
+    walks, listed = paths.bake(rooms.street_doors.items())
+    rooms.street_gates = paths.door_triangles
+    print(f'  {sum(map(len,paths.sheets.values()))} path triangles in {len(walks)} squares, most in one {max(map(len,paths.sheets.values()))}, {time.time()-clock:.0f}s',flush=True)
     for c,raw in walks.items():loose[c]+=raw
     def put(form,x,y,z,yaw,scale,kind='REFR',tilt=(0,0),extra=b'',flags=0):
         nonlocal serial
@@ -169,7 +202,13 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     def used(x,y,far):
         if wild.full[wild.at(x,y)]:return True
         i,j=int(x//1400),int(y//1400);return any((x-a)**2+(y-b)**2<(far*M)**2 for p in (-1,0,1) for q in (-1,0,1) for a,b in taken.get((i+p,j+q),()))
-    for form,(x,y,z),yaw,kind,_ in folk.loose:folk.refs[form]=serial;put(form,x,y,z,yaw,1.,kind,flags=folk.away(form))
+    for form,(x,y,z),yaw,kind,_ in folk.loose:
+        folk.refs[form]=serial
+        if rooms.kept(form):
+            fixed += ref(serial, form, (x, y, z), yaw, persist=True, kind=kind, flags=folk.away(form))
+            serial += 1
+        else:
+            put(form,x,y,z,yaw,1.,kind,flags=folk.away(form))
     for form,at in hung:put(form,*at,0,1.)
     print('  living in the towns:',dict(folk.count),'not carried over:',dict(folk.lost.most_common(12)),'no such item here:',folk.missing,flush=True)
     for form,x,y,z,yaw,scale,_,tilt in wild.refs:put(form,x,y,z,yaw,scale,tilt=tilt)
@@ -181,7 +220,13 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     print(f'  {serial-before} plants, rocks and wrecks, {time.time()-clock:.0f}s',flush=True)
     for n,place in enumerate(land.said['places']):
         x,y=arrival(paths,streets,place['name'],land.world(place['at']));z=float(g.z(x,y))+40;fixed+=marker(spots+n,place['name'],(x,y,z),icon=1 if not place['under'] else 5,name=f'{key}Mark{n:02}')
-    lift,calls,buttons,held_in=lifts.records();lifts.functions(DATA,ways.names);made,sheets,ways_out=rooms.cells(ids,base_of,held_in);fixed+=mouths.records(rooms)+rooms.outside(ids)+b''.join(raw for floor,raw in held_in.items() if not rooms.under(floor))
+    lift, calls, buttons, held_in = lifts.records()
+    lifts.functions(DATA, ways.names)
+    if junk and junk.maps:
+        junk.prepare(rooms, held_in)
+    made, sheets, ways_out = rooms.cells(ids, base_of, held_in)
+    fixed += mouths.records(rooms) + rooms.outside(ids)
+    fixed += b''.join(raw for floor, raw in held_in.items() if not rooms.under(floor))
     valley=california.build(road,strip,SELF|0x210000)
     variables,scripts,acts,yard,held=gates.records(road,crossings,SELF,strip,g);gates.functions(road,valley,DATA,esp)
     # A town without anybody in it has nothing to say: a build of a few towns may leave Junktown out.
@@ -191,7 +236,6 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     said=towns.speak(talk,inhabited,DATA,esp,handling,where) if inhabited else {}
     needs=alive.records(key,title,SELF|0xc00);menu=options.records(key,title,SELF|gates.OPTIONS)
     goods=menu['MISC']+wares.records(campaign,key,SELF)
-    if junk in inhabited:fixed+=b''.join(junk.people)
     if said:towns.keep(talk,inhabited,handling,where,notes(campaign),folk.items,dict(GLOB=variables+lift+needs['GLOB']+menu['GLOB'],CONT=bytes(folk.boxes),MISC=goods,QUST=needs['QUST']))
     side=defaultdict(bytearray)
     for x,y,raw in valley.loose:side[(math.floor(x/CELL),math.floor(y/CELL))]+=raw

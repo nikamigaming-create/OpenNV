@@ -22,9 +22,53 @@ WHERE, TURNS = 30, 90                                   # frames between two loo
 PART = 40                                               # how many calls stand in one function
 SHOWN = 16                                              # kinds of steps that are named because they are not carried over
 # Lines that change something. A script in which none of them comes up is only for show.
-MATTERS = re.compile(r'let FCF|AddItem|RemoveItem|RewardXP|Disable|Enable|Kill|StartCombat|StartConversation|MoveTo|SetPos|Unlock|Lock|TravelTo|CallAfter|Alarm\.txt|Cancel\.txt|ActorValue|GameHour')
+MATTERS = re.compile(r'let FCF|AddItem|RemoveItem|RewardXP|Disable|Enable|Kill|StartCombat|StartConversation|MoveTo|SetPos|SetOpenState|Unlock|Lock|TravelTo|CallAfter|Alarm\.txt|Cancel\.txt|ActorValue|GameHour|Put\.txt|Walk\.txt')
 
 HELPERS = {
+    'SameSpace': '''ref rOne
+ref rOther
+begin function {rOne, rOther}
+	SetFunctionValue 0
+	if eval !(IsReference rOne) || !(IsReference rOther)
+		return
+	endif
+	if eval (rOne.IsInInterior) || (rOther.IsInInterior)
+		SetFunctionValue ((rOne.GetParentCell) == (rOther.GetParentCell))
+	elseif eval (rOne.GetInWorldspace KEY) && (rOther.GetInWorldspace KEY)
+		SetFunctionValue 1
+	endif
+end''',
+    'Distance': '''ref rOne
+ref rOther
+begin function {rOne, rOther}
+	if eval Call (CompileScript "FCWorlds/KEYSameSpace.txt") rOne rOther
+		SetFunctionValue (rOne.GetDistance rOther)
+	else
+		SetFunctionValue 10000000
+	endif
+end''',
+    'BetweenRefs': '''ref rOne
+ref rOther
+int iOne
+int iOther
+begin function {rOne, rOther}
+	if eval Call (CompileScript "FCWorlds/KEYSameSpace.txt") rOne rOther
+		let iOne := Call (CompileScript "FCWorlds/KEYTile.txt") rOne
+		let iOther := Call (CompileScript "FCWorlds/KEYTile.txt") rOther
+		SetFunctionValue (Call (CompileScript "FCWorlds/KEYBetween.txt") iOne iOther)
+	else
+		SetFunctionValue 100000
+	endif
+end''',
+    'Sight': '''ref rOne
+ref rOther
+begin function {rOne, rOther}
+	if eval Call (CompileScript "FCWorlds/KEYSameSpace.txt") rOne rOther
+		SetFunctionValue (rOne.GetLOS rOther)
+	else
+		SetFunctionValue 0
+	endif
+end''',
     'Random': '''int iLow
 int iHigh
 int iRoll
@@ -33,13 +77,20 @@ begin function {iLow, iHigh}
 	SetFunctionValue (iLow + iRoll)
 end''',
     'Tile': '''ref rWho
+ref rCell
+float fBaseX
+float fBaseY
 float fX
 float fY
 int iAcross
 int iDown
 begin function {rWho}
-	let fX := (rWho.GetPos X) - KEYBaseX
-	let fY := (rWho.GetPos Y) - KEYBaseY
+	let fBaseX := KEYBaseX
+	let fBaseY := KEYBaseY
+	let rCell := rWho.GetParentCell
+HOUSE_BASE
+	let fX := (rWho.GetPos X) - fBaseX
+	let fY := (rWho.GetPos Y) - fBaseY
 	let iAcross := Floor (0.5 - (0.8660254 * fX + 0.5 * fY) / 60.62178)
 	let iDown := Floor (0.5 + (0.5 * fX - 0.8660254 * fY) / 70 + 0.5 * (iAcross % 2))
 	SetFunctionValue (iDown * 200 + iAcross)
@@ -67,19 +118,20 @@ begin function {iTile, iWay, iFar}
 end''',
     'Put': '''ref rWho
 int iTile
+int iLevel
+ref rRoom
+float fBaseX
+float fBaseY
+float fZ
 float fAcross
 float fDown
-begin function {rWho, iTile}
+begin function {rWho, iTile, iLevel}
+DESTINATION
 	let fAcross := 0 - 0.8660254 * (iTile % 200)
 	let fDown := (Floor (iTile / 200)) - 0.5 * ((iTile % 200) % 2)
-	if eval (rWho.GetInSameCell player) == 0 && rWho != player
-		rWho.MoveTo player
-	endif
 	let fDown := fDown * 70
 	let fAcross := fAcross * 70
-	rWho.SetPos X (KEYBaseX + 0.8660254 * fAcross + 0.5 * fDown)
-	rWho.SetPos Y (KEYBaseY + 0.5 * fAcross - 0.8660254 * fDown)
-	rWho.SetPos Z ((player.GetPos Z) + 10)
+	rWho.MoveToCell rRoom (fBaseX + 0.8660254 * fAcross + 0.5 * fDown) (fBaseY + 0.5 * fAcross - 0.8660254 * fDown) fZ
 end''',
     'Walk': '''ref rWho
 int iTile
@@ -90,8 +142,7 @@ begin function {rWho, iTile}
 		let rGoal := player.PlaceAtMe XMarker 1
 		rWho.AuxVarSetRef "*KEYGoal" rGoal
 	endif
-	rGoal.MoveTo player
-	Call (CompileScript "FCWorlds/KEYPut.txt") rGoal iTile
+	Call (CompileScript "FCWorlds/KEYPut.txt") rGoal iTile KEYLevel
 	rWho.TravelToRef rGoal
 end''',
     'Inside': '''int iTile
@@ -114,13 +165,23 @@ class Ground:
     origin: tuple
     middle: tuple
     room: int | None = None
+    houses: dict = field(default_factory=dict)
 
-    def base(self):
+    def at(self, tile):
+        """The cell that holds this old tile."""
+        return self.houses.get(tile, self)
+
+    def base(self, tile=None):
         """Where the corner of the old map lies: the first of all tiles."""
-        return (np.array(self.origin) - TURN @ np.array(self.middle) * M)[:2]
+        ground = self.at(tile)
+        return (np.array(ground.origin) - TURN @ np.array(ground.middle) * M)[:2]
 
     def spot(self, tile):
-        return tuple(round(float(v)) for v in TURN @ (place(tile) - np.array(self.middle)) * M + np.array(self.origin))
+        ground = self.at(tile)
+        return tuple(round(float(v)) for v in TURN @ (place(tile) - np.array(ground.middle)) * M + np.array(ground.origin))
+
+    def buildings(self):
+        return {home.room: home for home in self.houses.values()}
 
 
 @dataclass
@@ -141,11 +202,23 @@ class Stage:
     people: list = field(default_factory=list)
     brought: dict = field(default_factory=dict)         # {(map, the script that brings them, their kind, their script): reference}
     marks: dict = field(default_factory=dict)           # {map: the name of the marker of its town}
+    doors: list = field(default_factory=list)
+    pairs: dict = field(default_factory=dict)           # {a street door with a script: the same door inside the house}
 
     def one(self, script):
         """The reference of the only one with this script, or nothing."""
-        refs = {p.ref for p in self.people if p.script == script}
+        refs = {p.ref for p in (*self.people, *self.doors) if p.script == script}
         return refs.pop() if len(refs) == 1 else None
+
+    def __setstate__(self, kept):
+        """A stage that was kept before houses had rooms cannot tell who is in them."""
+        whole = {'doors', 'pairs'} <= kept.keys() and all('houses' in vars(ground) for ground in kept['grounds'].values())
+        if not whole:
+            raise ValueError(f'{kept["esp"]} was built before its houses had rooms. Rebuild the land before refreshing its scripts.')
+        self.__dict__.update(kept)
+
+    def has_houses(self):
+        return any(ground.houses for ground in self.grounds.values())
 
     def ref(self, number):
         return f'GetFormFromMod "{self.esp}" "{number & 0xffffff:06X}"'
@@ -155,6 +228,18 @@ def stage(esp, world, floors, rooms, folk, marks):
     """The stage of a land that has just been built. ``rooms``: the floors that are cells of their own."""
     indoors = {floor.name: floor.first for floor in rooms}
     made = Stage(esp, world, {name: Ground(tuple(floor.origin), tuple(floor.middle), indoors.get(name)) for name, floor in floors.items()}, marks=marks)
+    for room in rooms:
+        if room.parent:
+            home = Ground(tuple(room.origin), tuple(room.middle), room.first)
+            tiles = [tile for tile, owner in room.parent.contents.items() if owner is room]
+            made.grounds[room.parent.name].houses.update(dict.fromkeys(tiles, home))
+    for floor in floors.values():
+        if floor.scripts:
+            scripts = owned.scripts(folk.campaign, floor.name[0])
+            for form, number in floor.scripts.items():
+                if number in scripts:
+                    made.doors.append(Somebody(scripts[number], 0, floor.name, form))
+                    made.pairs[form] = floor.pairs[form]
     made.people = [Somebody(script, kind, floor, folk.refs[form]) for form, (script, kind, floor) in folk.whose.items() if form in folk.refs]
     made.brought = {(folk.whose[form][2][0], *key): folk.refs[form] for form, key in folk.brought.items() if form in folk.refs}
     return made
@@ -176,20 +261,129 @@ class Happening:
             self.tell(script, stem, (ENTER, LEAVE, STAY), save)
         for script, stem in dict.fromkeys((p.script, p.floor[0]) for p in self.stage.people if p.script and p.script not in self.told):
             self.tell(script, stem, (ENTER, STAY, TURN_, HURT), save)
+        for door in self.stage.doors:
+            self.tell(door.script, door.floor[0], (ENTER, STAY), save)
         for event in (ENTER, LEAVE, STAY):
             self.of_maps(event, maps, save)
         self.of_people('Come', (ENTER,), save)
         self.of_people('Turn', (STAY, TURN_), save)
         self.of_people('Hurt', (HURT,), save)
         self.after_talks(save)
-        for name, text in HELPERS.items():
+        for name, text in self.helpers(save).items():
             save(self.key + name, text.replace('KEY', self.key))
-        save(self.key + 'Where', self.where())
+        save(self.key + 'Where', self.where(save))
         self.visits(save)
+        self.other_sides(save)
+        self.locks(save)
         save(self.key + 'Now', self.now())
         save(self.key + 'Hit', f'ref rSelf\nref rWho\nbegin function {{rSelf, rWho}}\n\tCall (CompileScript "FCWorlds/{self.key}Hurt.txt") rSelf\nend')
         print('  events of maps and people:', len(self.run), 'not carried over:', dict(sorted(self.lost.items(), key=lambda row: -row[1])[:SHOWN]), flush=True)
         return (('Clock', 1, 1), ('Where', WHERE, 1), ('Now', TURNS, 1), ('Later', SOON, 3))
+
+    def helpers(self, save):
+        """Resolve a moving actor by its cell, and a destination by its old tile."""
+        helpers = HELPERS.copy()
+        helpers['SameSpace'] = helpers['SameSpace'].replace('KEY', self.stage.world)
+        bases = []
+        targets = defaultdict(list)
+        levels = defaultdict(list)
+        for (stem, level), number in self.numbers.items():
+            levels[stem].append(number)
+        for floor, number in self.numbers.items():
+            ground = self.stage.grounds[floor]
+            if ground.houses:
+                name = f'{self.key}Tile{number}'
+                bases.extend([f'\tif {self.key}Floor == {number}',
+                              f'\t\tSetFunctionValue (Call (CompileScript "FCWorlds/{name}.txt") rWho)',
+                              '\t\treturn', '\tendif'])
+                checks = []
+                for cell, home in ground.buildings().items():
+                    x, y = map(self.number, home.base())
+                    checks.extend([f'\tif eval rCell == ({self.stage.ref(cell)})',
+                                   f'\t\tlet fBaseX := {x}', f'\t\tlet fBaseY := {y}', '\tendif'])
+                save(name, helpers['Tile'].replace('HOUSE_BASE', '\n'.join(checks)).replace('KEY', self.key))
+            self.destinations(save, number, ground)
+            on_map = ' || '.join(f'{self.key}Floor == {n}' for n in levels[floor[0]])
+            for part in sorted({(n - 1) // PART for n in levels[floor[0]]}):
+                targets[part].append(f'\tif eval ({on_map}) && iLevel == {floor[1]}\n'
+                                     f'\t\tCall (CompileScript "FCWorlds/{self.key}Put{number}.txt") rWho iTile iLevel\n'
+                                     '\t\treturn\n\tendif')
+        helpers['Tile'] = helpers['Tile'].replace('HOUSE_BASE', '\n'.join(bases))
+        header = 'ref rWho\nint iTile\nint iLevel\nbegin function {rWho, iTile, iLevel}\n'
+        calls = []
+        for i, lines in targets.items():
+            name = f'{self.key}PutPart{i}'
+            save(name, header + '\n'.join(lines) + '\nend')
+            calls.append(f'\tif eval {self.key}Floor > {i * PART} && {self.key}Floor <= {(i + 1) * PART}\n'
+                         f'\t\tCall (CompileScript "FCWorlds/{name}.txt") rWho iTile iLevel\n\tendif')
+        helpers['Put'] = header + '\n'.join(calls) + '\nend'
+        return helpers
+
+    def other_sides(self, save):
+        """A function that finds the other side of a house door, from the street or from inside."""
+        pairs = list(self.stage.pairs.items())
+        pairs += [(inside, street) for street, inside in pairs]
+        begin = 'ref rDoor\nref rOther\nbegin function {rDoor}\n'
+        calls = []
+        for at in range(0, len(pairs), PART):
+            name = f'{self.key}Other{at // PART}'
+            rows = []
+            for door, other in pairs[at:at + PART]:
+                rows += [f'\tif eval rDoor == ({self.stage.ref(door)})', f'\t\tlet rOther := {self.stage.ref(other)}',
+                         '\t\tSetFunctionValue rOther', '\t\treturn', '\tendif']
+            save(name, begin + '\n'.join(rows) + '\nend')
+            calls += [f'\tlet rOther := Call (CompileScript "FCWorlds/{name}.txt") rDoor', '\tif eval IsReference rOther',
+                      '\t\tSetFunctionValue rOther', '\t\treturn', '\tendif']
+        save(self.key + 'Other', begin + '\n'.join([*calls, 'end']))
+
+    def locks(self, save):
+        """Scripts turn both locks of a house door. Where only one is open, the player has picked it or had the key."""
+        here = self.name('Floor')
+        calls = []
+        for floor, n in self.numbers.items():
+            doors = [door.ref for door in self.stage.doors if door.floor == floor and door.ref in self.stage.pairs]
+            for at in range(0, len(doors), PART):
+                name = f'{self.key}Locks{n}_{at // PART}'
+                rows = []
+                for door in doors[at:at + PART]:
+                    rows += [f'\tlet rStreet := {self.stage.ref(door)}',
+                             f'\tlet rInside := {self.stage.ref(self.stage.pairs[door])}',
+                             '\tif eval (rStreet.GetLocked) != (rInside.GetLocked)',
+                             '\t\trStreet.Unlock', '\t\trInside.Unlock', '\tendif']
+                save(name, 'ref rStreet\nref rInside\nbegin function {}\n' + '\n'.join(rows) + '\nend')
+                calls += [f'\tif {here} == {n}', f'\t\tCall (CompileScript "FCWorlds/{name}.txt")', '\tendif']
+        save(self.key + 'Locks', 'begin function {}\n' + '\n'.join([*calls, 'end']))
+
+    def destinations(self, save, number, ground):
+        """Keep the tile tests small enough for the script compiler."""
+        lines = self.destination(ground)
+        tiles = defaultdict(list)
+        for tile, home in sorted(ground.houses.items()):
+            tiles[home.room].append(tile)
+        for cell, home in ground.buildings().items():
+            tests = []
+            for tile in tiles[cell]:
+                if tests and tests[-1][1] == tile - 1:
+                    tests[-1][1] = tile
+                else:
+                    tests.append([tile, tile])
+            calls = []
+            for i in range(0, len(tests), PART):
+                name = f'{self.key}House{number}_{cell}_{i}'
+                rows = [f'\tif iTile >= {a} && iTile <= {b}\n\t\tSetFunctionValue 1\n\t\treturn\n\tendif'
+                        for a, b in tests[i:i + PART]]
+                save(name, 'int iTile\nbegin function {iTile}\n' + '\n'.join(rows) + '\nend')
+                calls.append(f'(Call (CompileScript "FCWorlds/{name}.txt") iTile)')
+            for call in calls:
+                lines.extend([f'if eval {call}', *self.destination(home), 'endif'])
+        text = HELPERS['Put'].replace('DESTINATION', '\n'.join('\t' + line for line in lines))
+        save(f'{self.key}Put{number}', text)
+
+    def destination(self, ground):
+        x, y = map(self.number, ground.base())
+        room = self.stage.ref(ground.room) if ground.room is not None else self.stage.world
+        return [f'let rRoom := {room}', f'let fBaseX := {x}', f'let fBaseY := {y}',
+                f'let fZ := {self.number(ground.origin[2] + 10)}']
 
     def map_script(self, stem):
         """A map has a script of its own, by its own name in most cases."""
@@ -228,17 +422,29 @@ class Happening:
         chosen = {}
         for floor, n in self.numbers.items():
             calls = [(p.ref, name) for p in self.stage.people if p.floor == floor for event in events if (name := self.run.get((p.script, floor[0], event)))]
+            calls.extend((d.ref, name) for d in self.stage.doors if d.floor == floor for event in events
+                         if (name := self.run.get((d.script, floor[0], event))))
+            # Everybody on a map notices the player's arrival. After that, walls lie between those in different houses.
+            apart = {p.ref for p in self.stage.people if p.floor == floor} if TURN_ in events and self.stage.grounds[floor].houses else ()
             for at in range(0, len(calls), PART):
                 part = f'{self.key}{title}{n}_{at // PART}'
                 chosen.setdefault(n, []).append(part)
-                save(part, self.turns(calls[at:at + PART]))
+                save(part, self.turns(calls[at:at + PART], apart))
         lines = [f'if iFloor == {n}\n' + '\n'.join(f'\t\tCall (CompileScript "FCWorlds/{part}.txt") rOnly' for part in parts) for n, parts in chosen.items()]
         save(self.key + title, f'ref rOnly\nint iFloor\nbegin function {{rOnly}}\n\tlet iFloor := {self.name("Floor")}\n' + ''.join(f'\t{"else" if n else ""}{line}\n' for n, line in enumerate(lines)) + ('\tendif\n' if lines else '') + 'end')
 
-    def turns(self, calls):
+    def beside(self, who):
+        """The question whether somebody is in the same room as the player, or out of doors as the player is."""
+        return f'(Call (CompileScript "FCWorlds/{self.key}SameSpace.txt") {who} player)'
+
+    def turns(self, calls, apart=()):
+        """``apart``: those who only have their turn while they are where the player is."""
         lines = []
         for ref, name in calls:
-            lines += [f'let rSelf := {self.stage.ref(ref)}', 'if eval (IsReference rSelf) && (IsReference rOnly == 0 || rOnly == rSelf)', '\tif eval (rSelf.GetDead == 0)', f'\t\tCall (CompileScript "FCWorlds/{name}.txt") rSelf player 0 0 0', '\tendif', 'endif']
+            able = '(rSelf.IsActor == 0) || (rSelf.GetDead == 0)'
+            if ref in apart:
+                able = f'({able}) && {self.beside("rSelf")}'
+            lines += [f'let rSelf := {self.stage.ref(ref)}', 'if eval (IsReference rSelf) && (IsReference rOnly == 0 || rOnly == rSelf)', f'\tif eval {able}', f'\t\tCall (CompileScript "FCWorlds/{name}.txt") rSelf player 0 0 0', '\tendif', 'endif']
         return 'ref rOnly\nref rSelf\nbegin function {rOnly}\n' + '\n'.join('\t' + line for line in lines) + '\nend'
 
     # ---- what a talk leads to
@@ -276,8 +482,12 @@ end''')
         if len(refs) == 1:
             return self.stage.ref(refs[0])
         name = f'{self.key}Near_{script}'
-        lines = [line for ref in refs for line in (f'let rOne := {self.stage.ref(ref)}', 'if eval (IsReference rOne) && (rOne.GetDistance player) < fLeast', '\tlet fLeast := rOne.GetDistance player', '\tlet rBest := rOne', 'endif')]
-        save(name, 'ref rOne\nref rBest\nfloat fLeast\nbegin function {}\n\tlet fLeast := 100000\n' + ''.join(f'\t{line}\n' for line in lines) + '\tSetFunctionValue rBest\nend')
+        lines = []
+        for ref in refs:
+            lines.extend([f'let rOne := {self.stage.ref(ref)}',
+                          f'let fAway := Call (CompileScript "FCWorlds/{self.key}Distance.txt") rOne player',
+                          'if fAway < fLeast', '\tlet fLeast := fAway', '\tlet rBest := rOne', 'endif'])
+        save(name, 'ref rOne\nref rBest\nfloat fLeast\nfloat fAway\nbegin function {}\n\tlet fLeast := 100000\n' + ''.join(f'\t{line}\n' for line in lines) + '\tSetFunctionValue rBest\nend')
         return f'Call (CompileScript "FCWorlds/{name}.txt")'
 
     # ---- the two loops
@@ -289,12 +499,21 @@ end''')
         self.s.var(what)
         return self.key + what
 
-    def where(self):
+    def where(self, save=None):
         """On which floor the player is now. Going from one to another ends one stay and begins the next."""
         here, there, first, days = map(self.name, ('Floor', 'Map', 'First', 'Days'))
         rooms = [(n, self.stage.grounds[floor].room) for floor, n in self.numbers.items() if self.stage.grounds[floor].room is not None]
+        rooms.extend((n, cell) for floor, n in self.numbers.items() for cell in self.stage.grounds[floor].buildings())
         land = [(n, self.stage.grounds[floor].origin) for floor, n in self.numbers.items() if self.stage.grounds[floor].room is None]
-        inside = ''.join(f'\t\t\t{"else" if at else ""}if eval rCell == ({self.stage.ref(room)})\n\t\t\t\tlet iNow := {n}\n' for at, (n, room) in enumerate(rooms))
+        inside = ''.join(f'\t\t\tif eval rCell == ({self.stage.ref(room)})\n\t\t\t\tlet iNow := {n}\n\t\t\tendif\n' for n, room in rooms)
+        if save and len(rooms) > PART:
+            inside = ''
+            for i in range(0, len(rooms), PART):
+                name = f'{self.key}RoomPart{i}'
+                rows = [f'\tif eval rCell == ({self.stage.ref(cell)})\n\t\tSetFunctionValue {n}\n\t\treturn\n\tendif'
+                        for n, cell in rooms[i:i + PART]]
+                save(name, 'ref rCell\nbegin function {rCell}\n' + '\n'.join(rows) + '\nend')
+                inside += f'\t\t\tif iNow == 0\n\t\t\t\tlet iNow := Call (CompileScript "FCWorlds/{name}.txt") rCell\n\t\t\tendif\n'
         outside = ''.join(f'\t\tlet fFar := (fX - ({x:.0f})) * (fX - ({x:.0f})) + (fY - ({y:.0f})) * (fY - ({y:.0f}))\n\t\tif fFar < fLeast\n\t\t\tlet fLeast := fFar\n\t\t\tlet iNow := {n}\n\t\tendif\n'.replace('(-', '(0 - ') for n, (x, y, _) in land)
         call = lambda name, given: f'Call (CompileScript "FCWorlds/{self.key}{name}.txt") {given}'
         return f'''ref rCell
@@ -314,8 +533,7 @@ begin function {{}}
 			let iNow := iOld
 		else
 			player.AuxVarSetRef "*{self.key}Cell" rCell
-{inside}			endif
-		endif
+{inside}		endif
 	elseif player.GetInWorldspace {self.stage.world}
 		player.AuxVarErase "*{self.key}Cell"
 		let fX := player.GetPos X
@@ -380,4 +598,5 @@ end''')
 	endif
 	Call (CompileScript "FCWorlds/{self.key}MapUpdate.txt") {here}
 	Call (CompileScript "FCWorlds/{self.key}Turn.txt") 0
+	Call (CompileScript "FCWorlds/{self.key}Locks.txt")
 end'''
