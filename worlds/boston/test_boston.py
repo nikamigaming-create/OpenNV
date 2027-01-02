@@ -15,7 +15,7 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from worlds.boston import around, attached, bake, block, character, distant, journey, meld, meter, nv, owned, paths, people, pex, route, settled as settlements, shapes, solid, stuff
+from worlds.boston import around, attached, bake, block, character, distant, journey, meld, meter, nv, owned, paths, people, pex, pixel, route, settled as settlements, shapes, solid, stuff
 from worlds.boston.attached import Thing
 from worlds.boston.certain import settled
 from worlds.boston.pex import Function, Name, Object, Property
@@ -570,6 +570,27 @@ class Melding(unittest.TestCase):
 
 
 class Measuring(unittest.TestCase):
+    def test_a_pixel_names_the_file_that_made_it(self):
+        flat = np.float32([(0, 0, 0), (9, 0, 0), (9, 9, 0), (0, 9, 0)])
+        mesh = nv.Mesh(nv.Finish('a.dds', 'a_n.dds'), flat, np.float32([(0, 0, 1)] * 4), np.zeros((4, 2), 'f4'), None, np.array([(0, 1, 2), (0, 2, 3)]))
+        raw, _ = nv.model('wall', [mesh])
+        self.assertEqual(list(pixel.shapes(raw)), [(2, 4)])
+        names = pixel.Names([('near.nif', raw)])
+        touch = np.zeros(1, pixel.TOUCH)
+        touch['triangles'], touch['corners'], touch['what'], touch['format'] = 2, 4, 2, 21
+        touch['after'][0, :4] = 0, 51, 255, 255
+        row, = pixel.told(touch, names)
+        self.assertEqual((row['files'], row['after']), (['near.nif'], [1, .2, 0, 1]))
+
+    def test_a_question_about_a_pixel_fails_when_a_draw_was_lost(self):
+        board = bytearray(pixel.SIZE)
+        question = pixel.Question(board, 0)
+        with self.assertRaises(RuntimeError):
+            question.ask([(1, 2)], seconds=0)
+        struct.pack_into('<4I', board, 0, 1, 2, 0, pixel.TOUCHES + 1)     # the answer to the next question, with more touches than room
+        with self.assertRaisesRegex(RuntimeError, 'Incomplete'):
+            question.ask([(1, 2)])
+
     def test_summary(self):
         rows = np.zeros(100, meter.FRAME)
         rows['ms'], rows['work'], rows['draws'] = 10, 4, 500

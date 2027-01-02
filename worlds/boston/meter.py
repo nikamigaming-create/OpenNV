@@ -5,13 +5,16 @@ import struct
 
 import numpy as np
 
+from . import pixel
+
 ROOM = 1 << 16
 FRAME = np.dtype([('ms', '<f4'), ('work', '<f4'), ('draws', '<u4'), ('triangles', '<u4')])
 
 
 class Meter:
     def __init__(self, name):
-        self.board = mmap.mmap(-1, 8 + ROOM * FRAME.itemsize, tagname=name)
+        self.board = mmap.mmap(-1, 8 + ROOM * FRAME.itemsize + pixel.SIZE, tagname=name)
+        self.pixels = pixel.Question(self.board, 8 + ROOM * FRAME.itemsize)
         self.begun = 0
 
     def pace(self, ms):
