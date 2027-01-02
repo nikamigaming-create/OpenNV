@@ -12,7 +12,7 @@ from ..classic.target import OWN, greeting
 from ..crosscountry.dialogue import GREETING, assign, condition
 from ..crosscountry.records import P, glob, group, rec, ref, sub
 from . import squad
-from .people import PLAYER
+from .people import PLAYER, stay
 from .tales import ARM, POWDER, TALES, Bring, Flag, Kill, Line, Reach
 
 PLUGIN, FOLDER = 'FCTactics.esp', 'FCTactics'
@@ -228,7 +228,7 @@ def shared(plays):
     arm = rec('MISC', ITEM, sub('EDID', 'FCTacticsArm') + sub('OBND', P('<6h', -8, -8, 0, 8, 8, 8)) + sub('FULL', 'Machine Arm of No Known Maker') + sub('MODL', r'Clutter\Junk\SensorModule.NIF') + sub('DATA', P('<If', 400, 12.)))
     return {'DIAL': rec('DIAL', GREETING, hello) + group(GREETING, 7, b''.join(play.greetings for play in plays)),
             'QUST': rec('QUST', TALK, sub('EDID', KEY) + sub('FULL', 'Fallout Tactics') + sub('DATA', P('<BB2xf', 0x11, 82, 0))),
-            'GLOB': glob('FCTacticsFar', FAR), 'PACK': package, 'MISC': arm}
+            'GLOB': glob('FCTacticsFar', FAR), 'PACK': package + stay(), 'MISC': arm}
 
 
 def gather():

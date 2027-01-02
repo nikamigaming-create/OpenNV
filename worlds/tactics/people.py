@@ -10,7 +10,7 @@ from collections import Counter
 
 from .likeness import cast
 from ..classic.people import SANDBOX
-from ..classic.target import sources
+from ..classic.target import OWN, sources
 from ..crosscountry.records import P, rec, sub, text, u, ui
 
 PLAYER = 0x1b2a4                          # the faction the player belongs to
@@ -26,7 +26,7 @@ LOOKS = (
     (r'.*Dog.*', r'CrDog'),
     (r'.*Brahmin.*', r'CrBrahmin'),
 )
-STAY = 0xff29b           # New Vegas's own day around one spot that no fight, shot or stranger calls away from it
+STAY = OWN | 0x945       # the day of whoever has something to say
 FORMS = {b'INAM', b'VTCK', b'TPLT', b'RNAM', b'CNAM', b'PNAM', b'HNAM', b'ENAM', b'ZNAM', b'SPLO', b'EITM', b'LNAM', b'CSCR', b'CNTO', b'PKID', b'SNAM'}
 OURS = {b'EDID', b'FULL', b'SCRI', b'SNAM', b'PKID', b'DEST', b'DMDL'}      # what a copy does not take over
 OWN_WORD = 0x4 | 0x10 | 0x20 | 0x80 | 0x200                                 # sides, temper, day, name and script are no longer the pattern's
@@ -46,6 +46,14 @@ def lookalikes():
                 woman = tag == b'NPC_' and fields[b'ACBS'][0] & 1
                 found[look]['female' if woman else 'male'].append((tag.decode(), row))
     return found
+
+
+def stay():
+    """A day within four metres of the own place: sits, leans and looks about, and neither strolls off nor goes to watch a fight."""
+    sandbox, calm, no_sleep_or_stroll, own_place, near = 12, 0x1000, 0x22, 3, 256
+    nothing = b''.join(sub(moment, b'') + sub('INAM', u(0)) + sub('SCHR', bytes(18) + P('<H', 1)) + sub('TNAM', u(0)) for moment in ('POBA', 'POEA', 'POCA'))
+    return rec('PACK', STAY, sub('EDID', 'FCTacticsStay') + sub('PKDT', P('<IBBHI', calm, sandbox, 0, 0, no_sleep_or_stroll)) +
+               sub('PLDT', P('<iIi', own_place, 0, near)) + sub('PSDT', P('<bbBBi', -1, -1, 0, 255, 0)) + nothing)
 
 
 class People:
