@@ -197,15 +197,23 @@ class Missions(Land):
         """Talks to somebody and gives these answers, one after the other."""
         who = self.who(land, person)
         faced = opened = False
-        for attempt, (east, north) in enumerate(self.beside(who)):
+        # As a player would: no talk in the middle of a fight, and five soldiers wait instead of standing in between.
+        self.until(lambda: self.answer('SetFunctionValue (player.IsInCombat)') != '1', 30)
+        self.order(2)
+        for attempt in range(6):
+            spots = self.beside(who)           # people walk about, so the way to them is looked up again each time
+            if not spots: continue
+            east, north = spots[attempt % len(spots)]
             self.about(who, f'player.MoveTo rWho {east:.2f} {north:.2f} 10')
             time.sleep(1)
             if not attempt: self.between(land, person)
-            self.about(who, 'let fTurn := player.GetAngle Z + player.GetHeadingAngle rWho\nplayer.SetAngle Z fTurn\nplayer.SetAngle X 0')
-            time.sleep(.4)
-            # Check again just before Use: a soldier may have stepped between us.
-            faced = self.about(who, 'let fTurn := abs ((player.GetPos Z) - (rWho.GetPos Z))\n'
-                                    'SetFunctionValue (fTurn < 32 && (player.GetLOS rWho) && (GetCrosshairRef == rWho))') == '1'
+            for _ in range(3):
+                self.about(who, 'let fTurn := player.GetAngle Z + player.GetHeadingAngle rWho\nplayer.SetAngle Z fTurn\nplayer.SetAngle X 0')
+                time.sleep(.2)
+                # Check again just before Use: a soldier may have stepped between us.
+                faced = self.about(who, 'let fTurn := abs ((player.GetPos Z) - (rWho.GetPos Z))\n'
+                                        'SetFunctionValue (fTurn < 32 && (player.GetLOS rWho) && (GetCrosshairRef == rWho))') == '1'
+                if faced: break
             if not faced: continue
             self.press(USE)
             opened = self.until(self.talking, 4)
