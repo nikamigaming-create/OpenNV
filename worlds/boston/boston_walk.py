@@ -2,7 +2,8 @@
 
 FC_BOSTON names the folder of the baked version, FC_BOSTON_ROUTE the way, FC_BOSTON_DRAWS the built draw counter, FC_BOSTON_OUT a folder for
 the numbers and a few pictures, FC_BOSTON_FOLK the people who live there, if any. FC_BOSTON_GRAPHICS names a folder with a graphics layer of our own
-(OpenNV/Graphics/d3d9.dll); without it the game draws through Windows. FC_BOSTON_SMOOTH=1 adds that folder's Smooth Land, as players have it. The walker's own forward key moves him. The test only turns his head, where a player has the mouse.
+(OpenNV/Graphics/d3d9.dll); without it the game draws through Windows. FC_BOSTON_SMOOTH=1 adds that folder's Smooth Land, as players have it. FC_BOSTON_LOOK=1 only looks round
+from four places on the way, for a question about the picture. The walker's own forward key moves him. The test only turns his head, where a player has the mouse.
 """
 import hashlib
 import json
@@ -40,7 +41,11 @@ CROWDS = [int(n) for n in os.environ.get('FC_BOSTON_CROWDS', '').split()]     # 
 PLUGINS = ('FCBoston.esp', *(('FCBostonFolk.esp',) if FOLK else ()))
 EXTRA_MODS = ()
 DISPLAY = (1920, 1080)
-WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', 0), ('iPresentInterval', 0), ('iMultiSample', 4), ('iMaxAnisotropy', 16))
+LOOK_ONLY = os.environ.get('FC_BOSTON_LOOK') == '1'
+WATER = (('bUseWaterShader', 1), ('bUseWaterDepth', 1), ('bUseWaterDisplacements', 1), ('bUseWaterReflections', 1), ('bUseWaterRefractions', 1),
+         ('bUseWaterHiRes', 1), ('bUseWaterLOD', 1))                  # as players have it: without these the harbour is a flat green sheet
+WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', 0), ('iPresentInterval', 0), ('iMultiSample', 4), ('iMaxAnisotropy', 16),
+          ('bDisableAutoVanityMode', 1), *WATER)
 WORLD = 'FCBostonBlock'
 PACE = 1000 / 60                                                     # the walk: at 150 pictures a second the game's own physics stood still
 MOMENTS = .1, .5, 1, 2, 6                                             # seconds after a step over a border at which a picture is taken
@@ -174,12 +179,13 @@ def run(profile):
     memory('memory there')
     feel('block', 200)
     put(ROUTE[0])
-    say('walk', kind=NAME, lap='first', **walk(meter, ROUTE))
-    say('walk', kind=NAME, lap='back', **walk(meter, ROUTE[::-1]))
-    memory('memory after')
-    for k, (a, b) in enumerate(crossings(ROUTE)[:BORDERS]):
-        border(f'{NAME}-border{k}', a, b)
-        border(f'{NAME}-border{k}-back', b, a)
+    if not LOOK_ONLY:
+        say('walk', kind=NAME, lap='first', **walk(meter, ROUTE))
+        say('walk', kind=NAME, lap='back', **walk(meter, ROUTE[::-1]))
+        memory('memory after')
+        for k, (a, b) in enumerate(crossings(ROUTE)[:BORDERS]):
+            border(f'{NAME}-border{k}', a, b)
+            border(f'{NAME}-border{k}-back', b, a)
     for crowd in CROWDS:
         thinned(crowd)
         say('crowd', people=crowd)
