@@ -17,19 +17,18 @@ from .shape import Pile
 from .source import M,TURN,FRAME,beside
 from .town import yaw_of
 from .ways import ROOM,Spot
-from . import house_names, houses, owned
+from . import house_names, house_walls, houses, owned
 HOUSE_SIZE = 0x40
 MAX_HOUSES = 24
 CHUNK=1024                                           # joined things stay this small, because only a few lamps can light one shape
-# The houses are finished with what New Vegas has in its own: the walls of the Goodsprings saloon, old plaster above, and the lamp that hangs in its shacks.
+# The houses are finished with what New Vegas has in its own: walls that suit the town, old plaster above, and the lamp that hangs in its shacks.
 PLASTER = Skin('textures\\architecture\\westside\\nvcraftsmanintceiling.dds', 'textures\\architecture\\westside\\nvcraftsmanintceiling_n.dds')
 SMOKE = .55                                          # how much of its light plaster is left after a hundred years
 PICTURE = 2.5                                        # metres of ceiling that one picture covers
 LAMP = 0x1574a                                       # ShackHangingLight02, which hangs down from where it is put
 GLOW = dict(range=9., colour=(.9, .8, .6), energy=4.5)
 LAMPS_APART, BELOW = 5., 1.4                         # metres between two lamps, and from the ceiling to the bulb
-WALL_SKIN = Skin(r'textures\dungeons\nv_goodsprings\nvsaloonint.dds',
-                 r'textures\dungeons\nv_goodsprings\nvsaloonint_n.dds')
+LOWEST, HIGHEST = 2.1, 8.                            # metres above the floor between which a bulb hangs in any room
 SQUARES=4                                            # squares of land that the longest old map covers, either way from its middle
 CELL,PATHS,PANES,HIDDEN,LOOSE=0,1,0x10,0x60,0xa00     # where in a floor's block of form numbers each sort begins
 HOUSE_LOOSE = LOOSE + MAX_HOUSES * HOUSE_SIZE
@@ -263,6 +262,13 @@ def fill(pile, side, cuts, top):
     panel(pile, last, side.end, 0, top)
 
 
+class Walls(Pile):
+    """The walls of one house, all of one make."""
+    def __init__(self, skin):
+        super().__init__()
+        self.skin = skin
+
+
 def panel(pile, start, end, bottom, top):
     """One inward face. Keep separate shapes so each gets its own nearby lamps."""
     length = np.linalg.norm(end - start)
@@ -278,7 +284,7 @@ def panel(pile, start, end, bottom, top):
         b = start + (end - start) * ((i + 1) / count)
         vertices = np.array([(*a, bottom), (*b, bottom), (*b, top), (*a, top)], 'f4')
         uv = np.column_stack((vertices[:, :2] @ along, -vertices[:, 2])) / (2.5 * M)
-        pile.add(WALL_SKIN, (vertices, normals, uv.astype('f4'), np.ones((4, 4), 'f4'), triangles),
+        pile.add(pile.skin, (vertices, normals, uv.astype('f4'), np.ones((4, 4), 'f4'), triangles),
                  separate=True)
 
 
@@ -440,7 +446,8 @@ class Rooms:
 
     def hang_lamps(self, room, height):
         """Lamps under the ceiling wherever the old map has none near, so that nobody walks in the dark."""
-        under = (height - BELOW) * M            # closer to the ceiling a light would only glare on it
+        # Closer to the ceiling a light would only glare on it.
+        under = min(max(height - BELOW, LOWEST), HIGHEST) * M
         room.lamps = [(form, (x, y, min(z, under))) for form, (x, y, z) in room.lamps]
         lit = [np.array(at)[:2] for _, at in room.lamps]
         for tile in sorted(room.inside):
@@ -470,7 +477,7 @@ class Rooms:
     def walls(self, room, height, tiles, copied, openings):
         """Close the bare stretches of one house with a single static model. ``copied``: the old walls that can be seen;
         the old maps are full of others that only bar the way."""
-        pile = Pile()
+        pile = Walls(house_walls.wall(room.parent.town))
         top = height * M
         sides = list(houses.open_sides(tiles, copied))
         for side in sides:
@@ -496,7 +503,7 @@ class Rooms:
 
     def shell(self, room, top, tiles):
         """The old walls do not quite meet, and some have windows. A whole wall behind them closes every slit."""
-        pile = Pile()
+        pile = Walls(house_walls.wall(room.parent.town))
         behind = tiles | {n for t in tiles for n in houses.neighbours(t)}
         for side in houses.open_sides(behind, ()):
             panel(pile, room.spot(side.start)[:2], room.spot(side.end)[:2], 0, top)

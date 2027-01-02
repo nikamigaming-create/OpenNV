@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from worlds.classic import happening, house_names, houses, rooms, telling
+from worlds.classic import house_walls, happening, house_names, houses, rooms, telling
 from worlds.classic.lamps import Lamps
 from worlds.classic.nif import Skin
 from worlds.classic.paint import Look
@@ -271,6 +271,10 @@ class HouseWalls(unittest.TestCase):
         self.assertIn(houses.square(tile(18, 22)), selected)
         self.assertNotIn(houses.square(tile(90, 90)), selected)
 
+    def test_every_town_has_walls_of_its_own(self):
+        self.assertNotEqual(house_walls.wall('Vault City'), house_walls.wall('New Reno'))
+        self.assertEqual(house_walls.wall('Hub'), house_walls.CRAFTSMAN)
+
     def test_corners_collision_lighting_and_paint(self):
         x = Map()
         tiles = rectangle(20, 20, 42, 9) - rectangle(25, 24, 37, 5)
@@ -282,7 +286,7 @@ class HouseWalls(unittest.TestCase):
         self.assertEqual(len(meshes), len(panels))
         np.testing.assert_allclose(panels[:, 1], np.roll(panels[:, 0], -1, axis=0), atol=1e-4)
         for mesh, panel in zip(meshes, panels):
-            self.assertEqual(mesh.skin, rooms.WALL_SKIN)
+            self.assertEqual(mesh.skin, house_walls.wall(land.town))
             self.assertEqual(len(mesh.t), 2)
             width = np.linalg.norm(panel[1] - panel[0])
             self.assertLessEqual(width, rooms.CHUNK)

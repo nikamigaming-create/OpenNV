@@ -101,7 +101,10 @@ def mopp(v,t):
     import pyffi
     tool=os.path.join(os.path.dirname(pyffi.__file__),'utils','mopper.exe')
     lines=[str(len(v))]+['%.6f %.6f %.6f'%tuple(p) for p in v]+['',str(len(t))]+['%d %d %d'%tuple(p) for p in t]+['','0','']
-    out=subprocess.run([tool,'--'],input='\n'.join(lines).encode(),capture_output=True,timeout=120).stdout
+    for again in (True,True,False):                      # a build that is paused for a while runs out of time through no fault of its own
+        try:out=subprocess.run([tool,'--'],input='\n'.join(lines).encode(),capture_output=True,timeout=120).stdout;break
+        except subprocess.TimeoutExpired:
+            if not again:raise
     try:
         words=out[out.index(b'-' if out.lstrip()[:1]==b'-' else out.split()[0]):].split()
         origin=[float(w) for w in words[:3]];scale=float(words[3]);size=int(words[4])
