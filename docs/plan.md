@@ -18,7 +18,7 @@ through a checked pull request.
 | The road, the stop, the worlds' gates, the fleet | New Vegas and Fallout 3, joined by Tale of Two Wastelands | Required. TTWVR needs it too, and the road is built on its files |
 | Florida | Nothing more | Always included. It is ours, and it carries our own squad game on the Tactics system |
 | Fallout, Fallout 2, Tactics | The player's own copy of each | Optional. Whoever lacks one sees that road closed, and nothing else changes |
-| Boston, later | The player's own Fallout 4 | Optional add-on, wanted by the owner. Nothing is converted or measured yet |
+| Boston, later | The player's own Fallout 4 | Optional add-on, wanted by the owner. One downtown block runs in the engine, see [the Fallout 4 proof](#two-lines-one-branch) |
 | Vehicles | New Vegas Drivables, installed by the player | Relied on, never shipped |
 
 The installer works on the player's own PC, as Tale of Two Wastelands does: it reads the games they own and bakes our plugins and archives there. No game file is passed on. What it bakes follows the same rules that OpenNV applies while it runs, so a rule is written once and serves both. There is no such installer yet. The road also names `YUPTTW.esm` as a master, a separate patch mod; that has to go before a release.
@@ -126,12 +126,70 @@ The next steps, in order:
 | Graphics | `worlds/vault/flat-dxvk`, `worlds/vault/smooth-land` | Our DXVK build for flat with tighter texture packing. Land streaming through the game's own memory calls. The flat, VR, flat save round trip passed with the build of 1 January 2027, with the traced light's build and the faster page search, which is on in flat and off in VR. The same build is in the local playable copy. One look each at Goodsprings, near Novac and the Strip at night with traced light at 4K: 11.1 ms in the middle, 16.5 ms at the worst. | The list below, in order. |
 | Fallout, Fallout 2 and Tactics | `worlds/classic`, `worlds/tactics` | Since 1 January 2027 the houses are interiors behind load doors, in both Fallouts and in the first three Tactics missions, where 13 houses have 36 doors. The rest of their state is in the tables below. | Order steps 3 and 4: three Tactics missions in sequence, then each classic story from its own beginning. |
 | Florida | `mods/king-tide`, `mods/squad` | Nobody works on it today. One staged run reached Miami and got 77 home. | Order step 2: the full loop without staged steps. |
-| Boston proof | Nothing yet | Nothing is converted, measured or proven. | The proof below. |
+| Boston proof | [`worlds/boston`](../worlds/boston/README.md) | One downtown block of four cells is converted, walked and measured. One small quest is translated. | The table and the verdict below. |
 
 **The Fallout 4 proof.** Wanted by the owner on 31 December 2026, and it decides whether Boston becomes a line of its own. It converts on the player's PC from the player's own Fallout 4, like Tale of Two Wastelands does. Two parts, in order:
 
 1. One downtown block in New Vegas, walkable, with its own collision. Pieces are merged and simplified once during the conversion, with distant versions, never while playing. Measure the same walk with the untouched pieces and with the merged ones: frame time, worst frame, draw calls and memory. That says how much simplifying is needed.
-2. One small quest from start to finish. Fallout 4's scripts are Papyrus, which New Vegas cannot run. The Creation Kit supplies them as readable source. Translate doors, triggers and quest steps by tool, and count what a tool cannot do: waits inside a script, scripts running side by side, dialogue scenes, settlements. Bethesda's script source and anything translated from it stays on the player's PC.
+2. One small quest from start to finish. Fallout 4's scripts are Papyrus, which New Vegas cannot run. Our own reader takes the compiled scripts out of the player's archives, so the Creation Kit is not needed. Translate doors, triggers and quest steps by tool, and count what a tool cannot do: waits inside a script, scripts running side by side, dialogue scenes, settlements. Bethesda's script source and anything translated from it stays on the player's PC.
+
+**The answer of 1 January 2027: yes, if three things are done.** Fallout 4's land, people and a small quest run in New Vegas.
+
+| Question | Answer |
+| --- | --- |
+| Can its city run well? | Yes, once it is melded. The block with the city round it and 30 people had no frame over 25 ms in flat, and at most 1,592 draws without the people. The Strip has 1,583 and Goodsprings 1,536 in the same trial. Untouched, the block alone runs at nearly the same speed on a calm PC, but takes 9,695 draws and leaves 636 MB, so nothing fits round it |
+| How much simplifying is needed? | For four cells alone, none for speed. For a city: small pictures on shared sheets, what nobody can see left out, and far houses coarse. Near the player a surface moves by at most 1 cm |
+| Can its people live there? | Yes. They convert by tool, and Piper's face holds up close in flat and in the headset. About 30 people at once stay smooth in flat. With 50 there were 8 and 4 long frames |
+| Can its quests be played? | A small one, yes, from start to finish. A story quest not yet |
+| Is the whole game proven? | No. One walk leads through two melded blocks, no interior was converted, and no conversation was played |
+
+The three conditions: (1) blocks that follow each other while one walks, each with its own view of the city, without a stop or a pop: two stand side by side since 1 January, no house came in late at three borders, and frames of up to 290 ms remain; (2) conversations with Fallout 4's own voices, which most story quests need; (3) more of the 32-bit game's memory in flat, or smaller shapes. The shapes of the block and city take 368 MB on disk, as much as their shared sheets of pictures (358 MB). How much of each stays in the game's own memory was not measured.
+
+Measured on the same path, 60 pictures a second in flat, 90 in the simulated headset with ray tracing on. Memory is the 32-bit game's own space:
+
+| Version | Triangles, shapes | Load | Worst frame | Most draw calls | Memory free before, there, after |
+| --- | --- | --- | --- | --- | --- |
+| 4 cells, untouched pieces, flat | 2,694,430, 11,747 | 7.2 s | 39.8 ms, 6 and 5 frames over 25 ms on the two laps | 9,695 | 2,205, 636, 675 MB |
+| 4 cells, merged once, flat | 2,694,430, 2,708 | 7.6 s | 27.4 ms, 1 and 0 over 25 ms | 2,458 | 2,244, 462, 475 MB |
+| 4 cells, merged, simplified, pictures at half size, flat | 1,336,453, 2,691 | 6.4 s | 24.4 ms, none over 25 ms | 1,944 | 2,172, 1,708, 1,708 MB |
+| 4 cells, melded, flat | 1,423,593, 1,016 | 3.7 s | 22.8 ms, none over 25 ms | 1,042 | 2,217, 1,562, 1,699 MB |
+| 4 cells, melded and sharper, VR | 1,730,021, 966 | 4.1 s | not measured: 63 to 90 pictures a second in eight directions, 75 walking | not measured | 1,340, 1,257, 1,256 MB |
+| 25 cells, melded, VR | 9,350,051, 6,219 | 4.4 to 6.3 s | not measured: 51 to 90 in eight directions, 77 to 83 walking | not measured | 1,396, 558 to 570, 377 to 380 MB |
+| 4 cells, melded, with the city round them, flat | 3,145,604, 2,421 | 6.6 s | 29.1 ms, 1 and 2 over 25 ms | 1,592 | 2,201, 1,001, 899 MB |
+| The same with 50 people, flat | 3,145,604, 2,421 | 8.6 s | 38.9 ms, 8 and 4 over 25 ms | 3,055 | 2,189, 775, 584 MB |
+| The same with 30 people, flat | 3,145,604, 2,421 | the same run | 24.9 ms, none over 25 ms | 2,441 | not measured |
+| The same with 20, then 10 people, flat | 3,145,604, 2,421 | the same run | 27.9 and 23.0 ms, one over 25 ms in four laps | 1,831 and 1,800 | not measured |
+| 8 cells, two blocks with far houses by cell, flat, no people | 4,049,543, 2,361 | 9.8 s | 256 and 130 ms, 116 and 8 over 25 ms, a road build beside it | 1,439 | 2,184, 881, 450 MB |
+| The same over our own graphics layer, flat | 4,049,543, 2,361 | 18.8 s | 290 and 199 ms, 57 and 21 over 25 ms | 1,439 | 2,396, 2,176, 2,165 MB |
+| The two blocks with one shape for each distant file, over our layer, flat | not counted again | 33.6 s, other work beside it | 28 and 83 ms, 2 and 2 over 25 ms | 1,488 | not measured, 2,341, 2,391 MB |
+| 4 cells with the city round them and 50 people, VR | 3,145,604, 2,421 | 6.9 s | not measured: 64 to 82 in eight directions, 69 walking | not measured | 1,353, 883, 889 MB |
+
+**Our own graphics layer is what makes room for Boston in flat.** It keeps the second copy of shapes and pictures outside the 32-bit game. After the same 380 m walk there and back, 2,165 MB were free instead of 450 MB, in one run each on 1 January 2027. The pictures of both runs look alike. The load took twice as long, and the long frames are not explained yet. Duplicate corners are now welded: the shapes of the same four cells went from 227 to 196 MB. The harbour's water is there now, and far houses keep only what shows from where the game draws them.
+
+**Both blocks can be walked without houses coming in late.** On 1 January 2027 three borders between cells were walked both ways, with pictures for six seconds after each. Only the clouds had moved. New Vegas draws a single shape of each distant file, so every distant block of four by four cells is now one shape of at most 65,535 corners. The heaviest had to go from 275,578 to 42,925 triangles for that. Its towers still look right from a roof. This was Tale of Two Wastelands with its core mods at 1080p, in first person and without people. It has not been tried with a player's whole mod list, at 4K, or with saves. Surfaces near the player in the cells round the blocks were plain. That is repaired in code and not baked yet.
+
+A busy PC spoils these numbers. The flat rows were walked with the processor at 11 to 22%, except the melded block alone, where it was not written down. With other work running (40 to 47%) the untouched pieces had 41 and 99 long frames and took 21 s to load. How busy the PC was during the headset runs was not written down. New Vegas asks the same of a PC at Goodsprings and on the Strip: 1,536 and 1,583 draws at most, measured standing still.
+
+The 25 cells at full size are not stable: one of three longer VR runs ended in a crash, with 66 MB of address space left and 5 MB in the largest piece. The four cells kept 940 MB free through the same kind of run.
+
+Drawn and solid shapes differ in 11 places in the melded block, and in 67 among the untouched pieces. The whole outdoor Commonwealth holds about 669,000 placed things, 17 times what these 25 cells hold, and the 1,186 indoor cells about 527,000 more.
+
+The owner's decisions of 31 December 2026: the goal is the whole of Fallout 4, not one district, and this proof comes first. Settlements become fixed places, baked with their houses and props like everything else. Fallout 4's building system is not rebuilt, so its scripts are left out instead of translated. Land and quests are what counts, kept simple: settlement steps are taken out of the quests where the story works without them, and where a quest has the player build something, a script puts it there finished. What players would have built themselves becomes auto-settlements: each is designed by hand from real game pieces with a reason to stand there, and it appears finished as the story moves on. They are melded and baked ahead like the city, only what a player uses stays separate, and they pass the same checks for speed, memory and drawn against solid shape. None is designed yet. `python -m worlds.boston.settled` counts 36 of the 222 quests with a name and goals that touch settlements in their stages, 128 of 3,843 stages. Everything runs on the systems of New Vegas and Tale of Two Wastelands. Our own mod for bases may build on top later, which nobody has tried in Boston yet.
+
+People and the city, decided the same day: every Fallout 4 character becomes a real New Vegas and TTW character, with its own face, body and clothes on New Vegas's skeleton, and with its animations, AI and factions. `character.py` converts one by name in about 15 seconds, and seven very different ones came out right in a drawing: Piper, Nick Valentine, Hancock, Deacon, MacCready, Preston Garvey and Mama Murphy. Only Piper has stood in the game. Her face was right from four metres away and gone from two, in both editions, until her head's own place was written into its skin. Since then she holds from four metres to 70 centimetres (`face.cmd`). She does not talk. Where she stands on a slope a leg comes through her coat. Fallout 4 has 491 named people with a finished face. A random 60 of them convert without an error: 48 at the first try, the other 12 after three faults were found and repaired. Those 60 were not looked at one by one. Boston has 49 New Vegas people on Fallout 4's own walking paths who walk, sit, talk, work and stand guard. The city does not end at the block: `bake.py --around` adds the city round it as it looks from the block, without what no place in it can see. Four rings of cells make the block 3,145,604 triangles. Its small pictures share five sheets. That took the city from 4,462 shapes to 1,455, and the headset from 35 to 79 pictures a second up to 64 to 82. Boston is not split into districts with loading doors unless this fails to fit in memory.
+
+One character for every land, decided the same day: there is one Reflectron, at the license desk of the vault where every start begins. Boston gets none of its own. `self.cmd` made an Asian woman there page by page, went to Boston, saved and loaded: sex, race, hair, hair length and eyes were the same each time. The shape of the face was not compared. She is seen from behind in the pictures. On 1 January 2027 the same trial ran without any Boston file, over a journey that a small file lists: the vault, a house in Megaton, a house in Goodsprings, then a save and a load there. Nothing about her changed. A place counts only when the game itself reports another cell.
+
+The quest, played on 31 December 2026: Fallout 4's treasure hunt "RETreasureHuntSC03" runs in the melded block from start to finish in flat New Vegas. In one private run he walked to the dead mercenary, took the note, read it in the Pip-Boy, got the goal and the map marker, walked to the suitcase, took the rifle, and the quest ended. Keys walked, used and closed. The trial did by order what a player does with the mouse: turn the head, point at a line, click on a button. No stage was set by the trial.
+
+| Part of the quest | Done by |
+| --- | --- |
+| 22 files of script for its steps, and 5 that lay down what the editor had set | The translator |
+| Six small scripts: when the hunt begins, four that pass on an event, one that passes on a stage | Written by hand, the same kind for every quest |
+| The body, its place, the suitcase, the rifle, the marker and the name of the place | Chosen by hand, because Fallout 4 picks them while playing |
+| Stages 10 and 1000, the shared script for chance meetings, two ghouls at the suitcase | Left out |
+
+`python -m worlds.boston.count` reads all 9,571 scripts of Fallout 4 and its add-ons. The translator takes 12,720 of 27,538 functions, 46%, and 5,062 scripts whole. The largest reasons for the rest: orders that New Vegas does not have (3,538), dialogue scenes (1,575), listening to other things (990), settlements, which are left out on purpose (890), Fallout 4's own values (635), and waits (596). Another 5,491 only need one of those. New Vegas's own compiler accepted all of a random 4,000 translated files on 1 January 2027 (`compile.cmd`). The first trial refused 161 of them, and the causes were repaired. Compiling is not playing: only the files of the one quest have run. So a small quest works now, and a story quest does not until dialogue scenes are converted.
 
 **How they stay together.** One private New Vegas at a time, through `local/bench/lane.sh`, the two lines taking turns. Building and checking files goes on beside a running game. A change to shared harness files under `worlds/vault/game-wire` runs both lines' tests before it is committed. Films for the Long Haul use the flat graphics layer once it has passed its own checks, so each film also tests it.
 
@@ -218,7 +276,7 @@ These are required checks. The private vehicle tests have not passed them. If a 
 2. Keep the four proposed King Tide endings in design until the owner settles Full Service, Last Number, Open Port and King Tide. The story was called High Water until 31 December 2026; the owner dropped that name because a DLC uses it. King Tide is also the name of the car in "Valet Parking".
 3. Hold mass recording for the owner's verdict on the twelve local samples. No alternative voice service.
 4. The exact Florida orientation, regional distribution and vehicle examples below are working proposals. Equal squad play area, dangerous crossings and protected campaigns are requirements. Fallout 4 and 76 stay outside scope. The Fallout 4 VR measurement is a scale reference only.
-5. Boston in New Vegas's engine is wanted as a later optional add-on (31 December 2026). Nothing was converted or measured. After the four stories hold, start with one downtown block from the player's own Fallout 4 and measure memory and worst frames before promising a map. It would reach the player the way TTW does: an installer that reads their own copy and builds the files on their PC. Fallout 4's meshes, materials, archives and scripts are in newer formats, so they need translating, not only copying. Land and buildings come before any quest. Fallout 4's quest scripts would then be rewritten for New Vegas, never shipped.
+5. Boston in New Vegas's engine is wanted as a later optional add-on (31 December 2026). [The Fallout 4 proof](#two-lines-one-branch) says what one downtown block costs. After the four stories hold, decide from its numbers how much of Boston is promised. It would reach the player the way TTW does: an installer that reads their own copy and builds the files on their PC. Fallout 4's meshes, materials, archives and scripts are in newer formats, so they need translating, not only copying. Land and buildings come before any quest. Fallout 4's quest scripts are translated on the player's PC, never shipped.
 6. **Far land and fast travel.** Owned by [the graphics line](#two-lines-one-branch). The goal is a continuous view of distant terrain and cities at New Vegas Drivables speeds. The game must keep the ground, collision, actors and saves authoritative. Judge the worst frames, popping, lighting, fog and safe landings. A replacement far-land renderer needs a ridge that joins the original scene cleanly, first in stereo, then in flat.
 
    [OpenNV flat DXVK](../worlds/vault/flat-dxvk/README.md) builds the x86 D3D9 layer from pinned public source. The MO2 selector leaves TTWVR's own DXVK in charge in stereo. Both modes use [Smooth Land](../worlds/vault/smooth-land/README.md), the same settings and the same FormHeap calls for terrain transitions. In the private TTWVR 1.3.1 run, the game forwarded allocation and release to TTWVR. Flat used the game's ordinary entry points. Neither mode stores terrain pointers in saves.
@@ -1134,8 +1192,8 @@ Two facts shape the joining:
 
 - The Mojave and the Capital Wasteland are drawn far larger than 1 to 180. As lands of their own they may be: only the road
   keeps to the grid.
-- Fallout 4 and Fallout 76 are not part of this, in any form. The owner's decision of 27 December 2026. We keep to what
-  New Vegas's engine and we know: Fallout 4 would be another level of work altogether. Tactics fits right in.
+- Fallout 4 and Fallout 76 are not part of the Long Haul. Boston may follow later as an optional add-on, by the owner's
+  decision of 31 December 2026. Tactics fits right in.
 - The games lie up to 126 years apart. America itself is set after New Vegas. Fallout, Fallout 2 and Tactics keep their
   own years behind their gates, and their squares outside show what became of them.
 

@@ -16,9 +16,11 @@ HEAD_BONE = 'Bip01 Head'
 Z_BUFFER, TEXTURES = 0x80000000, 0x02000000
 SHINES, SKINNED, WINDOW, FACE, HAIR, EYE, MIRROR = 1, 2, 0x100, 0x400, 0x40000, 0x20000, 0x80
 SKIN_SHADER, PLAIN_SHADER = 14, 1
+CUT = 70                                         # of 255: how solid a dot of hair must be to be drawn
 SEEN_THROUGH = 0x12ED                            # blended, and tested as well, or the locks behind would vanish
 RESHAPES = 50, 30                                # how many ways the game's own face maker knows: even and uneven
 HEAD_ZONE, NECK_ZONE = 1, 1000                   # the parts a body can lose
+AT_ONCE = 18                                     # bones that the game takes with one batch of triangles
 LIMBS = ((3, 5), ('UpperArm', 'UpArm', 'Forearm', 'ForeTwist', 'Hand', 'Finger', 'Thumb')), ((7, 10), ('Thigh', 'Calf', 'Foot', 'Toe'))     # left and right
 STILL = np.eye(3)
 # How the game's own parts are turned under the bone of the head. Parts turned otherwise would lie down there.
@@ -78,8 +80,9 @@ def shape(file, name, points, piece, properties, skin=-1, at=(0, 0, 0), turn=STI
 
 
 def bound(points, weights, names, at):
-    """What each bone holds, seen from that bone while everybody stands."""
-    out = P('<13fIB', *STILL.ravel(), 0, 0, 0, 1, len(names), 1)
+    """What each bone holds, seen from that bone while everybody stands. First of all comes the way back to the shape's own place:
+    the game needs it once it moves a face by itself, which it does near the player."""
+    out = P('<13fIB', *STILL.ravel(), *(0. - np.asarray(at, float)), 1, len(names), 1)
     for k, name in enumerate(names):
         back = np.linalg.inv(bones()[name])
         held = np.flatnonzero(weights[:, k] > 0)
@@ -103,10 +106,26 @@ def part(faces, weights):
     share = np.take_along_axis(own, first, 1)
     first[share == 0] = 0
     share, first = (np.pad(v, ((0, 0), (0, 4 - v.shape[1]))) for v in (share, first))
-    if len(names) > 18:
+    if len(names) > AT_ONCE:
         raise ValueError('more bones than the game takes at once')
     return (numbers('5H', len(kept), len(faces), len(names), 0, 4) + names.astype('<u2').tobytes() + b'\1' + kept.astype('<u2').tobytes()
             + b'\1' + share.astype('<f4').tobytes() + b'\1' + back.astype('<u2').tobytes() + b'\1' + first.astype('u1').tobytes())
+
+
+def batched(faces, weights):
+    """Triangles in batches that the game can take. A triangle joins the first batch with room for its bones."""
+    held = weights > 0
+    batches = []
+    for face in faces:
+        bones = set(np.flatnonzero(held[face].any(0)))
+        for known, own in batches:
+            if len(known | bones) <= AT_ONCE:
+                known |= bones
+                own.append(face)
+                break
+        else:
+            batches.append((bones, [face]))
+    return [np.array(own) for _, own in batches]
 
 
 def four(weights):
@@ -128,8 +147,12 @@ def skinned(file, points, weights, names, faces, zones, nodes, at=(0, 0, 0)):
         if name not in nodes:
             nodes[name] = file.add('NiNode', placed(file.text(name), at=rest[3, :3], turn=rest[:3, :3]) + P('<II', 0, 0))
     data = file.add('NiSkinData', bound(points, weights, names, np.asarray(at, float)))
-    parts = np.unique(zones)
-    batches = file.add('NiSkinPartition', P('<I', len(parts)) + b''.join(part(faces[zones == z], weights) for z in parts))
+    parts, drawn = [], []
+    for zone in np.unique(zones):
+        for own in batched(faces[zones == zone], weights):
+            parts.append(zone)
+            drawn.append(part(own, weights))
+    batches = file.add('NiSkinPartition', P('<I', len(parts)) + b''.join(drawn))
     hold = P('<iiiI', data, batches, 0, len(names)) + refs([nodes[n] for n in names]) + P('<I', len(parts)) + b''.join(P('<HH', 257, z) for z in parts)
     return file.add('BSDismemberSkinInstance', hold)
 
@@ -187,7 +210,7 @@ def loose(name, piece, pictures, kind='flesh'):
     hang = file.add('NiStringExtraData', numbers('ii', file.text('Prn'), file.text(HEAD_BONE)))
     shapes = []
     for title in ('Hat', 'NoHat') if kind == 'hair' else (f'{name}:0',):
-        lit = look(file, pictures, flags, gloss=gloss, cutout=70 if kind in ('beard', 'hair') else None)
+        lit = look(file, pictures, flags, gloss=gloss, cutout=CUT if kind in ('beard', 'hair') else None)
         shapes.append(shape(file, title, points, piece, lit, turn=inner))
     return root(file, file.text(name), shapes, [hang], turn)
 
@@ -203,9 +226,13 @@ def small(moves):
 
 
 def movements(piece):
-    """The .tri of a part, and how many points it counts. Speech and moods are moves; lids and glances are places."""
+    """The .tri of a part, and how many points it counts. Speech and moods are moves; lids and glances are places.
+
+    A part that speaks names every mood and glance, also those that leave it as it is, as the game's own faces do."""
     points = (piece.points * UNIT - head_place()).astype('<f4')
     seen = {k: v for k, v in piece.moves.items() if np.abs(v).max() > 1e-6}
+    if any(k in seen for k in SPOKEN):
+        seen = {**dict.fromkeys((*SPOKEN, *LIDS), np.zeros_like(piece.points)), **seen}
     spoken = [k for k in SPOKEN if k in seen]
     lids = {k: np.flatnonzero(np.abs(seen[k]).max(1) > 1e-6) for k in LIDS if k in seen}
     places = np.concatenate([points[rows] + (seen[k][rows] * UNIT).astype('<f4') for k, rows in lids.items()] or [np.zeros((0, 3), '<f4')])
