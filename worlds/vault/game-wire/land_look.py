@@ -72,4 +72,3 @@ def run(folder, pid, trial):
     if failed:
         raise RuntimeError('Not right: ' + ', '.join(failed))
     trial.say('complete')
-
