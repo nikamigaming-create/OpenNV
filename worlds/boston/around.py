@@ -19,7 +19,8 @@ LINES, CLUSTER, LOOKS = 40, 256, 4000           # free lines tried for each tria
 TOGETHER = (0, 1), (4096, 2)                    # quarters of a cell to a side in one model
 CUTS = 3, 300                                    # with so many times the triangles, and so many more, a repeated picture stays by itself
 
-WATER = .13, .16, .14, 1                         # the sea from afar
+WATER = 5 / 15, 5 / 15, 4 / 15, 1                # the sea from afar, as bright as the real water next to it was in the game
+SUNK = 16                                       # units that the ground and the sea from afar lie too low: the game still draws them in the outermost loaded cells
 EARTH = nv.Finish('textures\\boston\\white.dds', 'textures\\boston\\flat_n.dds', both=True, shiny=False)      # no other surface is plain and has two sides
 
 
@@ -132,6 +133,7 @@ def coarse(job):
         if cell.water is not None and earth[0][:, 2].min() < cell.water:
             above = afloat({EARTH: [earth]}, cell.water).get(EARTH, [])
             earth = nv.joined([*above, sea(cell)])
+        earth = (earth[0] - np.float32([0, 0, SUNK]), *earth[1:])
         far.setdefault(tuple((np.array(cell.at) * 2).tolist()), []).append(nv.mesh(EARTH, earth))
     used = {p for made in (loaded, far) for meshes in made.values() for m in meshes for p in (m.skin.diffuse, m.skin.normal)}
     return cell.at, loaded, far, {k: wanted[k] for k in used if k in wanted}, before

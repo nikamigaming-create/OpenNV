@@ -780,6 +780,14 @@ class Distance(unittest.TestCase):
         np.testing.assert_array_equal(left[0][left[4]], high[0][high[4]])
         self.assertEqual(around.afloat(parts, 1000), {})
 
+    def test_the_ground_from_afar_stays_under_the_real_one(self):
+        self.assertGreater(around.SUNK, distant.FLAT)
+        cell = SimpleNamespace(at=(0, 0), land=[(b'VHGT', bytes(1093))], water=8.)
+        with patch.object(bake, 'game', return_value=({}, {})):
+            _, _, far, _, _ = around.coarse((cell, [], [], {}, np.array((0, 0)), np.array((4096, 4096)), 1, False))
+        (ground,), = far.values()
+        self.assertEqual((ground.v[:, 2].min(), ground.v[:, 2].max(), len(ground.t)), (8 - around.SUNK, 8 - around.SUNK, 2))
+
     def test_far_cells_may_be_coarser_than_near_ones(self):
         corner, other = np.array((0, 0)), np.array((8192, 8192))
         self.assertEqual(around.near_as((1, 1), corner, other), 8192)
