@@ -10,7 +10,7 @@ from collections import Counter
 
 from .likeness import cast
 from ..classic.people import SANDBOX
-from ..classic.target import sources
+from ..classic.target import OWN, sources
 from ..crosscountry.records import P, rec, sub, text, u, ui
 
 PLAYER = 0x1b2a4                          # the faction the player belongs to
@@ -26,6 +26,7 @@ LOOKS = (
     (r'.*Dog.*', r'CrDog'),
     (r'.*Brahmin.*', r'CrBrahmin'),
 )
+STAY = OWN | 0x945       # the day of whoever has something to say
 FORMS = {b'INAM', b'VTCK', b'TPLT', b'RNAM', b'CNAM', b'PNAM', b'HNAM', b'ENAM', b'ZNAM', b'SPLO', b'EITM', b'LNAM', b'CSCR', b'CNTO', b'PKID', b'SNAM'}
 OURS = {b'EDID', b'FULL', b'SCRI', b'SNAM', b'PKID', b'DEST', b'DMDL'}      # what a copy does not take over
 OWN_WORD = 0x4 | 0x10 | 0x20 | 0x80 | 0x200                                 # sides, temper, day, name and script are no longer the pattern's
@@ -47,6 +48,14 @@ def lookalikes():
     return found
 
 
+def stay():
+    """A day within four metres of the own place: sits, leans and looks about, and neither strolls off nor goes to watch a fight."""
+    sandbox, calm, no_sleep_or_stroll, own_place, near = 12, 0x1000, 0x22, 3, 256
+    nothing = b''.join(sub(moment, b'') + sub('INAM', u(0)) + sub('SCHR', bytes(18) + P('<H', 1)) + sub('TNAM', u(0)) for moment in ('POBA', 'POEA', 'POCA'))
+    return rec('PACK', STAY, sub('EDID', 'FCTacticsStay') + sub('PKDT', P('<IBBHI', calm, sandbox, 0, 0, no_sleep_or_stroll)) +
+               sub('PLDT', P('<iIi', own_place, 0, near)) + sub('PSDT', P('<bbBBi', -1, -1, 0, 255, 0)) + nothing)
+
+
 class People:
     """The sides, the records and the places of everybody in one mission."""
 
@@ -63,6 +72,7 @@ class People:
         self.next = first + 0x20
         self.records = {'NPC_': bytearray(), 'CREA': bytearray()}
         self.places, self.count, self.missing = [], Counter(), Counter()
+        self.homes = {}                   # the number of the house in which somebody is, by the name of their reference
         self.speakers = {name for speech in mission.story['Speeches'] for name in speech['Speakers']}
 
     @property
@@ -97,8 +107,8 @@ class People:
         tag = said.get('Tag') or ''
         return tag if tag in self.speakers and tag.isalpha() and tag not in said['Shown'] else said['Shown']
 
-    def settle(self, ground):
-        """Makes everybody and answers nothing: ``places`` holds form, spot, yaw, kind of reference and editor name."""
+    def settle(self, ground, homes):
+        """Makes everybody and answers nothing: ``places`` holds form, spot, yaw, kind of reference and editor name. ``homes``: the houses."""
         patterns = lookalikes()
         used = set()
         teams = {player['Number']: player['Team'] for player in self.mission.story['Players']}
@@ -124,7 +134,10 @@ class People:
             self.side_of[int(serial)] = self.sides.get(team)
             if tag == 'NPC_': self.voices[serial] = ui(dict(row)[b'VTCK'])
             spot = self.mission.spot(said['Position'])
-            spot[2] += ground.drop(spot)[0] + 4
+            home = homes.at(spot)
+            if home is None: spot[2] += ground.drop(spot)[0]
+            else: self.homes[name + 'Ref'] = home
+            spot[2] += 4
             self.places.append((self.next, tuple(spot), self._yaw(said['Turn']), 'ACHR' if tag == 'NPC_' else 'ACRE', name + 'Ref'))
             self.count[look.strip('.*()')] += 1
             self.next += 1
@@ -147,7 +160,8 @@ class People:
                 stays = quiet and needed
                 value = bytes([0 if quiet else 1, 4 if stays else 1 if quiet else 3]) + value[2:14] + bytes([0 if stays else value[14]]) + value[15:]
             if key in (b'CNAM', b'DATA') and 'day' not in done:
-                out += sub('PKID', SANDBOX)
+                # Most people walk over to watch a fight. Whoever has something to say stays where the player is sent.
+                out += sub('PKID', STAY if quiet and needed else SANDBOX)
                 done.add('day')
             out += sub(key.decode(), value)
             if key == b'OBND': out += sub('FULL', called)

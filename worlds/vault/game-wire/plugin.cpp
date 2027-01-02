@@ -427,10 +427,11 @@ LONG CALLBACK fault(EXCEPTION_POINTERS* what) {
     // What lies on top of the stack, and what each of it points to: this names the thing that the game had in hand.
     callers += "\r\n  stack";
     for (int k = 0; k < 96; ++k) {
-        DWORD value, behind; SIZE_T got;
+        DWORD value, behind[4]; SIZE_T got;
         if (!ReadProcessMemory(GetCurrentProcess(), stack + k, &value, 4, &got)) break;
-        char word[24];
-        if (value > 0x10000 && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(value), &behind, 4, &got)) snprintf(word, sizeof word, " %lX>%lX", value, behind);
+        char word[36];
+        // Every record of the game keeps its number in its fourth word.
+        if (value > 0x10000 && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(value), behind, sizeof behind, &got)) snprintf(word, sizeof word, " %lX>%lX#%lX", value, behind[0], behind[3]);
         else snprintf(word, sizeof word, " %lX", value);
         callers += word;
     }

@@ -24,6 +24,7 @@ from worlds.inspector_files import read
 # The most things that stood in any 5 x 5 cells of each stretch before it had lands. The game drew those at 51 pictures a second.
 BEFORE = 1982, 2026, 1857, 2116, 2131, 2170, 1994, 2116        # the same as verges.MOST, which the planter keeps to
 APART = 26                                      # how far the colours of two neighbours are apart at least, of 255
+SEAM = .06                                      # and how much of the soil may change from one quarter cell to the next on their border
 PLANTED = b'STAT', b'MSTT', b'TREE'
 
 
@@ -96,6 +97,31 @@ class Lands(unittest.TestCase):
                             layers[data[4]] += 1
                     self.assertLessEqual(max(layers.values(), default=0), countries.MOST, (r.name, x, y))
 
+    def test_soils_run_on_from_one_quarter_cell_into_the_next(self):
+        """A quarter cell that leaves out a soil which its neighbour lays ends in a straight line."""
+        for r in REGIONS:
+            t = surface(r.number)
+            soils = sorted(t.country.shares)
+            rows, columns = ((size - 3) // 16 for size in t.heights.shape)
+
+            def seen(row, column):
+                """How much of each spot of a quarter cell each soil has in the end."""
+                window = np.s_[1 + 16 * row:18 + 16 * row, 1 + 16 * column:18 + 16 * column]
+                share = np.zeros((len(soils), 17, 17))
+                for layer, (soil, cover) in enumerate(t.country.quarter(window, len(t.roads(window)))):
+                    cover = cover if layer else np.ones((17, 17))
+                    share *= 1 - cover
+                    share[soils.index(soil)] += cover
+                return share
+
+            before = None
+            for row in range(rows):
+                line = np.stack([seen(row, column) for column in range(columns)])
+                self.assertLess(abs(line[:-1, :, :, -1] - line[1:, :, :, 0]).sum(1).max() / 2, SEAM, (r.name, row))
+                if before is not None:
+                    self.assertLess(abs(before[:, :, -1] - line[:, :, 0]).sum(1).max() / 2, SEAM, (r.name, row))
+                before = line
+
     def test_the_lands_share_every_point_between_them(self):
         for r in REGIONS:
             country = surface(r.number).country
@@ -143,6 +169,31 @@ class Lands(unittest.TestCase):
 
 
 class Built(unittest.TestCase):
+    def test_the_game_measures_every_land_with_water_from_zero(self):
+        """Otherwise it cuts the rivers off in straight lines, as six shores showed on 1 January 2027."""
+        raw = (DATA / ESP).read_bytes()
+        flags_of, wet, level = {}, set(), []
+        for tag, form, flags, at, size, parents in records(raw):
+            if tag == b'WRLD':
+                flags_of[form] = dict(fields(body(raw, flags, at, size)))[b'DATA'][0]
+            elif tag == b'CELL' and any(kind == 1 for kind, _ in parents):
+                part = dict(fields(body(raw, flags, at, size)))
+                if part.get(b'DATA', b'\0')[0] & 2:
+                    wet.add(next(int.from_bytes(label, 'little') for kind, label in parents if kind == 1))
+                    level.append(struct.unpack('<f', part[b'XCLW'])[0])
+        self.assertTrue(wet)
+        self.assertEqual([hex(world) for world in wet if not flags_of[world] & 0x80], [])
+        self.assertEqual([height for height in level if abs(height) < 1e30 and height % 8 == 0], [], 'ground can lie exactly on this water')
+
+    def test_the_links_to_other_lands_carry_the_road_as_it_is_now(self):
+        """A link repeats the record of the first stretch and is loaded last. An old one would bring back the old borders."""
+        def lands(raw):
+            return {form: bytes(body(raw, flags, at, size)) for tag, form, flags, at, size, _ in records(raw, tops=(b'WRLD',)) if tag == b'WRLD'}
+        road = lands((DATA / ESP).read_bytes())
+        for link in (DATA.parents[1]).glob('* to The Long Haul/*.esp'):
+            for form, said in lands(link.read_bytes()).items():
+                self.assertEqual(said, road[form], f'{link.name} is older than the road: run worlds.classic.waste_link again')
+
     def test_no_door_leads_to_the_same_place_of_another_outdoor_world(self):
         """The engine would still show the first world's grass there."""
         raw = (DATA / ESP).read_bytes()

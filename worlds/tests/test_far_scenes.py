@@ -1,39 +1,51 @@
-"""The great things of a scene that only some trips have can be seen from any distance, and the small ones stay in their own square."""
-import struct
+"""What changes from trip to trip has no far copy, so nothing high may be among it. The landmarks always stand there."""
+import random
 import unittest
-from types import SimpleNamespace
-from unittest import mock
 
-from worlds.crosscountry import strewn, tunnels, whole, world
-from worlds.plugin_records import fields
+import numpy as np
 
-GREAT, SMALL = 0x11, 0x12
+from worlds.crosscountry import sights, strewn
+from worlds.crosscountry.atlas import REGIONS
+
+HIGH = 1000                                     # units, from where on a thing would be missed beyond the loaded squares
+
+
+def height(name):
+    """The highest thing of a sight, in units."""
+    models = strewn.models()
+    highest = 0
+    for base, _, _, _, _, *more in sights.KINDS[name](random.Random(1)):
+        points = strewn.solid_corners(models[base]) if base in models else ()
+        if len(points):
+            highest = max(highest, np.ptp(points[:, 2]) * (more[0] if more else 1))
+    return highest
 
 
 class FarScenes(unittest.TestCase):
-    def placed(self, base, scale=1, **kw):
-        scene = object.__new__(world.Scene)
-        scene.r = SimpleNamespace(world=0x12010000, name='One')
-        scene.terrain = None
-        scene.fixed, scene.loose, scene.serial = bytearray(), world.defaultdict(bytearray), 0x2000
-        scene.standing, scene.standing_when, scene.put = [], [], []
-        with mock.patch.object(strewn, 'span', {GREAT: 900., SMALL: 200.}.get), mock.patch.object(tunnels, 'gone', return_value=False), \
-                mock.patch.object(whole, 'upright', lambda t, b, x, y, z, yaw, pitch, roll, size: (z, yaw, pitch, roll)), \
-                mock.patch.object(whole, 'seat', lambda t, b, x, y, z, yaw, pitch, roll, size: (b, z, size)):
-            scene.stat(base, 100, 200, 0, scale=scale, extra=world.sub('XESP', struct.pack('<II', 7, 0)), **kw)
-        return bytes(scene.fixed), {key: bytes(raw) for key, raw in scene.loose.items() if raw}
+    def test_every_stretch_has_two_landmarks_and_two_sites_to_deal(self):
+        for r in REGIONS:
+            cards = sights.hand(r)
+            self.assertEqual(sorted(map(len, cards)), [1, 1, sights.DEALS, sights.DEALS])
+            self.assertNotEqual(len(cards[0]), len(cards[1]))               # they take turns along the road
+            for names in cards:
+                self.assertLessEqual(set(names), set(sights.LANDMARKS) if len(names) == 1 else {*sights.LOW, *sights.WET})
+            dealt = [name for names in cards if len(names) > 1 for name in names]
+            self.assertEqual(len(set(dealt)), len(dealt))
 
-    def test_a_great_thing_is_drawn_from_afar_and_keeps_its_switch(self):
-        fixed, loose = self.placed(GREAT, far=True)
-        self.assertEqual((fixed, list(loose)), (b'', [(0, 0)]))         # the games keep such things in their own square too
-        self.assertEqual(struct.unpack_from('<I', loose[0, 0], 8)[0], world.WHOLE_WAY)
-        self.assertEqual(dict(fields(loose[0, 0][24:]))[b'XESP'], struct.pack('<II', 7, 0))
+    def test_no_landmark_is_met_twice_in_neighbouring_stretches(self):
+        for one, other in zip(REGIONS, REGIONS[1:]):
+            self.assertFalse(set(sights.landmarks(one)) & set(sights.landmarks(other)))
 
-    def test_everything_else_stays_in_its_square(self):
-        for base, scale, far in ((SMALL, 1, True), (GREAT, .5, True), (GREAT, 1, False)):
-            fixed, loose = self.placed(base, scale, far=far)
-            self.assertEqual((fixed, list(loose)), (b'', [(0, 0)]))
-            self.assertEqual(struct.unpack_from('<I', loose[0, 0], 8)[0], 0)
+    def test_the_dice_switch_only_what_is_dealt(self):
+        for r in REGIONS:
+            script = sights.deal(r)
+            for site, names in enumerate(sights.hand(r)):
+                self.assertEqual(f'{r.key}Sight{site}0.Enable' in script, len(names) > 1)
+
+    @unittest.skipUnless(strewn.models(), 'needs the player\'s own games')
+    def test_nothing_high_is_dealt(self):
+        self.assertLess(max(map(height, {**sights.LOW, **sights.WET})), HIGH)
+        self.assertGreater(min(map(height, sights.LANDMARKS)), HIGH)
 
 
 if __name__ == '__main__':

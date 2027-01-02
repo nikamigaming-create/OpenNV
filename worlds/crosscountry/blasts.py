@@ -128,7 +128,7 @@ def ponds(surface):
                 for y in range(cell[1] * 4096, cell[1] * 4096 + 4097, 256):
                     if math.hypot(x - blast.x, y - blast.y) > 1.1 * blast.wide:
                         level = min(level, surface.ground(x, y) - 24)
-        out |= dict.fromkeys(cells, level)
+        out |= dict.fromkeys(cells, 8 * math.floor(level / 8) + 1)             # ground goes in steps of 8, and none may lie on the water line itself
     return out
 
 

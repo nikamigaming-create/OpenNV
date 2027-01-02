@@ -184,6 +184,22 @@ class Scripts(unittest.TestCase):
                                 'endif', 'if iChecked == 1', '\tlet iChecked := (c)',
                                 '\tlet iChecked := 1 - iChecked', 'endif'])
 
+    def test_a_loop_that_waits_for_somebody_to_walk_is_over_at_once(self):
+        writer = telling.Writer(SimpleNamespace(s=None, newcomer=lambda who: None), {}, 0)
+        writer.told = lambda steps: steps
+        waits = ('and', ('not', ('anim_busy', telling.SELF)), ('>=', 5, 3))
+        self.assertEqual(writer.tell_while(waits, ['walk']), [])
+
+    def test_every_loop_ends(self):
+        writer = telling.Writer(SimpleNamespace(s=None), {}, 0)
+        writer.asked = lambda e: e
+        writer.told = lambda steps: writer.tell_while('b', ['c']) if steps == 'inner' else steps
+        self.assertEqual(writer.tell_while('a', 'inner'),
+                         ['let iTurns0 := 0', f'while eval iTurns0 < {telling.LONGEST} && a', '\tlet iTurns0 += 1',
+                          '\tlet iTurns1 := 0', f'\twhile eval iTurns1 < {telling.LONGEST} && b',
+                          '\t\tlet iTurns1 += 1', '\t\tc', '\tloop', 'loop'])
+        self.assertEqual([kind for kind in writer.more if 'iTurns' in kind], ['int iTurns0', 'int iTurns1'])
+
     def test_indexed_flag_is_checked_and_written_in_the_same_function(self):
         writes = []
         for i in range(270):

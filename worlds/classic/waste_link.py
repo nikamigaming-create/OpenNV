@@ -11,7 +11,7 @@ from ..names import MAKER,ROAD
 from ..crosscountry import records as R
 from ..crosscountry.atlas import REGIONS,Surface
 from ..crosscountry.records import ref,marker,group,children,records,fields,body,text
-from . import by_number,california,gates
+from . import by_number,california,gates,waiting
 from .build import BOOKS,GATES,ground,join,payload,plugin
 from .check import unknown
 from .gates import Crossing,WASTE_PUSH,crossings
@@ -152,6 +152,7 @@ def build(campaign):
     gates.save(data,'NVSE/Plugins/Scripts','ln_'+esp[:-4],gates.starter(esp,f'{road.title} and {ROAD}',key+'Waste'))
     gates.save(data,gates.UDF,key+'Waste',watching(road,ways,sensor,out))
     by_number.rewrite(data,tuple((f.name,f.read_bytes()) for f in (ROAD_DATA/R.ESP,output(campaign)/core_esp,data/esp)),(BASE,(GAME/'Data'/BASE).read_bytes()))
+    waiting.follow(data,output(campaign))
     return check(campaign,waste,masters)
 
 def check(campaign,waste,masters):

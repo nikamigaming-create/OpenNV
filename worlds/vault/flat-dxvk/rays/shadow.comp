@@ -13,10 +13,20 @@
 // game has already lit the picture as if nothing stood in the way, so the
 // answer is the share that is left, per colour.
 layout(local_size_x=8, local_size_y=8) in;
-layout(set=0, binding=3, std430) writeonly buffer Shade { uint result[]; };   // depth, share, air, flashlight, light, what the air lets through
+layout(set=0, binding=3, std430) writeonly buffer Shade { uint result[]; };   // depth, share, air, flashlight, light, what the air lets through, movement
 layout(set=0, binding=7, std430) readonly buffer Haze { uvec4 haze[]; };
 layout(set=0, binding=6, std430) readonly buffer Glow { uvec2 glow[]; };
 layout(set=0, binding=4, std430) buffer Tally { uint seen; uint agreed; } tally;
+
+// Where the things that move were in the last picture. The same layouts as in world.hpp.
+struct Step {
+    vec4 place[3];
+    uvec2 flesh, corners;
+    uint wide, spare[3];
+};
+layout(set=0, binding=11, std430) readonly buffer Steps { vec4 across, down, away; Step step[]; } last;
+layout(buffer_reference, std430, buffer_reference_align=4) readonly buffer Flesh { float at[]; };
+const uint Moving = 4;
 
 // Only few lamps reach one tile of the picture. They are found once for all of it.
 shared uint closest, farthest, few;
@@ -29,6 +39,31 @@ float meet(ivec2 p, uint kinds) {
     follow();
     return rayQueryGetIntersectionTypeEXT(q,true) == gl_RayQueryCommittedIntersectionNoneEXT ? -1.
         : rayQueryGetIntersectionTEXT(q,true);
+}
+
+vec3 corner(Step s, uint i) {
+    uint n = s.wide == 4 ? Blocks(s.corners).word[i] : (Blocks(s.corners).word[i/2] >> (16*(i%2))) & 0xffffu;
+    Flesh f = Flesh(s.flesh);
+    return vec3(f.at[3*n],f.at[3*n+1],f.at[3*n+2]);
+}
+
+// How far the last picture had this spot of a person, a door or a car from here, in pixels. Zero is what stands still.
+uint moved(ivec2 p, float z) {
+    if (last.away.w < 1.) return 0;
+    rayQueryInitializeEXT(q,scene,gl_RayFlagsNoneEXT,Moving,vec3(0),eye.nearest,rayAt(p),z*1.005+1.);
+    follow();
+    if (rayQueryGetIntersectionTypeEXT(q,true) == gl_RayQueryCommittedIntersectionNoneEXT || rayQueryGetIntersectionTEXT(q,true) < z*.995-1.) return 0;
+    Step s = last.step[cut[rayQueryGetIntersectionInstanceCustomIndexEXT(q,true)].step-1];
+    vec3 c[3];
+    if (s.wide == 0) rayQueryGetIntersectionTriangleVertexPositionsEXT(q,true,c);
+    else for (uint k=0, first=3*rayQueryGetIntersectionPrimitiveIndexEXT(q,true); k<3; ++k) c[k] = corner(s,first+k);
+    vec2 share = rayQueryGetIntersectionBarycentricsEXT(q,true);
+    vec4 spot = vec4(c[0]*(1.-share.x-share.y)+c[1]*share.x+c[2]*share.y,1);
+    vec3 was = vec3(dot(s.place[0],spot),dot(s.place[1],spot),dot(s.place[2],spot));
+    float away = dot(last.away.xyz,was);
+    if (away < eye.nearest) return 0;
+    vec2 shift = vec2(dot(last.across.xyz,was),dot(last.down.xyz,was))/away*vec2(view.size)-(vec2(p)+.5-eye.aside);
+    return any(greaterThan(abs(shift),vec2(view.size))) ? 0 : max(packHalf2x16(shift),1u);
 }
 
 // Does this place belong to a creature that the game draws nearly unseen?
@@ -176,29 +211,28 @@ void choose(ivec2 tile) {
     }
 }
 
-vec3 light(ivec2 p, float z, vec3 n, ivec2 block, out float beam, out vec3 given) {
+vec3 light(ivec2 p, float z, vec3 n, bool level, ivec2 block, out float beam, out vec3 given) {
     beam = 0.;
     given = eye.ambient+vec3(.02);
     vec3 place = rayAt(p)*z;
     if (n == vec3(0)) return vec3(1);
     float bias = .4+z*.0015;
     vec3 from = place+n*bias;
-    if (view.mode >= 5) n = rounded(p,place,n,z,float((block.x&1)+2*(block.y&1))*.25);
+    if (view.mode >= 5 && !level) n = rounded(p,place,n,z,float((block.x&1)+2*(block.y&1))*.25);
     beam = torch(from,n,bias,block);
     vec3 left = given;
     // The game floods a room with even light from nowhere. With the lamps
     // traced, most of that goes, and the lamps themselves give more.
     bool room = view.mode >= 5 && eye.indoors != 0;
     if (view.mode >= 5) left = mix(around(p,place,n,z),eye.ambient,room ? .06 : .25)+vec3(room ? .01 : .02);
-    // Darker dark and a brighter moon keep a night from looking flat.
     float late = view.mode >= 5 ? night() : 0.;
-    left *= 1.-.2*late;
+    left *= mix(1.,NightFill,late);
     float sunny = dot(n,eye.sun);
     if (sunny > 0. && dot(eye.sunColour,vec3(1)) > .01) {
         vec3 sun = eye.sunColour*sunny;
         given += sun;
         // Rooms carry an even fill light from no lamp in particular.
-        left += eye.indoors != 0 ? sun*(room ? .35 : 1.) : (sun+(view.mode >= 5 ? eye.sunColour*edge(place,n) : vec3(0)))*(1.+.2*late)*sunSeen(from,bias,block);
+        left += eye.indoors != 0 ? sun*(room ? .35 : 1.) : (sun+(view.mode >= 5 ? eye.sunColour*edge(place,n) : vec3(0)))*mix(1.,NightMoon,late)*sunSeen(from,bias,block);
     }
     bool real = view.mode >= 5;
     vec3 could = left;
@@ -230,7 +264,8 @@ vec3 light(ivec2 p, float z, vec3 n, ivec2 block, out float beam, out vec3 given
         int rays = part > .25 ? 4 : part > .08 ? 2 : part > .025 ? 1 : 0;
         left += rays > 0 ? lamp*lampSeen(from,to,bias,far,rays,block) : real ? lamp*smoothstep(.01,.025,part) : lamp;
     }
-    float fade = eye.indoors == 0 && eye.flashlight <= 0. ? smoothstep(eye.reach*.45,eye.reach*.6,z) : 0.;
+    // Two cells away the game puts the real land in the place of the far one, and its shadows would jump with it. They end before that.
+    float fade = eye.indoors == 0 && eye.flashlight <= 0. ? smoothstep(6000.,8192.,z) : 0.;
     vec3 part = left/given;
     // In a room, what gets less goes a bit darker and what gets more a bit
     // brighter still, so a lamp looks like the reason for the light.
@@ -249,7 +284,7 @@ vec3 light(ivec2 p, float z, vec3 n, ivec2 block, out float beam, out vec3 given
         // never falls far below what the game gives it.
         part = max(part,vec3(max(.5*(1.-smoothstep(.01,.12,lamps)),.42*dim)));
     }
-    return mix(part,vec3(1),fade);
+    return mix(part,vec3(mix(1.,NightFar,late)),fade);
 }
 
 void main() {
@@ -273,7 +308,11 @@ void main() {
     vec4 air = vec4(0);
     float beam = 0.;
     vec3 given = vec3(1);
+    uint movement = 0;
     if (z > 0.) {
+        bool level = view.mode >= 5 && grass(p,there);
+        if (level) n = vec3(0,0,1);
+        if (view.mode >= 5) movement = moved(p,z);
         if (view.mode == 4 || (block.x%8 == 0 && block.y%8 == 0)) {
             float t = meet(p,Solid);
             // Green is the surface that the game drew. Blue stands in front of it, yellow behind it, red is nothing.
@@ -284,26 +323,30 @@ void main() {
             }
             if (view.mode == 4) share = same ? vec3(.2,1,.2) : t < 0. ? vec3(1,.1,.1) : t < z ? vec3(.2,.3,1) : vec3(1,1,.1);
         }
-        if (view.mode != 4) share = light(p,there,n,block,beam,given);
+        if (view.mode != 4) share = light(p,there,n,level,block,beam,given);
         // The game keeps the depth behind a dirty window, where no lamp
         // arrives. What shows is the pane in front, so that is what is lit.
         if (view.mode >= 5 && max(share.r,max(share.g,share.b)) < .4) {
             float t = meet(p,0xff), onPane;
             vec3 side, toPane;
             if (t > 0. && t < there*.995-1. && met(p,side)) {
-                vec3 pane = light(p,t,side,block,onPane,toPane);
+                vec3 pane = light(p,t,side,false,block,onPane,toPane);
                 if (dot(pane,vec3(1)) > dot(share,vec3(1))) { share = pane; given = toPane; beam = onPane; }
             }
         }
     }
-    if (z <= 0.) z = 1e6;
+    if (z <= 0.) {
+        z = 1e6;
+        if (view.mode >= 5) share = vec3(mix(1.,NightSky,night()));
+    }
     float through = 1.;
     if (view.mode >= 5) air = hanging(p,z,through);
-    int at = 6*(block.y*count.x+block.x);
+    int at = 7*(block.y*count.x+block.x);
     result[at] = floatBitsToUint(z);
     result[at+1] = pack(share);
     result[at+2] = pack(air.rgb);
     result[at+3] = packHalf2x16(vec2(beam,air.a));
     result[at+4] = pack(given);                              // what the game lit this place with
     result[at+5] = floatBitsToUint(through);
+    result[at+6] = movement;
 }

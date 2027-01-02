@@ -33,8 +33,8 @@ def views(text):
         if not row['go'].startswith(('coc ', 'cow ')) or not {'yaw'} <= set(row) or not set(row) <= {
                 'name', 'go', 'yaw', 'pitch', 'hour', 'at', 'lamp', 'head', 'film', 'who', 'cast', 'door'}:
             raise ValueError(f'Unexpected view {row}')
-        if 'film' in row and not (set(row['film']) - {'headset_rate', 'hours'} == {'seconds', 'swing', 'nod'} and 2 <= row['film']['seconds'] <= 20
-                                  and row['film'].get('headset_rate', 60) in (30, 60)):
+        if 'film' in row and not (set(row['film']) - {'headset_rate', 'hours', 'ride'} == {'seconds', 'swing', 'nod'} and 2 <= row['film']['seconds'] <= 20
+                                  and row['film'].get('headset_rate', 60) in (30, 60) and 0 <= row['film'].get('ride', 0) <= 4000):
             raise ValueError(f'Unexpected film {row}')
         for one in row.get('cast', ()):
             if 'film' not in row or set(one) != {'who', 'from', 'to'} or any(len(one[key]) != 2 for key in ('from', 'to')) or len(row['cast']) > 8:
@@ -274,6 +274,7 @@ def swinging(row, straight):
 def filmed(row, mode, folder, pid, straight=0):
     """One film with the game's own sound, the view swinging the same way picture by picture. Says how long its pictures took."""
     show(mode, row.get('head', False))
+    start = [f'{value:.1f}' for value in stream_wire.position(wire.state())] if row['film'].get('ride') else None
     plan, clip = row['film'], folder / f'{row["name"]}-{NAMES[mode]}.mp4'
     over, packets = clip.with_suffix('.over'), clip.with_suffix('.packets')
     ears = subprocess.Popen([str(SOUND), str(pid), str(packets), str(plan['seconds'] + 9), str(over)], stdout=subprocess.PIPE,
@@ -285,7 +286,7 @@ def filmed(row, mode, folder, pid, straight=0):
         camera = flight_film.EyeCamera(clip, LENS, ('libx264', '--threads', '8'), plan.get('headset_rate', flight_film.FPS)) if mode == HEADSET else flight_film.FlatCamera(clip)
         try:
             stream_wire.checked(*(f'player.AuxVarSetFlt "*FC{key}" {value}' for key, value in (
-                ('ShineYaw', row['yaw']), ('SweepYaw', plan['swing']), ('ShineDown', row.get('pitch', 0)), ('SweepDown', plan['nod']), ('ShineAt', -1 if mode == HEADSET else 0))))
+                ('ShineRide', plan.get('ride', 0)), ('RideUp', 60), ('RideX', start[0] if start else 0), ('RideY', start[1] if start else 0), ('ShineYaw', row['yaw']), ('SweepYaw', plan['swing']), ('ShineDown', row.get('pitch', 0)), ('SweepDown', plan['nod']), ('ShineAt', -1 if mode == HEADSET else 0))))
             if mode == HEADSET:
                 began = swinging(row, straight)
             else:

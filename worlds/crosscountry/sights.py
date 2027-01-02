@@ -1,7 +1,9 @@
-"""What stands beside the road, dealt again on every crossing.
+"""What stands beside the road.
 
-Each district keeps four pieces of open ground. Four different sights share each of them, tied by XESP to four
-switches, and the roll that lays out the roads turns on one switch per site: never the one that was there last time.
+Each district keeps four pieces of open ground. Two of them hold a landmark, which is high, stands there on every trip and
+shows from afar. Four low sights share each of the others, tied by XESP to four switches, and the roll that lays out the roads
+turns on one switch per site: never the one that was there last time. What a trip switches has no far copy, so nothing high may
+be among it, or it would pop up once its square is loaded.
 Every model is one that Tale of Two Wastelands already loads. A stash waits at each sight.
 """
 import math,random
@@ -148,15 +150,23 @@ def trestle(q):
     yield 0x7d323,980,420,-8,100,1,0,6
     for n in range(4):yield RUBBLE,200+260*n,-480,-40,80*n
 
-KINDS=dict(bomber=bomber,fair=fair,chapel=chapel,monorail=monorail,relay=relay,dish=dish,farm=farm,trailers=trailers,field_dish=field_dish,burned=burned,derailed=derailed,
-    pileup=pileup,convoy=convoy,drivein=drivein,rocket=rocket,memorial=memorial,crane=crane,vertibird=vertibird,airliner=airliner,crater=crater,trestle=trestle)
-WET=dict(riverboat=riverboat,submarine=submarine,boats=boats)
+LANDMARKS=dict(fair=fair,dish=dish,relay=relay,trailers=trailers,crane=crane,monorail=monorail,memorial=memorial,field_dish=field_dish,drivein=drivein,chapel=chapel,farm=farm,trestle=trestle,riverboat=riverboat)
+LOW=dict(convoy=convoy,pileup=pileup,crater=crater,derailed=derailed,vertibird=vertibird,airliner=airliner,bomber=bomber,rocket=rocket,burned=burned)
+WET=dict(submarine=submarine,boats=boats)
+KINDS={**LANDMARKS,**LOW,**WET}
+
+def landmarks(r):
+    """Two for each district. The same one comes back six districts on at the earliest, and the riverboat lies where there is water."""
+    names=[name for name in LANDMARKS if name!='riverboat'];random.Random(911).shuffle(names);n=2*(r.number-1)
+    return ['riverboat' if r.number==2 else names[n%len(names)],names[(n+1)%len(names)]]
 
 def hand(r):
-    """Sixteen different sights for a district; two that look alike never share a site."""
-    q=random.Random(r.seed*911+r.number);names=list(KINDS)+(list(WET)*2 if r.number in (2,6) else []);q.shuffle(names);names=list(dict.fromkeys(names))
-    if r.number in (2,6):names.sort(key=lambda n:n not in WET)
-    names=names[:SITES*DEALS];q.shuffle(names);return [names[n*DEALS:(n+1)*DEALS] for n in range(SITES)]
+    """The sights of each site: a landmark alone, or four low ones to deal. Landmarks and low ones take turns along the road."""
+    q=random.Random(r.seed*911+r.number);low=list(LOW);q.shuffle(low)
+    if r.number in (2,6):low=list(WET)+low
+    low=low[:2*DEALS];q.shuffle(low);dealt=[low[:DEALS],low[DEALS:]];alone=[[name] for name in landmarks(r)]
+    first,second=(alone,dealt) if q.random()<.5 else (dealt,alone)
+    return [first[0],second[0],first[1],second[1]]
 
 def ground(scene):
     """The flattest free ground within sight of a road, one piece in each quarter of the district."""
@@ -185,20 +195,23 @@ def build(scene):
     for site,((x,y,face),names) in enumerate(zip(spots,cards)):
         a=math.radians(face);at=lambda u,v:(x+u*math.cos(a)+v*math.sin(a),y-u*math.sin(a)+v*math.cos(a))
         for deal,name in enumerate(names):
-            scene.pick(switch(r,site,deal)-r.world,0x34,f'Sight{site}{deal}',0,300+site*40+deal*8,-112,flags=0x800)
-            when=sub('XESP',P('<II',switch(r,site,deal),0));q=random.Random(r.seed*31+site*7+deal);make=KINDS.get(name) or WET[name]
-            for base,u,v,lift,turn,*more in make(q):
+            when=b'';q=random.Random(r.seed*31+site*7+deal)
+            if len(names)>1:
+                scene.pick(switch(r,site,deal)-r.world,0x34,f'Sight{site}{deal}',0,300+site*40+deal*8,-112,flags=0x800)
+                when=sub('XESP',P('<II',switch(r,site,deal),0))
+            for base,u,v,lift,turn,*more in KINDS[name](q):
                 scale,pitch,roll=(*more,*(1,0,0)[len(more):])
-                scene.stat(base,*at(u,v),yaw=(face+turn)%360,dz=lift*(scale if lift>0 else 1),scale=scale,pitch=pitch,roll=roll,extra=when,far=True)
+                scene.stat(base,*at(u,v),yaw=(face+turn)%360,dz=lift*(scale if lift>0 else 1),scale=scale,pitch=pitch,roll=roll,extra=when)
             u,v=(q.choice((-1,1))*q.randint(330,620),q.randint(960,1120));scene.stat(q.choice(STASH),*at(u,v),yaw=face+180,dz=0,extra=when)
             scene.sights.append(dict(site=site,deal=deal,name=name,point=[round(x),round(y)],face=round(face)))
         # Nothing that is planted later may grow through any of the four.
         gx=t.x0+128*(np.arange(t.lots.shape[1])-1)[None,:];gy=t.y0+128*(np.arange(t.lots.shape[0])-1)[:,None];np.minimum(t.lots,np.hypot(gx-x,gy-y)-ROOM,out=t.lots)
 
 def deal(r):
-    """Script: one new card on every site, and a different sky from the last crossing's."""
+    """Script: one new card on every site that is dealt, and a different sky from the last crossing's."""
     k=r.key;code='let fcSum := 0\n'
-    for s in range(SITES):
+    for s,names in enumerate(hand(r)):
+        if len(names)==1:continue
         unit=DEALS**s
         code+=f'''let fcLast := 9
 if eval {k}Sights > 0

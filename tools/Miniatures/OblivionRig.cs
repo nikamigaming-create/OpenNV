@@ -17,6 +17,7 @@ internal sealed class OblivionRig
     private readonly float width;
     private bool moving;
     private float phase;
+    internal Skeleton3D Bones => skeleton.Node;
     internal Node3D Root { get; } = new();
     internal int Surfaces { get; private set; }
     internal float IdleTime => (stand.Sequence.StopTime - stand.Sequence.StartTime) / stand.Sequence.Frequency;
@@ -68,6 +69,12 @@ internal sealed class OblivionRig
                     externalObjectTargets: new HashSet<string>(), externalAccumulationRoot: true);
                 if (!animation.HasAccumulationController || animation.TransformChannelCount == 0 ||
                     !(clip.StopTime > clip.StartTime)) throw new InvalidDataException($"No playable {group} cycle");
+                // The external accumulation channel belongs to the path follower.
+                // Leaving its bind transform on Bip01 turns the non-accumulated
+                // leg motion sideways and adds the bind height to the idle pose.
+                var root = skeleton.Node.FindBone(clip.TargetName);
+                if (root < 0) throw new InvalidDataException($"Missing accumulation bone {clip.TargetName}");
+                ExtractRoot(skeleton.Node, root);
                 animation.ApplySourceTime(clip.StartTime);
                 animation.RestoreAccumulationTime(clip.StartTime);
                 return animation;
@@ -77,6 +84,12 @@ internal sealed class OblivionRig
             stand.ApplySourceTime(stand.Sequence.StartTime);
         }
         catch { Root.Free(); throw; }
+    }
+
+    internal static void ExtractRoot(Skeleton3D bones, int root)
+    {
+        bones.SetBonePosePosition(root, Vector3.Zero);
+        bones.SetBonePoseRotation(root, Quaternion.Identity);
     }
 
     internal static Vector3 Convert(Point3 p) => GamebryoCoordinate.ConvertVector(new(p.X, p.Y, p.Z)) / 4096f;

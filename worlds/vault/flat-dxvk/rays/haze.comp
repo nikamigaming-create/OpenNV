@@ -42,7 +42,7 @@ float wisp(vec3 place) {
 // thickest while the sun is low.
 float mist(vec3 place) {
     float low = 1.-smoothstep(.08,.55,abs(eye.sun.z));
-    return eye.air*mix(.00001,.00009,low*(1.-.7*night()))*exp(-max(0.,place.z)/mix(3500.,1600.,low))*wisp(place);
+    return eye.air*mix(.00001,.00009,low*(1.-.5*night()))*exp(-max(0.,place.z)/mix(3500.,1600.,low))*wisp(place);
 }
 
 // Mist throws most light onward, so it glows around the sun and is thin with
@@ -114,7 +114,7 @@ float shaft(vec3 sight, float stop, float start) {
         float power = smoothstep(Outer,mix(Outer,1.,.5),-dot(way,eye.forward))*(1.-smoothstep(.15,1.,far/Range));
         if (power > .002 && !blocked(place,way,.1,far-2.)) sum += power*wisp(place);
     }
-    return (eye.indoors == 0 ? .015 : .055)*weight*.5*sum*eye.air;
+    return (eye.indoors == 0 ? mix(.015,.13,night()) : .055)*weight*.5*sum*eye.air;
 }
 
 void main() {
@@ -123,10 +123,10 @@ void main() {
     ivec2 count = (view.size+step-1)/step;
     if (any(greaterThanEqual(block,count))) return;
     ivec2 p = min(block*step+view.downsample/2,view.size-1);
-    float z = distanceAt(p), end = eye.indoors == 0 ? 3000. : 1800.;
+    float z = distanceAt(p), end = eye.indoors == 0 ? mix(3000.,5000.,night()) : 1800.;
     if (z > 0.) end = min(end,z);
     vec3 ray = rayAt(p), sum = vec3(0);
-    float stretch = length(ray), thick = eye.air/(eye.indoors == 0 ? 22000. : 11000.);
+    float stretch = length(ray), thick = eye.air/(eye.indoors == 0 ? mix(22000.,5000.,night()) : 11000.);
     vec3 sight = ray/stretch;
     // An order in which neighbours are never close in depth.
     const int Order[16] = int[](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
@@ -136,7 +136,10 @@ void main() {
         vec3 place = ray*t;
         sum += inAir(place)*wisp(place)*(2.*a*end/float(Steps));
     }
+    sum *= thick*stretch;
+    // Many lamps in thick night air level off before they turn to milk.
+    sum /= 1.+night()*max(sum.r,max(sum.g,sum.b));
     vec4 open = eye.indoors == 0 ? outside(sight,z > 0. ? z*stretch : 1e6,start) : vec4(0,0,0,1);
-    haze[block.y*count.x+block.x] = uvec4(floatBitsToUint(z > 0. ? z : 1e6),pack((sum*thick*stretch+open.rgb)*AirSteps),
+    haze[block.y*count.x+block.x] = uvec4(floatBitsToUint(z > 0. ? z : 1e6),pack((sum+open.rgb)*AirSteps),
         floatBitsToUint(eye.flashlight > 0. ? shaft(sight,z > 0. ? z*stretch : 1e6,start) : 0.),floatBitsToUint(open.a));
 }

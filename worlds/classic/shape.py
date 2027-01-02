@@ -60,11 +60,12 @@ def tidy(v,n,uv,c,t):
 class Pile:
     """Surfaces of one mesh file, joined by what they are made of."""
     def __init__(self):self.rows={};self.hard=[]
-    def add(self,skin,made,both=False,hard=True):
+    def add(self,skin,made,both=False,hard=True,separate=False):
         v,n,uv,c,t=made
         if hard:self.hard.append((v,t))
         if both:t=np.concatenate((t,t[:,::-1]+len(v)));v=np.concatenate((v,v));n=np.concatenate((n,-n));uv=np.concatenate((uv,uv));c=np.concatenate((c,c))
-        self.rows.setdefault(repr(skin),(skin,[]))[1].append((v,n,uv,c,t))
+        key = len(self.rows) if separate else repr(skin)
+        self.rows.setdefault(key,(skin,[]))[1].append((v,n,uv,c,t))
     def meshes(self):
         out=[]
         for skin,parts in self.rows.values():

@@ -18,6 +18,11 @@ class Walk(unittest.TestCase):
             self.assertEqual(actual.get('FC_PRIVATE_KEYS'), None if leg == 'stereo' else 'activate')
             self.assertEqual(actual.get('FC_TURN_TEST'), None if leg == 'stereo' else '1')
 
+    def test_our_picture_settings_stay_out_of_the_headset(self):
+        for leg in ('flat-out', 'stereo', 'flat-in'):
+            kept = 'FC_PLAYER_LOOK' in round_trip.private_controls(dict(FC_PLAYER_LOOK='quality'), leg)
+            self.assertEqual(kept, leg != 'stereo')
+
     def test_stereo_uses_simulator_and_requires_acknowledgement(self):
         with patch.object(walk.stream_wire, 'RENDERER', True), patch.object(walk.wire, 'script') as script, \
                 patch.object(walk.wire, 'headset', return_value=True) as stick:

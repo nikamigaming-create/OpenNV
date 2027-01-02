@@ -25,7 +25,7 @@ import psutil
 import soundfile
 from tactics_route import Routes, surfaces
 from worlds.tactics import play, squad
-from worlds.tactics.build import BLOCK, PLUGIN, TITLE
+from worlds.tactics.build import BLOCK, PLUGIN, TITLE, WORLD
 from worlds.tactics.tales import TALES, Bring, Flag, Kill, Line, Reach
 from worlds.crosscountry import records as R
 
@@ -37,6 +37,32 @@ RUNNING = 259                              # what Windows answers for a program 
 AROUND = .4                                # minutes that go by before the game starts and after it ends
 FIGHT = 40                                 # seconds the squad gets to kill the leaders of a mission
 VIEWS = importlib.import_module('walk-tactics-land').VIEWS
+
+
+def talking_spots(triangles, feet):
+    """Up to three ways to stand beside somebody, with room on their floor for both feet."""
+    near = triangles - feet
+    near = near[((near.min(1) < (140, 140, 32)) & (near.max(1) > (-140, -140, -32))).all(1)]
+    rim = np.arange(8) * math.pi / 4
+    foot = np.vstack(([0, 0], 20 * np.column_stack((np.cos(rim), np.sin(rim)))))
+    choices = []
+    for distance in (95, 72, 115):
+        for angle in np.arange(16) * math.pi / 8:
+            at = distance * np.array([math.cos(angle), math.sin(angle)])
+            # The footprint and the way up to the speaker must all lie on paths.
+            points = np.vstack((foot + at, at * np.arange(.25, 1, .125)[:, None]))
+            x, y = (near[None, :, :, :2] - points[:, None, None, :]).transpose(3, 0, 1, 2)
+            area = x * np.roll(y, -1, 2) - y * np.roll(x, -1, 2)
+            inside = (area.min(2) >= -.01) | (area.max(2) <= .01)
+            height = (area * np.roll(near[:, :, 2], 1, 1)).sum(2)
+            level = np.abs(height) < 32 * np.abs(area.sum(2))
+            if (inside & level).any(1).all(): choices.append(at)
+    used = []
+    while choices and len(used) < 3:
+        best = max(choices, key=lambda at: min((np.linalg.norm(at - old) for old in used), default=0))
+        used.append(best)
+        choices = [at for at in choices if np.linalg.norm(at - best) > 24]
+    return used
 
 
 class Missions(Land):
@@ -57,7 +83,9 @@ class Missions(Land):
         self.refs, self.how, self.heard = {}, {}, []
         self.spoken = json.loads((built / 'lines.json').read_text(encoding='utf8'))
         raw = (built / 'Data' / PLUGIN).read_bytes()
-        for tag, form, flags, at, size, _ in R.records(raw, tops=(b'WRLD',)):
+        self.exits = {}                    # a door of every house, by the cell it leads out of
+        for tag, form, flags, at, size, where in R.records(raw, tops=(b'WRLD', b'CELL')):
+            if tag == b'REFR' and where[0][1] == b'CELL' and b'XTEL' in dict(R.fields(R.body(raw, flags, at, size))): self.exits[R.ui(where[-1][1]) & 0xffffff] = form & 0xffffff
             if tag == b'ACHR': self.refs[R.text(dict(R.fields(R.body(raw, flags, at, size))).get(b'EDID', b''))] = f'{form & 0xffffff:06x}'
 
     def check(self, words, true):
@@ -154,18 +182,46 @@ class Missions(Land):
         fits = [line.asked or 'greeting' for line in speaker.lines if all(now[name] == value for name, value in line.when)]
         print(f'      {person}:', ', '.join(said), '| flags', now, '| fits', fits, flush=True)
 
+    def beside(self, who):
+        """The speaker's present floor, even if they have left their own house."""
+        feet = np.array([float(self.about(who, f'SetFunctionValue (rWho.GetPos {side})')) for side in 'XYZ'])
+        if self.about(who, f'let rBase := {self.form(self.land, WORLD)}\nSetFunctionValue ((rWho.GetParentWorldspace) == rBase)') == '1':
+            return talking_spots(np.array(list(self.routes.corners.values())), feet)
+        for cell in self.exits:
+            if self.about(who, f'let rBase := GetFormFromMod "{PLUGIN}" "{cell:06x}"\nSetFunctionValue ((rWho.GetParentCell) == rBase)') != '1': continue
+            meshes = surfaces(self.built / 'Data' / PLUGIN, cells=(cell,))
+            return talking_spots(np.array(list(Routes(meshes).corners.values())), feet)
+        return []
+
     def speak(self, land, person, *answers):
         """Talks to somebody and gives these answers, one after the other."""
         who = self.who(land, person)
-        self.about(who, 'player.MoveTo rWho 110 0 10')
-        time.sleep(1)
-        self.between(land, person)
-        # A squad member can step onto the reticle during the state queries.
-        # Check the speaker immediately before Use and never open a bystander's menu.
-        faced = self.face(who)
-        if faced:
-            self.press(USE)
-        opened = faced and self.until(self.talking, 4)
+        faced = opened = False
+        # As a player would: no talk in the middle of a fight, and five soldiers wait instead of standing in between.
+        self.until(lambda: self.answer('SetFunctionValue (player.IsInCombat)') != '1', 30)
+        self.order(2)
+        for attempt in range(6):
+            spots = self.beside(who)           # people walk about, so the way to them is looked up again each time
+            if not spots: continue
+            east, north = spots[attempt % len(spots)]
+            self.about(who, f'player.MoveTo rWho {east:.2f} {north:.2f} 10')
+            time.sleep(1)
+            if not attempt: self.between(land, person)
+            tries = []
+            for _ in range(5):
+                # People shift on their feet, so a player looks at them again before every press.
+                self.about(who, 'let fTurn := player.GetAngle Z + player.GetHeadingAngle rWho\nplayer.SetAngle Z fTurn\nplayer.SetAngle X 0')
+                time.sleep(.2)
+                faced = self.about(who, 'SetFunctionValue (GetCrosshairRef == rWho)') == '1'
+                tries.append('seen' if faced else 'not seen')
+                if not faced: continue
+                self.press(USE)
+                opened = self.until(self.talking, 2)
+                if opened: break
+            away = self.about(who, 'let fTurn := rWho.GetDistance player\nSetFunctionValue fTurn')
+            print(f'      {person}, place {attempt}: {", ".join(tries)}, {away} away, {"talks" if opened else "silent"}', flush=True)
+            if opened: break
+            self.shut()
         self.check(f'{person} talks (seen: {faced})', opened)
         if not opened:
             self.shot(f'silent-{person}')
@@ -210,6 +266,7 @@ class Missions(Land):
     def walk(self, x, y):
         """The player walks there with the key for forward, over the plugin's own path triangles. Answers whether they arrive."""
         self.shut()
+        self.step_out()
         begun, here, tries = time.time(), self.where(), 0
         first = here
         way, last, moved = self.routes.way(here, (x, y)), here, time.time()
@@ -237,6 +294,16 @@ class Missions(Land):
         self.hold(0)
         print(f'      did not get there on foot: {here.round()}, {"no way" if way is None else str(len(way)) + " spots left"}', flush=True)
         return False
+
+    def step_out(self):
+        """Leaves the house in which the player is, if they are in one, through its own door."""
+        if self.ask(f'player.GetInWorldspace FCT{self.land:02}') == '1': return
+        form = lambda number: f'GetFormFromMod "{PLUGIN}" "{number:06x}"'
+        for cell, door in self.exits.items():
+            if self.answer(f'let rHere := player.GetParentCell\nlet rHome := {form(cell)}\nif eval rHere == rHome\nSetFunctionValue 1\nendif', 'ref rHere\nref rHome') != '1': continue
+            self.run(f'let rDoor := {form(door)}\nrDoor.Activate player 1', 'ref rDoor')
+            self.check(f'the door of the house {cell:06x} leads out', self.until(lambda: self.ask(f'player.GetInWorldspace FCT{self.land:02}') == '1', 20))
+            return
 
     def by(self, land, number, east=0, north=0):
         """Puts the player at one of the plugin's own markers."""

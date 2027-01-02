@@ -11,6 +11,16 @@ public partial class Atlas : Node3D
             if (args[0] == "audit")
             {
                 PaintAudit.Fixtures();
+                ScriptInventory.Fixture();
+                Scenery.TestControllerBlocks();
+                HavokClip.Fixture();
+                ModernCast.Fixture();
+                ToeTravel.Fixture(this);
+                WalkSurface.Fixture();
+                float[] square = [0, 1, 2, 3];
+                if (WorldGrid.Difference(square, [1, 9, 3, 9], 2, true) != 0 ||
+                    WorldGrid.Difference(square, [2, 5, 9, 9], 2, false) != 2)
+                    throw new InvalidDataException("Terrain seam orientation");
                 byte[] sample = [0, 0, 128, 63, 2, 255, 253, 4, 0, 0, 0];
                 if (!Landscape.Decode(sample, 2).SequenceEqual(new float[] { 3f / 16, 2f / 16, 0, 4f / 16 }))
                     throw new InvalidDataException("Delta test");
@@ -49,7 +59,7 @@ public partial class Atlas : Node3D
             // A menu jump replaces the old shot and its subject. Keep the same
             // installation, plugin order, language and world catalogue.
             string[] oneShot = ["--speaker=", "--reading=", "--offset=", "--stop=", "--rise=", "--heading=", "--angle=", "--portrait", "--close", "--tour"];
-            args = args.Where(value => !oneShot.Any(prefix => value.StartsWith(prefix, StringComparison.Ordinal))).ToArray();
+            args = args.Where(value => value != "--track" && !oneShot.Any(prefix => value.StartsWith(prefix, StringComparison.Ordinal))).ToArray();
         }
         submitted = args.Any(s => s.StartsWith("--rays=")) ? [] : null;
         if (args.SingleOrDefault(a => a.StartsWith("--detail=")) is { } radius)
@@ -66,6 +76,13 @@ public partial class Atlas : Node3D
             observationHour = hour;
         }
         LoadInstallation(args[0], args);
+        if (args.Contains("--motion-audit"))
+        {
+            HavokClip.Fixture();
+            ModernMotion.Audit(args[0]);
+            GetTree().Quit();
+            return;
+        }
         string? plugin = args.SingleOrDefault(arg => arg.StartsWith("--plugin="))?[9..];
         if (records != null && (args.Contains("--cast") || args.Contains("--audition")) && plugin != null)
         {
@@ -81,6 +98,12 @@ public partial class Atlas : Node3D
             return;
         }
         if (plugin != null && records == null) throw new NotSupportedException("Only the native Fallout stack supports plugins");
+        if (args.Contains("--scripts"))
+        {
+            new ScriptInventory().Audit(args[0], records, args.Contains("--only-plugin") ? Path.GetFileName(plugin) : null, args.Contains("--expansions"));
+            GetTree().Quit();
+            return;
+        }
         if (args.Contains("--interior"))
         {
             OpenInterior(args);
@@ -88,6 +111,12 @@ public partial class Atlas : Node3D
         }
         var maps = catalog ??= Landscape.Read(args[0], records, args.Contains("--only-plugin") ? Path.GetFileName(plugin) : null, args.Contains("--expansions"));
         if (maps.Count == 0) throw new InvalidDataException("No exterior landscapes in this selection");
+        if (args.Contains("--grid"))
+        {
+            foreach (var map in maps) WorldGrid.Write(map);
+            GetTree().Quit();
+            return;
+        }
         if (args.Contains("--list"))
         {
             foreach (var map in maps)
@@ -131,7 +160,18 @@ public partial class Atlas : Node3D
         tabletop = world.Side == 65 && args.Contains("--tabletop");
         stops.Add(place);
         foreach (string name in args.Where(s => s.StartsWith("--stop=")).Select(s => s[7..]))
-            stops.Add(world.Places.Single(p => p.Key.Equals(name, StringComparison.OrdinalIgnoreCase)));
+        {
+            // Godot trims trailing command-line whitespace. Keep the original
+            // spelling from the winning record and reject ambiguous matches.
+            var stop = world.Places.FirstOrDefault(p => p.Key.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (stop.Key == null)
+            {
+                var candidates = world.Places.Where(p => p.Key.Trim().Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+                if (candidates.Count != 1) throw new InvalidDataException($"Expected one stop named '{name}' in {world.Name}, found {candidates.Count}");
+                stop = candidates[0];
+            }
+            stops.Add(stop);
+        }
         if (args.Contains("--tour"))
         {
             var remaining = world.Places.Where(p => !stops.Contains(p)).ToList();
@@ -196,7 +236,11 @@ public partial class Atlas : Node3D
                         if (Near(p))
                         {
                             RegisterScreen(mesh, transform);
-                            if (world.Kinds.GetValueOrDefault(o.Id) == "STAT") NoteExtent(transform * mesh.GetAabb(), group.Key);
+                            if (world.Kinds.GetValueOrDefault(o.Id) == "STAT")
+                            {
+                                NoteExtent(transform * mesh.GetAabb(), group.Key);
+                                streets.Register(mesh, new(rotation.Scaled(Vector3.One * o.Scale), new(p[0], p[1], p[2])));
+                            }
                         }
                     }
                     AddChild(new MultiMeshInstance3D { Multimesh = batch });
@@ -208,6 +252,7 @@ public partial class Atlas : Node3D
             movingSurfaces.AddRange(art.Surfaces);
             GD.Print($"UV controllers {movingSurfaces.Count}");
             PaintGround(world, art, place.Value);
+            foreach (var person in island) person.Settle();
             GD.Print($"Instanced {shown}, unsupported models {failed}, without model {nearby.Count() - shown - failed}, missing textures {art.MissingTextures}");
         }
         MakeMenu();
@@ -217,13 +262,14 @@ public partial class Atlas : Node3D
             throw new NotSupportedException("Schedule sampling requires a supported exterior without recording.");
         if (args.SingleOrDefault(a => a.StartsWith("--watch-time=")) is { } length)
         {
-            if (!args.Contains("--residents") || routine == null || scheduling ||
+            if (!args.Contains("--residents") || routine == null && island.Count == 0 || scheduling ||
                !int.TryParse(length[13..], out int seconds) || seconds <= 0)
-                throw new ArgumentException("Provide a positive observation length in seconds for --residents in Cyrodiil.");
+                throw new ArgumentException("Provide positive seconds for --residents in Cyrodiil or Morrowind.");
             residentTicks = checked(60 * seconds);
         }
         testing = scheduling || args.Contains("--residents") && (clock != null || routine != null || island.Count > 0);
         if (tabletop || args.Contains("--survey") || args.Contains("--observe") || stops.Count > 1) BeginObservation(args);
+        Profile(args);
         if (args.FirstOrDefault(s => s.StartsWith("--rays=")) is { } rays) InspectSurvey(rays[7..]);
         if (DisplayServer.GetName() == "headless" && !testing)
         {

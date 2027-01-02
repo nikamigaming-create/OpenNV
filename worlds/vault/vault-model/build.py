@@ -68,7 +68,7 @@ def model(name, pieces, solid=None):
         top.append(mover)
     hit = -1
     if solid is not None:
-        data, (origin, scale, code, stuff) = nif.collision(*solid)
+        data, (origin, scale, code, stuff, _) = nif.collision(*solid)
         one = f.add('hkPackedNiTriStripsData', data)
         two = f.add('bhkPackedNiTriStripsShape', P('<IIfI3fff3ffi', 0, 0, .1, 0, 1, 1, 1, 0, .1, 1, 1, 1, 0, one))
         three = f.add('bhkMoppBvTreeShape', P('<iI', two, stuff) + bytes(8) + P('<f', 1.) + P('<I3ff', len(code), *origin, scale) + code)

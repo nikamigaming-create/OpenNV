@@ -9,19 +9,9 @@
 #include "opennv_dust_spv.hpp"
 #include "opennv_speck_spv.hpp"
 #include "opennv_mirror.hpp"
-#include "opennv_triangle_spv.hpp"
+#include "opennv_steady.hpp"
 
 namespace dxvk::flat_light {
-struct Api {
-  Rc<vk::DeviceFn> fn;
-  VkDevice dev;
-  uint32_t family;
-  float timestamp;
-  explicit Api(const Rc<DxvkDevice>& device)
-  : fn(device->vkd()), dev(fn->device()), family(device->queues().graphics.queueFamily),
-    timestamp(0) {}
-};
-
 // Timestamp the copy, the interval between submissions (including the
 // external GPU work and both handoffs), and the blend separately.
 struct Stamp : RcObject {
@@ -84,9 +74,8 @@ struct Scene : RcObject {
   VkPipelineLayout layout = VK_NULL_HANDLE;
   VkDescriptorPool pool = VK_NULL_HANDLE;
   VkDescriptorSet set = VK_NULL_HANDLE;
-  VkImage before = VK_NULL_HANDLE;          // the picture as the game left it, for the flashlight and for what glows
-  VkDeviceMemory store = VK_NULL_HANDLE;
-  VkImageView beforeView = VK_NULL_HANDLE;
+  Canvas before;                            // the picture as the game left it, for the flashlight and for what glows; then as we lit it
+  std::optional<Steady> steady;
   VkPipeline compose = VK_NULL_HANDLE, dust = VK_NULL_HANDLE;
   static constexpr VkShaderStageFlags stages = VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_VERTEX_BIT;
 
@@ -122,7 +111,11 @@ struct Scene : RcObject {
     opennv_light::Handle timeline(sync->sharedHandle());
     require(timeline.valid(),"shared timeline export");
     prepareDraws(adapter);
-    if (data.world()) keepPicture(adapter);
+    if (data.world()) before.create(vk,adapter->memoryProperties(),format,{width,height},VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_SAMPLED_BIT);
+    if (data.mode >= Light) {
+      steady.emplace(vk,VkExtent2D{width,height});
+      steady->init(adapter->memoryProperties(),format,shared,data,before.view);
+    }
     prepareDescriptors();
     preparePipelines();
     peer.launch(gpu.value,post.value,timeline.value);
@@ -197,34 +190,6 @@ struct Scene : RcObject {
             handle.valid(), "GPU allocation export");
   }
 
-  template<typename Adapter>
-  void keepPicture(const Adapter& adapter) {
-    VkImageCreateInfo desc = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-    desc.imageType = VK_IMAGE_TYPE_2D;
-    desc.format = format;
-    desc.extent = {width,height,1};
-    desc.mipLevels = desc.arrayLayers = 1;
-    desc.samples = VK_SAMPLE_COUNT_1_BIT;
-    desc.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
-    require(vk.fn->vkCreateImage(vk.dev,&desc,nullptr,&before) == VK_SUCCESS,"picture copy");
-    VkMemoryRequirements req;
-    vk.fn->vkGetImageMemoryRequirements(vk.dev,before,&req);
-    const auto& memory = adapter->memoryProperties();
-    VkMemoryAllocateInfo alloc = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-    alloc.allocationSize = req.size;
-    while (alloc.memoryTypeIndex < memory.memoryTypeCount && !((req.memoryTypeBits & (1u<<alloc.memoryTypeIndex)) &&
-           (memory.memoryTypes[alloc.memoryTypeIndex].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))) ++alloc.memoryTypeIndex;
-    require(alloc.memoryTypeIndex < memory.memoryTypeCount
-            && vk.fn->vkAllocateMemory(vk.dev,&alloc,nullptr,&store) == VK_SUCCESS
-            && vk.fn->vkBindImageMemory(vk.dev,before,store,0) == VK_SUCCESS,"picture copy memory");
-    VkImageViewCreateInfo view = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
-    view.image = before;
-    view.viewType = VK_IMAGE_VIEW_TYPE_2D;
-    view.format = format;
-    view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
-    require(vk.fn->vkCreateImageView(vk.dev,&view,nullptr,&beforeView) == VK_SUCCESS,"picture copy view");
-  }
-
   void prepareDescriptors() {
     constexpr auto storage = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     VkDescriptorSetLayoutBinding entries[] = {
@@ -267,8 +232,8 @@ struct Scene : RcObject {
       writes[i].pBufferInfo = buffers+i;
     }
     vk.fn->vkUpdateDescriptorSets(vk.dev,count,writes,0,nullptr);
-    if (!beforeView) return;
-    VkDescriptorImageInfo kept = {VK_NULL_HANDLE,beforeView,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    if (!before.view) return;
+    VkDescriptorImageInfo kept = {VK_NULL_HANDLE,before.view,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet picture = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
     picture.dstSet = set;
     picture.dstBinding = 5;
@@ -278,52 +243,25 @@ struct Scene : RcObject {
     vk.fn->vkUpdateDescriptorSets(vk.dev,1,&picture,0,nullptr);
   }
 
+  // As in light.glsl: the moon is the only light of the sky that is bluer than it is red.
+  static float night(const Eye& eye) {
+    const float t = std::clamp((eye.sunColour[2]/std::max(eye.sunColour[0],1e-3f)-1.05f)/.15f,0.f,1.f);
+    return t*t*(3-2*t);
+  }
+
   struct Lens {
     View view;
     float nearest, farthest, torch;
     Fog fog;
-    float left, width, top, height;
+    float left, width, top, height, night;
   };
-  static_assert(sizeof(Lens) == 84);
-
-  struct Shader {
-    const Api& vk;
-    VkPipelineShaderStageCreateInfo stage = { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO };
-    template<size_t N>
-    Shader(const Api& api, VkShaderStageFlagBits type, const uint32_t (&words)[N]) : vk(api) {
-      VkShaderModuleCreateInfo info = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
-      info.codeSize = sizeof(words);
-      info.pCode = words;
-      stage.pName = "main";
-      stage.stage = type;
-      require(vk.fn->vkCreateShaderModule(vk.dev,&info,nullptr,&stage.module) == VK_SUCCESS, "lighting shader");
-    }
-    ~Shader() { vk.fn->vkDestroyShaderModule(vk.dev,stage.module,nullptr); }
-  };
+  static_assert(sizeof(Lens) == 88);
 
   void preparePipelines() {
     Shader vs(vk,VK_SHADER_STAGE_VERTEX_BIT,openNvTriangle);
     std::optional<Shader> paint;
     if (data.world()) paint.emplace(vk,VK_SHADER_STAGE_FRAGMENT_BIT,openNvShade);
     else paint.emplace(vk,VK_SHADER_STAGE_FRAGMENT_BIT,openNvCompose);
-    VkPipelineShaderStageCreateInfo shaders[] = {vs.stage,paint->stage};
-    VkPipelineRenderingCreateInfo formats = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
-    formats.colorAttachmentCount = 1;
-    formats.pColorAttachmentFormats = &format;
-    VkPipelineVertexInputStateCreateInfo input = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
-    VkPipelineInputAssemblyStateCreateInfo tri = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO };
-    tri.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-    VkViewport viewport = {0.f, 0.f, float(width), float(height), 0.f, 1.f};
-    VkRect2D scissor = {{0,0},{width,height}};
-    VkPipelineViewportStateCreateInfo view = { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO };
-    view.viewportCount = view.scissorCount = 1;
-    view.pViewports = &viewport;
-    view.pScissors = &scissor;
-    VkPipelineRasterizationStateCreateInfo raster = { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO };
-    raster.lineWidth = 1.f;
-    raster.polygonMode = VK_POLYGON_MODE_FILL;
-    VkPipelineMultisampleStateCreateInfo samples = { VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
-    samples.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
     VkPipelineColorBlendAttachmentState blend = {};
     blend.blendEnable = VK_TRUE;
     blend.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT;
@@ -331,30 +269,12 @@ struct Scene : RcObject {
     blend.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     if (data.world()) blend.dstColorBlendFactor = VK_BLEND_FACTOR_SRC1_COLOR;
     blend.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-    VkPipelineColorBlendStateCreateInfo colour = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
-    colour.attachmentCount = 1;
-    colour.pAttachments = &blend;
-    VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO };
-    info.pNext = &formats;
-    info.stageCount = 2;
-    info.pStages = shaders;
-    info.pVertexInputState = &input;
-    info.pInputAssemblyState = &tri;
-    info.pViewportState = &view;
-    info.pRasterizationState = &raster;
-    info.pMultisampleState = &samples;
-    info.pColorBlendState = &colour;
-    info.layout = layout;
-    require(vk.fn->vkCreateGraphicsPipelines(vk.dev,VK_NULL_HANDLE,1,&info,nullptr,&compose) == VK_SUCCESS,
-            "lighting blend pipeline");
+    compose = painter(vk,{width,height},vs,*paint,layout,{format},{blend});
     if (data.mode < Light) return;
     // Bits of dust are small bright spots on top of the finished picture.
     Shader corners(vk,VK_SHADER_STAGE_VERTEX_BIT,openNvSpeck), spot(vk,VK_SHADER_STAGE_FRAGMENT_BIT,openNvDust);
-    VkPipelineShaderStageCreateInfo specks[] = {corners.stage,spot.stage};
-    info.pStages = specks;
     blend.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
-    require(vk.fn->vkCreateGraphicsPipelines(vk.dev,VK_NULL_HANDLE,1,&info,nullptr,&dust) == VK_SUCCESS,
-            "dust pipeline");
+    dust = painter(vk,{width,height},corners,spot,layout,{format},{blend});
   }
 
   ~Scene() {
@@ -366,9 +286,7 @@ struct Scene : RcObject {
     if (pool) vk.fn->vkDestroyDescriptorPool(vk.dev, pool, nullptr);
     if (layout) vk.fn->vkDestroyPipelineLayout(vk.dev, layout, nullptr);
     if (bindings) vk.fn->vkDestroyDescriptorSetLayout(vk.dev, bindings, nullptr);
-    if (beforeView) vk.fn->vkDestroyImageView(vk.dev,beforeView,nullptr);
-    if (before) vk.fn->vkDestroyImage(vk.dev,before,nullptr);
-    if (store) vk.fn->vkFreeMemory(vk.dev,store,nullptr);
+    before.destroy(vk);
     for (auto buffer : {shared,mail}) if (buffer) vk.fn->vkDestroyBuffer(vk.dev,buffer,nullptr);
     for (auto memory : {allocation,mailbox}) if (memory) vk.fn->vkFreeMemory(vk.dev,memory,nullptr);
   }
@@ -547,27 +465,28 @@ struct Scene : RcObject {
     stamp(2);
     handoff(write,false,true);
     const bool torch = world && world->eye.flashlight > 0;
-    if (torch || data.mode >= Light) {
+    auto keepPicture = [&] {
       auto step = [&](VkImageMemoryBarrier2 b) {
         VkDependencyInfo dep = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
         dep.imageMemoryBarrierCount = 1;
         dep.pImageMemoryBarriers = &b;
         f->vkCmdPipelineBarrier2(cmd,&dep);
       };
-      const VkImageSubresourceRange all = {VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
       constexpr auto painted = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, from = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
       step(image(dst->handle(),colours,painted,from,copy,VK_ACCESS_2_TRANSFER_READ_BIT));
-      step(image(before,all,VK_IMAGE_LAYOUT_UNDEFINED,to,copy,VK_ACCESS_2_TRANSFER_WRITE_BIT));
+      step(image(before.image,Canvas::all,VK_IMAGE_LAYOUT_UNDEFINED,to,copy,VK_ACCESS_2_TRANSFER_WRITE_BIT));
       VkImageCopy whole = {};
       whole.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT,0,colours.baseArrayLayer,1};
       whole.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};
       whole.extent = {width,height,1};
-      f->vkCmdCopyImage(cmd,dst->handle(),from,before,to,1,&whole);
-      step(image(before,all,to,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,VK_ACCESS_2_SHADER_SAMPLED_READ_BIT));
+      f->vkCmdCopyImage(cmd,dst->handle(),from,before.image,to,1,&whole);
+      step(image(before.image,Canvas::all,to,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,VK_ACCESS_2_SHADER_SAMPLED_READ_BIT));
       step(image(dst->handle(),colours,from,painted,colour,VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT|VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT));
-    }
+    };
+    if (torch || data.mode >= Light) keepPicture();
     const Eye eye = world ? world->eye : Eye{};
-    const Lens lens{data,world ? eye.nearest : 1.f,world ? eye.farthest : 1.f,torch ? 1.f : 0.f,fog,eye.left,eye.width,eye.top,eye.height};
+    const float late = world && !eye.indoors && data.mode >= Light ? night(eye) : 0.f;
+    const Lens lens{data,world ? eye.nearest : 1.f,world ? eye.farthest : 1.f,torch ? 1.f : 0.f,fog,eye.left,eye.width,eye.top,eye.height,late};
     f->vkCmdPushConstants(cmd,layout,stages,0,sizeof(lens),&lens);
     VkRenderingAttachmentInfo output = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     output.imageView = attachment;
@@ -584,6 +503,15 @@ struct Scene : RcObject {
     f->vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&set,0,nullptr);
     f->vkCmdDrawIndirect(cmd,draws,0,1,sizeof(VkDrawIndirectCommand));
     if (dust) {
+      // The bits of dust come last: they are too small and quick to be steadied.
+      f->vkCmdEndRendering(cmd);
+      if (world->steady) {
+        keepPicture();
+        steady->record(cmd,attachment,world->straight(),world->aside,data.bits);
+      }
+      f->vkCmdBeginRendering(cmd,&rendering);
+      f->vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&set,0,nullptr);
+      f->vkCmdPushConstants(cmd,layout,stages,0,sizeof(lens),&lens);
       f->vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,dust);
       f->vkCmdDrawIndirect(cmd,draws,sizeof(VkDrawIndirectCommand),1,sizeof(VkDrawIndirectCommand));
     }
@@ -624,6 +552,7 @@ struct Controller {
     strength = .01f * float(std::clamp(config.getOption<int32_t>("d3d9.openNvRayStrength", 75), 0, 150));
     air = .01f * float(std::clamp(config.getOption<int32_t>("d3d9.openNvRayAir", 100), 0, 300));
     head = config.getOption<int32_t>("d3d9.openNvRayHeadMount", 0) != 0;
+    steady = config.getOption<bool>("d3d9.openNvRaySteady", true);
     mode = std::clamp(config.getOption<int32_t>("d3d9.openNvRayView", 0), int32_t(Contact), int32_t(LightView));
     Logger::info(str::format("d3d9.rays requested, strength ", strength, " mode ", mode));
     if (timers) {
@@ -641,9 +570,9 @@ struct Controller {
   int32_t choose() {
     if (control.empty() || (asked++)%16) return mode;
     if (FILE* file = std::fopen(control.c_str(),"r")) {
-      int wanted = mode, mount = head;
-      if (std::fscanf(file,"%d %d",&wanted,&mount) >= 1 && wanted >= Off && wanted <= LightView
-          && (wanted < Shadows || game::supported())) { mode = wanted; head = mount != 0; }
+      int wanted = mode, mount = head, calm = steady;
+      if (std::fscanf(file,"%d %d %d",&wanted,&mount,&calm) >= 1 && wanted >= Off && wanted <= LightView
+          && (wanted < Shadows || game::supported())) { mode = wanted; head = mount != 0; steady = calm != 0; }
       std::fclose(file);
     }
     return mode;
@@ -652,7 +581,6 @@ struct Controller {
 
   // The game narrows the lens of this same camera for the hands before it
   // clears the depth, so the camera is noted while the world is being drawn.
-  static constexpr uint32_t WorldDraws = 24;
   std::optional<Eye> camera;
   // Of the widest targets in this picture, the world is the one with the most
   // draws. What water mirrors is narrower, and its shimmer has fewer draws.
@@ -660,7 +588,16 @@ struct Controller {
   uint32_t most = 0, widest = 0;
   Fog fog;                 // what most draws of this picture say
   uint32_t votes = 0;
-  void drew(const void* target, uint32_t width, const float* constants) {
+  const void* worldTexture = nullptr;
+  Rc<DxvkImageView> worldView;
+  Rc<DxvkImage> worldDepth;
+  void leave() {
+    world = worldTexture = nullptr;
+    worldView = nullptr;
+    worldDepth = nullptr;
+  }
+  // Says whether this target has just become the world of this picture.
+  bool drew(const void* target, uint32_t width, const float* constants) {
     if (mode >= Light && width >= widest) {
       if (const auto said = Fog::from(constants)) {
         if (fog == *said) ++votes;
@@ -668,34 +605,78 @@ struct Controller {
         else { fog = *said; votes = 1; }
       }
     }
-    if (++draws < WorldDraws || width < widest) return;
-    if (width > widest) { widest = width; most = 0; world = nullptr; }
-    if (draws <= most) return;
+    // Close to a door or a wall hardly anything is drawn, so even one thing that leaves its depth counts.
+    ++draws;
+    if (width < widest) return false;
+    if (width > widest) { widest = width; most = 0; leave(); }
+    if (draws <= most) return false;
     most = draws;
-    if (std::exchange(world,target) == target) return;
-    if (mode < Shadows || disabled) return;
+    if (std::exchange(world,target) == target) return false;
+    if (mode < Shadows || disabled) return true;
     game::Snapshot glance;
     game::Reader reader{vertexClass,indexClass,glance};
     camera.reset();
     if (game::guarded(&reader,&game::Reader::glimpse) > 0) camera = glance.eye;
+    return true;
   }
 
-  // A test wants to know why a picture came without light.
-  std::string clears;
+  // The world of the next picture is most likely drawn where this one was. Only that is drawn aside, and only until it is lit:
+  // the hands, the menus and the shadow maps stay where they are.
+  bool steady = true;
+  const void* aimed = nullptr;
+  Nudge aside;
+  uint32_t turn = 0;
+  // Finer textures only while pictures are laid on top of each other. Without that they would sparkle.
+  float finer() const { return aimed ? -.6f : 0.f; }
+  Nudge nudge(const void* target) const { return aimed && target == aimed && !shaded ? aside : Nudge{}; }
+
+  // A test wants to know how one picture came about: its surfaces, clears and copies, two seconds apart.
+  std::string story;
   bool lit = false;
-  uint32_t dark = 0;
+  uint32_t presents = 0, lights = 0;
+  std::atomic<uint32_t> passes = 0;
+  bool telling() const { return timers && mode >= Shadows && presents%120 == 1 && story.size() < 3000; }
+  template<class... Parts> void tell(const Parts&... parts) { if (telling()) story += str::format(" ",parts...); }
+  static uint32_t name(const void* surface) { return uint32_t(uintptr_t(surface)>>4)&0xFFF; }
   void cleared(uint32_t count, uint32_t flags, float z, const void* target, uint32_t width) {
-    if (timers && mode >= Shadows && dark%120 == 1 && clears.size() < 600)
-      clears += str::format(" [", width, " flags ", flags, " z ", z, " rects ", count, target == world ? " world" : "", camera ? " camera" : "", "]");
+    tell("clear#",name(target),"/",width," flags ",flags," z ",z," rects ",count,camera ? " camera" : "",";");
   }
-  void missing() {
+  // Everybody's log says when the light stays away for more than a second while the world is drawn, and why.
+  std::atomic<uint64_t> lastPass = 0;
+  std::atomic<const char*> missed = nullptr;
+  uint64_t worldSince = 0, wentOut = 0;
+  void watch() {
+    const uint64_t now = GetTickCount64();
+    if (!world || mode < Shadows) { worldSince = 0; return; }
+    if (!worldSince) worldSince = now;
+    const uint64_t pass = lastPass;
+    if (wentOut && pass > wentOut) {
+      Logger::info(str::format("d3d9.rays light back after ",pass-wentOut," ms"));
+      wentOut = 0;
+    }
+    const uint64_t since = std::max(pass,worldSince);
+    if (wentOut || now-since <= 1000) return;
+    wentOut = since;
+    const char* reason = missed.load();
+    if (disabled) reason = "switched off after an error, see above";
+    else if (!shaded) reason = "the end of the world's picture was not found";
+    Logger::warn(str::format("d3d9.rays light stopped for over a second: ",reason ? reason : "unknown"));
+  }
+  // Says whether the textures have to be looked up anew, because the steadying has begun or ended.
+  bool missing() {
+    watch();
+    const float before = finer();
+    aimed = lit && steady && mode >= Light && !disabled ? world : nullptr;
+    aside = aimed ? Nudge::at(++turn) : Nudge{};
     if (timers && mode >= Shadows) {
-      if (lit) dark = 0;
-      else if (dark++%120 == 1)
-        Logger::info(str::format("d3d9.rays no light: shaded ", shaded, " widest ", widest, " most ", most, " camera ", camera.has_value(), " clears", clears));
+      if (!story.empty())
+        Logger::info(str::format("d3d9.rays story lit ", lit, " world#", name(world), "/", widest, " most ", most, " camera ", camera.has_value(), ":", story));
+      lights += lit;
+      if (++presents%60 == 0) Logger::info(str::format("d3d9.rays tally looks ", std::exchange(lights,0), " passes ", passes.exchange(0), " of 60"));
     }
     lit = false;
-    clears.clear();
+    story.clear();
+    return finer() != before;
   }
 
   // Has the light of the place stood still for the last two seconds? The
@@ -726,7 +707,8 @@ struct Controller {
   // Look at the game's scene on the thread that is drawing it.
   std::shared_ptr<WorldFrame> look(IDirect3DVertexBuffer9* vertices, IDirect3DIndexBuffer9* indices,
                                    IDirect3DBaseTexture9* const* textures, size_t count) {
-    if (mode < Shadows || disabled || !camera) return nullptr;
+    if (mode < Shadows || disabled) return nullptr;
+    if (!camera) { missed = "the game's camera could not be read"; return nullptr; }
     if (vertices) vertexClass = game::at<void*>(vertices,0);
     if (indices) indexClass = game::at<void*>(indices,0);
     for (size_t i=0; i<count && !textureClass; ++i)
@@ -742,11 +724,13 @@ struct Controller {
       Logger::warn("d3d9.rays disabled: the game's scene could not be read");
       disabled = true;
     }
-    if (found <= 0) return nullptr;
+    if (found <= 0) { missed = "the game's scene is empty"; return nullptr; }
     auto frame = std::make_shared<WorldFrame>();
     const auto read = high_resolution_clock::now();
     mirror.update(snapshot,worker,*frame);
     lit = true;
+    frame->steady = steady && mode >= Light;
+    if (aimed && aimed == world) frame->lean(aside,float(widest));
     frame->eye.reach = 20000.f;
     frame->eye.air = air;
     frame->eye.memory = settled(frame->eye) ? 512 : 48;
@@ -809,7 +793,7 @@ struct Controller {
           " probes ", divide(w,view.step)*divide(h,view.step)));
       }
       // Meshes meant for the previous worker cannot be used by this one.
-      if (world && world->epoch != epoch) return;
+      if (world && world->epoch != epoch) { missed = "the tracing program starts again"; return; }
       Rc<Stamp> stamp;
       if (timers && scene->vk.timestamp > 0 && !(frames%30)) {
         const auto& p = *scene->peer.packet;
@@ -818,6 +802,8 @@ struct Controller {
         stamp = new Stamp(scene->vk,frames,std::move(notes));
       }
       scene->record(ctx,device,target,depth,stamp,world.get(),air);
+      ++passes;
+      lastPass = GetTickCount64();
       if (!frames++) Logger::info("d3d9.rays first hardware ray query pass recorded");
     } catch (const std::exception& e) {
       Logger::warn(str::format("d3d9.rays disabled: ",e.what()));

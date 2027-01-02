@@ -41,6 +41,27 @@ if (-not (Test-Path -LiteralPath $Godot -PathType Leaf)) {
     throw "Godot executable is missing: $Godot"
 }
 
+# The viewer uses the same native scene materials as the game. Godot logs
+# missing global uniforms on every draw, including for sampler defaults.
+function Get-ShaderDefaults([string]$Project) {
+    $settings = Get-Content -LiteralPath $Project -Raw
+    $globals = @{}
+    $capacity = [regex]::Match($settings, '(?m)^limits/global_shader_variables/buffer_size=(\d+)\r?$')
+    if (!$capacity.Success) { throw "No shader instance capacity in $Project" }
+    foreach ($entry in [regex]::Matches($settings, '(?m)^(opennv_\w+)=\{([^}]+)\}')) {
+        $globals.Add($entry.Groups[1].Value, $entry.Groups[2].Value.Replace("`r", ''))
+    }
+    if (!$globals.Count) { throw "No shader globals found in $Project" }
+    $globals.Add('instance_capacity', $capacity.Groups[1].Value)
+    return $globals
+}
+$nativeGlobals = Get-ShaderDefaults (Join-Path $repository 'runtime/project.godot')
+$viewerGlobals = Get-ShaderDefaults (Join-Path $repository 'tools/Miniatures/project.godot')
+foreach ($key in $nativeGlobals.Keys) {
+    if ($viewerGlobals[$key] -cne $nativeGlobals[$key]) { throw "Miniatures shader default missing or different for $key" }
+}
+& (Join-Path $repository 'tools/Miniatures/Test-WorldSet.ps1')
+
 $validatedGodotVersion = Assert-OpenNVGodotVersion -Executable $Godot
 Write-Host "OPENNV_GODOT_TOOLCHAIN version=$validatedGodotVersion"
 

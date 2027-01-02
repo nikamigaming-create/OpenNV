@@ -1,6 +1,8 @@
 """The few things done to boards of numbers that need the neighbours of every square."""
 import numpy as np
 
+MANY = 2 ** 20                            # points made at once, so that a whole town does not fill the memory
+
 
 def shifted(board, down, right):
     """The board moved by whole squares, with its edge repeated where nothing comes in."""
@@ -47,12 +49,20 @@ def distance(full):
     return np.hypot(row - rows, column - columns)
 
 
-def dots(corners, apart):
-    """Points all over some triangles, close enough that no square between them is missed."""
+def scattered(corners, apart):
+    """Points all over some triangles, close enough that no square between them is missed: the numbers of some triangles, and the points of each."""
     longest = max(np.linalg.norm(corners[:, i] - corners[:, i - 1], axis=1).max() for i in range(3)) if len(corners) else 0
     long = np.max([np.linalg.norm(corners[:, i] - corners[:, i - 1], axis=1) for i in range(3)], axis=0)
     for parts in range(1, int(np.ceil(longest / apart)) + 1):
-        some = corners[(long <= parts * apart) & (long > (parts - 1) * apart)]
-        if not len(some): continue
+        which = np.nonzero((long <= parts * apart) & (long > (parts - 1) * apart))[0]
+        if not len(which): continue
         shares = np.array([(i, j, parts - i - j) for i in range(parts + 1) for j in range(parts + 1 - i)]) / parts
-        yield np.einsum('si,nij->nsj', shares, some).reshape(-1, 3)
+        few = max(1, MANY // len(shares))
+        for first in range(0, len(which), few):
+            some = which[first:first + few]
+            yield some, np.einsum('si,nij->nsj', shares, corners[some])
+
+
+def dots(corners, apart):
+    """The same points without the triangles they belong to."""
+    for _, points in scattered(corners, apart): yield points.reshape(-1, 3)

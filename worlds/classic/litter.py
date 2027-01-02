@@ -46,10 +46,10 @@ def reach(solid,most):
         far[wide&~now]=n;now=wide
     return far
 
-def scatter(paths,refs):
-    """Rows for the plugin writer: (form, x, y, z, yaw, scale)."""
+def scatter(paths,refs,arrivals=()):
+    """Rows for the plugin writer: (form, x, y, z, yaw, scale). ``arrivals``: where somebody stands who comes out of a house."""
     known=forms();bottom=boxes();out=[];told={};missing=set();rng=np.random.default_rng(2077)
-    doors=np.array([r[1][:2] for r in refs if '_door_' in r[0]] or [(1e9,1e9)]);things=np.array([r[1][:2] for r in refs if '_cell_' not in r[0] and '_floor_' not in r[0]] or [(1e9,1e9)])
+    doors=np.array([r[1][:2] for r in refs if '_door_' in r[0]]+[at[:2] for at in arrivals] or [(1e9,1e9)]);things=np.array([r[1][:2] for r in refs if '_cell_' not in r[0] and '_floor_' not in r[0]] or [(1e9,1e9)])
     for name,lo,open_,solid,level in paths.yards:
         much=next((v for k,v in HOW if k in name),.4)
         if much<=0 or not open_.any():continue

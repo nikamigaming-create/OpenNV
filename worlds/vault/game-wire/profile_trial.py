@@ -28,6 +28,35 @@ def active(rows):
     return names
 
 
+def player_copy(folder):
+    """The mods of an installed playtest in its own order. The trial brings the first two itself, in the same build."""
+    rows = (folder / 'profile/modlist.txt').read_text(encoding='utf-8-sig').splitlines()
+    names = [row[1:] for row in rows if row.startswith('+')]
+    if names[:2] != ['OpenNV Smooth Land', 'OpenNV Headset Compatibility'] or STEREO in names:
+        raise ValueError('Unexpected order in the playtest')
+    return names[2:]
+
+
+def newest_save(folder):
+    """The newest save and what belongs to it."""
+    last = max(folder.glob('*.fos'), key=lambda file: file.stat().st_mtime)
+    return [file for file in (last, last.with_suffix('.nvse')) if file.is_file()]
+
+
+def added_mod(source, folder, profile):
+    """One more mod on top of the player's own, last in the order, tried before it goes into their copy."""
+    plugins = sorted(file.name for file in source.glob('*.esp'))
+    name = 'Added ' + source.name
+    private_copy(source, safe_child(folder, name))
+    for order in ('loadorder.txt', 'plugins.txt'):
+        lines = (profile / order).read_text(encoding='utf-8-sig').splitlines()
+        if not plugins or {line.casefold() for line in lines} & {plugin.casefold() for plugin in plugins}:
+            raise ValueError('Expected a mod with plugins that the player does not have yet')
+        (profile / order).write_text('\n'.join([*lines, *plugins]) + '\n', encoding='utf-8')
+    print('Added mod', source.name, plugins, flush=True)
+    return name
+
+
 def private_copy(source, destination):
     """Native settings, DLLs and scripts are local. Bulk game data stays read-only."""
     destination.mkdir()
@@ -54,14 +83,20 @@ def stage(root, hall, mods, trial):
         path.mkdir(parents=True)
     for file in ('usvfs_x64.dll', 'usvfs_x86.dll', 'usvfs_proxy_x64.exe', 'usvfs_proxy_x86.exe'):
         shutil.copyfile(flat.REAL / file, flat.HOME / file)
-    rows = (PROFILE / 'modlist.txt').read_text(encoding='utf-8-sig').splitlines()
-    names = active(rows)
+    home, origin = HOME, PROFILE
+    if theirs := os.environ.get('FC_PLAYER_COPY'):
+        home, origin = Path(theirs), Path(theirs) / 'profile'
+        names = player_copy(home)
+        for file in newest_save(origin / 'saves'):
+            shutil.copyfile(file, profile / 'saves' / file.name)
+    else:
+        names = active((PROFILE / 'modlist.txt').read_text(encoding='utf-8-sig').splitlines())
     for name in names:
-        source = safe_child(HOME / 'mods', name)
+        source = safe_child(home / 'mods', name)
         if (source / 'NVSE/Plugins/TTWVR.dll').exists():
             raise ValueError('Another VR installation in the active profile')
         private_copy(source, safe_child(folder, name))
-    shutil.copytree(HOME / 'overwrite', flat.HOME / 'overwrite', copy_function=shutil.copyfile)
+    shutil.copytree(home / 'overwrite', flat.HOME / 'overwrite', copy_function=shutil.copyfile)
     if (flat.HOME / 'overwrite/NVSE/Plugins/TTWVR.dll').exists():
         raise ValueError('Unexpected extra renderer')
     # The controller and quest-greeting helper add no ESM/ESP. Retain all
@@ -96,7 +131,9 @@ def stage(root, hall, mods, trial):
         shutil.copyfile(hall / script, folder / 'Test' / script)
         extra.insert(0, 'Test')
     for file in ('loadorder.txt', 'plugins.txt'):
-        shutil.copyfile(PROFILE / file, profile / file)
+        shutil.copyfile(origin / file, profile / file)
+    if theirs and os.environ.get('ADDED_MOD'):
+        names.insert(0, added_mod(Path(os.environ['ADDED_MOD']).resolve(strict=True), folder, profile))
     import ordered_plugins
     layers = [flat.HOME / 'overwrite', *(folder / n for n in [*extra, *names]), root / 'game/Data']
     if ordered_plugins.stage(profile, layers, folder / ordered_plugins.FOLDER):
@@ -105,7 +142,7 @@ def stage(root, hall, mods, trial):
                                          encoding='utf-8')
     wishes = [('SLocalSavePath', '__MO_Saves\\\\'), ('bMusicEnabled', 0), ('fDefaultMasterVolume', 0),
               ('fMainMenuMusicVolume', 0), ('fDefaultRadioVolume', 0), *trial.WISHES]
-    flat.settings(PROFILE, profile, trial.DISPLAY, wishes)
+    flat.settings(origin, profile, trial.DISPLAY, wishes)
     if look := os.environ.get('FC_PLAYER_LOOK'):
         import sys
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'flat-dxvk'))

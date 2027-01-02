@@ -50,4 +50,12 @@ def records(voices):
         voice = sub('VTCK', voices[recruit.folder])
         whole = made[24:].replace(voice, sub('SNAM', P('<IB3x', PLAYER, 0)) + voice, 1)
         people += made[:4] + P('<I', len(whole)) + made[8:24] + whole
-    return {'NPC_': people} | orders.records(ORDERS, 'Tac')
+    return {'NPC_': people} | shared()
+
+
+def shared():
+    """The orders of the shared squad, which only keeps farther away here: the player has room to talk even when all five came through a door."""
+    made = orders.records(ORDERS, 'Tac')
+    usual, farther = (orders.package(ORDERS + 1, 'TacSquadFollow', orders.FOLLOW, distance, orders.SWIM | orders.RUN) for distance in (300, 500))
+    if not made['PACK'].startswith(usual): raise ValueError('The shared squad follow package has changed')
+    return made | {'PACK': farther + made['PACK'][len(usual):]}

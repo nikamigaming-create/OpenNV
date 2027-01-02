@@ -294,8 +294,9 @@ public partial class Atlas
         {
             foreach (var person in island)
                 person.Tick((float)delta, testing || camera.IsPositionInFrustum(person.Root.GlobalPosition + Vector3.Up * .007f));
-            if (testing && ++ticks == 300)
+            if (testing && ++ticks == residentTicks)
             {
+                foreach (var person in island) person.Report();
                 int count = island.Count(w => w.Walked > 10);
                 GD.Print($"Population {island.Count} moved {count}");
                 GetTree().Quit(count == 0 ? 1 : 0);
@@ -306,6 +307,8 @@ public partial class Atlas
             TickCitizens((float)delta);
             if (checkingSight) TestView(delta);
         }
+        foreach (var actor in modern.Values)
+            if (actor.Root.IsVisibleInTree()) actor.Advance((float)delta);
         if (clock == null) return;
         state!.ObserveSandboxProcessClock(GetTree().Paused);
         clock.AdvanceSimulation((float)delta);

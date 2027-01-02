@@ -125,7 +125,7 @@ def model(who):
     return static('GizmoDesk',meshes,(np.concatenate(V),np.concatenate(T)),seats=seats),meshes
 
 
-def furnish(folk,who,town,spot,folder):
+def furnish(folk, who, town, spot, folder, home):
     """The desk, its lamplight and the order to sit there, as records. Gives where the person starts and which way they look."""
     import math
     from ..crosscountry import records as R
@@ -162,7 +162,8 @@ def furnish(folk,who,town,spot,folder):
     made['PACK']+=rec('PACK',pack,out)
     side=np.array([way[1],-way[0]])
     lamp=np.array([x,y])+way*.80*M+side*.48*M
-    town.people+=[ref(here,furn,(float(x),float(y),z),yaw,name=name+'Desk1',persist=True),ref(glow,light,(float(lamp[0]),float(lamp[1]),z+1.0*M),0,name=name+'Lamp1',persist=True)]
+    town.put(home, ref(here, furn, (float(x), float(y), z), yaw, name=name+'Desk1', persist=True))
+    town.put(home, ref(glow, light, (*lamp, z + M), name=name+'Lamp1', persist=True))
     return (float(x),float(y),z+6),yaw
 
 

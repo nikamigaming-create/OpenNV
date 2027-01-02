@@ -18,9 +18,10 @@ layout(push_constant) uniform View {
     float torch;        // is the flashlight on
     float fogFar, fogSpan, fogPower, fogRed, fogGreen, fogBlue;
     float left, width, top, height;
+    float night;        // the game's own fog darkens with the land
 } view;
 layout(set=0, binding=0, std430) readonly buffer Depth { uint depth[]; };
-layout(set=0, binding=3, std430) readonly buffer Shade { uint result[]; };   // depth, share, air, flashlight, light, what the air lets through
+layout(set=0, binding=3, std430) readonly buffer Shade { uint result[]; };   // depth, share, air, flashlight, light, what the air lets through, movement
 layout(set=0, binding=5) uniform texture2D picture;                             // before the rays, for the flashlight and what glows
 layout(location=0, index=0) out vec4 air;
 layout(location=0, index=1) out vec4 share;
@@ -69,7 +70,7 @@ void main() {
     for (int y=-1; y<=1; ++y) for (int x=-1; x<=1; ++x) {
         ivec2 k = block+ivec2(x,y);
         if (any(lessThan(k,ivec2(0))) || any(greaterThanEqual(k,count))) continue;
-        int at = 6*(k.y*count.x+k.x);
+        int at = 7*(k.y*count.x+k.x);
         vec2 delta = vec2(k*view.downsample+view.downsample/2-p)/float(view.downsample);
         float weight = exp2(-.9*dot(delta,delta)-60.*abs(uintBitsToFloat(result[at])-z)/z)+1e-7;
         total += weight;
@@ -86,6 +87,7 @@ void main() {
         float thick = fogged(gl_FragCoord.xy,z);
         fog = min(drawn,vec3(view.fogRed,view.fogGreen,view.fogBlue)*thick);
         drawn -= fog;
+        fog *= 1.-.5*view.night;
         given *= 1.-.95*thick;
     }
     // Nothing throws back more light than falls on it. What is brighter than

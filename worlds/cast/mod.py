@@ -17,7 +17,7 @@ from ..crosscountry import records as R
 from ..names import MAKER
 from . import native
 from .suit import suit
-from .texture import save
+from .texture import highlights, save
 
 PLUGIN = 'CastTest.esp'
 RACE_OF, SUIT_OF, OUR_PLACE = 0x19, 0x104184, 'FCWorlds\\Cast'
@@ -46,6 +46,8 @@ def record(kind, form, rows):
 class Looks:
     """The files of one person and the records that name them."""
 
+    SEX = b'MNAM'                                # the half of a race that holds his head. FNAM is hers
+
     def __init__(self, name, parts, folder, first):
         self.name, self.parts, self.folder = name, parts, folder
         self.forms = {kind: first + k for k, kind in enumerate(('race', 'hair', 'eyes', 'beard', 'brows', 'suit'))}
@@ -53,9 +55,9 @@ class Looks:
     def path(self, part):
         return f'{OUR_PLACE}\\{self.name}_{part}'
 
-    def drawn(self, part, colour, bumps):
+    def drawn(self, part, colour, bumps, cut=0):
         """Saves the pictures of a part and gives their names."""
-        save(self.folder/'textures'/self.path(part), colour, bumps)
+        save(self.folder/'textures'/self.path(part), colour, bumps, cut)
         return [f'textures\\{self.path(part)}{end}.dds' for end in ('', '_n')]
 
     def dress(self, bones, parts):
@@ -64,7 +66,11 @@ class Looks:
 
     def write(self):
         for part, (piece, colour, bumps, kind) in self.parts.items():
-            pictures = self.drawn(part, colour, bumps)
+            strands = kind in ('hair', 'beard') and colour.shape[2] == 4
+            pictures = self.drawn(part, colour, bumps, native.CUT / 255 if strands else 0)
+            if strands:
+                save(self.folder/'textures'/(self.path(part) + '_hl'), highlights(colour))
+                pictures.append(f'textures\\{self.path(part)}_hl.dds')
             mesh = self.folder/'meshes'/self.path(part)
             mesh.parent.mkdir(parents=True, exist_ok=True)
             if kind == 'head':
@@ -92,7 +98,7 @@ class Looks:
                 sex = tag
             elif tag == b'INDX':
                 part = R.ui(value)
-            own = on_head and sex == b'MNAM' and part in PARTS
+            own = on_head and sex == self.SEX and part in PARTS
             if own and tag == b'MODL':
                 rows.append((tag, self.path(PARTS[part]) + '.nif'))
                 if part in (6, 7):

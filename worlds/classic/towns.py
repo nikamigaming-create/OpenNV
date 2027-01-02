@@ -6,6 +6,7 @@ as ``junktown`` does. In all others people talk, trade insults and remember, and
 import json,pickle,re,struct,textwrap
 import time
 from types import SimpleNamespace
+from ..crosscountry.records import body,fields,records
 from . import intcode,owned,quests
 from .deaths import Deaths
 from .handling import MACHINE,Handling
@@ -14,9 +15,9 @@ from .speech import TITLES
 
 class Towns:
     """The towns in which nothing but talk and the quest list has been carried over. ``STILL`` are scripts without anybody to talk to, ``SHOP`` what
-    a shopkeeper deals in, ``ROOMS`` whether its people may be put indoors, and ``LOOPS`` its running scripts with the frames
+    a shopkeeper deals in, and ``LOOPS`` its running scripts with the frames
     between two runs and what they run in."""
-    STILL,SHOP,ROOMS,LOOPS=(),0,True,(('Quests',60,1),)
+    STILL, SHOP, LOOPS = (), 0, (('Quests', 60, 1),)
     def __init__(self,speech):
         self.s=speech;self.map='';self.maps={};self.voices={}
     def ranks(self,script):
@@ -27,7 +28,7 @@ class Towns:
         here=self.maps.setdefault(self.map,[]);self.voices.setdefault(script,[])
         if script not in here:here.append(script)
         if voice not in self.voices[script]:self.voices[script].append(voice)
-    def stand(self,form,script,xyz,yaw,kind,flags=0):
+    def stand(self, form, script, xyz, yaw, kind, flags=0, home=None):
         """The name events know somebody by, or nothing when they are placed like everybody else."""
     def story(self,save):
         """What happens around the conversations, as scripts, and the records that needs."""
@@ -157,9 +158,16 @@ def keep(talk,places,handling,stage,folder,items,before):
     state=[(type(place),{n:v for n,v in vars(place).items() if n not in ('s','folk')}) for place in places]
     (folder/'talk.pickle').write_bytes(pickle.dumps(dict(places=state,ranks=dict(talk.factions),items=items,before=before,own=talk.own,handled=(handling.known,handling.forms),stage=stage)))
 
+def numbered(talk,plugin):
+    """Every variable of a finished plugin keeps its number: scripts and saved games know it by that."""
+    for tag,number,flags,at,size,_ in records(plugin,tops=(b'GLOB',)):
+        if tag!=b'GLOB' or not 0x381000<=number&0xffffff<0x3a0000:continue
+        row=dict(fields(body(plugin,flags,at,size)));name=row[b'EDID'].rstrip(b'\0').decode('cp1252')
+        talk.vars[name]=number,struct.unpack('<f',row[b'FLTV'])[0];talk.var_names[number]=name
+
 def again(campaign):
     """Only the conversations and the towns' scripts, put into the world that is already built."""
-    from . import by_number
+    from . import by_number,waiting
     from .build import BASE,BOOKS,GAME,described,output,plugin
     from ..crosscountry.records import group
     from .people import THINGS
@@ -170,6 +178,7 @@ def again(campaign):
     if not hasattr(was['stage'], 'brought'):
         raise ValueError(f'{campaign} predates actor creation. Rebuild the land before refreshing quest scripts.')
     talk=Speech(campaign,key,was['own'],was['items'],THINGS);talk.factions.update(was['ranks']);places=[]
+    numbered(talk,(data/esp).read_bytes());waiting.wake(data)
     for kind,state in was['places']:
         place=kind.__new__(kind);place.__dict__.update(state,s=talk,folk=SimpleNamespace(items=was['items']));places.append(place)
     handling=Handling(talk,None);handling.known,handling.forms=was['handled'];out=speak(talk,places,data,esp,handling,was['stage']);raw=(data/esp).read_bytes();p=24+struct.unpack_from('<I',raw,4)[0];head=raw[:p];parts=[];seen=set()
@@ -180,6 +189,7 @@ def again(campaign):
     assert set(out)<=seen,set(out)-seen
     last,=struct.unpack_from('<I',head,24+6+8);(data/esp).write_bytes(plugin(b''.join(parts),max(last,(talk.info&0xffffff)+1),described(BOOKS[campaign][2])))
     by_number.rewrite(data,((esp,(data/esp).read_bytes()),),(BASE,(GAME/'Data'/BASE).read_bytes()))
+    waiting.wait(data)
 if __name__=='__main__':
     import sys
     again(sys.argv[1])

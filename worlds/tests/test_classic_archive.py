@@ -29,6 +29,19 @@ class Archive(unittest.TestCase):
             self.assertEqual(output.read_bytes(), b'working')
             self.assertEqual(list(Path(folder).iterdir()), [output])
 
+    def test_no_archive_passes_what_the_game_can_read(self):
+        files = {f'meshes/a/{n}.nif': bytes([n]) * 400 for n in range(9)}
+        parts = list(archive.volumes(files, 1200))
+        self.assertEqual({name: data for part in parts for name, data in part.items()}, files)
+        with TemporaryDirectory() as folder:
+            for part in parts:
+                output = Path(folder) / 'part.bsa'
+                archive.write(output, part, 3)
+                self.assertLessEqual(output.stat().st_size, 1200)
+        self.assertGreater(len(parts), 1)
+        with self.assertRaisesRegex(ValueError, 'outside what the game can read'):
+            list(archive.volumes({'meshes/big.nif': bytes(1200)}, 1200))
+
     def test_duplicate_names_fail_before_output(self):
         with TemporaryDirectory() as folder:
             output = Path(folder) / 'main.bsa'

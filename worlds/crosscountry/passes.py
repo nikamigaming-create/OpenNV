@@ -45,6 +45,7 @@ def height(back, side, top, rough, wide=1e9):
 # Where one really drives in (tunnels.py), the wall stands further back.
 MOUTH, SPREAD = 860, 1290                       # half the width of its arch wall, and of the whole with its wings
 WALL_AT, ENDS_AT = 2100, 1450                   # behind the mouth: its wall, and where its wings end nearest to the driver
+CLIMB = 1100                                    # how long the slope beside a wing takes up to the height of the wall
 LEVEL_AT = 900                                  # the ground is as flat as the road from here on to the wall
 CROWN, OVER = 752, 800                          # the land right behind the wall and over the tube, which are 771 high
 
@@ -53,9 +54,11 @@ def drive_in(back, side, top, rough):
     """The range over a tunnel that one drives into. Gives how high it is, and how level the ground before the wall has to be."""
     arms = np.maximum(ENDS_AT - .8 * (side - SPREAD), -700) + .3 * np.maximum(0, side - 2 * ARMS) + 260 * rough * fade((side - SPREAD) / 900)
     slope = back - np.where(side < SPREAD, np.interp(side, (MOUTH, SPREAD), (WALL_AT, ENDS_AT)), arms)
-    behind = 745 * fade(slope / 260) + .8 * np.maximum(0, slope - 200)
+    # Behind the middle of the wall the ground climbs at once. Towards the end of a wing it takes as long as the slope outside,
+    # or a cliff would stand beside the wall with its picture drawn out into streaks.
+    behind = 745 * fade(slope / np.interp(side, (MOUTH, SPREAD), (260, CLIMB))) + .8 * np.maximum(0, slope - 200) * fade((SPREAD - side) / (SPREAD - MOUTH))
     beside = .8 * np.maximum(0, slope) * fade(slope / 300 + .35)
-    lift = np.where(side < SPREAD, behind, np.maximum(beside, 745 * fade(slope / 1100) * fade((SPREAD + 1400 - side) / 1400)))
+    lift = np.where(side < SPREAD, np.maximum(behind, beside), np.maximum(beside, 745 * fade(slope / CLIMB) * fade((SPREAD + 1400 - side) / 1400)))
     # Keep the shape at the wings, then let the same slope run across the roof and into the flanks.
     depth = back - tunnels.BEGINS
     hillside = .8 * np.maximum(0, back - np.minimum(arms, -400))
@@ -63,6 +66,9 @@ def drive_in(back, side, top, rough):
     join = into * (2 - into) * fade((4200 - side) / 1800)
     lift += join * (hillside - lift)
     lift = np.maximum(0, top * (1 + .3 * rough) * (1 - np.exp(-lift * (1 + .22 * rough) / top)))
+    # The lid over the tube ends in a bank that runs down on all sides, and not in a cliff beside the wall.
+    bank = CROWN - np.hypot(.75 * np.maximum(0, side - tunnels.WIDE), 1.25 * np.maximum(0, -depth))
+    lift = np.maximum(lift, bank * fade(slope / 260) * (depth < 1600))
     # Over the arch it is no higher than the wall, or one would see its edge. One step behind that it closes over the tube.
     lift = np.minimum(lift, 745 + np.hypot(.9 * np.maximum(0, side - SPREAD), .7 * np.maximum(0, depth)))
     roof = (CROWN + (OVER - CROWN) * fade(depth / 128)) * fade((SPREAD - side) / (SPREAD - tunnels.WIDE))

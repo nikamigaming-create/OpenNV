@@ -51,6 +51,7 @@ struct Mesh {
 struct Item {
   Mesh mesh;
   Transform place;
+  const void* self;             // the thing in the game, to know it again in the next picture
   uint32_t flags;
   uint32_t firstBone, bones;
   bool fresh;                   // read from the game in this very frame, so its pointers may be used
@@ -253,6 +254,7 @@ struct Reader {
     Item& item = out.items.emplace_back();
     item.fresh = true;
     item.mesh = mesh;
+    item.self = object;
     item.place = at<Transform>(object,0x68);
     item.flags = surface;
   }

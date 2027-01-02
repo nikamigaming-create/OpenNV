@@ -12,6 +12,7 @@ internal sealed class Landscape
     public readonly Dictionary<(int X, int Y), float[]> Tiles = new();
     public readonly Dictionary<string, (float X, float Y)> Places = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<uint, string> Paths = new();
+    public Dictionary<uint, string> TreePaths = new();
     public Dictionary<uint, string> Diffuse = new();
     public Dictionary<uint, uint> LandSets = new();
     public readonly Dictionary<(int, int), byte[]> VertexColors = [];
@@ -85,6 +86,7 @@ internal sealed class Landscape
     public uint PersistentCell;
     public readonly IslandRecords Island = new();
     internal OblivionRecords? Cyrodiil;
+    internal ModernCast? Cast;
     internal readonly Dictionary<uint, OblivionRecords.Row> PathGrids = [];
     public int Side;
     public string Name = "";
@@ -121,7 +123,8 @@ internal sealed class Landscape
         return map;
     }
 
-    public static List<Landscape> Read(string path, FalloutPluginStack? stack = null, string? owner = null, bool expansions = false)
+    public static List<Landscape> Read(string path, FalloutPluginStack? stack = null, string? owner = null,
+        bool expansions = false, ScriptInventory? inventory = null)
     {
         using var first = File.OpenRead(path);
         using var reader = new BinaryReader(first);
@@ -136,11 +139,13 @@ internal sealed class Landscape
         file.Position = 0;
         bool fo4 = Path.GetFileName(path).Equals("Fallout4.esm", StringComparison.OrdinalIgnoreCase);
         OblivionRecords? oblivion = header == 20 ? new() : null;
+        ModernCast? cast = fo4 || Path.GetFileName(path).Equals("Skyrim.esm", StringComparison.OrdinalIgnoreCase)
+            ? new ModernCast(fo4) : null;
         var paints = new SurfacePaint();
         uint multiRef = 0;
         Dictionary<uint, uint> staticFlags = [];
         var waters = new Dictionary<uint, WaterSource>();
-        Dictionary<uint, string> paths = new(), diffuse = new();
+        Dictionary<uint, string> paths = new(), diffuse = new(), treePaths = new();
         // A zero LAND texture form requests the installation's default diffuse map.
         // The native Fallout stack supplies its configured value in BeginResidents.
         if (!old)
@@ -175,7 +180,7 @@ internal sealed class Landscape
         Landscape Map(uint id)
         {
             if (!maps.TryGetValue(id, out var map))
-                maps[id] = map = new() { Cyrodiil = oblivion, Waters = waters, Paints = paints, Paths = paths, enable = enable, Packages = packages, Diffuse = diffuse, LandSets = landSets, Side = old ? 65 : 33, Name = old ? Path.GetFileNameWithoutExtension(path) : $"{id:X8}" };
+                maps[id] = map = new() { Cyrodiil = oblivion, Cast = cast, Waters = waters, Paints = paints, Paths = paths, TreePaths = treePaths, enable = enable, Packages = packages, Diffuse = diffuse, LandSets = landSets, Side = old ? 65 : 33, Name = old ? Path.GetFileNameWithoutExtension(path) : $"{id:X8}" };
             return map;
         }
         void Scan(long end, uint? world, uint? cell, int depth)
@@ -193,11 +198,13 @@ internal sealed class Landscape
                 if (tag == "GRUP")
                 {
                     string group = Encoding.ASCII.GetString(BitConverter.GetBytes(label));
-                    if (id == 0 && fo4 && group == "KYWD" || id == 0 && oblivion != null && OblivionRecords.Uses(group) ||
+                    if (inventory != null || id == 0 && cast != null && ModernCast.Uses(group) ||
+                        id == 0 && fo4 && group == "KYWD" || id == 0 && oblivion != null && OblivionRecords.Uses(group) ||
                         (id == 0 && group is "WRLD" or "WATR" or "NPC_" or "CREA" or "TXST" or "LTEX" or "STAT" or "MSTT" or "ACTI" or "DOOR" or "FURN" or "CONT" or "TREE" or "FLOR" or "SCOL" or "MSWP") || id is 1 or 4 or 5 or 6 or 8 or 9 or 10)
                         Scan(next, id == 1 ? label : world, id == 6 ? label : cell, depth + 1);
                 }
-                else if (fo4 && tag == "KYWD" && (label & 32) == 0 || oblivion != null && (label & 32) == 0 && OblivionRecords.Uses(tag) ||
+                else if (inventory != null && (old || (label & 32) == 0) || cast != null && (label & 32) == 0 && ModernCast.Uses(tag) ||
+                         fo4 && tag == "KYWD" && (label & 32) == 0 || oblivion != null && (label & 32) == 0 && OblivionRecords.Uses(tag) ||
                          (old || (label & 32) == 0) && tag is "WRLD" or "WATR" or "NPC_" or "CREA" or "CELL" or "LAND" or "REFR" or "ACHR" or "ACRE" or "LTEX" or "TXST" or "STAT" or "MSTT" or "ACTI" or "DOOR" or "FURN" or "CONT" or "TREE" or "FLOR" or "SCOL" or "MSWP" ||
                          old && tag is "REGN" or "SOUN" or "BODY" or "RACE" or "PGRD" or "CLOT" or "STAT" or "DOOR" or "CONT" or "ACTI" or "LIGH" or "MISC" or "WEAP" or "BOOK" or "ALCH" or "APPA" or "INGR" or "ARMO" or "REPA" or "LOCK" or "PROB" or "NPC_" or "CREA" or "LEVC" or "LEVI")
                 {
@@ -214,7 +221,8 @@ internal sealed class Landscape
                         z.ReadExactly(data);
                         if (z.ReadByte() != -1) throw new InvalidDataException($"Size mismatch at {start}");
                     }
-                    Interpret(tag, id, label, data, start, world, cell, null);
+                    if (inventory != null) inventory.Read(tag, data, old);
+                    else Interpret(tag, id, label, data, start, world, cell, null);
                 }
                 file.Position = next;
             }
@@ -256,7 +264,8 @@ internal sealed class Landscape
             uint baseId = 0, enableParent = 0;
             bool opposite = false;
             bool placed = !old && tag is "REFR" or "ACHR" or "ACRE";
-            var actorSource = oblivion != null && OblivionRecords.Uses(tag) ? new OblivionRecords.Row(id, tag) : null;
+            var actorSource = (oblivion != null && OblivionRecords.Uses(tag)) || (cast != null && ModernCast.Uses(tag))
+                ? new OblivionRecords.Row(id, tag) : null;
             int extended = 0;
             for (int p = 0; p < data.Length;)
             {
@@ -265,7 +274,7 @@ internal sealed class Landscape
                 p += old ? 8 : 6;
                 if ((uint)n > data.Length - p) throw new InvalidDataException($"{tag} {start} {key} {p} {n} {data.Length}");
                 var field = data.AsSpan(p, n);
-                if (fo4 && key is "MODL" or "MODC" or "MODS" or "XMSP" || !old && key == "MODL" && tag is "STAT" or "SCOL" or "DOOR")
+                if (fo4 && actorSource == null && key is "MODL" or "MODC" or "MODS" or "XMSP" || !old && key == "MODL" && tag is "STAT" or "SCOL" or "DOOR")
                     paints.Read(id, tag, key, field);
                 if (placed && source != null && key == "XEMI")
                 {
@@ -359,6 +368,8 @@ internal sealed class Landscape
                 {
                     string model = Encoding.Latin1.GetString(field).TrimEnd('\0');
                     if (model.EndsWith(".nif", StringComparison.OrdinalIgnoreCase)) paths[id] = Archives.Key("meshes", model);
+                    else if (source != null && tag == "TREE" && model.EndsWith(".spt", StringComparison.OrdinalIgnoreCase))
+                        treePaths[id] = FalloutCellSceneReader.NormalizeModelPath(model, tag);
                 }
                 if (old && key == "MODL" && n > 1 && tag is not ("NPC_" or "CREA" or "BODY" or "CLOT" or "RACE"))
                     map.Models[title] = Encoding.Latin1.GetString(field).TrimEnd('\0');
@@ -413,7 +424,9 @@ internal sealed class Landscape
             }
             if (actorSource != null)
             {
-                if (tag == "PGRD")
+                if (cast != null)
+                    cast.Records.Add(actorSource);
+                else if (tag == "PGRD")
                     map.PathGrids.Add(cell ?? throw new InvalidDataException("Path grid without cell"), actorSource);
                 else
                     oblivion!.Add(actorSource);
@@ -499,6 +512,7 @@ internal sealed class Landscape
                     Interpret(signature, stack.RuntimeFormId(key), record.Flags, record.ReadUncachedData(), record.HeaderOffset, world, Group(6), record);
                 }
         }
+        if (inventory != null) return [];
         foreach (var (name, list) in centers)
             Map(0).Places[name] = ((float)list.Average(c => c.X) + .5f, (float)list.Average(c => c.Y) + .5f);
         foreach (var m in maps.Values)

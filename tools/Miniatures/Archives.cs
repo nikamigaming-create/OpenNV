@@ -29,6 +29,7 @@ internal sealed class Archives : IDisposable
     public int ArchiveCubes { get; private set; }
     public int MissingTextures;
     public int LoadedTextures;
+    public int SceneryControllerBlocks;
 
     public Archives(string master)
     {
@@ -296,6 +297,30 @@ internal sealed class Archives : IDisposable
         return material;
     }
 
+    internal Image SourceImage(string path)
+    {
+        string key = Key("textures", path);
+        if (!entries.TryGetValue(key, out var source)) throw new InvalidDataException($"Missing source image {key}");
+        var data = Read(key);
+        // A colour lookup samples level zero. Some original DDS files end
+        // at 2x2. Validate the declared chain, then use just the first plane.
+        if (source.Layout == null && FalloutDdsMipChain.ReadPartial(data) is { } chain)
+        {
+            var top = chain.Levels[0];
+            return Image.CreateFromData(top.Width, top.Height, false, BlockFormat(chain.Format),
+                data.AsSpan(top.Offset, top.Bytes).ToArray());
+        }
+        return Decode(source, data) ?? throw new InvalidDataException($"Unreadable source image {key}");
+    }
+
+    private static Image.Format BlockFormat(string name) => name switch
+    {
+        "BC1" => Image.Format.Dxt1,
+        "BC2" => Image.Format.Dxt3,
+        "BC3" => Image.Format.Dxt5,
+        _ => throw new NotSupportedException(name)
+    };
+
     public Texture2D? Painted(Fallout4Material material)
     {
         if (material.Palette.Length == 0) return Texture(material.Diffuse);
@@ -360,13 +385,7 @@ internal sealed class Archives : IDisposable
                 {
                     // The dummy renderer has no RenderingDevice. Check every stored
                     // level independently; the first supplies dimensions to the survey.
-                    var format = chain.Format switch
-                    {
-                        "BC1" => Image.Format.Dxt1,
-                        "BC2" => Image.Format.Dxt3,
-                        "BC3" => Image.Format.Dxt5,
-                        _ => throw new NotSupportedException(chain.Format)
-                    };
+                    var format = BlockFormat(chain.Format);
                     ImageTexture? top = null;
                     foreach (var level in chain.Levels)
                     {

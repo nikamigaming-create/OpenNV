@@ -2,7 +2,8 @@
 
 An old town stands on thousands of small models, and the game draws each picture on each of them for itself. Here the
 neighbours become one model, in which every picture is drawn once. Nothing moves and no triangle is lost: each corner lies
-where it lay, and what stops people is the same shape in the same place.
+where it lay, and what stops people is the same shape in the same place. Only of plants that stand in crowds a block holds lighter
+copies, for which see ``crowds``.
 
 A piece stays alone when anybody may ask for it: doors, boxes, switches and lights, whatever a script or a quest names, and
 whatever has more to say than where it stands.
@@ -26,7 +27,7 @@ from ..farland import survey
 from ..farland.make import home
 from ..farland.shelf import Shelf
 from ..plugin_records import body, fields, records
-from . import nif
+from . import crowds, nif
 
 BLOCKS = 'FCWorlds\\blocks'                     # where the blocks of every land lie, as ``survey.BLOCKS`` knows them
 HEADER = 30                                     # where a plugin says its version, how many records it has and the next free number
@@ -35,6 +36,7 @@ SOLID_MOST = 30000                              # corners, and triangles, of one
 POINT_BYTES, TRIANGLE_BYTES = 72, 6              # what the game keeps of a shape
 PRICES = range(8192, 131073, 8192)               # bytes that one draw less is worth. A model in many places is held once, but each block holds its own copy
 GOAL, AROUND = 2450, 2                          # draws in the squares that are loaded at once, so many to each side: above it a draw is worth the next price
+BESIDE = [(a, b) for a in range(-AROUND, AROUND + 1) for b in range(-AROUND, AROUND + 1)]
 MEMORY_MOST = 200_000_000                       # bytes of blocks in those squares. The game has four gigabytes for everything
 CROWDED = 25                                    # draws in a square from which on joining is worth the trouble
 LAMPS_MOST = 12                                 # lamps that may reach a block. The game lights one shape with a few at once, and the larger pieces of the old towns have as many
@@ -79,10 +81,11 @@ class Weight:
 
 @dataclass
 class Square:
-    """One square of a land: its number, what in it may be joined, and how many shapes are drawn in it."""
+    """One square of a land: its number, what in it may be joined, how many shapes are drawn in it, and the bytes of the blocks it has."""
     number: int
     pieces: list
     draws: int = 0
+    memory: int = 0
 
 
 def squares_of(plugin, key, models, asked_for, shapes):
@@ -167,9 +170,12 @@ def look(mesh):
 def weigh(raw):
     """The weight of one model file, or nothing if it cannot be joined."""
     still = raw and nif.read(raw)
-    if not still:
-        return None
-    low, high = np.min([mesh.v.min(0) for mesh in still.meshes], 0), np.max([mesh.v.max(0) for mesh in still.meshes], 0)
+    return weight_of(still) if still else None
+
+
+def weight_of(still):
+    """The weight of a model that has been read."""
+    low, high = crowds.box(still)
     corners = np.array([(x, y, z) for x in (low[0], high[0]) for y in (low[1], high[1]) for z in (low[2], high[2])], 'f8')
     alike = [look(mesh) for mesh in still.meshes]
     return Weight(corners, frozenset(alike) - {None}, len(still.meshes),
@@ -259,28 +265,68 @@ def saved(block, weights):
     return sum(len(weights[piece.model].skins) for piece in block) - len({skin for piece in block for skin in weights[piece.model].skins})
 
 
+def size(made, weights):
+    """How many draws some blocks save, and the bytes they take."""
+    return sum(saved(block, weights) for block in made), sum(weights[piece.model].memory for block in made for piece in block)
+
+
+def crowded(squares, weights, files, lamps):
+    """The blocks of the plants that stand in crowds, by square. They are made before all others, and the squares keep the rest.
+
+    A lighter plant is known by the name of its model and how many triangles it may have, and ``weights`` learns what it weighs.
+    Where memory ends, the plants stay as they are.
+    """
+    small = [(at, piece) for at, square in squares.items() for piece in square.pieces
+             if not weights[piece.model].solid and np.ptp(weights[piece.model].corners, axis=0).max() * piece.scale <= crowds.LARGE]
+    often = Counter(piece.model for _, piece in small)
+    plants = {model: still for model in sorted(often) if often[model] >= crowds.CROWD and crowds.plant(still := nif.read(files[model]))}
+    stand = defaultdict(Counter)
+    for at, piece in small:
+        if piece.model in plants:
+            stand[at][piece.model] += 1
+    most, where = crowds.shares(stand, {model: sum(len(mesh.t) for mesh in still.meshes) for model, still in plants.items()}, BESIDE)
+    light = {}
+    for model, many in most.items():
+        if still := crowds.lighter(plants[model], many):
+            light[model] = f'{model}|{many}'
+            weights[light[model]] = weight_of(still)
+    crowd = defaultdict(list)
+    for at, piece in small:
+        if piece.model in light and at in where[piece.model]:
+            crowd[at].append(replace(piece, model=light[piece.model]))
+    memory, blocks = Counter(), defaultdict(list)
+    for (x, y), pieces in sorted(crowd.items(), key=lambda item: -len(item[1])):
+        square, views = squares[x, y], [(x + a, y + b) for a, b in BESIDE]
+        for block in together(pieces, weights, lamps):
+            less, held = size([block], weights)
+            if max(memory[at] for at in views) + held <= MEMORY_MOST:
+                blocks[x, y].append(block)
+                memory.update(dict.fromkeys(views, held))
+                square.draws -= less
+                square.memory += held
+        gone = {piece.number for block in blocks[x, y] for piece in block}
+        square.pieces = [piece for piece in square.pieces if piece.number not in gone]
+    return blocks
+
+
 def chosen(squares, weights, lamps):
     """The blocks of every square. Memory is short in this game, so that models are copied no more than the goal asks for."""
     often = Counter(piece.model for square in squares.values() for piece in square.pieces)
     whole = {at: together(square.pieces, weights, lamps) for at, square in squares.items() if square.draws >= CROWDED and square.pieces}
-    beside = [(a, b) for a in range(-AROUND, AROUND + 1) for b in range(-AROUND, AROUND + 1)]
     draws, memory, blocks = Counter(), Counter(), dict.fromkeys(whole, ())   # the first two are for all squares round a place together
 
     def tell(x, y, drawn, held):
-        for a, b in beside:
+        for a, b in BESIDE:
             draws[x + a, y + b] += drawn
             memory[x + a, y + b] += held
-
-    def size(made):
-        return sum(saved(block, weights) for block in made), sum(weights[piece.model].memory for block in made for piece in block)
     for (x, y), square in squares.items():
-        tell(x, y, square.draws, 0)
+        tell(x, y, square.draws, square.memory)
     for price in PRICES:
         for x, y in sorted(whole, key=lambda at: -draws[at]):
-            views = [(x + a, y + b) for a, b in beside]
+            views = [(x + a, y + b) for a, b in BESIDE]
             if price == PRICES[0] or max(draws[at] for at in views) > GOAL and max(memory[at] for at in views) < MEMORY_MOST:
-                before, blocks[x, y] = size(blocks[x, y]), [block for block in (worth(block, weights, often, price) for block in whole[x, y]) if block]
-                after = size(blocks[x, y])
+                before, blocks[x, y] = size(blocks[x, y], weights), [block for block in (worth(block, weights, often, price) for block in whole[x, y]) if block]
+                after = size(blocks[x, y], weights)
                 tell(x, y, before[0] - after[0], after[1] - before[1])
     return blocks
 
@@ -321,7 +367,9 @@ def _shelf(folder, plugin):
 
 @lru_cache(256)
 def _still(folder, plugin, model):
-    return nif.read(_shelf(folder, plugin).read(model))
+    model, _, most = model.partition('|')
+    still = nif.read(_shelf(folder, plugin).read(model))
+    return crowds.lighter(still, int(most)) if most else still
 
 
 @dataclass(frozen=True)
@@ -395,8 +443,10 @@ def join(folder, plugin, keys, into=None, workers=WORKERS):
     for key in keys:
         began = time.time()
         squares = squares_of(raw, key, models, named, {base: shapes.get(name, 0) for base, name in looks.items()})
-        jobs = []
-        for at, made in sorted(chosen(squares, weights, lamps_of(raw, masters, key)).items()):
+        jobs, lamps = [], lamps_of(raw, masters, key)
+        crowd = crowded(squares, weights, files, lamps)
+        # The crowds come last, so that the other blocks keep their names.
+        for at, made in (*sorted(chosen(squares, weights, lamps).items()), *sorted(crowd.items())):
             for block in made:
                 corners = np.concatenate([piece.put(weights[piece.model].corners) for piece in block])
                 jobs.append((at, Job(folder, plugin, into / 'meshes' / BLOCKS / key / f'{key}_block_{len(jobs):04}.nif',
@@ -412,6 +462,9 @@ def join(folder, plugin, keys, into=None, workers=WORKERS):
                 gone |= {piece.number for piece in job.pieces}
                 blocks += 1
                 told.update(pieces=len(job.pieces), before=sum(weights[piece.model].shapes for piece in job.pieces), after=drawn, triangles=triangles, bytes=job.path.stat().st_size)
+        for light, copies in sorted(Counter(piece.model for made in crowd.values() for block in made for piece in block).items()):
+            model, _, most = light.partition('|')
+            print(f'{key}: {copies} copies of {model} stand in crowds, each with {most} triangles and {weights[light].memory / 1e3:.0f} instead of {weights[model].memory / 1e3:.0f} kB', flush=True)
         print(f"{key}: {told['pieces']} pieces in {len(jobs)} blocks, {told['before']} draws are now {told['after']}, {told['triangles']} triangles, "
               f"{told['bytes'] / 1e6:.0f} MB, {time.time() - began:.0f} s", flush=True)
     idle = {base for base in models if base >= own} - standing(raw, gone) - named

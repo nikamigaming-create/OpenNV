@@ -18,6 +18,9 @@ def mark(name, ext=''):
     return ((mid + end) & 0xffffffff) << 32 | low
 
 
+MOST = (1 << 31) - 1                 # New Vegas counts the bytes of an archive with a sign: what lies further in is lost or mixed up
+
+
 def directory(files):
     """Return lowercase, ordered names before opening the output."""
     folders = {}
@@ -56,8 +59,8 @@ def emit(stream, folders, kinds):
             key = size, hashlib.sha256(data).digest()
             if key not in stored:
                 offset = stream.tell()
-                if size >= 1 << 30 or offset + size > 1 << 32:
-                    raise ValueError(f'File or offset outside BSA 104 limits in {folder}')
+                if size >= 1 << 30 or offset + size > MOST:
+                    raise ValueError(f'File or offset outside what the game can read in {folder}')
                 stored[key] = offset
                 stream.write(data)
             index += struct.pack('<QII', number, size, stored[key])
@@ -69,6 +72,25 @@ def emit(stream, folders, kinds):
     if stream.tell() != body:
         raise ValueError('Archive directory does not meet the payload')
     return count, len(stored)
+
+
+def volumes(files, most=MOST):
+    """The same files in as few archives as the game can read, in the order of their names."""
+    directory(files)                 # two names that look alike are a fault, in two archives as well
+    used, part = 36, {}
+    for name, source in sorted(files.items(), key=lambda row: row[0].lower()):
+        # A record for the folder and one for the file, both names with their ends, and what is in it. Files that are the same
+        # or share a folder only make an archive smaller than this.
+        cost = 36 + len(name.encode('cp1252')) + (len(source) if isinstance(source, bytes) else source.stat().st_size)
+        if 36 + cost > most:
+            raise ValueError(f'File outside what the game can read: {name}')
+        if used + cost > most:
+            yield part
+            used, part = 36, {}
+        part[name] = source
+        used += cost
+    if part:
+        yield part
 
 
 def write(path, files, kinds=0x18):

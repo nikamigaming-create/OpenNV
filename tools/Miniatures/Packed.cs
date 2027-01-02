@@ -72,6 +72,11 @@ internal sealed partial class Scenery
             return Enumerable.Range(0, n).Select(_ => r.ReadInt32()).ToArray();
         }
         int[] roots = Links();
+        if (Character is { ReadingSkeleton: true })
+        {
+            Character.ReadJoints(r, types, offsets, strings, roots);
+            return;
+        }
         string Texture(int shader, out Fallout4Material? finish, out string normal)
         {
             finish = null;
@@ -91,13 +96,24 @@ internal sealed partial class Scenery
                 archive.UnboundSurfaces++;
             }
             Links();
-            r.BaseStream.Position += 28;
+            r.BaseStream.Position += 4;
+            uint flags = r.ReadUInt32();
+            r.BaseStream.Position += 20;
             int set = r.ReadInt32();
             if (set < 0 || types[set] != "BSShaderTextureSet") return "";
             r.BaseStream.Position = offsets[set];
             int size = r.ReadInt32();
             string diffuse = size > 0 ? Text(r) : "";
             if (size > 1) normal = Text(r);
+            if (stream == 130 && Character is { Face: true, HairPalette: { } row } && (flags & 16) != 0 && size >= 4)
+            {
+                // FaceGen can reference the gradient directly in texture slot 3
+                // instead of a BGSM. The actor's colour form selects its row.
+                Text(r);
+                string gradient = Text(r);
+                if (gradient.Length > 0)
+                    finish = new Fallout4Material(diffuse, 0, 0, 1, 1, true, true, .5f, false, 1, true, true, false, gradient, row);
+            }
             return diffuse;
         }
         var seen = new HashSet<int>();
@@ -128,12 +144,33 @@ internal sealed partial class Scenery
                 foreach (int child in Links()) Visit(child, pose);
                 return;
             }
-            r.BaseStream.Position += 20;
+            r.BaseStream.Position += 16;
+            int skin = r.ReadInt32();
             int shader = r.ReadInt32(), alpha = r.ReadInt32();
             ulong layout = r.ReadUInt64();
             int stride = (int)(layout & 15) * 4;
             int triangles = stream == 100 ? r.ReadUInt16() : r.ReadInt32();
             int vertices = r.ReadUInt16(), size = r.ReadInt32();
+            if (Character != null)
+            {
+                if (Character is { Face: true, DamageParts: { } damage })
+                {
+                    long start = r.BaseStream.Position;
+                    r.BaseStream.Position = offsets[i];
+                    int name = r.ReadInt32();
+                    r.BaseStream.Position = start;
+                    if (name >= 0 && damage.Contains(strings[name])) { Character.DamageSkipped++; return; }
+                }
+                if (skin < 0 || shader < 0) throw new InvalidDataException($"Unsupported actor geometry {type}");
+                if (types[shader] == "BSEffectShaderProperty") { Character.Effects++; return; }
+                var data = Character.Read(r, skin, stream, types, offsets, sizes, strings, i, layout, triangles, vertices, size);
+                if (Character.Low) return;
+                var texture = Texture(shader, out var settings, out _);
+                if (string.IsNullOrWhiteSpace(texture)) throw new InvalidDataException("Missing actor material");
+                Character.Paint(r, offsets[shader], archive, data.Uv, ref settings, out var tint);
+                Surface(Transform3D.Identity, data.Points, data.Uv, data.Faces, texture, alpha >= 0, tint, settings, data.Normals);
+                return;
+            }
             if (size == 0) return;
             if (stride < 8 || triangles <= 0 || checked(vertices * stride + triangles * 6) != size ||
                 r.BaseStream.Position + size > offsets[i] + sizes[i]) throw new InvalidDataException("Packed size");
@@ -206,8 +243,11 @@ internal sealed partial class Scenery
             Surface(pose, points, uv, indices, tex, alpha >= 0, colors, finish, normals, tangents, normalMap, runs);
         }
         foreach (int root in roots) Visit(root, Transform3D.Identity);
-        if (mesh.GetSurfaceCount() == 0) throw new InvalidDataException(string.Join("/", types.Distinct().Take(7)));
+        if (mesh.GetSurfaceCount() == 0 && Character?.Low != true)
+            throw new InvalidDataException(string.Join("/", types.Distinct().Take(7)));
     }
+
+    internal void ReadCharacterRig(string path) => Modern(archive.Read(path));
 
     private void Oblivion(byte[] b)
     {
@@ -216,7 +256,8 @@ internal sealed partial class Scenery
         uint v = r.ReadUInt32();
         if (v >= 0x14000004) r.ReadByte();
         int user = r.ReadInt32(), count = r.ReadInt32(), stream = r.ReadInt32();
-        if (count is < 1 or > 65535 || user is not (10 or 11) || stream is not (6 or 9 or 11))
+        if (count is < 1 or > 65535 || user is not (10 or 11) ||
+            stream is not (6 or 9 or 11) && !(user == 10 && stream == 8 && v == 0x0a020000))
             throw new InvalidDataException($"Oblivion header {user} {stream}");
         for (int k = 0; k < 3; k++) r.ReadBytes(r.ReadByte());
         var names = Enumerable.Range(0, r.ReadUInt16()).Select(_ => Text(r)).ToArray();
@@ -246,6 +287,17 @@ internal sealed partial class Scenery
             for (; i < count; i++)
             {
                 string type = types[i];
+                if (type == "bhkCollisionObject")
+                {
+                    // A second node in a constrained pair can link to a body already read.
+                    int target = Int();
+                    Skip(2);
+                    int linked = Int();
+                    if (!collision.TryGetValue(i, out int node) || target != node || linked < 0 || linked >= i ||
+                        types[linked] is not ("bhkRigidBody" or "bhkRigidBodyT"))
+                        throw new InvalidDataException("Collision link");
+                    continue;
+                }
                 int nextBlock = i;
                 while (nextBlock < count && types[nextBlock] is "NiTriStripsData" or "NiTriShapeData" &&
                     !shapes.ContainsKey(nextBlock)) nextBlock++;
@@ -255,11 +307,14 @@ internal sealed partial class Scenery
                     // an unambiguous link back to the owning scene node.
                     int end = Array.IndexOf(types, "bhkCollisionObject", i);
                     if (end <= 0 || !collision.TryGetValue(end, out var owner)) throw new InvalidDataException("Collision owner");
+                    // A hinge may follow its rigid body. The collision object's Body link,
+                    // not the immediately preceding block, identifies that body.
                     int match = -1;
                     for (int at = (int)r.BaseStream.Position; at <= b.Length - 10; at++)
                     {
-                        if (BitConverter.ToInt32(b, at) != owner || BitConverter.ToInt32(b, at + 6) != end - 1 ||
-                            !types[end - 1].StartsWith("bhkRigidBody")) continue;
+                        if (BitConverter.ToInt32(b, at) != owner) continue;
+                        int linked = BitConverter.ToInt32(b, at + 6);
+                        if (linked < nextBlock || linked >= end || types[linked] is not ("bhkRigidBody" or "bhkRigidBodyT")) continue;
                         if (match >= 0) throw new InvalidDataException("Ambiguous collision");
                         match = at;
                     }
@@ -275,8 +330,16 @@ internal sealed partial class Scenery
                     Skip(2);
                     if (!r.ReadBoolean()) throw new InvalidDataException("No vertices");
                     var points = Enumerable.Range(0, n).Select(_ => Vec(r)).ToArray();
-                    int sets = r.ReadByte(), flags = r.ReadByte();
-                    if (r.ReadBoolean()) Skip(n * ((flags & 16) == 0 ? 12 : 36));
+                    ushort flags = r.ReadUInt16();
+                    // NiGeometryDataFlags stores the UV count in the low six bits.
+                    // Bits 6..11 are a material number and do not add arrays to the stream.
+                    int sets = flags & 0x3f;
+                    Vector3[]? normals = null;
+                    if (r.ReadBoolean())
+                    {
+                        normals = Enumerable.Range(0, n).Select(_ => Vec(r)).ToArray();
+                        if ((flags & 0x1000) != 0) Skip(n * 24);
+                    }
                     Skip(16);
                     if (r.ReadBoolean()) Skip(n * 16);
                     var uv = new Vector2[sets == 0 ? 0 : n];
@@ -318,11 +381,27 @@ internal sealed partial class Scenery
                         string path = "";
                         foreach (int prop in shape.Props)
                             if (sources.TryGetValue(prop, out int source)) path = textures[source];
-                        Surface(shape.Pose, points, uv, indices.ToArray(), path, shape.Props.Any(p => types[p] == "NiAlphaProperty"));
+                        Surface(shape.Pose, points, uv, indices.ToArray(), path,
+                            shape.Props.Any(p => types[p] == "NiAlphaProperty"), sourceNormals: normals);
                     }
                     continue;
                 }
+                if ((!early || type is "NiTransformController" or "NiTransformInterpolator" or "NiPathInterpolator" or
+                        "NiPosData" or "NiFloatData" or "NiTransformData") && ReadControllerBlock(r, type))
+                {
+                    // This is the static scenery pass. The controller still needs an animation owner.
+                    archive.SceneryControllerBlocks++;
+                    continue;
+                }
                 Text(r);
+                if (type == "BSFurnitureMarker") { Skip(checked(16 * Int())); continue; }
+                if (type == "NiTextKeyExtraData")
+                {
+                    int keys = Int();
+                    if ((uint)keys > (b.Length - r.BaseStream.Position) / 8) throw new InvalidDataException("Text key count");
+                    for (int k = 0; k < keys; k++) { Skip(4); Text(r); }
+                    continue;
+                }
                 if (type is "BSXFlags" or "NiIntegerExtraData") { Skip(4); continue; }
                 if (type is "NiStringExtraData") { Text(r); continue; }
                 if (type is "NiBinaryExtraData") { Skip(Int()); continue; }
@@ -354,6 +433,10 @@ internal sealed partial class Scenery
                         }
                         break;
                     case "NiMaterialProperty": Skip(56); break;
+                    case "NiStencilProperty":
+                        if (r.ReadBoolean()) throw new InvalidDataException("Active stencil test");
+                        Skip(7 * sizeof(uint));
+                        break;
                     case "NiAlphaProperty": Skip(3); break;
                     case "NiVertexColorProperty": Skip(10); break;
                     case "NiSpecularProperty":
