@@ -5,7 +5,7 @@ from pathlib import Path
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from ..names import MAKER,NEW,SOUTH
-from ..crosscountry.records import sub,rec,group,ref,marker,children,P
+from ..crosscountry.records import sub,rec,group,ref,marker,children,P,OVER_ITS_BED
 from .source import Land,Export,EXPORT,M,PX,output,page
 from .target import BASE,GAME,MASTERS,OWN as SELF,notes
 from .ground import ground,join,CELL,SEA
@@ -59,7 +59,7 @@ def plugin(data,next_id,description,masters=MASTERS,flags=MASTER_FILE):
 def worldspace(key,title,g,world,cells,fixed,loose):
     """One outdoor world: its header, the persistent cell and every square of land."""
     said=sub('EDID',key)+sub('FULL',title)+sub('CNAM',0x8809b)+sub('NAM2',0x30009)+sub('NAM3',0x30009)+sub('NAM4',P('<f',SEA))+sub('DNAM',P('<2f',0,SEA))
-    said+=header(g,key)+sub('INAM',0x8809d)+sub('DATA',b'\0')+sub('NAM0',P('<2f',-g.hx*CELL,-g.hy*CELL))+sub('NAM9',P('<2f',g.hx*CELL,g.hy*CELL))
+    said+=header(g,key)+sub('INAM',0x8809d)+sub('DATA',OVER_ITS_BED)+sub('NAM0',P('<2f',-g.hx*CELL,-g.hy*CELL))+sub('NAM9',P('<2f',g.hx*CELL,g.hy*CELL))
     blocks=defaultdict(lambda:defaultdict(bytearray))
     for n,(x,y) in enumerate(g.cells()):
         i=cells+2*n;wet=g.wet(x,y);cell=sub('DATA',bytes([2 if wet else 0]))+sub('XCLC',P('<iiI',x,y,0))+(sub('XCLW',P('<f',SEA)) if wet else b'')

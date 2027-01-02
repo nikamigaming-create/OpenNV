@@ -4,7 +4,7 @@ import numpy as np
 from ..crosscountry.records import sub,P
 from .source import M,PX
 CELL=4096
-SEA=-4*M
+SEA=-4*M+1                                            # ground goes in steps of 8: on the water line itself the game could not cut it
 # Textures by reference: warm desert dirt, scrub that grows grass, rubble, banded rock, and tarmac that still reads as a road.
 DIRT,SCRUB,STONY,ROCK,ASPHALT,SAND=0x357ba,0x63a8d,0x38a28,0x13f0fc,0x1f95c,0x103ff7
 BARE=0x2fae3                                          # the same picture as the scrub, and no grass grows on it

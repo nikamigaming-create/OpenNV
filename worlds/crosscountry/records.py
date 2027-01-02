@@ -29,6 +29,9 @@ SELF = len(MASTERS) << 24
 DC = MASTERS.index('Fallout3.esm') << 24
 NV = 0xda726
 CAPITAL = DC | 0x07ea1f
+# The flag "needs water adjustment" of a land. Without it the game measures the ground from the middle of each square's own
+# heights, and cuts away the water of every square whose bed is not flat or whose sea lies below zero.
+OVER_ITS_BED = b'\x80'
 P = struct.pack
 U = struct.unpack
 def u(i): return P('<I',i)

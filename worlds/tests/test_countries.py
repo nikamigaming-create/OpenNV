@@ -169,6 +169,22 @@ class Lands(unittest.TestCase):
 
 
 class Built(unittest.TestCase):
+    def test_the_game_measures_every_land_with_water_from_zero(self):
+        """Otherwise it cuts the rivers off in straight lines, as six shores showed on 1 January 2027."""
+        raw = (DATA / ESP).read_bytes()
+        flags_of, wet, level = {}, set(), []
+        for tag, form, flags, at, size, parents in records(raw):
+            if tag == b'WRLD':
+                flags_of[form] = dict(fields(body(raw, flags, at, size)))[b'DATA'][0]
+            elif tag == b'CELL' and any(kind == 1 for kind, _ in parents):
+                part = dict(fields(body(raw, flags, at, size)))
+                if part.get(b'DATA', b'\0')[0] & 2:
+                    wet.add(next(int.from_bytes(label, 'little') for kind, label in parents if kind == 1))
+                    level.append(struct.unpack('<f', part[b'XCLW'])[0])
+        self.assertTrue(wet)
+        self.assertEqual([hex(world) for world in wet if not flags_of[world] & 0x80], [])
+        self.assertEqual([height for height in level if abs(height) < 1e30 and height % 8 == 0], [], 'ground can lie exactly on this water')
+
     def test_no_door_leads_to_the_same_place_of_another_outdoor_world(self):
         """The engine would still show the first world's grass there."""
         raw = (DATA / ESP).read_bytes()

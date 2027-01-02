@@ -126,7 +126,7 @@ class Scene:
         if r.water>-4096:
             world+=sub('NAM2',0x30009)+sub('NAM3',0x30009)+sub('NAM4',P('<f',r.water))
         from .cartography import paper
-        world+=sub('DNAM',P('<2f',0,r.water))+paper(r).header(r)+sub('DATA',b'\0')
+        world+=sub('DNAM',P('<2f',0,r.water))+paper(r).header(r)+sub('DATA',OVER_ITS_BED)
         world+=sub('NAM0',P('<2f',lo*CELL,bottom*CELL))+sub('NAM9',P('<2f',hi*CELL,top*CELL))
         p=r.world+1
         root=rec('CELL',p,sub('DATA',b'\0'),0x400)+children(p,8,self.fixed)
