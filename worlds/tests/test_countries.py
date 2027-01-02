@@ -185,6 +185,15 @@ class Built(unittest.TestCase):
         self.assertEqual([hex(world) for world in wet if not flags_of[world] & 0x80], [])
         self.assertEqual([height for height in level if abs(height) < 1e30 and height % 8 == 0], [], 'ground can lie exactly on this water')
 
+    def test_the_links_to_other_lands_carry_the_road_as_it_is_now(self):
+        """A link repeats the record of the first stretch and is loaded last. An old one would bring back the old borders."""
+        def lands(raw):
+            return {form: bytes(body(raw, flags, at, size)) for tag, form, flags, at, size, _ in records(raw, tops=(b'WRLD',)) if tag == b'WRLD'}
+        road = lands((DATA / ESP).read_bytes())
+        for link in (DATA.parents[1]).glob('* to The Long Haul/*.esp'):
+            for form, said in lands(link.read_bytes()).items():
+                self.assertEqual(said, road[form], f'{link.name} is older than the road: run worlds.classic.waste_link again')
+
     def test_no_door_leads_to_the_same_place_of_another_outdoor_world(self):
         """The engine would still show the first world's grass there."""
         raw = (DATA / ESP).read_bytes()
