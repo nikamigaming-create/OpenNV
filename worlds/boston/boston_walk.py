@@ -49,6 +49,7 @@ WISHES = (('bDisable360Controller', 1), ('fDefaultMasterVolume', 0), ('iPresentI
 WORLD = 'FCBostonBlock'
 PACE = 1000 / 60                                                     # the walk: at 150 pictures a second the game's own physics stood still
 MOMENTS = .1, .5, 1, 2, 6                                             # seconds after a step over a border at which a picture is taken
+BEFORE, BEHIND = 8, 10                                                # points of the way before and behind a border: about 15 and 20 metres
 BORDERS = 3                                                          # so many of them, both ways
 LOOKS = 8                                                            # ways to look from each place that is measured standing still
 REFERENCE = (('Goodsprings', 'cow WastelandNV -18 0'), ('Freeside', 'coc FreesideNorthGate'), ('The Strip', 'coc TheStripWorldNew01'))
@@ -140,26 +141,33 @@ def thinned(crowd):
     time.sleep(5)
 
 
+def stand(place):
+    """Puts him on a place so that the game loads the cells round it. A plain jump would leave it with those of the place he came from."""
+    wire.order('console', f'cow {WORLD} {int(place[0] // 4096)} {int(place[1] // 4096)}')
+    settled(place)
+    put(place)
+
+
 def crossings(way):
-    """Where the way goes from one cell into the next: (last place before, first place behind). There the game loads a row of cells and drops another."""
+    """The pieces of the way that lead well over a border between two cells. There the game loads a row of cells and drops another."""
     cell = lambda p: (p[0] // 4096, p[1] // 4096)
-    return [(a, b) for a, b in zip(way, way[1:]) if cell(a) != cell(b)]
+    return [way[max(0, k - BEFORE):k + BEHIND] for k in range(1, len(way)) if cell(way[k - 1]) != cell(way[k])]
 
 
-def border(name, before, behind):
-    """Steps over a border and looks on ahead. What a picture still differs from the last one came in late, for everybody to see."""
-    put(before)
-    do(f'player.SetAngle Z {toward(before, behind)}', 'player.SetAngle X -4')
-    time.sleep(6)
-    wire.sight(OUT / f'{name}-before.png')
-    put(behind)
+def border(name, way):
+    """Walks over a border, stops and looks on ahead. What a picture still differs from the last one came in late, for everybody to see."""
+    stand(way[0])
+    time.sleep(4)
+    follow(way)
+    at = here()
+    do(f'player.SetAngle Z {toward(way[-2], way[-1])}', 'player.SetAngle X -4')
     begun, pictures = time.monotonic(), []
     for wait in MOMENTS:
         time.sleep(max(0, begun + wait - time.monotonic()))
         pictures.append((round(time.monotonic() - begun, 2), OUT / f'{name}-{wait}.png'))
         wire.sight(pictures[-1][1])
     seen = [np.asarray(Image.open(p).convert('L').resize((480, 270)), float) for _, p in pictures]
-    say('border', name=name, cells=[[int(p[0] // 4096), int(p[1] // 4096)] for p in (before, behind)],
+    say('border', name=name, cells=[[int(p[0] // 4096), int(p[1] // 4096)] for p in (way[0], at)],
         late={f'{at}': round(float((np.abs(a - seen[-1]) > 24).mean() * 100), 2) for (at, _), a in zip(pictures, seen)})
 
 
@@ -183,9 +191,9 @@ def run(profile):
         say('walk', kind=NAME, lap='first', **walk(meter, ROUTE))
         say('walk', kind=NAME, lap='back', **walk(meter, ROUTE[::-1]))
         memory('memory after')
-        for k, (a, b) in enumerate(crossings(ROUTE)[:BORDERS]):
-            border(f'{NAME}-border{k}', a, b)
-            border(f'{NAME}-border{k}-back', b, a)
+        for k, way in enumerate(crossings(ROUTE)[:BORDERS]):
+            border(f'{NAME}-border{k}', way)
+            border(f'{NAME}-border{k}-back', way[::-1])
     for crowd in CROWDS:
         thinned(crowd)
         say('crowd', people=crowd)
@@ -193,7 +201,7 @@ def run(profile):
         say('walk', kind=NAME, lap='back', **walk(meter, ROUTE[::-1]))
     for k in range(4):
         place = ROUTE[(len(ROUTE) - 1) * k // 3]
-        put(place)
+        stand(place)
         time.sleep(1.5)
         looks(meter, f'{NAME}-{k}', (0, 3, 6))
     if os.environ.get('FC_BOSTON_REFERENCE') == '1':
