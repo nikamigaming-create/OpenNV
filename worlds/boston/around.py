@@ -12,7 +12,7 @@ Rays, sphere, matrix = meld.Rays, meld.sphere, meld.matrix
 
 LANDS = 2                                       # the game loads so many cells to each side of the player: there the ground is real ground
 FINEST, SLOPE = 5., 260                         # how far a surface may move, in units: this, or its distance divided by that
-SHARES = (0, .012), (2048, .03), (8192, .08)    # from this distance on: how large a part of a quarter keeps its picture
+SHARES = (0, 0), (2048, .01), (8192, .08)       # from this distance on: how large a part of a quarter keeps its picture. Close by everything does
 SIZES = (0, 30), (2048, 90), (8192, 200)        # and how wide a thing is that still counts
 LESS = (0, 0), (2048, 1), (8192, 2)             # and how many times its pictures are halved once more
 LINES, CLUSTER, LOOKS = 40, 256, 4000           # free lines tried for each triangle, what is seen or not seen together, and ways to look

@@ -83,7 +83,18 @@ Mod paths are relative to the journey file. Leave out `mods` and `plugins` if th
 - It lays small pictures on shared sheets of 4,096 pixels. A sheet cannot repeat a picture, so triangles are cut along the repeats. A surface that covers much of a quarter, or that would fall into too many triangles, keeps its own picture.
 - Doors, containers, furniture, loose things and switches stay things of their own, in full detail.
 
-**The city in the distance.** Bake adjoining blocks together as one walkable rectangle, with `--places` for the whole walk. `--around N` adds N cells on each side. Every cell has a distant stand-in, ground included. As you walk, New Vegas replaces the stand-ins in a five by five square with the cells themselves. Outside the walkable rectangle those cells have real ground and simpler scenery. A house stays with its own cell even where it crosses a border.
+**The city in the distance.** Bake adjoining blocks together as one walkable rectangle, with `--places` for the whole walk. `--around N` adds N cells on each side. Every cell has a distant stand-in, ground included. Outside the walkable rectangle those cells have real ground and simpler scenery. A house stays with its own cell even where it crosses a border.
+
+New Vegas has three rules for stand-ins, each seen in the game and two of them traced in its code:
+- It draws only the first shape of a distant file, and a shape holds at most 65,535 triangles and as many corners. So every block of four by four cells is one shape. What lies under the sea is left out, because the sea is solid from afar. A block that is still too heavy gets coarser, and loses its smallest loose parts, just until it fits. `about.json` says by how much (`times`).
+- It takes a stand-in away when the cell itself is there, but not in the outermost row of the five by five loaded cells. There both are drawn. So the distant ground and sea lie 16 units lower than the real ones.
+- Moving the player with `SetPos` does not move the loaded cells along. Use `cow`, or walk.
+
+**Water.** The land carries the flag `0x80` in its `DATA`. Without it New Vegas measures the ground of a cell from the middle of that cell's own heights, and cuts holes into the harbour. A water level that is a multiple of 8 leaves cells dry where the ground lies exactly on it, so `afloat` in `block.py` raises such a level by one.
+
+**Fading corners.** Only surfaces that Fallout 4 marks for it fade with the alpha of their corners. Where a surface takes its colours from a ramp, the red of a corner picks the row of the ramp. It does not darken anything.
+
+**Asking about a pixel.** `pixel.py` asks the game which draws touched a pixel, in which order, and out of which file they came.
 
 Keep `LODSettings` with the plugin and archive. `--no-cutouts` leaves out distant surfaces with holes, such as fences. `about.json` counts stand-ins by file and triangles by cell (`loaded` includes ground and the near models; `stand_in` includes ground too).
 Its `geometry` totals count bytes, triangles and corners written for near shapes, far shapes, stand-ins and solid bodies. Bytes are uncompressed NIF block payloads, including each shape's properties and each body's collision tree, excluding shared nodes and file headers. Each model file counts once even when many references use it.

@@ -788,6 +788,14 @@ class Distance(unittest.TestCase):
         (ground,), = far.values()
         self.assertEqual((ground.v[:, 2].min(), ground.v[:, 2].max(), len(ground.t)), (8 - around.SUNK, 8 - around.SUNK, 2))
 
+    def test_small_surfaces_lose_their_picture_only_further_off(self):
+        house, sign = nv.Finish('house.dds', bake.FLAT), nv.Finish('sign.dds', bake.FLAT)
+        parts = {house: [wall(2000, 2000)], sign: [wall(100, 100)]}
+        for gap, pictures in ((0, {'house.dds', 'sign.dds'}), (8192, {'house.dds', bake.WHITE})):
+            with patch.object(bake, 'tone', return_value=np.full(3, .5)):
+                made = bake.distant(parts, {'sign.dds': None}, 5, around.by(around.SHARES, gap), 30)
+            self.assertEqual({m.skin.diffuse for m in made}, pictures)
+
     def test_far_cells_may_be_coarser_than_near_ones(self):
         corner, other = np.array((0, 0)), np.array((8192, 8192))
         self.assertEqual(around.near_as((1, 1), corner, other), 8192)
