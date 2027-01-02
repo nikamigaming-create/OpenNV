@@ -5,6 +5,7 @@ import shutil
 import time
 
 import grass_calm
+import redirects
 import room
 import stream_wire
 import wire
@@ -69,6 +70,8 @@ def turn():
 
 def run():
     rows, why = {}, os.environ.get('SPEED_WHY')
+    if why:
+        redirects.keep(int(wire.state()['process']), why)             # hitch_report.py names the places by it
     wanted = os.environ.get('SPEED_PLACES', '').split(',')
     for place, order in PLACES:
         if wanted != [''] and place not in wanted:
