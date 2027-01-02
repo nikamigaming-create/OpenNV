@@ -88,7 +88,7 @@ def main(folder):
     old = [path.name for path in shared.rglob('*') if path.is_file() and (not (copy := data / path.relative_to(shared)).is_file() or copy.read_bytes() != path.read_bytes())]
     own_copy = data / 'NVSE/user_defined_functions/FCSquad'
     old += [path.name for path in own_copy.glob('*') if not (shared / 'nvse/user_defined_functions/FCSquad' / path.name).is_file()]
-    old += [kind for kind, made in squad.orders.records(squad.ORDERS, 'Tac').items() if made not in whole]
+    old += [kind for kind, made in squad.shared().items() if made not in whole]
     if old: faults.append(('the squad is another one than in mods/squad', old))
     names = {text(dict(row).get(b'EDID', b'')) for tag, _, row, _ in rows if tag == b'GLOB'}
     can = commands()
