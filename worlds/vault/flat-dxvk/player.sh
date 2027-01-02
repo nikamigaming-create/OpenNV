@@ -1,6 +1,7 @@
 #!/bin/bash
-# Keep a priority-zero bench ticket alive until the player exits. Wait for
-# any current test and do not impose a test timeout on a personal game.
+# Keep a priority-zero bench ticket alive until the player exits. lane.sh ends
+# a running test as soon as it sees that ticket. Here we wait until it is gone.
+# A personal game has no time limit.
 set -eu
 lane=${LANE_DIR:-/d/code/OpenNV/local/bench/lane}
 turn=${PC_TURN_TOOL:-D:/code/ttwvr-seated-controls/tools/turn.py}
@@ -13,14 +14,22 @@ waiting() {   # the first time, and then every ten seconds
   local waited=$((SECONDS - since))
   [ $waited -eq 0 ] || [ $waited -ge $((told + 10)) ] || return 0
   told=$waited
-  printf '%s is using the PC. Your game opens by itself as soon as it ends, usually within 10 minutes. Waited %d:%02d so far.\n' \
-    "$1" $((waited / 60)) $((waited % 60))
+  printf '%s Waited %d:%02d so far.\n' "$1" $((waited / 60)) $((waited % 60))
 }
+closing='A test was running and is being closed for you. Your game opens by itself in a few seconds.'
 game_open() { ${GAME_LIST:-tasklist.exe} 2>/dev/null | grep -qi '^FalloutNV.exe'; }
+game_gone() {   # the game of a test that was just ended needs a moment to close
+  local until=$((SECONDS + ${CLOSING_SECONDS:-30}))
+  while game_open; do
+    [ $SECONDS -lt $until ] || return 1
+    waiting "$closing"
+    sleep 1
+  done
+}
 told=0
 while ! mkdir "$lane.running" 2>/dev/null; do
   if read -r owner < "$lane.running/pid" 2>/dev/null && ! kill -0 "$owner" 2>/dev/null; then
-    if game_open; then
+    if ! game_gone; then
       echo 'A stopped test left its game open. Close that game first, then start yours again.' >&2
       exit 1
     fi
@@ -28,7 +37,7 @@ while ! mkdir "$lane.running" 2>/dev/null; do
     rmdir "$lane.running" 2>/dev/null || true
     continue
   fi
-  waiting 'A test game'
+  waiting "$closing"
   sleep 1
 done
 # Use the same atomic claim as lane.sh. A tester already between reading
@@ -43,7 +52,11 @@ release_player() {
 }
 trap release_player EXIT
 if [ -f "$turn" ]; then
-  until python "$turn" take opennv --minutes 20 --wait 8 >/dev/null; do waiting 'Another project'; done
+  until python "$turn" take opennv --minutes 20 --wait 0.15 >/dev/null; do waiting 'Another project is using the PC. Your game opens by itself as soon as it ends, usually within 10 minutes.'; done
+fi
+if ! game_gone; then
+  echo 'New Vegas is already open. Close it first, then start yours again.' >&2
+  exit 1
 fi
 echo 'Opening your game.'
 python -B -u launcher/playtest.py --play "$@"

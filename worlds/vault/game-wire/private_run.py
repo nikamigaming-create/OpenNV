@@ -19,6 +19,7 @@ if (HERE.parents[2] / 'mods/road-voice').is_dir():
     sys.path.append(str(HERE.parents[2] / 'mods/road-voice'))
 import flat_desktop as booth
 import flat_game as flat
+import left_behind
 import newest
 import slot
 import wire
@@ -244,8 +245,10 @@ def main():
         return 0
     if os.environ.get('FC_TTW_ONLY') != '1' and not (args.hall / 'OpenNV.esp').is_file():
         parser.error('Missing hall build')
+    left_behind.sweep(LOCAL, flat.clean)
     with tempfile.TemporaryDirectory(dir=LOCAL, prefix='private-wire-') as scratch:
         root = Path(scratch)
+        left_behind.sign(root)
         booth.qa = root / 'checks'
         cmd = [sys.executable, '-B', '-u', Path(__file__).resolve(), args.test,
                '--target', args.target, '--hall', args.hall.resolve(), '--root', root,

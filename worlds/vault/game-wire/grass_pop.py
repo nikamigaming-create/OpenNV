@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 
 import grass_calm
+import room
 import stream_wire
 import wire
 
@@ -24,9 +25,21 @@ STEP, BLOCK, JUMP, QUIET = 3, 16, 7, 3                   # pictures, pixels, and
 SLACK = 45                                              # pictures one film may begin later than another
 # The cell to start from, going north, and units a second: 300 is a run.
 ROUTES = {'novac': (0, -22, 600), 'dry': (-14, -22, 600), 'hills': (-6, -20, 600), 'fast': (-10, -22, 1100),
-          'goodsprings': (-18, -2, 600), 'east': (4, -16, 600)}
+          'goodsprings': (-18, -2, 600), 'east': (4, -16, 600),
+          'capital-west': (-16, -8, 600), 'capital-vault': (-6, -6, 600), 'capital-north': (-4, 8, 600), 'capital-south': (-10, -16, 600),
+          'capital-fast': (-12, 2, 1100)}
 # Where the grass begins to fade and over how far. None leaves the grass out.
 TAKES = {'bare': None, 'late': (11200, 1000), 'early': (7000, 1000), 'soft': (4600, 3400)}
+
+TRIES, AWAY = 4, 'coc Goodsprings'
+
+
+class Boxed(RuntimeError):
+    pass
+
+
+def world(route):
+    return 'Wasteland' if route.startswith('capital') else 'WastelandNV'
 
 
 def start(route):
@@ -97,24 +110,47 @@ def glide(route, take):
         time.sleep(3)
         stream_wire.checked(f'player.AuxVarSetFlt "*FCRideLevel" {height(at, pace)}')
         grass_calm.hold(at, 0, pace, DOWN)
-        return grass_calm.Camera(SECONDS * 60).end()
+        pictures = grass_calm.Camera(SECONDS * 60).end()
+        if wire.script('MenuMode') not in ('0', '0.0'):
+            raise Boxed(f'A message box stands before the land of {route}')
+        return pictures
     finally:
         stream_wire.checked('player.AuxVarSetFlt "*FCShineAt" -1', 'player.AuxVarSetFlt "*FCRideLevel" 0')
         if TAKES[take] is None:
             wire.order('console', 'tg')
 
 
+def arrive(route):
+    # Set down far away by a script, the player would stand on land without its fine ground and its grass.
+    wire.order('console', 'cow %s %d %d' % (world(route), *ROUTES[route][:2]), 60)
+    time.sleep(1)
+    wire.wait('loading', '0', 60)
+    time.sleep(3)
+    if wire.script(f'player.GetInWorldspace {world(route)}') not in ('1', '1.0'):
+        raise RuntimeError(f'Not in {world(route)}')
+    room.quiet()
+
+
+def fly(route):
+    """Every flight of this route. The add-ons greet a new arrival with boxes, each in its own time: then from the start, with the land new again."""
+    takes = *(os.environ.get('GRASS_TAKES', '').split() or ['late']), 'bare'      # with grass first: only then does the land come in for the first time
+    for left in reversed(range(TRIES)):
+        arrive(route)
+        try:
+            return {take: glide(route, take) for take in takes}
+        except Boxed:
+            if not left:
+                raise
+            print('Again', route, 'after a message box', flush=True)
+            room.quiet()
+            wire.order('console', AWAY, 60)
+
+
 def run(folder):
     grass_calm.CUT = CUT
     grass_calm.show(os.environ.get('GRASS_LIGHT') or 'steadied')
     for route in os.environ.get('GRASS_PLACES', '').split() or ROUTES:
-        # Set down far away by a script, the player would stand on land without its fine ground and its grass.
-        wire.order('console', 'cow WastelandNV %d %d' % ROUTES[route][:2], 60)
-        time.sleep(1)
-        wire.wait('loading', '0', 60)
-        time.sleep(3)
-        # With grass first: only then does the land come in for the first time.
-        flights = {take: glide(route, take) for take in (*(os.environ.get('GRASS_TAKES', '').split() or ['late']), 'bare')}
+        flights = fly(route)
         bare = [cv2.cvtColor(p, cv2.COLOR_BGR2GRAY) for p in flights.pop('bare')]
         for take, pictures in flights.items():
             film = [cv2.cvtColor(p, cv2.COLOR_BGR2GRAY) for p in pictures]

@@ -76,7 +76,7 @@ Outdoors the traced shadows fade out between 6,000 and 8,192 units. Two cells aw
 
 `measure.py flat ... --light <empty folder> --light-modes 5 --grass` films the grass near Goodsprings at full size, in both views, standing, running and turning, with the light off and on. It counts the spots that are brighter or darker than both the picture before and the one after. Finer textures are only used while the steadying runs, because without it they sparkle.
 
-With `GRASS_POP=1` the same command looks for grass that pops in (`game-wire/grass_pop.py`): a level flight past the border of a cell, with and without grass. It also marks anything else that is suddenly there and stays (`Scenery pop`). `GRASS_REACH=1` besides looks for places where much grass shows far away.
+With `GRASS_POP=1` the same command looks for grass that pops in (`game-wire/grass_pop.py`): a level flight past the border of a cell, with and without grass. It also marks anything else that is suddenly there and stays (`Scenery pop`). `GRASS_REACH=1` besides looks for places where much grass shows far away. Five of the routes lie in the Capital Wasteland. Each was flown once on 1 January 2027 with the light on, at a run's pace twice over and one at almost four times: no grass and no thing popped in, and one distant rock changed its shading on the fastest way. A flight with a message box before it does not count and is flown again.
 
 Glass is in the copy but stops no light. The game keeps the depth of what is behind it, so where that is nearly dark and a pane stands in front, the pane is lit.
 
