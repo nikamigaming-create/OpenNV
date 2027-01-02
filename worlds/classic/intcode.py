@@ -79,6 +79,8 @@ def fold(op,a,b):
         if b==0 and isinstance(b,int):return a
         if isinstance(a,int) or isinstance(b,int):return 1
     if op in ('+','-') and b==0 and isinstance(b,int):return a
+    # Less than nothing is shared out with its sign turned twice, which changes nothing.
+    if op=='*' and a==-1 and isinstance(b,tuple) and b[0]=='/' and isinstance(b[1],tuple) and b[1][:2]==('*',-1):return ('/',b[1][2],b[2])
     if op in ('==','!=') and isinstance(b,int) and b in (0,1) and answers_yes_or_no(a):return a if (op=='==')==(b==1) else no(a)
     return (op,a,b)
 def answers_yes_or_no(e):
@@ -175,19 +177,22 @@ SPEAKS=('gsay_reply','gsay_message','gsay_option','giq_option','float_msg')
 
 class TooMany(Exception):pass
 
-def paths(program,proc,start=None,most=4000,inline=lambda name:True,begin=(),stop=(),given=None,settled=lambda e:None):
+def paths(program,proc,start=None,most=4000,inline=lambda name:True,begin=(),stop=(),given=None,settled=lambda e:None,meet=None):
     """Every path through ``proc``. ``start`` seeds what is known and ``given`` what variables hold. Calls that ``inline``
     refuses are listed, not followed. A path ends early at anything named in ``stop``. ``settled`` says yes or
-    no to a question with the same answer on every path, so that only one side of it is followed, and otherwise nothing."""
-    raw=program.raw;done=[];i=program.index[proc.lower()];first=Path()
+    no to a question with the same answer on every path, so that only one side of it is followed, and otherwise nothing.
+    ``meet`` names a step where the paths wait for each other, and what then makes fewer of them: it takes and answers a
+    list of (path, where to go on, calls it is in)."""
+    raw=program.raw;done=[];waiting=[];i=program.index[proc.lower()];first=Path()
     if start:first.known.update(start)
     first.globals=dict(enumerate(program.globals));first.globals.update(given or {});first.then=list(begin);todo=[(first,program.procs[i][1],[])]
     # An entry of the call stack: where to go on, and how deep the frames were.
-    while todo:
+    while todo or waiting:
+        if not todo:todo,waiting,meet=meet[1](waiting),[],None
         path,p,calls=todo.pop();held=[];steps=0
         while True:
             steps+=1
-            if steps>60000 or len(todo)+len(done)>most:raise TooMany((program.name,proc,len(done),len(todo)))
+            if steps>60000 or len(todo)+len(done)+len(waiting)>most:raise TooMany((program.name,proc,len(done),len(todo)))
             op,=struct.unpack_from('>H',raw,p);at=p;p+=2;S=path.stack
             if op in (0xc001,0xa001,0x9001,0x9801):
                 v,=struct.unpack_from('>f' if op==0xa001 else '>i',raw,p);p+=4;S.append(program.word(op,v));continue
@@ -260,6 +265,7 @@ def paths(program,proc,start=None,most=4000,inline=lambda name:True,begin=(),sto
             if op not in OPS:raise ValueError((program.name,proc,hex(at),hex(op)))
             name,args,answers=OPS[op]
             if name in stop:break
+            if meet and name==meet[0]:waiting.append((path,at,calls));path=None;break
             given=tuple(S[len(S)-args:]) if args else ();del S[len(S)-args:]
             if name in ('local_var','map_var','global_var'):S.append(_read(path,(name,*given)));continue
             if name in CHANCE:given=(*given,('#',at,path.turns))
@@ -267,7 +273,7 @@ def paths(program,proc,start=None,most=4000,inline=lambda name:True,begin=(),sto
             if answers:S.append((name,*given))
             if not answers or name in ('caps_adjust','rm_mult','set_critter_stat','critter_add_trait','critter_rm_trait','mod_skill','create_object','move_to','attempt_placement','destroy_mult'):path.then.append((name,*given))
             if name in ('set_local_var','set_map_var','set_global_var'):_write(path,(name[4:],given[0]),given[1])
-        done.append(path)
+        if path:done.append(path)
     return done
 def _learn(path,e,yes):
     if isinstance(e,tuple) and e[0]=='not':return _learn(path,e[1],not yes)

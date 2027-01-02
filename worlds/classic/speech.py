@@ -41,6 +41,7 @@ def gesture(text,feeling):
     if re.match(r"(yes|yeah|yep|sure|right|okay|ok|good|fine|deal)\b",t):return NOD
     if feeling==1 and re.search(r"\b(don't|better|warn\w*|last time|get out|stay away)\b",t):return WARN
     if re.search(r"\b(don't know|no idea|who knows|not sure|dunno|can't say)\b",t):return SHRUG
+BORN_WITH=[(('dude',),n) for n in range(7)]
 # How much health is missing.
 HURT=(('-',('get_critter_stat',('dude',),7),('get_critter_stat',('dude',),35)),)
 
@@ -74,10 +75,13 @@ TITLES={37:1000,38:750,39:500,40:250,41:-249,42:-499,43:-749,44:-999,45:None}
 
 MOST = 65536  # Guard runaway paths. The largest observed finite dialogue step has 36,347 endings.
 
+CROWDED = 250  # From so many different outcomes of one step on, the answers ask for themselves whether they are offered.
+
 def held(numbers,n):
     """One of the numbers a game or a map begins with. Those it does not name are 0."""
     return numbers[n] if 0<=n<len(numbers) else 0
 
+FORGOTTEN='forgotten'                                # a value that ways brought together no longer agree on
 SUM='$the sum'                                       # stands in a line for a number that only the running game knows
 
 class Speech:
@@ -85,7 +89,7 @@ class Speech:
         self.campaign,self.key,self.own=campaign,key,own;self.items,self.things=items,things
         self.vars, self.var_names, self.indexed_bits = {}, {}, set()
         self.dials={};self.moods={};self.queue=[];self.hello=bytearray();self.rest=bytearray();self.others=bytearray();self.lost=Counter();self.lines=[];self.count=Counter();self.notes={};self.sources=defaultdict(set)
-        self.info=own|0x3b0000;self.topic=own|0x3a0000;self.quest=own|0x380000;self.name=key+'Talk01';assert len(self.name)==10;self.factions={};self.own_items=wares.own(campaign,key,own);self.barks={}
+        self.info=own|0x3b0000;self.topic=own|0x3a0000;self.quests={};self.name=key+'Talk01';assert len(self.name)==10;self.factions={};self.own_items=wares.own(campaign,key,own);self.barks={}
         self.later={};self.speakers={};self.files=owned.programs(campaign);self.dice=self.var('Dice',50);self.ten=self.var('Ten',5);self.shifts={}
         self.armed,self.sneaking=self.var('Armed'),self.var('Sneaking')
     # ---- what the old scripts remember
@@ -141,6 +145,14 @@ class Speech:
             name=f'{self.key}L_{self.script}_{n}'
             if name in self.vars:self.vars[name]=(self.vars[name][0],start)
         return out
+    def quest(self):
+        """The quest that holds what this script says. The game looks through all lines of a quest for every line it reads
+        and for everybody who greets the player, so 38,810 greetings in one quest kept it busy for minutes."""
+        if self.script not in self.quests:
+            number=0x380400+len(self.quests)
+            if number>=0x380800:raise ValueError('Quest range overlaps the numbers of Junktown')
+            self.quests[self.script]=self.own|number,self.speaker()
+        return self.quests[self.script][0]
     def speaker(self):
         """The condition that somebody with this script is speaking: people by their faction, things by what they are."""
         forms=self.speakers.get(self.script)
@@ -426,11 +438,11 @@ class Speech:
         if after is None:self.lost['temper']+=1;return False
         return bool(after-before)
     # ---- records
-    def dial(self,said,target,iq):
-        """The topic for one thing the player can say here."""
-        k=(self.script,said,target,iq)
+    def dial(self,said,target,iq,gates=()):
+        """The topic for one thing the player can say here. ``gates``: the conditions to be offered it, any one of which is enough."""
+        k=(self.script,said,target,iq,gates)
         if k not in self.dials:
-            i=self.topic;self.topic+=1;self.dials[k]=(i,f'{self.key}T{len(self.dials):010}',iq);self.queue.append(k)
+            i=self.topic;self.topic+=1;self.dials[k]=(i,f'{self.key}T{len(self.dials):010}');self.queue.append(k)
         return self.dials[k][0]
     def inline(self,name):return name.lower() not in STEPS|ASIDE
     def response(self,topic,conditions,parts,options,now,after,bye,mood=50,rage=False):
@@ -442,20 +454,58 @@ class Speech:
         while True:
             i=self.info;self.info+=1;stems=[f'{self.name}_{topic}_{i&0xffffff:08x}_{n}'.lower() for n in range(1,len(said)+1)];marks={mark(stem,end) for stem in stems for end in ('.ogg','.lip')}
             if len(marks)==2*len(stems) and not marks&self.marks:break
-        self.marks|=marks;data=sub('DATA',bytes([0,0,1 if bye else 0,0]))+sub('QSTI',self.quest)
+        self.marks|=marks;data=sub('DATA',bytes([0,0,1 if bye else 0,0]))+sub('QSTI',self.quest())
         for n,((piece,key),stem) in enumerate(zip(said,stems),1):
             feeling,much=(1,80) if rage else MOOD.get(mood,MOOD[50]);much=min(100,much+15*('!' in piece));self.count['lines with a feeling']+=feeling>0;g=gesture(piece,feeling)
             data+=sub('TRDT',P('<IIIB3xIB3x',feeling,much,0,n,0,1))+sub('NAM1',piece or ' ')+sub('NAM2','')+sub('NAM3','')+(sub('SNAM',g) if g else b'');self.count['gestures']+=bool(g);self.lines.append((stem,self.script,piece,key))
         data+=self.speaker()+b''.join(conditions)+b''.join(sub('TCLT',o) for o in dict.fromkeys(options))
         self.count['responses']+=1;return rec('INFO',i,data+now.data()+sub('NEXT',b'')+after.data(),0x2000 if now.code or after.code else 0)  # Without the mark the game never looks for a script.
+    def follow_all(self,proc,stop,known):
+        """Every way through a step. Where Fallout 2 first works out what somebody thinks of the player and only then looks for
+        something to say, both multiply. If that is too many, the ways wait for each other where the talk begins."""
+        how=dict(most=MOST,inline=self.inline,stop=stop,given={**self.kept,**self.ready},settled=self.settled)
+        try:return I.paths(self.program,proc,known,**how)
+        except I.TooMany:
+            if self.campaign!='fallout-2':raise
+            found=I.paths(self.program,proc,known,**how,meet=('start_gdialog',self.together))
+            if any(FORGOTTEN in repr((path.when,path.then)) for path in found):raise       # it did matter after all
+            return found
+    def together(self,waiting):
+        """The same ways with one for all that did the same so far. A sum that is not the same on all of them is forgotten."""
+        waiting=[row for row in waiting if self.when(row[0].when) is not None];groups=defaultdict(list)
+        self.tidy([path for path,_,_ in waiting]);titles=[('global_var',n) for n in TITLES]
+        for path,at,calls in waiting:
+            path.then=[t for t in path.then if t[0]!='debug_msg']
+            path.globals={k:v for k,v in path.globals.items() if k not in titles}
+            settled=[row for row in path.known.items() if self.settled(row[0]) is not None]
+            numbers=[(k,v if k in self.kept or isinstance(v,(int,float)) else None) for k,v in path.globals.items()]
+            same=at,calls,path.stack,path.frames,path.turns,path.then,sorted(map(repr,settled)),sorted(map(repr,numbers))
+            groups[repr(same)].append((path,at,calls))
+        out=[]
+        for group in groups.values():
+            alike=[path for path,_,_ in group];_,at,calls=group[0]
+            for row in joined([self.asked(path) for path in alike]):
+                covered=[path for path in alike if all(path.known.get(e)==yes for e,yes in row)]
+                one=covered[0].copy();one.when=row
+                one.known={e:yes for e,yes in one.known.items() if all(path.known.get(e)==yes for path in covered)}
+                for k,v in one.globals.items():
+                    if any(path.globals[k]!=v for path in alike):one.globals[k]=(FORGOTTEN,k)
+                out.append((one,at,calls))
+        return out
+    def asked(self,path):
+        """The questions on one way that the game still has to ask."""
+        return {e:yes for e,yes in path.when if self.settled(e) is None}
+    def tidy(self,paths,kept=()):
+        """Leave out what the memory loop does, and give ways that differ only in their numbers the same sums."""
+        for path in paths:path.then=[t for t in path.then if not (t[0]=='set_global_var' and t[1] in TITLES)]
+        even_out(paths,self.worth,kept)
     def ways(self,topic,proc,first=(),stop=(),known=None):
         """Every response a step of a conversation can give."""
-        try:found=I.paths(self.program,proc,known,most=MOST,inline=self.inline,stop=stop,given={**self.kept,**self.ready},settled=self.settled)
+        try:found=self.follow_all(proc,stop,known)
         except (I.TooMany,ValueError,IndexError,AssertionError) as why:self.lost[f'skipped {self.script}.{proc} {type(why).__name__}']+=1;return b''
         found=[p for p in found if self.when(p.when) is not None];rows={}
         if self.campaign=='fallout-2':
-            for p in found:p.then=[t for t in p.then if not (t[0]=='set_global_var' and t[1] in TITLES)]
-            even_out(found, self.worth, self.kept)
+            self.tidy(found,self.kept)
         messages = {}
         for p in found:
             spoken=[];options=[];mood=self.moods.get(topic,50);rage=any(t[0]=='attack' and ('dude',) in t[1:3] for t in p.then)
@@ -463,8 +513,8 @@ class Speech:
                 if t[0] in ('gsay_reply','gsay_message'):spoken.append(t[2] if isinstance(t[2],tuple) else ('msg',t[1],t[2]))
                 if t[0]=='gsay_message' and len(t)>3 and t[3] in (49,51):mood=t[3]
                 if t[0]=='float_msg' and t[1]==('self',):spoken.append(t[2])
-                elif t[0]=='giq_option':options+=self.choice(t[3],t[2],t[4],t[1],t[5])
-                elif t[0]=='gsay_option':options+=self.choice(t[2],t[1],t[3],0,t[4])
+                elif t[0]=='giq_option':options+=self.offer(t[3],t[2],t[4],t[1],t[5])
+                elif t[0]=='gsay_option':options+=self.offer(t[2],t[1],t[3],0,t[4])
             for expression in spoken:
                 if expression not in messages:
                     messages[expression] = self.words(expression)
@@ -478,13 +528,16 @@ class Speech:
             # when(). A folded sum may have changed their source spelling
             # even though neither predicate produces a native condition.
             # Merge on the questions the game still has to ask.
-            live = {e: answer for e, answer in p.when if self.settled(e) is None}
-            rows.setdefault(same, (spoken, options, now, after, mood, rage, []))[-1].append(live)
+            rows.setdefault(same, (spoken, options, now, after, mood, rage, []))[-1].append(self.asked(p))
+        rows = list(rows.values())
+        if len(rows) > CROWDED and not self.subjects:
+            rows = self.gathered(rows)
+        rows = [(spoken, [self.choice(*option) for option in options], *row) for spoken, options, *row in rows]
         out=bytearray()
-        for spoken, options, now, after, mood, rage, ways in rows.values():
-            tests = dict.fromkeys(tuple(self.when(w)) for w in joined(ways))
-            for extra, parts in several(spoken, messages):
-                for conditions in tests:
+        for spoken, options, now, after, mood, rage, ways in rows:
+            tests = {tuple(self.when(w)): dict(w) for w in joined(ways)}
+            for conditions, known in tests.items():
+                for extra, parts in several(spoken, messages, known):
                     out+=self.response(topic,list(first)+list(conditions)+extra,parts,options+(self.asks(options) if parts else []),now,after,not options,mood,rage)
         return bytes(out)
     def bark(self,script,file,n):
@@ -492,17 +545,69 @@ class Speech:
         k=(script,file,n)
         if k not in self.barks:
             i=self.topic;self.topic+=1;self.barks[k]=name=f'{self.key}B{len(self.barks):010}';was=getattr(self,'script','');self.script=script
-            body=self.response(name,[],[(self.said(file,n),(file,n))],[],Code(),Code(),False);self.script=was
-            self.rest+=rec('DIAL',i,sub('EDID',name)+sub('QSTI',self.quest)+sub('FULL',name)+sub('PNAM',P('<f',50))+sub('DATA',bytes([1,0])))+group(i,7,body)
+            body=self.response(name,[],[(self.said(file,n),(file,n))],[],Code(),Code(),False);quest=self.quest();self.script=was
+            self.rest+=rec('DIAL',i,sub('EDID',name)+sub('QSTI',quest)+sub('FULL',name)+sub('PNAM',P('<f',50))+sub('DATA',bytes([1,0])))+group(i,7,body)
         return self.barks[k]
-    def choice(self,message,file,target,iq,mood=50):
+    def gathered(self, rows):
+        """The same responses with one for all that differ only in what one can answer. Each answer asks for itself whether it
+        is offered: eight that come and go by themselves would otherwise need a response for each of their 256 mixtures."""
+        groups = defaultdict(list)
+        for row in rows:
+            spoken, _, now, after, mood, rage, _ = row
+            groups[tuple(spoken), now.key(), after.key(), mood, rage].append(row)
+        out = []
+        for group in groups.values():
+            spoken, _, now, after, mood, rage, _ = group[0]
+            options = self.gated([(row[1], row[-1]) for row in group], now, after)
+            if options:
+                out.append((spoken, options, now, after, mood, rage, [way for row in group for way in row[-1]]))
+            else:
+                out += group
+        return out
+
+    def gated(self, cases, now, after):
+        """All answers of ``cases``, (answers, ways) each, with the conditions for each answer. Nothing if that cannot be."""
+        order = woven([options for options, _ in cases])
+        if not order or not all(options for options, _ in cases):
+            return None
+        everywhere = [way for _, ways in cases for way in ways]
+        always = set.intersection(*(set(way.items()) for way in everywhere))
+        out = []
+        for option in order:
+            offered = [way for options, ways in cases if option in options for way in ways]
+            gates = []
+            if len(offered) < len(everywhere):
+                gates = [[row for row in way if row not in always] for way in joined(offered)]
+            if not all(self.lasting(e, now, after) for gate in gates for e, _ in gate):
+                return None
+            out.append((*option, tuple(tuple(self.when(gate)) for gate in gates)))
+        return out
+
+    def lasting(self, e, now, after):
+        """Whether a question has the same answer before and after a response's own scripts."""
+        if isinstance(e, int):
+            return True
+        if e[0] in OPS or e[0] in ('and', 'or', 'not'):
+            return all(self.lasting(part, now, after) for part in e[1:])
+        done = now.said + after.said
+        if e[0] in ('global_var', 'map_var', 'local_var', 'script_var') and isinstance(e[1], int):
+            return ('set', self.memory(e)) not in [step[:2] for step in done]
+        if e[0] in ('carries', 'has_skill') and e[1] == ('dude',) or e[0] == 'get_critter_stat' and e[1:] in BORN_WITH:
+            return all(step[0] != 'call' for step in done)
+        return False
+
+    def offer(self,message,file,target,iq,mood=50):
+        """One thing the player can answer: the words, the step it leads to, the intelligence it takes and how it is taken."""
         if isinstance(target,tuple):target=self.program.index.get(str(target[-1]).lower(),-1)
         name=self.program.procs[target][0] if isinstance(target,int) and 0<=target<len(self.program.procs) else None
         if name is None:self.lost['choice']+=1;return []
         out=[]
         for _,t,_ in self.words(message if isinstance(message,tuple) else ('msg',file,message))[:1]:
-            if t:out.append(self.dial(t,name,iq));self.moods.setdefault(self.dials[self.script,t,name,iq][1],mood)
+            if t:out.append((t,name,iq,mood))
         return out
+    def choice(self,said,target,iq,mood,gates=()):
+        """The topic for an answer, which also keeps how it is taken."""
+        topic=self.dial(said,target,iq,gates);self.moods.setdefault(self.dials[self.script,said,target,iq,gates][1],mood);return topic
     def asks(self,options):
         """The old game's 'Tell me about', offered wherever there is a real choice of things to ask."""
         return [self.dial('Tell me about . . .','*ask',0)] if self.subjects and len(options)>3 else []
@@ -549,26 +654,35 @@ class Speech:
             if 1000<=n<1100 and answer and answer not in told:told[answer]=n;self.subjects[n]=self.said(number,n)
         before=len(self.lines);self.queue=[];self.hello+=self.ways('GREETING',begin[0],stop=('end_dialogue',),known=begin[1])
         while self.queue:
-            k=self.queue.pop(0);_,said,target,iq=k;i,name,_=self.dials[k]
+            k=self.queue.pop(0);_,said,target,iq,gates=k;i,name=self.dials[k]
             smart = self.intelligence(iq)
             if target=='*ask':body=self.about(name)
             elif target=='*bye':body=self.response(name,[],[],[],Code(),Code(),True)
             elif target[0]=='*':
                 n=int(target[1:]);body=self.response(name,[],[(self.said(number,n+100),(number,n+100))],[self.dial('Tell me about something else.','*ask',0),self.dial('That\'s all I wanted to know.','*bye',0)],Code(),Code(),False)
-            else:body=self.ways(name,target,smart)
-            self.rest+=rec('DIAL',i,sub('EDID',name)+sub('QSTI',self.quest)+sub('FULL',said)+sub('PNAM',P('<f',50))+sub('DATA',bytes([0,0])))+group(i,7,body);self.count['topics']+=1
+            else:body=b''.join(self.ways(name,target,smart+list(gate)) for gate in gates or [()])
+            self.rest+=rec('DIAL',i,sub('EDID',name)+sub('QSTI',self.quest())+sub('FULL',said)+sub('PNAM',P('<f',50))+sub('DATA',bytes([0,0])))+group(i,7,body);self.count['topics']+=1
         self.count['people who talk']+=1;return len(self.lines)-before
     def records(self,greeting):
         """Every record this makes, by kind. ``greeting`` is the winning greeting topic to join."""
         data=b'';placed=False
         for k,v in greeting:
             data+=sub(k.decode(),v)
-            if k==b'EDID':data+=sub('QSTI',self.quest)
+            if k==b'EDID':data+=b''.join(sub('QSTI',quest) for quest,_ in self.quests.values())
         out={'DIAL':rec('DIAL',GREETING,data)+group(GREETING,7,bytes(self.hello))+bytes(self.rest)}
-        out['QUST']=rec('QUST',self.quest,sub('EDID',self.name)+sub('FULL','Talk')+sub('DATA',P('<BB2xf',0x11,84,0)))
+        # A voice is found by the first ten letters of its quest's name, and those are the same for all of them.
+        out['QUST']=b''.join(rec('QUST',quest,sub('EDID',f'{self.name}_{script}')+sub('FULL','Talk')+sub('DATA',P('<BB2xf',0x11,84,0))+speaks) for script,(quest,speaks) in self.quests.items())
         out['GLOB']=b''.join(glob(n,i,v,'f') for n,(i,v) in self.vars.items())
         out['FACT']=b''.join(rec('FACT',i,sub('EDID',f'{self.key}Is_{s}')+sub('DATA',bytes(4))) for s,i in self.factions.items())
         return out
+
+def learned(e, yes):
+    """What an answer says, the way a path notes it: both halves of a question when they are settled with it."""
+    if isinstance(e, tuple) and e[0] == 'not':
+        return learned(e[1], not yes)
+    if isinstance(e, tuple) and e[0] == ('and' if yes else 'or'):
+        return [row for part in e[1:] for row in learned(part, yes)]
+    return [(e, yes)]
 
 def joined(ways):
     """The same outcome's ways with every question left out that does not matter: asked, and answered both ways."""
@@ -583,26 +697,47 @@ def joined(ways):
 
     todo = list(positions)
     while todo:
-        w = todo.pop()
-        if w not in positions:
-            continue
-        for e, yes in known(w):
-            rest = w - {(e, yes)}
-            other = rest | {(e, not yes)}
-            if other in positions:
-                # The first matching response wins. The merged row inherits
-                # the earliest position, including an existing shorter row.
-                first = min(positions.pop(w), positions.pop(other))
-                positions[rest] = min(first, positions.get(rest, first))
-                todo.append(rest)
-                break
+        merged = False
+        while todo:
+            w = todo.pop()
+            if w not in positions:
+                continue
+            for e, yes in known(w):
+                rest = w - {(e, yes)}
+                other = rest.union(learned(e, not yes))
+                if other in positions:
+                    # The first matching response wins. The merged row inherits
+                    # the earliest position, including an existing shorter row.
+                    first = min(positions.pop(w), positions.pop(other))
+                    positions[rest] = min(first, positions.get(rest, first))
+                    todo.append(rest)
+                    merged = True
+                    break
+        if merged:
+            # "Not both" only finds its counterpart, one and the other, when it is looked at itself.
+            todo = [w for w in positions if any(learned(e, not yes) != [(e, not yes)] for e, yes in w)]
     return [known(w) for w in sorted(positions, key=positions.get)]
-def several(spoken, messages):
+def woven(rows):
+    """Everything in ``rows`` once, in an order that all of them keep, or nothing."""
+    out = []
+    for row in rows:
+        at = 0
+        for x in row:
+            if x not in out:
+                out.insert(at, x)
+            at = out.index(x) + 1
+    kept = all([x for x in out if x in row] == list(dict.fromkeys(row)) for row in rows)
+    return out if kept else None
+
+def several(spoken, messages, known=None):
     """Combine lines in source order, retaining one value per shared counter.
 
     If the next line uses the same counter plus one, only consecutive
     message IDs can occur. Separate random draws remain independent.
+    ``known`` are the answers on this way: a value they rule out is not said.
     """
+    way = I.Path()
+    way.known = known or {}
     rows = [([], [], {})]
     for expression in spoken:
         variable, base = (I.apart(expression[2]) if isinstance(expression, tuple) and expression[0] == 'msg'
@@ -614,7 +749,7 @@ def several(spoken, messages):
                 chosen = selected
                 if linked and key is not None:
                     value = key[1] - base
-                    if selected.get(variable, value) != value:
+                    if selected.get(variable, value) != value or I.holds(way, ('==', variable, value)) is False:
                         continue
                     chosen = {**selected, variable: value}
                 expanded.append((tests + list(extra), parts + ([(text, key)] if text else []), chosen))
