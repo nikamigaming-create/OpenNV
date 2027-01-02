@@ -74,6 +74,8 @@ Grass is not in the copy. Its blades are thinner than a pixel, so a side guessed
 
 `measure.py flat ... --light <empty folder> --light-modes 5 --grass` films the grass near Goodsprings at full size, in both views, standing, running and turning, with the light off and on. It counts the spots that are brighter or darker than both the picture before and the one after. Finer textures are only used while the steadying runs, because without it they sparkle.
 
+With `GRASS_POP=1` the same command looks for grass that pops in (`game-wire/grass_pop.py`): a level flight past the border of a cell, with and without grass. `GRASS_REACH=1` besides looks for places where much grass shows far away.
+
 Glass is in the copy but stops no light. The game keeps the depth of what is behind it, so where that is nearly dark and a pane stands in front, the pane is lit.
 
 The game draws soft shadows of its own under people. Beside the traced ones everybody had two, so the player's ray light entry turns `bDrawShadows` off and the plain entry turns it back on (`flat_options.py`).

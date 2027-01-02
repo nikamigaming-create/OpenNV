@@ -198,6 +198,11 @@ def run(folder, pid, trial):
         show('off')
         scout(folder)
         return
+    if os.environ.get('GRASS_POP') == '1':
+        import grass_pop
+        grass_pop.run(folder)
+        trial.say('complete')
+        return
     wanted = os.environ.get('GRASS_PLACES', '').split() or PLACES
     for first in (1, 0):
         light_steps.eyes(first)
