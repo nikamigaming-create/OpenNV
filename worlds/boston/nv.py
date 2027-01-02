@@ -72,7 +72,7 @@ def model(name, meshes, solid=None, far=None, change=0.):
         raise ValueError(f'{name} has too many solid triangles for one body')
     if made:
         start = len(file.blocks)
-        data, (origin, scale, code, material) = made
+        data, (origin, scale, code, material, _) = made
         one = file.add('hkPackedNiTriStripsData', data)
         two = file.add('bhkPackedNiTriStripsShape', pack('<IIfI3fff3ffi', 0, 0, .1, 0, 1, 1, 1, 0, .1, 1, 1, 1, 0, one))
         three = file.add('bhkMoppBvTreeShape', pack('<iI', two, material) + bytes(8) + pack('<f', 1.) + pack('<I3ff', len(code), *origin, scale) + code)
