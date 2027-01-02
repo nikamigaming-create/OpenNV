@@ -207,16 +207,19 @@ class Missions(Land):
             self.about(who, f'player.MoveTo rWho {east:.2f} {north:.2f} 10')
             time.sleep(1)
             if not attempt: self.between(land, person)
-            for _ in range(3):
+            tries = []
+            for _ in range(5):
+                # People shift on their feet, so a player looks at them again before every press.
                 self.about(who, 'let fTurn := player.GetAngle Z + player.GetHeadingAngle rWho\nplayer.SetAngle Z fTurn\nplayer.SetAngle X 0')
                 time.sleep(.2)
-                # Check again just before Use: a soldier may have stepped between us.
-                faced = self.about(who, 'let fTurn := abs ((player.GetPos Z) - (rWho.GetPos Z))\n'
-                                        'SetFunctionValue (fTurn < 32 && (player.GetLOS rWho) && (GetCrosshairRef == rWho))') == '1'
-                if faced: break
-            if not faced: continue
-            self.press(USE)
-            opened = self.until(self.talking, 4)
+                faced = self.about(who, 'SetFunctionValue (GetCrosshairRef == rWho)') == '1'
+                tries.append('seen' if faced else 'not seen')
+                if not faced: continue
+                self.press(USE)
+                opened = self.until(self.talking, 2)
+                if opened: break
+            away = self.about(who, 'let fTurn := rWho.GetDistance player\nSetFunctionValue fTurn')
+            print(f'      {person}, place {attempt}: {", ".join(tries)}, {away} away, {"talks" if opened else "silent"}', flush=True)
             if opened: break
             self.shut()
         self.check(f'{person} talks (seen: {faced})', opened)

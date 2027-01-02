@@ -142,8 +142,7 @@ class Plugin:
     # ---- the scripts beside the plugin
     def _scripts(self):
         """The land's own scripts, each change of a variable with the questions that stand before it."""
-        folder = self.folder / 'NVSE/user_defined_functions/FCWorlds'
-        texts = {p.stem[len(self.key):]: p.read_text(encoding='cp1252') for p in folder.glob(self.key + '*.txt')}
+        texts = {p.stem[len(self.key):]: p.read_text(encoding='cp1252') for folder in waiting.folders(self.folder) for p in folder.glob(self.key + '*.txt')}
         whose = defaultdict(set)
         for name, text in texts.items():
             if re.fullmatch(r'Dead\d+', name):

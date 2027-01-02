@@ -27,7 +27,7 @@ from . import house_names,houses
 from .ways import ROOM,Ways,belonging
 from .people import Folk
 from .speech import Speech
-from . import by_number,junktown,owned,towns,wares
+from . import by_number,junktown,owned,towns,waiting,wares
 from .paths import Paths
 from .waysides import paths_along,walks as hand_made
 from .chart import header,draw
@@ -247,7 +247,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     data=b''.join(d if t=='CELL' else group(t,0,d) for t,d in (('GLOB',variables+lift+needs['GLOB']+menu['GLOB']+said.get('GLOB',b'')),('FACT',said.get('FACT',b'')),('RACE',folk.own_records['RACE']),('SCPT',scripts+calls+needs['SCPT']+handling.touches),('ACTI',acts+buttons+handling.record),('TACT',handling.talking),('ARMO',folk.own_records['ARMO']),('CONT',bytes(folk.boxes)+said.get('CONT',b'')),('MISC',goods+said.get('MISC',b'')),('STAT',bytes(stats)),('DOOR',bytes(doors)),('FURN',folk.own_records['FURN']),('LIGH',folk.own_records['LIGH']+bytes(lamps.records)),('NPC_',bytes(folk.npcs)),('CREA',bytes(folk.beasts)),('CELL',group_rooms(made) if made else b''),('WRLD',worlds),('NAVI',index(listed+sheets,ways_out)),('DIAL',said.get('DIAL',b'')),('QUST',needs['QUST']+said.get('QUST',b'')),('PACK',folk.own_records['PACK']),('MESG',needs['MESG'])) if d)
     serial=max(serial,valley.next,SELF|max(ways.numbers.values())+ROOM,*folk.next.values(),talk.info)
     (DATA/esp).write_bytes(plugin(data,(serial&0xffffff)+1,described(title)))
-    by_number.rewrite(DATA,((esp,(DATA/esp).read_bytes()),),(BASE,(GAME/'Data'/BASE).read_bytes()))
+    by_number.rewrite(DATA,((esp,(DATA/esp).read_bytes()),),(BASE,(GAME/'Data'/BASE).read_bytes()));print(f'  {waiting.wait(DATA)} scripts wait until they are needed',flush=True)
     pipboy.write(land,key,title,DATA);draw(g,key,title,DATA);draw(strip,road.world,road.title,DATA)
     if far:make(DATA,esp,(road.world,key))
     # The far land is made from the single pieces, so they are joined only now.
