@@ -40,6 +40,16 @@ class Waiting(unittest.TestCase):
         self.assertEqual(self.read(f'road/{waiting.EARLY}/Gate.txt'),
                          'Call (CompileScript "../FCWorlds/On_smith.txt")\nCall (CompileScript "FCWorlds/Main.txt")')
 
+    def test_only_some_scripts_can_be_written_anew(self):
+        before = {path.name: path.read_bytes() for path in (self.data/waiting.EARLY).iterdir()}
+        waiting.wait(self.data)
+        waiting.wake(self.data)
+        self.assertEqual({path.name: path.read_bytes() for path in (self.data/waiting.EARLY).iterdir()}, before)
+        self.write(f'{waiting.EARLY}/On_smith.txt', 'new')
+        self.assertEqual(waiting.wait(self.data), 2)
+        self.assertEqual(self.read(f'{waiting.LATER}/On_smith.txt'), 'new')
+        self.assertEqual(self.read(f'{waiting.LATER}/On_miner.txt'), 'print "FCWorlds/ is no script"')
+
     def test_a_second_build_leaves_nothing_old_behind(self):
         waiting.wait(self.data)
         self.write(f'{waiting.EARLY}/Main.txt', 'Call (CompileScript "FCWorlds/On_miner.txt")')

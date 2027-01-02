@@ -35,6 +35,16 @@ def follow(data, land):
         file.write_bytes(told(file.read_bytes().decode(CODE), moved).encode(CODE))
 
 
+def wake(data):
+    """Puts every waiting script back, so that a part of them can be written anew."""
+    early, later = Path(data)/EARLY, Path(data)/LATER
+    early.mkdir(parents=True, exist_ok=True)
+    for file in later.glob('*.txt'):
+        file.replace(early/file.name)
+    for file in early.glob('*.txt'):
+        file.write_bytes(file.read_bytes().replace(b'"../FCWorlds/', b'"FCWorlds/'))
+
+
 def wait(data):
     """Moves every other script out of the folder that is read at the start, and tells all scripts where it is now."""
     early, later, first = Path(data)/EARLY, Path(data)/LATER, begun(data)

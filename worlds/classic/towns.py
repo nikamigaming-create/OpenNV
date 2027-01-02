@@ -178,7 +178,7 @@ def again(campaign):
     if not hasattr(was['stage'], 'brought'):
         raise ValueError(f'{campaign} predates actor creation. Rebuild the land before refreshing quest scripts.')
     talk=Speech(campaign,key,was['own'],was['items'],THINGS);talk.factions.update(was['ranks']);places=[]
-    numbered(talk,(data/esp).read_bytes())
+    numbered(talk,(data/esp).read_bytes());waiting.wake(data)
     for kind,state in was['places']:
         place=kind.__new__(kind);place.__dict__.update(state,s=talk,folk=SimpleNamespace(items=was['items']));places.append(place)
     handling=Handling(talk,None);handling.known,handling.forms=was['handled'];out=speak(talk,places,data,esp,handling,was['stage']);raw=(data/esp).read_bytes();p=24+struct.unpack_from('<I',raw,4)[0];head=raw[:p];parts=[];seen=set()
