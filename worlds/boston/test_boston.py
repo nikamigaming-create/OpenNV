@@ -863,6 +863,9 @@ class Around(unittest.TestCase):
         self.assertTrue(said[b'DATA'][0] & block.OVER_ITS_BED)
         self.assertEqual(struct.unpack('<2f', said[b'DNAM']), (0, 450))
 
+    def test_no_water_line_lies_on_a_step_of_the_ground(self):
+        self.assertEqual([block.afloat(z) for z in (450., 0., -1024., -100.)], [450, 1, -1023, -100])
+
     def test_what_is_far_off_is_coarser(self):
         low, high = np.array((0, 0)), np.array((4096, 4096))
         self.assertEqual(around.off(low, high, low, high), 0)

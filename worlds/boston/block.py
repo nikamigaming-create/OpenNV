@@ -29,12 +29,17 @@ def form(raw):
     return struct.unpack('<I', raw)[0]
 
 
+def afloat(high):
+    """Ground goes up in steps of 8. New Vegas leaves a cell dry where its ground lies exactly on the water line, so no line may be such a step."""
+    return high + (high % 8 == 0)
+
+
 def level(said, sea):
     """How high the water of a cell stands. Most cells say only that they have some, and mean the sea of their world."""
     if not said.get(b'DATA', b'\0')[0] & WET:
         return None
     own = struct.unpack('<f', said[b'XCLW'])[0] if b'XCLW' in said else sea
-    return own if abs(own) < 1e6 else sea
+    return afloat(own if abs(own) < 1e6 else sea)
 
 
 class Block:
@@ -54,7 +59,7 @@ class Block:
     def _read(self, world):
         states, raw, cell, land = {}, [], None, {}
         said = next(dict(r.fields()) for r in self.master.rows((b'WRLD',), (b'WRLD',)) if r.form == world)
-        self.sea, = struct.unpack_from('<f', said[b'DNAM'], 4)
+        self.sea = afloat(struct.unpack_from('<f', said[b'DNAM'], 4)[0])
         for r in self.master.rows((b'WRLD',), (b'CELL', b'REFR', b'LAND')):
             if not any(kind == 1 and form(label) == world for kind, label in r.parents):
                 continue
