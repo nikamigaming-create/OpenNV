@@ -477,12 +477,83 @@ dialogue frame rates and record the remaining 26 performances. The
 [Explore.cmd](../tools/Miniatures/Explore.cmd) opens the [local flight viewer](../tools/Miniatures/README.md).
 It reads installed games and flies the wildlife camera over them, from Morrowind
 to Fallout 4. It has no player and no saves, so it proves nothing about a campaign.
-It builds against the current runtime. No flight has been looked at since it was
-joined with the rest on 30 December 2026.
+All eleven starting regions have been surveyed locally. The exterior grid
+counts source placements and shared terrain edges. A marker can be in water,
+inside a cliff or on a floor absent from the viewer. Six camera poses cannot
+sign off any of the nine location reviews.
+For multi-sample exports a whole number of simulation ticks now spans
+each camera sample. At 24 fps with two samples both the Balmora and
+Boston Common flights produced 240 frames. Inspect motion after encoding.
+Single-stop flights can hold a steady bearing relative to the orbit. A tracking
+camera follows an exterior resident without steering the actor. Check the
+entire route for obstructions before using a shot.
 
-People who wander use the runtime's one sandbox owner, and the viewer has none of its own.
-Skyrim and Fallout 4 show scenery only. At Boston Common 797 placements were
-unsupported in the last recorded check.
+The Imperial Watch now follows the direction of the authored walk cycle.
+The skeleton's bind rotation was turning its stride across the path. In an
+18-second waterfront check, median horizontal toe drift during estimated
+contact was 1.2% of actor travel on the left and 3.5% on the right. Some
+individual steps still slip. Check turns, stairs and uneven surfaces
+separately. Four of nine residents in that schedule sample reported
+unsupported behaviour.
+
+The static Oblivion reader now separates the texture coordinate count from
+collision material flags and follows rigid bodies through hinges. At Anvil
+Bay at 11 with a three-cell radius, 1,954 of 2,261 nearby references were
+drawn. Of the rest, 306 were unselected and one particle fire was unsupported.
+The two ships, masts and decks are visible. Scenery controllers still use
+their resting pose. In Balmora, short casts against street faces and terrain
+reduced the median measured low boot height for Llandras Belaal from 42.48
+to 0.31 game units. A rigid boot cannot measure every foot or contact phase.
+
+The viewer has drawn residents in Riften and Diamond City from initially
+enabled actor records, their own face and equipped parts and the installed
+animation skeleton. At a two-cell radius six assembled near Riften Origin
+and nine near the Diamond City market. Thirty and nine enabled candidates
+respectively remained unsupported. The camera follows an idle pose, with
+no schedule or dialogue. Verify appearance, cloth, template groups and
+ground contact over time. Eight source clips decoded through the last
+frame. Walk clips have no gameplay motion owner in this viewer yet.
+
+At Boston Common a 240-frame 1080p flight took about 60 ms per frame at
+the median. Measure rendering cost again with a populated district. Two
+of 282 material and palette pairs were incomplete in the installed Fallout 4
+archives. The strict material check still fails. The local films are
+camera studies and do not verify gameplay or rendering parity.
+
+### Script ownership at runtime
+
+Resolve the winning source and its owner on the player's installation.
+Save the owner's state, event order, locals, pending calls and clock. Check
+re-entry and a save across the same event in flat and XR. A camera never
+executes quest logic to make a shot look populated.
+
+| Source | What reads it now | Next evidence |
+| --- | --- | --- |
+| Fallout and Fallout 2 | The Classic runtime reads owned INT programs, map bindings, spatial triggers and supported procedures. The New Vegas builder translates selected behaviour. | Compare a map entry, dialogue branch, timed event and reload in both paths. Account for unsupported calls individually. |
+| Tactics | Its mission conditions and actions belong to the squad simulation. | Trace an objective through activation, squad changes, exit and reload. |
+| New Vegas, Fallout 3 and TTW | The winning plugin stack feeds the supported quest and reference script handlers. | Compare dispatch, effects and persistence of the same event on both engines. |
+| King Tide | The local plugin and its NVSE files supply authored behaviour to New Vegas. | Inventory external calls and bind their supported effects to runtime owners. |
+| Morrowind and Oblivion | The viewer can read compiled script containers. Oblivion schedule evaluation uses initial quest state. | Decode and run supported event blocks with explicit unresolved operations. |
+| Skyrim SE and Fallout 4 VR | The source reader follows primary VMAD attachments to matching PEX headers and string tables. | Decode remaining fragments, bind objects, check event stacks and reloads. There is no Papyrus execution claim. |
+
+The installed base masters supplied 632 Morrowind and 2,393 Oblivion
+compiled programs. All 8,797 distinct classes on primary Skyrim attachments
+and 1,245 in Fallout 4 resolved to readable headers. 6,988 and 3,529
+attachment sections respectively had trailing data to investigate. These
+counts exclude runtime-created bindings and do not establish script execution.
+
+### Classic conversion checks
+
+The export also writes where every plant and rock of the country stands. The builder
+of the New Vegas lands does not read that yet. A version that does, and that checks a
+receipt of all inputs before it resumes, is in the history of pull request 370. It was
+written before the houses became interiors. It needs both games converted afresh, so it
+waits until the finished towns have been played.
+Tactics mission borders and the authored Florida plugin are separate sources.
+
+The viewer uses the native tree generator with each winning Fallout
+tree record, its placement seed and its own textures. At Shady Sands this
+restored 322 shrubs across three shapes in the three-cell survey.
 
 ## The cast and the films of Fallout and Fallout 2
 

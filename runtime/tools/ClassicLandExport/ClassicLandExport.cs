@@ -16,7 +16,7 @@ namespace OpenNV.Runtime.Tools;
 /// Writes the connected land of a campaign and the maps of its towns in a neutral form another engine can read: metres, Y up,
 /// one list of shapes with the places they stand in, and what each surface is made of. The result is made from the player's
 /// own installation. It belongs on that computer only and never in a repository or a package.
-/// Arguments: install, campaign, New Vegas data, Fallout 3 data or "-", output folder, then "land", "ways", "sites" or map paths with "@elevation".
+/// Arguments: install, campaign, New Vegas data, Fallout 3 data or "-", output folder, then "land", "ways", "sites", "growth" or map paths with "@elevation".
 /// </summary>
 public sealed partial class ClassicLandExport : Node3D
 {
@@ -24,6 +24,7 @@ public sealed partial class ClassicLandExport : Node3D
     private static readonly JsonSerializerOptions Plain = new() { WriteIndented = false };
     private static readonly JsonSerializerOptions Named = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private string _out = "";
+    private readonly HashSet<string> _writtenPictures = new(StringComparer.Ordinal);
 
     public override void _Ready()
     {
@@ -33,10 +34,23 @@ public sealed partial class ClassicLandExport : Node3D
             _out = Path.Combine(args[4], args[1]); Directory.CreateDirectory(Path.Combine(_out, "textures")); Directory.CreateDirectory(Path.Combine(_out, "maps"));
             using IFalloutClassicOwnedSource source = args[1] == "fallout-1" ? Fallout1OwnedContentSource.LoadInstall(args[0]) : Fo2NativeOwnedSource.LoadInstall(args[0]);
             using var catalog = new ClassicMapCatalog(source, args[1]); using var assets = args[3] == "-" ? new ClassicOwnedWorldAssets(args[2]) : new ClassicOwnedWorldAssets(args[2], args[3]);
-            foreach (var task in args.Skip(5))
+            var tasks = args.Skip(5).ToArray();
+            foreach (var task in tasks)
             {
                 var clock = System.Diagnostics.Stopwatch.StartNew();
-                if (task == "land") Land(catalog, assets, args[1]); else if (task == "ways") Ways(catalog, args[1]); else if (task == "sites") Sites(catalog, assets, args[1]); else Town(catalog, assets, task);
+                if (task == "land") Land(catalog, assets, args[1]);
+                else if (task == "ways") Ways(catalog, args[1]);
+                else if (task is "sites" or "growth")
+                {
+                    var country = Raise(catalog, assets, whole: true);
+                    try
+                    {
+                        if (task == "sites") Sites(country, assets, args[1]);
+                        Growth(country, assets, args[1]);
+                    }
+                    finally { Lower(country); }
+                }
+                else Town(catalog, assets, task);
                 GD.Print($"OPENNV_CLASSIC_EXPORT {args[1]} {task} ms={clock.ElapsedMilliseconds}");
             }
             GetTree().Quit();
@@ -124,9 +138,8 @@ public sealed partial class ClassicLandExport : Node3D
     }
 
     // Every hand-made site as one export, each about its own middle. The things stand where the game itself put them.
-    private void Sites(ClassicMapCatalog catalog, ClassicOwnedWorldAssets assets, string campaign)
+    private void Sites(ClassicCountry country, ClassicOwnedWorldAssets assets, string campaign)
     {
-        var country = Raise(catalog, assets, whole: true);
         var book = new Book(this, assets);
         var numbers = country.Map.Sites.Select((site, number) => (site.Recipe.Name, number)).ToDictionary(row => row.Name, row => row.number);
         foreach (var made in country.Sites.GetChildren().SelectMany(root => root.GetChildren()).OfType<Node3D>().Where(node => node.HasMeta("source_site")).ToArray())
@@ -138,7 +151,26 @@ public sealed partial class ClassicLandExport : Node3D
             book.Put(made, new() { ["site"] = number, ["model"] = made.GetMeta("source_model").AsString() });
         }
         book.Save(Path.Combine(_out, "maps", "sites"), new() { ["campaign"] = campaign, ["missing"] = country.Sites.Missing });
-        Lower(country);
+    }
+
+    // Reuse the completed country. Each model is written once with its actual instance transforms.
+    private void Growth(ClassicCountry country, ClassicOwnedWorldAssets assets, string campaign)
+    {
+        var growth = new Book(this, assets);
+        var solids = ClassicCountryKind.All.ToLookup(kind => kind.Model, kind => kind.Solid);
+        foreach (var group in country.Growth.Standing().GroupBy(item => (item.Model, item.Shape)))
+        {
+            var poses = group.Select(item => item.Place).OrderBy(p => p.Origin.X).ThenBy(p => p.Origin.Z)
+                .ThenBy(p => p.Origin.Y).ToArray();
+            growth.Grove(group.Key.Model, group.Key.Shape, solids[group.Key.Model].First(), poses, country);
+        }
+        growth.Save(Path.Combine(_out, "maps", "growth"), new()
+        {
+            ["campaign"] = campaign,
+            ["missing"] = country.Growth.Missing,
+            ["unsupported"] = growth.Left,
+            ["rule"] = "opennv-classic-standing/v1"
+        });
     }
 
     private void Town(ClassicMapCatalog catalog, ClassicOwnedWorldAssets assets, string task)
@@ -221,6 +253,29 @@ public sealed partial class ClassicLandExport : Node3D
 
         internal static Transform3D Within(Node3D root, Node3D node) { var at = Transform3D.Identity; for (Node? step = node; step is not null && step != root; step = step.GetParent()) if (step is Node3D placed) at = placed.Transform * at; return at; }
         private static float[] Row(Transform3D at) => [at.Basis.X.X, at.Basis.X.Y, at.Basis.X.Z, at.Basis.Y.X, at.Basis.Y.Y, at.Basis.Y.Z, at.Basis.Z.X, at.Basis.Z.Y, at.Basis.Z.Z, at.Origin.X, at.Origin.Y, at.Origin.Z];
+
+        internal void Grove(string model, Mesh shape, float solid, Transform3D[] poses, ClassicCountry country)
+        {
+            // Keep the native linear transform and the height relative to the actual source terrain.
+            // The destination can then compensate for LAND quantisation without rerolling the plants.
+            var rows = new float[checked(poses.Length * 12)];
+            for (var i = 0; i < poses.Length; ++i)
+            {
+                var pose = poses[i];
+                if (!pose.IsFinite()) throw new InvalidDataException($"Non-finite placement in {model}");
+                var at = ClassicCountryMap.Map(new(pose.Origin.X, pose.Origin.Z));
+                pose.Origin = new(at.X, pose.Origin.Y - country.Map.HeightAt(at), at.Y);
+                Row(pose).CopyTo(rows, 12 * i);
+            }
+            var tree = new MeshInstance3D { Mesh = shape, Layers = Shown };
+            var before = Things;
+            try
+            {
+                Put(tree, new() { ["model"] = model, ["solid"] = solid, ["rows"] = Write(rows), ["count"] = poses.Length });
+                if (Things == before) throw new InvalidDataException($"No exportable surfaces in {model}");
+            }
+            finally { tree.Free(); }
+        }
 
         internal void Put(Node3D root, Dictionary<string, object?> said)
         {
@@ -372,7 +427,7 @@ public sealed partial class ClassicLandExport : Node3D
             using var image = texture.GetImage(); if (image is null || image.IsEmpty()) return _pictureOf[texture.GetInstanceId()] = -1;
             var name = Convert.ToHexString(SHA1.HashData(image.GetData()))[..20]; if (_pictureSame.TryGetValue(name, out var same)) return _pictureOf[texture.GetInstanceId()] = same;
             var file = name + (image.IsCompressed() ? ".dds" : ".png"); var target = Path.Combine(owner._out, "textures", file);
-            if (!File.Exists(target)) { var fault = image.IsCompressed() ? image.SaveDds(target) : image.SavePng(target); if (fault != Error.Ok) throw new IOException($"A picture could not be written: {fault} {image.GetFormat()}"); }
+            if (owner._writtenPictures.Add(file)) { var fault = image.IsCompressed() ? image.SaveDds(target) : image.SavePng(target); if (fault != Error.Ok) throw new IOException($"A picture could not be written: {fault} {image.GetFormat()}"); }
             _pictures.Add(new { file, width = image.GetWidth(), height = image.GetHeight(), format = image.GetFormat().ToString(), source = _paths.GetValueOrDefault(texture.GetInstanceId()) ?? (texture.HasMeta("owned_source") ? texture.GetMeta("owned_source").ToString() : null) });
             return _pictureSame[name] = _pictureOf[texture.GetInstanceId()] = _pictures.Count - 1;
         }

@@ -13,6 +13,7 @@ internal sealed class IslandRig
     private readonly Cycle stand, walk;
     private readonly int rootBone;
     private readonly List<(MeshInstance3D Piece, int Bone, Transform3D Offset)> rigid = [];
+    private readonly List<(MeshInstance3D Piece, Vector3[] Points)> boots = [];
     internal readonly Node3D Root = new();
     internal float Stride { get; private set; }
     internal float Period => walk.End - walk.Start;
@@ -150,11 +151,26 @@ internal sealed class IslandRig
                 piece.Skin = binding;
                 piece.Skeleton = "..";
             }
-            else rigid.Add((piece, bone, mirror ? new Transform3D(Basis.FlipX, Vector3.Zero) * transform : transform));
+            else
+            {
+                rigid.Add((piece, bone, mirror ? new Transform3D(Basis.FlipX, Vector3.Zero) * transform : transform));
+                if (skeleton.GetBoneName(bone) is "Right Foot" or "Left Foot") boots.Add((piece, data.Points));
+            }
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: weighted ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0);
             piece.Mesh = mesh;
         }
         foreach (int root in roots) Visit(root, Transform3D.Identity);
+    }
+
+    internal float? Sole()
+    {
+        float lowest = float.PositiveInfinity;
+        foreach (var (piece, points) in boots)
+        {
+            var pose = skeleton.Transform * piece.Transform;
+            foreach (var point in points) lowest = Math.Min(lowest, (pose * point).Z);
+        }
+        return float.IsFinite(lowest) ? lowest : null;
     }
 
     internal void Sample(bool moving, float elapsed)

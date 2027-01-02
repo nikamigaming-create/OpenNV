@@ -34,8 +34,14 @@ param(
     [switch]$Tabletop,
     [switch]$Expansions,
     [switch]$Survey,
+    [switch]$Glide,
+    [switch]$Track,
     [switch]$Tour,
     [switch]$List,
+    [switch]$Grid,
+    [switch]$Scripts,
+    [switch]$MotionAudit,
+    [ValidateRange(0,36000)][int]$ProfileFrames = 0,
     [switch]$Observe,
     [switch]$Check
 )
@@ -58,6 +64,17 @@ $route = $null
 $card = $null
 $voiceFolder = ''
 if ($Cast -and !$Plugin) { throw '-Cast requires a selected plugin.' }
+if ($Scripts -or $Grid -or $ProfileFrames -or $MotionAudit) {
+    $modes = @($Scripts, $Grid, $ProfileFrames, $MotionAudit) | Where-Object { $_ }
+    if (@($modes).Count -ne 1 -or ($ProfileFrames -and $Place -eq '*') -or $Film -or $List -or $Schedule -or $Check -or $Cast -or $Reading -or $Interior) {
+        throw 'Choose one of -Scripts, -Grid, -MotionAudit or -ProfileFrames, separately from another audit or film.'
+    }
+    if ($MotionAudit -and ((Split-Path -Leaf $Master) -notin 'Skyrim.esm','Fallout4.esm' -or $Plugin)) {
+        throw 'The motion audit requires the Skyrim SE or Fallout 4 base master.'
+    }
+    if ($ProfileFrames -eq 1) { throw 'Measure at least two frames.' }
+    if ($ProfileFrames) { $Observe = $true }
+}
 if ($Film -and ($List -or $Check -or $Cast -or $Schedule -or $Place -eq '*')) { throw 'A film requires a viewing destination.' }
 if ($Film) {
     $Film = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Film)
@@ -94,7 +111,8 @@ try {
         dotnet build --disable-build-servers -v:q
         if ($LASTEXITCODE) { throw 'Miniature build failed' }
         $options = @('--path', '.')
-        if ($Check -or $List -or $Cast -or $Schedule -or $Place -eq '*') { $options += '--headless' }
+        if ($Check -or $List -or $Cast -or $Schedule -or $Grid -or $Scripts -or $MotionAudit -or $Place -eq '*') { $options += '--headless' }
+        if ($ProfileFrames) { $options += @('--fixed-fps', '24', '--disable-vsync', '--audio-driver', 'Dummy', '--position', '4000,4000') }
         if ($Schedule -or ($Check -and $Reading)) { $options += @('--fixed-fps','60') }
         $options += @('--', $source, $Place)
         if ($World) { $options += $World }
@@ -118,9 +136,20 @@ try {
         if ($Interior) { $options += '--interior' }
         if ($Expansions) { $options += '--expansions' }
         if ($Tabletop) { $options += '--tabletop' }
-        if ($Survey) { $options += '--survey' }
+        if ($Survey -or $Glide) { $options += '--survey' }
+        if ($Track) {
+            if (!$Speaker -or $Reading -or $Survey -or $Close -or $Glide -or $Interior -or $Tabletop -or $Stops -or $Rise) {
+                throw 'Tracking needs one exterior speaker without a reading or other camera mode.'
+            }
+            $options += '--track'
+        }
+        if ($Glide) { $options += '--glide' }
         if ($Tour) { $options += '--tour' }
         if ($List) { $options += '--list' }
+        if ($Scripts) { $options += '--scripts' }
+        if ($MotionAudit) { $options += '--motion-audit' }
+        if ($Grid) { $options += '--grid' }
+        if ($ProfileFrames) { $options += @("--profile=$ProfileFrames", '--24fps') }
         if ($Observe -or $Speaker) { $options += '--observe' }
         if ($Check -and $Reading) { $options += '--check-sight' }
         if ($Cast) { $options += '--cast' }

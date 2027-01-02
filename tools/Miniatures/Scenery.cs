@@ -5,6 +5,7 @@ using Native::OpenNV.Runtime.Formats.Gamebryo;
 internal sealed partial class Scenery(Archives archive, SurfacePaint paint, SurfacePaint.Model variant, DistantBlock? block = null)
 {
     private readonly ArrayMesh mesh = new();
+    internal ModernSkin? Character;
     internal readonly List<(FalloutNifFile File, FalloutNifCollisionObject Source, Transform3D Local)> Contacts = [];
 
     internal ArrayMesh Load(string path)
@@ -57,6 +58,11 @@ internal sealed partial class Scenery(Archives archive, SurfacePaint paint, Surf
         arrays[(int)Mesh.ArrayType.Vertex] = points;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         arrays[(int)Mesh.ArrayType.Index] = indices;
+        if (Character != null)
+        {
+            arrays[(int)Mesh.ArrayType.Bones] = Character.Indices;
+            arrays[(int)Mesh.ArrayType.Weights] = Character.Weights;
+        }
         if (uv.Length == points.Length) arrays[(int)Mesh.ArrayType.TexUV] = uv;
         if (owned != null)
         {
@@ -108,6 +114,7 @@ internal sealed partial class Scenery(Archives archive, SurfacePaint paint, Surf
             }
         }
         if (texture.Length > 0) material.AlbedoTexture = finish == null ? archive.Texture(texture) : archive.Painted(finish);
+        if (material.AlbedoTexture == null && Character != null) throw new InvalidDataException($"Missing actor texture {texture}");
         if (material.AlbedoTexture == null) material.AlbedoColor = new Color("948978");
         else if (alpha && finish?.Blend != true)
         {
@@ -308,6 +315,7 @@ public partial class Atlas
 
     public override void _ExitTree()
     {
+        if (profileFrames > 0) RenderingServer.FramePostDraw -= SampleDelivery;
         CloseFilm();
         EndResidents();
         library?.Dispose();
@@ -372,7 +380,14 @@ public partial class Atlas
             archive.ReleaseTextures();
         }
         var actors = nearby.Where(o => world.Actors.Contains(o.Reference) && (interior != null || painted.Contains((Mathf.FloorToInt(o.Position.X / 4096), Mathf.FloorToInt(o.Position.Y / 4096))))).ToArray();
-        if (routine != null) AddCitizens(world, archive, actors, wanted);
+        List<ModernResident>? arrivals = null;
+        WalkSurface? supports = null;
+        if (world.Cast != null)
+        {
+            arrivals = AddModern(world, archive, actors, wanted);
+            if (arrivals.Count != 0) supports = new WalkSurface();
+        }
+        else if (routine != null) AddCitizens(world, archive, actors, wanted);
         else foreach (var actor in actors) Admit(actor);
         foreach (var person in residents.Values)
         {
@@ -389,6 +404,8 @@ public partial class Atlas
         int coalesced = 0;
         var axis = new Basis(Vector3.Right, -Mathf.Pi / 2).Scaled(Vector3.One / 4096);
         int shown = 0, failed = 0, farFailed = 0;
+        if (records != null && world.TreePaths.Count != 0)
+            DrawTrees(world, nearby, axis, ref shown, ref failed);
         int horizon = 0;
         foreach (bool distant in interior == null ? new[] { false, true } : new[] { false })
             foreach (var cell in (distant ? SkylineCandidates(world, point, wanted) : selected).GroupBy(o => DrawCell(world, o)))
@@ -433,6 +450,19 @@ public partial class Atlas
                             var r = o.Rotation;
                             var p = o.Position;
                             var rotation = Basis.FromEuler(new(-r.X, -r.Y, -r.Z), EulerOrder.Xyz);
+                            if (supports != null && !distant && isStatic)
+                            {
+                                var placed = new Transform3D(rotation.Scaled(Vector3.One * o.Scale), new(p.X, p.Y, p.Z));
+                                var box = placed * mesh.GetAabb();
+                                foreach (var resident in arrivals!)
+                                {
+                                    var foot = resident.Support;
+                                    if (foot.X < box.Position.X || foot.X > box.End.X || foot.Y < box.Position.Y ||
+                                        foot.Y > box.End.Y || foot.Z + 16 < box.Position.Z || foot.Z - 96 > box.End.Z) continue;
+                                    supports.Register(mesh, placed);
+                                    break;
+                                }
+                            }
                             if (!distant && physics.TryGetValue(group.Key, out var model))
                             {
                                 var pose = new Transform3D(GamebryoCoordinate.ConvertReferenceEuler(new(r.X, r.Y, r.Z), o.Scale),
@@ -481,10 +511,13 @@ public partial class Atlas
                         }
                     }
 
+        if (supports != null) SupportModern(arrivals!, supports);
         if (interior == null) ChangeDistance(wanted);
         if (interior == null) GD.Print($"Skyline added {horizon} unsupported {farFailed}");
         GD.Print($"Native draws lit={archive.LitSurfaces} effects={archive.Effects} emissive groups={externalDraws} vertex alpha={archive.VertexAlpha}/{archive.Translucent} editor branches={archive.EditorBranches} non-rendering={archive.NoRenderShapes}");
         GD.Print($"Texture detail high={archive.FullResolution} normal surfaces={archive.NormalMapped} source MiB={archive.TextureBytes >> 20} coincident opaque faces={archive.MatchedDuplicates} unbound surfaces={archive.UnboundSurfaces} CPU-only mip checks={archive.ValidatedLevels}");
         GD.Print($"Nearby {nearby.Count} instanced {shown} unsupported {failed} unselected {nearby.Count - shown - failed - coalesced} textures {archive.LoadedTextures} missing {archive.MissingTextures} palettes {archive.PaintVariants} coalesced {coalesced} missing swaps {archive.MissingSwaps.Count}");
+        if (archive.SceneryControllerBlocks > 0)
+            GD.Print($"Scenery controller blocks read in bind pose {archive.SceneryControllerBlocks}, controller playback unsupported");
     }
 }

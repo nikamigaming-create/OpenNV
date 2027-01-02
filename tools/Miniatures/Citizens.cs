@@ -12,6 +12,17 @@ public partial class Atlas
         internal string Label => npc.Name;
         internal string? Issue { get; private set; }
         internal uint? Package => choice?.Id;
+        private ToeTravel? left, right;
+
+        internal void MeasureContacts()
+        {
+            left ??= new ToeTravel(rig.Bones, "Bip01 L Toe0");
+            right ??= new ToeTravel(rig.Bones, "Bip01 R Toe0");
+            left.Sample(Root, Moving);
+            right.Sample(Root, Moving);
+        }
+
+        internal object? Contacts => left == null ? null : new { left = left.Report, right = right!.Report };
         internal bool Moving => route.Count != 0;
         internal float Walked { get; private set; }
         internal int Changes { get; private set; }
@@ -170,6 +181,7 @@ public partial class Atlas
         {
             if (!person.Root.Visible) continue;
             person.Tick(delta, testing || camera.IsPositionInFrustum(person.Root.GlobalPosition + Vector3.Up * (64f / 4096)));
+            if (testing && !checkingSight && !scheduling) person.MeasureContacts();
         }
         if (!testing || checkingSight || (scheduling ? ticks % 120 != 0 : ticks < residentTicks)) return;
         foreach (var person in citizens)
@@ -182,7 +194,8 @@ public partial class Atlas
                 problem = person.Issue,
                 walking = person.Moving,
                 distance = person.Walked,
-                arrivals = person.Arrivals
+                arrivals = person.Arrivals,
+                contacts = person.Contacts
             }));
         if (scheduling && ticks < 25 * 120) { time.Advance(1); return; }
         var graph = time.Paths;
