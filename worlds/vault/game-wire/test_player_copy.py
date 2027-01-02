@@ -35,6 +35,20 @@ class PlayerCopy(unittest.TestCase):
             os.utime(saves / name, (age, age))
         self.assertEqual([file.name for file in profile_trial.newest_save(saves)], ['autosave.fos', 'autosave.nvse'])
 
+    def test_an_added_mod_comes_last_in_the_order(self):
+        source, mods, profile = (self.folder / name for name in ('Boston', 'mods', 'profile'))
+        source.mkdir(), mods.mkdir()
+        (source / 'FCBoston.esp').write_bytes(b'x')
+        for order in ('loadorder.txt', 'plugins.txt'):
+            (profile / order).write_text('Road.esp\n')
+        self.assertEqual(profile_trial.added_mod(source, mods, profile), 'Added Boston')
+        self.assertEqual((profile / 'plugins.txt').read_text().split(), ['Road.esp', 'FCBoston.esp'])
+        self.assertTrue((mods / 'Added Boston/FCBoston.esp').is_file())
+        again = self.folder / 'again'
+        again.mkdir()
+        with self.assertRaises(ValueError):
+            profile_trial.added_mod(source, again, profile)
+
 
 if __name__ == '__main__':
     unittest.main()
