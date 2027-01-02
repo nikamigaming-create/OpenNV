@@ -16,13 +16,12 @@ from stream_wire import WIRE_MOD                                     # noqa: F40
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from worlds.boston import person
-from worlds.boston.block import LIFT
 from worlds.boston.person import do, here, put, settled
 
 FOLK, OUT = Path(os.environ['FC_BOSTON_FOLK']), Path(os.environ['FC_BOSTON_OUT'])
 PLUGINS, EXTRA_MODS, WISHES = ('FCBoston.esp', 'FCBostonFolk.esp'), (), (('fDefaultMasterVolume', 0),)
 DISPLAY = (1920, 1080)
-STREET = 27200, -14300, LIFT + 520                                          # the open street in the sun
+STREET = 27200, -14300, 520                                          # the open street in the sun
 UNIT, FROM = 70, (4, 1.8, 1, .7)                                     # game units in a metre, and how many metres away he stands
 
 

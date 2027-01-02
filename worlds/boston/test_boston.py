@@ -737,7 +737,7 @@ class Distance(unittest.TestCase):
                 self.assertEqual(len(faces), 0)
             else:
                 row = cells[x, y][0][1]
-                np.testing.assert_array_equal(faces, row[0][row[4]] + np.float32((0, 0, block.LIFT)))
+                np.testing.assert_array_equal(faces, row[0][row[4]])
         self.assertEqual(struct.unpack('<3I4hI', distant.settings(cells)), (4, 16, 64, -32, -32, 31, 31, 4))
         self.assertEqual(struct.unpack('<3I4hI', distant.settings([(-33, 0)]))[2], 128)
 
@@ -749,8 +749,8 @@ class Distance(unittest.TestCase):
         self.assertEqual(count, 2)
         a, b = read_lod(raw)
         self.assertTrue(len(a[7]) and len(b[7]))
-        np.testing.assert_array_equal(np.concatenate([a[7], b[7]]), many[0][many[4]] + np.float32((0, 0, block.LIFT)))
-        np.testing.assert_array_equal(b[15], row[0][row[4]] + np.float32((0, 0, block.LIFT)))
+        np.testing.assert_array_equal(np.concatenate([a[7], b[7]]), many[0][many[4]])
+        np.testing.assert_array_equal(b[15], row[0][row[4]])
         self.assertEqual(sum(map(len, a + b)), 32802)
 
     def test_triangle_limit_even_when_all_corners_are_shared(self):
@@ -858,17 +858,10 @@ class Around(unittest.TestCase):
         self.assertIs(bake.tinted(('day', 'scum', '', 0., True, 1), corners), corners)
         np.testing.assert_array_equal(shapes.opaque(corners)[:, 3], 1)
 
-    def test_the_lift_keeps_the_games_cut_out_of_the_water(self):
-        steps = np.zeros((33, 33), 'i1')
-        steps[:, 1:] = 20                                                       # 5120 up across the cell, out of a sea at 450
-        raw = struct.pack('<f', -4000 / 8) + steps.tobytes() + bytes(3)
-        cell = SimpleNamespace(at=(0, 0), land=[(b'VHGT', raw)], water=450.)
-        self.assertTrue(bake.whole(cell))
-        with patch.object(bake, 'LIFT', 0.):
-            self.assertFalse(bake.whole(cell))
-        said = dict([next(iter(fields(bake.land(cell.land, {}))))])
-        lifted = meld.hills(said[b'VHGT'], 0, 0) - meld.hills(raw, 0, 0)
-        np.testing.assert_array_equal(np.unique(lifted[..., 2]), [block.LIFT])
+    def test_the_land_keeps_all_of_its_water(self):
+        said = dict(fields(bake.land_head(450., b'', (0, 0), (4096, 4096))))
+        self.assertTrue(said[b'DATA'][0] & block.OVER_ITS_BED)
+        self.assertEqual(struct.unpack('<2f', said[b'DNAM']), (0, 450))
 
     def test_what_is_far_off_is_coarser(self):
         low, high = np.array((0, 0)), np.array((4096, 4096))

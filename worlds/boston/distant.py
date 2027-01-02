@@ -7,7 +7,7 @@ from PIL import Image
 
 from worlds.classic.nif import tangents, unit
 from . import meld, nv
-from .block import CELL, LIFT
+from .block import CELL
 
 LIMIT = 65535
 TILE, PATCH = 128, 16
@@ -161,21 +161,21 @@ def shape(file, world, origin, m, counts, holes):
 
 
 def model(world, x, y, parts):
-    origin, stand = (x * CELL, y * CELL, 0), (x * CELL, y * CELL, LIFT)
+    origin = x * CELL, y * CELL, 0
     file = nv.File()
     file.blocks.append(None)
     children, bounds, numbers = [], [], nv.counts()
     for holes in (False, True):
         for m, counts in split(parts, holes, origin):
             start = len(file.blocks)
-            children.append(shape(file, world, stand, m, counts, holes))
+            children.append(shape(file, world, origin, m, counts, holes))
             numbers['bytes'] += sum(len(raw) for _, raw in file.blocks[start:])
             numbers['triangles'] += len(m.t)
             numbers['corners'] += len(m.v)
             bounds.extend((m.v.min(0), m.v.max(0)))
     lo, hi = np.min(bounds, 0), np.max(bounds, 0)
     bound = file.add('BSMultiBound', pack('<i', len(file.blocks) + 1))
-    file.add('BSMultiBoundAABB', pack('<6f', *((lo + hi) / 2 + stand), *((hi - lo) / 2 + 2)))
+    file.add('BSMultiBoundAABB', pack('<6f', *((lo + hi) / 2 + origin), *((hi - lo) / 2 + 2)))
     root = head(2062, (0, 0, 0)) + pack(f'<IiI{len(children)}iIi', 0, -1, len(children), *children, 0, bound)
     file.blocks[0] = 'BSMultiBoundNode', root
     return file.bytes(), len(children), numbers

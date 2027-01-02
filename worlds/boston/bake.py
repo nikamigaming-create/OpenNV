@@ -27,7 +27,7 @@ from worlds.classic import archive
 from worlds.crosscountry.records import children, group, rec, sub
 
 from . import around, distant as lod, meld, nv, shapes, stuff
-from .block import CELL, COMMONWEALTH, LIFT, WET, Block, form
+from .block import CELL, COMMONWEALTH, OVER_ITS_BED, WET, Block, form
 from .owned import Files, Shared, number, text
 
 NAME, WORLD = 'FCBoston', 'FCBostonBlock'
@@ -416,10 +416,8 @@ def ground(block, cells, new, drop, wanted):
 def land(rows, numbers):
     out, keep = b'', True
     for key, value in rows:
-        if key in (b'DATA', b'VNML', b'VCLR'):
+        if key in (b'DATA', b'VNML', b'VHGT', b'VCLR'):
             out += sub(key.decode(), value)
-        elif key == b'VHGT':
-            out += sub('VHGT', pack('<f', struct.unpack_from('<f', value)[0] + LIFT / 8) + value[4:])
         elif key in (b'BTXT', b'ATXT'):
             keep = form(value[:4]) in numbers
             if keep:
@@ -429,13 +427,11 @@ def land(rows, numbers):
     return out
 
 
-def whole(cell):
-    """Whether the game leaves the water of a cell in one piece: block.LIFT says what it cuts."""
-    raw = next((v for k, v in cell.land or () if k == b'VHGT'), None)
-    if cell.water is None or raw is None:
-        return True
-    high = meld.hills(raw, *cell.at)[..., 2]
-    return bool(high.min() >= cell.water or np.ptp(high) / 2 <= cell.water + LIFT)
+def land_head(sea, where, low, high):
+    """What New Vegas has to know about Boston as a land: its water, its map and its borders."""
+    head = sub('EDID', WORLD) + sub('FULL', 'Boston') + sub('CNAM', 0x8809b) + sub('NAM2', SEA) + sub('NAM3', SEA)
+    head += sub('NAM4', pack('<f', sea)) + sub('DNAM', pack('<2f', 0, sea)) + where + sub('INAM', 0x8809d)
+    return head + sub('DATA', bytes([OVER_ITS_BED])) + sub('NAM0', pack('<2f', *low)) + sub('NAM9', pack('<2f', *high))
 
 
 def bake(kind, corner, other, folder, places=None, lean=False, far=0, cutouts=True):
@@ -468,7 +464,7 @@ def bake(kind, corner, other, folder, places=None, lean=False, far=0, cutouts=Tr
             if raw:
                 models[out], statics[out] = raw, said
         if kind == 'melded':
-            walking = np.load(places) - (0, 0, LIFT)                # they were found in the baked pieces
+            walking = np.load(places)
             if not len(walking):
                 raise ValueError('No walkable places for visibility')
             walkable, sheets, needs, lost, said = meld.melded(block, hands, walking, drop, folder, lean)
@@ -517,17 +513,14 @@ def bake(kind, corner, other, folder, places=None, lean=False, far=0, cutouts=Tr
             for key in ('triangles', 'shapes', 'solid', 'far_triangles', 'far_shapes'):
                 told[key] += statics[out].get(key, 0)
             size = b'' if scale == 1 else sub('XSCL', pack('<f', scale))
-            inner += rec('REFR', new(), sub('NAME', base[out]) + size + sub('DATA', pack('<6f', *place[:2], place[2] + LIFT, *place[3:])))
+            inner += rec('REFR', new(), sub('NAME', base[out]) + size + sub('DATA', pack('<6f', *place)))
         x, y = c.at
-        if not whole(c):
-            raise ValueError(f'The game would cut holes into the water of {c.at}')
         cell, wet = new(), c.water is not None
-        level = sub('XCLW', pack('<f', c.water + LIFT)) if wet else b''
+        level = sub('XCLW', pack('<f', c.water)) if wet else b''
         blocks[y // 32, x // 32][y // 8, x // 8] += rec('CELL', cell, sub('DATA', bytes([WET * wet])) + sub('XCLC', pack('<iiI', x, y, 0)) + level) + children(cell, 9, inner)
     where, pictures['textures\\' + MAP] = chart(block.files, block.master)
     low, high = np.min(city, 0) * CELL, (np.max(city, 0) + 1) * CELL
-    head = sub('EDID', WORLD) + sub('FULL', 'Boston') + sub('CNAM', 0x8809b) + sub('NAM2', SEA) + sub('NAM3', SEA) + sub('NAM4', pack('<f', block.sea + LIFT)) + sub('DNAM', pack('<2f', LIFT, block.sea + LIFT)) + where + sub('INAM', 0x8809d)
-    head += sub('DATA', b'\0') + sub('NAM0', pack('<2f', *low)) + sub('NAM9', pack('<2f', *high))
+    head = land_head(block.sea, where, low, high)
     cells = rec('CELL', root, sub('DATA', b'\0'), 0x400) + children(root, 8, b'')
     for at, parts in sorted(blocks.items()):
         cells += group(pack('<hh', *at), 4, b''.join(group(pack('<hh', *s), 5, d) for s, d in sorted(parts.items())))
