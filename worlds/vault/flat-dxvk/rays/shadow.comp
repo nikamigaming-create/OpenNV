@@ -265,7 +265,8 @@ vec3 light(ivec2 p, float z, vec3 n, bool level, ivec2 block, out float beam, ou
         int rays = part > .25 ? 4 : part > .08 ? 2 : part > .025 ? 1 : 0;
         left += rays > 0 ? lamp*lampSeen(from,to,bias,far,rays,block) : real ? lamp*smoothstep(.01,.025,part) : lamp;
     }
-    float fade = eye.indoors == 0 && eye.flashlight <= 0. ? smoothstep(eye.reach*.45,eye.reach*.6,z) : 0.;
+    // Two cells away the game puts the real land in the place of the far one, and its shadows would jump with it. They end before that.
+    float fade = eye.indoors == 0 && eye.flashlight <= 0. ? smoothstep(6000.,8192.,z) : 0.;
     vec3 part = left/given;
     // In a room, what gets less goes a bit darker and what gets more a bit
     // brighter still, so a lamp looks like the reason for the light.

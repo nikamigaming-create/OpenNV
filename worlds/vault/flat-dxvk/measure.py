@@ -44,6 +44,7 @@ def arguments(argv):
     parser.add_argument('--light-plan', type=Path, help='which views, a JSON list. Default light_views.json')
     parser.add_argument('--light-steps', action='store_true', help='with --light: does the light stay on through real doors, both views, menus, a talk, aiming and a loaded save')
     parser.add_argument('--grass', action='store_true', help='with --light: does the grass flicker, standing and walking, with the light off and on')
+    parser.add_argument('--player-copy', type=Path, help='with --light: look at the lands with the mods, the load order and a copy of the newest save of this installed playtest')
     parser.add_argument('--hall', type=Path, help='with --light: views of our own rooms, from this build of them')
     parser.add_argument('--light-films', action='store_true', help='the plan holds films, taken in the ordinary window size, or in stereo from the right eye of the simulated headset')
     parser.add_argument('--light-modes', type=int, nargs='+', choices=(-1, 0, 2, 3, 4, 5, 6), default=[-1, 2, 3, 4],
@@ -84,7 +85,9 @@ def arguments(argv):
         if (bool(args.ray_queries) != (args.mode == 'flat') or args.mode == 'stereo' and not args.light_films or args.uhd == args.light_films or not args.totals or args.doors or args.turns or args.corner
                 or views.parent != LOCAL / 'dxvk' or not views.name.startswith('views-') or any(views.iterdir())):
             parser.error('Use --light flat with --ray-queries or in stereo with films, --totals and one of --uhd and --light-films, and an empty local dxvk/views-* folder')
-    if (args.light_steps or args.grass) and (not args.light or args.mode != 'flat' or not args.uhd or not args.profile):
+    if args.player_copy and (not args.light or args.light_steps or args.grass or not args.headset_parts):
+        parser.error('Use --player-copy with --light and --headset-parts, without the other steps')
+    if (args.light_steps or args.grass or args.player_copy) and (not args.light or args.mode != 'flat' or not args.uhd or not args.profile):
         parser.error('Use --light-steps and --grass with --light, flat, at 4K and with a copy of the player profile')
     if args.opening and (not args.look or args.turns or args.corner or args.ground or args.doors
                          or args.mode not in ('windows', 'flat') or not args.totals or not args.headset_parts
@@ -286,8 +289,10 @@ def trial(args):
         env['FC_LIGHT_VIEWS'] = str(args.light.resolve(strict=True))
         env['FC_LIGHT_FILMS'] = str(int(args.light_films))
         env.update(FC_LIGHT_MODES=' '.join(map(str, args.light_modes)), FC_CAST_TRIAL=args.cast_trial or '')
-        if args.light_steps or args.grass:
-            env.update(FC_LIGHT_STEPS='grass' if args.grass else '1', FC_QUICK='1', FC_TURN_TEST='1', FC_PRIVATE_KEYS='activate')
+        if args.player_copy:
+            env['FC_PLAYER_COPY'] = str(args.player_copy.resolve(strict=True))
+        if args.light_steps or args.grass or args.player_copy:
+            env.update(FC_LIGHT_STEPS='lands' if args.player_copy else 'grass' if args.grass else '1', FC_QUICK='1', FC_TURN_TEST='1', FC_PRIVATE_KEYS='activate')
         if args.why:
             env['FC_LIGHT_WHY'] = str(args.why.resolve(strict=True))
         env['FC_LIGHT_PLAN'] = str((args.light_plan or HERE / 'light_views.json').resolve(strict=True))
