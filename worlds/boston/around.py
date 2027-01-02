@@ -33,6 +33,12 @@ def off(low, high, corner, other):
     return float(np.hypot(*gap))
 
 
+def near_as(at, corner, other):
+    """How near one can come to the stand-in of a cell: it is there only while the cell itself is not loaded."""
+    low = np.array(at) * CELL
+    return max(off(low, low + CELL, corner, other), LANDS * CELL)
+
+
 def soil(cell, grounds):
     """The ground of a cell as one plain surface in the middle colour of its textures, a colour for each quarter."""
     from . import bake, stuff
@@ -75,6 +81,12 @@ def sea(cell):
     return points, np.float32([(0, 0, 1)] * 4), np.zeros((4, 2), 'f4'), np.float32([WATER] * 4), np.array([(0, 1, 2), (0, 2, 3)])
 
 
+def afloat(parts, water):
+    """What is left of a cell above its water. From afar the water is solid, and nobody sees what lies under it."""
+    above = {k: [meld.picked(r, r[4][r[0][r[4], 2].max(1) > water]) for r in some] for k, some in parts.items()}
+    return {k: kept for k, some in above.items() if (kept := [r for r in some if len(r[4])])}
+
+
 def coarse(job):
     """Read the cell once. Only the loaded fringe needs a second level of detail."""
     from . import bake
@@ -109,16 +121,17 @@ def coarse(job):
     def detail(parts, gap):
         return bake.distant(parts, wanted, max(FINEST, gap / SLOPE), by(SHARES, gap), by(SIZES, gap))
 
-    loaded, far = {}, {}
+    loaded, far, gap = {}, {}, near_as(cell.at, corner, other)
     for q, parts in rows.items():
-        far[q] = detail(parts, LANDS * CELL)
+        far[q] = detail(parts if cell.water is None else afloat(parts, cell.water), gap)
         if fringe:
             start = np.array(q) * bake.QUARTER
             loaded[q] = detail(parts, off(start, start + bake.QUARTER, corner, other))
     earth = soil(cell, grounds)
     if earth is not None:
         if cell.water is not None and earth[0][:, 2].min() < cell.water:
-            earth = nv.joined([earth, sea(cell)])
+            above = afloat({EARTH: [earth]}, cell.water).get(EARTH, [])
+            earth = nv.joined([*above, sea(cell)])
         far.setdefault(tuple((np.array(cell.at) * 2).tolist()), []).append(nv.mesh(EARTH, earth))
     used = {p for made in (loaded, far) for meshes in made.values() for m in meshes for p in (m.skin.diffuse, m.skin.normal)}
     return cell.at, loaded, far, {k: wanted[k] for k in used if k in wanted}, before
@@ -240,7 +253,7 @@ def surroundings(block, cells, refs, hands, places, drop, folder, loaded, cutout
     for at, q, skin, row in visible(far, eyes, folder, told, afar=True):
         stand[at].append((skin, row))
     del far
-    files, sheets, numbers = distant.build(bake.WORLD, stand, wanted, cutouts)
+    files, sheets, numbers = distant.build(bake.WORLD, stand, wanted, cutouts, {at: near_as(at, corner, other) for at in stand}, hands)
     del stand
     out, more, used = scenery(visible(near, eyes, folder, told), fringe, corner, other, wanted, hands, told)
     sheets.update(more)

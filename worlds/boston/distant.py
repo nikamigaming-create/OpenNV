@@ -1,4 +1,4 @@
-"""New Vegas object LOD. Each shape has its own complete table of the sixteen cells, even when a cell fills several shapes."""
+"""New Vegas object LOD. The game draws only the first shape of a file and switches only its table of sixteen cells, so a file holds one shape."""
 from collections import Counter, defaultdict
 from struct import pack
 
@@ -9,7 +9,9 @@ from worlds.classic.nif import tangents, unit
 from . import meld, nv
 from .block import CELL
 
-LIMIT = 65535
+LIMIT = 65535                                   # triangles, and corners: the game counts both with sixteen bits
+FLAT = 8.                                       # the ground may move by so many units, however heavy the file is
+GENTLEST, HARSHEST, HALVINGS = 1., 32., 7       # how many times as coarse as its distance allows a file may get, and how finely that is found
 TILE, PATCH = 128, 16
 ACROSS = meld.SHEET // TILE
 SWATCHES = 16 ** 3                              # four bits each of red, green and blue
@@ -98,29 +100,17 @@ def surfaces(slots, rows, wanted):
     return parts
 
 
-def split(parts, holes, origin):
-    """Keep triangle order. Both counts are shorts; the first index in a segment is a full word."""
+def one_shape(parts, origin):
+    """Everything in a file as one mesh in the order of the cells, and how many triangles each of them has."""
     rows, counts = [], []
     for i in range(16):
-        some = parts.get((holes, i), ())
+        some = [r for holes in (False, True) for r in parts.get((holes, i), ())]
         rows.extend(some)
         counts.append(sum(len(r[4]) for r in some))
-    if not rows:
-        return
-    row = nv.joined(rows, origin)
-    ends = np.cumsum([0, *counts])
-    start = 0
-    while start < len(row[4]):
-        faces = row[4][start:start + LIMIT]
-        used, first, again = np.unique(faces, return_index=True, return_inverse=True)
-        if len(used) > LIMIT:
-            # Stop before the triangle that introduces vertex 65536.
-            stop = np.partition(first, LIMIT)[LIMIT] // 3
-            used, again = np.unique(faces[:stop], return_inverse=True)
-        t = again.reshape(-1, 3)
-        sizes = np.diff(np.clip(ends - start, 0, len(t)))
-        yield nv.Mesh(None, row[0][used], unit(row[1][used]), row[2][used], None, t), sizes
-        start += len(t)
+    v, n, uv, _, t = nv.joined(rows, origin)
+    if max(len(v), len(t)) > LIMIT:
+        raise ValueError(f'{len(t)} triangles and {len(v)} corners: New Vegas draws only the first {LIMIT} of them')
+    return nv.Mesh(None, v, unit(n), uv, None, t), counts
 
 
 def geometry(m):
@@ -162,40 +152,105 @@ def shape(file, world, origin, m, counts, holes):
 
 def model(world, x, y, parts):
     origin = x * CELL, y * CELL, 0
-    file = nv.File()
+    file, numbers = nv.File(), nv.counts()
     file.blocks.append(None)
-    children, bounds, numbers = [], [], nv.counts()
-    for holes in (False, True):
-        for m, counts in split(parts, holes, origin):
-            start = len(file.blocks)
-            children.append(shape(file, world, origin, m, counts, holes))
-            numbers['bytes'] += sum(len(raw) for _, raw in file.blocks[start:])
-            numbers['triangles'] += len(m.t)
-            numbers['corners'] += len(m.v)
-            bounds.extend((m.v.min(0), m.v.max(0)))
-    lo, hi = np.min(bounds, 0), np.max(bounds, 0)
+    m, counts = one_shape(parts, origin)
+    child = shape(file, world, origin, m, counts, any(holes and rows for (holes, _), rows in parts.items()))
+    numbers.update(bytes=sum(len(raw) for _, raw in file.blocks[child:]), triangles=len(m.t), corners=len(m.v))
+    lo, hi = m.v.min(0), m.v.max(0)
     bound = file.add('BSMultiBound', pack('<i', len(file.blocks) + 1))
     file.add('BSMultiBoundAABB', pack('<6f', *((lo + hi) / 2 + origin), *((hi - lo) / 2 + 2)))
-    root = head(2062, (0, 0, 0)) + pack(f'<IiI{len(children)}iIi', 0, -1, len(children), *children, 0, bound)
+    root = head(2062, (0, 0, 0)) + pack('<IiIiIi', 0, -1, 1, child, 0, bound)
     file.blocks[0] = 'BSMultiBoundNode', root
-    return file.bytes(), len(children), numbers
+    return file.bytes(), numbers
 
 
-def build(world, cells, wanted, cutouts):
+def loose_parts(faces, corners):
+    """For every triangle the number of the connected part it belongs to."""
+    low = np.arange(corners)
+    while True:
+        new = low.copy()
+        np.minimum.at(new, faces.ravel(), low[faces].min(1).repeat(3))
+        new = new[new]
+        if (new == low).all():
+            return low[faces[:, 0]]
+        low = new
+
+
+def large(row, least):
+    """The surface without its loose parts that are smaller than ``least`` units."""
+    v, t = row[0], row[4]
+    places, again = np.unique(np.rint(v * 4).astype('i8'), axis=0, return_inverse=True)
+    _, part = np.unique(loose_parts(again.ravel()[t], len(places)), return_inverse=True)
+    low, high = np.full((part.max() + 1, 3), np.inf), np.full((part.max() + 1, 3), -np.inf)
+    np.minimum.at(low, part, v[t].min(1))
+    np.maximum.at(high, part, v[t].max(1))
+    return meld.picked(row, t[(high - low).max(1)[part] >= least])
+
+
+def coarser(rows, slots, wanted, times):
+    """A file's surfaces when they may be ``times`` as coarse as their distance asks for. What has no picture is one surface in many colours."""
+    from . import around, bake
+    cells, out = defaultdict(lambda: defaultdict(list)), []
+    for segment, holes, entry, skin, row, gap in rows:
+        pictured = entry in slots
+        if holes and not pictured:
+            continue
+        if not pictured and skin != around.EARTH:
+            colour = row[3].copy()
+            colour[:, :3] = np.clip(colour[:, :3] * (1 if skin.diffuse == bake.WHITE else bake.tone(wanted[skin.diffuse])), 0, 1)
+            row, skin, entry = (row[0], row[1], np.zeros_like(row[2]), colour, row[4]), nv.Finish(bake.WHITE, bake.FLAT, shiny=False), None
+        cells[segment, gap][holes, entry, skin].append(row)
+    for (segment, gap), looks in cells.items():
+        earth = {k: nv.joined(some) for k, some in looks.items() if k[2] == around.EARTH}
+        least = around.by(around.SIZES, gap) * times
+        things = {k: large(nv.joined(some), least if times > 1 else 0) for k, some in looks.items() if k not in earth}
+        for some, error in ((earth, FLAT), (things, gap / around.SLOPE * times)):
+            some = {k: r for k, r in some.items() if len(r[4])}
+            for (holes, entry, skin), row in (bake.lighter(some, error) if some else {}).items():
+                out.append((segment, holes, entry, skin, row))
+    return surfaces(slots, out, wanted)
+
+
+def fitted(job):
+    """One file, no coarser than it takes to get it into one shape. Says how many triangles it had and how coarse it has become."""
+    world, x, y, rows, slots, wanted = job
+    size = lambda parts: max((sum(len(r[k]) for some in parts.values() for r in some) for k in (0, 4)), default=0)
+    parts, times = coarser(rows, slots, wanted, GENTLEST), GENTLEST
+    if size(parts) > LIMIT:
+        low, times = GENTLEST, HARSHEST
+        parts = coarser(rows, slots, wanted, times)
+        for _ in range(HALVINGS):
+            middle = (low * times) ** .5
+            tried = coarser(rows, slots, wanted, middle)
+            if size(tried) > LIMIT:
+                low = middle
+            else:
+                times, parts = middle, tried
+    before = sum(len(row[4]) for _, _, _, _, row, _ in rows)
+    return x, y, before, times, {k: sum(len(r[4]) for r in some) for k, some in parts.items()}, model(world, x, y, parts) if parts else None
+
+
+def build(world, cells, wanted, cutouts, gaps=None, hands=None):
+    """``gaps``: how near one can come to the stand-in of each cell. Nobody sees one from nearer than the loaded cells reach."""
+    from . import around
     slots, bins = layout(cells, wanted, cutouts)
     files, numbers, stand_ins = {}, {}, nv.counts()
     per_cell = {f'{x},{y}': dict(loaded=0, stand_in=0) for x, y in cells}
+    jobs = []
     for (x, y), rows in sorted(bins.items()):
-        parts = surfaces(slots, rows, wanted)
-        if not parts:
+        rows = [(i, holes, entry, skin, row, (gaps or {}).get((x + i // 4, y + i % 4), around.LANDS * CELL)) for i, holes, entry, skin, row in rows]
+        own, looks = {r[2] for r in rows} & slots.keys(), {r[3].diffuse for r in rows}
+        jobs.append((world, x, y, rows, {k: slots[k] for k in own}, {k: wanted[k] for k in looks if k in wanted}))
+    for x, y, before, times, counts, made in (hands.map if hands else map)(fitted, jobs):
+        if not made:
             continue
         name = f'landscape\\lod\\{world}\\blocks\\{world}.Level4.X{x}.Y{y}.nif'
-        files[name], shapes, written = model(world, x, y, parts)
-        for (_, i), some in parts.items():
-            count = sum(len(r[4]) for r in some)
+        files[name], written = made
+        for (_, i), count in counts.items():
             per_cell[f'{x + i // 4},{y + i % 4}']['stand_in'] += count
-        numbers[name] = dict(triangles=written['triangles'], shapes=shapes)
+        numbers[name] = dict(triangles=written['triangles'], before=before, times=round(times, 2))
         for key in stand_ins:
             stand_ins[key] += written[key]
-    told = dict(lod_files=numbers, cell_triangles=per_cell, lod_triangles=stand_ins['triangles'], lod_shapes=sum(n['shapes'] for n in numbers.values()), stand_ins=stand_ins)
+    told = dict(lod_files=numbers, cell_triangles=per_cell, lod_triangles=stand_ins['triangles'], lod_shapes=len(files), stand_ins=stand_ins)
     return files, sheet(world, slots, wanted), told

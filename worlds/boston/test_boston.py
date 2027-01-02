@@ -725,7 +725,7 @@ class Distance(unittest.TestCase):
         prefix = 'landscape\\lod\\Town\\blocks\\Town.Level4.'
         self.assertEqual(set(files), {prefix + 'X-4.Y-8.nif', prefix + 'X0.Y-4.nif'})
         raw = files[prefix + 'X-4.Y-8.nif']
-        self.assertEqual(told['lod_files'][prefix + 'X-4.Y-8.nif'], dict(triangles=30, shapes=1))
+        self.assertEqual(told['lod_files'][prefix + 'X-4.Y-8.nif'], dict(triangles=30, before=30, times=1.))
         self.assertEqual((told['lod_triangles'], told['lod_shapes']), (32, 2))
         shape_bytes = sum(len(data) for file in files.values() for k, data in lod_blocks(file) if not k.startswith('BSMultiBound'))
         self.assertEqual(told['stand_ins'], dict(bytes=shape_bytes, triangles=32, corners=64))
@@ -741,23 +741,49 @@ class Distance(unittest.TestCase):
         self.assertEqual(struct.unpack('<3I4hI', distant.settings(cells)), (4, 16, 64, -32, -32, 31, 31, 4))
         self.assertEqual(struct.unpack('<3I4hI', distant.settings([(-33, 0)]))[2], 128)
 
-    def test_one_cell_can_span_shapes(self):
+    def test_more_than_the_game_draws_is_refused(self):
         row = wall(20, 40)
-        many = tuple(np.tile(a, (16400, 1)) for a in row[:4]) + ((row[4] + np.arange(16400)[:, None, None] * 4).reshape(-1, 3),)
-        many[0][:, 1] = np.arange(16400).repeat(4)
-        raw, count, _ = distant.model('Town', 0, 0, {(False, 7): [many], (False, 15): [row]})
-        self.assertEqual(count, 2)
-        a, b = read_lod(raw)
-        self.assertTrue(len(a[7]) and len(b[7]))
-        np.testing.assert_array_equal(np.concatenate([a[7], b[7]]), many[0][many[4]])
-        np.testing.assert_array_equal(b[15], row[0][row[4]])
-        self.assertEqual(sum(map(len, a + b)), 32802)
+        repeated = (*row[:4], np.tile(row[4], (32768, 1)))
+        with self.assertRaises(ValueError):
+            distant.one_shape({(False, 1): [repeated]}, (0, 0, 0))
+        m, counts = distant.one_shape({(False, 1): [(*row[:4], repeated[4][:65535])]}, (0, 0, 0))
+        self.assertEqual((len(m.t), counts[1], sum(counts)), (65535, 65535, 65535))
 
-    def test_triangle_limit_even_when_all_corners_are_shared(self):
-        row = wall(20, 40)
-        repeated = (*row[:4], np.tile(row[4], (32769, 1)))
-        shapes = list(distant.split({(False, 1): [repeated]}, False, (0, 0, 0)))
-        self.assertEqual([(len(m.t), counts[1]) for m, counts in shapes], [(65535, 65535), (3, 3)])
+    def test_a_file_that_is_too_heavy_gets_coarser_until_it_fits(self):
+        def crowd(number):
+            """Walls that do not touch, from 100 to 1000 units wide. Only leaving some out makes them fewer."""
+            walls = [wall(wide, 90) for wide in np.linspace(100, 1000, number)]
+            return nv.joined([(w[0] + (0, 3 * i, 0), *w[1:]) for i, w in enumerate(walls)])
+        skin = nv.Finish(bake.WHITE, bake.FLAT, shiny=False)
+        for number, strained in ((1000, False), (20000, True)):
+            with patch.object(distant, 'sheet', return_value={}):
+                files, _, told = distant.build('Town', {(0, 0): [(skin, crowd(number))]}, {}, True)
+            said, = told['lod_files'].values()
+            self.assertEqual((said['before'], said['times'] > 1), (2 * number, strained))
+            shape, = read_lod(*files.values())
+            widths = np.ptp(shape[0][:, :, 0], axis=1)
+            self.assertEqual(widths.max(), 1000)
+            if strained:
+                self.assertTrue(.9 * distant.LIMIT < 4 * len(shape[0]) / 2 <= distant.LIMIT)
+                self.assertGreater(widths.min(), 200)
+            else:
+                self.assertEqual(len(shape[0]), 2 * number)
+
+    def test_only_loose_parts_that_are_too_small_go(self):
+        row = nv.joined([wall(500, 400), (wall(30, 20)[0] + (0, 900, 0), *wall(30, 20)[1:])])
+        self.assertEqual([len(distant.large(row, least)[4]) for least in (0, 100, 1000)], [4, 2, 0])
+
+    def test_what_lies_under_the_water_is_not_in_the_distance(self):
+        deep, high = wall(200, 300), wall(200, 300)
+        parts = {'brick': [(deep[0] - (0, 0, 400), *deep[1:]), high]}
+        left, = around.afloat(parts, 10)['brick']
+        np.testing.assert_array_equal(left[0][left[4]], high[0][high[4]])
+        self.assertEqual(around.afloat(parts, 1000), {})
+
+    def test_far_cells_may_be_coarser_than_near_ones(self):
+        corner, other = np.array((0, 0)), np.array((8192, 8192))
+        self.assertEqual(around.near_as((1, 1), corner, other), 8192)
+        self.assertEqual(around.near_as((6, 0), corner, other), 4 * 4096)
 
     def test_cutouts_have_their_own_table_and_can_be_left_out(self):
         fence = nv.Finish('bars.dds', bake.FLAT, alpha=90)
@@ -766,11 +792,8 @@ class Distance(unittest.TestCase):
             with patch.object(distant, 'sheet', return_value={}):
                 files, _, _ = distant.build('Town', cells, {'bars.dds': ('day', 'bars', 1)}, enabled)
             raw, = files.values()
-            shapes = list(read_lod(raw))
-            self.assertEqual(len(shapes), 1 + enabled)
-            self.assertEqual(len(shapes[0][0]), 2)
-            if enabled:
-                self.assertEqual(len(shapes[1][4]), 2)
+            shape, = read_lod(raw)
+            self.assertEqual([len(shape[0]), len(shape[4])], [2, 2 * enabled])
             props = [v for k, v in lod_blocks(raw) if k == 'NiAlphaProperty']
             self.assertEqual([struct.unpack_from('<HB', p, 12) for p in props], [(4844, 127)] if enabled else [])
             self.assertIn(b'Data\\textures\\landscape\\lod\\Town\\blocks\\Town.Buildings_n.dds', raw)
