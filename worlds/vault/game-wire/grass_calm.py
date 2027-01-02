@@ -32,8 +32,9 @@ ALL = 'off', 'steadied'
 MOVES = {'stand': (0, 0), 'walk': (PACE, 0), 'turn': (0, 30)}              # units a second ahead, and degrees of a slow swing to both sides
 VISIBLE = 8                                             # of 255
 OFF, LIGHT = light_views.OFF, light_views.LIGHT
-# What is drawn: the light, and the steadying.
-TAKES = {'off': (OFF, 1), 'light': (LIGHT, 0), 'steadied': (LIGHT, 1)}
+# What is drawn: the light, the steadying, and one tuft of grass on each square of this size. The game's own is 80, none leaves the grass out.
+TAKES = {'off': (OFF, 1, 50), 'light': (LIGHT, 0, 50), 'steadied': (LIGHT, 1, 50), 'thin': (LIGHT, 1, 80), 'bare': (LIGHT, 1, None),
+         'bare-off': (OFF, 1, None)}
 
 
 class Camera(threading.Thread):
@@ -115,8 +116,13 @@ def keep(pictures, path):
 
 
 def show(take):
-    mode, steady = TAKES[take]
+    mode, steady, tufts = TAKES[take]
     (wire.WIRE.parent / 'game/rays.txt').write_text(f'{mode} 0 {steady}')
+    if tufts:
+        stream_wire.checked(f'SetNumericINISetting "iMinGrassSize:Grass" {tufts}')
+        for _ in range(2):                                   # off and on again: the game sows it anew
+            wire.order('console', 'tg')
+            time.sleep(1)
     time.sleep(2.5)
 
 
@@ -162,11 +168,17 @@ def film(folder, name, take, at, yaw, down, move):
     pace, swing = MOVES[move]
     hold(at, yaw, 0, down)
     show(take)
+    bare = TAKES[take][2] is None
+    if bare:
+        wire.order('console', 'tg')
+        time.sleep(1)
     hold(at, yaw, pace, down, swing)
     try:
         pictures = Camera(PICTURES + 30).end()[30:]              # the jump back to the start is over by then
     finally:
         stream_wire.checked('player.AuxVarSetFlt "*FCShineAt" -1')
+        if bare:
+            wire.order('console', 'tg')
     still = move == 'stand'
     if still:
         ends = [cv2.cvtColor(pictures[i], cv2.COLOR_BGR2GRAY).astype(np.float32) for i in (0, -1)]
@@ -208,7 +220,7 @@ def run(folder, pid, trial):
         light_steps.eyes(first)
         for place in wanted:
             at, yaw, down = PLACES[place]
-            for move in MOVES:
+            for move in os.environ.get('GRASS_MOVES', '').split() or MOVES:
                 for take in takes:
                     film(folder, f'{place}-{"first" if first else "third"}', take, at, yaw, down, move)
     trial.say('complete')
