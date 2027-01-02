@@ -10,15 +10,18 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..classic.doors import PASSAGE, WOOD, record
+from ..classic.lamps import Lamps
 from ..classic.paths import Level, Paths
-from ..classic.rooms import EYE, light
+from ..classic.rooms import EYE, GLOW, LAMP, light
 from ..classic.source import M
 from ..crosscountry.records import P, group, portal, rec, ref, sub
 from .floors import furnished, paths
 from .houses import House, Opening
+from .linings import lamps
 
 # What the houses need has a part of the mission's block that nothing else uses, so that all other numbers stay as they are.
 CELLS, SHEETS, DOORS, MODELS, THINGS, END = 0x500, 0x540, 0x580, 0x680, 0x940, 0xc00
+HUNG, HUNG_END = 0x1d00, 0x2000           # and its lamps another one, between the lights and the models of the land
 
 
 class Numbers:
@@ -57,7 +60,9 @@ class Rooms:
         self.title, self.key, self.standing, self.homes = title, key, standing, standing.homes
         stretches = zip(('rooms', 'paths', 'doors', 'models', 'things'), (CELLS, SHEETS, DOORS, MODELS, THINGS), (SHEETS, DOORS, MODELS, THINGS, END))
         cell, sheet, door, self.model, self.thing = (Numbers(what, base + first, base + end) for what, first, end in stretches)
+        self.hung = Numbers('lamps', base + HUNG, base + HUNG_END)
         self.loose, self.fixed = defaultdict(bytearray), defaultdict(bytearray)
+        self.lit, self.lights = defaultdict(list), b''      # the lamps of the original in each house, as place and reach in metres
         self.cells = {house.number: cell() for house in self.homes}
         self.sheets = {house.number: sheet() for house in self.homes}
         self.taken = {}
@@ -124,6 +129,18 @@ class Rooms:
             made = ref(self.thing(), self.ids[name], spot, yaw, scale=scale)
             if home is None: yield spot, made
             else: self.loose[home] += made
+
+    def light(self, home, spot, reach):
+        """Takes note of a lamp of the original. ``reach``: in metres."""
+        self.lit[home].append((np.array(spot) / M, reach))
+
+    def hang_lamps(self):
+        """New Vegas' own lamp and its light wherever a house has none near. All those of the original have to be there before."""
+        ours = Lamps(self.hung())
+        for house in self.homes:
+            for ceiling, bulb in lamps(self.homes.spots, house, self.lit[house.number]):
+                self.loose[house.number] += ref(self.hung(), LAMP, tuple(ceiling * M)) + ref(self.hung(), ours.form(GLOW), tuple(bulb * M))
+        self.lights = bytes(ours.records)
 
     def made(self, people):
         """Every room as a record by its number, and what the index of paths needs: the sheets, and the doors on each.

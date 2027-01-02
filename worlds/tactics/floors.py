@@ -93,8 +93,9 @@ def _heights(points, heights):
     return np.round(np.where(on > 0, sums[0] / np.maximum(on, 1), sums[1] / np.maximum(around, 1)) / FINE) * FINE
 
 
-def triangles(found, grid):
-    """Level ground in large pieces and the rest square by square. All edges meet, because a piece takes in every corner along its rim."""
+def triangles(found, grid, above=ABOVE):
+    """Level ground in large pieces and the rest square by square. All edges meet, because a piece takes in every corner along its rim.
+    ``above``: how many units higher than the floor they lie."""
     level = (found[:, :, 2] == found[:, :1, 2]).all(1)
     rings = [[tuple(corner) for corner in square] for square in found[~level].tolist()]
     boards = defaultdict(lambda: np.zeros((SIDE, SIDE), bool))
@@ -104,7 +105,7 @@ def triangles(found, grid):
     corners = {corner for ring in rings for corner in ring}
     for x, y, wide, deep, height in pieces: corners |= {(x + right, y + up, height) for right in (0, wide) for up in (0, deep)}
     rings += [[corner for corner in rim(*piece) if corner in corners] for piece in pieces]
-    at = lambda corner: (*(round(float(grid.low[axis] + corner[axis] * CUBE) * M, 1) for axis in (0, 1)), round(corner[2] * M + ABOVE, 1))
+    at = lambda corner: (*(round(float(grid.low[axis] + corner[axis] * CUBE) * M, 1) for axis in (0, 1)), round(corner[2] * M + above, 1))
     return [triangle for ring in rings for triangle in fan([at(corner) for corner in ring])]
 
 

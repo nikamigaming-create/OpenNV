@@ -34,10 +34,10 @@ from .houses import Houses
 from .mission import Mission
 from .play import HEADING, Play
 from .people import People
-from .rooms import Rooms
+from .rooms import HUNG, Rooms
 from .stuffs import PICTURES, Stuff
 from .tales import TALES, Kill
-from .things import Standing
+from .things import PULLED, Standing
 from .walk import Walk
 from .wild import grown
 
@@ -135,7 +135,7 @@ def build(name, data, work, workers=5):
     for cell, sheet in sheets.items(): loose[cell] += sheet
     beside = lambda spot, home: loose[square(spot)] if home is None else rooms.loose[home]
     for (model, spot, yaw, scale), home in zip(standing.places, standing.owners):
-        beside(spot, home).extend(ref(serial, ids[model], spot, yaw, scale=round(scale, 4)))
+        if home != PULLED: beside(spot, home).extend(ref(serial, ids[model], spot, yaw, scale=round(scale, 4)))
         serial += 1
     wild = list(grown(name, ground, standing))
     for thing, spot, yaw, scale in wild:
@@ -148,8 +148,11 @@ def build(name, data, work, workers=5):
     for lamp, (x, y, z) in mission.lamps:
         home = homes.at((x, y, z))
         if home is None: z += ground.drop((x, y, z))[0]
+        else: rooms.light(home, (x, y, z), lamp['range'])
         beside((x, y), home).extend(ref(serial, lamps.form(lamp), (x, y, z), 0))
         serial += 1
+    if lamps.next > base + HUNG: raise ValueError('More kinds of light than there are numbers for')
+    rooms.hang_lamps()
     for spot, made in rooms.add(): loose[square(spot)] += made
     fixed, refs = rooms.outside(walk.door_triangles), {}
     for form, spot, yaw, kind, called in people.places:
@@ -182,8 +185,8 @@ def build(name, data, work, workers=5):
 
     report = {'mission': name, 'title': mission.title, 'world': key, 'worldspace': f'{base + WORLD:08x}', 'start': {'form': f'{base + START:08x}', 'name': f'{key}Start', 'at': [round(v, 1) for v in start], 'yaw': round(look, 1)},
               'models': len(ids), 'placed': len(standing.places), 'grown': len(wild), 'people': dict(people.count), 'people left out': dict(people.missing), 'triangles': sum(triangles.values()),
-              'drawn': sum(triangles[model] for model, *_ in standing.places), 'without collision': faults, 'houses': [{'cell': f'{rooms.cells[house.number]:08x}', 'people': house.people, 'doors': len(house.doorways)} for house in homes], 'doors without a path': rooms.pathless, 'path triangles': sum(map(len, walk.sheets.values())), 'too bright': {name: share for name, share in standing.dull.items() if share > .01}, 'left out': dict(standing.left)}
-    return {'TXST': textures, 'LTEX': lands, 'FACT': sides, 'NPC_': bytes(people.records['NPC_']), 'CREA': bytes(people.records['CREA']), 'STAT': statics + rooms.statics(), 'DOOR': rooms.doors(), 'CELL': cells, 'LIGH': bytes(lamps.records), 'WRLD': world, 'NAVI': (listed + floors, gates)} | told, serial, report, game
+              'drawn': sum(triangles[model] for (model, *_), home in zip(standing.places, standing.owners) if home != PULLED), 'without collision': faults, 'houses': [{'cell': f'{rooms.cells[house.number]:08x}', 'people': house.people, 'doors': len(house.doorways)} for house in homes], 'doors without a path': rooms.pathless, 'path triangles': sum(map(len, walk.sheets.values())), 'too bright': {name: share for name, share in standing.dull.items() if share > .01}, 'left out': dict(standing.left)}
+    return {'TXST': textures, 'LTEX': lands, 'FACT': sides, 'NPC_': bytes(people.records['NPC_']), 'CREA': bytes(people.records['CREA']), 'STAT': statics + rooms.statics(), 'DOOR': rooms.doors(), 'CELL': cells, 'LIGH': bytes(lamps.records) + rooms.lights, 'WRLD': world, 'NAVI': (listed + floors, gates)} | told, serial, report, game
 
 
 ORDER = 'TXST', 'GLOB', 'FACT', 'LTEX', 'STAT', 'DOOR', 'LIGH', 'MISC', 'NPC_', 'CREA', 'CLMT', 'NAVI', 'CELL', 'WRLD', 'DIAL', 'QUST', 'PACK', 'FLST'

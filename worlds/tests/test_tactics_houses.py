@@ -13,6 +13,7 @@ import numpy as np
 
 from worlds.classic import shape
 from worlds.classic.nif import Skin
+from worlds.classic.rooms import LAMP, LAMPS_APART
 from worlds.classic.source import FRAME, M
 from worlds.crosscountry.records import P, group, text, ui
 from worlds.plugin_records import body, fields, records
@@ -58,7 +59,7 @@ class Built:
         game = SimpleNamespace(named=lambda tag: [(7, VOICE)] if tag == b'VTYP' else [])
         swaps = [(build, 'Mission', lambda name: mission), (build, 'Houses', homes), (build, 'grown', lambda *_: ()), (build, 'models', self._models), (build, 'sources', lambda: [game]),
                  (build.chart, 'draw', lambda *_: None), (build, 'soil', lambda names, data: ([0x900 + n for n in range(len(names))], {}, {})),
-                 (things, 'Stuff', PlainStuff), (shape, 'thin', lambda rows, *_, **how: rows[0][4]), (people, 'lookalikes', lookalikes), (people, 'cast', lambda: SimpleNamespace(apply=lambda person, row, used: row))]
+                 (things, 'Stuff', PlainStuff), (things, 'thin', lambda rows, *_, **how: rows), (shape, 'thin', lambda rows, *_, **how: rows[0][4]), (people, 'lookalikes', lookalikes), (people, 'cast', lambda: SimpleNamespace(apply=lambda person, row, used: row))]
         with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
             for where, name, other in swaps: stack.enter_context(patch.object(where, name, other))
             stack.enter_context(patch.dict(tales.TALES, {mission.name: told} if told else {}, clear=True))
@@ -93,6 +94,15 @@ class Built:
 
     def spot(self, form): return np.frombuffer(self.rows[form][1][b'DATA'], '<f4')[:3]
 
+    def triangles(self, home, solid=False, only=''):
+        """All that was built in a house, as it is drawn or as it stops people. ``only``: how the names of the models begin."""
+        found = [np.zeros((0, 3, 3))]
+        for owner, name, spot, *_ in self.standing.added:
+            if owner != home.number or not name.startswith(only): continue
+            meshes, body, _ = self.standing.more[name]
+            found += [body[0][body[1]] + spot] if solid else [mesh.v[mesh.t] + spot for mesh in meshes]
+        return np.concatenate(found)
+
 
 def reached(triangles):
     """How many triangles hang together with the first, and how many edges two of them have on the same side."""
@@ -105,6 +115,40 @@ def reached(triangles):
     todo = [0]
     for n in todo: todo += {near[back] for side in range(3) if (back := edge(triangles[n], side + 1, side)) in near} - set(todo)
     return len(todo), twice
+
+
+def struck(at, ways, triangles):
+    """How far it is from a place along each way to the first triangle, or infinity."""
+    first, one, other = triangles[:, 0], triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]
+    turned, found = np.cross(at - first, one), []
+    for way in np.asarray(ways, 'f8'):
+        side = np.cross(way, other)
+        size = (one * side).sum(1)
+        beside = np.abs(size) < 1e-6
+        size = np.where(beside, 1, size)
+        u, v, far = ((at - first) * side).sum(1) / size, turned @ way / size, (other * turned).sum(1) / size
+        hit = ~beside & (u > -1e-6) & (v > -1e-6) & (u + v < 1 + 1e-6) & (far > 1e-3)
+        found.append(far[hit].min() if hit.any() else np.inf)
+    return np.array(found)
+
+
+def leaves(home):
+    """The doors of a house as triangles."""
+    found = []
+    for way in home.doorways:
+        side, up = np.array((-way.inward[1], way.inward[0], 0)) * way.width / 2, np.array((0, 0, way.height))
+        corners = np.array((way.at - side, way.at + side, way.at + side + up, way.at - side + up)) * M
+        found.append(corners[[(0, 1, 2), (0, 2, 3)]])
+    return np.concatenate(found)
+
+
+def shack():
+    """A room of boards on uneven ground."""
+    mission = SmallMission()
+    mission.rough = .1
+    mission.shack()
+    mission.somebody(17, 16)
+    return mission
 
 
 def hut(*inhabitants):
@@ -299,7 +343,7 @@ class Building(unittest.TestCase):
         barrel, = built.standing_as('FCT01_barrel')
         self.assertEqual((below, None), (built.room(table), built.room(barrel)))
         np.testing.assert_allclose(built.spot(table), mission.spot([9.5, 32.25, 15.5]), atol=.01)
-        self.assertEqual({below, None}, {built.room(form) for form in built.standing_as('FCLamp')})
+        self.assertEqual({below, upstairs, None}, {built.room(form) for form in built.standing_as('FCLamp')}, 'the house without a lamp got one')
         self.assertEqual({None}, {built.room(form) for form in built.standing_as('FCT01_house')})
         self.assertEqual({below, upstairs}, {built.room(form) for form in built.standing_as('FCT01_room')})
 
@@ -314,7 +358,7 @@ class Building(unittest.TestCase):
             self.assertEqual((tag, row.get(b'EDID'), row.get(b'NAME')), (after.rows[form][0], *(after.rows[form][1].get(key) for key in (b'EDID', b'NAME'))))
         new = {form - BASE for form in set(after.rows) - set(before.rows)}
         self.assertTrue(new)
-        self.assertTrue(all(rooms.CELLS <= form < rooms.END for form in new))
+        self.assertTrue(all(rooms.CELLS <= form < rooms.END or rooms.HUNG <= form < rooms.HUNG_END for form in new))
 
     def test_more_rooms_than_numbers_are_an_error(self):
         number = rooms.Numbers('doors', 5, 7)
@@ -327,8 +371,128 @@ class Building(unittest.TestCase):
         mission.block((14, 3, 14), (20, 3.25, 19))
         mission.somebody(17, 16)
         built = Built(mission)
-        self.assertTrue(built.standing_as('FCT01_earth'))
-        self.assertTrue(all(built.room(form) for form in built.standing_as('FCT01_earth')))
+        self.assertTrue(built.standing_as('FCT01_laid_floor'))
+        self.assertTrue(all(built.room(form) for form in built.standing_as('FCT01_laid_floor')))
+
+
+class Closed(unittest.TestCase):
+    """A cell for a room has neither land nor sky: what the original left open there shows the void."""
+    DOWN = (0, 0, -1),
+    ASIDE = (.5, .7, 30)                   # units from a spot, so that no ray runs along the edge between two squares
+
+    @classmethod
+    def setUpClass(cls):
+        half, level = SmallMission(), SmallMission()       # boards in one half, and bare ground in the other: below them, and at their height
+        half.rough = .1
+        half.block((14, 0, 14), (17, .25, 19))
+        level.block((14, -.25, 14), (17, 0, 19))
+        level.block((18, -.25, 15), (19, 0, 16), solid=False)          # a rug
+        for mission in (half, level):
+            mission.shack()
+            mission.somebody(18, 16)
+        missions = dict(shack=shack(), half=half, level=level, hut=hut((17, 16, .25)), storeys=two_storeys((17, 15, 3.5)))
+        cls.built = {name: Built(mission) for name, mission in missions.items()}
+
+    def each(self):
+        """Every mission with its only house and the places of all spots in it."""
+        for built in self.built.values():
+            home, = built.standing.homes
+            yield built, home, built.standing.homes.spots.places[home.spots] * M
+
+    def test_a_floor_is_under_every_spot(self):
+        for built, home, spots in self.each():
+            for solid in (False, True):
+                ground = built.triangles(home, solid)
+                # A body on an edge may have its floor on one side only.
+                falls = [min(abs(struck(spot + (x, y, 30), self.DOWN, ground)[0] - 30) for x, y in ((.5, .7), (-.7, .5), (-.5, -.7), (.7, -.5))) for spot in spots]
+                self.assertLess(max(falls), .2 * M)
+
+    def test_nothing_lies_hidden_below_a_laid_floor(self):
+        built = self.built['shack']
+        home, = built.standing.homes
+        ground = built.triangles(home, True)
+        for spot in built.standing.homes.spots.places[home.spots] * M:
+            far = struck(spot + self.ASIDE, self.DOWN, ground)[0]
+            self.assertEqual(np.inf, struck(spot + self.ASIDE - (0, 0, far + .1), self.DOWN, ground)[0])
+
+    def test_no_two_floors_in_one_plane(self):
+        for name, built in self.built.items():
+            home, = built.standing.homes
+            old, laid = (built.triangles(home, only=kind) for kind in ('room', 'laid_floor'))
+            self.assertTrue(len(laid))
+            # All over each piece, for a large one can reach under the boards with one corner only.
+            for shares in ((1 / 3, 1 / 3, 1 / 3), (.8, .1, .1), (.1, .8, .1), (.1, .1, .8)):
+                for place in np.einsum('i,nij->nj', shares, laid): self.assertGreater(abs(struck(place + (0, 0, 20), self.DOWN, old)[0] - 20), 1, (name, place / M))
+
+    def test_a_floor_goes_on_behind_the_walls_and_through_the_door(self):
+        built = self.built['shack']
+        home, = built.standing.homes
+        floor, wall = (built.triangles(home, only=name)[:, :, :2] for name in ('laid_floor', 'shell'))
+        self.assertTrue((floor.min((0, 1)) < wall.min((0, 1))).all() and (floor.max((0, 1)) > wall.max((0, 1))).all())
+        way, = home.doorways
+        place = (way.at - way.inward * .3) * M + self.ASIDE
+        self.assertLess(struck(place, self.DOWN, built.triangles(home, only='laid_floor'))[0], 60)
+
+    def test_nobody_looks_out_of_a_room(self):
+        turns = np.arange(24) * np.pi / 12 + .05
+        ways = np.column_stack((np.cos(turns), np.sin(turns), np.zeros(len(turns))))
+        for built, home, spots in self.each():
+            around = np.concatenate((built.triangles(home), leaves(home)))
+            way, = home.doorways
+            for spot in spots[~way.is_before(spots / M)]: self.assertLess(struck(spot + (0, 0, 1.6 * M), ways, around).max(), np.inf, spot / M)
+
+    def test_nothing_new_stands_in_the_way(self):
+        ways = [(0, 0, 1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)]
+        for built, home, spots in self.each():
+            new = np.concatenate([built.triangles(home, True, only=name) for name in ('laid_floor', 'shell')])
+            for spot in spots:
+                up, *beside = struck(spot + (.5, .7, .3 * M), ways, new)
+                self.assertGreater(up, 1.4 * M, spot / M)
+                self.assertGreater(min(beside), .5 * M, spot / M)
+
+    def test_only_the_whole_wall_closes_a_slit(self):
+        built = self.built['shack']
+        home, = built.standing.homes
+        before, north = built.standing.mission.spot([17.05, 33.6, 16]), [(0, 1, 0)]
+        old = np.concatenate([built.triangles(home, only=name) for name in ('room', 'panes')])
+        self.assertEqual(np.inf, struck(before, north, old)[0])
+        self.assertLess(struck(before, north, built.triangles(home, only='shell'))[0], 3 * M)
+
+    def test_the_whole_wall_leaves_out_what_is_behind_a_door(self):
+        for built, home, _ in self.each():
+            wall = built.triangles(home, only='shell')
+            for way in home.doorways:
+                self.assertEqual(np.inf, struck((way.at + (0, 0, way.height / 2)) * M, [-way.inward], wall)[0])
+                self.assertLess(struck((way.at + (0, 0, way.height + .1)) * M, [-way.inward], wall)[0], 2 * M, 'above the door it goes on')
+
+    def test_the_whole_wall_looks_into_the_room(self):
+        built = self.built['hut']
+        home, = built.standing.homes
+        wall = built.triangles(home, only='shell')
+        ways = np.cross(wall[:, 1] - wall[:, 0], wall[:, 2] - wall[:, 0])
+        self.assertTrue((((built.standing.mission.spot([17, 33, 16.5]) - wall.mean(1)) * ways).sum(1) > 0).all())
+
+    def test_a_lamp_is_near_every_spot(self):
+        for built, home, spots in self.each():
+            lights = np.array([built.spot(form) for form in built.standing_as('FCLamp') if built.room(form)])
+            self.assertEqual(len(lights), sum(ui(row.get(b'NAME', bytes(4))) == LAMP for _, row, _ in built.rows.values()), 'each light hangs in a lamp')
+            for spot in spots:
+                near = (np.hypot(*(lights[:, :2] - spot[:2]).T) < LAMPS_APART * M) & (lights[:, 2] > spot[2]) & (lights[:, 2] < spot[2] + 3.5 * M)
+                self.assertTrue(near.any(), spot / M)
+
+    def test_a_lamp_of_the_original_is_enough(self):
+        mission = hut((17, 16, .25))
+        mission.lamp(17, 16.5, 2.5)
+        built = Built(mission)
+        self.assertEqual(1, len([form for form in built.standing_as('FCLamp') if built.room(form)]))
+
+    def test_grass_grows_only_in_the_open(self):
+        mission = shack()
+        for x, z in ((16, 16), (18, 17), (10, 10)): mission.thing('grass', x, z, size=(.5, .5, .5), plant=True)
+        mission.thing('tree', 15, 15, plant=True)
+        built = Built(mission)
+        self.assertEqual([None], [built.room(form) for form in built.standing_as('FCT01_grass')])
+        self.assertTrue(all(built.room(form) for form in built.standing_as('FCT01_tree')))
 
 
 class Playing(unittest.TestCase):

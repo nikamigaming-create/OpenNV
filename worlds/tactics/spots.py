@@ -112,17 +112,18 @@ class Spots:
 
     ``cubes``: the cube under the feet. ``tops``: the first cube overhead that is not free, or the end of the column.
     ``covered``: whether something built hangs over it.
+    ``floors``: every cube with a floor on it and how high that is, near a house or not, and ``earth`` those on which it is the bare ground.
     """
 
     def __init__(self, mission):
         self.grid = Grid(mission)
-        floors, heights = self._fill(mission)
+        self.floors = floors, heights = self._fill(mission)
         self._keep_near_roofs(floors, heights)
         self._join()
 
     def _fill(self, mission):
         """What is solid, what is built, and every cube with a floor on it."""
-        grid, solid, built, floors, heights = self.grid, [], [], [], []
+        grid, solid, built, floors, heights, earth = self.grid, [], [], [], [], []
         for kind in ('ground', *BUILT):
             for points, normals, order, hard in faces(mission, kind):
                 for _, dots, ways in dotted(points, normals, order):
@@ -133,7 +134,8 @@ class Spots:
                     carries = ways[:, 2] > LEVEL
                     floors.append(cubes[carries])
                     heights.append(dots[carries, 2])
-        self.solid, self.built = once(*solid), once(*built)
+                    if kind == 'ground': earth.append(once(cubes[carries]))
+        self.solid, self.built, self.earth = once(*solid), once(*built), once(*earth)
         return self._highest(np.concatenate(floors), np.concatenate(heights))
 
     @staticmethod

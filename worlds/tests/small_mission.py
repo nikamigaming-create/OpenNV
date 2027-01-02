@@ -62,6 +62,7 @@ class SmallMission:
         self.arrival = self.spot([2, GROUND, 2])
         self.lamps = []
         self.side = side
+        self.rough = 0.
 
     # --- building
     def block(self, low, high, solid=True):
@@ -102,13 +103,13 @@ class SmallMission:
     def door(self, x, z, up=0.):
         self.fixtures.append({'Is': {'Kind': 'Door', 'Position': [x, GROUND + up, z]}})
 
-    def thing(self, stem, x, z, up=0., size=(1, 1, 1)):
-        """A box that stands somewhere, as furniture does."""
+    def thing(self, stem, x, z, up=0., size=(1, 1, 1), plant=False):
+        """A box that stands somewhere, as furniture does. ``plant``: it grows there."""
         points, normals, order, *_ = self._masonry([(np.array([-.5, 0, -.5]), np.array([.5, 1, .5]), True)], True)
         number = len(self.scene['Pieces'])
         self.scene['Pieces'].append({'Points': points, 'Normals': normals, 'Order': order.ravel()})
         self.scene['Shapes'].append([{'Piece': number, 'Surface': 0, 'Place': len(self.places)}])
-        self.scenery['Groups'].append({'Shape': number, 'Model': f'tactics/{stem}.glb', 'Count': 1, 'Plant': False})
+        self.scenery['Groups'].append({'Shape': number, 'Model': f'tactics/{stem}.glb', 'Count': 1, 'Plant': plant})
         self.places = np.concatenate((self.places, [[*np.diag(size), (x, GROUND + up, z)]]))
 
     def lamp(self, x, z, up):
@@ -121,10 +122,12 @@ class SmallMission:
             blocks = [block for block in self.blocks if block[2] == solid]
             if 'masonry' in kinds and blocks: yield self._masonry(blocks, solid)
 
-    def _ground(self, step=2.):
+    def _ground(self):
+        """The bare land. ``rough``: how many metres its bumps are high and deep, as no real ground is quite level."""
+        step = .5 if self.rough else 2.
         line = np.arange(0, self.side + step, step)
         x, z = (axis.ravel() for axis in np.meshgrid(line, line))
-        points = np.column_stack((x, np.full(len(x), GROUND), z))
+        points = np.column_stack((x, GROUND + self.rough * (1 + np.sin(1.3 * x) * np.cos(1.1 * z)), z))
         row = len(line)
         first = np.array([n * row + m for n in range(row - 1) for m in range(row - 1)])
         order = np.concatenate((np.column_stack((first, first + 1, first + row + 1)), np.column_stack((first, first + row + 1, first + row))))
@@ -145,6 +148,11 @@ class SmallMission:
         return np.array(points), np.array(normals, 'f8'), np.array(order), np.full((len(points), 4), 128, 'u1'), stuffs, solid
 
     def tiles(self, kind): return np.zeros((0, 3)), np.zeros((0, 3))
+
+    def shack(self, x=14, z=14):
+        """A room of boards on the bare ground, with slits between some of them, too narrow for anybody."""
+        self.walls(x, z, 6, 5, 3, doors=[('south', x + 2, x + 3, 2.25), ('north', x + 3, x + 3.1, 3), ('east', z + 2, z + 2.1, 3)], thick=.25)
+        self.block((x, 3, z), (x + 6, 3.25, z + 5))
 
     def two_storeys(self, x=12, z=12, wide=8, deep=8, door=('south', 15, 16.5, 2.25), gallery=False):
         """A house with a room above the other. Stairs half as wide as the front door lead up along the west wall, through a hole in the floor."""

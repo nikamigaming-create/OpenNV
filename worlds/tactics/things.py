@@ -14,6 +14,7 @@ from ..classic.shape import Pile, lay
 from ..classic.source import FRAME, M
 from ..classic.thin import thin
 from ..classic.town import yaw_of
+from . import linings
 from .stuffs import BRIGHTEST, GAMMA, Stuff, archives, held_back, norm
 
 BLOCK = 16 * M                            # the side of the squares into which houses are cut
@@ -23,6 +24,7 @@ LEAFY = 160, 900                          # triangles of a tuft, and of a bush o
 TUFT = 1.3                                # metres up to which a plant is a tuft
 TREES = 'tree', 'saguaro', 'stump'
 PLASTER = .38, .35, .31                   # what closes a crack in a room
+PULLED = -1                               # stands for a house where wild growth was: it keeps its number, but stands nowhere
 
 
 def owned(path):
@@ -69,13 +71,14 @@ class Standing:
         self.models = {}                  # name: (meshes, what is solid, box)
         self.made = {}                    # what a thing is called, by its stem and its proportions
         self.places = []                  # name, (x, y, z), yaw, scale
-        self.owners = []                  # for each place the number of the house it is in, or nothing in the open
+        self.owners = []                  # for each place the number of the house it is in, nothing in the open, or PULLED
         # What there only is because of the houses. It is kept apart, so that everything else keeps its form number.
         self.more = {}                    # models, as above
         self.added = []                   # the number of a house or nothing, then a place as above
         self.doors = {}                   # the models of its doors
         self.dull = {}                    # how much of each material is brighter than its picture allows
         self.left = defaultdict(int)      # what is not carried over yet
+        self.old_floors = []              # for each house what the original laid in it, as ``linings`` wants it
         self.painter = Painter(data)
         self.painter.folder = 'textures/FCTactics'
         self.sheet = self._sheet(work / 'pictures')
@@ -123,7 +126,9 @@ class Standing:
         order = np.concatenate([row[2] + base for row, base in zip(rows, first)])
         hard = np.concatenate([np.full(len(row[2]), row[5]) for row in rows])
         kind = np.rint(stuffs[order[:, 0], 0]).astype(int)
-        outside, inside = self.homes.split(self.mission.spot(points), np.asarray(normals, 'f8') @ FRAME.T, order)
+        spots, ways = self.mission.spot(points), np.asarray(normals, 'f8') @ FRAME.T
+        outside, inside = self.homes.split(spots, ways, order)
+        self.old_floors = list(linings.old_floors(self.homes.spots.grid, spots / M, ways, order, hard, inside))
         piles = defaultdict(Pile)
         for number in np.unique(kind):
             stuff = Stuff(names[number])
@@ -167,26 +172,18 @@ class Standing:
         """Something that is only there because of a house. ``home``: its number, or nothing for what stands in the land."""
         if self._model(name, pile, self.more): self.added.append((home, name, tuple(spot), 0., 1.))
 
-    def earth(self):
-        """The bare ground that is the floor of a house. In the land the terrain itself is there."""
-        if not len(self.homes): return
+    def linings(self):
+        """The floor of every house where the original laid none, and the whole wall behind its walls."""
         names = self.mission.scenery['Ground']
-        piles = defaultdict(Pile)
-        for points, normals, order, colours, stuffs, _ in self.mission.meshes('ground'):
-            _, inside = self.homes.split(self.mission.spot(points), np.asarray(normals, 'f8') @ FRAME.T, order)
-            kind = stuffs[order].sum(1).argmax(1)
-            light = held_back(colours[:, :3] * self.ground.tone)
-            for home, seen in enumerate(inside):
-                for number in np.unique(kind[seen]):
-                    self._heap(piles, home, Stuff(names[number]), points, normals, light, order[seen & (kind == number)], True)
-        for home, square in sorted(piles):
-            self._add(home, self._named(f'earth_{home}', square), piles[home, square], self.mission.spot(self._corner(square)))
+        for home, old in zip(self.homes, self.old_floors):
+            self._add(home.number, f'laid_floor_{home.number}', *linings.floor(self.homes.spots, home, old, self.ground, lambda number: Stuff(names[number]), BLOCK))
+            self._add(home.number, f'shell_{home.number}', *linings.shell(self.homes.spots, home, self.mission.title))
 
     def windows(self):
         """Closes what is open in a wall: daylight seen from the room, and the dark of the room seen from the street."""
         paint = self.painter
         for home in self.homes:
-            holes = self.homes.holes(home)
+            holes = [hole for hole in self.homes.holes(home) if hole.way[2] < .5]           # what is open below has a floor of its own
             if not holes: continue
             middle = np.concatenate([hole.corners for hole in holes]).mean(0)
             plaster = Skin(paint.flatcolour(PLASTER), paint.flat())
@@ -254,6 +251,7 @@ class Standing:
             spot = self.mission.spot(place[3])
             home = self.homes.at(spot)
             if home is None: spot[2] += self.ground.drop(spot)[0]
+            elif leafy and not hard: home = PULLED
             self._put(self.made[key], spot, flat[0], float(size.max()), home)
 
     def _thing(self, name, surfaces, shape, hard, leafy):
@@ -293,6 +291,6 @@ class Standing:
         self.things()
         self.carvings()
         self.marks()
-        self.earth()
+        self.linings()
         self.windows()
         self.left['lit surfaces'] = sum(mesh['Kind'] == 'power' for mesh in self.mission.scenery['Meshes'])
