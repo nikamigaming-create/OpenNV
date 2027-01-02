@@ -94,7 +94,7 @@ def finish(shape, swap, row, drop):
 
 
 def shows(look, alpha):
-    """Which triangles can be seen at all. Fallout 4 lets the scum on its water fade out by the corners, and what has faded is black."""
+    """Which triangles can be seen at all: not those that have faded out at every corner."""
     if not look.blend and look.alpha < 0:
         return np.ones(len(alpha), bool)
     return alpha.max(1) * look.opacity * 255 > max(1, look.alpha)
@@ -110,7 +110,7 @@ def surfaces(drawn, swap, row, drop, wanted, missing):
             continue
         wanted.update(needs)
         look, move, stretch = look
-        c = np.ones((len(s.v), 4), 'f4') if s.c is None else s.c
+        c = np.ones((len(s.v), 4), 'f4') if s.c is None else tinted(needs[look.diffuse], s.c)
         rows[look].append((s.v, s.n, s.uv * stretch + move, c, s.t[shows(look, c[s.t, 3])]))
     return {look: some for look, some in rows.items() if any(len(r[4]) for r in some)}
 
@@ -251,6 +251,30 @@ def merged(job):
 
 # --- pictures ---------------------------------------------------------------------------------------------------------------------------------
 
+@lru_cache(64)
+def ramp_of(name):
+    return np.asarray(stuff.pixels(*game()[0].picture(name)).convert('RGB'), 'f4')
+
+
+def lines(table, rows):
+    """Lines of a colour table, at heights from 0 to 1 and in between."""
+    y = np.clip(rows * len(table) - .5, 0, len(table) - 1)
+    low = y.astype(int)
+    return table[low] + (table[np.minimum(low + 1, len(table) - 1)] - table[low]) * (y - low)[:, None, None]
+
+
+def tinted(key, colours):
+    """Corner colours for New Vegas. With a colour table, the red of a corner moves it down the table in Fallout 4 and darkens nothing."""
+    _, _, ramp, row, _, _ = key
+    if not ramp:
+        return colours
+    table = ramp_of(ramp)
+    usual = lines(table, np.array([row])).mean(1)
+    steps, which = np.unique(colours[:, 0], return_inverse=True)
+    tint = lines(table, row - 1 + steps).mean(1) / np.maximum(usual, 1)
+    return np.column_stack([np.minimum(tint, 1)[which], colours[:, 3]]).astype('f4')
+
+
 def paint(key, small=False):
     """A colour picture as pixels, with its ramp worked in. ``small``: one of its last levels will do."""
     files, _ = game()
@@ -264,9 +288,8 @@ def paint(key, small=False):
     if not ramp:
         return image
     a = np.asarray(image).copy()
-    table = np.asarray(stuff.pixels(*files.picture(ramp)).convert('RGB'), 'f4')
-    y = np.clip(colour * table.shape[0] - .5, 0, table.shape[0] - 1)
-    line = table[int(y)] + (table[min(int(y) + 1, table.shape[0] - 1)] - table[int(y)]) * (y - int(y))
+    table = ramp_of(ramp)
+    line, = lines(table, np.array([colour]))
     grey = np.arange(256) / 255
     x = np.clip(np.where(grey <= .04045, grey / 12.92, ((grey + .055) / 1.055) ** 2.4) * table.shape[1] - .5, 0, table.shape[1] - 1)
     ways = np.stack([np.interp(x, np.arange(table.shape[1]), line[:, c]) for c in range(3)], 1)

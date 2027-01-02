@@ -849,6 +849,15 @@ class Around(unittest.TestCase):
             at = next(at for kind, at in pixel._blocks(raw) if kind == b'BSShaderPPLightingProperty')
             self.assertEqual(struct.unpack_from('<I', raw, at + 18)[0] & 8, fades)
 
+    def test_a_corner_moves_down_the_colour_table_and_darkens_nothing(self):
+        table = np.zeros((4, 2, 3), 'f4') + np.float32([40, 60, 80, 50])[:, None, None]
+        corners = np.float32([(1, 1, 1, 1), (.5, 0, 0, .3), (0, 0, 0, 1)])
+        with patch.object(bake, 'ramp_of', return_value=table):
+            got = bake.tinted(('day', 'scum', 'table', .625, True, 1), corners)            # the middle of the line with 80
+            np.testing.assert_allclose(got, [(1, 1, 1, 1), (.5, .5, .5, .3), (.5, .5, .5, 1)], atol=1e-6)
+        self.assertIs(bake.tinted(('day', 'scum', '', 0., True, 1), corners), corners)
+        np.testing.assert_array_equal(shapes.opaque(corners)[:, 3], 1)
+
     def test_the_lift_keeps_the_games_cut_out_of_the_water(self):
         steps = np.zeros((33, 33), 'i1')
         steps[:, 1:] = 20                                                       # 5120 up across the cell, out of a sea at 450

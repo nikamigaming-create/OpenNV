@@ -8,6 +8,7 @@ from .owned import text
 from .solid import Package
 
 DRAWN = {'BSTriShape', 'BSSubIndexTriShape', 'BSMeshLODTriShape', 'BSLODTriShape', 'BSDynamicTriShape'}
+FADES = 8                                                    # in the first word of flags of a surface
 MERGED = 'BSPackedCombinedSharedGeomDataExtra'
 FULL, COLOURED, NORMALS, TANGENTS, HELD = 1 << 54, 1 << 49, 1 << 47, 1 << 48, 1 << 50
 
@@ -113,11 +114,22 @@ class Nif:
             a += 4 + size
         return '', tuple(pictures)
 
+    def fades(self, i):
+        """Whether the corners' alpha makes a surface fade. Grass keeps its wind there, and much else a number that nothing uses."""
+        if i < 0 or self.kinds[i] != 'BSLightingShaderProperty':
+            return True
+        _, after = self.links(self.at[i] + 8)
+        return bool(self.u('I', after + 4)[0] & FADES)
+
     def alpha(self, i):
         if i < 0:
             return None
         _, after = self.links(self.at[i] + 4)
         return self.u('HB', after + 4)
+
+
+def opaque(colours):
+    return None if colours is None else np.column_stack([colours[:, :3], np.ones(len(colours), colours.dtype)])
 
 
 def held(raw, count, layout, stride, half, bones):
@@ -188,7 +200,7 @@ def read(raw, shared=None):
     f, model = Nif(raw), Model()
     packages, seen = {}, set()
 
-    def merged(i, material, pictures, blend):
+    def merged(i, material, pictures, blend, fades):
         at = f.at[i] + 4
         _, _, _, _, _, count = f.u('QIIIII', at)
         at += 28
@@ -205,6 +217,7 @@ def read(raw, shared=None):
             total = sum(lods[::2])
             blob = shared[whose].read(where, many * stride + total * 6)
             v, n, uv, c = corners(blob, many, layout, stride, True)
+            c = c if fades else opaque(c)
             t = np.frombuffer(blob, '<u2', total * 3, many * stride).reshape(-1, 3).astype(int)
             for s in spots:
                 own = np.eye(4)
@@ -245,15 +258,16 @@ def read(raw, shared=None):
         many, size = f.u('HI', at)
         at += 6
         material, pictures = f.shader(shader)
-        blend = f.alpha(alpha)
+        blend, fades = f.alpha(alpha), f.fades(shader)
         for e in extra:
             if e >= 0 and f.kinds[e] == MERGED:
-                merged(e, material, pictures, blend)
+                merged(e, material, pictures, blend, fades)
         if not size:
             return
         stride = (layout & 15) * 4
         half = f.stream == 130 and not layout & FULL
         v, n, uv, c = corners(f.raw[at:at + many * stride], many, layout, stride, half)
+        c = c if fades else opaque(c)
         t = np.frombuffer(f.raw, '<u2', faces * 3, at + many * stride).reshape(-1, 3).astype(int)
         made = Shape(*placed(m, v, n), uv, c, t, material, pictures, blend, name=name)
         if skin >= 0 and layout & HELD:
