@@ -34,7 +34,14 @@ echo $$ > $running/pid; trap 'rm -f $ticket $running/pid; rmdir $running 2>/dev/
 [ "$(left)" -ge "$minutes" ] || { python $T show | grep -q "Now: opennv" && python $T give opennv >/dev/null; }
 until python $T take opennv --minutes 20 --wait 8 >/dev/null; do :; done
 rm -f $ticket
-echo "lane: started $(date +%T)"; timeout --kill-after=20 ${minutes}m "$@"; code=$?
+player_waits() { compgen -G "$L/000-*" >/dev/null; }
+echo "lane: started $(date +%T)"; timeout --kill-after=20 ${minutes}m "$@" & run=$!
+# The player never waits for a test: whoever starts the game for themself ends the run at once.
+while kill -0 $run 2>/dev/null; do
+  player_waits && { echo "lane: stopped for the player, run it again later"; kill $run 2>/dev/null; break; }
+  sleep 1
+done
+wait $run; code=$?
 next=$(first); need=$( [ -n "$next" ] && cut -d' ' -f2 $next )
 [ -n "$need" ] && [ "$(left)" -ge "$need" ] || python $T give opennv >/dev/null
 echo "lane: ended $(date +%T), code $code"; exit $code
