@@ -79,7 +79,7 @@ begin function {{}}
     if fcTalk
         return
     endif
-    if eval {seen} == 0 && (player.GetDistance {killian}) < 9000
+    if eval {seen} == 0 && (player.GetInWorldspace {k}) && (player.GetDistance {killian}) < 9000
         set {seen} to 1
         StartQuest {k}Junktown
         SetObjectiveDisplayed {k}Junktown 10 1
@@ -177,7 +177,7 @@ begin function {{}}
         SetObjectiveDisplayed {k}Junktown 70 1
         MessageEx "Lars and his men head for Gizmo's casino. Meet them at the door and lead them in."
 ''' +'\n'.join(f'        {n}.MoveTo {k}Raid{i}' for i,n in enumerate(squad))+f'''
-    elseif eval {raid} == 1 && (player.GetDistance {k}Raid1) < 1400
+    elseif eval {raid} == 1 && (player.GetInWorldspace {k}) && (player.GetDistance {k}Raid1) < 1400
         set {raid} to 2
         {gizmo}.SayTo player {say('gizmo',44,220)}
         ; Everybody shares one faction that never fights its own, so the casino leaves it first.
