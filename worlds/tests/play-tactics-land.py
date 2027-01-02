@@ -25,7 +25,7 @@ import psutil
 import soundfile
 from tactics_route import Routes, surfaces
 from worlds.tactics import play, squad
-from worlds.tactics.build import BLOCK, PLUGIN, TITLE
+from worlds.tactics.build import BLOCK, PLUGIN, TITLE, WORLD
 from worlds.tactics.tales import TALES, Bring, Flag, Kill, Line, Reach
 from worlds.crosscountry import records as R
 
@@ -37,6 +37,32 @@ RUNNING = 259                              # what Windows answers for a program 
 AROUND = .4                                # minutes that go by before the game starts and after it ends
 FIGHT = 40                                 # seconds the squad gets to kill the leaders of a mission
 VIEWS = importlib.import_module('walk-tactics-land').VIEWS
+
+
+def talking_spots(triangles, feet):
+    """Up to three ways to stand beside somebody, with room on their floor for both feet."""
+    near = triangles - feet
+    near = near[((near.min(1) < (140, 140, 32)) & (near.max(1) > (-140, -140, -32))).all(1)]
+    rim = np.arange(8) * math.pi / 4
+    foot = np.vstack(([0, 0], 20 * np.column_stack((np.cos(rim), np.sin(rim)))))
+    choices = []
+    for distance in (95, 72, 115):
+        for angle in np.arange(16) * math.pi / 8:
+            at = distance * np.array([math.cos(angle), math.sin(angle)])
+            # The footprint and the way up to the speaker must all lie on paths.
+            points = np.vstack((foot + at, at * np.arange(.25, 1, .125)[:, None]))
+            x, y = (near[None, :, :, :2] - points[:, None, None, :]).transpose(3, 0, 1, 2)
+            area = x * np.roll(y, -1, 2) - y * np.roll(x, -1, 2)
+            inside = (area.min(2) >= -.01) | (area.max(2) <= .01)
+            height = (area * np.roll(near[:, :, 2], 1, 1)).sum(2)
+            level = np.abs(height) < 32 * np.abs(area.sum(2))
+            if (inside & level).any(1).all(): choices.append(at)
+    used = []
+    while choices and len(used) < 3:
+        best = max(choices, key=lambda at: min((np.linalg.norm(at - old) for old in used), default=0))
+        used.append(best)
+        choices = [at for at in choices if np.linalg.norm(at - best) > 24]
+    return used
 
 
 class Missions(Land):
@@ -156,18 +182,35 @@ class Missions(Land):
         fits = [line.asked or 'greeting' for line in speaker.lines if all(now[name] == value for name, value in line.when)]
         print(f'      {person}:', ', '.join(said), '| flags', now, '| fits', fits, flush=True)
 
+    def beside(self, who):
+        """The speaker's present floor, even if they have left their own house."""
+        feet = np.array([float(self.about(who, f'SetFunctionValue (rWho.GetPos {side})')) for side in 'XYZ'])
+        if self.about(who, f'let rBase := {self.form(self.land, WORLD)}\nSetFunctionValue ((rWho.GetParentWorldspace) == rBase)') == '1':
+            return talking_spots(np.array(list(self.routes.corners.values())), feet)
+        for cell in self.exits:
+            if self.about(who, f'let rBase := GetFormFromMod "{PLUGIN}" "{cell:06x}"\nSetFunctionValue ((rWho.GetParentCell) == rBase)') != '1': continue
+            meshes = surfaces(self.built / 'Data' / PLUGIN, cells=(cell,))
+            return talking_spots(np.array(list(Routes(meshes).corners.values())), feet)
+        return []
+
     def speak(self, land, person, *answers):
         """Talks to somebody and gives these answers, one after the other."""
         who = self.who(land, person)
-        self.about(who, 'player.MoveTo rWho 110 0 10')
-        time.sleep(1)
-        self.between(land, person)
-        # A squad member can step onto the reticle during the state queries.
-        # Check the speaker immediately before Use and never open a bystander's menu.
-        faced = self.face(who)
-        if faced:
+        faced = opened = False
+        for attempt, (east, north) in enumerate(self.beside(who)):
+            self.about(who, f'player.MoveTo rWho {east:.2f} {north:.2f} 10')
+            time.sleep(1)
+            if not attempt: self.between(land, person)
+            self.about(who, 'let fTurn := player.GetAngle Z + player.GetHeadingAngle rWho\nplayer.SetAngle Z fTurn\nplayer.SetAngle X 0')
+            time.sleep(.4)
+            # Check again just before Use: a soldier may have stepped between us.
+            faced = self.about(who, 'let fTurn := abs ((player.GetPos Z) - (rWho.GetPos Z))\n'
+                                    'SetFunctionValue (fTurn < 32 && (player.GetLOS rWho) && (GetCrosshairRef == rWho))') == '1'
+            if not faced: continue
             self.press(USE)
-        opened = faced and self.until(self.talking, 4)
+            opened = self.until(self.talking, 4)
+            if opened: break
+            self.shut()
         self.check(f'{person} talks (seen: {faced})', opened)
         if not opened:
             self.shot(f'silent-{person}')

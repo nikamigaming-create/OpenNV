@@ -158,6 +158,10 @@ class Spots:
         cubes, above, roof = cubes[fits], above[fits], roof[fits]
         self.cubes, self.heights, self.covered = cubes, heights[fits], roof >= 0
         self.columns = cubes // grid.high
+        # A walk that runs off the part we kept may go on into open country.
+        self.edge = np.zeros(len(cubes), bool)
+        for step in (1, -1, grid.wide, -grid.wide):
+            self.edge |= ~near[self.columns + step]
         sky = (self.columns + 1) * grid.high
         self.tops = np.minimum(np.where(above < 0, sky, above), np.where(roof < 0, sky, roof))
 

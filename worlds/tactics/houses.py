@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..classic.houses import behind, landing, rows, spread
+from ..classic.houses import behind, rows, spread
 from ..classic.source import M
 from .spots import CUBE, INTO, Spots, among, dotted, once
 
@@ -23,6 +23,7 @@ OPEN = .2                                 # the largest share of its outline tha
 MOST = 160                                # what closing all its doorways may cost. Beyond that nothing is a house
 LEAF = .75                                # metres from the middle of a door to the spots that it closes
 STEP_IN, STEPS = 1.2, 8                   # metres from a doorway to where somebody arrives, and how many spots away a free one may be
+YARD = 64 / CUBE ** 2                     # at most this many spots in a little private yard
 THICK = 4                                 # spots behind one another in the thickest wall
 SETBACK = .25                             # metres from the front of a wall to the door in it
 DAY = 6                                   # cubes without anything solid beyond a hole, behind which there is daylight
@@ -42,6 +43,7 @@ class Opening:
     steps: list
     inside: int | None = None
     outside: int | None = None
+    shut: bool = False
 
     def _away(self, places):
         """How far places lie behind the door, beside its middle, and above the threshold."""
@@ -69,7 +71,7 @@ class House:
     cubes: np.ndarray = field(default_factory=lambda: np.zeros(0, 'i8'))
 
     @property
-    def doorways(self): return [way for way in self.openings if way.steps]
+    def doorways(self): return [way for way in self.openings if way.steps and not way.shut]
 
 
 @dataclass
@@ -224,19 +226,63 @@ class Houses:
         opened = sum(way.width for way in openings)
         return opened <= OPEN * (walls + opened)
 
-    def arrive(self, house, blocked=frozenset()):
-        """Finds where somebody stands who has come through each doorway: a step away from it, and not on ``blocked`` spots if that can be."""
-        everywhere = range(len(self.owner))
-        indoors = lambda spot: self.owner[spot] == house.number
+    def arrive(self, house, blocked=frozenset(), street=None):
+        """Finds a place for the feet on either side, clear of the door and the furniture."""
+        indoors = set(house.spots.tolist()) - blocked
         for way in house.doorways:
             inside, outside = (list(side) for side in zip(*way.steps))
-            way.outside = self._landing(way, -1, outside, lambda spot: self.owner[spot] < 0, everywhere)
-            way.inside = self._landing(way, 1, inside, indoors, set(house.spots.tolist()) - blocked)
-            if way.inside is None: way.inside = self._landing(way, 1, inside, indoors, everywhere)
+            way.outside = self._landing(way, -1, outside, lambda spot: self.owner[spot] < 0, street)
+            way.inside = self._landing(way, 1, inside, indoors.__contains__)
 
-    def _landing(self, way, side, starts, allowed, free):
+    def _landing(self, way, side, starts, allowed, street=None):
         goal = way.at + way.inward * STEP_IN * side
-        return landing(starts, allowed, free, goal, self.spots.walk, self.spots.places.__getitem__, STEPS)
+        front = {spot for spot in starts if allowed(spot)}
+        seen = set(front)
+        for _ in range(STEPS):
+            front = {other for spot in front for other in self.spots.walk(spot) if other not in seen and allowed(other)}
+            seen.update(front)
+        places = self.spots.places
+        free = [spot for spot in seen if (street is None or street[spot]) and (places[spot] - way.at) @ way.inward * side >= 2 * CUBE]
+        return min(free, key=lambda spot: (np.linalg.norm(places[spot] - goal), spot), default=None)
+
+    def _yard(self, house, way, street):
+        """A short walk outside that ends at walls or a drop and belongs to this house alone."""
+        todo = list(dict.fromkeys(other for _, other in way.steps))
+        found = set(todo)
+        for spot in todo:
+            if len(found) > YARD or street[spot] or self.spots.edge[spot] or self.owner[spot] >= 0: return set()
+            for other in self.spots.walk(spot):
+                if self.owner[other] == house.number or other in found: continue
+                found.add(other)
+                todo.append(other)
+        return found
+
+    def check(self, walk, taken):
+        """Keep only doors to the street. Say whether the walls and paths must be made again."""
+        street = walk.reaches(self.spots.places * M)
+        kept, changed = [], False
+        for house in self:
+            self.arrive(house, taken[house.number], street)
+            yard = set()
+            for way in house.doorways:
+                if way.inside is not None and way.outside is not None: continue
+                changed = True
+                private = self._yard(house, way, street) if way.outside is None else set()
+                if private: yard.update(private)
+                else: way.shut = True
+            if yard:
+                house.spots = np.union1d(house.spots, list(yard))
+                house.people += sum(spot in yard for spot in self.residents)
+                house.openings = [way for way in house.openings if not any(other in yard for _, other in way.steps)]
+            if house.doorways: kept.append(house)
+        if changed:
+            self.list = kept
+            self.owner.fill(-1)
+            for number, house in enumerate(self):
+                house.number = number
+                self.owner[house.spots] = number
+            self._fill()
+        return changed
 
     # --- what belongs inside
     def _fill(self):

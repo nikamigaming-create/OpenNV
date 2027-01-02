@@ -372,4 +372,72 @@ class Playing(unittest.TestCase):
                 self.assertLessEqual(max(map(len, said.splitlines())), play.LONGEST)
 
 
+class Streets(unittest.TestCase):
+    def test_a_step_too_high_cuts_off_an_open_square(self):
+        from worlds.tactics.walk import Walk
+        walk = Walk.__new__(Walk)
+        walk.half = 6
+        walk.open = np.ones((12, 12), bool)
+        walk.land = np.zeros_like(walk.open, float)
+        walk.land[:, 6:] = M
+        walk.street = walk._street((-96, 0, 0))
+        self.assertTrue(walk.reaches((-96, 0, 0)))
+        self.assertFalse(walk.reaches((96, 0, M)))
+        walk.land[:2, 6] = M / 2
+        walk.street = walk._street((-96, 0, 0))
+        self.assertTrue(walk.reaches((96, 0, M)))
+        walk.street[6, 9] = False
+        self.assertFalse(walk.reaches((96, 0, M)), 'the whole body must fit')
+
+    def test_no_landing_in_a_table(self):
+        mission = hut((17, 16, .25))
+        mission.thing('table', 16.5, 18, .25, (2, 1.5, 1.5))
+        self.assertFalse(Built(mission).made['CELL'])
+
+    def yard(self, front=True, deep=2.5):
+        """A back door to a walled pit and, usually, a front door to the street."""
+        mission = SmallMission()
+        doors = [('south', 16, 17, 2.25)]
+        if front: doors.append(('north', 16, 17, 2.25))
+        mission.block((14, 0, 14), (20, .25, 19))
+        mission.walls(14, 14, 6, 5, 3.25, .25, doors)
+        mission.block((14, 3.25, 14), (20, 3.5, 19))
+        mission.walls(14, 19, 6, deep, 2.5, doors=[('north', 14, 20, 2.5)])
+        mission.somebody(17, 16, .25)
+        return mission
+
+    def test_an_enclosed_pit_belongs_to_the_house(self):
+        mission = self.yard()
+        built = Built(mission)
+        self.assertEqual(2, len(built.doors))
+        self.assertEqual(0, built.standing.homes.at(mission.spot([16.5, 32, 20])))
+        self.assertEqual([], built.report['doors without a path'])
+
+    def test_an_upper_gallery_is_not_the_street_below(self):
+        mission = SmallMission()
+        mission.two_storeys(gallery=True)
+        mission.somebody(17, 15, 3.5)
+        built = Built(mission)
+        self.assertEqual(2, len(built.doors))
+        self.assertEqual(0, built.standing.homes.at(mission.spot([15.5, 35.5, 11])))
+        self.assertIsNone(built.standing.homes.at(mission.spot([15.5, 32, 11])))
+
+    def test_no_way_out_leaves_the_house_in_the_land(self):
+        mission = self.yard(front=False)
+        self.assertEqual(1, len(Houses(mission)))
+        built = Built(mission)
+        self.assertFalse(built.made['CELL'])
+        self.assertFalse(built.doors)
+        self.assertIsNone(built.room(built.named('FCT01Person100Ref')))
+
+    def test_only_the_good_door_leads_out(self):
+        built = Built(self.yard(deep=18))
+        self.assertEqual(2, len(built.doors))
+        self.assertEqual([], built.report['doors without a path'])
+        panes = built.standing_as('FCT01_shut_')
+        self.assertEqual(2, len(panes))
+        self.assertEqual({None, *built.made['CELL']}, {built.room(form) for form in panes})
+        self.assertTrue(all(form not in built.doors for form in panes))
+
+
 if __name__ == '__main__': unittest.main()

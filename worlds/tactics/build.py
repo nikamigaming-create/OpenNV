@@ -104,11 +104,14 @@ def build(name, data, work, workers=5):
 
     homes = Houses(mission)
     tell(f'{len(homes)} houses with {sum(house.people for house in homes)} people in them')
-    standing = Standing(mission, ground, data, work, homes)
-    standing.stand()
-    rooms = Rooms(mission.title, key, base, standing)
-    walk = Walk(base + PATHS, base + WORLD, ground, base + SQUARES, standing)
+    while True:
+        standing = Standing(mission, ground, data, work, homes)
+        standing.stand()
+        rooms = Rooms(mission.title, key, base, standing)
+        walk = Walk(base + PATHS, base + WORLD, ground, base + SQUARES, standing)
+        if not homes.check(walk, rooms.taken): break
     sheets, listed = walk.bake(rooms.entrances(walk))
+    if rooms.pathless: raise ValueError(f'{name}: doors without a path: {", ".join(rooms.pathless)}')
     tell(f'{len(standing.models)} models at {len(standing.places)} places, {sum(map(len, walk.sheets.values()))} path triangles')
     folder = data / 'meshes/FCTactics' / key
     faults, triangles = models(standing, folder, workers)

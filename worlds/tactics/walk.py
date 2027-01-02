@@ -7,6 +7,7 @@ from ..classic.paths import SIDE, STEP, Paths
 from ..classic.source import M
 from ..classic.ground import CELL
 from .rasters import dots
+from .spots import CUBE, RISE
 
 REACH = 14 * M                            # how far beyond the edge of the map people may still walk
 KNEE, HEAD = 28, 112                      # units above the ground between which something is in the way
@@ -41,6 +42,7 @@ class Walk(Paths):
         self.open = np.zeros_like(free)
         for down in (0, 1):
             for right in (0, 1): self.open[down:down + two.shape[0], right:right + two.shape[1]] |= two
+        self.street = self._street(self.clear(standing.mission.arrival))
         for y in range(-self.half // SIDE, self.half // SIDE):
             for x in range(-self.half // SIDE, self.half // SIDE):
                 sheet = self.open[y * SIDE + self.half:(y + 1) * SIDE + self.half, x * SIDE + self.half:(x + 1) * SIDE + self.half]
@@ -60,11 +62,30 @@ class Walk(Paths):
         taken[row[level], column[level]] = True
         return taken
 
-    def reaches(self, spot, far=4):
-        """Whether somebody who walks in the open comes within so many squares of a spot, at its height."""
-        row, column = self.square(spot)
-        around = np.s_[max(0, row - far):row + far + 1, max(0, column - far):column + far + 1]
-        return bool((self.open[around] & (np.abs(self.land[around] - spot[2]) < HEAD / 2)).any())
+    def _street(self, start):
+        """Every square reached from the start by steps over shared edges."""
+        ground, free = np.pad(self.land, 1).ravel(), np.pad(self.open, 1).ravel()
+        reached = np.zeros_like(free)
+        row, column = self.square(start)
+        wide = self.open.shape[1] + 2
+        sides = np.array([-wide, -1, 1, wide])
+        front = np.array([(row + 1) * wide + column + 1])
+        while len(front):
+            reached[front] = True
+            beside = front[:, None] + sides
+            step = np.abs(ground[beside] - ground[front, None]) <= RISE * M
+            front = np.unique(beside[step & free[beside] & ~reached[beside]])
+        return reached.reshape(-1, wide)[1:-1, 1:-1]
+
+    def reaches(self, spot):
+        """Whether the whole footprint lies on the street at the height of the feet."""
+        spot = np.asarray(spot)
+        free = np.ones(spot.shape[:-1], bool)
+        for east in (-1, 0, 1):
+            for north in (-1, 0, 1):
+                square = self.square(spot + np.array([east, north, 0]) * CUBE * M)
+                free &= self.street[square] & (np.abs(self.land[square] - spot[..., 2]) <= RISE * M)
+        return free
 
     def square(self, places):
         at = np.clip(np.floor(np.asarray(places)[..., :2] / STEP).astype(int) + self.half, 0, 2 * self.half - 1)

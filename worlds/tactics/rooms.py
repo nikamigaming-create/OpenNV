@@ -64,10 +64,16 @@ class Rooms:
         for house in self.homes:
             inside = [place for place, home in zip(standing.places, standing.owners) if home == house.number]
             self.taken[house.number] = furnished(self.homes.spots, standing.models, inside)
-            self.homes.arrive(house, self.taken[house.number])
+            for way in house.openings:
+                if not way.shut: continue
+                model = standing.door(way.width, way.height, True)
+                name = 'shut_' + model
+                standing.more[name] = standing.doors.pop(model)
+                pane = Passage(house, way, name, 0, 0)
+                for home in (None, house.number): standing.added.append((home, name, pane.middle, pane.yaw, 1.))
         self.passages = [Passage(house, way, standing.door(way.width, way.height, way.door), door(), door()) for house in self.homes for way in house.doorways]
         self.ids = {name: self.model() for name in (*standing.more, *standing.doors)}
-        self.pathless = []                # doors that nobody but the player finds, because no path comes near them
+        self.pathless = []
 
     def spot(self, number): return tuple(self.homes.spots.places[number] * M + (0, 0, EYE))
 
@@ -89,6 +95,9 @@ class Rooms:
     def entrances(self, walk):
         """The doors in the land that its paths can lead to: number and the spot before each."""
         for passage in self.passages:
+            if passage.way.inside is None or passage.way.outside is None:
+                self.pathless.append(f'{passage.outer:08x}')
+                continue
             spot = self.homes.spots.places[passage.way.outside] * M
             if walk.reaches(spot): yield passage.outer, tuple(spot)
             else: self.pathless.append(f'{passage.outer:08x}')

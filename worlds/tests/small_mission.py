@@ -146,10 +146,14 @@ class SmallMission:
 
     def tiles(self, kind): return np.zeros((0, 3)), np.zeros((0, 3))
 
-    def two_storeys(self, x=12, z=12, wide=8, deep=8, door=('south', 15, 16.5, 2.25)):
+    def two_storeys(self, x=12, z=12, wide=8, deep=8, door=('south', 15, 16.5, 2.25), gallery=False):
         """A house with a room above the other. Stairs half as wide as the front door lead up along the west wall, through a hole in the floor."""
         self.block((x, 0, z), (x + wide, .25, z + deep))
-        self.walls(x, z, wide, deep, 6.75, .25, [door])
+        if gallery:
+            self.walls(x, z, wide, deep, 3.5, .25, [door])
+            self.walls(x, z, wide, deep, 6.75, 3.5, [('north', x + 3, x + 4, 2.25)])
+            self.block((x + 2, 3.25, z - 2), (x + 5, 3.5, z + .5))
+        else: self.walls(x, z, wide, deep, 6.75, .25, [door])
         self.block((x, 6.75, z), (x + wide, 7, z + deep))
         for step in range(13): self.block((x + .5, .25, z + 5.5 - step * .25), (x + 1.25, .5 + step * .25, z + 5.75 - step * .25))
         self.block((x + .5, 3.25, z + .5), (x + wide - .5, 3.5, z + 2.5))             # the floor upstairs, round the stairs
