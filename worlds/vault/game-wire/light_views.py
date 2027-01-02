@@ -286,7 +286,7 @@ def filmed(row, mode, folder, pid, straight=0):
         camera = flight_film.EyeCamera(clip, LENS, ('libx264', '--threads', '8'), plan.get('headset_rate', flight_film.FPS)) if mode == HEADSET else flight_film.FlatCamera(clip)
         try:
             stream_wire.checked(*(f'player.AuxVarSetFlt "*FC{key}" {value}' for key, value in (
-                ('ShineRide', plan.get('ride', 0)), ('RideX', start[0] if start else 0), ('RideY', start[1] if start else 0), ('ShineYaw', row['yaw']), ('SweepYaw', plan['swing']), ('ShineDown', row.get('pitch', 0)), ('SweepDown', plan['nod']), ('ShineAt', -1 if mode == HEADSET else 0))))
+                ('ShineRide', plan.get('ride', 0)), ('RideUp', 60), ('RideX', start[0] if start else 0), ('RideY', start[1] if start else 0), ('ShineYaw', row['yaw']), ('SweepYaw', plan['swing']), ('ShineDown', row.get('pitch', 0)), ('SweepDown', plan['nod']), ('ShineAt', -1 if mode == HEADSET else 0))))
             if mode == HEADSET:
                 began = swinging(row, straight)
             else:

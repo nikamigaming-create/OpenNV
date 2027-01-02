@@ -563,9 +563,9 @@ struct Controller {
   int32_t choose() {
     if (control.empty() || (asked++)%16) return mode;
     if (FILE* file = std::fopen(control.c_str(),"r")) {
-      int wanted = mode, mount = head;
-      if (std::fscanf(file,"%d %d",&wanted,&mount) >= 1 && wanted >= Off && wanted <= LightView
-          && (wanted < Shadows || game::supported())) { mode = wanted; head = mount != 0; }
+      int wanted = mode, mount = head, calm = steady;
+      if (std::fscanf(file,"%d %d %d",&wanted,&mount,&calm) >= 1 && wanted >= Off && wanted <= LightView
+          && (wanted < Shadows || game::supported())) { mode = wanted; head = mount != 0; steady = calm != 0; }
       std::fclose(file);
     }
     return mode;
@@ -574,7 +574,6 @@ struct Controller {
 
   // The game narrows the lens of this same camera for the hands before it
   // clears the depth, so the camera is noted while the world is being drawn.
-  static constexpr uint32_t WorldDraws = 24;
   std::optional<Eye> camera;
   // Of the widest targets in this picture, the world is the one with the most
   // draws. What water mirrors is narrower, and its shimmer has fewer draws.
@@ -582,7 +581,16 @@ struct Controller {
   uint32_t most = 0, widest = 0;
   Fog fog;                 // what most draws of this picture say
   uint32_t votes = 0;
-  void drew(const void* target, uint32_t width, const float* constants) {
+  const void* worldTexture = nullptr;
+  Rc<DxvkImageView> worldView;
+  Rc<DxvkImage> worldDepth;
+  void leave() {
+    world = worldTexture = nullptr;
+    worldView = nullptr;
+    worldDepth = nullptr;
+  }
+  // Says whether this target has just become the world of this picture.
+  bool drew(const void* target, uint32_t width, const float* constants) {
     if (mode >= Light && width >= widest) {
       if (const auto said = Fog::from(constants)) {
         if (fog == *said) ++votes;
@@ -590,16 +598,19 @@ struct Controller {
         else { fog = *said; votes = 1; }
       }
     }
-    if (++draws < WorldDraws || width < widest) return;
-    if (width > widest) { widest = width; most = 0; world = nullptr; }
-    if (draws <= most) return;
+    // Close to a door or a wall hardly anything is drawn, so even one thing that leaves its depth counts.
+    ++draws;
+    if (width < widest) return false;
+    if (width > widest) { widest = width; most = 0; leave(); }
+    if (draws <= most) return false;
     most = draws;
-    if (std::exchange(world,target) == target) return;
-    if (mode < Shadows || disabled) return;
+    if (std::exchange(world,target) == target) return false;
+    if (mode < Shadows || disabled) return true;
     game::Snapshot glance;
     game::Reader reader{vertexClass,indexClass,glance};
     camera.reset();
     if (game::guarded(&reader,&game::Reader::glimpse) > 0) camera = glance.eye;
+    return true;
   }
 
   // The world of the next picture is most likely drawn where this one was. Only that is drawn aside, and only until it is lit:
@@ -608,27 +619,57 @@ struct Controller {
   const void* aimed = nullptr;
   Nudge aside;
   uint32_t turn = 0;
-  float finer() const { return steady && mode >= Light && !disabled ? -.6f : 0.f; }
+  // Finer textures only while pictures are laid on top of each other. Without that they would sparkle.
+  float finer() const { return aimed ? -.6f : 0.f; }
   Nudge nudge(const void* target) const { return aimed && target == aimed && !shaded ? aside : Nudge{}; }
 
-  // A test wants to know why a picture came without light.
-  std::string clears;
+  // A test wants to know how one picture came about: its surfaces, clears and copies, two seconds apart.
+  std::string story;
   bool lit = false;
-  uint32_t dark = 0;
+  uint32_t presents = 0, lights = 0;
+  std::atomic<uint32_t> passes = 0;
+  bool telling() const { return timers && mode >= Shadows && presents%120 == 1 && story.size() < 3000; }
+  template<class... Parts> void tell(const Parts&... parts) { if (telling()) story += str::format(" ",parts...); }
+  static uint32_t name(const void* surface) { return uint32_t(uintptr_t(surface)>>4)&0xFFF; }
   void cleared(uint32_t count, uint32_t flags, float z, const void* target, uint32_t width) {
-    if (timers && mode >= Shadows && dark%120 == 1 && clears.size() < 600)
-      clears += str::format(" [", width, " flags ", flags, " z ", z, " rects ", count, target == world ? " world" : "", camera ? " camera" : "", "]");
+    tell("clear#",name(target),"/",width," flags ",flags," z ",z," rects ",count,camera ? " camera" : "",";");
   }
-  void missing() {
+  // Everybody's log says when the light stays away for more than a second while the world is drawn, and why.
+  std::atomic<uint64_t> lastPass = 0;
+  std::atomic<const char*> missed = nullptr;
+  uint64_t worldSince = 0, wentOut = 0;
+  void watch() {
+    const uint64_t now = GetTickCount64();
+    if (!world || mode < Shadows) { worldSince = 0; return; }
+    if (!worldSince) worldSince = now;
+    const uint64_t pass = lastPass;
+    if (wentOut && pass > wentOut) {
+      Logger::info(str::format("d3d9.rays light back after ",pass-wentOut," ms"));
+      wentOut = 0;
+    }
+    const uint64_t since = std::max(pass,worldSince);
+    if (wentOut || now-since <= 1000) return;
+    wentOut = since;
+    const char* reason = missed.load();
+    if (disabled) reason = "switched off after an error, see above";
+    else if (!shaded) reason = "the end of the world's picture was not found";
+    Logger::warn(str::format("d3d9.rays light stopped for over a second: ",reason ? reason : "unknown"));
+  }
+  // Says whether the textures have to be looked up anew, because the steadying has begun or ended.
+  bool missing() {
+    watch();
+    const float before = finer();
     aimed = lit && steady && mode >= Light && !disabled ? world : nullptr;
     aside = aimed ? Nudge::at(++turn) : Nudge{};
     if (timers && mode >= Shadows) {
-      if (lit) dark = 0;
-      else if (dark++%120 == 1)
-        Logger::info(str::format("d3d9.rays no light: shaded ", shaded, " widest ", widest, " most ", most, " camera ", camera.has_value(), " clears", clears));
+      if (!story.empty())
+        Logger::info(str::format("d3d9.rays story lit ", lit, " world#", name(world), "/", widest, " most ", most, " camera ", camera.has_value(), ":", story));
+      lights += lit;
+      if (++presents%60 == 0) Logger::info(str::format("d3d9.rays tally looks ", std::exchange(lights,0), " passes ", passes.exchange(0), " of 60"));
     }
     lit = false;
-    clears.clear();
+    story.clear();
+    return finer() != before;
   }
 
   // Has the light of the place stood still for the last two seconds? The
@@ -659,7 +700,8 @@ struct Controller {
   // Look at the game's scene on the thread that is drawing it.
   std::shared_ptr<WorldFrame> look(IDirect3DVertexBuffer9* vertices, IDirect3DIndexBuffer9* indices,
                                    IDirect3DBaseTexture9* const* textures, size_t count) {
-    if (mode < Shadows || disabled || !camera) return nullptr;
+    if (mode < Shadows || disabled) return nullptr;
+    if (!camera) { missed = "the game's camera could not be read"; return nullptr; }
     if (vertices) vertexClass = game::at<void*>(vertices,0);
     if (indices) indexClass = game::at<void*>(indices,0);
     for (size_t i=0; i<count && !textureClass; ++i)
@@ -675,7 +717,7 @@ struct Controller {
       Logger::warn("d3d9.rays disabled: the game's scene could not be read");
       disabled = true;
     }
-    if (found <= 0) return nullptr;
+    if (found <= 0) { missed = "the game's scene is empty"; return nullptr; }
     auto frame = std::make_shared<WorldFrame>();
     const auto read = high_resolution_clock::now();
     mirror.update(snapshot,worker,*frame);
@@ -744,7 +786,7 @@ struct Controller {
           " probes ", divide(w,view.step)*divide(h,view.step)));
       }
       // Meshes meant for the previous worker cannot be used by this one.
-      if (world && world->epoch != epoch) return;
+      if (world && world->epoch != epoch) { missed = "the tracing program starts again"; return; }
       Rc<Stamp> stamp;
       if (timers && scene->vk.timestamp > 0 && !(frames%30)) {
         const auto& p = *scene->peer.packet;
@@ -753,6 +795,8 @@ struct Controller {
         stamp = new Stamp(scene->vk,frames,std::move(notes));
       }
       scene->record(ctx,device,target,depth,stamp,world.get(),air);
+      ++passes;
+      lastPass = GetTickCount64();
       if (!frames++) Logger::info("d3d9.rays first hardware ray query pass recorded");
     } catch (const std::exception& e) {
       Logger::warn(str::format("d3d9.rays disabled: ",e.what()));
