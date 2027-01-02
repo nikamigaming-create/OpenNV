@@ -57,7 +57,9 @@ class Missions(Land):
         self.refs, self.how, self.heard = {}, {}, []
         self.spoken = json.loads((built / 'lines.json').read_text(encoding='utf8'))
         raw = (built / 'Data' / PLUGIN).read_bytes()
-        for tag, form, flags, at, size, _ in R.records(raw, tops=(b'WRLD',)):
+        self.exits = {}                    # a door of every house, by the cell it leads out of
+        for tag, form, flags, at, size, where in R.records(raw, tops=(b'WRLD', b'CELL')):
+            if tag == b'REFR' and where[0][1] == b'CELL' and b'XTEL' in dict(R.fields(R.body(raw, flags, at, size))): self.exits[R.ui(where[-1][1]) & 0xffffff] = form & 0xffffff
             if tag == b'ACHR': self.refs[R.text(dict(R.fields(R.body(raw, flags, at, size))).get(b'EDID', b''))] = f'{form & 0xffffff:06x}'
 
     def check(self, words, true):
@@ -210,6 +212,7 @@ class Missions(Land):
     def walk(self, x, y):
         """The player walks there with the key for forward, over the plugin's own path triangles. Answers whether they arrive."""
         self.shut()
+        self.step_out()
         begun, here, tries = time.time(), self.where(), 0
         first = here
         way, last, moved = self.routes.way(here, (x, y)), here, time.time()
@@ -237,6 +240,16 @@ class Missions(Land):
         self.hold(0)
         print(f'      did not get there on foot: {here.round()}, {"no way" if way is None else str(len(way)) + " spots left"}', flush=True)
         return False
+
+    def step_out(self):
+        """Leaves the house in which the player is, if they are in one, through its own door."""
+        if self.ask(f'player.GetInWorldspace FCT{self.land:02}') == '1': return
+        form = lambda number: f'GetFormFromMod "{PLUGIN}" "{number:06x}"'
+        for cell, door in self.exits.items():
+            if self.answer(f'let rHere := player.GetParentCell\nlet rHome := {form(cell)}\nif eval rHere == rHome\nSetFunctionValue 1\nendif', 'ref rHere\nref rHome') != '1': continue
+            self.run(f'let rDoor := {form(door)}\nrDoor.Activate player 1', 'ref rDoor')
+            self.check(f'the door of the house {cell:06x} leads out', self.until(lambda: self.ask(f'player.GetInWorldspace FCT{self.land:02}') == '1', 20))
+            return
 
     def by(self, land, number, east=0, north=0):
         """Puts the player at one of the plugin's own markers."""

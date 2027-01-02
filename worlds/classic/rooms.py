@@ -17,10 +17,18 @@ from .shape import Pile
 from .source import M,TURN,FRAME,beside
 from .town import yaw_of
 from .ways import ROOM,Spot
-from . import houses
+from . import house_names, houses, owned
 HOUSE_SIZE = 0x40
 MAX_HOUSES = 24
 CHUNK=1024                                           # joined things stay this small, because only a few lamps can light one shape
+# The houses are finished with what New Vegas has in its own: the walls of the Goodsprings saloon, old plaster above, and the lamp that hangs in its shacks.
+PLASTER = Skin('textures\\architecture\\westside\\nvcraftsmanintceiling.dds', 'textures\\architecture\\westside\\nvcraftsmanintceiling_n.dds')
+PICTURE = 2.5                                        # metres of ceiling that one picture covers
+LAMP = 0x1574a                                       # ShackHangingLight02, which hangs down from where it is put
+GLOW = dict(range=9., colour=(.9, .8, .6), energy=4.5)
+LAMPS_APART, BELOW = 5., 1.4                         # metres between two lamps, and from the ceiling to the bulb
+WALL_SKIN = Skin(r'textures\dungeons\nv_goodsprings\nvsaloonint.dds',
+                 r'textures\dungeons\nv_goodsprings\nvsaloonint_n.dds')
 SQUARES=4                                            # squares of land that the longest old map covers, either way from its middle
 CELL,PATHS,PANES,HIDDEN,LOOSE=0,1,0x10,0x60,0xa00     # where in a floor's block of form numbers each sort begins
 HOUSE_LOOSE = LOOSE + MAX_HOUSES * HOUSE_SIZE
@@ -112,6 +120,7 @@ class Floor:
     contents: dict = field(default_factory=dict)     # and over the tiles under its furniture as well
     next_door: int = 2
     residents: dict = field(default_factory=dict)
+    town: str = 'Town'
     scripts: dict = field(default_factory=dict)
     owner: int | None = None
     pairs: dict = field(default_factory=dict)        # every street door of a house, and the same door inside
@@ -168,6 +177,110 @@ def around(at):
     """The tiles at and beside a spot of the scene."""
     column=round(-at[0]/.8660254);line=round(at[2]);return [b*200+a for a in range(max(0,column-1),min(200,column+2)) for b in range(max(0,line-1),min(200,line+3))]
 
+def closest(point, a, b):
+    """The nearest point on a finite stretch of wall."""
+    line = b - a
+    if not line.any():
+        return a
+    return a + line * np.clip((point - a) @ line / (line @ line), 0, 1)
+
+
+def meet(point, spans):
+    """Return to the face of the nearest old wall on this tile."""
+    ends = (closest(point, a, b) for a, b, _ in spans)
+    return min(ends, key=lambda end: np.linalg.norm(point - end), default=point)
+
+
+def doorway(sides, way, a, b):
+    """Follow the width of a door or pane across bends in the rim."""
+    middle = (a + b) / 2
+    candidates = [i for i, side in enumerate(sides) if any(pair in way.pairs for pair in side.crossings)]
+    if not candidates:
+        return
+
+    def distance(i):
+        side = sides[i]
+        return np.linalg.norm(middle - closest(middle, side.start, side.end))
+
+    first = last = min(candidates, key=distance)
+    across = b - a
+    if (sides[first].end - sides[first].start) @ across < 0:
+        a, b = b, a
+        across = -across
+    while (sides[first].start - a) @ across > .001:
+        previous = (first - 1) % len(sides)
+        if not adjoining(sides[previous], sides[first], across):
+            break
+        first = previous
+    while (sides[last].end - b) @ across < -.001:
+        following = (last + 1) % len(sides)
+        if not adjoining(sides[last], sides[following], across):
+            break
+        last = following
+
+    i = first
+    while True:
+        side = sides[i]
+        left = jamb(side, a, across) if i == first else side.start
+        right = jamb(side, b, across) if i == last else side.end
+        yield i, left, right, a if i == first else left, b if i == last else right
+        if i == last:
+            break
+        i = (i + 1) % len(sides)
+
+
+def adjoining(left, right, across):
+    """Only follow the same face of this house, never across an old wall."""
+    return (np.linalg.norm(left.end - right.start) < .001
+            and (left.end - left.start) @ across > .001
+            and (right.end - right.start) @ across > .001)
+
+
+def jamb(side, point, across):
+    """Intersect the side with the line perpendicular to the leaf at its end."""
+    line = side.end - side.start
+    width = line @ across
+    if width < .001:
+        return closest(point, side.start, side.end)
+    return side.start + line * np.clip((point - side.start) @ across / width, 0, 1)
+
+
+def fill(pile, side, cuts, top):
+    """Turn the wall back to the jambs on either side of each opening."""
+    line = side.end - side.start
+    last = jamb_end = side.start
+    for left, right, a, b in sorted(cuts, key=lambda cut: cut[0] @ line):
+        if (left - last) @ line <= .001:
+            # Staggered leaves can overlap when projected onto the same flat wall.
+            panel(pile, jamb_end, a, 0, top)
+        else:
+            panel(pile, jamb_end, last, 0, top)
+            panel(pile, last, left, 0, top)
+            panel(pile, left, a, 0, top)
+        last, jamb_end = right, b
+    panel(pile, jamb_end, last, 0, top)
+    panel(pile, last, side.end, 0, top)
+
+
+def panel(pile, start, end, bottom, top):
+    """One inward face. Keep separate shapes so each gets its own nearby lamps."""
+    length = np.linalg.norm(end - start)
+    if length < .01 or top <= bottom:
+        return
+    along = (end - start) / length
+    normal = np.array([along[1], -along[0], 0], 'f4')
+    normals = np.tile(normal, (4, 1))
+    triangles = np.array([[0, 1, 2], [0, 2, 3]], 'i4')
+    count = math.ceil(length / CHUNK)
+    for i in range(count):
+        a = start + (end - start) * (i / count)
+        b = start + (end - start) * ((i + 1) / count)
+        vertices = np.array([(*a, bottom), (*b, bottom), (*b, top), (*a, top)], 'f4')
+        uv = np.column_stack((vertices[:, :2] @ along, -vertices[:, 2])) / (2.5 * M)
+        pile.add(WALL_SKIN, (vertices, normals, uv.astype('f4'), np.ones((4, 4), 'f4'), triangles),
+                 separate=True)
+
+
 class Rooms:
     def __init__(self,campaign,key,ways,stand,folk,lamps,handling):
         self.street_doors = {}
@@ -185,7 +298,13 @@ class Rooms:
         self.stand.put(x,lambda t:(floor.origin,floor.middle),special,shut(x),self.climbs(floor.name),side)
         self.stand.refs[first:]=[(*r[:4],(*r[4][:-1],known[r[4][-1]])) if r[4] else r for r in self.stand.refs[first:]]
 
-    def make_houses(self, land, buildings):
+    def house_name(self, house):
+        """What stands on the door of a house: old scripts tell who lives in it."""
+        runs = owned.scripts(self.campaign, house.name[0])
+        people = [o for o in house.x.objects if o['type'] == 1 and o['tile'] in house.inside]
+        return house_names.name(self.campaign, house.parent.town, [runs.get(o['script']) for o in people])
+
+    def make_houses(self, land, buildings, footprints):
         """Share the exported geometry but give each floor mesh its own name."""
         x = land.x
         rooms = []
@@ -201,7 +320,7 @@ class Rooms:
             self.rooms.append(room)
             land.homes.update(dict.fromkeys(building.tiles, room))
             start = len(self.stand.refs)
-            seen = {houses.square(n) for t in building.tiles for n in (t, *houses.neighbours(t))}
+            seen = set(houses.floor_squares(footprints[i]))
             self.stand.floors(view, None, room.origin, middle, seen)
             room.refs.extend(self.stand.refs[start:])
             del self.stand.refs[start:]
@@ -212,9 +331,14 @@ class Rooms:
         if len(buildings) > MAX_HOUSES:
             raise ValueError((land.name, 'too many houses'))
         x = land.x
-        rooms = self.make_houses(land, buildings)
         owners = {t: i for i, building in enumerate(buildings) for t in building.tiles}
         walls, contents = houses.borders(x, owners)
+        footprints = [set() for building in buildings]
+        for tile, i in contents.items():
+            footprints[i].add(tile)
+            for neighbour in houses.neighbours(tile):
+                walls[neighbour].add(i)
+        rooms = self.make_houses(land, buildings, footprints)
         land.contents.update((tile, rooms[i]) for tile, i in contents.items())
         for lamp in x.lights:
             tile = houses.nearest(lamp['at'])
@@ -234,15 +358,18 @@ class Rooms:
                        shut(x) | entrances, self.climbs(land.name), side)
         refs = self.stand.refs[start:]
         del self.stand.refs[start:]
-        doors, heights = self.divide(refs, objects, known, entrances, rooms, walls, contents, land)
+        doors, copied = self.divide(refs, objects, known, entrances, rooms, walls, contents, land)
         for serial in doors:
             if objects[serial].get('script', -1) != -1:
                 land.scripts[known[serial]] = objects[serial]['script']
         for i, room in enumerate(rooms):
-            high = [h for h in heights[i] if h > 2]
-            self.ceiling(room, float(np.median(high)) if high else HEAD)
+            high = [h / M for spans in copied[i].values() for _, _, h in spans if h > 2 * M]
+            height = float(np.median(high)) if high else HEAD
+            self.ceiling(room, height, footprints[i])
+            openings = []
             for way in buildings[i].openings:
-                self.threshold(room, way, doors, known)
+                openings.extend(self.threshold(room, way, doors, known))
+            self.walls(room, height, footprints[i], copied[i], openings)
 
     def decoration(self, x, contents, objects, special):
         """Tag models without old serials by the tile at their pivot."""
@@ -264,7 +391,7 @@ class Rooms:
     def divide(self, refs, objects, known, entrances, rooms, walls, contents, land):
         """Keep the shell outside. A wall with a use has only one scripted copy."""
         doors = {}
-        heights = defaultdict(list)
+        copied = defaultdict(lambda: defaultdict(list))
         for name, at, yaw, scale, use in refs:
             if not use:
                 self.stand.refs.append((name, at, yaw, scale, use))
@@ -280,14 +407,14 @@ class Rooms:
                 continue
             if obj['type'] == 3:
                 for i in sorted(walls[tile]):
-                    heights[i].append((at[2] - land.origin[2] + self.stand.jobs[name][2][5] * scale) / M)
                     self.copy_to(rooms[i], outside)
+                    copied[i][tile].append(self.span(*rooms[i].refs[-1][:4]))
                     outside = name, at, yaw, scale, None
             elif tile in contents:
                 self.copy_to(rooms[contents[tile]], outside)
                 continue
             self.stand.refs.append(outside)
-        return doors, heights
+        return doors, copied
 
     def copy_to(self, room, row):
         """Only the origin changes between a house and its street."""
@@ -295,26 +422,95 @@ class Rooms:
         shift = room.spot(room.parent.middle) - room.parent.origin
         room.refs.append((name, tuple(at + shift), yaw, scale, use))
 
-    def ceiling(self, room, height):
-        """A plain downward-facing ceiling extending past the walls."""
-        points = np.array([room.spot(place(t)) for t in room.inside])
-        a, b = points.min(0)[:2] - 2 * M
-        c, d = points.max(0)[:2] + 2 * M
+    def ceiling(self, room, height, tiles):
+        """A plaster ceiling that reaches past the walls, in pieces small enough for the lamps under it."""
+        points = np.array([room.spot(place(t)) for t in tiles])
+        low, high = points.min(0)[:2] - 3 * M, points.max(0)[:2] + 3 * M
+        across, along = (np.linspace(a, b, 1 + math.ceil((b - a) / CHUNK)) for a, b in zip(low, high))
         z = height * M
-        vertices = np.array([(a,b,z), (a,d,z), (c,d,z), (c,b,z)], 'f4')
-        normals = np.tile(np.array([0, 0, -1], 'f4'), (4, 1))
-        paint = self.stand.painter
-        skin = Skin(paint.flatcolour((.38, .35, .31)), paint.flat())
+        for n, (a, c) in enumerate(zip(across, across[1:])):
+            for k, (b, d) in enumerate(zip(along, along[1:])):
+                corners = np.array([(a, b, z), (a, d, z), (c, d, z), (c, b, z)], 'f4')
+                pile = Pile()
+                pile.add(PLASTER, (corners, np.tile(np.array([0, 0, -1], 'f4'), (4, 1)), corners[:, :2] / (PICTURE * M),
+                                   np.ones((4, 4), 'f4'), np.array([[0, 1, 2], [0, 2, 3]], 'i4')))
+                self.fixture(room, f'ceiling{n}_{k}', pile)
+        self.hang_lamps(room, height)
+
+    def hang_lamps(self, room, height):
+        """Lamps under the ceiling wherever the old map has none near, so that nobody walks in the dark."""
+        under = (height - BELOW) * M            # closer to the ceiling a light would only glare on it
+        room.lamps = [(form, (x, y, min(z, under))) for form, (x, y, z) in room.lamps]
+        lit = [np.array(at)[:2] for _, at in room.lamps]
+        for tile in sorted(room.inside):
+            at = room.spot(place(tile))[:2]
+            if all(np.hypot(*(at - other)) >= LAMPS_APART * M for other in lit):
+                lit.append(at)
+                room.lamps.append((LAMP, (*map(float, at), height * M)))
+                room.lamps.append((self.lamps.form(GLOW), (*map(float, at), under)))
+
+    def span(self, name, at, yaw, scale):
+        """The ends and top of a placed wall or closed door, including its hinge offset."""
+        meshes, _, bounds = self.stand.jobs[name]
+        # Rounded record bounds can leave a strip of daylight above a door.
+        if meshes and name in self.stand.hung:
+            low = np.min([mesh.v.min(0) for mesh in meshes], 0).astype(float) * scale
+            high = np.max([mesh.v.max(0) for mesh in meshes], 0).astype(float) * scale
+        else:
+            low, high = np.asarray(bounds).reshape(2, 3) * scale
+        axis = np.argmax((high - low)[:2])
+        angle = math.radians(yaw)
+        c, s = math.cos(angle), math.sin(angle)
+        ends = np.tile((low + high)[:2] / 2, (2, 1))
+        ends[:, axis] = low[axis], high[axis]
+        a, b = ends @ [[c, -s], [s, c]] + at[:2]
+        return a, b, at[2] + high[2]
+
+    def walls(self, room, height, tiles, copied, openings):
+        """Close the bare stretches of one house with a single static model. ``copied``: the old walls that can be seen;
+        the old maps are full of others that only bar the way."""
         pile = Pile()
-        pile.add(skin, (vertices, normals, vertices[:, :2] / M, np.ones((4, 4), 'f4'),
-                        np.array([[0, 1, 2], [0, 2, 3]], 'i4')))
-        name = f'{self.key}_{room.x.name}_cell_ceiling'.replace('-', '_')
-        self.stand.model(name, pile)
-        room.refs.append((name, (0, 0, 0), 0, 1, None))
+        top = height * M
+        sides = list(houses.open_sides(tiles, copied))
+        for side in sides:
+            side.start = room.spot(side.start)[:2]
+            side.end = room.spot(side.end)[:2]
+        cuts = defaultdict(list)
+        for way, a, b, high in openings:
+            inward = (TURN @ way.inward)[:2]
+            if (b - a) @ [-inward[1], inward[0]] < 0:
+                a, b = b, a
+            panel(pile, a, b, high, top)
+            for i, left, right, first, last in doorway(sides, way, a, b):
+                cuts[i].append((left, right, first, last))
+
+        for i, side in enumerate(sides):
+            before = meet(side.start, copied.get(side.before, ()))
+            after = meet(side.end, copied.get(side.after, ()))
+            panel(pile, before, side.start, 0, top)
+            fill(pile, side, cuts[i], top)
+            panel(pile, side.end, after, 0, top)
+        self.fixture(room, 'walls', pile)
+        self.shell(room, top, tiles)
+
+    def shell(self, room, top, tiles):
+        """The old walls do not quite meet, and some have windows. A whole wall behind them closes every slit."""
+        pile = Pile()
+        behind = tiles | {n for t in tiles for n in houses.neighbours(t)}
+        for side in houses.open_sides(behind, ()):
+            panel(pile, room.spot(side.start)[:2], room.spot(side.end)[:2], 0, top)
+        self.fixture(room, 'shell', pile)
+
+    def fixture(self, room, part, pile):
+        """Something of a house that its old map did not have."""
+        name = f'{self.key}_{room.x.name}_cell_{part}'.replace('-', '_')
+        if self.stand.model(name, pile):
+            room.refs.append((name, (0, 0, 0), 0, 1, None))
 
     def threshold(self, room, way, doors, known):
         """Pair explicitly: two exits in the same wall must never trade destinations."""
         land = room.parent
+        openings = []
         # A door that leans has no model that turns, so a pane takes its place.
         leaves = {tile: serial for tile, serial in way.doors.items() if serial in doors}
         for serial in leaves.values():
@@ -323,6 +519,7 @@ class Rooms:
                 continue
             inside = room.reserve()
             self.copy_to(room, (*doors[serial][:4], ('door', inside)))
+            openings.append((way, *self.span(*room.refs[-1][:4])))
             land.pairs[outside] = inside
             self.connect(room, way, outside, inside)
         for middle, width in way.gaps(leaves):
@@ -331,9 +528,12 @@ class Rooms:
             centre = middle + [0, HEAD / 2, 0]
             pane = Pane(centre, way.inward, width, HEAD, False)
             model = self.pane(pane)
+            yaw = heading(pane.inward)
+            openings.append((way, *self.span(model, room.spot(centre), yaw, 1)))
             for floor, form in ((land, outside), (room, inside)):
-                floor.panes.append((form, model, tuple(floor.spot(centre)), heading(pane.inward)))
+                floor.panes.append((form, model, tuple(floor.spot(centre)), yaw))
             self.connect(room, way, outside, inside)
+        return openings
 
     def connect(self, room, way, outside, inside):
         """Let two doors of one opening lead to each other."""
@@ -383,8 +583,7 @@ class Rooms:
         """The model of a door across a passage."""
         name=f"{self.key}_pane_{round(pane.wide*10)}_{round(pane.high*10)}_{'day' if pane.bright else 'dark'}"
         if name not in self.stand.jobs:
-            w,h=pane.wide*M/2,pane.high*M/2;v=np.array([[-w,0,-h],[w,0,-h],[w,0,h],[-w,0,h]],'f4');paint=self.stand.painter;skin=Skin(paint.flatcolour((.95,.93,.86) if pane.bright else (.01,.01,.01)),paint.flat(),glow=(1.,.96,.86) if pane.bright else (0,0,0))
-            pile=Pile();pile.add(skin,(v,np.tile(np.array([0,-1,0],'f4'),(4,1)),np.array([[0,1],[1,1],[1,0],[0,0]],'f4'),np.ones((4,4),'f4'),np.array([[0,1,2],[0,2,3]],'i4')),both=True);self.stand.model(name,pile);self.stand.hung[name]=PASSAGE
+            self.stand.model(name,leaf(self.stand.painter,pane));self.stand.hung[name]=PASSAGE
         return name
     def leave(self,floor):
         """The doors where a floor is left."""
@@ -492,7 +691,7 @@ class Rooms:
             title = self.ways.names[(floor.parent or floor).name]
             if floor.parent:
                 serial = next_loose.get(floor.parent.name, floor.parent.first + HOUSE_LOOSE)
-                title += f' - House {floor.name[2]}'
+                title = self.house_name(floor)
             loose = bytearray()
             fixed = bytearray(held.get(floor.name, b''))
             paths = Paths(floor.first + PATHS, cell, Level(SQUARES), cell)
@@ -536,6 +735,15 @@ class Rooms:
         """Whether a floor is mostly rock: its walls tell."""
         walls=[o['art'].replace('\\','/').rsplit('/',1)[-1].lower() for o in floor.x.objects if o['type']==3 and not re.match('block',o['art'].replace('\\','/').rsplit('/',1)[-1],re.I)];return sum(bool(re.match(r'ca\d',w)) for w in walls)*2>len(walls)
 BLANK=Pane(np.zeros(3),np.array([0,0,1.]),1.,1.,False)
+
+def leaf(paint,pane):
+    """The shape of a pane, upright about its own middle."""
+    w,h=pane.wide*M/2,pane.high*M/2;v=np.array([[-w,0,-h],[w,0,-h],[w,0,h],[-w,0,h]],'f4')
+    pile=Pile();pile.add(glazing(paint,pane.bright),(v,np.tile(np.array([0,-1,0],'f4'),(4,1)),np.array([[0,1],[1,1],[1,0],[0,0]],'f4'),np.ones((4,4),'f4'),np.array([[0,1,2],[0,2,3]],'i4')),both=True);return pile
+
+def glazing(paint,bright):
+    """What a pane is made of: daylight, or the dark behind a door."""
+    return Skin(paint.flatcolour((.95,.93,.86) if bright else (.01,.01,.01)),paint.flat(),glow=(1.,.96,.86) if bright else (0,0,0))
 
 def light(cave):
     """The light that is everywhere in a room."""

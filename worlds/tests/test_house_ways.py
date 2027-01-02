@@ -51,6 +51,9 @@ def writing(stage):
 class Reach(unittest.TestCase):
     """Scripts reach whoever is indoors from everywhere, but nobody acts through a wall."""
     def setUp(self):
+        nobody = patch.object(rooms.owned, 'scripts', return_value={})
+        nobody.start()
+        self.addCleanup(nobody.stop)
         self.x = Map()
         self.door = self.x.building()
 
@@ -141,14 +144,14 @@ class Reach(unittest.TestCase):
         made, land = build(self.x)
         return set_stage(made, {11: 'front'}), land.exits[0].door, made.rooms[0].exits[0].door
 
-    def test_lock_on_both_sides(self):
+    def test_a_lock_never_holds_anybody_inside(self):
         stage, outside, inside = self.locked()
         self.assertEqual(stage.pairs, {outside: inside})
         writer = writing(stage)
         with patch.object(telling, 'pointers', return_value={'gate': 'front'}):
             for who, name in ((telling.SELF, 'rSelf'), (('extern', 'gate'), 'r400100')):
-                for step, order in (('lock', 'Lock 50'), ('unlock', 'Unlock'),
-                                    ('open', 'SetOpenState 1'), ('close', 'SetOpenState 0')):
+                self.assertEqual(writer.tell_do('lock', who), [f'{name}.Lock 50'])
+                for step, order in (('unlock', 'Unlock'), ('open', 'SetOpenState 1'), ('close', 'SetOpenState 0')):
                     self.assertEqual(writer.tell_do(step, who), [
                         f'{name}.{order}', f'let rOther := Call (CompileScript "FCWorlds/TestOther.txt") {name}',
                         'if eval IsReference rOther', f'\trOther.{order}', 'endif'])
@@ -159,23 +162,13 @@ class Reach(unittest.TestCase):
                           scripts['TestOther0'])
         self.assertIn('TestOther0.txt', scripts['TestOther'])
 
-    def test_lock_that_the_player_opens(self):
-        """A lockpick or a key turns one lock only. The house must not stay locked behind the player."""
-        stage, outside, inside = self.locked()
-        loops = happening.Happening(speaking(), stage)
-        scripts = {}
-        loops.locks(scripts.__setitem__)
-        text = scripts['TestLocks1_0']
-        self.assertIn(f'let rStreet := {stage.ref(outside)}', text)
-        self.assertIn(f'let rInside := {stage.ref(inside)}', text)
-        self.assertIn('if eval (rStreet.GetLocked) != (rInside.GetLocked)\n\t\trStreet.Unlock\n\t\trInside.Unlock', text)
-        self.assertIn('TestLocks1_0.txt', scripts['TestLocks'])
-        self.assertIn('TestLocks.txt', loops.now())
-
 
 class Below(unittest.TestCase):
     """Ways down begin in the house that they are in."""
     def setUp(self):
+        nobody = patch.object(rooms.owned, 'scripts', return_value={})
+        nobody.start()
+        self.addCleanup(nobody.stop)
         self.x = Map()
         self.x.building()
 
@@ -217,6 +210,9 @@ class Below(unittest.TestCase):
 class Blocked(unittest.TestCase):
     """A tile under furniture belongs to the house as well."""
     def setUp(self):
+        nobody = patch.object(rooms.owned, 'scripts', return_value={})
+        nobody.start()
+        self.addCleanup(nobody.stop)
         self.x = Map()
         self.x.building()
         self.x.walkable.discard(tile(22, 22))
@@ -253,6 +249,9 @@ class Blocked(unittest.TestCase):
 class Openings(unittest.TestCase):
     """Nothing is left open between a house and its shell."""
     def setUp(self):
+        nobody = patch.object(rooms.owned, 'scripts', return_value={})
+        nobody.start()
+        self.addCleanup(nobody.stop)
         self.x = Map()
 
     def double(self):
@@ -357,6 +356,9 @@ class Openings(unittest.TestCase):
 class Counters(unittest.TestCase):
     """Who stands behind a counter is in the same house as who stands before it."""
     def setUp(self):
+        nobody = patch.object(rooms.owned, 'scripts', return_value={})
+        nobody.start()
+        self.addCleanup(nobody.stop)
         self.x = Map()
         self.x.building()
         self.x.walkable.difference_update(rectangle(20, 22, 6, 1))

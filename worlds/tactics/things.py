@@ -9,6 +9,7 @@ from PIL import Image
 
 from ..classic.nif import Skin
 from ..classic.paint import Look, Painter
+from ..classic.rooms import Pane, glazing, leaf
 from ..classic.shape import Pile, lay
 from ..classic.source import FRAME, M
 from ..classic.thin import thin
@@ -21,6 +22,7 @@ SMALL = .45                               # metres. Nothing smaller stops anybod
 LEAFY = 160, 900                          # triangles of a tuft, and of a bush or tree for each metre
 TUFT = 1.3                                # metres up to which a plant is a tuft
 TREES = 'tree', 'saguaro', 'stump'
+PLASTER = .38, .35, .31                   # what closes a crack in a room
 
 
 def owned(path):
@@ -59,13 +61,19 @@ def sparser(surface, most):
 
 
 class Standing:
-    """The models of one mission and the places where they stand."""
+    """The models of one mission and the places where they stand, in the land or in one of its houses."""
 
-    def __init__(self, mission, ground, data, work):
-        self.mission, self.ground, self.data = mission, ground, data
+    def __init__(self, mission, ground, data, work, homes):
+        """``homes``: the ``Houses`` of the mission."""
+        self.mission, self.ground, self.data, self.homes = mission, ground, data, homes
         self.models = {}                  # name: (meshes, what is solid, box)
         self.made = {}                    # what a thing is called, by its stem and its proportions
         self.places = []                  # name, (x, y, z), yaw, scale
+        self.owners = []                  # for each place the number of the house it is in, or nothing in the open
+        # What there only is because of the houses. It is kept apart, so that everything else keeps its form number.
+        self.more = {}                    # models, as above
+        self.added = []                   # the number of a house or nothing, then a place as above
+        self.doors = {}                   # the models of its doors
         self.dull = {}                    # how much of each material is brighter than its picture allows
         self.left = defaultdict(int)      # what is not carried over yet
         self.painter = Painter(data)
@@ -107,7 +115,7 @@ class Standing:
 
     # --- houses
     def houses(self):
-        """Every wall, roof and laid floor, cut into squares and by what it is made of."""
+        """Every wall, roof and laid floor, cut into squares and by what it is made of. What only somebody in a house can see goes in there."""
         names = self.mission.scenery['Building']
         rows = list(self.mission.meshes('masonry', 'ceiling'))
         points, normals, colours, stuffs = (np.concatenate([row[i] for row in rows]) for i in (0, 1, 3, 4))
@@ -115,7 +123,7 @@ class Standing:
         order = np.concatenate([row[2] + base for row, base in zip(rows, first)])
         hard = np.concatenate([np.full(len(row[2]), row[5]) for row in rows])
         kind = np.rint(stuffs[order[:, 0], 0]).astype(int)
-        block = np.floor(self.mission.spot(points)[order].mean(1)[:, :2] / BLOCK).astype(int)
+        outside, inside = self.homes.split(self.mission.spot(points), np.asarray(normals, 'f8') @ FRAME.T, order)
         piles = defaultdict(Pile)
         for number in np.unique(kind):
             stuff = Stuff(names[number])
@@ -125,30 +133,91 @@ class Standing:
             light[used] = held_back((stuff.usual + (guide - stuff.usual) * stuff.said['Guided']) * stuffs[used, 1:])
             self.dull[names[number]] = round(float((light[used] > BRIGHTEST).mean()), 3)
             stuff.write(self.data)
-            skin = Skin(stuff.skin.diffuse, stuff.skin.normal, gloss=stuff.skin.gloss, shine=stuff.skin.shine)
-            look = Look(skin, 'box', 1 / stuff.metres, shade='mesh', both=False)
             for solid in (True, False):
-                for square in np.unique(block[(kind == number) & (hard == solid)], axis=0):
-                    here = (kind == number) & (hard == solid) & (block == square).all(1)
-                    keep, triangles = np.unique(order[here], return_inverse=True)
-                    tones = np.column_stack((stuff.painted(light[keep]), np.ones(len(keep)))).astype('f4')
-                    at = np.vstack((np.eye(3), -self._corner(square)))
-                    made = lay(points[keep].astype('f8'), normals[keep], np.zeros((0, 2)), tones, triangles.reshape(-1), look, True, at, FRAME)
-                    piles[tuple(square)].add(skin, made, hard=solid)
-        for square, pile in sorted(piles.items()):
-            name = f'house_{square[0]}_{square[1]}'.replace('-', 'm')
-            if self._model(name, pile): self.places.append((name, tuple(self.mission.spot(self._corner(square))), 0., 1.))
+                mine = (kind == number) & (hard == solid)
+                for home, seen in ((None, outside), *enumerate(inside)):
+                    self._heap(piles, home, stuff, points, normals, light, order[mine & seen], solid)
+        for square in sorted({square for _, square in piles}):
+            name, homes = self._named('house', square), [home for home in range(len(inside)) if (home, square) in piles]
+            # Where nothing of a square is left outside, the first house takes it over together with its number.
+            first = None if (None, square) in piles else homes.pop(0)
+            if self._model(name, piles[first, square]): self._put(name, self.mission.spot(self._corner(square)), home=first)
+            for home in homes: self._add(home, self._named(f'room_{home}', square), piles[home, square], self.mission.spot(self._corner(square)))
+
+    def _heap(self, piles, home, stuff, points, normals, light, order, solid):
+        """Lays some faces of one material on the piles of their squares."""
+        skin = Skin(stuff.skin.diffuse, stuff.skin.normal, gloss=stuff.skin.gloss, shine=stuff.skin.shine)
+        look = Look(skin, 'box', 1 / stuff.metres, shade='mesh', both=False)
+        block = np.floor(self.mission.spot(points)[order].mean(1)[:, :2] / BLOCK).astype(int)
+        for square in np.unique(block, axis=0):
+            keep, triangles = np.unique(order[(block == square).all(1)], return_inverse=True)
+            tones = np.column_stack((stuff.painted(light[keep]), np.ones(len(keep)))).astype('f4')
+            at = np.vstack((np.eye(3), -self._corner(square)))
+            made = lay(points[keep].astype('f8'), normals[keep], np.zeros((0, 2)), tones, triangles.reshape(-1), look, True, at, FRAME)
+            piles[home, tuple(square.tolist())].add(skin, made, hard=solid)
+
+    @staticmethod
+    def _named(name, square): return f'{name}_{square[0]}_{square[1]}'.replace('-', 'm')
+
+    def _put(self, name, spot, yaw=0., scale=1., home=None):
+        self.places.append((name, tuple(spot), yaw, scale))
+        self.owners.append(home)
+
+    def _add(self, home, name, pile, spot):
+        """Something that is only there because of a house. ``home``: its number, or nothing for what stands in the land."""
+        if self._model(name, pile, self.more): self.added.append((home, name, tuple(spot), 0., 1.))
+
+    def earth(self):
+        """The bare ground that is the floor of a house. In the land the terrain itself is there."""
+        if not len(self.homes): return
+        names = self.mission.scenery['Ground']
+        piles = defaultdict(Pile)
+        for points, normals, order, colours, stuffs, _ in self.mission.meshes('ground'):
+            _, inside = self.homes.split(self.mission.spot(points), np.asarray(normals, 'f8') @ FRAME.T, order)
+            kind = stuffs[order].sum(1).argmax(1)
+            light = held_back(colours[:, :3] * self.ground.tone)
+            for home, seen in enumerate(inside):
+                for number in np.unique(kind[seen]):
+                    self._heap(piles, home, Stuff(names[number]), points, normals, light, order[seen & (kind == number)], True)
+        for home, square in sorted(piles):
+            self._add(home, self._named(f'earth_{home}', square), piles[home, square], self.mission.spot(self._corner(square)))
+
+    def windows(self):
+        """Closes what is open in a wall: daylight seen from the room, and the dark of the room seen from the street."""
+        paint = self.painter
+        for home in self.homes:
+            holes = self.homes.holes(home)
+            if not holes: continue
+            middle = np.concatenate([hole.corners for hole in holes]).mean(0)
+            plaster = Skin(paint.flatcolour(PLASTER), paint.flat())
+            room, street = Pile(), Pile()
+            for hole in holes:
+                room.add(glazing(paint, True) if hole.day else plaster, self._pane(hole.corners - middle, hole.way))
+                if hole.day: street.add(glazing(paint, False), self._pane(hole.corners[::-1] - middle, -hole.way))
+            self._add(home.number, f'panes_{home.number}', room, middle)
+            self._add(None, f'windows_{home.number}', street, middle)
+
+    def door(self, wide, high, hinged):
+        """The name of the dark pane that fills a doorway of this size, in metres. ``hinged``: whether the original had a door there."""
+        name = f'{"door" if hinged else "passage"}_{round(wide * 100)}_{round(high * 100)}'
+        if name not in self.doors: self._model(name, leaf(self.painter, Pane(np.zeros(3), np.zeros(3), wide, high, False)), self.doors)
+        return name
+
+    @staticmethod
+    def _pane(corners, way):
+        uvs, white = np.array([(0, 1), (1, 1), (1, 0), (0, 0)], 'f4'), np.ones((4, 4), 'f4')
+        return corners.astype('f4'), np.tile(way.astype('f4'), (4, 1)), uvs, white, np.array([(0, 1, 2), (0, 2, 3)], 'i4')
 
     def _corner(self, square):
         """The middle of a block in the metres of the mission, on the ground."""
         x, y = (np.array(square) + .5) * BLOCK / M
         return self.mission.middle + (x, 0, -y)
 
-    def _model(self, name, pile):
+    def _model(self, name, pile, models=None):
         meshes = pile.meshes()
         if not meshes: return False
         low, high = np.min([mesh.v.min(0) for mesh in meshes], 0), np.max([mesh.v.max(0) for mesh in meshes], 0)
-        self.models[name] = meshes, pile.solid(), tuple(int(side) for side in (*np.floor(low), *np.ceil(high)))
+        (self.models if models is None else models)[name] = meshes, pile.solid(), tuple(int(side) for side in (*np.floor(low), *np.ceil(high)))
         return True
 
     # --- things
@@ -183,8 +252,9 @@ class Standing:
                 self.left['leaning ' + stem] += 1
                 continue
             spot = self.mission.spot(place[3])
-            spot[2] += self.ground.drop(spot)[0]
-            self.places.append((self.made[key], tuple(spot), flat[0], float(size.max())))
+            home = self.homes.at(spot)
+            if home is None: spot[2] += self.ground.drop(spot)[0]
+            self._put(self.made[key], spot, flat[0], float(size.max()), home)
 
     def _thing(self, name, surfaces, shape, hard, leafy):
         pile, array, made = Pile(), self.mission.scenery.array, []
@@ -211,9 +281,11 @@ class Standing:
             middle, normals = points.mean(0), normals @ FRAME.T
             skin = Skin(self.painter.plain(self.sheet, {'picture': mark['Picture']}), self.painter.flat(), blend=True)
             order = np.arange(len(points)).reshape(-1, 3)[:, ::-1]
+            outside, inside = self.homes.split(points, normals, order)
             pile = Pile()
             pile.add(skin, ((points - middle + normals * .6).astype('f4'), normals.astype('f4'), uvs.astype('f4'), np.ones((len(points), 4), 'f4'), order), hard=False)
-            if self._model(f'mark_{number}', pile): self.places.append((f'mark_{number}', tuple(middle), 0., 1.))
+            home = None if outside.any() else int(inside.sum(1).argmax())
+            if self._model(f'mark_{number}', pile): self._put(f'mark_{number}', middle, home=home)
 
     def stand(self):
         """All of it."""
@@ -221,4 +293,6 @@ class Standing:
         self.things()
         self.carvings()
         self.marks()
+        self.earth()
+        self.windows()
         self.left['lit surfaces'] = sum(mesh['Kind'] == 'power' for mesh in self.mission.scenery['Meshes'])

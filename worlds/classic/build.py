@@ -23,7 +23,7 @@ from .handling import Handling
 from .happening import stage
 from .mouths import Mouths
 from .rooms import Rooms
-from . import houses
+from . import house_names,houses
 from .ways import ROOM,Ways,belonging
 from .people import Folk
 from .speech import Speech
@@ -129,6 +129,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
         stem=place['ways'][0]['map'].split('/')[-1].split('.')[0];files=sorted(maps.glob(page(place['ways'][0])))
         if not files or only and place['name'] not in only:continue
         x=Export(campaign,files[0].stem);origin=(*land.world(place['at']),g.level[place['name']]*8.);first=len(stand.refs);floor=rooms.outdoors(x,origin,middle)
+        floor.town=place.get('of') or place['name']
         town=junk if junk and stem in junktown.MAPS else rest
         town.map=stem
         buildings = houses.find(x)
@@ -146,7 +147,9 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
         if writer:writer.write()
         print(f"  {place['name']}: {len(stand.jobs)} meshes, {len(stand.refs)} placed, {len(known)} by name, {time.time()-clock:.0f}s",flush=True)
     homes=belonging(land.said['places'],ways);mouths=Mouths(land,g,homes|{p['name']:[ways.floor(p['ways'][0])] for p in land.said['places'] if p.get('of') and p['under']},SELF|0x1300)
-    for floor in dict.fromkeys(f for floors in homes.values() for f in floors if f not in rooms.floors):
+    # A part of a land gets the cellars of its own towns only.
+    wanted={p.get('of') or p['name'] for p in land.said['places'] if not only or p['name'] in only}
+    for floor in dict.fromkeys(f for town,floors in homes.items() if not only or town in wanted for f in floors if f not in rooms.floors):
         file=maps/f'{floor[0]}-{floor[1]}.json';x=Export(campaign,file.stem) if file.is_file() else None
         if x is None or x.outdoors:print('  still to come:',*floor,'' if x is None else 'on the land',flush=True);continue
         rest.map=floor[0];rooms.add(x,rest)
@@ -219,7 +222,7 @@ def build(campaign,only=None,far=True,workers=6,look=None,keep=False):
     for row in plant(g,used):put(*row)
     print(f'  {serial-before} plants, rocks and wrecks, {time.time()-clock:.0f}s',flush=True)
     for n,place in enumerate(land.said['places']):
-        x,y=arrival(paths,streets,place['name'],land.world(place['at']));z=float(g.z(x,y))+40;fixed+=marker(spots+n,place['name'],(x,y,z),icon=1 if not place['under'] else 5,name=f'{key}Mark{n:02}')
+        x,y=arrival(paths,streets,place['name'],land.world(place['at']));z=float(g.z(x,y))+40;fixed+=marker(spots+n,house_names.PLACES.get(place['name'],place['name']),(x,y,z),icon=1 if not place['under'] else 5,name=f'{key}Mark{n:02}')
     lift, calls, buttons, held_in = lifts.records()
     lifts.functions(DATA, ways.names)
     if junk and junk.maps:

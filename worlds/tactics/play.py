@@ -27,6 +27,7 @@ THINGS = {POWDER: 0x136a1d, ARM: ITEM}
 FOLLOWING, GOING, HOLD, FREE = 1, 3, 6, 7                   # the squad's orders
 NEAR = 4200                               # 60 metres: before the player is there, nobody else can end a leader
 PACE, WAIT, HUSH = 15, 12, 28             # frames between two looks; looks before the briefing, and between two remarks
+ANYWHERE, BEHIND = 99999, 16              # units that lie within one land or one room for sure; looks until somebody who follows is fetched through a door
 READ = .36                                # seconds somebody needs for one word
 HAS_SCRIPT = 0x2000                       # without this mark the game speaks an answer, but never runs what it does
 EMPTY = sub('SCHR', bytes(18) + b'\1\0')
@@ -38,12 +39,16 @@ Sound = namedtuple('Sound', 'folder file words spoken')
 def number(form): return f'{form & 0xffffff:06x}'
 def form(value): return f'GetFormFromMod "{PLUGIN if value >= OWN else "FalloutNV.esm"}" "{number(value)}"'
 def call(name): return f'CompileScript "{FOLDER}/{name}.txt"'
+def near(who, other, far):
+    """The row that puts 1 into iNear if two are this close. Whoever is in another room or outdoors is not, however few units lie between."""
+    return f'let iNear := Call rNear {who} {other} {far}'
 
 
 class Play:
-    """One mission's game. ``people`` answers bases and voices, ``refs`` the form of everybody who stands there."""
+    """One mission's game. ``people`` answers bases and voices, ``refs`` the form of everybody who stands there. ``rooms``: the cells of its houses."""
 
-    def __init__(self, name, title, key, base, people, refs, voices):
+    def __init__(self, name, title, key, base, people, refs, rooms, voices):
+        self.rooms = rooms
         self.tale, self.title, self.key, self.base, self.number = TALES[name], title, key, base, int(key[-2:])
         self.bases = {int(who): made for who, made in people.bases.items()}
         self.refs = {who: refs[f'{key}Person{who}Ref'] for who in self.bases if f'{key}Person{who}Ref' in refs}
@@ -117,9 +122,9 @@ class Play:
         how = goal.how
         if isinstance(how, Reach): return [f'if fX > {how.zone.west} && fX < {how.zone.east} && fY > {how.zone.south} && fY < {how.zone.north}', '    let iIs := 1', 'endif']
         if isinstance(how, Flag): return [f'if {self.flag(how.name)} > 0', '    let iIs := 1', 'endif']
-        if isinstance(how, Bring): return [f'let rOne := {form(self.refs[how.person])}', 'if (rOne.GetDistance rOut) < 900 && (player.GetDistance rOut) < 1800', '    let iIs := 1', 'endif']
+        if isinstance(how, Bring): return [f'let rOne := {form(self.refs[how.person])}', near('rOne', 'rOut', 900), 'if iNear', '    ' + near('player', 'rOut', 1800), '    let iIs := iNear', 'endif']
         rows = ['let iIs := 1']
-        for who in how.people: rows += [f'let rOne := {form(self.refs[who])}', 'if (rOne.GetDead) == 0', '    let iIs := 0', f'    if (rOne.GetDistance player) < {NEAR}', f'        let rBase := {form(self.bases[who])}', '        SetEssential rBase 0', '    endif', 'endif']
+        for who in how.people: rows += [f'let rOne := {form(self.refs[who])}', 'if (rOne.GetDead) == 0', '    let iIs := 0', f'    {near("rOne", "player", NEAR)}', '    if iNear', f'        let rBase := {form(self.bases[who])}', '        SetEssential rBase 0', '    endif', 'endif']
         return rows
 
     def _goals(self):
@@ -154,12 +159,12 @@ class Play:
         for who, flag in self.tale.follows.items():
             flag, safe = self.flag(flag), next(self.flag(goal.marks) for goal in self.tale.goals if isinstance(goal.how, Bring) and goal.how.person == who)
             rows += [f'let rOne := {form(self.refs[who])}', f'let rPack := {form(FOLLOWS)}', f'if {flag} == 1 || ({flag} == 2 && (rOne.AuxVarGetFlt "*FCTWith") == 0)', f'    set {flag} to 2', '    rOne.AuxVarSetFlt "*FCTWith" 1', '    rOne.AddScriptPackage rPack',
-                     f'elseif {flag} == 3 || ({flag} == 2 && {safe})', f'    set {flag} to 0', '    rOne.AuxVarSetFlt "*FCTWith" 0', '    rOne.RemoveScriptPackage rPack', 'endif']
+                     f'elseif {flag} == 3 || ({flag} == 2 && {safe})', f'    set {flag} to 0', '    rOne.AuxVarSetFlt "*FCTWith" 0', '    rOne.RemoveScriptPackage rPack', 'endif', *self._fetch(flag)]
         for who, flag in self.tale.runs.items():
             rows += [f'if {self.flag(flag)} == 1', f'    set {self.flag(flag)} to 2', f'    let rOne := {form(self.refs[who])}', f'    let rPack := {form(self.base + RUN)}', '    rOne.AddScriptPackage rPack', 'endif']
         for n, shout in enumerate(self.tale.shouts):
             awake = f'{self.flag("Calm")} == 2 && ' if self.tale.quiet else ''
-            rows += [f'let rOne := {form(self.refs[shout.person])}', f'if {awake}{self.flag(f"Shout{n}")} == 0 && (rOne.GetDistance player) < {shout.near} && (rOne.GetDead) == 0', f'    set {self.flag(f"Shout{n}")} to 1', f'    let rTopic := {form(self.shouted[n])}', '    rOne.Say rTopic', 'endif']
+            rows += [f'let rOne := {form(self.refs[shout.person])}', near('rOne', 'player', shout.near), f'if {awake}{self.flag(f"Shout{n}")} == 0 && iNear && (rOne.GetDead) == 0', f'    set {self.flag(f"Shout{n}")} to 1', f'    let rTopic := {form(self.shouted[n])}', '    rOne.Say rTopic', 'endif']
         for n, gift in enumerate(self.tale.gifts):
             rows += [f'if {self.flag(gift.flag)} > 0 && {self.flag(f"Gave{n}")} == 0', f'    set {self.flag(f"Gave{n}")} to 1']
             for thing, many in gift.things:
@@ -167,6 +172,19 @@ class Play:
                 rows += [f'    let rBase := {form(thing)}' if thing >= OWN else f'    let rBase := GetFormFromMod "FalloutNV.esm" "{number(thing)}"', f'    player.AddItem rBase {many}']
             rows += ['endif']
         return rows
+
+    @staticmethod
+    def _fetch(flag):
+        """Somebody who follows comes through a door behind the player. Who has not done it after some seconds is set down there."""
+        return [near('rOne', 'player', ANYWHERE), 'let fHush := 0', f'if {flag} == 2 && iNear == 0 && (rOne.GetDead) == 0', '    let fHush := (rOne.AuxVarGetFlt "*FCTBehind") + 1', f'    if fHush > {BEHIND}', '        let fHush := 0',
+                '        rOne.MoveTo player 0 -90 10', '    endif', 'endif', 'rOne.AuxVarSetFlt "*FCTBehind" fHush']
+
+    def here(self):
+        """A script that says whether somebody is in this mission, in the open or in one of its houses."""
+        rows = ['SetFunctionValue 0', 'let rHere := rWho.GetParentWorldspace', f'let rHome := {form(self.base + 0x20)}', 'if eval rHere == rHome', '    SetFunctionValue 1', 'endif']
+        if self.rooms: rows += ['if eval IsFormValid rHere', '    return', 'endif', 'let rHere := rWho.GetParentCell']
+        for room in self.rooms: rows += [f'let rHome := {form(room)}', 'if eval rHere == rHome', '    SetFunctionValue 1', '    return', 'endif']
+        return self._function('rWho', rows, 'ref rWho\nref rHere\nref rHome\n')
 
     def _remarks(self):
         """The squad says something now and then: first three things on arrival, then three when all is done."""
@@ -179,15 +197,15 @@ class Play:
 
     def scripts(self):
         """The scripts of this mission by name. The state is 0 before the briefing, 1 while somebody else tells something first, and 2 after it."""
-        state, out = self.flag('State'), {}
+        state, out = self.flag('State'), {f'{self.key}Here': self.here()}
         needed = ' && '.join(f'iGoal{goal.number}' for goal in self.tale.goals if not goal.extra)
-        rows = [f'let rQuest := {form(self.base + QUEST)}', f'let rOut := {form(self.base + OUT)}', f'if {state} == 1', '    return', f'elseif {state} == 0', '    let fHush := (player.AuxVarGetFlt "*FCTWait") + 1', f'    if fHush == {WAIT}',
+        rows = [f'let rQuest := {form(self.base + QUEST)}', f'let rOut := {form(self.base + OUT)}', 'let rNear := CompileScript "FCSquad/Near.txt"', f'if {state} == 1', '    return', f'elseif {state} == 0', '    let fHush := (player.AuxVarGetFlt "*FCTWait") + 1', f'    if fHush == {WAIT}',
                 f'        MessageBoxExAlt ({call(f"{self.key}Told1")}) "{self.title.upper()}%r%r{self.tale.briefing[0]}|Go on"', f'    elseif fHush > {5 * WAIT}', '        let fHush := 0', '    endif', '    player.AuxVarSetFlt "*FCTWait" fHush', '    return', 'endif',
                 'let fX := player.GetPos X', 'let fY := player.GetPos Y', *self._goals(), *self._calm(), *self._feuds(), *self._people(), *([f'let rCall := {call("Aside")}', 'Call rCall'] if self.tale.truck else []), f'if {needed}', '    let iAll := 1', 'endif', *self._remarks(),
-                'let fHush := player.GetDistance rOut', 'if iAll && fHush < 700 && (player.AuxVarGetFlt "*FCTAsked") == 0 && (player.IsInCombat) == 0', '    player.AuxVarSetFlt "*FCTAsked" 1',
-                f'    MessageBoxExAlt ({call(f"{self.key}Out")}) "{self.tale.end}|{"|".join(way.button for way in self.tale.ways)}"', 'elseif fHush > 1400', '    player.AuxVarSetFlt "*FCTAsked" 0', 'endif']
+                near('player', 'rOut', 700), 'if iAll && iNear && (player.AuxVarGetFlt "*FCTAsked") == 0 && (player.IsInCombat) == 0', '    player.AuxVarSetFlt "*FCTAsked" 1',
+                f'    MessageBoxExAlt ({call(f"{self.key}Out")}) "{self.tale.end}|{"|".join(way.button for way in self.tale.ways)}"', 'endif', near('player', 'rOut', 1400), 'if iNear == 0', '    player.AuxVarSetFlt "*FCTAsked" 0', 'endif']
         names = ''.join(f'int iGoal{goal.number}\n' for goal in self.tale.goals)
-        out[self.key] = self._function('', rows, 'ref rQuest\nref rOut\nref rOne\nref rBase\nref rPack\nref rTopic\nref rCall\nfloat fX\nfloat fY\nfloat fHush\nint iIs\nint iAll\n' + names)
+        out[self.key] = self._function('', rows, 'ref rQuest\nref rOut\nref rOne\nref rBase\nref rPack\nref rTopic\nref rCall\nref rNear\nfloat fX\nfloat fY\nfloat fHush\nint iIs\nint iNear\nint iAll\n' + names)
         last = len(self.tale.briefing)
         for page in range(1, last + 1):
             rows = [f'MessageBoxExAlt ({call(f"{self.key}Told{page + 1}")}) "{self.tale.briefing[page]}|{"Go on" if page + 1 < last else "Understood"}"'] if page < last else \
@@ -214,12 +232,13 @@ def shared(plays):
 
 
 def gather():
-    """The scripts that keep the squad with the player from one mission to the next."""
+    """The scripts that keep the squad with the player from one mission to the next. Who is somewhere in the mission already, in a house
+    or outside, stays there: they come through doors by themselves, and some have orders to wait."""
     rows = ['if iLand > FCTacticsFar', '    set FCTacticsFar to iLand', 'endif']
     for n, recruit in enumerate(squad.SQUAD):
-        rows += [f'if FCTacticsFar >= {recruit.joins}', f'    let rOne := {form(squad.PLACED + n)}', '    let rThere := rOne.GetParentWorldspace', '    if eval (rOne.GetDead) == 0 && rThere != rHere',
+        rows += [f'if FCTacticsFar >= {recruit.joins}', f'    let rOne := {form(squad.PLACED + n)}', '    let iThere := Call rHere rOne', '    if iThere == 0 && (rOne.GetDead) == 0',
                  f'        rOne.MoveTo player {-140 + 70 * n} -170 10', '    endif', 'endif']
-    come = 'int iLand\nref rOne\nref rHere\nref rThere\nbegin function { iLand }\n    let rHere := player.GetParentWorldspace\n' + '\n'.join('    ' + row for row in rows) + '\nend'
+    come = 'int iLand\nint iThere\nref rOne\nref rHere\nbegin function { iLand, rHere }\n' + '\n'.join('    ' + row for row in rows) + '\nend'
     rows = [f'let rOrders := {form(squad.ORDERS)}', 'let rCall := CompileScript "FCSquad/Join.txt"']
     for n, recruit in enumerate(squad.SQUAD): rows += [f'if iLand >= {recruit.joins}', f'    let rOne := {form(squad.PLACED + n)}', '    Call rCall rOne rOrders', 'endif']
     join = 'int iLand\nref rOne\nref rOrders\nref rCall\nbegin function { iLand }\n' + '\n'.join('    ' + row for row in rows) + '\nend'
@@ -234,10 +253,16 @@ ref rOne
 ref rCall
 int iSlot
 int iMove
+int iNear
 float fFar
 begin function {{  }}
     let rTruck := {form(base + TRUCK)}
-    let fFar := player.GetDistance rTruck
+    let fFar := {OFF_TRUCK}
+    let rCall := CompileScript "FCSquad/Near.txt"
+    let iNear := Call rCall player rTruck {OFF_TRUCK}
+    if iNear
+        let fFar := player.GetDistance rTruck
+    endif
     if fFar > {AT_TRUCK} && fFar < {OFF_TRUCK}
         return
     endif
@@ -264,12 +289,15 @@ end'''
 
 def ship(plays, data, store):
     """Writes the scripts, the shared squad's scripts, and a sound for every line. Answers what ``voices`` has to record into ``store``."""
-    tick = 'ref rHere\nref rWorld\nref rCall\nbegin function {}\n    let rHere := player.GetParentWorldspace\n    if eval !(IsFormValid rHere)\n        return\n    endif\n'
+    tick = 'ref rHere\nref rWorld\nref rCall\nint iHere\nbegin function {}\n'
     scripts = gather()
     for play in plays:
         scripts |= play.scripts()
         if play.tale.truck: scripts['Aside'] = aside(play.base)
-        tick += f'    let rWorld := {form(play.base + 0x20)}\n    if eval rHere == rWorld\n        if (player.AuxVarGetFlt "*FCTLand") != {play.number}\n            player.AuxVarSetFlt "*FCTLand" {play.number}\n            let rCall := {call("Come")}\n            Call rCall {play.number}\n        endif\n        let rCall := {call(play.key)}\n        Call rCall\n        return\n    endif\n'
+        rows = [f'let rHere := {call(f"{play.key}Here")}', 'let iHere := Call rHere player', 'if iHere', f'    if (player.AuxVarGetFlt "*FCTLand") != {play.number}', f'        player.AuxVarSetFlt "*FCTLand" {play.number}', f'        let rCall := {call("Come")}',
+                f'        Call rCall {play.number} rHere', '    endif', f'    let rCall := {call(play.key)}', '    Call rCall', '    return', 'endif']
+        tick += ''.join(f'    {row}\n' for row in rows)
+    tick += '    let rWorld := player.GetParentWorldspace\n    if eval !(IsFormValid rWorld)\n        return\n    endif\n'
     scripts['Tick'] = tick + '    player.AuxVarSetFlt "*FCTLand" 0\nend'
     start = f'ref rCall\nif IsModLoaded "{PLUGIN}"\n    let rCall := {call("Tick")}\n    if eval IsFormValid rCall\n        SetGameMainLoopCallback rCall 1 {PACE} 1\n    else\n        PrintC "{FOLDER}: Tick did not compile"\n    endif\nendif'
     for name, text in scripts.items(): save(data / f'NVSE/user_defined_functions/{FOLDER}/{name}.txt', text)

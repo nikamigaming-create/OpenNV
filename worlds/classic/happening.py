@@ -274,7 +274,6 @@ class Happening:
         save(self.key + 'Where', self.where(save))
         self.visits(save)
         self.other_sides(save)
-        self.locks(save)
         save(self.key + 'Now', self.now())
         save(self.key + 'Hit', f'ref rSelf\nref rWho\nbegin function {{rSelf, rWho}}\n\tCall (CompileScript "FCWorlds/{self.key}Hurt.txt") rSelf\nend')
         print('  events of maps and people:', len(self.run), 'not carried over:', dict(sorted(self.lost.items(), key=lambda row: -row[1])[:SHOWN]), flush=True)
@@ -335,24 +334,6 @@ class Happening:
             calls += [f'\tlet rOther := Call (CompileScript "FCWorlds/{name}.txt") rDoor', '\tif eval IsReference rOther',
                       '\t\tSetFunctionValue rOther', '\t\treturn', '\tendif']
         save(self.key + 'Other', begin + '\n'.join([*calls, 'end']))
-
-    def locks(self, save):
-        """Scripts turn both locks of a house door. Where only one is open, the player has picked it or had the key."""
-        here = self.name('Floor')
-        calls = []
-        for floor, n in self.numbers.items():
-            doors = [door.ref for door in self.stage.doors if door.floor == floor and door.ref in self.stage.pairs]
-            for at in range(0, len(doors), PART):
-                name = f'{self.key}Locks{n}_{at // PART}'
-                rows = []
-                for door in doors[at:at + PART]:
-                    rows += [f'\tlet rStreet := {self.stage.ref(door)}',
-                             f'\tlet rInside := {self.stage.ref(self.stage.pairs[door])}',
-                             '\tif eval (rStreet.GetLocked) != (rInside.GetLocked)',
-                             '\t\trStreet.Unlock', '\t\trInside.Unlock', '\tendif']
-                save(name, 'ref rStreet\nref rInside\nbegin function {}\n' + '\n'.join(rows) + '\nend')
-                calls += [f'\tif {here} == {n}', f'\t\tCall (CompileScript "FCWorlds/{name}.txt")', '\tendif']
-        save(self.key + 'Locks', 'begin function {}\n' + '\n'.join([*calls, 'end']))
 
     def destinations(self, save, number, ground):
         """Keep the tile tests small enough for the script compiler."""
@@ -598,5 +579,4 @@ end''')
 	endif
 	Call (CompileScript "FCWorlds/{self.key}MapUpdate.txt") {here}
 	Call (CompileScript "FCWorlds/{self.key}Turn.txt") 0
-	Call (CompileScript "FCWorlds/{self.key}Locks.txt")
 end'''

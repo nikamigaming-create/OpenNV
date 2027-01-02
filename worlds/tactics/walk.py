@@ -12,8 +12,20 @@ REACH = 14 * M                            # how far beyond the edge of the map p
 KNEE, HEAD = 28, 112                      # units above the ground between which something is in the way
 
 
+def solid_points(models, places, apart):
+    """Points all over what stops people, for each model that stands somewhere. ``places``: name, spot, yaw and scale."""
+    shapes = {}
+    for name, spot, yaw, scale in places:
+        solid = models[name][1]
+        if solid is None: continue
+        if name not in shapes: shapes[name] = list(dots(solid[0][solid[1]].astype('f8'), apart))
+        turn = np.radians(yaw)
+        turned = np.array([[np.cos(turn), -np.sin(turn), 0], [np.sin(turn), np.cos(turn), 0], [0, 0, 1]]) * scale
+        for points in shapes[name]: yield points @ turned + spot
+
+
 class Walk(Paths):
-    """The paths of one mission. ``open`` answers whether a square lets somebody through."""
+    """The paths of one mission in the open. ``open`` answers whether a square lets somebody through. Houses have paths of their own."""
 
     def __init__(self, first, world, ground, cells, standing):
         super().__init__(first, world, SimpleNamespace(cells=ground.cells, z=ground.surface), cells)
@@ -36,18 +48,23 @@ class Walk(Paths):
 
     def _taken(self, standing):
         taken = np.zeros_like(self.land, bool)
-        shapes = {name: [points for points in dots(solid[0][solid[1]].astype('f8'), STEP * .6)] for name, (_, solid, _) in standing.models.items() if solid is not None}
-        for name, spot, yaw, scale in standing.places:
-            if name not in shapes: continue
-            turn = np.radians(yaw)
-            turned = np.array([[np.cos(turn), -np.sin(turn), 0], [np.sin(turn), np.cos(turn), 0], [0, 0, 1]]) * scale
-            for points in shapes[name]:
-                points = points @ turned + spot
-                row, column = self.square(points)
-                above = points[:, 2] - self.land[row, column]
-                inside = (above > KNEE) & (above < HEAD)
-                taken[row[inside], column[inside]] = True
+        outside = [place for place, home in zip(standing.places, standing.owners) if home is None]
+        for points in solid_points(standing.models, outside, STEP * .6):
+            row, column = self.square(points)
+            above = points[:, 2] - self.land[row, column]
+            inside = (above > KNEE) & (above < HEAD)
+            taken[row[inside], column[inside]] = True
+        floors = standing.homes.plan()
+        row, column = self.square(floors)
+        level = np.abs(floors[:, 2] - self.land[row, column]) < HEAD
+        taken[row[level], column[level]] = True
         return taken
+
+    def reaches(self, spot, far=4):
+        """Whether somebody who walks in the open comes within so many squares of a spot, at its height."""
+        row, column = self.square(spot)
+        around = np.s_[max(0, row - far):row + far + 1, max(0, column - far):column + far + 1]
+        return bool((self.open[around] & (np.abs(self.land[around] - spot[2]) < HEAD / 2)).any())
 
     def square(self, places):
         at = np.clip(np.floor(np.asarray(places)[..., :2] / STEP).astype(int) + self.half, 0, 2 * self.half - 1)

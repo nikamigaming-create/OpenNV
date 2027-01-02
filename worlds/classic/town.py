@@ -122,14 +122,14 @@ class Stand:
                 many=part['many'];rows=x.raw[many['rows'][0]:many['rows'][0]+many['count']*48].view('<f4').reshape(-1,4,3);tones=x.raw[many['tones'][0]:many['tones'][0]+many['count']*16].view('<f4').reshape(-1,4);shape=x.piece(part['piece'])
                 for row,tone in zip(rows,tones):squares[int(round(float(tone[0])*100))+100*int(round(float(tone[1])*100))]=(row,v,t.get('name',''))
         if not squares:return
-        tiles=self.painter.pixels(x,next(iter(squares.values()))[1]['source_tiles'])[...,:3];side=tiles.shape[0]//100;wild=self._wild(x)
+        tiles=self.painter.sheet(x,next(iter(squares.values()))[1]['source_tiles']);side=tiles.shape[0]//100;wild=self._wild(x)
         if not side:raise ValueError('the picture of the floors is empty: the exporter ran without a window')
         squares={k:r for k,r in squares.items() if 0<=k<10000 and (only is None or k in only) and (r[0][:3]**2).sum()>.5}
         low={k:float((shape[0]@r[0][:3]+r[0][3])[:,1].min()) for k,r in squares.items()};sunk={k for k,h in low.items() if h<-.15}
         near={k+a+100*b for k in sunk for a in (-1,0,1) for b in (-1,0,1)}
         chunks=defaultdict(list)
         for k,(row,v,name) in squares.items():
-            px,py=k%100,k//100;patch=tiles[py*side:(py+1)*side,px*side:(px+1)*side].reshape(-1,3).mean(0);spot=TURN@(np.array(row[3],'f8')-middle)*M+origin
+            px,py=k%100,k//100;patch=tiles[py*side:(py+1)*side,px*side:(px+1)*side].reshape(-1,3).mean(0)/255;spot=TURN@(np.array(row[3],'f8')-middle)*M+origin
             if g and wild[k] and k not in near:g.tread(spot[0],spot[1],np.clip(gamma(linear(patch)*2.1)*255,70,250),.55);continue
             chunks[(px//10,py//10)].append((k,row,v))
         made={k for r in chunks.values() for k,_,_ in r}
@@ -160,7 +160,7 @@ class Stand:
         """The old floor picture with real grain in it, ten squares to a side."""
         n=512;key=('floor','light',x.name,cx,cy,hashlib.sha1(tiles[cy*10*side:(cy+1)*10*side,cx*10*side:(cx+1)*10*side].tobytes()).hexdigest())
         def make():
-            a=tiles[cy*10*side:(cy+1)*10*side,cx*10*side:(cx+1)*10*side];im=Image.fromarray((a*255).astype('u1'));soft=im.resize((a.shape[1]*3//5,a.shape[0]*3//5),Image.Resampling.BOX) if side>24 else im
+            a=tiles[cy*10*side:(cy+1)*10*side,cx*10*side:(cx+1)*10*side];im=Image.fromarray(np.ascontiguousarray(a));soft=im.resize((a.shape[1]*3//5,a.shape[0]*3//5),Image.Resampling.BOX) if side>24 else im
             old=linear(np.asarray(soft.resize((n,n),Image.Resampling.BICUBIC),'f4')/255);v=rows[0][2]
             if self.painter.usable(v.get('soil_color')):
                 s=linear(self.painter.pixels(x,v['soil_color'])[...,:3]);h,w=s.shape[:2];rep=v.get('repeat_meters',2.) or 2.

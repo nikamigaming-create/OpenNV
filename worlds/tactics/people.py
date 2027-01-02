@@ -63,6 +63,7 @@ class People:
         self.next = first + 0x20
         self.records = {'NPC_': bytearray(), 'CREA': bytearray()}
         self.places, self.count, self.missing = [], Counter(), Counter()
+        self.homes = {}                   # the number of the house in which somebody is, by the name of their reference
         self.speakers = {name for speech in mission.story['Speeches'] for name in speech['Speakers']}
 
     @property
@@ -97,8 +98,8 @@ class People:
         tag = said.get('Tag') or ''
         return tag if tag in self.speakers and tag.isalpha() and tag not in said['Shown'] else said['Shown']
 
-    def settle(self, ground):
-        """Makes everybody and answers nothing: ``places`` holds form, spot, yaw, kind of reference and editor name."""
+    def settle(self, ground, homes):
+        """Makes everybody and answers nothing: ``places`` holds form, spot, yaw, kind of reference and editor name. ``homes``: the houses."""
         patterns = lookalikes()
         used = set()
         teams = {player['Number']: player['Team'] for player in self.mission.story['Players']}
@@ -124,7 +125,10 @@ class People:
             self.side_of[int(serial)] = self.sides.get(team)
             if tag == 'NPC_': self.voices[serial] = ui(dict(row)[b'VTCK'])
             spot = self.mission.spot(said['Position'])
-            spot[2] += ground.drop(spot)[0] + 4
+            home = homes.at(spot)
+            if home is None: spot[2] += ground.drop(spot)[0]
+            else: self.homes[name + 'Ref'] = home
+            spot[2] += 4
             self.places.append((self.next, tuple(spot), self._yaw(said['Turn']), 'ACHR' if tag == 'NPC_' else 'ACRE', name + 'Ref'))
             self.count[look.strip('.*()')] += 1
             self.next += 1

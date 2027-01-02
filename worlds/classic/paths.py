@@ -52,11 +52,11 @@ def trim(pieces,least=6):
     return [q for n,q in enumerate(pieces) if n not in gone]
 
 def touching(sheets):
-    """Which cell and triangle lies on each edge."""
+    """Which cell and triangle lies on each edge. The height counts too: storeys lie above each other."""
     near={}
     for c,ts in sheets.items():
         for i,t in enumerate(ts):
-            for e in range(3):near.setdefault((t[e][:2],t[(e+1)%3][:2]),(c,i))
+            for e in range(3):near.setdefault((t[e],t[(e+1)%3]),(c,i))
     return near
 
 class Level:
@@ -142,7 +142,10 @@ class Paths:
         return out,list_
     def room(self,form,cell,doors):
         """One record for a whole room. ``doors``: the number and place of each door that leads out. Answers the triangle at each door too."""
-        self.lay();ts=[t for c in sorted(self.sheets) for t in self.sheets[c]];middles=np.array(ts,'f8').mean(1)
+        self.lay();return self.enclosed(form,cell,doors,[t for c in sorted(self.sheets) for t in self.sheets[c]])
+    def enclosed(self,form,cell,doors,ts):
+        """The same for triangles that are already laid."""
+        middles=np.array(ts,'f8').mean(1)
         gates={door:int(np.linalg.norm(middles-spot,axis=1).argmin()) for door,spot in doors.items()}
         raw,middle,_=self.sheet(None,ts,touching({None:ts}),form,cell,None,gates);return raw,(form,cell,(0,0),middle,[]),gates
     def sheet(self,c,ts,near,form,cell,ident,gates={}):
@@ -151,7 +154,7 @@ class Paths:
         for i,t in enumerate(ts):
             ids=[points.setdefault(v,len(points)) for v in t];edges=[];flags=0xc00 if i in marked else 0x800
             for e in range(3):
-                other,j=near.get((t[(e+1)%3][:2],t[e][:2]),(c,-1))
+                other,j=near.get((t[(e+1)%3],t[e]),(c,-1))
                 if other==c:edges.append(j)
                 else:beside.add(ident(other));flags|=1<<e;edges.append(len(extern));extern.append(P('<IIH',0,ident(other),j))
             tr+=P('<6hI',*ids,*edges,flags)

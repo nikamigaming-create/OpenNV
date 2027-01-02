@@ -2,6 +2,7 @@
 import re
 import struct
 import unittest
+from unittest.mock import patch
 from collections import Counter
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -76,6 +77,9 @@ def settle(made, land, town):
 
 class Junktown(unittest.TestCase):
     def setUp(self):
+        nobody = patch('worlds.classic.rooms.owned.scripts', return_value={})
+        nobody.start()
+        self.addCleanup(nobody.stop)
         x = street()
         self.made, land = builder(x)
         self.land = land

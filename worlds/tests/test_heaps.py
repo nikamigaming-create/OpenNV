@@ -32,9 +32,10 @@ class SoftEdges(unittest.TestCase):
         row, = (row for kind, row in nif.blocks_of(nif.static('One', [mesh]))[0] if kind == 'BSShaderPPLightingProperty')
         return struct.unpack_from('<II', row, 18)
 
-    def test_the_corners_say_how_much_of_a_layer_shows(self):
-        first, second = self.flags(blend=True, layered=True)
-        self.assertEqual((first & 8, second & 8, second & 0x20), (8, 0, 0x20))
+    def test_a_blended_thing_does_not_fade_by_its_corners_either(self):
+        """The game draws such a shape whole or not at all, so the mark for it stays away."""
+        first, second = self.flags(blend=True)
+        self.assertEqual((first & 8, second & 8, second & 0x20), (0, 0, 0x20))
 
     def test_a_solid_thing_does_not_fade_by_its_corners(self):
         first, second = self.flags()

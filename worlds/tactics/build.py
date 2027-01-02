@@ -23,15 +23,18 @@ from ..classic.source import M
 from ..classic.target import OWN, sources
 from ..classic.town import write
 from ..farland.make import make
+from ..crosscountry.interiors import group_rooms
 from ..crosscountry.navigation import index
 from ..crosscountry.records import P, group, marker, rec, ref, sub, text
 from ..classic.lamps import Lamps
 from . import export, play, squad
 from .export import document
 from .ground import SHORE, Ground
+from .houses import Houses
 from .mission import Mission
 from .play import HEADING, Play
 from .people import People
+from .rooms import Rooms
 from .stuffs import PICTURES, Stuff
 from .tales import TALES, Kill
 from .things import Standing
@@ -81,7 +84,7 @@ def ponds(mission):
 def models(standing, folder, workers):
     """Writes every model and answers which of them got no collision, and how many triangles there are."""
     faults, triangles = [], {}
-    jobs = [(name, folder / f'{name}.nif', meshes, solid) for name, (meshes, solid, _) in standing.models.items()]
+    jobs = [(name, folder / f'{name}.nif', meshes, solid) for name, (meshes, solid, _) in (standing.models | standing.more | standing.doors).items()]
     with ProcessPoolExecutor(workers) as pool:
         for name, _, fault, many, _ in pool.map(write, jobs, chunksize=4):
             triangles[name] = many
@@ -99,10 +102,13 @@ def build(name, data, work, workers=5):
     ground = Ground(mission, key, forms, TONES.get(name, (1, 1, 1)))
     tell('ground')
 
-    standing = Standing(mission, ground, data, work)
+    homes = Houses(mission)
+    tell(f'{len(homes)} houses with {sum(house.people for house in homes)} people in them')
+    standing = Standing(mission, ground, data, work, homes)
     standing.stand()
+    rooms = Rooms(mission.title, key, base, standing)
     walk = Walk(base + PATHS, base + WORLD, ground, base + SQUARES, standing)
-    sheets, listed = walk.bake()
+    sheets, listed = walk.bake(rooms.entrances(walk))
     tell(f'{len(standing.models)} models at {len(standing.places)} places, {sum(map(len, walk.sheets.values()))} path triangles')
     folder = data / 'meshes/FCTactics' / key
     faults, triangles = models(standing, folder, workers)
@@ -117,15 +123,16 @@ def build(name, data, work, workers=5):
     tale = TALES.get(name)
     needed = {who for goal in tale.goals if isinstance(goal.how, Kill) for who in goal.how.people} | {speaker.person for speaker in tale.speakers} if tale else ()
     people = People(mission, key, base + FOLK, tale.names if tale else (), needed, asleep=bool(tale and tale.quiet))
-    people.settle(ground)
+    people.settle(ground, homes)
     sides = people.factions()
     tell(f'{sum(people.count.values())} people and animals')
 
     loose, serial = defaultdict(bytearray), base + PLACED
     square = lambda spot: (math.floor(spot[0] / CELL), math.floor(spot[1] / CELL))
     for cell, sheet in sheets.items(): loose[cell] += sheet
-    for model, spot, yaw, scale in standing.places:
-        loose[square(spot)] += ref(serial, ids[model], spot, yaw, scale=round(scale, 4))
+    beside = lambda spot, home: loose[square(spot)] if home is None else rooms.loose[home]
+    for (model, spot, yaw, scale), home in zip(standing.places, standing.owners):
+        beside(spot, home).extend(ref(serial, ids[model], spot, yaw, scale=round(scale, 4)))
         serial += 1
     wild = list(grown(name, ground, standing))
     for thing, spot, yaw, scale in wild:
@@ -136,13 +143,21 @@ def build(name, data, work, workers=5):
         serial += 1
     lamps = Lamps(base + LAMPS)
     for lamp, (x, y, z) in mission.lamps:
-        loose[square((x, y))] += ref(serial, lamps.form(lamp), (x, y, z + ground.drop((x, y, z))[0]), 0)
+        home = homes.at((x, y, z))
+        if home is None: z += ground.drop((x, y, z))[0]
+        beside((x, y), home).extend(ref(serial, lamps.form(lamp), (x, y, z), 0))
         serial += 1
-    fixed, refs = b'', {}
+    for spot, made in rooms.add(): loose[square(spot)] += made
+    fixed, refs = rooms.outside(walk.door_triangles), {}
     for form, spot, yaw, kind, called in people.places:
-        fixed += ref(serial, form, spot, yaw, kind=kind, name=called, persist=True)
+        made, home = ref(serial, form, spot, yaw, kind=kind, name=called, persist=True), people.homes.get(called)
+        if home is None: fixed += made
+        else: rooms.fixed[home] += made
         refs[called] = serial
         serial += 1
+    if serial > base + BLOCK: raise ValueError('More things than there are numbers for')
+    cells, floors, gates = rooms.made(people)
+    gates |= rooms.gates(walk.door_triangles)
 
     x, y, z = walk.clear(mission.arrival)
     start = x, y, z + 8
@@ -150,7 +165,7 @@ def build(name, data, work, workers=5):
     fixed += ref(base + START, HEADING, start, look, name=f'{key}Start', persist=True) + marker(base + MARK, mission.title, (x, y, z + 40), icon=1, name=f'{key}Mark')
     game, told = None, {}
     if tale:
-        game = Play(name, mission.title, key, base, people, refs, {form: text(dict(row)[b'EDID']) for source in sources() for form, row in source.named(b'VTYP')})
+        game = Play(name, mission.title, key, base, people, refs, tuple(rooms.cells.values()), {form: text(dict(row)[b'EDID']) for source in sources() for form, row in source.named(b'VTYP')})
         told = game.records()
         fixed += game.marks(walk.clear)
         for n, recruit in enumerate(squad.SQUAD):
@@ -164,11 +179,11 @@ def build(name, data, work, workers=5):
 
     report = {'mission': name, 'title': mission.title, 'world': key, 'worldspace': f'{base + WORLD:08x}', 'start': {'form': f'{base + START:08x}', 'name': f'{key}Start', 'at': [round(v, 1) for v in start], 'yaw': round(look, 1)},
               'models': len(ids), 'placed': len(standing.places), 'grown': len(wild), 'people': dict(people.count), 'people left out': dict(people.missing), 'triangles': sum(triangles.values()),
-              'drawn': sum(triangles[model] for model, *_ in standing.places), 'without collision': faults, 'path triangles': sum(map(len, walk.sheets.values())), 'too bright': {name: share for name, share in standing.dull.items() if share > .01}, 'left out': dict(standing.left)}
-    return {'TXST': textures, 'LTEX': lands, 'FACT': sides, 'NPC_': bytes(people.records['NPC_']), 'CREA': bytes(people.records['CREA']), 'STAT': statics, 'LIGH': bytes(lamps.records), 'WRLD': world, 'NAVI': listed} | told, serial, report, game
+              'drawn': sum(triangles[model] for model, *_ in standing.places), 'without collision': faults, 'houses': [{'cell': f'{rooms.cells[house.number]:08x}', 'people': house.people, 'doors': len(house.doorways)} for house in homes], 'doors without a path': rooms.pathless, 'path triangles': sum(map(len, walk.sheets.values())), 'too bright': {name: share for name, share in standing.dull.items() if share > .01}, 'left out': dict(standing.left)}
+    return {'TXST': textures, 'LTEX': lands, 'FACT': sides, 'NPC_': bytes(people.records['NPC_']), 'CREA': bytes(people.records['CREA']), 'STAT': statics + rooms.statics(), 'DOOR': rooms.doors(), 'CELL': cells, 'LIGH': bytes(lamps.records), 'WRLD': world, 'NAVI': (listed + floors, gates)} | told, serial, report, game
 
 
-ORDER = 'TXST', 'GLOB', 'FACT', 'LTEX', 'STAT', 'LIGH', 'MISC', 'NPC_', 'CREA', 'CLMT', 'NAVI', 'WRLD', 'DIAL', 'QUST', 'PACK', 'FLST'
+ORDER = 'TXST', 'GLOB', 'FACT', 'LTEX', 'STAT', 'DOOR', 'LIGH', 'MISC', 'NPC_', 'CREA', 'CLMT', 'NAVI', 'CELL', 'WRLD', 'DIAL', 'QUST', 'PACK', 'FLST'
 
 
 def main():
@@ -203,8 +218,13 @@ def main():
     if set(parts) - set(ORDER): raise ValueError(f'Records without a place in the plugin: {sorted(set(parts) - set(ORDER))}')
     whole = b''
     for kind in ORDER:
-        records = index([row for rows in parts[kind] for row in rows]) if kind == 'NAVI' else b''.join(parts[kind])
-        whole += group(kind, 0, records)
+        if kind == 'CELL':
+            cells = {form: made for rooms in parts[kind] for form, made in rooms.items()}
+            if cells: whole += group_rooms(cells)
+            continue
+        if kind == 'NAVI': records = index([row for rows, _ in parts[kind] for row in rows], {sheet: doors for _, gates in parts[kind] for sheet, doors in gates.items()})
+        else: records = b''.join(parts[kind])
+        if records or kind != 'DOOR': whole += group(kind, 0, records)
     (data / PLUGIN).write_bytes(plugin(whole, (last & 0xffffff) + 1, described(TITLE)))
     worlds = [report['world'] for report in reports]
     make(data, PLUGIN, worlds)

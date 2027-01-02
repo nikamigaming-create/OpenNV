@@ -121,7 +121,8 @@ class Export:
         stem=EXPORT/campaign/'maps'/name
         self.said=json.loads(stem.with_suffix('.json').read_text(encoding='utf8'))
         if self.said['schema']!='opennv-classic-map-export/v1':raise ValueError('Unknown map export')
-        self.raw=np.fromfile(stem.with_suffix('.bin'),'u1')
+        # Read from the disk when it is looked at: a land has up to 200 maps, and all of them are open at once.
+        self.raw=np.asarray(np.memmap(stem.with_suffix('.bin'),'u1','c'))
         self.pictures=EXPORT/campaign/'textures'
         # A big creature stands on open ground too, but the old game counts it as taken.
         if 'walkable' in self.said:self.said['walkable']=sorted({*self.said['walkable'],*(t for o in self.said['objects'] if o['type']==1 and o['flags']&BIG and o['tile']>=0 for t in (o['tile'],*beside(o['tile'])))})

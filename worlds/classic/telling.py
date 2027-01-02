@@ -823,7 +823,8 @@ class Writer:
         return self.both_sides(what, 'Unlock')
 
     def do_lock(self, what):
-        return self.both_sides(what, 'Lock 50')
+        """Only the street side locks. Whoever is inside can always walk out, as in the Mojave."""
+        return [f'{self.held_by(what)}.Lock 50']
 
     def do_open(self, what):
         return self.both_sides(what, 'SetOpenState 1')

@@ -1,4 +1,4 @@
-"""Check a finished Fallout Tactics plugin without the game: numbers, bases, models, pictures, seams, people.
+"""Check a finished Fallout Tactics plugin without the game: numbers, bases, models, pictures, seams, doors, people.
 
     python worlds/tests/check-tactics-land.py D:/.../built-tactics
 """
@@ -107,7 +107,7 @@ def main(folder):
     held = lambda name: (data / name).is_file() or any(norm(name) in archive.index for archive in archives())
     pictures, triangles = set(), 0
     for tag, _, row, _ in rows:
-        if tag != b'STAT': continue
+        if tag not in (b'STAT', b'DOOR'): continue
         model = data / 'meshes' / text(dict(row)[b'MODL'])
         if not model.is_file(): faults.append(('no such model', model.name)); continue
         for v, n, uv, c, t, picture, _ in nif_rows(model.read_bytes()):
@@ -129,7 +129,7 @@ def main(folder):
     for tag, form, row, where in rows:
         if tag == b'CELL' and any(key == b'XCLC' for key, _ in row): square = (where[1][1], *(int(side) for side in np.frombuffer(dict(row)[b'XCLC'][:8], '<i4')))
         if tag == b'LAND': land[square] = heights(row)
-        if tag == b'REFR' and where[-1][0] == 9:
+        if tag == b'REFR' and where[-1][0] == 9 and where[0][1] == b'WRLD':
             x, y = np.frombuffer(dict(row)[b'DATA'], '<f4', 2)
             wrong += (int(x // CELL), int(y // CELL)) != square[1:]
     if wrong: faults.append(('things in the wrong square', wrong))
@@ -142,11 +142,22 @@ def main(folder):
         cell, row, column = land[world, int(x // CELL), int(y // CELL)], int(y % CELL / 128), int(x % CELL / 128)
         corners = cell[row:row + 2, column:column + 2] * 8
         return corners.min(), corners.max()
+    doors = {form: (ui(dict(row)[b'XTEL'][:4]), where[0][1]) for tag, form, row, where in rows if tag == b'REFR' and b'XTEL' in dict(row)}
+    astray = [hex(form) for form, (other, where) in doors.items() if doors.get(other, (0, where))[0] != form or doors[other][1] == where]
+    if astray: faults.append(('doors that do not lead to each other', astray[:9]))
+    floors = {ui(where[-1][1]): np.frombuffer(dict(row)[b'NVVX'], '<f4').reshape(-1, 3) for tag, _, row, where in rows if tag == b'NAVM' and where[0][1] == b'CELL'}
+    shut = [hex(form) for tag, form, _, where in rows if tag == b'CELL' and where[0][1] == b'CELL' and form not in floors]
+    if shut: faults.append(('houses without paths', shut[:9]))
+
+    def floor(cell, x, y, z):
+        """The height of the floor of a room nearest to somebody, from the corners of its paths within ten metres."""
+        near = floors[cell][np.hypot(*(floors[cell][:, :2] - (x, y)).T) < 700, 2]
+        return near[np.abs(near - z).argmin()] if len(near) else np.inf
     off = defaultdict(list)
     for tag, form, row, where in rows:
         if tag in (b'ACHR', b'ACRE'):
             x, y, z = np.frombuffer(dict(row)[b'DATA'], '<f4', 3)
-            low, high = ground(where[1][1], x, y)
+            low, high = ground(where[1][1], x, y) if where[0][1] == b'WRLD' else (floor(ui(where[-1][1]), x, y, z),) * 2
             off['above' if z > high + 30 else 'below' if z < low - 20 else 'on'].append(text(dict(row).get(b'EDID', b'')))
     if off['below']: faults.append(('people in the ground', off['below']))
     start = [(where[1][1], row) for _, form, row, where in rows if text(dict(row).get(b'EDID', b'')).endswith('Start') and b'NAME' in dict(row)]
@@ -157,7 +168,7 @@ def main(folder):
     if not start: faults.append('no start')
     rim = min(float(np.concatenate([cell[0], cell[-1], cell[:, 0], cell[:, -1]]).min()) * 8 / 70 for (_, x, _), cell in land.items() if x in (min(side for _, side, _ in land), max(side for _, side, _ in land)))
     print(json.dumps({'records': kinds, 'triangles in files': triangles, 'pictures': len(pictures), 'squares of land': len(land), 'lowest rim, metres': round(rim, 1),
-                      'on the ground': len(off['on']), 'on something': off['above'], 'faults': faults}, indent=1, default=str))
+                      'on the ground': len(off['on']), 'on something': off['above'], 'houses': len(floors), 'doors': len(doors), 'faults': faults}, indent=1, default=str))
     return not faults
 
 

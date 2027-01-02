@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from worlds.classic import happening, houses, rooms, telling
+from worlds.classic import happening, house_names, houses, rooms, telling
 from worlds.classic.lamps import Lamps
 from worlds.classic.nif import Skin
 from worlds.classic.paint import Look
@@ -96,7 +96,7 @@ def builder(x, leaving=(), lines=None):
         ways.leaving[way.here.floor].append(way)
     paint = SimpleNamespace(flatcolour=lambda c: 'colour', flat=lambda: 'flat',
                             look=lambda x, i, w: Look(Skin('colour', 'flat'), skip=i == 0), grit=lambda: 'grit',
-                            pixels=lambda *_: np.ones((100, 100, 3)), _put=lambda *_: 'tiles')
+                            pixels=lambda *_: np.ones((100, 100, 3)), sheet=lambda *_: np.full((100, 100, 3), 255, 'u1'), _put=lambda *_: 'tiles')
     stand = Stand('Test', paint, None)
     folk = SimpleNamespace(refs={}, whose={}, brought={}, campaign='test', away=lambda _: 0,
                            cupboards=lambda x: {o['serial']: ('thing', 15) for o in x.objects if o['type'] == 0})
@@ -118,8 +118,189 @@ def build(x, leaving=(), below=None, lines=None):
     return made, land
 
 
+def wall_model(made):
+    room, = made.rooms
+    name, = [row[0] for row in room.refs if row[0].endswith('_cell_walls')]
+    meshes, (vertices, faces), bounds = made.stand.jobs[name]
+    return meshes, vertices.reshape(-1, 4, 3)
+
+
+def placed(made, room):
+    """Horizontal spans of the actual models in the cell, at eye level."""
+    # The whole wall behind everything would hide the slits that are looked for here.
+    rows = [row for row in room.refs if not row[0].endswith('_cell_shell')]
+    rows.extend((name, at, yaw, 1, None) for _, name, at, yaw in room.panes)
+    for name, at, yaw, scale, use in rows:
+        angle = np.radians(yaw)
+        c, s = np.cos(angle), np.sin(angle)
+        for mesh in made.stand.jobs[name][0]:
+            points = mesh.v * scale
+            low = points[:, 2].min()
+            if low + at[2] < 1.6 * rooms.M < points[:, 2].max() + at[2]:
+                ends = np.unique(points[points[:, 2] == low, :2], axis=0)
+                a, b = ends @ [[c, -s], [s, c]] + at[:2]
+                normal = mesh.n[0, :2] if name.endswith('_cell_walls') else None
+                yield a, b, normal
+
+
+class HouseWalls(unittest.TestCase):
+    def assert_clear(self, panels, a, b):
+        """Nothing at eye level projects across the width of the opening."""
+        width = np.linalg.norm(b - a)
+        along = (b - a) / width
+        inward = [-along[1], along[0]]
+        for face in panels[panels[:, 0, 2] == 0]:
+            ends = face[:2, :2] - a
+            if np.max(abs(ends @ inward)) <= 1.1 * rooms.M:
+                distances = ends @ along
+                self.assertTrue(max(distances) < .001 or min(distances) > width - .001, face)
+
+    def assert_closed(self, made, land):
+        """The angular intervals of the walls must cover the whole circle without a slit."""
+        room, = made.rooms
+        spans = list(placed(made, room))
+        points = [room.spot(place(t))[:2] for t in room.inside & land.x.walkable]
+        points.extend(room.spot(place(o['tile']))[:2] for o in land.x.objects if o['serial'] in room.residents)
+        points.extend(made.leads[exit.door][1][:2] for exit in land.exits)
+        for point in points:
+            angles = []
+            for a, b, normal in spans:
+                if normal is not None and (point - a) @ normal <= 0:
+                    continue
+                left, right = np.arctan2(*(a - point)[::-1]), np.arctan2(*(b - point)[::-1])
+                low, high = sorted((left, right))
+                if high - low > np.pi:
+                    angles.extend([(-np.pi, low), (high, np.pi)])
+                else:
+                    angles.append((low, high))
+            reached = -np.pi
+            for low, high in sorted(angles):
+                self.assertLessEqual(low, reached + 1e-6, (point, reached, low))
+                reached = max(reached, high)
+            self.assertAlmostEqual(reached, np.pi, delta=1e-6)
+
+    def test_old_walls_on_either_side(self):
+        tiles = rectangle(20, 20, 8, 6)
+        outside = {n for t in tiles for n in houses.neighbours(t)} - tiles
+        inside = {t for t in tiles if any(n in outside for n in houses.neighbours(t))}
+        for ring in (inside, outside):
+            self.assertEqual(list(houses.open_sides(tiles, ring)), [])
+        x = Map()
+        x.walkable.update(tiles)
+        for t in outside:
+            x.add(3, t)
+        made, land = builder(x)
+        made.put(land, 4096, [houses.House(tiles, [])])
+        self.assertFalse(any(name.endswith('_cell_walls') for name in made.stand.jobs))
+
+    def test_a_whole_wall_stands_behind_the_others(self):
+        x = Map()
+        x.building()
+        made, land = build(x)
+        room, = made.rooms
+        name, = [row[0] for row in room.refs if row[0].endswith('_cell_shell')]
+        panels = made.stand.jobs[name][1][0].reshape(-1, 4, 3)
+        np.testing.assert_allclose(panels[:, 1], np.roll(panels[:, 0], -1, axis=0), atol=1e-4)
+        low, high = panels.reshape(-1, 3).min(0), panels.reshape(-1, 3).max(0)
+        for t in room.inside:
+            self.assertTrue((low[:2] < room.spot(place(t))[:2]).all() and (room.spot(place(t))[:2] < high[:2]).all())
+
+    def test_an_invisible_block_is_no_wall(self):
+        x = Map()
+        x.building()
+        for i in (1, 3, 4):
+            x.add(3, tile(20 + i, 20))
+            x.things.pop()                      # the old maps bar the way there and show nothing
+        made, land = build(x)
+        self.assert_closed(made, land)
+
+    def test_straight_front(self):
+        tiles = rectangle(20, 20, 10, 6)
+        ring = {n for t in tiles for n in houses.neighbours(t)} - tiles
+        walls = ring - rectangle(21, 19, 9, 1)
+        front, = houses.open_sides(tiles, walls)
+        self.assertAlmostEqual(front.start[2], front.end[2])
+        self.assertGreater(np.linalg.norm(front.end - front.start), 7)
+        self.assertLess(front.start[2], min(place(t)[2] for t in tiles))
+
+    def test_door_and_lintel(self):
+        x = Map()
+        x.building()
+        made, land = build(x)
+        self.assert_closed(made, land)
+        meshes, panels = wall_model(made)
+        lintel, = panels[panels[:, 0, 2] > 0]
+        np.testing.assert_allclose(lintel[:, 2], np.array([3, 3, rooms.HEAD, rooms.HEAD]) * rooms.M)
+        door, = [row for row in made.rooms[0].refs if row[4]]
+        hinge = np.array(door[1][:2])
+        along = (rooms.TURN @ [1, 0, 0])[:2]
+        np.testing.assert_allclose(lintel[:2, :2], [hinge, hinge + rooms.M * along], atol=1e-4)
+        self.assert_clear(panels, hinge, hinge + rooms.M * along)
+
+    def test_pane_and_partial_wall(self):
+        x = Map()
+        x.building(door=False)
+        x.walkable.add(tile(23, 20))
+        made, land = build(x)
+        self.assert_closed(made, land)
+        pane, = made.rooms[0].panes
+        _, panels = wall_model(made)
+        half = np.ptp(made.stand.jobs[pane[1]][0][0].v[:, 0]) / 2
+        offset = half * (rooms.TURN @ [1, 0, 0])[:2]
+        self.assert_clear(panels, pane[2][:2] - offset, pane[2][:2] + offset)
+        x.add(3, tile(20, 22))
+        made, land = build(x)
+        self.assert_closed(made, land)
+
+    def test_staggered_leaves(self):
+        x = Map()
+        x.building()
+        x.add(2, tile(23, 20), True)
+        made, land = build(x)
+        self.assertEqual(len(made.rooms[0].exits), 2)
+        self.assert_closed(made, land)
+
+    def test_floor_extends_past_contents(self):
+        x = Map()
+        x.building()
+        x.add(2, tile(20, 22))
+        made, land = builder(x)
+        with patch.object(made.stand, 'floors', wraps=made.stand.floors) as floors:
+            made.put(land, 4096, houses.find(x))
+        selected = floors.call_args.args[-1]
+        self.assertIn(houses.square(tile(18, 22)), selected)
+        self.assertNotIn(houses.square(tile(90, 90)), selected)
+
+    def test_corners_collision_lighting_and_paint(self):
+        x = Map()
+        tiles = rectangle(20, 20, 42, 9) - rectangle(25, 24, 37, 5)
+        x.walkable.update(tiles)
+        made, land = builder(x)
+        made.put(land, 4096, [houses.House(tiles, [])])
+        self.assert_closed(made, land)
+        meshes, panels = wall_model(made)
+        self.assertEqual(len(meshes), len(panels))
+        np.testing.assert_allclose(panels[:, 1], np.roll(panels[:, 0], -1, axis=0), atol=1e-4)
+        for mesh, panel in zip(meshes, panels):
+            self.assertEqual(mesh.skin, rooms.WALL_SKIN)
+            self.assertEqual(len(mesh.t), 2)
+            width = np.linalg.norm(panel[1] - panel[0])
+            self.assertLessEqual(width, rooms.CHUNK)
+            self.assertAlmostEqual(np.ptp(mesh.uv[:, 0]) * 2.5 * rooms.M, width, delta=.001)
+            np.testing.assert_allclose(mesh.uv[:, 1] * 2.5 * rooms.M, -mesh.v[:, 2], atol=.001)
+            for a, b, c in mesh.v[mesh.t]:
+                self.assertGreater(np.cross(b - a, c - a) @ mesh.n[0], 0)
+            mid = panel[:2].mean(0)
+            nearest = min((made.rooms[0].spot(place(t)) for t in tiles),
+                          key=lambda p: np.linalg.norm(p - mid))
+            self.assertGreater((nearest - mid) @ mesh.n[0], 0)
+
+
 class Houses(unittest.TestCase):
     def setUp(self):
+        nobody = patch.object(rooms.owned, 'scripts', return_value={})
+        nobody.start()
+        self.addCleanup(nobody.stop)
         self.x = Map()
 
     def test_door_and_arrivals(self):
@@ -183,6 +364,9 @@ class Houses(unittest.TestCase):
         self.x.building(26)
         made, land = build(self.x)
         a, b = made.rooms
+        for room in (a, b):
+            self.assertIn(rooms.LAMP, [form for form, _ in room.lamps])
+            room.lamps.clear()                  # so that the next loose number belongs to the floor
         self.assertFalse(a.inside & b.inside)
         self.assertEqual(b.first - a.first, rooms.HOUSE_SIZE)
         self.assertEqual(a.first, land.first + rooms.LOOSE)
@@ -191,9 +375,12 @@ class Houses(unittest.TestCase):
         self.assertEqual(len(sheets), 2)
         self.assertEqual(len(gates), 2)
         for i, room in enumerate((a, b)):
-            self.assertIn(f'Town - House {i + 1}'.encode(), cells[room.first])
-            form = land.first + rooms.HOUSE_LOOSE + i
-            self.assertIn(struct.pack('<I', form), cells[room.first])
+            self.assertIn(b'Town Home', cells[room.first])
+            form = land.first + rooms.HOUSE_LOOSE + 3 * i
+            for offset, part in enumerate(('ceiling0_0', 'walls', 'shell')):
+                name, = [row[0] for row in room.refs if row[0].endswith('_cell_' + part)]
+                record = ref(form + offset, ids[name], (0, 0, 0))
+                self.assertIn(record, cells[room.first])
 
     def test_references_and_both_teleports(self):
         door = self.x.building()
@@ -209,7 +396,8 @@ class Houses(unittest.TestCase):
         self.assertEqual(len(land.lamps), 0)
         self.assertEqual(len(room.lamps), 1)
         self.assertEqual(len(made.stand.refs), 3)
-        self.assertEqual(len(room.refs), 6)
+        self.assertEqual(len(room.refs), 8)
+        self.assertEqual(sum(row[0].endswith('_cell_walls') for row in room.refs), 1)
         self.assertEqual(room.residents[1], known[1])
         room.people.append((123, (0, 0, 6), 0, 'ACHR', '', 1))
         ids = {name: i for i, name in enumerate(made.stand.jobs, 40)}
@@ -271,8 +459,20 @@ class Houses(unittest.TestCase):
         room, = made.rooms
         floor, = [row for row in room.refs if '_floor_' in row[0]]
         np.testing.assert_allclose(floor[1], room.spot(place(tile(22, 22))), atol=1e-4)
-        ceiling, = [row for row in room.refs if row[0].endswith('ceiling')]
+        ceiling, = [row for row in room.refs if '_ceiling' in row[0]]
         self.assertEqual(made.stand.jobs[ceiling[0]][2][5], 210)
+
+    def test_a_house_is_called_after_who_lives_there(self):
+        self.assertEqual(house_names.name('fallout-2', 'The Den', ['dccustmr', 'DCTubby', None]), "Tubby's")
+        self.assertEqual(house_names.name('fallout-2', 'The Den', [None]), 'The Den Home')
+
+    def test_a_tent_stays_open(self):
+        self.x.building()
+        walls = [self.x.add(3, tile(21 + i, 20)) for i in (0, 2, 3)]
+        self.assertEqual(len(houses.find(self.x)), 1)
+        for serial in walls:
+            self.x.objects[serial - 1]['art'] = 'art\\walls\\YLF100.FRM'
+        self.assertEqual(houses.find(self.x), [])
 
     def test_move_from_street_and_back(self):
         self.x.building()
@@ -306,7 +506,8 @@ class Houses(unittest.TestCase):
             self.assertEqual(writer.do_load_map(0, 0)[0], 'let rRoom := ' + stage.ref(room.first))
         with patch.object(telling, 'pointers', return_value={'gate': 'front'}):
             other = ['let rOther := Call (CompileScript "FCWorlds/TestOther.txt") r400100', 'if eval IsReference rOther']
-            for step, order in ((writer.do_lock, 'Lock 50'), (writer.do_open, 'SetOpenState 1'), (writer.do_unlock, 'Unlock')):
+            self.assertEqual(writer.do_lock(('extern', 'gate')), ['r400100.Lock 50'])
+            for step, order in ((writer.do_open, 'SetOpenState 1'), (writer.do_unlock, 'Unlock')):
                 self.assertEqual(step(('extern', 'gate')), [f'r400100.{order}', *other, f'	rOther.{order}', 'endif'])
 
     def test_street_paths(self):

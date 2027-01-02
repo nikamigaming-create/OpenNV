@@ -65,9 +65,16 @@ class Painter:
         for one in self.painting:one.result()
         self.pool.shutdown();self.pool=None                  # a late one is painted at once
     @lru_cache(256)
-    def _pixels(self,folder,file):
-        with Image.open(folder/file) as im:return np.asarray(im.convert('RGBA'),'f4')/255
-    def pixels(self,x,row):return self._pixels(x.pictures,x.said['pictures'][row['picture']]['file'])
+    def _pixels(self,path):
+        """A picture as it is stored. As fractions it would take four times the memory."""
+        with Image.open(path) as im:return np.asarray(im.convert('RGBA'))
+    def pixels(self,x,row):return self._pixels(x.pictures/x.said['pictures'][row['picture']]['file']).astype('f4')/255
+    @lru_cache(2)
+    def _sheet(self,path):
+        with Image.open(path) as im:return np.asarray(im.convert('RGB'))
+    def sheet(self,x,row):
+        """All floor tiles of a map, in bytes. It is far too large to be kept for every map."""
+        return self._sheet(x.pictures/x.said['pictures'][row['picture']]['file'])
     def usable(self,row):return bool(row) and row.get('picture',-1)>=0
     def plain(self,x,row):
         """A picture as it is. Those from New Vegas keep their format and size."""
