@@ -10,6 +10,7 @@ import room
 import stream_wire
 import wire
 
+BOSTON = 24840, -13688, 640
 LANDS = (('road', 'FCWR1', 0, -21), ('fallout-1', 'FCF1', 10, -1), ('fallout-2', 'FCF2', 11, -9), ('shore', 'FCF2', -30, -10))
 
 
@@ -41,6 +42,36 @@ def visit(steps, name, world, x, y):
     around(steps, name)
 
 
+def room_left(trial, pid, moment):
+    """The game dies when its 4 GB are full, long before the PC is."""
+    print('Land room', moment, json.dumps(trial.address_space(pid)), flush=True)
+
+
+def boston(steps, pid, trial):
+    """Where its own walks start, in third person, and a save made and loaded there."""
+    room_left(trial, pid, 'before Boston')
+    print('Go', wire.order('console', 'cow FCBostonBlock 6 -4', 90), flush=True)
+    time.sleep(2)
+    if not wire.wait('loading', '0', 120):
+        raise RuntimeError(f'Never loaded Boston: alive {wire.alive()}, {state()}')
+    room.quiet()
+    stream_wire.checked(*(f'player.SetPos {axis} {value}' for axis, value in zip('XYZ', BOSTON)))
+    time.sleep(6)
+    if wire.script('player.GetInWorldspace FCBostonBlock') not in ('1', '1.0'):
+        raise RuntimeError(f'Not in Boston: {state()}')
+    print('Stands at', [round(float(wire.script(f'player.GetPos {axis}'))) for axis in 'XYZ'], flush=True)
+    room_left(trial, pid, 'in Boston')
+    steps.both('boston')
+    eyes(0)
+    around(steps, 'boston')
+    print('Save', wire.order('console', 'save BostonTrial', 60), flush=True)
+    load('BostonTrial')
+    if wire.script('player.GetInWorldspace FCBostonBlock') not in ('1', '1.0'):
+        raise RuntimeError(f'The save did not come back to Boston: {state()}')
+    steps.both('boston-loaded')
+    room_left(trial, pid, 'after the save')
+
+
 def home(steps):
     """Out of the doctor's house in third person."""
     print('Go house', wire.order('console', 'coc GSDocMitchellHouse', 60), flush=True)
@@ -63,7 +94,8 @@ def run(folder, pid, trial):
     steps.check('their-save')
     stream_wire.checked('player.SetGhost 1')
     only = os.environ.get('LANDS_ONLY', '').split()
-    for name, step in (('doctors-door', lambda: home(steps)), *((land[0], lambda land=land: visit(steps, *land)) for land in LANDS)):
+    for name, step in (('doctors-door', lambda: home(steps)), *((land[0], lambda land=land: visit(steps, *land)) for land in LANDS),
+                       *([('boston', lambda: boston(steps, pid, trial))] if os.environ.get('ADDED_MOD') else [])):
         if not only or name in only:
             steps.attempt(name, step)
     failed = [row['step'] for row in steps.rows if not row['passed']]

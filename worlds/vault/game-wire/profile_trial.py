@@ -43,6 +43,20 @@ def newest_save(folder):
     return [file for file in (last, last.with_suffix('.nvse')) if file.is_file()]
 
 
+def added_mod(source, folder, profile):
+    """One more mod on top of the player's own, last in the order, tried before it goes into their copy."""
+    plugins = sorted(file.name for file in source.glob('*.esp'))
+    name = 'Added ' + source.name
+    private_copy(source, safe_child(folder, name))
+    for order in ('loadorder.txt', 'plugins.txt'):
+        lines = (profile / order).read_text(encoding='utf-8-sig').splitlines()
+        if not plugins or {line.casefold() for line in lines} & {plugin.casefold() for plugin in plugins}:
+            raise ValueError('Expected a mod with plugins that the player does not have yet')
+        (profile / order).write_text('\n'.join([*lines, *plugins]) + '\n', encoding='utf-8')
+    print('Added mod', source.name, plugins, flush=True)
+    return name
+
+
 def private_copy(source, destination):
     """Native settings, DLLs and scripts are local. Bulk game data stays read-only."""
     destination.mkdir()
@@ -118,6 +132,8 @@ def stage(root, hall, mods, trial):
         extra.insert(0, 'Test')
     for file in ('loadorder.txt', 'plugins.txt'):
         shutil.copyfile(origin / file, profile / file)
+    if theirs and os.environ.get('ADDED_MOD'):
+        names.insert(0, added_mod(Path(os.environ['ADDED_MOD']).resolve(strict=True), folder, profile))
     import ordered_plugins
     layers = [flat.HOME / 'overwrite', *(folder / n for n in [*extra, *names]), root / 'game/Data']
     if ordered_plugins.stage(profile, layers, folder / ordered_plugins.FOLDER):
