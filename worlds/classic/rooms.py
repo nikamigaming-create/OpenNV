@@ -23,6 +23,7 @@ MAX_HOUSES = 24
 CHUNK=1024                                           # joined things stay this small, because only a few lamps can light one shape
 # The houses are finished with what New Vegas has in its own: the walls of the Goodsprings saloon, old plaster above, and the lamp that hangs in its shacks.
 PLASTER = Skin('textures\\architecture\\westside\\nvcraftsmanintceiling.dds', 'textures\\architecture\\westside\\nvcraftsmanintceiling_n.dds')
+SMOKE = .55                                          # how much of its light plaster is left after a hundred years
 PICTURE = 2.5                                        # metres of ceiling that one picture covers
 LAMP = 0x1574a                                       # ShackHangingLight02, which hangs down from where it is put
 GLOW = dict(range=9., colour=(.9, .8, .6), energy=4.5)
@@ -433,7 +434,7 @@ class Rooms:
                 corners = np.array([(a, b, z), (a, d, z), (c, d, z), (c, b, z)], 'f4')
                 pile = Pile()
                 pile.add(PLASTER, (corners, np.tile(np.array([0, 0, -1], 'f4'), (4, 1)), corners[:, :2] / (PICTURE * M),
-                                   np.ones((4, 4), 'f4'), np.array([[0, 1, 2], [0, 2, 3]], 'i4')))
+                                   np.array([[SMOKE, SMOKE, SMOKE, 1]] * 4, 'f4'), np.array([[0, 1, 2], [0, 2, 3]], 'i4')))
                 self.fixture(room, f'ceiling{n}_{k}', pile)
         self.hang_lamps(room, height)
 

@@ -281,7 +281,7 @@ class Building(unittest.TestCase):
     def test_paths_lead_through_both_doors(self):
         built = Built(self.town())
         self.assertEqual([], built.report['doors without a path'])
-        (listed, gates), = built.made['NAVI']
+        listed, gates = built.made['NAVI']
         self.assertEqual(set(built.doors), {door for doors in gates.values() for door in doors})
         self.assertLessEqual(set(gates), {row[0] for row in listed})
         for form, row in built.doors.items():
